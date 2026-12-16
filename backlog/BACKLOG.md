@@ -10995,7 +10995,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - A script `scripts/generate-l10n.mjs` writes `L10n.swift` from the catalogue (same accessor names and signatures, so no call site changes); CI fails when the checked-in file differs from the generated one (drift test, like the zod generation); the accessor list before and after is identical (script test); every key in the catalogue has an English and a German value (existing check kept); unit tests and the smoke set pass.
 
 ### M19-T52 iOS UI tests: positive "settled" markers instead of waiting for nothing
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - batch: q-uitests-1 (T52, T53)
 - depends: none

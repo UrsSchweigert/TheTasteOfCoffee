@@ -680,6 +680,10 @@ enum UITestFixtures {
     /// coffees of a roaster's list (`manyPictureID`), so a UI test can see that the list asks for none.
     static let pictureRequestsArgument = "-CupmarkUITestPictureRequests"
 
+    /// Launch argument (M19-T52): a hidden marker (`ui-test-stub-traffic`) shows "answered/begun" and the answers per path of the stub's requests,
+    /// so a UI test that checks that something did not appear first waits until every request was answered.
+    static let trafficArgument = "-CupmarkUITestStubTraffic"
+
     /// The picture of an extra coffee of a `many` list (M7-T148): a distinct id, so the stub can count its requests.
     static func manyPictureID(_ index: Int) -> String {
         manyID("Q", index)

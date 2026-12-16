@@ -31,7 +31,8 @@ final class RatingResultUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 10), "no card after Save")
         XCTAssertTrue(card.label.contains("Brew number"), card.label)
         XCTAssertTrue(app.buttons["rating-result-done"].exists)
-        XCTAssertTrue(card.waitForNonExistence(timeout: 15), "the card did not close by itself")
+        // Positive sign: the home screen can be hit again (the card is on top of it until it closes).
+        XCTAssertTrue(UITestKit.waitUntilClosed(card, behind: app.buttons["home-add-brew"], timeout: 15), "the card did not close by itself")
         XCTAssertTrue(app.buttons["home-add-brew"].waitForExistence(timeout: 10), "not back on the home screen")
         XCTAssertFalse(app.buttons["rating-save"].exists, "the rating is still open")
     }
@@ -44,7 +45,7 @@ final class RatingResultUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 10), "no Done button")
         XCTAssertGreaterThanOrEqual(done.frame.height, 44 - 0.01)
         done.tap()
-        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(UITestKit.waitUntilClosed(done, behind: app.buttons["home-add-brew"], timeout: 5))
     }
 
     /// Rates a repeat brew as too sour (Acidity: High), so the advisor has something to say.
@@ -80,7 +81,7 @@ final class RatingResultUITests: XCTestCase {
         let done = app.buttons["rating-result-done"]
         XCTAssertTrue(done.isHittable, "Done is within reach")
         done.tap()
-        XCTAssertTrue(done.waitForNonExistence(timeout: 5), "Done did not close the card")
+        XCTAssertTrue(UITestKit.waitUntilClosed(done, behind: app.buttons["home-add-brew"], timeout: 5), "Done did not close the card")
         XCTAssertTrue(app.buttons["home-add-brew"].waitForExistence(timeout: 10), "not back on the home screen")
     }
 

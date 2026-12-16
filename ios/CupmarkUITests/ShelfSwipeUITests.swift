@@ -33,7 +33,9 @@ final class ShelfSwipeUITests: XCTestCase {
     /// Neither a menu, a bag screen nor the scanner is up, also not a moment later.
     @MainActor
     private func assertNothingOpened(_ app: XCUIApplication, _ after: String) {
-        XCTAssertFalse(app.buttons["home-bag-menu-more"].waitForExistence(timeout: 1.5), "\(after) opened a tile's menu")
+        // A drag that must open nothing has no positive sign (the page counter does not move on a spring-back): a short
+        // bounded watch of the tile menu.
+        XCTAssertTrue(UITestKit.staysAbsent(app.buttons["home-bag-menu-more"]), "\(after) opened a tile's menu")
         XCTAssertFalse(UITestKit.element("shelf-entry-brew", in: app).exists, "\(after) opened a bag")
         XCTAssertEqual(app.navigationBars.count, 0, "\(after) left the title screen")
     }
@@ -51,7 +53,10 @@ final class ShelfSwipeUITests: XCTestCase {
         // Starting on a bag tile.
         drag(bag, x: -130)
         XCTAssertTrue(waitForPage("2 of 2", of: pages), "a swipe to the left did not turn the page: \(pages.value as? String ?? "none")")
-        XCTAssertTrue(scan.waitForNonExistence(timeout: 10))
+        // Positive sign: the page 2 bag has arrived (its label changed) and stands still; the scan tile is then not built.
+        XCTAssertTrue(UITestKit.poll(timeout: 10) { bag.label != firstLabel }, "the second page's bag did not arrive")
+        UITestKit.waitUntilSettled(bag)
+        XCTAssertFalse(scan.exists, "the first page's tiles are still built")
         XCTAssertNotEqual(bag.label, firstLabel)
         assertNothingOpened(app, "a swipe from a bag")
 
@@ -86,7 +91,9 @@ final class ShelfSwipeUITests: XCTestCase {
         drag(bag, x: -60, velocity: .fast)
         XCTAssertTrue(waitForPage("2 of 2", of: pages), "a short flick did not turn the page")
         assertNothingOpened(app, "a short flick")
-        XCTAssertTrue(scan.waitForNonExistence(timeout: 10), "the first page's tiles are still built")
+        // Positive sign: the page 2 bag stands still; the scan tile is then not built.
+        UITestKit.waitUntilSettled(bag)
+        XCTAssertFalse(scan.exists, "the first page's tiles are still built")
         // At the last page the shelf gives and springs back: a long pull leaves the page and its tiles.
         let lastBag = bag.frame
         drag(bag, x: -200, velocity: .slow)

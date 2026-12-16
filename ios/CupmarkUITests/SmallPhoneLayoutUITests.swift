@@ -137,7 +137,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             icon.tap()
             XCTAssertTrue(element("\(entry.icon)-text", in: app).waitForExistence(timeout: 10), "\(entry.icon) did not open its explanation")
             app.buttons["\(entry.icon)-close"].tap()
-            XCTAssertTrue(element("\(entry.icon)-text", in: app).waitForNonExistence(timeout: 10), "\(entry.icon) did not close")
+            XCTAssertTrue(UITestKit.waitUntilClosed(element("\(entry.icon)-text", in: app), behind: icon), "\(entry.icon) did not close")
             XCTAssertTrue(app.navigationBars["Settings"].exists && row.exists, "the tap on \(entry.icon) left the screen")
             XCTAssertEqual(row.value as? String, value, "the tap on \(entry.icon) changed its row")
         }
@@ -160,7 +160,9 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: icon.frame.minX - 40, dy: icon.frame.midY))
             .tap()
-        XCTAssertTrue(row.waitForNonExistence(timeout: 10), "a tap on the blank part did not open Delete Account")
+        // The pushed screen's back button, named for Settings, is the positive sign that the row's screen opened.
+        XCTAssertTrue(app.navigationBars.buttons["Settings"].waitForExistence(timeout: 10), "a tap on the blank part did not open Delete Account")
+        XCTAssertFalse(row.exists, "the row is still on screen")
         XCTAssertFalse(element("info-account-deletion-settings-footer-text", in: app).exists, "the tap opened the explanation")
     }
 
@@ -215,7 +217,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             XCTAssertLessThanOrEqual(text.frame.maxY, scroll.frame.maxY + 1, "\(identifier): the end of the text is out of sight: \(text.frame) in \(scroll.frame)")
             XCTAssertLessThanOrEqual(scroll.frame.maxY, window.maxY, "\(identifier): the popover reaches off the screen")
             app.buttons["\(identifier)-close"].tap()
-            XCTAssertTrue(text.waitForNonExistence(timeout: 10), "\(identifier) did not close")
+            XCTAssertTrue(UITestKit.waitUntilClosed(text, behind: icon), "\(identifier) did not close")
         }
     }
 
@@ -315,7 +317,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         icon.tap()
         XCTAssertTrue(element("\(identifier)-text", in: app).waitForExistence(timeout: 10), "\(identifier) did not open its explanation")
         app.buttons["\(identifier)-close"].tap()
-        XCTAssertTrue(element("\(identifier)-text", in: app).waitForNonExistence(timeout: 10), "\(identifier) did not close")
+        XCTAssertTrue(UITestKit.waitUntilClosed(element("\(identifier)-text", in: app), behind: icon), "\(identifier) did not close")
         XCTAssertTrue(app.buttons["bean-entry-save"].exists && origin.exists, "the tap on \(identifier) left the screen")
 
         // The whole origin row opens its list.
@@ -500,7 +502,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
                 shot.lifetime = .keepAlways
                 add(shot)
                 app.buttons["shelf-entry-delete-reason-close"].tap()
-                XCTAssertTrue(reason.waitForNonExistence(timeout: 10), "\(language): the reason did not close")
+                XCTAssertTrue(UITestKit.waitUntilClosed(reason, behind: remove), "\(language): the reason did not close")
             }
             XCTAssertFalse(app.buttons["shelf-entry-change-bean"].exists, "\(language): there is no Wrong coffee? control (M2-T189)")
             XCTAssertFalse(element("shelf-entry-info-bean", in: app).exists, "\(language): no row repeats the coffee's name")
@@ -815,7 +817,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
                 icon.tap()
                 XCTAssertTrue(element("\(identifier)-text", in: app).waitForExistence(timeout: 10), "\(language): \(identifier) did not open")
                 app.buttons["\(identifier)-close"].tap()
-                XCTAssertTrue(element("\(identifier)-text", in: app).waitForNonExistence(timeout: 10))
+                XCTAssertTrue(UITestKit.waitUntilClosed(element("\(identifier)-text", in: app), behind: icon))
                 XCTAssertEqual(row.value as? String, value, "\(language): the tap on \(identifier) changed its row")
                 XCTAssertFalse(app.buttons["brew-timer-stop"].exists, "\(language): the tap on \(identifier) started the timer")
                 let after = XCTAttachment(screenshot: app.screenshot())
