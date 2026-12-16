@@ -353,7 +353,7 @@ final class RollbackPinSyncTests: XCTestCase {
     }
 
     func testAFailedWriteOfACreatedRecipeLeavesTheStoreAsBeforeTheAnswer() async throws {
-        try await pinAnswer("engine: recipe created", setup: localRecipe) { store, server in
+        try await pinAnswer("engine: recipe created", setup: { try self.localRecipe() }) { store, server in
             await self.drain(store, server)
         }
     }
