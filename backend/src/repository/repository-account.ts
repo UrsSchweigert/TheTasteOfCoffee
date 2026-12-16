@@ -9,6 +9,7 @@ import { PREFIX, appleOwnerKey, parseBrewSortKey, parseRecipeSortKey, parseShelf
 import type { Key } from './keys.ts';
 import { byId, epochSeconds, getItem, isConditionFailure, queryAll, rethrowConflict, storedItem, validValues } from './repository-core.ts';
 import type { RepoContext } from './repository-core.ts';
+import { isTwinOfV2 } from './repository-brew-state.ts';
 import { getProfile } from './repository-profile.ts';
 import { BrewItem, FeedbackItem, KeyAttributes, LabelPhotoItem, PendingLabelPhotoItem, RecipeItem, ShelfItem, TombstoneItem } from './repository-schemas.ts';
 import { BATCH_WRITE_ATTEMPTS, BATCH_WRITE_CONCURRENCY, BATCH_WRITE_SIZE, ITEM_TYPE, TOMBSTONE_TTL_SECONDS } from './repository-types.ts';
@@ -18,12 +19,13 @@ import type { AccountPhotos, AccountTombstone, ExportItems } from './repository-
  * Every exported item of the caller: the profile, shelf entries, brews,
  * recipes and label photo links, read by sort key prefix with all pages and
  * strongly consistent. Counters, pending uploads and brew pointers are left
- * out (they are not the caller's data). Each kind is sorted by ascending id.
+ * out (they are not the caller's data). Brews of both layouts (ADR 0103) are read; a v1 item with a v2 twin is skipped, so each brew
+ * is exported once. Each kind is sorted by ascending id.
  */
 export async function exportItems(ctx: RepoContext, user: UserId): Promise<ExportItems> {
   const pk = userPk(user);
-  const of = async <T>(prefix: string, isSortKey: (sk: string) => boolean, map: (item: unknown) => T): Promise<T[]> =>
-    (await queryAll(ctx, pk, prefix)).map((item) => {
+  const of = async <T>(prefix: string, isSortKey: (sk: string) => boolean, map: (item: unknown) => T, skip?: (item: Record<string, unknown>) => boolean): Promise<T[]> =>
+    (await queryAll(ctx, pk, prefix)).filter((item) => skip?.(item) !== true).map((item) => {
       const sk = typeof item.sk === 'string' ? item.sk : '';
       if (!isSortKey(sk)) throw new CorruptItemError('stored item does not match its sort key prefix');
       return map(item);
@@ -38,7 +40,7 @@ export async function exportItems(ctx: RepoContext, user: UserId): Promise<Expor
     of(PREFIX.brew, (sk) => parseBrewSortKey(sk) !== undefined, (item) => {
       const stored = storedItem(BrewItem, item, pk, 'brew');
       return { brew_id: stored.brewId, values: stored.values };
-    }),
+    }, isTwinOfV2),
     of(PREFIX.recipe, (sk) => parseRecipeSortKey(sk) !== undefined, (item) => {
       const stored = storedItem(RecipeItem, item, pk, 'recipe');
       return { recipe_id: stored.recipeId, values: stored.values };
