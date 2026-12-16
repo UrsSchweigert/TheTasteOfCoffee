@@ -1,6 +1,6 @@
 # Restore drill on dev (M19-T33)
 
-Status: run on 2026-12-16 (see section 6). The lead runs it after the owner has applied the policy change in
+Status: run on 2026-12-16 (see section 6); the two copies were deleted afterwards with the owner's written yes. The lead runs it after the owner has applied the policy change in
 section 1. Source of the steps: `infra/README.md` ("Restore from an export"), ADR 0017 (deletion log),
 `docs/05-system-design.md` (Persistence and recovery).
 
