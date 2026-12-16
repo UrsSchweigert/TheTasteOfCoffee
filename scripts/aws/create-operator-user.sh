@@ -2,8 +2,8 @@
 # Operator tool. Run ONCE by the owner, as the account root user or an admin
 # identity, never by an agent (CLAUDE.md: anything that touches a real AWS account).
 # Creates the IAM user CupmarkOperator that the lead session on the Mac uses
-# (ADR 0054, addendum 2026-12-09) instead of the root user, with two scoped managed
-# policies. Changes nothing else; touches no resource it does not own (invariant 9).
+# (ADR 0054, addendum 2026-12-09) instead of the root user, with three scoped managed
+# policies (the third is the restore drill, docs/design/restore-drill.md). Changes nothing else; touches no resource it does not own (invariant 9).
 #
 #   scripts/aws/create-operator-user.sh --print-policy   # prints both policies, no AWS call
 #   scripts/aws/create-operator-user.sh                  # dry run: prints what it would do
@@ -21,8 +21,8 @@ set -euo pipefail
 
 REGION="eu-central-1"
 USER_NAME="CupmarkOperator"
-POLICIES=(CupmarkOperatorDeploy CupmarkOperatorChecks)
-FILES=(cupmark-operator-deploy-policy.json cupmark-operator-checks-policy.json)
+POLICIES=(CupmarkOperatorDeploy CupmarkOperatorChecks CupmarkOperatorRestoreDrill)
+FILES=(cupmark-operator-deploy-policy.json cupmark-operator-checks-policy.json cupmark-operator-restore-drill-policy.json)
 HERE="$(cd "$(dirname "$0")" && pwd)"
 APPLY=0; NEW_KEY=0; PRINT=0; SHOW=0; PROFILE="cupmark-operator"
 for arg in "$@"; do
@@ -43,7 +43,7 @@ render() { sed -e "s/\${ACCOUNT}/$ACCOUNT/g" -e "s/\${REGION}/$REGION/g" "$1"; }
 
 if [[ $PRINT -eq 1 ]]; then
   ACCOUNT="<ACCOUNT>"   # no AWS call: the placeholder stands for your account id
-  for i in 0 1; do echo "# ${POLICIES[$i]}"; render "$HERE/${FILES[$i]}"; done
+  for i in 0 1 2; do echo "# ${POLICIES[$i]}"; render "$HERE/${FILES[$i]}"; done
   exit 0
 fi
 
@@ -93,8 +93,8 @@ upsert_policy() { # name file
   fi
 }
 
-# 1. The two scoped policies (IAM only, free)
-for i in 0 1; do upsert_policy "${POLICIES[$i]}" "$HERE/${FILES[$i]}"; done
+# 1. The three scoped policies (IAM only, free)
+for i in 0 1 2; do upsert_policy "${POLICIES[$i]}" "$HERE/${FILES[$i]}"; done
 
 # 2. The user (skipped when it exists)
 USER_EXISTS=0
