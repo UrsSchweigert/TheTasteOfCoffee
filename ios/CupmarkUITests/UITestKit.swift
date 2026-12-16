@@ -501,6 +501,12 @@ enum UITestKit {
     /// import the app.
     static let trafficArgument = "-CupmarkUITestStubTraffic"
 
+    /// The launches of the tests that start through `RootView` on the stub network (M19-T57, `UITestRootMode`): a sign-in
+    /// that succeeds, a saved sign-in that can no longer be refreshed, and no network at all.
+    static let signInSucceedsArgument = "-CupmarkUITestSignInSucceeds"
+    static let sessionExpiredArgument = "-CupmarkUITestSessionExpired"
+    static let offlineArgument = "-CupmarkUITestOffline"
+
     /// Waits until the stub API has answered at least the given number of requests for each path of `paths` (a path
     /// matches by its end, so `["community": 1]` is the community read of whatever bean, `["/rankings": 1]` the ranking),
     /// and none is in flight (the launch needs `trafficArgument`). The positive sign for "the answer is in" before a

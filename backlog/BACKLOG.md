@@ -11040,7 +11040,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Same as M19-T54 for the last third; after it, about 60 UI flow tests remain (the number is reported) and `scripts/ci/smoke-ui-tests.test.mjs` still lists a smoke set of about 25 that exists.
 
 ### M19-T57 iOS: three to five UI tests through the real root view with a stubbed network
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: q-uitests-2
 - depends: M19-T53

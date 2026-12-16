@@ -17,11 +17,33 @@ enum UITestAuth {
         ])
     }
 
-    /// Signed in as `account`, or signed out for nil. Signing in again is cancelled at once.
+    /// Signed in as `account`, or signed out for nil. Signing in again is cancelled at once, unless the launch says
+    /// `UITestRootMode.signInSucceedsArgument`.
     static func model(config: StageConfig, signedInAs account: AccountID?) -> AuthModel {
+        model(config: config, session: session(signedInAs: account))
+    }
+
+    /// The session of a launch (M19-T57): a real `AuthSession` on an in-memory credential and the fake token endpoint.
+    static func session(signedInAs account: AccountID?) -> AuthSession {
         let credential = account.map { StoredCredential(refreshToken: "ui-test-refresh-token", accountID: $0) }
-        let session = AuthSession(endpoint: UITestTokenEndpoint(), store: UITestCredentialStore(credential))
-        return AuthModel(hostedUI: HostedUI(config: config), session: session, authenticator: UITestWebAuthenticator())
+        return AuthSession(endpoint: UITestTokenEndpoint(), store: UITestCredentialStore(credential))
+    }
+
+    /// The model over `session`, so a launch can give the API client the same session.
+    static func model(config: StageConfig, session: AuthSession) -> AuthModel {
+        AuthModel(hostedUI: HostedUI(config: config), session: session, authenticator: UITestWebAuthenticator())
+    }
+
+    /// An id token of the shape the app reads (`IDTokenClaims`): header, payload with `sub`, signature. The app reads
+    /// the `sub` only and verifies nothing; nothing here is a secret, and no server ever sees it.
+    static func idToken(subject: String) -> String {
+        func part(_ text: String) -> String {
+            Data(text.utf8).base64EncodedString()
+                .replacingOccurrences(of: "+", with: "-")
+                .replacingOccurrences(of: "/", with: "_")
+                .replacingOccurrences(of: "=", with: "")
+        }
+        return [part("{\"alg\":\"none\"}"), part("{\"sub\":\"\(subject)\"}"), "signature"].joined(separator: ".")
     }
 }
 
@@ -47,24 +69,47 @@ final class UITestCredentialStore: CredentialStore, @unchecked Sendable {
     }
 }
 
-/// Cognito's token endpoint, refusing every exchange and refresh. Signing out revokes nothing.
+/// Cognito's token endpoint, refusing every exchange and refresh. Signing out revokes nothing. Two launches of
+/// `RootView` change it (M19-T57): `signInSucceedsArgument` redeems a code for the fixture account's tokens, and
+/// `sessionExpiredArgument` answers every refresh with `invalid_grant`, as Cognito does for an ended session.
 struct UITestTokenEndpoint: TokenEndpoint {
     func exchange(code: String, verifier: String) async throws -> TokenResponse {
-        throw AuthError.authorizationFailed
+        guard UITestRootMode.signInSucceeds else {
+            throw AuthError.authorizationFailed
+        }
+        return TokenResponse(
+            accessToken: "ui-test-access-token",
+            idToken: UITestAuth.idToken(subject: UITestFixtures.subject),
+            refreshToken: "ui-test-refresh-token",
+            expiresIn: 3_600
+        )
     }
 
     func refresh(refreshToken: String) async throws -> TokenResponse {
+        if UITestRootMode.sessionExpired {
+            throw AuthError.invalidGrant
+        }
         throw AuthError.invalidResponse
     }
 
     func revoke(refreshToken: String) async throws {}
 }
 
-/// The web sheet, closed by the user before it opens.
+/// The web sheet, closed by the user before it opens; with `signInSucceedsArgument` it answers at once with the
+/// callback of the app's redirect, carrying the request's own `state` and a made-up code.
 struct UITestWebAuthenticator: WebAuthenticator {
     @MainActor
     func authenticate(url: URL, callbackScheme: String) async throws -> URL {
-        throw AuthError.cancelled
+        guard UITestRootMode.signInSucceeds,
+              let state = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "state" })?.value,
+              var callback = URLComponents(string: StageConfig.redirectURLString) else {
+            throw AuthError.cancelled
+        }
+        callback.queryItems = [URLQueryItem(name: "code", value: "ui-test-code"), URLQueryItem(name: "state", value: state)]
+        guard let result = callback.url else {
+            throw AuthError.cancelled
+        }
+        return result
     }
 }
 #endif

@@ -188,7 +188,13 @@ final class UITestHarness {
     init(launch: UITestLaunch, vocabulary: VocabularyLoadState) {
         self.launch = launch
         self.vocabulary = vocabulary
-        let client = UITestAPI.makeClient()
+        // The session of the launch (M19-T57): the API client uses it as its token provider only when the launch is the
+        // expired session, so a refused refresh reaches `AuthModel` through the real chain.
+        let session = UITestAuth.session(signedInAs: launch.screen == .signIn ? nil : UITestFixtures.account)
+        let tokens: (any TokenProvider)? = UITestRootMode.sessionExpired
+            ? AccountTokenProvider(session: session, account: UITestFixtures.account)
+            : nil
+        let client = UITestAPI.makeClient(tokenProvider: tokens)
         self.client = client
         let config = UITestAuth.stageConfig()
         self.config = config
@@ -196,9 +202,8 @@ final class UITestHarness {
         let barcode = CanonicalBarcode(UITestFixtures.barcode)
         switch launch.screen {
         case .signIn, .onboarding, .shelf:
-            let signedIn = launch.screen != .signIn
             let withProfile = launch.screen == .shelf
-            auth = config.map { UITestAuth.model(config: $0, signedInAs: signedIn ? UITestFixtures.account : nil) }
+            auth = config.map { UITestAuth.model(config: $0, session: session) }
             sync = client.map { client in
                 SyncHost(
                     // The fixture's store, or an empty one for the first-run home screen (M14-T13).
