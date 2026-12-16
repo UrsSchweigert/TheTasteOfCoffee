@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.41.0
+  version: 0.41.1
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -65,7 +65,10 @@ info:
     the page cursor next_cursor on purpose); the four create routes (createBean, createShelfEntry, createBrew,
     createRecipe) accept an Idempotency-Key header (a UUID the app generates, never typed, not a user id); the
     shared 429 documents an optional Retry-After header; postFeedback's 429 always means the daily limit. A
-    client that sends none of the new inputs gets exactly the old behaviour. Rules
+    client that sends none of the new inputs gets exactly the old behaviour. Since 0.41.1 (M19-T77, ADR 0103)
+    GET /brews is in brew id order, newest created first, not by brewed_at (a client orders by brewed_at itself),
+    updated_since keeps that order, and brewed_at of a BrewInput is not before the year 1000 (400); no field
+    changed. Rules
     for this file, including the x-vocabulary extensions and the exceptions, are in contracts/README.md.
 
 security:
@@ -1414,7 +1417,13 @@ paths:
   /brews:
     get:
       operationId: listBrews
-      summary: List the caller's brews, newest first.
+      summary: List the caller's brews in brew id order (newest created first), not ordered by brewed_at.
+      description: >-
+        The list is in brew id order, newest created first (ADR 0103). It is not
+        ordered by `brewed_at`; a client orders by `brewed_at` itself. While the
+        migration of ADR 0103 lasts, brews of the old layout may come before the
+        others, so a client must not rely on any order across pages; it merges
+        by `brew_id`.
       parameters:
         - $ref: '#/components/parameters/CursorQuery'
         - $ref: '#/components/parameters/LimitQuery'
@@ -2424,7 +2433,9 @@ components:
         of a shelf entry, so the `curated_revision` joined to shelf entries
         (ADR 0069 point 7) is refreshed only by a full pull (no updated_since).
         The app therefore pulls in full at least once a day, on first start
-        and after full_resync (ADR 0101).
+        and after full_resync (ADR 0101). The items come in the same order as
+        without updated_since (by brew id for /brews), not by any changed
+        field (ADR 0103).
       schema:
         $ref: '#/components/schemas/SyncCursor'
     IdempotencyKeyHeader:
@@ -4132,6 +4143,9 @@ components:
         shelf_entry_id:
           $ref: '#/components/schemas/Id'
         brewed_at:
+          description: >-
+            Not before the year 1000; an earlier value is 400, it is not clamped
+            (ADR 0103).
           $ref: '#/components/schemas/Timestamp'
         parameters:
           $ref: '#/components/schemas/BrewParameters'
