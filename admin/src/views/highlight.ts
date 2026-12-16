@@ -1,9 +1,9 @@
 // The Highlight pool (GET /admin/highlight_pool, PUT /admin/highlight_pool/{coffee_id}, ADR 0095):
-// one card per flagged coffee, filtered with buttons (quality) and a select (country ids taken
-// from the answers), paged with the server's cursor. Good and Poor set the operator's override.
+// one card per flagged coffee, filtered with buttons (quality) and a select (countries taken
+// from the answers, named in the page's language from their codes; the filter sends the id), paged with the server's cursor. Good and Poor set the operator's override.
 import type { AdminApi, HighlightFilter, HighlightItem, HighlightQuality } from '../api.ts';
 import { el } from '../dom.ts';
-import { formatTime, label } from '../labels.ts';
+import { formatTime, label, language } from '../labels.ts';
 import { problemText } from './health.ts';
 
 const QUALITY_FILTERS: readonly { readonly value: HighlightQuality | undefined; readonly name: string }[] = [
@@ -12,6 +12,17 @@ const QUALITY_FILTERS: readonly { readonly value: HighlightQuality | undefined; 
   { value: 'poor', name: 'Poor' },
 ];
 
+/** The country's name in the page's language, from its code; the id only when no name can be built. */
+export function countryName(item: { readonly country_id?: string; readonly country_code?: string }): string | undefined {
+  if (item.country_id === undefined) return undefined;
+  if (item.country_code === undefined) return item.country_id;
+  try {
+    return new Intl.DisplayNames([language()], { type: 'region' }).of(item.country_code.toUpperCase()) ?? item.country_id;
+  } catch {
+    return item.country_id;
+  }
+}
+
 type SetQuality = (coffeeId: string, quality: HighlightQuality) => void;
 
 export function renderHighlight(item: HighlightItem, onSet: SetQuality): HTMLElement {
@@ -19,7 +30,7 @@ export function renderHighlight(item: HighlightItem, onSet: SetQuality): HTMLEle
   const add = (name: string, value: string): void => {
     facts.append(el('div', { class: 'fact' }, el('dt', {}, name), el('dd', {}, value)));
   };
-  add('Country', item.country_id ?? 'Unknown');
+  add('Country', countryName(item) ?? 'Unknown');
   add('Quality', label(item.quality));
   add('Source', label(item.source));
   add('Set', formatTime(item.set_at));
@@ -47,7 +58,7 @@ export function showHighlight(api: AdminApi, into: HTMLElement, onUnauthorized: 
   let load = 0;
   let save = 0;
   let loading = false;
-  const countries = new Set<string>();
+  const countries = new Map<string, string>();
   const list = el('ul', { class: 'cards' });
   const status = el('p', { class: 'note', role: 'status' });
   const more = el('button', { type: 'button', class: 'button', hidden: '' }, 'Load more');
@@ -59,7 +70,8 @@ export function showHighlight(api: AdminApi, into: HTMLElement, onUnauthorized: 
   const syncCountries = (): void => {
     const chosen = countrySelect.value;
     countrySelect.replaceChildren(el('option', { value: '' }, 'Country: any'));
-    for (const id of [...countries].sort()) countrySelect.append(el('option', { value: id }, id));
+    const byName = [...countries].sort(([idA, a], [idB, b]) => a.localeCompare(b, language()) || (idA < idB ? -1 : idA > idB ? 1 : 0));
+    for (const [id, name] of byName) countrySelect.append(el('option', { value: id }, name));
     countrySelect.value = chosen;
   };
 
@@ -129,7 +141,7 @@ export function showHighlight(api: AdminApi, into: HTMLElement, onUnauthorized: 
       return;
     }
     for (const item of result.value.items) {
-      if (item.country_id !== undefined) countries.add(item.country_id);
+      if (item.country_id !== undefined) countries.set(item.country_id, countryName(item) ?? item.country_id);
       list.append(renderHighlight(item, setQuality));
     }
     syncCountries();

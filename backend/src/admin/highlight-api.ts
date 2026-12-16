@@ -77,7 +77,7 @@ async function itemOf(store: HighlightStore, flag: HighlightFlag): Promise<unkno
     quality: flag.quality,
     source: flag.by,
     set_at: flag.setAt,
-    ...(flag.countryCode === undefined ? {} : { country_id: countryId(flag.countryCode) }),
+    ...(flag.countryCode === undefined ? {} : { country_id: countryId(flag.countryCode), country_code: flag.countryCode }),
     ...(name === undefined ? {} : { name }),
   };
 }

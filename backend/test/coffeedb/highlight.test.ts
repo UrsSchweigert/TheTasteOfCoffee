@@ -230,7 +230,7 @@ describe('the admin pool routes', () => {
     const first = await a.call('PUT', put(1, 'good').path, { body: { quality: 'good' } });
     expect(first.status).toBe(200);
     const item = AdminHighlightPoolItemSchema.parse(first.body);
-    expect(item).toStrictEqual({ catalogue_coffee_id: idOf(1), quality: 'good', source: 'operator', set_at: NOW.toISOString(), country_id: countryId('fr'), name: 'Coffee 1 Example' });
+    expect(item).toStrictEqual({ catalogue_coffee_id: idOf(1), quality: 'good', source: 'operator', set_at: NOW.toISOString(), country_id: countryId('fr'), country_code: 'fr', name: 'Coffee 1 Example' });
     a.clock.now += 60_000;
     const snapshot = JSON.stringify([...a.table.items.entries()].filter(([, i]) => i.type === 'CDB_HIGHLIGHT'));
     const again = await a.call('PUT', put(1, 'good').path, { body: { quality: 'good' } });
@@ -299,6 +299,20 @@ describe('the admin pool routes', () => {
     expect((await a.call('POST', '/admin/highlight_pool', { body: {} })).status).toBe(404);
     expect((await a.call('DELETE', `/admin/highlight_pool/${idOf(1)}`)).status).toBe(404);
     expect((await a.call('GET', '/admin/highlight_pools')).status).toBe(404);
+  });
+
+  it('GET carries country_code with country_id, and neither for a flag without a country', async () => {
+    const a = adminSetup();
+    await a.know(1, 'fr');
+    await a.call('PUT', put(1, 'good').path, { body: { quality: 'good' } });
+    await a.flag(2, 'good', null);
+    const page = AdminHighlightPoolPageSchema.parse((await a.call('GET', '/admin/highlight_pool')).body);
+    const withCountry = page.items.find((i) => i.catalogue_coffee_id === idOf(1));
+    const without = page.items.find((i) => i.catalogue_coffee_id === idOf(2));
+    expect(withCountry).toMatchObject({ country_id: countryId('fr'), country_code: 'fr' });
+    expect(without).toBeDefined();
+    expect(without).not.toHaveProperty('country_id');
+    expect(without).not.toHaveProperty('country_code');
   });
 
   it('GET keeps the quality and country filters while paging, and a new filter starts at the top', async () => {

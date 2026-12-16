@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.11.0
+  version: 0.12.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -33,7 +33,8 @@ info:
     only to the operator; a refused text is 422 with reason ids and is never cleaned. Since 0.11.0
     (M10-T26a) the operator can withdraw one published tutorial picture at once (a dry-run
     pair under /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal), so GET
-    /tutorial_pictures/{picture_id} answers 404 for it; audit/v7 adds its decision id. Every other string is an id
+    /tutorial_pictures/{picture_id} answers 404 for it; audit/v7 adds its decision id. Since 0.12.0
+    (M19-T96) each item of GET /admin/highlight_pool that has a country_id also carries country_code, so the page can show the country's name in the page's language. Every other string is an id
     from contracts/audit/v7/audit.json (or an API enum of contracts/openapi.yaml,
     or a vocabulary id bound by x-vocabulary),
     a server-generated id or other value with an anchored pattern, or a
@@ -3721,6 +3722,9 @@ components:
       type: object
       additionalProperties: false
       required: [catalogue_coffee_id, quality, set_at]
+      dependentRequired:
+        country_id: [country_code]
+        country_code: [country_id]
       properties:
         catalogue_coffee_id:
           $ref: '#/components/schemas/Id'
@@ -3737,6 +3741,13 @@ components:
         country_id:
           description: The roaster's country, when the server knows it.
           $ref: '#/components/schemas/Id'
+        country_code:
+          description: >-
+            Since 0.12.0. The same country's code, response only and server
+            generated, so the page can show its name in the page's language
+            (Intl.DisplayNames). Present exactly when country_id is. The id,
+            never this code, is what the country filter sends (ADR 0053 point 3).
+          $ref: '#/components/schemas/CountryCode'
         name:
           description: The coffee's name as CoffeeDB has it, from the server's cache.
           type: string
