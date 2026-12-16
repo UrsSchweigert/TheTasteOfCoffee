@@ -58,5 +58,5 @@ Coffee feedback is prose and stars. It cannot be compared across people, it igno
 | Cold start: aggregates are empty at launch | Give-to-get teaser; seed with roaster partnerships; show the paid tier only for beans that pass the 3-rater threshold |
 | Specialty bags often have no barcode or share one across lots | Fallback entry by pick lists plus a label photo; operator curates |
 | Rating manipulation by roasters or fans | Every cup counts, but a user's cups of one bean on one day share one vote (at most 10 cups a day count); automatic plausibility rules; App Attest |
-| Free users object to their data being sold | Plain consent at onboarding; aggregates only; an opt-out that keeps the personal log working |
+| Free users object to their data being sold | Plain consent at onboarding; aggregates only; an opt-out that keeps the personal log working. Planned, pending the lawyer, built dark (ADR 0102, owner 2026-12-16): sharing always on for free people with a plain explanation in onboarding, an opt-out for subscribers only; today it is still the opt-in |
 | App Store commission cuts the margin | Enrol in the Small Business Program (15% instead of the standard rate) |
