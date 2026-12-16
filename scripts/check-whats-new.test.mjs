@@ -1,7 +1,10 @@
 // Tests of scripts/check-whats-new.mjs (M14-T55): the notes file of "What's new" and the rule that it changes
 // whenever the app does.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import {
   BACKLOG_FILE,
@@ -12,6 +15,7 @@ import {
   checkNotes,
   isAppPath,
   notesSaySomethingNew,
+  swiftCommentOnly,
 } from './check-whats-new.mjs';
 
 const languages = ['en', 'de'];
@@ -130,4 +134,32 @@ test('the repository\'s own notes file is complete', async () => {
   const notes = JSON.parse(readFileSync(NOTES_FILE, 'utf8'));
   const real = JSON.parse(readFileSync(CATALOG_FILE, 'utf8'));
   assert.deepEqual(checkNotes(notes, real, LANGUAGES, backlogTasks(readFileSync(BACKLOG_FILE, 'utf8'))), []);
+});
+
+test('a Swift file whose code did not change (comments only) is quiet; a changed file is not (M19-T50)', () => {
+  const quiet = (path) => path === 'ios/Cupmark/Brew/BrewDraft.swift';
+  assert.deepEqual(checkFollowsApp(['ios/Cupmark/Brew/BrewDraft.swift'], shipped, shipped, quiet), []);
+  assert.equal(checkFollowsApp(['ios/Cupmark/Brew/BrewDraft.swift', ...app], shipped, shipped, quiet).length, 1);
+  assert.equal(checkFollowsApp(['ios/Cupmark/Brew/BrewDraft.swift'], shipped, shipped).length, 1);
+});
+
+test('swiftCommentOnly reads the base and HEAD from git', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cmt-whatsnew-'));
+  const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'ignore' });
+  git('init', '-q');
+  git('config', 'user.email', 't@example.com');
+  git('config', 'user.name', 't');
+  mkdirSync(join(dir, 'ios/Cupmark'), { recursive: true });
+  const file = 'ios/Cupmark/A.swift';
+  writeFileSync(join(dir, file), '// old\nlet a = 1\n');
+  git('add', '.');
+  git('commit', '-qm', 'one');
+  writeFileSync(join(dir, file), 'let a = 1 // new\n');
+  git('commit', '-qam', 'two');
+  assert.equal(swiftCommentOnly('HEAD~1', file, dir), true);
+  writeFileSync(join(dir, file), 'let a = 2\n');
+  git('commit', '-qam', 'three');
+  assert.equal(swiftCommentOnly('HEAD~1', file, dir), false);
+  assert.equal(swiftCommentOnly('HEAD~1', 'ios/Cupmark/Missing.swift', dir), false);
+  assert.equal(swiftCommentOnly('HEAD~1', 'ios/Cupmark/Localizable.xcstrings', dir), false);
 });

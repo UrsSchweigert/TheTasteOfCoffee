@@ -35,7 +35,7 @@ struct AllPages<Item: Sendable>: Sendable {
     var fullResync = false
 }
 
-/// How `POST /feedback` ended when the server answered with a status of its own contract (M4-T27).
+/// How `POST /feedback` ended when the server answered with a status of its own contract.
 enum FeedbackDelivery: Equatable, Sendable {
     /// 204: the message is stored.
     case sent
@@ -48,7 +48,7 @@ enum FeedbackDelivery: Equatable, Sendable {
 
 /// The Cupmark API (contracts/openapi.yaml), one method per operation the app calls.
 ///
-/// - The base URL is injected (M2-T9 reads it from the stage configuration).
+/// - The base URL is injected (read from the stage configuration).
 /// - Methods, paths and success statuses come from the generated `API.Endpoint` table. Path
 ///   parameters are `ResourceID` or `LookupBarcode` values only.
 /// - Every request carries the bearer token of `tokenProvider`. The user is the token's
@@ -58,7 +58,7 @@ enum FeedbackDelivery: Equatable, Sendable {
 ///   `Idempotency-Key`, ADR 0101) throws an `APIError`. Error bodies are
 ///   not read. Nothing is logged, so no body, token or Open Food Facts text reaches a log
 ///   (docs/05, Security).
-/// - Label photo bytes go to S3 with the presigned POST of `createLabelPhotoUpload` (M2-T24),
+/// - Label photo bytes go to S3 with the presigned POST of `createLabelPhotoUpload`,
 ///   not through this client.
 final class APIClient: Sendable {
     /// `limit` of every page that `allShelfEntries()`, `allBrews()` and `allRecipes()` fetch,
@@ -69,7 +69,7 @@ final class APIClient: Sendable {
     /// The `limit` range of `GET /roasters` alone: pages of up to 200, one CoffeeDB source page (contract 0.24.0, ADR 0070
     /// point 3.4). Every other list keeps `limitRange`.
     static let roasterLimitRange = 1...200
-    /// The `look_limit` range of `GET /catalogue_daily` (contract 0.32.0, M7-T162; 1 to 100 before). Only the Test data row asks.
+    /// The `look_limit` range of `GET /catalogue_daily` (contract 0.32.0). Only the Test data row asks.
     static let lookLimitRange = 1...300
     /// `allPages` gives up with `invalidResponse` after this many pages, 100,000 items at
     /// `pageLimit`, so a faulty server cannot keep it paging.
@@ -172,7 +172,7 @@ final class APIClient: Sendable {
         case 429:
             return .throttled(retryAfterSeconds: response.retryAfterSeconds)
         case 500...599:
-            // Any 5xx is this one picture only (M7-T157): the server could not make it now (a write that kept racing, a
+            // Any 5xx is this one picture only: the server could not make it now (a write that kept racing, a
             // fetch that failed). It never pauses the other pictures.
             return .unavailable
         default:
@@ -309,9 +309,9 @@ final class APIClient: Sendable {
         return try decode(API.CatalogueCoffeePage.self, from: data)
     }
 
-    /// `GET /catalogue_daily` (M7-T102, ADR 0073): up to three coffees of the day. No body.
+    /// `GET /catalogue_daily` (ADR 0073): up to three coffees of the day. No body.
     /// `countryID` is the optional `country_id` query (since 0.29.0); the app sends none where it has no country signal.
-    /// `lookLimit` is the optional `look_limit` query (since 0.31.0, M7-T150; 1 to 300 since 0.32.0, M7-T162): only the Test
+    /// `lookLimit` is the optional `look_limit` query (1 to 300 since contract 0.32.0): only the Test
     /// data row asks for it (100, then up to 300 with "Next 100"); every other caller sends none and gets the default of 30.
     func getCatalogueDaily(countryID: ResourceID? = nil, lookLimit: Int? = nil) async throws -> API.CatalogueDaily {
         var query: [URLQueryItem] = []
@@ -328,7 +328,7 @@ final class APIClient: Sendable {
         return try decode(API.CatalogueDaily.self, from: data)
     }
 
-    /// `PUT /catalogue_coffees/{catalogue_coffee_id}/look_result` (M7-T146, ADR 0095 addendum, paid): one closed fact, good or
+    /// `PUT /catalogue_coffees/{catalogue_coffee_id}/look_result` (ADR 0095 addendum, paid): one closed fact, good or
     /// poor. Answers 204; 403, 404 and 429 throw the `APIError` of the status.
     func putCatalogueCoffeeLookResult(_ catalogueCoffeeID: ResourceID, result: API.HighlightQuality) async throws {
         _ = try await send(.putCatalogueCoffeeLookResult, path: ["catalogue_coffee_id": catalogueCoffeeID], body: encode(API.LookResultReport(result: result)))
@@ -456,7 +456,7 @@ final class APIClient: Sendable {
 
     // MARK: - Profile, export and account
 
-    /// `GET /profile`. `notFound` while there is no profile yet (onboarding, M2-T29).
+    /// `GET /profile`. `notFound` while there is no profile yet (onboarding).
     func getProfile() async throws -> API.Profile {
         let data = try await send(.getProfile)
         return try decode(API.Profile.self, from: data)
@@ -485,7 +485,7 @@ final class APIClient: Sendable {
         _ = try await send(.postFeedback, body: encode(request))
     }
 
-    /// `POST /feedback`, with the daily limit as an answer instead of an error (M4-T27). 204 is
+    /// `POST /feedback`, with the daily limit as an answer instead of an error. 204 is
     /// `sent`; 429 is `dailyLimit` with the optional `Retry-After` seconds of the contract; every
     /// other status throws the `APIError` of `postFeedback`. The message is never logged.
     func sendFeedback(_ request: API.FeedbackRequest) async throws -> FeedbackDelivery {
@@ -512,7 +512,7 @@ final class APIClient: Sendable {
 
     /// `DELETE /account`. Safe to repeat until it answers 204 (ADR 0017). `tokens` replaces the
     /// client's token provider for this request; account deletion passes an
-    /// `AccountTokenProvider`, so the request never carries another account's token (M2-T31).
+    /// `AccountTokenProvider`, so the request never carries another account's token.
     func deleteAccount(tokens: (any TokenProvider)? = nil) async throws {
         _ = try await send(.deleteAccount, tokens: tokens)
     }
@@ -587,7 +587,7 @@ final class APIClient: Sendable {
     }
 
     /// Whether `status` is a success of `endpoint`: its one documented status, and for the four creates also 200, the
-    /// answer to a repeat with the same `Idempotency-Key` (ADR 0101, M19-T64). The contract documents one 2xx per route
+    /// answer to a repeat with the same `Idempotency-Key` (ADR 0101). The contract documents one 2xx per route
     /// (the generator knows one), so the second one is named here and not in the generated table.
     static func isSuccess(_ status: Int, for endpoint: API.Endpoint) -> Bool {
         if status == endpoint.successStatus {
@@ -734,7 +734,7 @@ final class APIClient: Sendable {
         }
     }
 
-    /// What a failure of the token provider becomes (M2-T11). Only a failure that means
+    /// What a failure of the token provider becomes. Only a failure that means
     /// "sign in again" is `unauthorized`; a failure of Cognito itself is retryable, so the
     /// outbox backs off instead of signing the user out:
     /// - a network failure while refreshing stays `transport`;

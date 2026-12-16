@@ -16,8 +16,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(realpathSync(fileURLToPath(import.meta.url))), '..');
 
-/** The trees the rule covers. The iOS sweep (M19-T50) adds `ios/` here. */
-export const CHECKED_PATHS = ['backend/'];
+/** The trees the rule covers (the generated Swift files are skipped below). */
+export const CHECKED_PATHS = ['backend/', 'ios/'];
 const CHECKED_EXTENSIONS = /\.(ts|tsx|js|mjs|cjs|swift|sh)$/;
 const SKIPPED = /(^|\/)(node_modules|generated|Generated)\//;
 export const TASK_ID = /\bM\d+-T\d+[a-z]?\b/g;

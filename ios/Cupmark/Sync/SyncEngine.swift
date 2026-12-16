@@ -12,7 +12,7 @@ extension StoredShelfEntry: ServerIdentified {}
 extension StoredBrew: ServerIdentified {}
 extension StoredRecipe: ServerIdentified {}
 
-/// Sends one account's outbox (M2-T16, ADR 0025).
+/// Sends one account's outbox (ADR 0025).
 ///
 /// - One engine per account store. It sends one operation at a time, lowest sequence first,
 ///   and never starts the next before the current one has an outcome. A retry holds the
@@ -30,19 +30,19 @@ extension StoredRecipe: ServerIdentified {}
 ///   409 on a shelf replace reverts the bean (D14) and sends the rest again. A 404 on a
 ///   replace is followed by a read of the item: 404 removes the local item, 200 means a
 ///   reference was refused and parks the operation.
-/// - Every create carries an `Idempotency-Key` (M19-T64, ADR 0101): a UUID made when the create
+/// - Every create carries an `Idempotency-Key` (ADR 0101): a UUID made when the create
 ///   is first sent and kept on the operation. A create that was sent without a clear answer
 ///   (`sentWithoutAnswer`, also after the app was ended mid-request) is sent again with the same
 ///   key and the same body (`sentBody`), so a server that stored the first one answers it (200)
 ///   and creates nothing. The engine no longer lists the resource to find it.
-/// - A pending bean (M2-T25) is looked up when its `lookUp` operation comes: `GET
+/// - A pending bean is looked up when its `lookUp` operation comes: `GET
 ///   /barcodes/{barcode}` (a known bean is used), then Open Food Facts through the backend (a
 ///   miss is created as it is, a hit waits for the user's confirmation). A look-up that cannot
 ///   run now waits for its next attempt without holding the queue: only the operations of
 ///   items that name its bean wait with it (`AccountStore.nextOutboxOperation(at:)`).
 ///
 /// - When the outbox is empty the run loop runs `onIdle` in the drain's slot: `SyncHost`
-///   pulls there (M2-T17), so a pull never overlaps a drain and local writes go out first.
+///   pulls there, so a pull never overlaps a drain and local writes go out first.
 ///
 /// It runs off the main actor, in its own actor with a sync store: its own context on the app
 /// store's container (`Store/AccountStore+SyncContext.swift`). The screens see its saves through
@@ -53,14 +53,14 @@ extension StoredRecipe: ServerIdentified {}
 /// The run loop's state (`start`, `stop`, `kick` and the callbacks) is reachable from any actor.
 ///
 /// This file holds the run loop, the drain and the dispatch of each operation (`process`). The
-/// steps live in extensions (M19-T74): `SyncEngine+Create.swift` (creates and the bean's create),
+/// steps live in extensions: `SyncEngine+Create.swift` (creates and the bean's create),
 /// `SyncEngine+LookUp.swift` (the pending bean look-up), `SyncEngine+Replace.swift`,
 /// `SyncEngine+Delete.swift`, `SyncEngine+Profile.swift` and `SyncEngine+Helpers.swift` (what every
 /// step shares). They all run on this actor, with its one sync store.
 actor SyncEngine {
     enum DrainResult: Equatable, Sendable {
         /// Nothing is left to send now: parked operations are not counted, nor a bean look-up
-        /// that waits and the operations that wait for its bean (M2-T25).
+        /// that waits and the operations that wait for its bean.
         case idle
         /// The next operation backs off until then.
         case waiting(until: Date)
@@ -102,7 +102,7 @@ actor SyncEngine {
     }
 
     /// Work that must not overlap a drain, run by the run loop each time the outbox is empty
-    /// (`SyncHost` pulls here, M2-T17). While it runs, `drain()` answers `.busy`; a `kick()`
+    /// (`SyncHost` pulls here). While it runs, `drain()` answers `.busy`; a `kick()`
     /// meanwhile makes the loop drain again as soon as it returns.
     nonisolated var onIdle: (@MainActor @Sendable () async -> IdleOutcome)? {
         get { control.withLock { state in state.onIdle } }
@@ -116,8 +116,8 @@ actor SyncEngine {
         set { control.withLock { state in state.nextIdleWake = newValue } }
     }
 
-    /// How long a bean look-up waits after the daily Open Food Facts lookup cap answered 429
-    /// (M2-T25). Other operations go out meanwhile.
+    /// How long a bean look-up waits after the daily Open Food Facts lookup cap answered 429.
+    /// Other operations go out meanwhile.
     nonisolated static let lookUpLimitWait: TimeInterval = 3600
 
     /// How often a step is run again at once after the user wrote during it
@@ -466,7 +466,7 @@ actor SyncEngine {
         case next
         /// Back off, then send this one again.
         case retry
-        /// The operation waits without holding the queue (a bean look-up, M2-T25): go on with
+        /// The operation waits without holding the queue (a bean look-up): go on with
         /// the next one that does not depend on it.
         case deferred
         case signInRequired
@@ -511,7 +511,7 @@ actor SyncEngine {
                 return outcome
             }
         case (.shelfEntry, .changeBean):
-            // The change of coffee itself (M2-T152): sent as it is.
+            // The change of coffee itself: sent as it is.
             return try await replaceShelfEntry(sequence, localID)
         case (.shelfEntry, .delete):
             return try await delete(sequence, localID, resource: .shelfEntry, find: store.shelfEntry(localID:)) { id in

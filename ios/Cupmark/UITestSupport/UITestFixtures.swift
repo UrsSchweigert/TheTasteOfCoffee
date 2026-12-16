@@ -2,7 +2,7 @@
 import Foundation
 import UIKit
 
-/// The data of a UI-test launch (M2-T33). Every vocabulary value comes from the generated
+/// The data of a UI-test launch. Every vocabulary value comes from the generated
 /// enums (first, last or the first few entries of a list), never from a list typed here, so
 /// the fixtures follow the vocabulary. Names and ids are made up. Every id is a valid contract
 /// id (a ULID: Crockford base32 without I, L, O and U).
@@ -13,7 +13,7 @@ import UIKit
 /// - on the first bag, rated brews of the first three methods, one unrated brew (the newest,
 ///   for the rating screen) and one recipe more than the bag's screen lists inline, so
 ///   "All Recipes" is offered;
-/// - three brew photos on the first two rated brews, for the gallery (M2-T43);
+/// - three brew photos on the first two rated brews, for the gallery;
 /// - with `withProfile`, a profile without consent, so onboarding is over.
 /// Everything is `synced`, so the outbox is empty and nothing is ever sent.
 enum UITestFixtures {
@@ -22,41 +22,41 @@ enum UITestFixtures {
     /// A valid EAN-13. The stub API knows it (`UITestAPI`).
     static let barcode = "4006381333931"
 
-    /// Launch argument (M2-T92): the lookup of `barcode` finds an Open Food Facts hit instead of the catalogue bean,
+    /// Launch argument: the lookup of `barcode` finds an Open Food Facts hit instead of the catalogue bean,
     /// so the confirm screen is on the screen, with the first species, process and the last roast level already
     /// picked (the pick lists are driven by the unit tests; the UI test reads the reference card they give).
     static let openFoodFactsHitArgument = "-CupmarkUITestOpenFoodFactsHit"
 
-    /// Launch argument (M2-T111), used together with `openFoodFactsHitArgument`: the hit says `looks_like_coffee: no`
+    /// Launch argument, used together with `openFoodFactsHitArgument`: the hit says `looks_like_coffee: no`
     /// (an orange juice), so the confirm screen shows "This does not look like coffee".
     static let notCoffeeArgument = "-CupmarkUITestNotCoffee"
 
-    /// Launch argument (M2-T101): `POST /beans` creates the bean (the stub answers 201 with the catalogue bean), for
+    /// Launch argument: `POST /beans` creates the bean (the stub answers 201 with the catalogue bean), for
     /// the one-flow UI tests that describe a bean and for the Open Food Facts hit; without it the stub says 503.
     static let beanCreatedArgument = "-CupmarkUITestBeanCreated"
 
-    /// Launch argument (M2-T128), used together with `beanCreatedArgument`: `POST /beans` answers with the described
+    /// Launch argument, used together with `beanCreatedArgument`: `POST /beans` answers with the described
     /// bean, which has no catalogue name, so the confirm screen asks for the bag's name.
     static let namelessBeanArgument = "-CupmarkUITestNamelessBean"
 
-    /// Launch argument (M4-T27): the stub answers `POST /feedback` with the daily limit (429 and a `Retry-After`)
+    /// Launch argument: the stub answers `POST /feedback` with the daily limit (429 and a `Retry-After`)
     /// instead of 204, so the limit message is on the screen.
     static let feedbackLimitArgument = "-CupmarkUITestFeedbackLimit"
 
-    /// Launch argument (M4-T23): `-CupmarkUITestCommunity <mode>` makes the stub answer `GET /beans/<catalogueBeanID>/community`
+    /// Launch argument: `-CupmarkUITestCommunity <mode>` makes the stub answer `GET /beans/<catalogueBeanID>/community`
     /// with a fixed body (`UITestCommunityMode`); without it the route answers 503, so the community values stay hidden.
     static let communityArgument = "-CupmarkUITestCommunity"
 
-    /// Launch argument (M4-T25): `-CupmarkUITestRankings <mode>` makes the stub answer `GET /rankings` with a fixed page
+    /// Launch argument: `-CupmarkUITestRankings <mode>` makes the stub answer `GET /rankings` with a fixed page
     /// (`UITestRankingsMode`) and `GET /beans/<id>` with the fixture beans, for Explore; without it both answer 503.
     static let rankingsArgument = "-CupmarkUITestRankings"
     /// A ranked bean the catalogue cannot read (its `GET /beans/<id>` answers 503): Explore shows a plain title for it.
     static let unreadBeanID = "01JD00000000000000000000B9"
-    /// Three more ranked beans of the `many` ranking (M14-T54), so the community shelf has a second page: each answers as
+    /// Three more ranked beans of the `many` ranking, so the community shelf has a second page: each answers as
     /// the described bean under its own id.
     static let moreRankedBeanIDs = ["01JD00000000000000000000BA", "01JD00000000000000000000BB", "01JD00000000000000000000BC"]
 
-    /// Launch argument (M2-T125, M2-T129): on the describe screen a made-up label photo is attached; on the `shelf`
+    /// Launch argument: on the describe screen a made-up label photo is attached; on the `shelf`
     /// launch the first bag has its own label photo on the device and the catalogue bean has an Open Food Facts picture
     /// (`catalogueImageID`, which the stub serves), so the bag screen shows the own photo there and the catalogue picture
     /// on another bag of that bean (with `-CupmarkUITestManyBags`). Off by default: no bag has a photo.
@@ -68,20 +68,20 @@ enum UITestFixtures {
         ProcessInfo.processInfo.arguments.contains(labelPhotoArgument)
     }
 
-    /// Launch argument (M2-T156), used together with `labelPhotoArgument`: the first bag's own photo is a large
+    /// Launch argument, used together with `labelPhotoArgument`: the first bag's own photo is a large
     /// made-up package, so the shelf bag gets a photo label and not only colours. With the pick flow's argument the
     /// picture of the first "New today" coffee is that package too (`GET /catalogue_pictures/<pickPictureID>`).
     static let packageLookArgument = "-CupmarkUITestPackageLook"
 
-    /// Launch argument (M7-T111), with the pick flow's argument: the picture work finds no package in a picture (a
+    /// Launch argument, with the pick flow's argument: the picture work finds no package in a picture (a
     /// plain product shot), so the look is poor and a "New today" card is the stock bag with the whole picture on it.
     static let plainProductShotArgument = "-CupmarkUITestPlainProductShot"
 
-    /// Launch argument (M14-T48), followed by a number of seconds: `GET /catalogue_daily` answers that much later, so a
+    /// Launch argument, followed by a number of seconds: `GET /catalogue_daily` answers that much later, so a
     /// test sees "Highlight of the day" come after the loading gate's time limit.
     static let slowDailyArgument = "-CupmarkUITestSlowDaily"
 
-    /// Launch argument (M14-T78), followed by a number: the first that many `GET /catalogue_daily` requests of the launch
+    /// Launch argument, followed by a number: the first that many `GET /catalogue_daily` requests of the launch
     /// fail with 503, the next ones are answered as the pick mode says, so a test sees the retry replace the placeholder.
     static let dailyFailFirstArgument = "-CupmarkUITestDailyFailFirst"
 
@@ -146,16 +146,16 @@ enum UITestFixtures {
     private static let brewPhotoFolder = FileManager.default.temporaryDirectory
         .appending(path: "CupmarkUITestBrewPhotos-\(UUID().uuidString)", directoryHint: .isDirectory)
 
-    /// The bags' own label photos of this launch (M2-T129), the same way.
+    /// The bags' own label photos of this launch, the same way.
     private static let bagPhotoFolder = FileManager.default.temporaryDirectory
         .appending(path: "CupmarkUITestBagPhotos-\(UUID().uuidString)", directoryHint: .isDirectory)
 
-    /// The pictures made from the bags' photos in this launch (M2-T156), the same way.
+    /// The pictures made from the bags' photos in this launch, the same way.
     private static let bagLookFolder = FileManager.default.temporaryDirectory
         .appending(path: "CupmarkUITestBagLooks-\(UUID().uuidString)", directoryHint: .isDirectory)
 
     /// The foreground mask of Vision may not work in a simulator, so a UI-test launch gives the picture work a known
-    /// one (M2-T156): the middle of the photo is the package, with two lines of text on it and no flat front found.
+    /// one: the middle of the photo is the package, with two lines of text on it and no flat front found.
     private static let packageVision = PackageVision(
         mask: { image in
             if ProcessInfo.processInfo.arguments.contains(plainProductShotArgument) {
@@ -199,7 +199,7 @@ enum UITestFixtures {
         return BrewPhotoBackupSetting(defaults: defaults)
     }()
 
-    /// The statistics method choice of a UI-test launch (M2-T50): its own `UserDefaults` suite,
+    /// The statistics method choice of a UI-test launch: its own `UserDefaults` suite,
     /// emptied at the first use in the process, so every launch starts on "all methods".
     static let statisticsMethodSetting: StatisticsMethodSetting = {
         let suite = "cupmark-ui-test-statistics-method"
@@ -210,7 +210,7 @@ enum UITestFixtures {
         return StatisticsMethodSetting(defaults: defaults)
     }()
 
-    /// The nearby section's choices of a UI-test launch (M2-T73b): its own `UserDefaults` suite, emptied at
+    /// The nearby section's choices of a UI-test launch: its own `UserDefaults` suite, emptied at
     /// every call, so a launch starts with the default radii and the device's real choices are never read or
     /// written. `shown` is false for a launch that does not ask for the section, so the other UI tests see the
     /// title screen as before.
@@ -229,25 +229,25 @@ enum UITestFixtures {
         AccountID(subject: subject)
     }
 
-    /// Launch argument (M14-T3): the newest fixture brew is two minutes old, so a brew of the last 20 minutes exists.
+    /// Launch argument: the newest fixture brew is two minutes old, so a brew of the last 20 minutes exists.
     static let recentBrewArgument = "-CupmarkUITestRecentBrew"
-    /// Launch argument (M14-T34): two more fixture brews of the last 20 minutes (three with `recentBrewArgument`).
+    /// Launch argument: two more fixture brews of the last 20 minutes (three with `recentBrewArgument`).
     static let threeRecentBrewsArgument = "-CupmarkUITestThreeRecentBrews"
-    /// Launch argument (M2-T198): the second fixture bag has one rated brew that scores `overall` only, so it has a
+    /// Launch argument: the second fixture bag has one rated brew that scores `overall` only, so it has a
     /// score and too few criteria for the diagram.
     static let overallOnlyBrewArgument = "-CupmarkUITestOverallOnlyBrew"
-    /// Launch argument (M14-T3): the first fixture bag has the person's own name, `ownBagName`.
+    /// Launch argument: the first fixture bag has the person's own name, `ownBagName`.
     static let ownBagNameArgument = "-CupmarkUITestOwnBagName"
     /// The own name of the first bag with `ownBagNameArgument`.
     static let ownBagName = "Morning bag"
-    /// Launch argument (M14-T75): the first fixture bag has a long own name, `longBagName`, which must fit in two lines
+    /// Launch argument: the first fixture bag has a long own name, `longBagName`, which must fit in two lines
     /// on the bag screen.
     static let longBagNameArgument = "-CupmarkUITestLongBagName"
     /// The own name of the first bag with `longBagNameArgument`: as long as an own name may be (`BagTextRules.maxCharacters`,
     /// 40 characters), so it needs two lines at the title size.
     static let longBagName = "Ethiopia Yirgacheffe Washed Natural Lot"
 
-    /// Launch argument (M14-T13): the `shelf` launch starts with a store that holds the profile and nothing else (no
+    /// Launch argument: the `shelf` launch starts with a store that holds the profile and nothing else (no
     /// bag, no brew), the home screen of a person who has just finished onboarding. Off by default.
     static let emptyShelfArgument = "-CupmarkUITestEmptyShelf"
 
@@ -304,7 +304,7 @@ enum UITestFixtures {
         let catalogue = try model(store.bean(localID: store.addBean(syncState: .synced) { StoredBean(catalogueBean()) }))
         let described = try model(store.bean(localID: store.addBean(syncState: .synced) {
             let bean = StoredBean(describedBean())
-            // With `recentCoffeeArgument` (M14-T32) a bag was made from the pick flow's coffee, so its roaster's list
+            // With `recentCoffeeArgument` a bag was made from the pick flow's coffee, so its roaster's list
             // has a Recent entry. Off by default: other tests see the list as it is.
             if ProcessInfo.processInfo.arguments.contains(recentCoffeeArgument) {
                 bean.catalogueCoffeeID = pickCoffeeID
@@ -316,13 +316,13 @@ enum UITestFixtures {
         let entry = try model(store.shelfEntry(localID: store.addShelfEntry(bean: catalogue, syncState: .synced) {
             StoredShelfEntry(entryInput, serverID: shelfEntryID)
         }))
-        // With `ownBagNameArgument` (M14-T3) the first bag has the person's own name (ADR 0058: on the device only),
+        // With `ownBagNameArgument` the first bag has the person's own name (ADR 0058: on the device only),
         // so the Add Brew pill names it. Off by default: other tests read the catalogue's name.
         if ProcessInfo.processInfo.arguments.contains(ownBagNameArgument) || ProcessInfo.processInfo.arguments.contains(longBagNameArgument) {
             let name = ProcessInfo.processInfo.arguments.contains(longBagNameArgument) ? longBagName : ownBagName
             try store.setOwnTexts(name: name, maker: nil, for: entry)
         }
-        // The first bag's own label photo (M2-T129), as the add flow keeps it.
+        // The first bag's own label photo, as the add flow keeps it.
         if hasPackagePhotos {
             let large = ProcessInfo.processInfo.arguments.contains(packageLookArgument)
             try store.bagLabelPhotos?.write(labelPhoto: large ? packageJPEG() : UITestBrewPhotoPicker.fixtureJPEG(), for: entry.localID)
@@ -330,7 +330,7 @@ enum UITestFixtures {
         let secondInput = try shelfEntryInput(beanID: describedBeanID, roastedDaysAgo: 20, now: now, calendar: calendar)
         let second = try model(store.shelfEntry(localID: store.addShelfEntry(bean: described, syncState: .synced) {
             let bag = StoredShelfEntry(secondInput, serverID: secondShelfEntryID)
-            // With `-CupmarkUITestFinishedBag` (M2-T90) the second bag is finished, so the title screen shows
+            // With `-CupmarkUITestFinishedBag` the second bag is finished, so the title screen shows
             // the "Finished" header. Off by default: other tests count the fixture's two current bags.
             if ProcessInfo.processInfo.arguments.contains("-CupmarkUITestFinishedBag") {
                 bag.finished = true
@@ -338,7 +338,7 @@ enum UITestFixtures {
             }
             return bag
         }))
-        // With `-CupmarkUITestManyBags` (M2-T107) two more bags stand on the shelf (four bags, five tiles), so the
+        // With `-CupmarkUITestManyBags` two more bags stand on the shelf (four bags, five tiles), so the
         // row is wider than the scene and a squeezed tile would show. Off by default: other tests count two bags.
         if ProcessInfo.processInfo.arguments.contains("-CupmarkUITestManyBags") {
             for (beanID, serverID, bean) in [(catalogueBeanID, "01JD00000000000000000000S3", catalogue), (describedBeanID, "01JD00000000000000000000S4", described)] {
@@ -358,13 +358,13 @@ enum UITestFixtures {
             })
         }
         let ratedBrews = try ratedBrewIDs.map { id in try model(store.brew(localID: id)) }
-        // The gallery's photos (M2-T43): two on the brew of the first method, one on the second's.
+        // The gallery's photos: two on the brew of the first method, one on the second's.
         // The unrated brew has none, so the rating screen starts with an empty photo section.
         let photo = try BrewPhotoEncoder.encode(UITestBrewPhotoPicker.fixtureJPEG())
         for (position, brew) in photoBrews(of: ratedBrews).enumerated() {
             try store.addBrewPhoto(to: brew, jpeg: photo, createdAt: now.addingTimeInterval(TimeInterval(-60 * position)))
         }
-        // With `-CupmarkUITestManyPhotos` (M2-T90) every rated brew is filled up to the limit of photos per
+        // With `-CupmarkUITestManyPhotos` every rated brew is filled up to the limit of photos per
         // brew (`BrewPhotoLimits.maxPerBrew`, six), 18 photos for three brews, so the title screen has more
         // tiles than two rows hold. Off by default: the gallery tests count the fixture's three photos.
         if ProcessInfo.processInfo.arguments.contains("-CupmarkUITestManyPhotos") {
@@ -376,7 +376,7 @@ enum UITestFixtures {
                 }
             }
         }
-        // With `-CupmarkUITestSecondRatedBrew` (M2-T52) the first method has a second rated brew,
+        // With `-CupmarkUITestSecondRatedBrew` the first method has a second rated brew,
         // so the bag's averages offer it in the method switcher. Off by default: other tests
         // count the fixture's three rated brews.
         if ProcessInfo.processInfo.arguments.contains("-CupmarkUITestSecondRatedBrew"), let firstMethod = methods.first {
@@ -386,14 +386,14 @@ enum UITestFixtures {
             }
         }
         let newestMethod = try methods.first ?? first(Vocabulary.Method.self)
-        // With `recentBrewArgument` (M14-T3) the newest brew is two minutes old, inside the 20 minutes of the Brew
+        // With `recentBrewArgument` the newest brew is two minutes old, inside the 20 minutes of the Brew
         // Shot, so the home screen shows that pill. Off by default: the brew is an hour old and the pill is not there.
         let recent = ProcessInfo.processInfo.arguments.contains(recentBrewArgument)
         let unratedInput = try brewInput(method: newestMethod, index: methods.count, daysAgo: 0, rated: false, now: now, secondsAgo: recent ? 120 : 3600)
         let unrated = try store.addBrew(shelfEntry: entry, syncState: .synced) {
             try StoredBrew(unratedInput, serverID: brewID(methods.count))
         }
-        // With `threeRecentBrewsArgument` (M14-T34) two more brews are five and nine minutes old: with
+        // With `threeRecentBrewsArgument` two more brews are five and nine minutes old: with
         // `recentBrewArgument` three brews are inside the Brew Shot's 20 minutes. Added before the newest in time,
         // so the newest brew (and what "Add Brew" repeats) stays the same.
         if ProcessInfo.processInfo.arguments.contains(threeRecentBrewsArgument) {
@@ -405,7 +405,7 @@ enum UITestFixtures {
             }
         }
 
-        // With `overallOnlyBrewArgument` (M2-T198) the second bag has one brew rated on `overall` only (a rating of
+        // With `overallOnlyBrewArgument` the second bag has one brew rated on `overall` only (a rating of
         // an older vocabulary may score fewer criteria; the store keeps what it has).
         if ProcessInfo.processInfo.arguments.contains(overallOnlyBrewArgument) {
             let input = try brewInput(method: newestMethod, index: methods.count + 4, daysAgo: 2, rated: false, now: now, shelfEntryID: secondShelfEntryID)
@@ -449,7 +449,7 @@ enum UITestFixtures {
 
     // MARK: - Catalogue
 
-    /// The catalogue bean's Open Food Facts picture (M2-T129): a 120 by 160 amber picture, drawn in code, as JPEG data.
+    /// The catalogue bean's Open Food Facts picture: a 120 by 160 amber picture, drawn in code, as JPEG data.
     static func catalogueImageJPEG() -> Data {
         let size = CGSize(width: 120, height: 160)
         let renderer = UIGraphicsImageRenderer(size: size)
@@ -486,7 +486,7 @@ enum UITestFixtures {
     }
 
     /// A bean without a barcode or Open Food Facts text, described with pick lists. With `catalogueCoffeeArgument`
-    /// (M7-T16) it is a bean from a made-up catalogue coffee instead, and `withRoaster` gives it the made-up roaster
+    /// it is a bean from a made-up catalogue coffee instead, and `withRoaster` gives it the made-up roaster
     /// as the server joins it at read time (never kept on the device).
     static func describedBean(withRoaster: Bool = false) -> API.Bean {
         let isCatalogue = UITestCatalogueMode.ofProcess != nil
@@ -506,9 +506,9 @@ enum UITestFixtures {
         )
     }
 
-    // MARK: - A coffee picked from CoffeeDB (M7-T16), made up
+    // MARK: - A coffee picked from CoffeeDB, made up
 
-    /// Launch argument (M7-T16): `-CupmarkUITestCatalogueCoffee <mode>` makes the described bean (the second bag) a bean
+    /// Launch argument: `-CupmarkUITestCatalogueCoffee <mode>` makes the described bean (the second bag) a bean
     /// from a made-up catalogue coffee, and the stub answers `GET /beans/<describedBeanID>` with it, with the made-up
     /// roaster (`roaster`) or without one (`no-roaster`: the lookup switched off). The bean detail launch then shows
     /// that bean too. Off by default: the second bag is the described bean, as before.
@@ -547,9 +547,9 @@ enum UITestFixtures {
         return describedBean(withRoaster: mode == .roaster)
     }
 
-    // MARK: - The pick flow of a bag without a barcode (M7-T27), made up
+    // MARK: - The pick flow of a bag without a barcode, made up
 
-    /// Launch argument (M7-T27): `-CupmarkUITestCataloguePick <mode>` makes the stub answer the four pick-flow routes
+    /// Launch argument: `-CupmarkUITestCataloguePick <mode>` makes the stub answer the four pick-flow routes
     /// and `POST /beans` with made-up countries, roasters and coffees (`UITestCataloguePickMode`). Off by default: the
     /// routes answer 503, so the add flow offers no pick entry, as before.
     static let cataloguePickArgument = "-CupmarkUITestCataloguePick"
@@ -558,7 +558,7 @@ enum UITestFixtures {
     static let pickRoasterID = "01JD00000000000000000000R5"
     static let pickSecondRoasterID = "01JD00000000000000000000R6"
     static let pickCoffeeID = "01JD00000000000000000000P1"
-    /// The picture of the first offered coffee (M7-T94): `GET /catalogue_pictures/<id>` answers `catalogueImageJPEG()`.
+    /// The picture of the first offered coffee: `GET /catalogue_pictures/<id>` answers `catalogueImageJPEG()`.
     static let pickPictureID = "01JD00000000000000000000P9"
     static let pickOldCoffeeID = "01JD00000000000000000000P2"
     static let pickBeanID = "01JD00000000000000000000B7"
@@ -575,7 +575,7 @@ enum UITestFixtures {
             API.RoasterCountry(countryId: pickCountryID, label: "Germany", countryCode: "de"),
         ]
         if many {
-            // Made-up ids; the system's names of these codes are shown (M7-T105: long lists for counting rows).
+            // Made-up ids; the system's names of these codes are shown (long lists for counting rows).
             let codes = ["at", "be", "ch", "dk", "es", "fr", "gb", "it", "nl", "no", "pl", "se", "us", "jp"]
             for (index, code) in codes.enumerated() {
                 items.append(API.RoasterCountry(countryId: "01JD0000000000000000000M" + String(format: "%02d", index), label: code.uppercased(), countryCode: code))
@@ -584,10 +584,10 @@ enum UITestFixtures {
         return API.RoasterCountryList(status: .ok, items: items)
     }
 
-    /// Launch argument (M14-T32), used with `-CupmarkUITestCataloguePick many`: the roaster list also has an "A" and a "Z"
+    /// Launch argument, used with `-CupmarkUITestCataloguePick many`: the roaster list also has an "A" and a "Z"
     /// roaster, so its rail shows three letters.
     static let letterRoastersArgument = "-CupmarkUITestLetterRoasters"
-    /// Launch argument (M14-T32): a seeded bag was made from the pick flow's coffee (`pickCoffeeID`).
+    /// Launch argument: a seeded bag was made from the pick flow's coffee (`pickCoffeeID`).
     static let recentCoffeeArgument = "-CupmarkUITestRecentCoffee"
     static let letterFirstRoasterID = manyID("R", 90)
     static let letterLastRoasterID = manyID("R", 91)
@@ -610,7 +610,7 @@ enum UITestFixtures {
                 items.append(API.RoasterSummary(roasterId: manyID("R", index), name: "Cupmark Roastery \(index)", city: "Testville", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-roastery-\(index)"))
             }
             if ProcessInfo.processInfo.arguments.contains(letterRoastersArgument) {
-                // Two more first letters, so the rail of letters has somewhere to jump (M14-T32).
+                // Two more first letters, so the rail of letters has somewhere to jump.
                 items.append(API.RoasterSummary(roasterId: letterFirstRoasterID, name: "Alpha Roastery", city: "Testville", coffeedbUrl: "https://coffeedb.pro/roasters/alpha-roastery"))
                 items.append(API.RoasterSummary(roasterId: letterLastRoasterID, name: "Zenith Roastery", city: "Testville", coffeedbUrl: "https://coffeedb.pro/roasters/zenith-roastery"))
             }
@@ -629,14 +629,14 @@ enum UITestFixtures {
         )
     }
 
-    // "More Artisans" (M7-T88): the near-me read is the only one that asks for `limit=200`, so only it gets this list of
+    // "More Artisans": the near-me read is the only one that asks for `limit=200`, so only it gets this list of
     // the German country; the browse and pick lists above are unchanged. The position of the launch is Berlin.
     static let nearMeLimit = "200"
     static let nearMePotsdamRoasterID = "01JD00000000000000000000R7"
     static let nearMeLeipzigRoasterID = "01JD00000000000000000000R8"
     static let nearMeUnplacedRoasterID = "01JD00000000000000000000R9"
     static let nearMeCitylessRoasterID = "01JD00000000000000000000RA"
-    /// A roaster in Frankfurt (Oder), about 80 km from Berlin: shown with 100 km, not with 50 km (M7-T105).
+    /// A roaster in Frankfurt (Oder), about 80 km from Berlin: shown with 100 km, not with 50 km.
     static let nearMeFrankfurtRoasterID = "01JD00000000000000000000RB"
     static let nearMeFrankfurtRoasterName = "Cupmark Frankfurt Roastery"
     static let nearMePotsdamRoasterName = "Mokiva Potsdam Roastery"
@@ -651,7 +651,7 @@ enum UITestFixtures {
         }
         var extra: [API.RoasterSummary] = []
         if many {
-            // Towns within 50 km of Berlin (Oranienburg, Eberswalde, Berlin, Potsdam), for a long list (M7-T105).
+            // Towns within 50 km of Berlin (Oranienburg, Eberswalde, Berlin, Potsdam), for a long list.
             let towns = ["Oranienburg", "Eberswalde", "Berlin", "Potsdam"]
             for index in 1..<20 {
                 extra.append(API.RoasterSummary(roasterId: manyID("N", index), name: "Cupmark Roastery \(index)", city: towns[index % towns.count], coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-roastery-\(index)"))
@@ -672,19 +672,19 @@ enum UITestFixtures {
         API.BeanAttributes(process: Vocabulary.Process.allCases.last, roastLevel: Vocabulary.RoastLevel.allCases.first, origin: Vocabulary.Origin.allCases.first)
     }
 
-    /// Launch argument (M14-T56), used with `-CupmarkUITestCataloguePick many`: a roaster's list holds 300 made-up
+    /// Launch argument, used with `-CupmarkUITestCataloguePick many`: a roaster's list holds 300 made-up
     /// coffees instead of 12, the length of the list that froze the app in build 100.
     static let longRoasterArgument = "-CupmarkUITestLongRoaster"
 
-    /// Launch argument (M7-T148): a hidden marker on screen shows how many picture requests the stub got for the made-up
+    /// Launch argument: a hidden marker on screen shows how many picture requests the stub got for the made-up
     /// coffees of a roaster's list (`manyPictureID`), so a UI test can see that the list asks for none.
     static let pictureRequestsArgument = "-CupmarkUITestPictureRequests"
 
-    /// Launch argument (M19-T52): a hidden marker (`ui-test-stub-traffic`) shows "answered/begun" and the answers per path of the stub's requests,
+    /// Launch argument: a hidden marker (`ui-test-stub-traffic`) shows "answered/begun" and the answers per path of the stub's requests,
     /// so a UI test that checks that something did not appear first waits until every request was answered.
     static let trafficArgument = "-CupmarkUITestStubTraffic"
 
-    /// The picture of an extra coffee of a `many` list (M7-T148): a distinct id, so the stub can count its requests.
+    /// The picture of an extra coffee of a `many` list: a distinct id, so the stub can count its requests.
     static func manyPictureID(_ index: Int) -> String {
         manyID("Q", index)
     }
@@ -753,14 +753,14 @@ enum UITestFixtures {
             prefillAttributes: coffee.prefillAttributes,
             imageId: coffee.imageId,
             coffeedbUrl: coffee.coffeedbUrl,
-            // Only the offered coffee has the roaster's own words (M7-T119).
+            // Only the offered coffee has the roaster's own words.
             roasterDescription: coffee.catalogueCoffeeId == pickCoffeeID ? pickCoffeeDescription : nil
         )
     }
 
     static let pickCoffeeDescription = "A made-up lot, picked by a made-up farm. This text stands for the words of the roaster."
 
-    /// The three coffees of the day (M7-T102, ADR 0073): the first is the pick flow's coffee (so "Add to shelf" can read
+    /// The three coffees of the day (ADR 0073): the first is the pick flow's coffee (so "Add to shelf" can read
     /// its detail and `POST /beans` answers its bean), the others are made-up. The day ends in 24 hours, so the answer
     /// is current whenever the test runs.
     static let dailySecondCoffeeName = "Cupmark Daily Lot Two"
@@ -903,7 +903,7 @@ enum UITestFixtures {
         )
     }
 
-    /// With this launch argument (M14-T16) every rated brew of the fixture has five flavour notes, a window of the
+    /// With this launch argument every rated brew of the fixture has five flavour notes, a window of the
     /// vocabulary's first seven that moves with the brew, so the rating screen has usual notes to offer. Off by
     /// default: other tests read the two notes of the plain fixture.
     static let usualNotesArgument = "-CupmarkUITestUsualNotes"
