@@ -23392,13 +23392,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Titelbildschirm ist im Hintergrund sauberer aufgebaut."
+            "value" : "Der Start-Bildschirm ist im Hintergrund sauberer aufgebaut."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The title screen is built more cleanly behind the scenes."
+            "value" : "The Home screen is built more cleanly behind the scenes."
           }
         }
       }
