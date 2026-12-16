@@ -11479,7 +11479,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The owner is told in plain words whether the server would have learned about the cancellation.
 
 ### M19-T96 Admin page: show country names in the Highlight filter
-- status: in-progress
+- status: done (2026-12-16: contract admin 0.12.0 adds response-only `country_code`; the page builds the name in the page's language; the card label column no longer shrinks; Sonnet review approved; the owner checks the dev admin page once, at about 390 px)
 - owner: backend-engineer
 - batch: alone (admin page and one admin route)
 - depends: none
@@ -11488,6 +11488,16 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - acceptance:
   - The country select of the Highlight tab shows a readable country name next to (or instead of) the id, in the page's language. The ids are CoffeeDB's opaque ids, never country codes (ADR 0053), so the names come from the server: the highlight pool answer (or a small admin read route) carries the name of each country it mentions, read from the data the server already has (no new CoffeeDB call per request, no free text from a user). The contract changes first (`contract-keeper`).
   - Tests cover the server answer and the page (the select shows the names, filtering still sends the id); the owner checks it once on the dev admin page.
+
+### M19-T97 CI and local check: run the admin page tests, type check and build
+- status: todo
+- owner: infra-engineer
+- batch: alone (CI)
+- depends: none
+- implements: finding of the T96 review (2026-12-16): `admin/` has 336 tests, a type check and a build, and no CI job, no `scripts/ci/steps.json` step and no `scripts/local-check.sh` group runs them, so the admin page has no automatic gate.
+- acceptance:
+  - A step in `scripts/ci/steps.json` (directory `admin`: `npm ci`, `npm test`, `npx tsc --noEmit`, `npm run build`) that `scripts/local-check.sh` and the `ci.yml` jobs both run, with a `changes` filter path for `admin/` so an admin-only change starts it; `ci-ok` needs it; `scripts/ci/steps.test.mjs` and `scripts/check-workflows.mjs` stay green.
+  - The step is green on `main` today (fix what is red in a separate commit, never skip or bound a test); no new third-party action, no secret.
 
 ## M20 Sharing always on, with an opt-out for subscribers (ADR 0102, owner decision 2026-12-16; supersedes ADR 0087 and M16-T16 to T20)
 
