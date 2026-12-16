@@ -354,10 +354,10 @@ export function checkWorkflow(text, { strict, readOnly = false, jobWrites = {}, 
  */
 export const NOT_RUN_IN_CI = {};
 
-/** Every `scripts/*.test.mjs` and `scripts/ci/*.test.mjs` file, as repo-relative paths. */
+/** Every `scripts/*.test.mjs`, `scripts/ci/*.test.mjs` and `scripts/ops/*.test.mjs` file, as repo-relative paths. */
 export function scriptTestFiles(repoRoot = root) {
   const found = [];
-  for (const sub of ['scripts', 'scripts/ci']) {
+  for (const sub of ['scripts', 'scripts/ci', 'scripts/ops']) {
     const dir = join(repoRoot, sub);
     if (!existsSync(dir)) continue;
     for (const f of readdirSync(dir).sort()) if (f.endsWith('.test.mjs')) found.push(`${sub}/${f}`);

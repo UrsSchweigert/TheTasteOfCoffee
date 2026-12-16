@@ -9,7 +9,7 @@
         "contracts"
       ],
       "dir": ".",
-      "cmd": "node --test scripts/*.test.mjs"
+      "cmd": "node --test scripts/ops/*.test.mjs scripts/*.test.mjs"
     },
     {
       "id": "ci-helper-tests",
