@@ -141,9 +141,19 @@ final class BeanRatingControlTests: XCTestCase {
     // MARK: - VoiceOver on a real row (M2-T140)
 
     /// Records what the row sets through its binding. Only the main actor uses it.
-    private final class Recorder: @unchecked Sendable {
-        var value: Double?
-        var sets = 0
+    private final class Recorder: Sendable {
+        private let state = Locked<(value: Double?, sets: Int)>((nil, 0))
+
+        var value: Double? { state.value.value }
+        var sets: Int { state.value.sets }
+
+        /// A set of the control's value: kept, and counted.
+        func set(_ value: Double?) {
+            state.change { state in
+                state.value = value
+                state.sets += 1
+            }
+        }
     }
 
     /// The accessibility element with `identifier` under `root`, as UIKit gives it to VoiceOver: through each
@@ -204,8 +214,7 @@ final class BeanRatingControlTests: XCTestCase {
         let binding = Binding<Double?>(
             get: { recorder.value },
             set: { value in
-                recorder.value = value
-                recorder.sets += 1
+                recorder.set(value)
             }
         )
         let control = BeanRatingControl(title: "Aroma", rules: try rules, value: binding, identifier: "bean-row-under-test", question: "How good does it smell?")

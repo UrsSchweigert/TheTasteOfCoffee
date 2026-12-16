@@ -69,13 +69,17 @@ final class BagAutosaveTests: XCTestCase {
     }
 
     /// Counts the store's saves while it lives. Saves are posted on the main thread, where the tests read it.
-    private final class SaveCounter: @unchecked Sendable {
-        private(set) var count = 0
+    /// Counts the store's saves. The observer's closure holds only the count (`Locked`), not the counter.
+    private final class SaveCounter {
+        private let saves = Locked(0)
         private var token: NSObjectProtocol?
 
+        var count: Int { saves.value }
+
         init(_ store: AccountStore) {
-            token = NotificationCenter.default.addObserver(forName: AccountStore.didSaveNotification, object: store, queue: nil) { [weak self] _ in
-                self?.count += 1
+            let saves = saves
+            token = NotificationCenter.default.addObserver(forName: AccountStore.didSaveNotification, object: store, queue: nil) { _ in
+                saves.change { count in count += 1 }
             }
         }
 

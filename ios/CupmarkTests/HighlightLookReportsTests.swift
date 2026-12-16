@@ -6,8 +6,13 @@ import XCTest
 /// fields still read.
 @MainActor
 final class HighlightLookReportsTests: XCTestCase {
-    private final class Clock: @unchecked Sendable {
-        var now = Date(timeIntervalSince1970: 1_796_600_000)
+    private final class Clock: Sendable {
+        private let current = Locked(Date(timeIntervalSince1970: 1_796_600_000))
+
+        var now: Date {
+            get { current.value }
+            set { current.value = newValue }
+        }
     }
 
     private final class Sent: @unchecked Sendable {

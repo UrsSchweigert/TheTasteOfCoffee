@@ -159,10 +159,9 @@ final class WriteApartTests: XCTestCase {
 
     func testASecondSaveAfterAFailedOneIsRefused() throws {
         let (store, entry) = try storeWithEntry()
-        var saves = 0
+        let saves = OSAllocatedUnfairLock(initialState: 0)
         store.willSave = {
-            saves += 1
-            if saves == 1 {
+            if saves.withLock({ count in count += 1; return count }) == 1 {
                 throw WriteFailed()
             }
         }

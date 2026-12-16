@@ -8,10 +8,16 @@ import XCTest
 @MainActor
 final class CatalogueBagLookCacheTests: XCTestCase {
     /// A clock the test moves by hand.
-    private final class Clock: @unchecked Sendable {
-        var now: Date
+    private final class Clock: Sendable {
+        private let current: Locked<Date>
+
+        var now: Date {
+            get { current.value }
+            set { current.value = newValue }
+        }
+
         init(_ now: Date) {
-            self.now = now
+            current = Locked(now)
         }
     }
 

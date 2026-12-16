@@ -1,3 +1,4 @@
+import os
 import SwiftData
 import XCTest
 @testable import Cupmark
@@ -207,11 +208,10 @@ final class LabelPhotoQueueTests: XCTestCase {
         let uploader = QueueScriptedUploader([.completed], files: queueFiles)
         _ = try queuePhoto(for: try bean(in: store), in: store)
         let photo = try XCTUnwrap(store.queuedLabelPhotos().first)
-        var saves = 0
+        let saves = OSAllocatedUnfairLock(initialState: 0)
         // The attempt count is stored; the removal after the answer fails.
         store.willSave = {
-            saves += 1
-            if saves > 1 {
+            if saves.withLock({ count in count += 1; return count }) > 1 {
                 throw WriteFailed()
             }
         }

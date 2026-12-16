@@ -26,8 +26,14 @@ final class BagLookBatchingTests: XCTestCase {
         }
     }
 
-    private final class Counter: @unchecked Sendable {
-        var value = 0
+    private final class Counter: Sendable {
+        private let count = Locked(0)
+
+        var value: Int { count.value }
+
+        func add() {
+            count.change { count in count += 1 }
+        }
     }
 
     /// An observed dictionary fed by a batch, as the libraries are.
@@ -98,7 +104,7 @@ final class BagLookBatchingTests: XCTestCase {
             withObservationTracking {
                 _ = holder.values
             } onChange: {
-                fired.value += 1
+                fired.add()
             }
         }
         watch()
@@ -123,7 +129,7 @@ final class BagLookBatchingTests: XCTestCase {
         withObservationTracking {
             _ = holder.values
         } onChange: {
-            fired.value += 1
+            fired.add()
         }
         holder.batch.flush()
         XCTAssertEqual(fired.value, 0, "nothing waited, nothing published")

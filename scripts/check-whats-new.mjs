@@ -44,7 +44,7 @@ export const QUIET_APP_PATHS = [
 
 /** The task ids of the backlog (`### M14-T55 ...` headings). */
 export function backlogTasks(markdown) {
-  return new Set([...markdown.matchAll(/^###\s+(M[0-9]+-T[0-9]+)\b/gm)].map((match) => match[1]));
+  return new Set([...markdown.matchAll(/^###\s+(M[0-9]+-T[0-9]+[a-z]?)\b/gm)].map((match) => match[1]));
 }
 
 /** Problems with the parsed notes file against the catalog, the languages and the backlog's task ids. */
@@ -73,7 +73,7 @@ export function checkNotes(notes, catalog, languages, tasks) {
       problems.push(`${name}: "tasks" names no task`);
     } else {
       for (const id of ids) {
-        if (typeof id !== 'string' || !/^M[0-9]+-T[0-9]+$/.test(id)) problems.push(`${name}: ${JSON.stringify(id)} is not a task id`);
+        if (typeof id !== 'string' || !/^M[0-9]+-T[0-9]+[a-z]?$/.test(id)) problems.push(`${name}: ${JSON.stringify(id)} is not a task id`);
         else if (tasks && !tasks.has(id)) problems.push(`${name}: ${id} is not a task of backlog/BACKLOG.md`);
       }
       if (new Set(ids).size !== ids.length) problems.push(`${name}: a task is named twice`);

@@ -464,11 +464,16 @@ final class HomeCarouselModelTests: XCTestCase {
 }
 
 /// A clock the tests move.
-private final class HomeTestClock: @unchecked Sendable {
-    var date: Date
+private final class HomeTestClock: Sendable {
+    private let current: Locked<Date>
+
+    var date: Date {
+        get { current.value }
+        set { current.value = newValue }
+    }
 
     init(_ iso: String) throws {
-        date = try XCTUnwrap(ISO8601DateFormatter().date(from: iso))
+        current = Locked(try XCTUnwrap(ISO8601DateFormatter().date(from: iso)))
     }
 
     func iso(minutesAgo: Double, seconds: Double = 0) -> String {

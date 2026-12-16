@@ -13,8 +13,14 @@ final class BeanRatingSwitchTests: XCTestCase {
     private let beanVersion = 6
 
     /// Counts the writes of a rating model's injected `rate` closure. Only the main actor uses it.
-    private final class WriteCounter: @unchecked Sendable {
-        var count = 0
+    private final class WriteCounter: Sendable {
+        private let writes = Locked(0)
+
+        var count: Int { writes.value }
+
+        func increment() {
+            writes.change { count in count += 1 }
+        }
     }
 
     /// The scores of the task's cases, one per criterion in vocabulary order: 8, 7.5, 6.5, 1, 10, 1.5, 9, 2.
@@ -102,7 +108,7 @@ final class BeanRatingSwitchTests: XCTestCase {
         let writes = WriteCounter()
 
         let model = RatingFormModel(brew: brew.localID, store: store, rate: { store, brew, rating in
-            writes.count += 1
+            writes.increment()
             try store.rateBrew(brew, rating: rating)
         })
 

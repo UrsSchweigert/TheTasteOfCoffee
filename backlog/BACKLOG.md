@@ -11235,7 +11235,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - split (measured 2026-12-15): Swift 5 mode with complete checking gave 133 warnings (36 app, 89 unit tests, 7 UI tests, 1 SDK header). In Swift 6 the unit tests compile, but 9 of them crash at run time (`FailedWriteTests`, `RollbackPinSyncTests`): the store's test hooks `willSave` and `willSaveContext` (`StoreShared`) are set from main-actor tests and called on the sync actor, which Swift 6 checks at run time. This task: the app and `CupmarkUITests` in Swift 6, `CupmarkTests` warning-free in Swift 5 mode. The hooks and their tests are M19-T75b.
 
 ### M19-T75b iOS: unit tests in Swift 6 language mode
-- status: todo
+- status: needs-mac-verification (all three targets build in Swift 6 with no compiler warning on Xcode 27.2; the unit tests and the UI smoke set pass on the Mac; the store's hooks `willSave`, `willSaveContext` and `willFollowWriteApart` are `@Sendable` (`StoreSaveHook`, `StoreSaveContextHook`) and the tests that set them keep their state behind locks or in main-actor objects reached only on the main actor; the sign-in completion of `SystemWebAuthenticator` is `@Sendable`; 23 test fakes lost `@unchecked Sendable`, none added (`Locked`, `CupmarkTests/Support/Locked.swift`); the CI's Xcode 16.4 build is the check for Swift 6.1; sign-in on a phone is the check of the completion; What's new release 49)
 - owner: ios-engineer
 - depends: M19-T75
 - implements: assessment C8

@@ -258,23 +258,30 @@ final class PlacementEventBatcherTests: XCTestCase {
 }
 
 /// A clock the test moves.
-private final class FakeClock: @unchecked Sendable {
-    // Read and moved on the main actor only (the tests and the batcher are main-actor bound).
-    private(set) var now = Date(timeIntervalSince1970: 1_796_000_000)
+private final class FakeClock: Sendable {
+    private let current = Locked(Date(timeIntervalSince1970: 1_796_000_000))
+
+    var now: Date { current.value }
 
     func advance(days: Int) {
-        now = now.addingTimeInterval(Double(days) * 86_400)
+        current.change { now in now = now.addingTimeInterval(Double(days) * 86_400) }
     }
 }
 
 /// Records the batches; fails while `fails` is set.
-private final class FakePlacementClient: PlacementEventSending, @unchecked Sendable {
-    // Used from the main actor only.
-    var requests: [API.PlacementEventsRequest] = []
-    var fails = false
+private final class FakePlacementClient: PlacementEventSending, Sendable {
+    private let sent = Locked<[API.PlacementEventsRequest]>([])
+    private let failing = Locked(false)
+
+    var requests: [API.PlacementEventsRequest] { sent.value }
+
+    var fails: Bool {
+        get { failing.value }
+        set { failing.value = newValue }
+    }
 
     func postPlacementEvents(_ request: API.PlacementEventsRequest) async throws {
-        requests.append(request)
+        sent.change { requests in requests.append(request) }
         if fails {
             throw APIError.notFound
         }

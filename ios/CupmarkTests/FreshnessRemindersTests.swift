@@ -353,7 +353,7 @@ final class FreshnessRemindersTests: XCTestCase {
 
 /// A notification centre in memory: what the service added and removed, and whether permission is given.
 @MainActor
-private final class FakeNotificationCenter: FreshnessNotificationCenter, @unchecked Sendable {
+private final class FakeNotificationCenter: FreshnessNotificationCenter {
     let grants: Bool
     var authorized = false
     var permissionRequests = 0
