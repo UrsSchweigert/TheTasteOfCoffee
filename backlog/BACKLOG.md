@@ -10977,7 +10977,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The rule "comments say what is true now and why; history lives in git and ADRs" is written into `docs/design/code-comments.md` and a lint script (`scripts/check-comments.mjs`) fails on a new `M<digits>-T<digits>` id in a changed comment line (diff-based, so old comments do not fail); the 15 largest backend files are swept: task ids and story-style history removed, ADR numbers and the reason kept; no code change (the diff outside comments is empty, checked by a script that compares the stripped sources).
 
 ### M19-T50 iOS: comment sweep of the largest app files
-- status: needs-mac-verification (swept 15 files, 402 task ids removed, same code proved by the stripped-source comparison; the unit and smoke runs are in the pull request)
+- status: done (swept 15 files, about 400 task ids removed, same code proved by the stripped-source comparison; the unit and smoke runs are in the pull request)
 - owner: ios-engineer
 - batch: q-comments
 - depends: M19-T49, M19-T70, M19-T71, M19-T72, M19-T73
