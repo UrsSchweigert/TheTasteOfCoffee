@@ -117,10 +117,10 @@ const id = (key: { pk: string; sk: string }): string => `${key.pk}\u0000${key.sk
 const SET_CLAUSE = /^(#?\w+) = (?:if_not_exists\((#?\w+), (:\w+)\)|(:\w+))$/;
 const ADD_CLAUSE = /^(#?\w+) (:\w+)$/;
 
-/** Applies `SET ... [ADD ...]` or `ADD ...` to `base`; throws on any other shape. */
+/** Applies `SET ... [REMOVE a, b] [ADD ...]`, `REMOVE ...` or `ADD ...` to `base`; throws on any other shape. */
 export function applyUpdate(expression: string, base: Doc, names: Names = {}, values: Values = {}): Doc {
-  const match = /^(?:SET (.+?))?\s*(?:ADD (.+))?$/.exec(expression.trim());
-  if (match === null || (match[1] === undefined && match[2] === undefined)) fail(`update expression ${expression}`);
+  const match = /^(?:SET (.+?))?\s*(?:REMOVE (.+?))?\s*(?:ADD (.+))?$/.exec(expression.trim());
+  if (match === null || (match[1] === undefined && match[2] === undefined && match[3] === undefined)) fail(`update expression ${expression}`);
   const name = (token: string): string => (token.startsWith('#') ? (names[token] ?? fail(`unknown name ${token}`)) : token);
   const value = (token: string): unknown => (Object.hasOwn(values, token) ? values[token] : fail(`unknown value ${token}`));
   const next: Doc = structuredClone(base);
@@ -137,7 +137,11 @@ export function applyUpdate(expression: string, base: Doc, names: Names = {}, va
       next[target] = structuredClone(value(set[4] ?? ''));
     }
   }
-  const adds = match[2] === undefined ? [] : match[2].split(/,\s*/);
+  for (const target of match[2] === undefined ? [] : match[2].split(/,\s*/)) {
+    if (!/^#?\w+$/.test(target.trim())) fail(`remove clause ${target}`);
+    Reflect.deleteProperty(next, name(target.trim()));
+  }
+  const adds = match[3] === undefined ? [] : match[3].split(/,\s*/);
   for (const clause of adds) {
     const add = ADD_CLAUSE.exec(clause.trim());
     if (add === null) fail(`add clause ${clause}`);

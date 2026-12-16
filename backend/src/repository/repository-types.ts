@@ -13,7 +13,12 @@ export interface RepositoryOptions {
   readonly sleep?: (ms: number) => Promise<void>;
   /** A new coach review key, for tests. Must return a random (version 4) UUID. Default: randomUUID. */
   readonly newReviewKey?: () => string;
+  /** ADR 0103: how brews are written, `v1` (default) or `v2`. Every read uses both layouts whatever this is. */
+  readonly brewKeyLayout?: BrewKeyLayout;
 }
+
+/** ADR 0103: `v1` is `BREW#<brewedAt>#<id>` plus a pointer item, `v2` is `BREW#<id>`. */
+export type BrewKeyLayout = 'v1' | 'v2';
 
 export interface ListOptions {
   /** 1 to 100, default 50 (contracts/openapi.yaml, `LimitQuery`). */

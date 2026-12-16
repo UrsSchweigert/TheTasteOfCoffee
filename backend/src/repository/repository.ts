@@ -51,6 +51,7 @@ export type {
   BeanCatalogueCoffeeRef,
   BeanRecord,
   BeanStatus,
+  BrewKeyLayout,
   ExportFeedback,
   ExportItems,
   LabelPhoto,
@@ -95,6 +96,7 @@ export class Repository {
       newId: options.newId ?? ((now) => newUlid(now.getTime())),
       sleep: options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
       newReviewKey: options.newReviewKey ?? randomUUID,
+      brewKeyLayout: options.brewKeyLayout ?? 'v1',
     };
   }
 

@@ -108,6 +108,7 @@ export async function listChanges<T>(
   isItemSortKey: (sk: string) => boolean,
   toRecord: (item: unknown) => T,
   query: ChangeQuery,
+  skip?: (item: Record<string, unknown>) => boolean,
 ): Promise<ChangePage<T>> {
   const limit = limitOf(query);
   const nowMs = ctx.now().getTime();
@@ -157,10 +158,10 @@ export async function listChanges<T>(
     // A page of deletions only; the items follow on the next request.
     if (last.success) return { items: [], deletedIds, nextCursor: `D${encodeCursor(last.data.sk)}`, stamp };
     // The deletions are exhausted: the items follow in this answer.
-    const items = await changedItems(ctx, pk, itemPrefix, isItemSortKey, toRecord, limit, since, undefined);
+    const items = await changedItems(ctx, pk, itemPrefix, isItemSortKey, toRecord, limit, since, undefined, skip);
     return { ...items, deletedIds, stamp };
   }
-  const items = await changedItems(ctx, pk, itemPrefix, isItemSortKey, toRecord, limit, since, after);
+  const items = await changedItems(ctx, pk, itemPrefix, isItemSortKey, toRecord, limit, since, after, skip);
   return { ...items, deletedIds, stamp };
 }
 
@@ -182,7 +183,13 @@ async function putMarkerIfAbsent(ctx: RepoContext, user: UserId, list: SyncList)
   }
 }
 
-/** The items phase: newest first; with `since` only items changed at or after it (an item with no `updatedAt` counts as changed). */
+/**
+ * The items phase: newest first; with `since` only items changed at or after it (an item with no `updatedAt` counts as changed).
+ * `skip` drops an item in code after it was read (a v1 brew with a v2 twin, ADR 0103). Without `since` a request reads at most the
+ * missing number of items, so the page is read on until it is full or the range ends, and the cursor is the last key read, skipped
+ * ones included (a page of only skipped items still has one). With `since` the Query is filtered on the server and reads on until more
+ * than a page of kept items is found; the cursor is the last kept key, so the items after it are read again by the next page.
+ */
 async function changedItems<T>(
   ctx: RepoContext,
   pk: string,
@@ -192,16 +199,18 @@ async function changedItems<T>(
   limit: number,
   since: number | undefined,
   after: string | undefined,
+  skip?: (item: Record<string, unknown>) => boolean,
 ): Promise<{ items: T[]; nextCursor?: string }> {
   const filtered = since !== undefined;
   const found: { sk: string; item: unknown }[] = [];
   let start: Record<string, unknown> | undefined = after === undefined ? undefined : { pk, sk: decodeCursor(after, isSortKey) };
+  let lastRead: string | undefined;
   do {
     const input: QueryCommandInput = {
       TableName: ctx.table,
       KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)',
       ExpressionAttributeValues: { ':pk': pk, ':prefix': prefix, ...(filtered ? { ':since': utcOf(new Date(since)) } : {}) },
-      ...(filtered ? { FilterExpression: 'updatedAt >= :since OR attribute_not_exists(updatedAt)' } : { Limit: limit }),
+      ...(filtered ? { FilterExpression: 'updatedAt >= :since OR attribute_not_exists(updatedAt)' } : { Limit: limit - found.length }),
       ScanIndexForward: false,
       ConsistentRead: true,
       ...(start === undefined ? {} : { ExclusiveStartKey: start }),
@@ -210,17 +219,23 @@ async function changedItems<T>(
     for (const item of result.Items ?? []) {
       const sk = (item as { sk?: unknown }).sk;
       if (typeof sk !== 'string') throw new CorruptItemError('a listed item has no sort key');
+      if (skip?.(item as Record<string, unknown>) === true) continue;
       found.push({ sk, item });
     }
     const last = LastKey.safeParse(result.LastEvaluatedKey);
     start = last.success ? { pk, sk: last.data.sk } : undefined;
-    // Without a filter one request is one page (Limit); with one, go on until the page is full or the list ends.
-    if (!filtered || found.length > limit) break;
+    lastRead = last.success ? last.data.sk : lastRead;
+    // Filtered: go on until more than a page is found or the list ends. Unfiltered: until the page holds `limit` kept items.
+    if (filtered ? found.length > limit : found.length >= limit) break;
   } while (start !== undefined);
   const kept = found.slice(0, limit);
   const lastKept = kept.at(-1);
-  const hasMore = found.length > limit || start !== undefined;
-  return { items: kept.map((entry) => toRecord(entry.item)), ...(hasMore && lastKept !== undefined ? { nextCursor: `I${encodeCursor(lastKept.sk)}` } : {}) };
+  const items = kept.map((entry) => toRecord(entry.item));
+  if (filtered) {
+    const hasMore = found.length > limit || start !== undefined;
+    return { items, ...(hasMore && lastKept !== undefined ? { nextCursor: `I${encodeCursor(lastKept.sk)}` } : {}) };
+  }
+  return { items, ...(start !== undefined && lastRead !== undefined ? { nextCursor: `I${encodeCursor(lastRead)}` } : {}) };
 }
 
 // ---- idempotency keys ----

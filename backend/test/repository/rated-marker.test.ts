@@ -183,25 +183,27 @@ describe('races that could leave a stale marker (M19-T21)', () => {
     table.put({ pk: userPk(ALICE), sk: `RATED#${bean}`, type: 'RATED_MARKER', beanId: bean, createdAt: 'x' });
   };
 
-  it('a delete that read the brew unrated and met a rating meanwhile is a conflict, not a stale marker; the retry removes both', async () => {
+  it('a delete that read the brew unrated and met a rating meanwhile fails its condition, reads again (ADR 0103 point 5) and removes both, never a stale marker', async () => {
     const { repo, table, shelf } = setup();
     const entry = await shelf(ALICE, BEAN_A);
     const brew = await repo.createBrew(ALICE, brewOf(entry, false));
     table.beforeTransaction = rateMeanwhile(table, BEAN_A);
-    await expect(repo.deleteBrew(ALICE, brew.brew_id)).rejects.toThrow(WriteConflictError);
-    expect(await repo.getBrew(ALICE, brew.brew_id)).toBeDefined();
+    const before = table.transactions.length;
     await repo.deleteBrew(ALICE, brew.brew_id);
+    expect(table.transactions.length - before).toBe(2);
+    expect(await repo.getBrew(ALICE, brew.brew_id)).toBeUndefined();
     expect(markerOf(table, ALICE, BEAN_A)).toBeUndefined();
     expect(await repo.hasRatedBrewOfBean(ALICE, BEAN_A)).toBe(false);
   });
 
-  it('a replace that read the brew unrated and met a rating meanwhile is a conflict; the retry ends with a right marker', async () => {
+  it('a replace that read the brew unrated and met a rating meanwhile fails its condition, reads again and ends with a right marker (a second failure is a conflict: brew-layouts-writes.test.ts)', async () => {
     const { repo, table, shelf } = setup();
     const entry = await shelf(ALICE, BEAN_A);
     const brew = await repo.createBrew(ALICE, brewOf(entry, false));
     table.beforeTransaction = rateMeanwhile(table, BEAN_A);
-    await expect(repo.replaceBrew(ALICE, brew.brew_id, brewOf(entry, false))).rejects.toThrow(WriteConflictError);
+    const before = table.transactions.length;
     await repo.replaceBrew(ALICE, brew.brew_id, brewOf(entry, false));
+    expect(table.transactions.length - before).toBe(2);
     expect(markerOf(table, ALICE, BEAN_A)).toBeUndefined();
     expect(await repo.hasRatedBrewOfBean(ALICE, BEAN_A)).toBe(false);
   });
