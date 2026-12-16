@@ -136,8 +136,8 @@ final class NewTodayUITests: XCTestCase {
         XCTAssertEqual(cards.count, 3)
         XCTAssertFalse(element("home-new-today-skeleton", in: app).exists)
         XCTAssertFalse(element("home-new-today-waiting", in: app).exists)
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertEqual(community.frame.minY, before.minY, accuracy: 0.5, "Community moved when the bags came")
+        // Positive sign: the frame of Community stands still (the bags' reveal is over), then it is compared.
+        XCTAssertEqual(UITestKit.settledFrame(of: community).minY, before.minY, accuracy: 0.5, "Community moved when the bags came")
     }
 
     /// A warm start (M14-T78): the list of the last start is shown although every request now fails.
@@ -149,12 +149,13 @@ final class NewTodayUITests: XCTestCase {
 
         let second = UITestKit.launch(screen: "shelf", extraArguments: [
             "-CupmarkUITestCataloguePick", "ok", "-CupmarkUITestDailyFailFirst", "99", "-CupmarkUITestHighlightKeeper", "keep",
-            "-CupmarkUITestFastHighlightRetries",
+            "-CupmarkUITestFastHighlightRetries", UITestKit.trafficArgument,
         ])
         let cards = second.buttons.matching(identifier: "home-new-today-card")
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 30), "the kept list did not show")
-        // Past every try (about a second): still there, and no calm line.
-        Thread.sleep(forTimeInterval: 3)
+        // Past every try: the first and its three retries (`NewTodayModel.retryDelays`) are all answered (with a failure), by
+        // the stub's own count. Then the list is still there, and no calm line.
+        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["/catalogue_daily": 4], in: second, timeout: 15), "the tries were not all answered")
         XCTAssertEqual(cards.count, 3)
         XCTAssertFalse(element("home-new-today-waiting", in: second).exists)
     }

@@ -64,11 +64,12 @@ final class WhatsNewUITests: XCTestCase {
         hide.tap()
         let bar = app.navigationBars["What's new"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         bar.press(forDuration: 0.1, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
-        XCTAssertTrue(screen(in: app).waitForNonExistence(timeout: 10), "the sheet did not close")
+        XCTAssertTrue(UITestKit.waitUntilClosed(screen(in: app), behind: app.buttons["shelf-scan"]), "the sheet did not close")
         app.terminate()
         let again = UITestKit.launch(screen: "shelf", extraArguments: [whatsNew])
         XCTAssertTrue(again.buttons["shelf-scan"].waitForExistence(timeout: 30), "the title screen")
-        XCTAssertFalse(screen(in: again).waitForExistence(timeout: 3), "What's new showed after it was hidden for this version")
+        // Offers are decided synchronously in onAppear (ShelfScreen+Lifecycle.swift:37-39), so once the shelf stands it is settled.
+        XCTAssertTrue(UITestKit.isAbsentOnceSettled(screen(in: again), anchor: again.buttons["shelf-scan"]), "What's new showed after it was hidden for this version")
     }
 
     /// M7-T143: with "Do not show again for this version" ticked, Got it closes it and the next start has none.
@@ -87,7 +88,8 @@ final class WhatsNewUITests: XCTestCase {
         app.terminate()
         let again = UITestKit.launch(screen: "shelf", extraArguments: [whatsNew])
         XCTAssertTrue(again.buttons["shelf-scan"].waitForExistence(timeout: 30), "the title screen")
-        XCTAssertFalse(screen(in: again).waitForExistence(timeout: 3), "What's new showed after it was hidden for this version")
+        // Offers are decided synchronously in onAppear (ShelfScreen+Lifecycle.swift:37-39), so once the shelf stands it is settled.
+        XCTAssertTrue(UITestKit.isAbsentOnceSettled(screen(in: again), anchor: again.buttons["shelf-scan"]), "What's new showed after it was hidden for this version")
     }
 
     @MainActor
@@ -97,11 +99,13 @@ final class WhatsNewUITests: XCTestCase {
         XCTAssertTrue(UITestKit.element("welcome", in: app).waitForExistence(timeout: 30), "the welcome did not appear")
         app.buttons["welcome-close"].tap()
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 10), "the title screen")
-        XCTAssertFalse(screen(in: app).waitForExistence(timeout: 3), "What's new on a first install")
+        // Offers are decided synchronously in onAppear (ShelfScreen+Lifecycle.swift:37-39), so once the shelf stands it is settled.
+        XCTAssertTrue(UITestKit.isAbsentOnceSettled(screen(in: app), anchor: app.buttons["shelf-scan"]), "What's new on a first install")
         app.terminate()
         let again = UITestKit.launch(screen: "shelf", extraArguments: [whatsNew, "-CupmarkUITestWelcome"])
         XCTAssertTrue(again.buttons["shelf-scan"].waitForExistence(timeout: 30), "the title screen")
-        XCTAssertFalse(screen(in: again).waitForExistence(timeout: 3), "What's new at the second start")
+        // Offers are decided synchronously in onAppear (ShelfScreen+Lifecycle.swift:37-39), so once the shelf stands it is settled.
+        XCTAssertTrue(UITestKit.isAbsentOnceSettled(screen(in: again), anchor: again.buttons["shelf-scan"]), "What's new at the second start")
     }
 
     @MainActor

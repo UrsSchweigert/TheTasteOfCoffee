@@ -229,7 +229,7 @@ final class NearbyUITests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 30), "the permission tile did not appear")
         // Touching the app would run the monitor if a prompt were up.
         XCTAssertTrue(UITestKit.scrollUntilHittable(button, in: app))
-        XCTAssertFalse(prompt.waitForExistence(timeout: 3), "a system prompt on the first showing")
+        XCTAssertTrue(UITestKit.isAbsentOnceSettled(prompt, anchor: button), "a system prompt on the first showing")
         XCTAssertEqual(prompts.value, 0, "a system prompt on the first showing")
 
         button.tap()
@@ -243,9 +243,9 @@ final class NearbyUITests: XCTestCase {
             prompts.value += 1
         }
         XCTAssertEqual(prompts.value, 1, "exactly one prompt after the tap")
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: prompt)
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, "the prompt stayed")
         XCTAssertTrue(button.waitForExistence(timeout: 10), "the tile follows the refusal")
+        // The prompt going away is the event itself (no positive sign exists for "nothing left"): polled, not read once.
+        XCTAssertTrue(UITestKit.poll(timeout: 10) { !prompt.exists }, "the prompt stayed")
         XCTAssertFalse(UITestKit.element("nearby-roasters-header", in: app).exists, "no strips after a refusal")
     }
 

@@ -490,8 +490,7 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
             return
         }
         XCTAssertTrue(UITestKit.cancelConfirmation(in: app), "no Cancel button and no popover to dismiss")
-        waitUntilGone(UITestKit.confirmationCancel(in: app))
-        XCTAssertFalse(UITestKit.confirmationCancel(in: app).exists, "the confirmation did not close")
+        XCTAssertTrue(UITestKit.waitUntilClosed(UITestKit.confirmationCancel(in: app), behind: delete), "the confirmation did not close")
         XCTAssertTrue(app.buttons["rating-save"].exists, "Cancel left the rating screen")
 
         // Confirm removes the brew and returns to the list, which shows one brew fewer.
@@ -514,12 +513,6 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     private func waitForRows(_ list: XCUIElementQuery, count: Int, timeout: TimeInterval = 10) -> Bool {
         let reached = expectation(for: NSPredicate(format: "count == %d", count), evaluatedWith: list)
         return XCTWaiter().wait(for: [reached], timeout: timeout) == .completed
-    }
-
-    @MainActor
-    private func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval = 10) {
-        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
-        wait(for: [gone], timeout: timeout)
     }
 
     /// Attaches the accessibility tree, so a failed run explains itself.

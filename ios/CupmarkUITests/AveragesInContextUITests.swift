@@ -163,12 +163,6 @@ final class AveragesInContextUITests: XCTestCase {
     }
 
     @MainActor
-    private func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval = 10) {
-        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
-        wait(for: [gone], timeout: timeout)
-    }
-
-    @MainActor
     func testSwipingABrewAsksFirstCancelKeepsItAndConfirmRemovesIt() throws {
         let app = launch("shelf")
         guard let list = openBrewList(app) else {
@@ -248,8 +242,7 @@ final class AveragesInContextUITests: XCTestCase {
         // The Cancel button; the popover's dismiss region if a build has none (M2-T113).
         XCTAssertTrue(UITestKit.cancelConfirmation(in: app), "no Cancel button and no popover to dismiss")
         XCTAssertTrue(waitForRows(list, count: 4, timeout: 5), "Cancel removed a brew")
-        waitUntilGone(confirmationCancel(in: app))
-        XCTAssertFalse(confirmationCancel(in: app).exists, "the confirmation did not close")
+        XCTAssertTrue(UITestKit.waitUntilClosed(confirmationCancel(in: app), behind: list.firstMatch), "the confirmation did not close")
 
         // Confirm removes exactly that brew, and the list shows one brew fewer.
         XCTAssertTrue(swipeToDelete(), "the second swipe did not show the confirmation")

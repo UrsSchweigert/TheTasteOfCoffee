@@ -80,8 +80,7 @@ final class BagLessTextUITests: XCTestCase {
         }
         let label = text.label
         element("\(identifier)-close", in: app).tap()
-        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: text)
-        XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 10), .completed, "Close did not close \(identifier)")
+        XCTAssertTrue(UITestKit.waitUntilClosed(text, behind: icon), "Close did not close \(identifier)")
         return label
     }
 

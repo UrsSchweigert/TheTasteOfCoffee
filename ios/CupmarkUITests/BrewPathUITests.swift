@@ -97,7 +97,9 @@ final class BrewPathUITests: XCTestCase {
         // Tap 4: Save, at the thumb.
         XCTAssertTrue(pill.isHittable, "the Save pill is not in reach")
         tap(pill)
-        XCTAssertTrue(pill.waitForNonExistence(timeout: 15), "the rating did not close")
+        // Positive sign: the result card shows (the rating is saved and covered); then the pill is not on the screen.
+        XCTAssertTrue(UITestKit.element("rating-result", in: app).waitForExistence(timeout: 15), "the rating did not close")
+        XCTAssertFalse(pill.exists, "the rating did not close")
         XCTAssertEqual(taps, 4, "the repeat with the last numbers is four taps")
 
         // A new brew is stored: the Brew Shot pill is there now, without a relaunch.
@@ -163,7 +165,8 @@ final class BrewPathUITests: XCTestCase {
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: pill)
         XCTAssertEqual(XCTWaiter().wait(for: [enabled], timeout: 10), .completed, "Overall did not enable Save")
         tap(pill)
-        XCTAssertTrue(pill.waitForNonExistence(timeout: 15), "the rating did not close")
+        XCTAssertTrue(UITestKit.element("rating-result", in: app).waitForExistence(timeout: 15), "the rating did not close")
+        XCTAssertFalse(pill.exists, "the rating did not close")
         XCTAssertEqual(taps, 5, "All bags, Repeat, Save, Overall, Save")
 
         // The rest of the row is still the link to the bag.
@@ -441,7 +444,9 @@ final class BrewPathUITests: XCTestCase {
 
         // It saves: the scores are stored and Save has nothing left to say.
         pill.tap()
-        XCTAssertFalse(UITestKit.element("rating-error", in: app).waitForExistence(timeout: 2), "the save failed")
+        // Positive sign: the result card shows, so the save went through; no error is on the screen.
+        XCTAssertTrue(UITestKit.element("rating-result", in: app).waitForExistence(timeout: 10), "the save did not show its result")
+        XCTAssertFalse(UITestKit.element("rating-error", in: app).exists, "the save failed")
     }
 
     /// At the largest text size the pill's two texts stack: it stays inside the window, at least 44 points high and

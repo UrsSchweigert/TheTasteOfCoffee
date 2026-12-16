@@ -130,11 +130,12 @@ final class CataloguePickUITests: XCTestCase {
     /// The lookup switched off (`not_available`): no pick entry, and describing works as before.
     @MainActor
     func testThePickEntryIsNotOfferedWhileTheLookupIsOff() throws {
-        let app = UITestKit.launch(screen: "scanner-fallback", extraArguments: ["-CupmarkUITestCataloguePick", "off", "-CupmarkUITestBeanCreated"])
+        let app = UITestKit.launch(screen: "scanner-fallback", extraArguments: ["-CupmarkUITestCataloguePick", "off", "-CupmarkUITestBeanCreated", UITestKit.trafficArgument])
         let describe = app.buttons["scanner-pick-list"]
         XCTAssertTrue(describe.waitForExistence(timeout: 30), "the scanner did not appear")
-        // The answer is in by now (the stub answers at once); the entry stays away.
-        XCTAssertFalse(app.buttons["scanner-pick-roaster"].waitForExistence(timeout: 3), "no pick entry while the lookup is off")
+        // Positive sign: the stub answered the check of the lookup (the list of countries), "not available"; the entry stays away.
+        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["/roaster_countries": 1], in: app), "the check of the lookup was not answered")
+        XCTAssertFalse(app.buttons["scanner-pick-roaster"].exists, "no pick entry while the lookup is off")
         describe.tap()
         XCTAssertTrue(app.buttons["bean-entry-save"].waitForExistence(timeout: 30), "the describe screen did not appear")
     }

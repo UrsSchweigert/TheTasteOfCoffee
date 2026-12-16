@@ -137,7 +137,8 @@ final class NoteEditorUITests: XCTestCase {
             XCTAssertFalse(element("note-add", in: app).exists, "\(state): no add action")
             XCTAssertFalse(app.textViews["note-editor-text"].exists, "\(state): no editor")
             upgrade.tap()
-            XCTAssertFalse(element("paywall", in: app).waitForExistence(timeout: 2), "\(state): no paywall in the logging flow")
+            // A tap that must open nothing has no positive sign: a short bounded watch of the paywall.
+            XCTAssertTrue(UITestKit.staysAbsent(element("paywall", in: app)), "\(state): no paywall in the logging flow")
             XCTAssertFalse(app.buttons["paywall-not-now"].exists, "\(state): no paywall in the logging flow")
             app.terminate()
         }
@@ -163,7 +164,7 @@ final class NoteEditorUITests: XCTestCase {
             XCTAssertTrue(app.buttons["paywall-plan-annual"].exists, "\(state): the plans are listed")
             app.buttons["paywall-not-now"].tap()
             XCTAssertTrue(app.buttons["note-upgrade"].waitForExistence(timeout: 10), "\(state): Not now returns to the row")
-            XCTAssertFalse(app.buttons["paywall-not-now"].waitForExistence(timeout: 2), "\(state): the paywall is closed")
+            XCTAssertTrue(UITestKit.waitUntilClosed(app.buttons["paywall-not-now"], behind: app.buttons["note-upgrade"]), "\(state): the paywall is closed")
             app.terminate()
 
             // The same row with the logging flow's access: a line of text, no button, and a tap opens nothing.
@@ -174,7 +175,8 @@ final class NoteEditorUITests: XCTestCase {
             XCTAssertFalse(logging.buttons["note-upgrade"].exists, "\(state): in the logging flow it is not a button")
             XCTAssertFalse(element("note-add", in: logging).exists, "\(state): no add action")
             line.tap()
-            XCTAssertFalse(element("paywall", in: logging).waitForExistence(timeout: 2), "\(state): no paywall in the logging flow")
+            // A tap that must open nothing has no positive sign: a short bounded watch of the paywall.
+            XCTAssertTrue(UITestKit.staysAbsent(element("paywall", in: logging)), "\(state): no paywall in the logging flow")
             XCTAssertFalse(logging.buttons["paywall-not-now"].exists, "\(state): no paywall in the logging flow")
             logging.terminate()
         }
