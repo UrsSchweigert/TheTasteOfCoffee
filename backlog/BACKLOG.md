@@ -10986,7 +10986,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The same sweep on the 15 largest Swift files; the stripped-source comparison proves no code change; the lint of M19-T49 also covers `ios/`; `check-whats-new.mjs` quiet-path rules respected; the smoke set passes.
 
 ### M19-T51 iOS: generate `L10n.swift` from `Localizable.xcstrings`
-- status: needs-mac-verification
+- status: done (merged #719 on 2026-12-16 with the iOS 18.6 job green; earlier note: needs-mac-verification)
 - owner: ios-engineer
 - batch: q-comments
 - depends: none
@@ -10995,7 +10995,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - A script `scripts/generate-l10n.mjs` writes `L10n.swift` from the catalogue (same accessor names and signatures, so no call site changes); CI fails when the checked-in file differs from the generated one (drift test, like the zod generation); the accessor list before and after is identical (script test); every key in the catalogue has an English and a German value (existing check kept); unit tests and the smoke set pass.
 
 ### M19-T52 iOS UI tests: positive "settled" markers instead of waiting for nothing
-- status: needs-mac-verification
+- status: done (merged #721 on 2026-12-16 with the iOS 18.6 job green; earlier note: needs-mac-verification)
 - owner: ios-engineer
 - batch: q-uitests-1 (T52, T53)
 - depends: none
@@ -11179,7 +11179,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Sync work runs in a background `@ModelActor`; the main actor only gets results through the store's observation; no `@MainActor` on the engine or puller (script check); a test with a slow stub proves the main actor is free while a pull runs (the main-thread watchdog test of the repo, or a clock test); no Swift concurrency warning; sync tests, unit tests and smoke set pass.
 
 ### M19-T70 iOS: split `ShelfScreen`
-- status: needs-mac-verification (split done and verified by the batch's Mac run, see the pull request; What's new release 46)
+- status: done (merged #716 on 2026-12-16 with the iOS 18.6 job green; earlier note: needs-mac-verification (split done and verified by the batch's Mac run, see the pull request; What's new release 46))
 - owner: ios-engineer
 - batch: q-views-1 (T70 to T73), one Mac run
 - depends: M19-T15
@@ -11188,7 +11188,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The file is split into small views and a model for the screen's state; no file over 500 lines; no visible change: snapshot or UI tests of the Shelf and Home pass without edits and a `ShelfScreen` unit test pins the state transitions that moved; accessibility ids unchanged.
 
 ### M19-T71 iOS: split `RatingScreen`
-- status: needs-mac-verification (split done and verified by the batch's Mac run, see the pull request; What's new release 46)
+- status: done (merged #716 on 2026-12-16 with the iOS 18.6 job green; earlier note: needs-mac-verification (split done and verified by the batch's Mac run, see the pull request; What's new release 46))
 - owner: ios-engineer
 - batch: q-views-1
 - depends: none
@@ -11197,7 +11197,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Same rules as M19-T70; rating results are unchanged for a table of recorded inputs (unit test).
 
 ### M19-T72 iOS: split `ShelfEntryEditorScreen`
-- status: needs-mac-verification (split done and verified by the batch's Mac run, see the pull request; What's new release 46)
+- status: done (merged #716 on 2026-12-16 with the iOS 18.6 job green; earlier note: needs-mac-verification (split done and verified by the batch's Mac run, see the pull request; What's new release 46))
 - owner: ios-engineer
 - batch: q-views-1
 - depends: none
@@ -11206,7 +11206,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Same rules as M19-T70; the editor's saves are unchanged for a table of recorded inputs; typed text stays only where invariant 1 allows (`scripts/check-no-free-text.sh` passes).
 
 ### M19-T73 iOS: split `HomeCarouselView` and `Theme.swift`
-- status: needs-mac-verification (split done and verified by the batch's Mac run, see the pull request; What's new release 46)
+- status: done (merged #716 on 2026-12-16 with the iOS 18.6 job green; earlier note: needs-mac-verification (split done and verified by the batch's Mac run, see the pull request; What's new release 46))
 - owner: ios-engineer
 - batch: q-views-1
 - depends: M19-T14
@@ -11215,7 +11215,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Same rules as M19-T70; `Theme.swift` is split by topic (colours, type, buttons, spacing); colour constants and the contrast tests are unchanged.
 
 ### M19-T74 iOS: split `SyncEngine.swift`
-- status: needs-mac-verification
+- status: done (merged #717 on 2026-12-16 with the iOS 18.6 job green; earlier note: needs-mac-verification)
 - owner: ios-engineer
 - batch: q-views-2 (alone: sync)
 - depends: M19-T69
@@ -11225,7 +11225,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Split into files for creates, bean look-up and profile with no behaviour change; sync tests pass without edits; no file over 600 lines.
 
 ### M19-T75 iOS: Swift 6 language mode
-- status: needs-mac-verification (split by target, see below: the app and the UI tests build in Swift 6 with no compiler warning on Xcode 27.2, Debug and Release; the unit tests stay in Swift 5 mode with complete checking, also with no warning, and move in M19-T75b; the CI's Xcode 16.4 build is the check for Swift 6.1; the list of `@unchecked Sendable` and `nonisolated(unsafe)` with reasons is in the pull request; What's new release 48)
+- status: done (merged #720 on 2026-12-16 with the iOS 18.6 job green; earlier note: needs-mac-verification (split by target, see below: the app and the UI tests build in Swift 6 with no compiler warning on Xcode 27.2, Debug and Release; the unit tests stay in Swift 5 mode with comple)
 - owner: ios-engineer
 - batch: q-views-2
 - depends: M19-T69, M19-T74
@@ -11235,7 +11235,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - split (measured 2026-12-15): Swift 5 mode with complete checking gave 133 warnings (36 app, 89 unit tests, 7 UI tests, 1 SDK header). In Swift 6 the unit tests compile, but 9 of them crash at run time (`FailedWriteTests`, `RollbackPinSyncTests`): the store's test hooks `willSave` and `willSaveContext` (`StoreShared`) are set from main-actor tests and called on the sync actor, which Swift 6 checks at run time. This task: the app and `CupmarkUITests` in Swift 6, `CupmarkTests` warning-free in Swift 5 mode. The hooks and their tests are M19-T75b.
 
 ### M19-T75b iOS: unit tests in Swift 6 language mode
-- status: needs-mac-verification (all three targets build in Swift 6 with no compiler warning on Xcode 27.2; the unit tests and the UI smoke set pass on the Mac; the store's hooks `willSave`, `willSaveContext` and `willFollowWriteApart` are `@Sendable` (`StoreSaveHook`, `StoreSaveContextHook`) and the tests that set them keep their state behind locks or in main-actor objects reached only on the main actor; the sign-in completion of `SystemWebAuthenticator` is `@Sendable`; 23 test fakes lost `@unchecked Sendable`, none added (`Locked`, `CupmarkTests/Support/Locked.swift`); the CI's Xcode 16.4 build is the check for Swift 6.1; sign-in on a phone is the check of the completion; What's new release 49)
+- status: done (merged #722 on 2026-12-16 with the iOS 18.6 job green; earlier note: needs-mac-verification (all three targets build in Swift 6 with no compiler warning on Xcode 27.2; the unit tests and the UI smoke set pass on the Mac; the store's hooks `willSave`, `willSaveContext`)
 - owner: ios-engineer
 - depends: M19-T75
 - implements: assessment C8
@@ -11314,7 +11314,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - After the dev comparison is equal and the owner agrees, the table Scan path is removed; the memory and timeout in `infra/src/config.ts` are re-checked against a 20,000-brew run and written in the comment.
 
 ### M19-T83 iOS: squash the SwiftData schema versions before launch
-- status: done, CI iOS 18.6 pending (owner decision 2026-12-15: "Only I have it, squash now"; reset of the local copy allowed. `Store/StoreSchema.swift` is one baseline, `CupmarkSchemaV13`, version 13 unchanged (same entity names, attributes and hashes), 496 lines (was 2,130); versions 1 to 12 and `CupmarkMigrationPlan` are gone and the store opens with no migration plan. New `Store/StoreOpening.swift`: the open is tried as usual (SwiftData migrates an older file from the model the file keeps); only when it fails AND the file's model is not the baseline's (`isOfAnotherSchema`, Core Data metadata against the baseline model) are the store file and its `-wal`/`-shm` removed and an empty store made (`AccountStore.openOutcome == .reset`); nothing is sent to the server, and the next pull is a full one (no cursors). A failure of a baseline file (locked device, no permission) never resets. Fixtures written by the old code at commit 54574f53: `CupmarkTests/Fixtures/schema13-build.store` and `schema12-build.store` (one item of every model, incl. private note, bag texts, queued label photo, brew photo, local-only mark, outbox, cursor). `StoreBaselineTests` (5): version 13 opens as it is with every item; version 12 is migrated by SwiftData with every item (no reset); a file the baseline cannot read (version 12 without its kept model) is reset to an empty store, sends nothing, and the pull after it fetches the server's data with GET requests only; an unreadable baseline file is never reset; a new account gets a new store. `V5BuildStoreTests` (schema 9 file) and `MachineSettingsStoreTests` (schema 10 file) still open their old files with every item. `StoreMigrationTests` (the frozen-model chain) is deleted; `RatingScaleTests` keeps its old-ratings test over vocabulary versions 1 to 5 instead of store schemas 1 to 8; the schema-shape tests of `AccountStoreTests` and `MachineSettingsStoreTests` check the baseline. Effect on the owner's phone: none expected (a store of version 12 or 13 opens with all data); if the open ever failed, the reset is automatic, no reinstall. What a reset would lose: unsent writes, private notes, own bag names and makers, brew and bag photos, label photos waiting for upload, test data, cursors. ADR 0025 addendum M19-T83, docs/05, ios/README.md. What's new release 45. `scripts/local-check.sh --only scripts` passed (17 steps). `scripts/local-check.sh --only ios --ui-smoke` passed on the Mac simulator, iOS 27.2 (unit tests 2,938 executed, 0 failures, 5 skipped; smoke set 25 passed). The pinned Xcode 16.4 / iOS 18.6 CI job is the first run of the fixtures and the inferred migration on iOS 18)
+- status: done (merged #714 on 2026-12-15 with the iOS 18.6 job green; earlier note: done, CI iOS 18.6 pending (owner decision 2026-12-15: "Only I have it, squash now"; reset of the local copy allowed. `Store/StoreSchema.swift` is one baseline, `CupmarkSchemaV13`, version 13 unchanged)
 - owner: ios-engineer
 - batch: alone (store)
 - depends: M19-T93
