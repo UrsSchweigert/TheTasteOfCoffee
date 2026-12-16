@@ -2,11 +2,11 @@ import Foundation
 import Observation
 import OSLog
 
-/// Pushes "More Artisans" (M7-T88, ADR 0070 point 3; renamed by M7-T124).
+/// Pushes "More Artisans" (ADR 0070 point 3).
 struct NearMeRoute: Hashable {}
 
 /// One CoffeeDB roaster of "More Artisans" or of the home strip. `distanceMeters` is the distance from the person to the
-/// nearest matched Apple pin (M7-T121), else to the roaster's town centre; it is nil for a roaster whose town was not
+/// nearest matched Apple pin, else to the roaster's town centre; it is nil for a roaster whose town was not
 /// recognised. The position itself is never part of a row.
 struct NearMeRow: Identifiable, Hashable, Sendable {
     let roaster: API.RoasterSummary
@@ -14,7 +14,7 @@ struct NearMeRow: Identifiable, Hashable, Sendable {
     /// The town as shown: the roaster's own text from CoffeeDB when it has one, else the matched place's name.
     let city: String?
     let distanceMeters: Double?
-    /// The Apple Maps places that are this roaster, nearest first (M7-T121): in memory only, used for the distance and to
+    /// The Apple Maps places that are this roaster, nearest first: in memory only, used for the distance and to
     /// keep a private note of such a place reachable.
     var places: [NearbyPlace] = []
 
@@ -24,14 +24,14 @@ struct NearMeRow: Identifiable, Hashable, Sendable {
     var isPinned: Bool { !places.isEmpty }
 }
 
-/// What the screen says when one of its two sources gave nothing (M7-T123).
+/// What the screen says when one of its two sources gave nothing.
 enum NearMeNote: Equatable, Sendable {
     case catalogueOff
     case catalogueFailed
     case appleFailed
 }
 
-/// The line under the cafés switch (M14-T80).
+/// The line under the cafés switch.
 enum NearMeCafeNote: Equatable, Sendable {
     /// The café search failed (no connection, the map service refused or asked to slow down); the next switch on tries again.
     case failed
@@ -49,7 +49,7 @@ struct NearMeCountryRead: Sendable {
 
 /// What the loaded screen shows (ADR 0070 point 3.7).
 struct NearMeContent: Equatable, Sendable {
-    /// CoffeeDB roasters and Apple Maps places within the chosen distance, mixed (M7-T121), nearest first.
+    /// CoffeeDB roasters and Apple Maps places within the chosen distance, mixed, nearest first.
     let within: [NearbyRoasterEntry]
     /// The own country's roasters whose town did not match or that have none, A to Z.
     let unrecognised: [NearMeRow]
@@ -57,7 +57,7 @@ struct NearMeContent: Equatable, Sendable {
     let isIncomplete: Bool
     var note: NearMeNote? = nil
 
-    /// The same content with coffee houses mixed in (M14-T72), nearest first like the rest.
+    /// The same content with coffee houses mixed in, nearest first like the rest.
     func adding(_ cafes: [NearbyRoasterEntry]) -> NearMeContent {
         guard !cafes.isEmpty else { return self }
         return NearMeContent(within: (within + cafes).sorted(by: NearbyRoasterEntry.isBefore), unrecognised: unrecognised, isIncomplete: isIncomplete, note: note)
@@ -70,7 +70,7 @@ struct TownQuery: Equatable, Sendable {
     let city: String
 }
 
-/// Places a town the city table does not know (M7-T106, ADR 0070 addendum): the phone's map service gets the town text
+/// Places a town the city table does not know (ADR 0070 addendum): the phone's map service gets the town text
 /// and the country, never the position. Nil when it cannot (no network, no answer).
 protocol TownLocating: Sendable {
     func coordinate(of town: TownQuery) async -> NearbyCoordinate?
@@ -98,7 +98,7 @@ enum NearMeRules {
         return listed.filter { row in codes.contains(row.countryCode.uppercased()) }
     }
 
-    /// Arranges what was read and mixes in the Apple Maps places (M7-T121). Matching runs only inside a roaster's own
+    /// Arranges what was read and mixes in the Apple Maps places. Matching runs only inside a roaster's own
     /// country. `ownCountryCode` is the country of the place nearest to the position: only its roasters can be
     /// "not recognised". Every Apple place that is a CoffeeDB roaster is dropped; the CoffeeDB entry takes its distance
     /// from the nearest such pin.
@@ -123,7 +123,7 @@ enum NearMeRules {
                 }
                 var coordinate = place?.coordinate
                 if coordinate == nil, let own {
-                    // A town the table cannot place, found by the phone's map service (M7-T106).
+                    // A town the table cannot place, found by the phone's map service.
                     coordinate = resolved[townKey(countryCode: code, city: own)]
                 }
                 let key = RoasterMatching.nameKey(roaster.name)
@@ -316,25 +316,25 @@ final class RoastersNearMeModel {
     private var isResolving = false
     private var task: Task<Void, Never>?
     private var arrangeTask: Task<Void, Never>?
-    /// The distance on (M7-T105): 50 km, the standard, or 100 km. The CoffeeDB lists are always read for the larger one.
+    /// The distance on: 50 km, the standard, or 100 km. The CoffeeDB lists are always read for the larger one.
     private(set) var distance: Vocabulary.RoasterRadius
     /// What the last run gave, kept in memory for the screen so a switch of the distance reads no list again.
     private var held: (catalogue: Catalogue, position: NearbyCoordinate, resolved: [String: NearbyCoordinate])?
     /// The Apple Maps search of each radius, in metres: each is made at most once per opening.
     private var appleSearches: [Int: Task<[NearbyPlace]?, Never>] = [:]
-    /// The coffee house search (M14-T72), made only once cafés are switched on. One search serves both distances: Apple
-    /// answers a points-of-interest request with the nearest cafés only, within at most 2 km (M14-T80). A search that
-    /// failed is not kept (M14-T80), so switching cafés off and on again asks once more; one that answered is kept for
+    /// The coffee house search, made only once cafés are switched on. One search serves both distances: Apple
+    /// answers a points-of-interest request with the nearest cafés only, within at most 2 km. A search that
+    /// failed is not kept, so switching cafés off and on again asks once more; one that answered is kept for
     /// the opening.
     private var cafeSearchTask: Task<Result<[NearbyPlace], Error>, Never>?
-    /// Whether the list also shows coffee houses. Off by default (owner, 2026-12-13: the list is otherwise too long); kept
+    /// Whether the list also shows coffee houses. Off by default (the list is otherwise too long); kept
     /// in memory for the screen only, like the sort.
     private(set) var includesCafes = false
-    /// The line under the cafés switch (M14-T80): the café search failed, or it found none within the distance. Nil while
+    /// The line under the cafés switch: the café search failed, or it found none within the distance. Nil while
     /// cafés are off, while they are searched and when some are listed.
     private(set) var cafeNote: NearMeCafeNote?
     /// Counts the arrangings: only the newest one may write the phase, so an older one that finishes later (the run's own,
-    /// after the towns were placed) never puts back a list without the cafés (M14-T80).
+    /// after the towns were placed) never puts back a list without the cafés.
     private var showGeneration = 0
 
     init(
@@ -442,7 +442,7 @@ final class RoastersNearMeModel {
         let authorization = location.authorization
         if authorization != .allowed {
             stop()
-            // The prompt is the button's (`requestAuthorization()`), never the screen's own (M14-T8, ADR 0074 (e)).
+            // The prompt is the button's (`requestAuthorization()`), never the screen's own (ADR 0074 (e)).
             phase = .needsPermission(authorization)
             return
         }
@@ -547,7 +547,7 @@ final class RoastersNearMeModel {
     }
 
     /// The coffee houses to add to the list: within the distance on, not a place the roaster search found too. A failed
-    /// search is never swallowed: it is dropped (so the next switch asks again) and named by the note (M14-T80).
+    /// search is never swallowed: it is dropped (so the next switch asks again) and named by the note.
     private func cafes(around position: NearbyCoordinate, distance shown: Vocabulary.RoasterRadius, excluding roasterPlaces: [NearbyPlace]) async -> CafeOutcome {
         guard includesCafes, let task = cafeSearch(around: position) else { return CafeOutcome() }
         switch await task.value {

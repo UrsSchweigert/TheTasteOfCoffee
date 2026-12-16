@@ -5,7 +5,7 @@ import SwiftData
 /// writes and reads the app makes on it.
 ///
 /// Every write saves at once (autosave is off), so a write that returned is on disk.
-/// The outbox (M2-T16, `Store/Outbox.swift`) adds its operation in the same save. Use one
+/// The outbox (`Store/Outbox.swift`) adds its operation in the same save. Use one
 /// `AccountStore` from one actor at a time, the main actor in the app; `ModelContext` is not
 /// `Sendable`. Screens edit drafts (plain values) and write them through these methods, never
 /// change a model in place and leave it unsaved. Every write runs apart, in a throwaway context
@@ -78,7 +78,7 @@ final class AccountStore {
         get { shared.needsReopening }
         set { shared.needsReopening = newValue }
     }
-    /// The account's brew photo folder (M2-T42, ADR 0033), nil for a store that has none (an
+    /// The account's brew photo folder (ADR 0033), nil for a store that has none (an
     /// in-memory store without one, or an account whose id is not an `AccountID`). Without
     /// it no photo can be added; removals of records still work.
     let brewPhotoFiles: BrewPhotoFileStore?
@@ -87,10 +87,10 @@ final class AccountStore {
     /// (`Store/AccountStore+BrewPhotos.swift`).
     var brewPhotoFilesToRemove: Set<String> = []
     /// The last application of the device-backup setting to the brew photo folders could not
-    /// set every flag (M2-T45); cleared by the next one that does. Set by `SyncHost` at store
+    /// set every flag; cleared by the next one that does. Set by `SyncHost` at store
     /// open and by `SettingsModel`, shown in Settings.
     var brewPhotoBackupApplyFailed = false
-    /// The account's own label photos of its bags (M2-T129, `BagLabelPhotoStore`), nil for a store that has none (an
+    /// The account's own label photos of its bags (`BagLabelPhotoStore`), nil for a store that has none (an
     /// in-memory store without one, or an account whose id is not an `AccountID`). Without it no bag has an own photo.
     let bagLabelPhotos: BagLabelPhotoStore?
     /// The bags whose own label photo goes after the next successful save: bags removed or put on another bean in the
@@ -98,22 +98,22 @@ final class AccountStore {
     /// (`Store/AccountStore+BagLabelPhotos.swift`).
     var bagLabelPhotosToRemove: Set<UUID> = []
     /// How often each bag's own photo went with a saved change (its coffee changed, or it was removed), counted from
-    /// the store's opening; a photo written meanwhile is not kept (`BagLabelPhotoKeeper`, review of M2-T166).
+    /// the store's opening; a photo written meanwhile is not kept (`BagLabelPhotoKeeper`).
     var bagLabelPhotoRemovalCounts: [UUID: Int] = [:]
-    /// The cache of the pictures made from the bags' photos (M2-T156, `BagLookStore`), nil for a store that has none.
+    /// The cache of the pictures made from the bags' photos (`BagLookStore`), nil for a store that has none.
     /// Without it every bag looks as without a photo.
     let bagLooks: BagLookStore?
     /// What the picture work asks of the system; tests and UI tests put a stand-in here before the first use.
     var packageVision = PackageVision.live
     /// Made at the first use (`bagLookLibrary`).
     var lookLibrary: BagLookLibrary?
-    /// The kept looks of CoffeeDB pictures (M14-T59), nil unless the app sets one (`SyncHost`): tests keep none, the App
+    /// The kept looks of CoffeeDB pictures, nil unless the app sets one (`SyncHost`): tests keep none, the App
     /// Store build has the switch off.
     var catalogueBagLooks: CatalogueBagLookCache?
-    /// CoffeeDB text held for the session only, never in the store (M7-T26, ADR 0067): the roaster
+    /// CoffeeDB text held for the session only, never in the store (ADR 0067): the roaster
     /// of a bean and the pick lists. It ends with this store.
     let catalogueSession = CatalogueSession()
-    /// How the store file was opened (M19-T83): `.reset` when it was of an old schema and its local copy was made new
+    /// How the store file was opened: `.reset` when it was of an old schema and its local copy was made new
     /// (`StoreOpening`). Set once by `open(for:in:brewPhotos:labelPhotos:)`.
     private(set) var openOutcome: StoreOpenOutcome = .opened
 
@@ -137,7 +137,7 @@ final class AccountStore {
 
     // MARK: - Containers
 
-    /// The schema: the one baseline (M19-T83, `StoreSchema.swift`). No migration plan while it is the only version.
+    /// The schema: the one baseline (`StoreSchema.swift`). No migration plan while it is the only version.
     static var schema: Schema { Schema(versionedSchema: CupmarkSchemaV13.self) }
 
     /// The store of `account`: its own file in `directory` (`StoreLocation`). No other
@@ -161,11 +161,11 @@ final class AccountStore {
             cloudKitDatabase: .none
         )
         // A file of an old schema the app can no longer read is reset to an empty store (the local copy only; the next
-        // pull fetches the server's data again); any other failure is thrown (`StoreOpening`, M19-T83).
+        // pull fetches the server's data again); any other failure is thrown (`StoreOpening`).
         let (container, outcome) = try StoreOpening.container(schema: schema, configuration: configuration, url: url)
         let accountID = AccountID(rawValue: account.stableID)
         let photoFiles = accountID.map { id in brewPhotos.files(for: id) }
-        // The bags' own label photos (M2-T129) are in the account's label photo folder.
+        // The bags' own label photos are in the account's label photo folder.
         let bagPhotos = accountID.map { id in labelPhotos.bags(for: id) }
         let looks = accountID.map { id in labelPhotos.looks(for: id) }
         let store = AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos, bagLooks: looks)
@@ -175,7 +175,7 @@ final class AccountStore {
 
     /// A store that lives in memory only, for tests and previews. Each call is a new, empty
     /// store. Its brew photos go to `brewPhotoFiles`; without one no photo can be added. The
-    /// same for the bags' own label photos (`bagLabelPhotos`, M2-T129).
+    /// same for the bags' own label photos (`bagLabelPhotos`).
     static func inMemory(
         brewPhotoFiles: BrewPhotoFileStore? = nil,
         bagLabelPhotos: BagLabelPhotoStore? = nil,
@@ -195,8 +195,8 @@ final class AccountStore {
 
     // MARK: - Writes
 
-    // Each write that the server has to learn about adds its outbox operation (M2-T16,
-    // ADR 0025) before the one save, so the item change and the operation are on disk
+    // Each write that the server has to learn about adds its outbox operation (ADR 0025)
+    // before the one save, so the item change and the operation are on disk
     // together or not at all. Items read from the server (`syncState: .synced`) add none.
 
     // The adds make the new model in the write's body (`make`) and return its local id. Each is a
@@ -223,7 +223,7 @@ final class AccountStore {
 
     /// Adds the shelf entry `make` makes for `bean`, which must be in this store (it is found
     /// again in the write's context by its local id). `inFront`: a new bag the user puts on the
-    /// shelf joins the order of the current bags at the front (M2-T78, ADR 0041, `placeInFront`),
+    /// shelf joins the order of the current bags at the front (ADR 0041, `placeInFront`),
     /// in the same save; other callers (fixtures, tests) add the entry with the position it has.
     /// Returns the entry's local id.
     @discardableResult
@@ -251,7 +251,7 @@ final class AccountStore {
 
     /// Adds the brew `make` makes on `shelfEntry`, which must be in this store (found again in the
     /// write's context by its local id). `stageMore` runs after the brew's create is queued and
-    /// before the one save, so a write staged there (the recipe kept with a brew, M2-T27) is saved
+    /// before the one save, so a write staged there (the recipe kept with a brew) is saved
     /// with it and queued after it; when it or the save throws, nothing of the write is kept.
     /// Returns the brew's local id.
     @discardableResult
@@ -355,7 +355,7 @@ final class AccountStore {
     }
 
     /// Removes `item` on the device. Only `LocalDeletable` models can be removed: the profile
-    /// cannot (the API has no delete for it; account deletion is M2-T30's own flow).
+    /// cannot (the API has no delete for it; account deletion is a flow of its own).
     /// - Brew, shelf entry, recipe: an item the server never had is deleted at once, with its
     ///   operations; any other is kept as `pendingDelete`, hidden, and a delete is queued.
     ///   An item whose create may already have reached the server (sent without an answer,
@@ -391,7 +391,7 @@ final class AccountStore {
         if item.syncState == .pendingDelete {
             return
         }
-        // A pending scan (M2-T25) lives for its shelf entries: removing the last one removes it.
+        // A pending scan lives for its shelf entries: removing the last one removes it.
         var orphanedScan: StoredBean?
         if let entry = item as? StoredShelfEntry, let bean = entry.bean, try isOrphanedScan(bean, without: entry) {
             orphanedScan = bean
@@ -400,23 +400,23 @@ final class AccountStore {
         if decision == .removeNow, try createMayHaveReachedServer(item.localID) {
             decision = .markPendingDelete
         }
-        // A local-only item (M7-T144) was never sent and never will be: it goes at once, whatever its state says.
+        // A local-only item was never sent and never will be: it goes at once, whatever its state says.
         if try isLocalOnly(item) {
             decision = .removeNow
         }
-        // A brew's photos (M2-T42, ADR 0033) go with the user's delete in both cases: they are
+        // A brew's photos (ADR 0033) go with the user's delete in both cases: they are
         // on the device only, so nothing waits for the server's answer. Their files go after
         // the save below.
         if item is StoredBrew {
             try removeBrewPhotos(ofBrewLocalID: item.localID)
         }
-        // A bag's own label photo (M2-T129) goes with the user's removal of the bag, in both cases, after the save.
+        // A bag's own label photo goes with the user's removal of the bag, in both cases, after the save.
         if item is StoredShelfEntry {
             stageBagLabelPhotoRemoval(ofShelfEntry: item.localID)
         }
-        // So does the note of a brew or a recipe (M4-T19, ADR 0044), in the same save.
+        // So does the note of a brew or a recipe (ADR 0044), in the same save.
         try removePrivateNote(ofRemoved: item)
-        // And a bag's own name and maker (M2-T128, ADR 0058), in the same save.
+        // And a bag's own name and maker (ADR 0058), in the same save.
         try removeOwnTexts(ofRemoved: item)
         switch decision {
         case .removeNow:
@@ -442,7 +442,7 @@ final class AccountStore {
     }
 
     /// Queues the create of an item made on the device. A brew whose rating is not on the scale
-    /// of its `vocabularyVersion` throws instead (`checkRatingScale`, M2-T137).
+    /// of its `vocabularyVersion` throws instead (`checkRatingScale`).
     private func enqueueCreate<Model: SyncTracked>(of item: Model) throws {
         if item.syncState == .pendingCreate, try !isLocalOnly(item) {
             if let brew = item as? StoredBrew {
@@ -480,7 +480,7 @@ final class AccountStore {
     }
 
     /// Posted on the main actor after every successful `save()`, by screen writes, the sync
-    /// engine and the pull alike (M2-T18; a sync store's save once the main context followed it).
+    /// engine and the pull alike (a sync store's save once the main context followed it).
     /// The object is the app's `AccountStore`.
     static let didSaveNotification = Notification.Name("app.cupmark.AccountStore.didSave")
 
@@ -510,7 +510,7 @@ final class AccountStore {
     }
 
     /// The mean overall score of each of `entries` and of each bean with more than one of them
-    /// (`StatisticsRules.shelfAverages`, M2-T49). One read of the brews for the whole list, not
+    /// (`StatisticsRules.shelfAverages`). One read of the brews for the whole list, not
     /// one per row; reads only.
     func shelfAverages(of entries: [StoredShelfEntry]) throws -> [UUID: ShelfAverages] {
         let brews = try brewsNewestFirst().map { brew in StatisticsBrew(brew, bean: nil) }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the screens of the pick flow share (M7-T27): the API, the shelf the bag goes on, the vocabulary, and how to
+/// What the screens of the pick flow share: the API, the shelf the bag goes on, the vocabulary, and how to
 /// open the describe screen instead.
 @MainActor
 struct CataloguePickFlow {
@@ -22,7 +22,7 @@ struct CataloguePickFlow {
     }
 }
 
-/// What the country and roaster lists share between the pick flow and "Browse roasters" (M7-T86, ADR 0070 point 2.3):
+/// What the country and roaster lists share between the pick flow and "Browse roasters" (ADR 0070 point 2.3):
 /// the API, the session's held answers and the vocabulary. With `pick` the lists lead to coffees that can be picked and
 /// end in "Describe the coffee instead"; without it they are read-only and a roaster opens its page.
 @MainActor
@@ -33,15 +33,15 @@ struct CatalogueListContext {
     let language: VocabularyLanguage
     /// The pick flow; nil for "Browse roasters", which picks, saves, stores and queues nothing.
     let pick: CataloguePickFlow?
-    /// "Browse roasters" only: what "Add to shelf" on a coffee needs (M7-T95, ADR 0072 point 4). Browsing makes no
+    /// "Browse roasters" only: what "Add to shelf" on a coffee needs (ADR 0072 point 4). Browsing makes no
     /// request for it; the tap starts the pick flow's own steps. Nil: the roaster page offers no "Add to shelf".
     var addToShelf: CataloguePickFlow? = nil
 
     var locale: Locale { BeanEntryScreen.locale(for: language) }
     var isBrowsing: Bool { pick == nil }
-    /// The session's coffee pictures (M7-T94, ADR 0072 point 2), loaded from our API only.
+    /// The session's coffee pictures (ADR 0072 point 2), loaded from our API only.
     var pictures: CataloguePictureLoader { session.pictures(reading: client) }
-    /// The session's bag looks (M7-T108, M7-T111), for the bag at the top of the coffee page; nil shows the stock bag.
+    /// The session's bag looks, for the bag at the top of the coffee page; nil shows the stock bag.
     var looks: NewTodayLooks? = nil
 
     /// "Browse roasters": read-only lists on the account's session.
@@ -58,16 +58,16 @@ struct CatalogueListContext {
     }
 }
 
-// MARK: - Dense rows (M7-T105)
+// MARK: - Dense rows
 
 extension View {
-    /// The insets of a dense row: the system's side margin and 3 pt above and below (M7-T107: 6 pt per row, put back after
-    /// the first dense version was too tight), so a row is its content (at least 44 pt where it is a button) plus 6 pt.
+    /// The insets of a dense row: the system's side margin and 3 pt above and below (6 pt per row, because less was too
+    /// tight), so a row is its content (at least 44 pt where it is a button) plus 6 pt.
     func denseRowInsets() -> some View {
         listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16))
     }
 
-    /// A dense list (M7-T105): the plain style with thin dividers, no card boxes, and no minimum row height of its own,
+    /// A dense list: the plain style with thin dividers, no card boxes, and no minimum row height of its own,
     /// so a row is as high as its content (a button row is 44 pt by its own frame).
     func denseList() -> some View {
         listStyle(.plain)
@@ -83,7 +83,7 @@ extension View {
 
 // MARK: - Countries
 
-/// The first screen of the pick flow (M7-T27): the countries that have roasters at CoffeeDB, named and sorted for the
+/// The first screen of the pick flow: the countries that have roasters at CoffeeDB, named and sorted for the
 /// app's language, in sections by letter with an A to Z index (no search field, invariant 1). A tap opens the
 /// country's roasters; the request names the server's `country_id` only.
 struct RoasterCountryListScreen: View {
@@ -164,7 +164,7 @@ struct RoasterCountryListScreen: View {
             ForEach(sections) { section in
                 Section {
                     // The letter is a small row of its own, not a section header: a plain list's header takes far more
-                    // height than its text (M7-T105).
+                    // height than its text.
                     Text(verbatim: section.letter)
                         .denseSectionLetter()
                         .accessibilityAddTraits(.isHeader)
@@ -201,7 +201,7 @@ struct RoasterCountryListScreen: View {
 
 // MARK: - Roasters
 
-/// The roasters of one country (M7-T27), in the order the server gives (A to Z as CoffeeDB sorts them; the app does
+/// The roasters of one country, in the order the server gives (A to Z as CoffeeDB sorts them; the app does
 /// not sort them again). Further pages are read only as the person scrolls to the end. Each roaster has its credit.
 struct RoasterListScreen: View {
     let context: CatalogueListContext
@@ -287,8 +287,8 @@ struct RoasterListScreen: View {
 
 // MARK: - Coffees
 
-/// The coffees of one roaster (M7-T27), A to Z within each page as the server gives them, read page by page as the
-/// person scrolls. The list holds offered coffees only (ADR 0070 point 1). Each row shows the coffee's picture when it has one (M7-T94, ADR 0072 point 2). A tap leads to the one confirm screen.
+/// The coffees of one roaster, A to Z within each page as the server gives them, read page by page as the
+/// person scrolls. The list holds offered coffees only (ADR 0070 point 1). Each row shows the coffee's picture when it has one (ADR 0072 point 2). A tap leads to the one confirm screen.
 struct CatalogueCoffeeListScreen: View {
     let flow: CataloguePickFlow
     let country: RoasterCountryRow
@@ -296,7 +296,7 @@ struct CatalogueCoffeeListScreen: View {
     @State private var list: CataloguePageList<API.CatalogueCoffee>
     @State private var choice: CatalogueCoffeeChoice
     @State private var describing: BeanEntryModel?
-    /// The ids of the coffees used for a bag, newest first (M14-T32 a); the list shows those it offers.
+    /// The ids of the coffees used for a bag, newest first; the list shows those it offers.
     @State private var recentIDs: [String] = []
 
     init(flow: CataloguePickFlow, country: RoasterCountryRow, roaster: API.RoasterSummary) {
@@ -396,7 +396,7 @@ struct CatalogueCoffeeListScreen: View {
     }
 }
 
-/// Where a picked coffee leads: its own confirm screen, or the bag screen of the bean it already has (M2-T101).
+/// Where a picked coffee leads: its own confirm screen, or the bag screen of the bean it already has.
 struct CatalogueCoffeeDestinationView: View {
     let flow: CataloguePickFlow
     let destination: CatalogueCoffeeDestination
@@ -437,7 +437,7 @@ struct CatalogueCoffeeDestinationView: View {
 struct CataloguePagedRows<Item: Identifiable & Sendable, Row: View>: View where Item.ID == String {
     let list: CataloguePageList<Item>
     let emptyMessage: LocalizedStringKey
-    /// The items split by index letter (M14-T32 a), each section under a small letter row the rail jumps to; nil keeps
+    /// The items split by index letter, each section under a small letter row the rail jumps to; nil keeps
     /// the plain list in the order the list read it.
     var sections: [CataloguePickSection<Item>]? = nil
     @ViewBuilder let row: (Item) -> Row
@@ -506,7 +506,7 @@ struct CataloguePictureSpec {
     let loader: CataloguePictureLoader?
 }
 
-/// One roaster or coffee of a list, as a dense row (M7-T105): its name (CoffeeDB text, verbatim) on one line, an optional
+/// One roaster or coffee of a list, as a dense row: its name (CoffeeDB text, verbatim) on one line, an optional
 /// small second line under it, an optional small picture (40 pt) to the left, and its credit "Data by coffeeDB" as a small
 /// link of its own at the trailing edge (two short lines), so the row is as high as its button, at least 44 pt. At
 /// accessibility text sizes the credit stands under the button instead, full width. No card box; the list's thin dividers
@@ -520,10 +520,10 @@ struct CataloguePickRecordRow: View {
     let creditHint: LocalizedStringKey
     let identifier: String
     let isWorking: Bool
-    /// The coffee's picture (M7-T94), left of the text; nil for roasters and countries. Decoration only: the whole row
+    /// The coffee's picture, left of the text; nil for roasters and countries. Decoration only: the whole row
     /// stays the one tap.
     var picture: CataloguePictureSpec? = nil
-    /// The source mark left of the text (M7-T107, M7-T140): coffeeDB's logo mark for a roaster from coffeeDB, the roaster
+    /// The source mark left of the text: coffeeDB's logo mark for a roaster from coffeeDB, the roaster
     /// icon for an Apple Maps place; nil for rows that have a picture or no source to tell. Decoration only.
     var source: CatalogueRowSource? = nil
     let onPick: @MainActor () -> Void
@@ -572,7 +572,7 @@ struct CataloguePickRecordRow: View {
     }
 
     private var texts: some View {
-        // A button label centres wrapped text by default: leading alignment keeps every line on the same edge (M7-T107).
+        // A button label centres wrapped text by default: leading alignment keeps every line on the same edge.
         VStack(alignment: .leading, spacing: 0) {
             Text(verbatim: title)
                 .foregroundStyle(Theme.textPrimary)
@@ -611,7 +611,7 @@ struct CataloguePickCredit: View {
     }
 }
 
-/// "Data by coffeeDB" as a small link in a dense row (M7-T105, M7-T107): the full credit words on one line of footnote text
+/// "Data by coffeeDB" as a small link in a dense row: the full credit words on one line of footnote text
 /// (ADR 0072 point 7: the text CoffeeDB asks for, unshortened), at the trailing edge of a roaster or pick row, or beside
 /// the name and labels of the coffee row (`isInline`, in a 44 pt high column of its own above the capsule buttons, so its
 /// target never overlaps theirs). The target is 44 pt high. Safari opens the record's page only on a tap.
@@ -712,7 +712,7 @@ private struct CataloguePickDescribeSection: View {
 }
 
 /// The A to Z index beside a list: one button per letter (the rail). VoiceOver reaches the sections by the letter
-/// headings (rotor) and the rail as one labelled group of letter buttons (M14-T32 a).
+/// headings (rotor) and the rail as one labelled group of letter buttons.
 struct CataloguePickIndex: View {
     let letters: [String]
     let onLetter: @MainActor (String) -> Void
@@ -740,7 +740,7 @@ struct CataloguePickIndex: View {
         }
         .background {
             GeometryReader { proxy in
-                // A measuring node with nothing to read: out of the accessibility tree (M19-T16).
+                // A measuring node with nothing to read: out of the accessibility tree.
                 Color.clear
                     .accessibilityHidden(true)
                     .onAppear { columnHeight = proxy.size.height }
@@ -788,7 +788,7 @@ struct CataloguePickLetterRow: View {
 }
 
 extension View {
-    /// The rail of letters at the trailing edge of a sectioned list (M14-T32 a): shown while the list has at least
+    /// The rail of letters at the trailing edge of a sectioned list: shown while the list has at least
     /// `CataloguePickSections.minimumItemsForIndex` items and two letters, and not at accessibility text sizes (the letter
     /// rows remain there). A tap on a letter scrolls to its section.
     func cataloguePickRail<Item: Identifiable & Sendable>(
