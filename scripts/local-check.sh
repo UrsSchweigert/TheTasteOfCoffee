@@ -418,9 +418,15 @@ if [ "$run_ios" = 1 ]; then
       parallel_args=" -parallel-testing-enabled YES -parallel-testing-worker-count $ui_workers"
       if [ "$list_only" != 1 ]; then
         clone_base="$(xcrun simctl list devices | grep -F "${SIM_DESTINATION##*id=}" | head -1 | sed -E 's/^ +(.*) \([0-9A-Fa-f-]{36}\).*$/\1/' || true)"
+        # Only clones that did not exist before this run are deleted (another job on the same
+        # model name keeps its own), and only when the name is exactly "Clone N of <base>".
+        clones_before="$(xcrun simctl list devices | grep -oE '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}' | sort -u || true)"
         delete_clones() {
           [ -n "$clone_base" ] || return 0
-          xcrun simctl list devices | sed -nE "s/^ +(Clone [0-9]+ of ${clone_base}) \(([0-9A-Fa-f-]{36})\).*\$/\2/p" | while read -r clone; do
+          xcrun simctl list devices | sed -nE 's/^ +(Clone [0-9]+ of .*) \(([0-9A-Fa-f-]{36})\) \(.*$/\1|\2/p' | while IFS='|' read -r name clone; do
+            case "$name" in "Clone "*" of $clone_base") ;; *) continue ;; esac
+            case "$name" in "Clone "*[!0-9]" of $clone_base") continue ;; esac
+            printf '%s\n' "$clones_before" | grep -qxF "$clone" && continue
             xcrun simctl shutdown "$clone" > /dev/null 2>&1 || true
             xcrun simctl delete "$clone" > /dev/null 2>&1 || true
           done

@@ -291,12 +291,26 @@ CUPMARK_SIM_DESTINATION="platform=iOS Simulator,id=$udid" LOCAL_CHECK_LOG_DIR="$
 duration="$(( ($(date +%s) - run_start + 30) / 60 )) min"
 
 # ---- The summary ----
-ui_log="$(grep -lE "^Test Suite 'CupmarkUITests" "$dir"/steps/*-ios.log 2>/dev/null | tail -1)"
+# Two xcodebuild log formats (M19-T53): serial runs print `Test Case '-[CupmarkUITests.Class method]'
+# passed`, parallel runs print `Test case 'Class.method()' passed on 'Clone N of ...'` and
+# `Test suite 'X' started on 'Clone N of ...'`. Both are read; a test counts once.
+ui_log="$(grep -lE "^(Test Suite 'CupmarkUITests|Test suite '.*' started on 'Clone [0-9]+ of )" "$dir"/steps/*-ios.log 2>/dev/null | tail -1)"
 tests="the UI tests did not start"
 failed=""
 if [ -n "$ui_log" ]; then
-  passed_n="$(grep -cE "^Test Case '-\[CupmarkUITests\..*\]' passed" "$ui_log" || true)"
-  failed="$(sed -nE "s/^Test Case '-\[CupmarkUITests\.([A-Za-z0-9_]+) ([A-Za-z0-9_]+)\]' failed.*$/\1\/\2/p" "$ui_log" | sort -u)"
+  case_ids() { # $1 = passed|failed; prints Class/method, one per distinct test
+    sed -nE \
+      -e "s/^Test Case '-\[CupmarkUITests\.([A-Za-z0-9_]+) ([A-Za-z0-9_]+)\]' $1.*\$/\1\/\2/p" \
+      -e "s/^Test case '([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)\(\)' $1 on .*\$/\1\/\2/p" "$ui_log" | sort -u
+  }
+  failed="$(case_ids failed)"
+  # A test that passed and failed (a retry) counts once, as failed.
+  passed_ids="$(case_ids passed)"
+  if [ -n "$failed" ] && [ -n "$passed_ids" ]; then
+    passed_ids="$(printf '%s\n' "$passed_ids" | grep -vxF -f <(printf '%s\n' "$failed") || true)"
+  fi
+  passed_n=0
+  [ -z "$passed_ids" ] || passed_n="$(printf '%s\n' "$passed_ids" | wc -l | tr -d ' ')"
   failed_n=0
   [ -z "$failed" ] || failed_n="$(printf '%s\n' "$failed" | wc -l | tr -d ' ')"
   tests="$((passed_n + failed_n)) run, $passed_n passed, $failed_n failed"

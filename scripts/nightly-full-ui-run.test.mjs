@@ -52,6 +52,13 @@ const caseLine = (cls, name, result) => `Test Case '-[CupmarkUITests.${cls} ${na
 const UI_PASS = ["Test Suite 'CupmarkUITests.xctest' started at 2026-12-08 02:31:00.000.", caseLine('HomeScreenUITests', 'testA', 'passed'), caseLine('HomeScreenUITests', 'testB', 'passed'), caseLine('PaywallUITests', 'testC', 'passed'), ''].join('\n');
 const UI_FAIL = ["Test Suite 'CupmarkUITests.xctest' started at 2026-12-08 02:31:00.000.", caseLine('HomeScreenUITests', 'testA', 'passed'), caseLine('HomeScreenUITests', 'testB', 'failed'), caseLine('PaywallUITests', 'testC', 'failed'), caseLine('PaywallUITests', 'testC', 'failed'), ''].join('\n');
 
+// Real lines of a parallel run (M19-T53, 2 workers): lower-case "case", "passed on 'Clone N of ...'", Class.method().
+const CLONE = "'Clone 1 of iPhone 18 Pro - CupmarkUITests-Runner (50407)'";
+const parLine = (cls, name, result, clone = CLONE) => `Test case '${cls}.${name}()' ${result} on ${clone} (32.222 seconds)`;
+const parHead = ["Testing started", `Test suite 'HomeScreenUITests' started on ${CLONE}`];
+const PAR_PASS = [...parHead, parLine('HomeScreenUITests', 'testA', 'passed'), parLine('HomeScreenUITests', 'testB', 'passed'), parLine('PaywallUITests', 'testC', 'passed', "'Clone 2 of iPhone 18 Pro - CupmarkUITests-Runner (58576)'"), ''].join('\n');
+const PAR_FAIL = [...parHead, parLine('HomeScreenUITests', 'testA', 'passed'), parLine('HomeScreenUITests', 'testB', 'failed'), parLine('PaywallUITests', 'testC', 'failed', "'Clone 2 of iPhone 18 Pro - CupmarkUITests-Runner (58576)'"), parLine('PaywallUITests', 'testC', 'failed'), parLine('PaywallUITests', 'testD', 'passed'), parLine('PaywallUITests', 'testD', 'passed'), ''].join('\n');
+
 let n = 0;
 function setup({ ui = UI_PASS, checkout = true } = {}) {
   const fake = join(work, `case-${(n += 1)}`);
@@ -123,6 +130,19 @@ test('a failure: exit 1, the failed tests are named once each, and last-success 
   assert.ok(existsSync(join(dir, 'last-run')));
   assert.match(r.calls, new RegExp(`xcrun simctl delete ${UDID}`), 'the simulator is deleted after a failure too');
   assert.equal(run(['--status']).status, 1);
+});
+
+test('the summary reads the parallel log format too: passes and failures are counted once (M19-T53)', () => {
+  const pass = setup({ ui: PAR_PASS }).run();
+  assert.equal(pass.status, 0, pass.out);
+  assert.match(pass.summary, /^tests: 3 run, 3 passed, 0 failed$/m);
+  assert.match(pass.summary, /^failed tests: none$/m);
+  const fail = setup({ ui: PAR_FAIL });
+  const r = fail.run([], { FAKE_CODE: '1' });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.summary, /^result: FAIL$/m);
+  assert.match(r.summary, /^tests: 4 run, 2 passed, 2 failed$/m);
+  assert.match(r.summary, /^failed tests:\n {2}HomeScreenUITests\/testB\n {2}PaywallUITests\/testC\n(?! {2})/m);
 });
 
 test('it refuses to start while an Xcode build, a UI run or the local check is active', () => {
