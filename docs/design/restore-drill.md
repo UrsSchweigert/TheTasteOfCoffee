@@ -1,6 +1,6 @@
 # Restore drill on dev (M19-T33)
 
-Status: run on 2026-12-16 (see section 6). The lead runs it after the owner has applied the policy change in
+Status: run on 2026-12-16 (see section 6); the two copies were deleted afterwards with the owner's written yes. The lead runs it after the owner has applied the policy change in
 section 1. Source of the steps: `infra/README.md` ("Restore from an export"), ADR 0017 (deletion log),
 `docs/05-system-design.md` (Persistence and recovery).
 
@@ -245,10 +245,10 @@ Write the size next to every row, so that the numbers can be scaled to prod.
 | --- | --- | --- | --- | --- |
 | Point-in-time restore, dev table now | 3,277 items (restored copy) / about 1.5 MB | 2026-12-16 11:42 | 233 | restored to 30 minutes earlier; the copy is PAY_PER_REQUEST, has `gsi1`, no deletion protection; `ItemCount` shows 0 for hours, count with a scan instead (a scan prints one number per page; add them up) |
 | Point-in-time restore, repeated with more data (if any) |  |  |  |  |
-| Import from the newest weekly export | export of 2026-12-13: 3,168 items / 1.9 MB | 2026-12-16 11:47 | not done | FAILED in 47 s: `CloudwatchAccessDeniedException`, the import log group is `/aws-dynamodb/imports` (hyphen), the first policy named `/aws/dynamodb/imports`; no table was created; fixed in the policy, to be applied again by the owner |
+| Import from the newest weekly export | export of 2026-12-13: 3,168 items / 1.9 MB | 2026-12-16 12:08 | about 110 | 3,168 items imported = the manifest count; new table has `gsi1`, PAY_PER_REQUEST. Two failed tries first: the import log group is `/aws-dynamodb/imports` (hyphen), and AWS also needs `logs:DescribeLogGroups`, which cannot be limited to our own log groups, so the owner ran the import command with admin rights (decision 2026-12-16) |
 | Import from an export older than 30 days (Glacier retrieval wait included, optional) |  |  |  |  |
-| Count checks (c1 to c4) |  |  |  |  |
-| Deletion-log replay (d) |  |  |  |  |
+| Count checks (c1 to c4) | 3,277 restored vs 3,392 live | 2026-12-16 | n/a | the PITR copy (30 minutes earlier) has 115 items fewer than the live table, the writes of the last 30 minutes; the import copy has 3,168 = manifest. A scan prints one number per page: add them up |
+| Deletion-log replay (d) | dev deletion log is empty | 2026-12-16 | n/a | not exercised: no account was ever deleted in dev, so there is nothing to replay. To prove it, delete one test account on dev (app or admin route), then restore to a time before it and replay; needs a test account |
 
 Also write down: estimated prod time (items and bytes of prod from docs/06 divided by the measured rate), and any
 surprise (a missing setting on the copy, the S3 key layout, an AccessDenied).
