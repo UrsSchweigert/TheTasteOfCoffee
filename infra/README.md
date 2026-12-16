@@ -113,18 +113,17 @@ An EventBridge Scheduler schedule calls DynamoDB's `ExportTableToPointInTime` di
 
 **Checking a run.** In the console: DynamoDB, the table, Exports to S3. With the CLI: `aws dynamodb list-exports --table-arn <table arn> --region eu-central-1`. A failed call is retried twice by the Scheduler; after that the week has no export (no queue, no alarm). The newest export is one week old at most, and point-in-time recovery covers the last 35 days.
 
-### Restore from an export (outline for the M5 restore drill)
+### Restore from an export (outline; the drill is in `docs/design/restore-drill.md`)
 
-An export is a restore source for a point older than the 35 days of point-in-time recovery, or when the table is lost. It never overwrites the live table: it is imported into a new table, checked, and only then used.
+An export is a restore source for a point older than the 35 days of point-in-time recovery, or when the table is lost. It never overwrites the live table: it is imported into a new table, checked, and only then used. The exact commands (profile `cupmark-operator`, dev only, restored table `cupmark-dev-restore-<yyyymmdd>`), the checks, the deletion-log replay (ADR 0017), the timings table, the cost and the cleanup rules are in **`docs/design/restore-drill.md`** (M19-T33). In short:
 
-1. Pick the export: list `s3://cupmark-<stage>-backups-<account>/exports/` and choose the newest date before the incident. Objects older than 30 days are in Glacier Flexible Retrieval: request a restore of `AWSDynamoDB/<id>/data/*` first (standard retrieval, 3 to 5 hours) and wait for it.
-2. Read `manifest-summary.json` (`itemCount`, `exportTime`, `outputFormat: DYNAMODB_JSON`) and note the export time: everything written after it is lost from this source.
-3. Import into a new table, never the live one: `aws dynamodb import-table` with `--s3-bucket-source S3Bucket=...,S3KeyPrefix=exports/<date>/AWSDynamoDB/<id>/data/`, `--input-format DYNAMODB_JSON`, `--input-compression-type GZIP` and a table creation parameter with the same keys as the live table (`pk` S, `sk` S, `PAY_PER_REQUEST`) and the `gsi1` index (`gsi1pk`, `gsi1sk`, projection ALL). Name it `cupmark-<stage>-restore-<date>` so it carries the `cupmark-` prefix. Import is charged per GB of source data. The new table has no stream, no TTL setting, no point-in-time recovery and no deletion protection: turn on TTL for `expires_at`, point-in-time recovery and deletion protection before it takes traffic.
-4. Check it: item counts per key prefix against the manifest, a few known users and beans, and that nothing newer than the export time exists.
-5. Replay what the export lacks: re-delete every account in the deletion log (`cupmark-<stage>-deletion-log-<account>`, `entries/`) logged after the export time (ADR 0017), and wait for the next nightly run to rebuild the community aggregates (ADR 0035).
-6. Switch over by a reviewed change of the table name in `src/data.ts` (a human decision, as with every table change; never by editing the live table). Keep the old table until the new one is confirmed.
+1. Pick the export under `s3://cupmark-<stage>-backups-<account>/exports/`; objects older than 30 days need a Glacier retrieval first. Read `manifest-summary.json` (`itemCount`, `exportTime`).
+2. `aws dynamodb import-table` into a NEW table with the same keys and `gsi1`, or `restore-table-to-point-in-time` for the last 35 days. The new table has no stream, TTL, point-in-time recovery or deletion protection until they are turned on.
+3. Check counts, a known user and that nothing is newer than the export time.
+4. Re-delete every account in the deletion log logged after the restore point (ADR 0017); the next nightly run rebuilds the aggregates (ADR 0035).
+5. Switch over only by a reviewed change of the table name in `src/data.ts`; keep the old table until the new one is confirmed.
 
-The import and the restore-time commands are the owner's: agents never run them against the real account.
+The import and restore commands against the real account are the owner's, except for the dev drill: the lead may run the dev drill with the owner's yes (2026-12-14) once the owner has applied the policy `CupmarkOperatorRestoreDrill` (`scripts/aws/create-operator-user.sh --apply`). Agents never run them against prod.
 
 ## Nightly aggregates (`src/nightly.ts`, M3-T9)
 

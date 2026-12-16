@@ -55,24 +55,28 @@ function hasBody(event: ApiEvent): boolean {
   return event.body !== undefined && event.body !== '';
 }
 
-/** The body as UTF-8 text, or undefined if it is too large, not valid base64 or not valid UTF-8. */
-function bodyText(event: ApiEvent): string | undefined {
+/** The body as UTF-8 text, or the fixed reason it was refused (too large, not valid base64 or not valid UTF-8). */
+function bodyText(event: ApiEvent, maxBytes: number): { readonly text: string } | { readonly reason: BodyRefusal } {
   const raw = event.body ?? '';
   if (!event.isBase64Encoded) {
+    if (Buffer.byteLength(raw, 'utf8') > maxBytes) return { reason: 'body_too_large' };
     // A JS string can hold lone surrogates that are not UTF-8; refuse them.
-    if (Buffer.byteLength(raw, 'utf8') > MAX_BODY_BYTES || !raw.isWellFormed()) return undefined;
-    return raw;
+    return raw.isWellFormed() ? { text: raw } : { reason: 'body_encoding' };
   }
   // Check the encoded size first, so an oversized body is never decoded.
-  if (raw.length > Math.ceil(MAX_BODY_BYTES / 3) * 4 || !BASE64.test(raw)) return undefined;
+  if (raw.length > Math.ceil(maxBytes / 3) * 4) return { reason: 'body_too_large' };
+  if (!BASE64.test(raw)) return { reason: 'body_encoding' };
   const bytes = Buffer.from(raw, 'base64');
-  if (bytes.length > MAX_BODY_BYTES) return undefined;
+  if (bytes.length > maxBytes) return { reason: 'body_too_large' };
   try {
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    return { text: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes) };
   } catch {
-    return undefined;
+    return { reason: 'body_encoding' };
   }
 }
+
+/** Why a request body was refused; fixed codes for the log, never any of the input. */
+export type BodyRefusal = 'bad_content_type' | 'no_body' | 'body_too_large' | 'body_encoding' | 'bad_json' | 'bad_schema';
 
 /** True if the request carries no body, as GET and DELETE must. */
 export function hasNoBody(event: ApiEvent): boolean {
@@ -106,19 +110,25 @@ export function parseBody<T extends { vocabulary_version: number }>(
  * properties rejected). Undefined on any failure (answer 400).
  */
 export function parseJsonBody<T>(event: ApiEvent, schema: z.ZodType<T>): T | undefined {
+  const read = readJsonBody(event, schema, MAX_BODY_BYTES);
+  return 'value' in read ? read.value : undefined;
+}
+
+/** Like parseJsonBody, with the size limit given and the fixed reason of a refusal. */
+export function readJsonBody<T>(event: ApiEvent, schema: z.ZodType<T>, maxBytes: number): { readonly value: T } | { readonly reason: BodyRefusal } {
   const contentType = header(event, 'content-type');
-  if (contentType === undefined || !JSON_CONTENT_TYPE.test(contentType.trim())) return undefined;
-  if (!hasBody(event)) return undefined;
-  const text = bodyText(event);
-  if (text === undefined) return undefined;
+  if (contentType === undefined || !JSON_CONTENT_TYPE.test(contentType.trim())) return { reason: 'bad_content_type' };
+  if (!hasBody(event)) return { reason: 'no_body' };
+  const body = bodyText(event, maxBytes);
+  if ('reason' in body) return body;
   let value: unknown;
   try {
-    value = JSON.parse(text);
+    value = JSON.parse(body.text);
   } catch {
-    return undefined;
+    return { reason: 'bad_json' };
   }
   const parsed = schema.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
+  return parsed.success ? { value: parsed.data } : { reason: 'bad_schema' };
 }
 
 /**

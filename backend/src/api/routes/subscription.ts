@@ -86,8 +86,9 @@ const publicRoutesTable: readonly PublicRouteDef[] = [
     operation: 'postAppleNotification',
     guard: 'no_query',
     handle: async ({ event, deps }: PublicCall): Promise<SubscriptionOutcome> => {
-      const signed = parseNotificationRequest(event);
-      if (signed === undefined) return BAD_REQUEST;
+      const parsed = parseNotificationRequest(event);
+      if ('reason' in parsed) return { ...BAD_REQUEST, error: 'NotificationBodyRejected', reason: parsed.reason };
+      const signed = parsed.signed;
       if (deps.subscriptions === undefined) return { result: empty(500), error: 'SubscriptionsUnavailable' };
       const store = deps.subscriptions;
       const config = deps.subscriptionConfig ?? DEFAULT_SUBSCRIPTION_CONFIG;

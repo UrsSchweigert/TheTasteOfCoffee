@@ -10819,7 +10819,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Names of other projects in files outside `docs/`, `backlog/` and `.github/` are replaced by a neutral word; `scripts/repo-domains.test.mjs` is extended to fail on the names listed in a small deny-list file kept in `docs/` (the list itself uses hashes, so it does not repeat the names). CLAUDE.md names a project too: the proposal goes to `docs/design/claude-md-proposed-changes.md`, not into CLAUDE.md.
 
 ### M19-T33 Ops: DynamoDB restore drill on dev
-- status: todo (owner yes 2026-12-14: dev only, restored copy deleted after the drill)
+- status: done (drill run on dev 2026-12-16: restore 233 s, import about 110 s, counts match; both copies deleted with the owner's written yes; the deletion-log replay is not exercised, the dev log is empty)
 - owner: infra-engineer
 - batch: alone (ops)
 - depends: none
@@ -11459,3 +11459,15 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - implements: follow-up of the M19-T70 review (the split kept the screen's `@State` on the view and moved only the pure rules into `ShelfScreenLogic`)
 - acceptance:
   - The Shelf screen's `@State` (load gate, reload coalescer, primary hold, reveal and highlight state) lives in one `@Observable` model with unit tests of its transitions; no visible change; the full UI suite (`scripts/local-check.sh --ui-full`) passes, because view identity and update timing can change.
+
+### M19-T95 Backend: why the dev server refused five App Store notifications
+- status: done
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: none
+- implements: owner report 2026-12-16 (the TestFlight test subscription of the owner ended on 14 December; the dev log shows five `postAppleNotification` calls answered 400 on 2026-12-15 at 04:51 local time, no reason in the log)
+- acceptance:
+  - The cause of the five 400 answers is found from the code and the dev log (read only; the dev log group of the api function, no data reads) and written down in the pull request: for example a wrong environment (Sandbox notices to a server that expects another), a signature or chain check, the payload shape, or a notification type the server does not know.
+  - If the cause is a server fault, it is fixed with a test that sends a recorded sample of the failing kind (a made-up payload, no real data); the log line of a refused notice gets a fixed reason code (never the payload), so the next refusal explains itself.
+  - If the notices were refused on purpose (for example another environment), the pull request says why and what the owner should expect.
+  - The owner is told in plain words whether the server would have learned about the cancellation.
