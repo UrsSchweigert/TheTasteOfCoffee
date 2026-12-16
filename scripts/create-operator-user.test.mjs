@@ -31,7 +31,7 @@ test('no account id, key or secret is in the policy files or the script', () => 
 test('every Allow resource is a Cupmark/CDK-cupmark/dev name, a tagged pool, or an explicit read-only wildcard', () => {
   const wildcardOk = new Set(['ListStacksAndValidate', 'ReadWhoAmI', 'ReadMetricsAndCosts']);
   // DynamoDB's import writes its own log group, which has no cupmark- name (M19-T33): exactly this one group, three write-only log actions.
-  const importLogs = /^arn:aws:logs:\$\{REGION\}:\$\{ACCOUNT\}:log-group:\/aws\/dynamodb\/imports(:\*)?$/;
+  const importLogs = /^arn:aws:logs:\$\{REGION\}:\$\{ACCOUNT\}:log-group:\/aws-dynamodb\/imports(:\*)?$/;
   for (const s of statements.filter((x) => x.Effect === 'Allow')) {
     for (const r of arr(s.Resource)) {
       if (r === '*') { assert.ok(wildcardOk.has(s.Sid), `${s.Sid} allows *`); continue; }

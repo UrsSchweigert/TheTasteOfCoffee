@@ -10819,7 +10819,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Names of other projects in files outside `docs/`, `backlog/` and `.github/` are replaced by a neutral word; `scripts/repo-domains.test.mjs` is extended to fail on the names listed in a small deny-list file kept in `docs/` (the list itself uses hashes, so it does not repeat the names). CLAUDE.md names a project too: the proposal goes to `docs/design/claude-md-proposed-changes.md`, not into CLAUDE.md.
 
 ### M19-T33 Ops: DynamoDB restore drill on dev
-- status: blocked (prepared: `docs/design/restore-drill.md`, new policy `scripts/aws/cupmark-operator-restore-drill-policy.json`; waits for the owner to apply the new operator policy statement with `scripts/aws/create-operator-user.sh --apply`, then the lead runs the drill on dev and fills in the timings; owner yes 2026-12-14: dev only, restored copy deleted after the drill, only after the owner's written confirmation)
+- status: blocked (restore done, import waits for the owner to apply the corrected import log group name; then the checks, the replay check and the cleanup with the owner's written yes)
 - owner: infra-engineer
 - batch: alone (ops)
 - depends: none
