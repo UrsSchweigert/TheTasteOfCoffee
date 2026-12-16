@@ -23384,6 +23384,42 @@
           }
         }
       }
+    },
+    "whats_new.r50.line1" : {
+      "comment" : "What's new, line 1 of release 50 (M19-T94).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Titelbildschirm ist im Hintergrund sauberer aufgebaut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The title screen is built more cleanly behind the scenes."
+          }
+        }
+      }
+    },
+    "whats_new.r50.line2" : {
+      "comment" : "What's new, line 2 of release 50 (M19-T94).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich sieht er genauso aus und funktioniert genauso."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It looks and works the same for you."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
