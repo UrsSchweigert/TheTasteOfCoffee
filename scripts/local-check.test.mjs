@@ -163,14 +163,19 @@ test('the UI tests are Mac-only: no CI job runs CupmarkUITests, the local check 
   assert.ok(list(['--only', 'ios', '--ui-full']).steps.some((s) => s.cmd.includes('-only-testing:CupmarkUITests')));
 });
 
-test('M14-T50: the full suite uses one simulator unless a worker count above 1 is asked for', () => {
+test('M19-T53: every UI run uses parallel testing by default; one worker is the documented override', () => {
   const find = (args, env) => list(['--only', 'ios', ...args], { env }).steps.find((s) => s.cmd.includes('-only-testing:CupmarkUITests'));
-  assert.doesNotMatch(find(['--ui-full']).cmd, /parallel-testing/, 'the safe default is one simulator');
-  assert.doesNotMatch(find(['--ui-full', '--ui-workers', '1']).cmd, /parallel-testing/);
-  assert.match(find(['--ui-full', '--ui-workers', '2']).cmd, / -parallel-testing-enabled YES -parallel-testing-worker-count 2 /);
-  assert.match(find(['--ui-full'], { CUPMARK_UI_WORKERS: '2' }).cmd, /-parallel-testing-worker-count 2 /, 'the environment sets the default');
+  for (const mode of ['--ui-full', '--ui', '--ui-smoke']) {
+    assert.match(find([mode]).cmd, / -parallel-testing-enabled YES -parallel-testing-worker-count 2 /, `${mode}: the default is parallel`);
+    assert.match(find([mode, '--ui-workers', '1']).cmd, / -parallel-testing-enabled NO /, `${mode}: one worker switches parallel testing off`);
+    assert.doesNotMatch(find([mode, '--ui-workers', '1']).cmd, /worker-count/);
+    assert.match(find([mode, '--ui-workers', '2']).cmd, / -parallel-testing-enabled YES -parallel-testing-worker-count 2 /);
+    assert.match(find([mode], { CUPMARK_UI_WORKERS: '1' }).cmd, / -parallel-testing-enabled NO /, 'the environment is the override');
+    assert.match(find([mode], { CUPMARK_UI_WORKERS: '2' }).cmd, /-parallel-testing-worker-count 2 /);
+  }
   assert.match(find(['--ui-full', '--ui-workers', '2']).cmd, /-skip-testing:CupmarkUITests\/AccessibilityAuditTests/, 'no coverage is dropped');
-  assert.doesNotMatch(find(['--ui-smoke', '--ui-workers', '2']).cmd, /parallel-testing/, 'the smoke set stays on one simulator');
+  const unit = list(['--only', 'ios', '--ui-smoke']).steps.find((s) => s.cmd.includes('-only-testing:CupmarkTests'));
+  assert.doesNotMatch(unit.cmd, /parallel-testing/, 'the unit tests stay serial');
   for (const bad of ['0', '5', 'two', '']) {
     const r = list(['--only', 'ios', '--ui-full', '--ui-workers', bad]);
     assert.equal(r.status, 2, `--ui-workers ${bad}`);

@@ -11004,7 +11004,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Every "does not appear" wait and every `Thread.sleep` in `ios/CupmarkUITests/` is replaced by waiting for a positive marker (an accessibility identifier the screen shows when it has settled, added through the existing UI-test harness only); the list of the 24 and 11 is in the pull request with the marker used for each; no test timeout is raised and no assertion is removed; the changed tests and the smoke set pass three times in a row.
 
 ### M19-T53 iOS UI tests: parallel workers by default
-- status: todo
+- status: needs-mac-verification (built 2026-12-16 on `task/m19-t53-parallel-workers`: every UI run of `scripts/local-check.sh` (smoke, `--ui`, `--ui-full`) and so the nightly run uses 2 parallel workers by default, `--ui-workers 1` or `CUPMARK_UI_WORKERS=1` is the override, the scheme's UI target is parallelizable, the nightly script deletes leftover clones, the limits are in `ios/README.md` "UI tests: parallel workers". DEVIATION from the acceptance text: the smoke-set measurement does not favour 3 or 4 workers (UI step: 1 worker 507 s, 2 workers 460 s, 3 workers 504 s, 4 workers 558 s on the 8-core, 16 GB Mac), so the default is 2; the lead decides whether to accept that. Stability result: see the pull request text.)
 - owner: ios-engineer
 - batch: q-uitests-1
 - depends: M19-T52

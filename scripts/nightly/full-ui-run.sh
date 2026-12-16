@@ -41,7 +41,7 @@
 #                                  the one this script is in)
 #   CUPMARK_NIGHTLY_REF            what to test (default origin/main)
 #   CUPMARK_NIGHTLY_DEVICE         the simulator model (default "iPhone 18 Pro")
-#   CUPMARK_UI_WORKERS             simulators at once for the UI suite, 1 to 4 (default 1; passed on to local-check.sh)
+#   CUPMARK_UI_WORKERS             simulators at once for the UI suite, 1 to 4 (default 2, the default of local-check.sh; 1 = one simulator; M19-T53)
 #   CUPMARK_NIGHTLY_MIN_FREE_GB    default 30
 #   CUPMARK_NIGHTLY_KEEP_DAYS      logs and summaries older than this are deleted (default 14)
 #   CUPMARK_NIGHTLY_MAX_AGE_HOURS  a finished run older than this is a missed night (default 36)
@@ -225,7 +225,16 @@ mkdir "$dir/lock" 2>/dev/null || skip "another nightly run took the lock $dir/lo
 echo $$ > "$dir/lock/pid"
 echo "$started" > "$dir/lock/started"
 udid=""
+# M19-T53: parallel testing clones the simulator ("Clone N of cupmark-nightly-..."). local-check.sh
+# deletes its clones when it ends; this removes any that a killed run left behind.
+delete_nightly_clones() {
+  xcrun simctl list devices 2>/dev/null | sed -nE 's/^ +Clone [0-9]+ of cupmark-nightly-[0-9_-]+ \(([0-9A-Fa-f-]{36})\).*$/\1/p' | while read -r clone; do
+    xcrun simctl shutdown "$clone" > /dev/null 2>&1 || true
+    xcrun simctl delete "$clone" > /dev/null 2>&1 || true
+  done
+}
 cleanup() {
+  delete_nightly_clones
   if [ -n "$udid" ]; then
     xcrun simctl shutdown "$udid" > /dev/null 2>&1 || true
     xcrun simctl delete "$udid" > /dev/null 2>&1 || true
@@ -262,6 +271,7 @@ check="$checkout/scripts/local-check.sh"
 [ -x "$check" ] || skip "$check is missing"
 
 # ---- A clean simulator of its own (leftovers of a crashed night go first) ----
+delete_nightly_clones
 xcrun simctl list devices 2>/dev/null | sed -nE 's/^ +cupmark-nightly-[0-9_-]+ \(([0-9A-Fa-f-]{36})\).*$/\1/p' | while read -r old; do
   xcrun simctl delete "$old" > /dev/null 2>&1 || true
 done

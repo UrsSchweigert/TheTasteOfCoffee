@@ -34,10 +34,12 @@
 #   --ui           run the lighter suite (everything but scripts/ci/pr-skipped-ui-tests.txt,
 #                  about three quarters of the full time); implies --ios. Kept for a change
 #                  that is wide but does not need the full run
-#   --ui-workers N run the full (or --ui) suite on N simulators at once (parallel testing,
-#                  N from 1 to 4; default 1, or CUPMARK_UI_WORKERS). N above 1 needs about
-#                  8 GB of memory per simulator and 10 GB of disk for the clones; the clones
-#                  are deleted afterwards. The smoke set always runs on one simulator
+#   --ui-workers N run every UI suite (smoke, --ui, --ui-full) on N simulators at once
+#                  (parallel testing, N from 1 to 4; default 2, or CUPMARK_UI_WORKERS; M19-T53).
+#                  --ui-workers 1 (or CUPMARK_UI_WORKERS=1) is the override for one simulator.
+#                  N above 1 needs about 8 GB of memory per simulator and 10 GB of disk for
+#                  the clones; the clones are deleted afterwards (ios/README.md has the
+#                  measurements: on this 8-core, 16 GB Mac 2 is the fastest, 3 and 4 are not)
 #   --no-ui        do not run the UI tests even when the change touches a screen (prints a
 #                  WARNING line; the result must say so in the pull request)
 #   --only <group> run only this group (repeatable): scripts contracts backend infra ios
@@ -53,7 +55,7 @@
 # Environment:
 #   CUPMARK_SIM_DESTINATION  the xcodebuild destination; default: an iPhone on the newest
 #                            installed iOS runtime (a booted one first)
-#   CUPMARK_UI_WORKERS       the default of --ui-workers (1)
+#   CUPMARK_UI_WORKERS       the default of --ui-workers (2; 1 = one simulator)
 #   CUPMARK_DERIVED_DATA     default ios/DerivedData (ignored by git)
 #   LOCAL_CHECK_LOG_DIR      where each step's full output goes (default: a folder per
 #                            checkout under ${TMPDIR:-/tmp}/cupmark-local-check)
@@ -77,7 +79,9 @@ list_only=0
 verbose=0
 base_ref=origin/main
 only=""
-ui_workers="${CUPMARK_UI_WORKERS:-1}"
+# M19-T53: the default is parallel testing; CUPMARK_UI_WORKERS=1 or --ui-workers 1 is the
+# documented override for one simulator.
+ui_workers="${CUPMARK_UI_WORKERS:-2}"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --ios) ios_mode=yes ;;
@@ -406,38 +410,46 @@ if [ "$run_ios" = 1 ]; then
       done < scripts/ci/pr-skipped-ui-tests.txt
     fi
     ui_timeouts="-test-timeouts-enabled YES -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance 300"
+    # M19-T53: every UI run (smoke, --ui, --ui-full) uses parallel testing. One worker is
+    # switched off explicitly, because the scheme may allow parallel testing.
+    if [ "$ui_workers" -gt 1 ]; then
+      # xcodebuild clones the simulator once per worker ("Clone 1 of <name>"). The clones
+      # are this run's own: they are deleted afterwards, whatever the result.
+      parallel_args=" -parallel-testing-enabled YES -parallel-testing-worker-count $ui_workers"
+      if [ "$list_only" != 1 ]; then
+        clone_base="$(xcrun simctl list devices | grep -F "${SIM_DESTINATION##*id=}" | head -1 | sed -E 's/^ +(.*) \([0-9A-Fa-f-]{36}\).*$/\1/' || true)"
+        delete_clones() {
+          [ -n "$clone_base" ] || return 0
+          xcrun simctl list devices | sed -nE "s/^ +(Clone [0-9]+ of ${clone_base}) \(([0-9A-Fa-f-]{36})\).*\$/\2/p" | while read -r clone; do
+            xcrun simctl shutdown "$clone" > /dev/null 2>&1 || true
+            xcrun simctl delete "$clone" > /dev/null 2>&1 || true
+          done
+        }
+        trap delete_clones EXIT
+      fi
+    else
+      parallel_args=" -parallel-testing-enabled NO"
+    fi
     if [ "$ui_mode" = smoke ]; then
       fail_hint="the smoke set failed: fix it, then run scripts/local-check.sh --ui-full before the push (ADR 0075)."
-      step ios ios "xcodebuild test-without-building $xc_args$only_args $ui_timeouts CODE_SIGNING_ALLOWED=NO"
+      step ios ios "xcodebuild test-without-building $xc_args$only_args$parallel_args $ui_timeouts CODE_SIGNING_ALLOWED=NO"
       fail_hint=""
       if [ "$list_only" != 1 ]; then
         # xcodebuild runs what it finds and says nothing about an id that names no test
         # (a renamed test): a green run of fewer tests than the list is a failure.
         smoke_log="$log_dir/$(printf '%02d' "$step_count")-ios.log"
-        executed="$(grep -E '^[[:space:]]*Executed [0-9]+ tests?, with' "$smoke_log" | tail -1 | sed -E 's/^[[:space:]]*Executed ([0-9]+) .*/\1/')"
+        executed="$(grep -E '^[[:space:]]*Executed [0-9]+ tests?, with' "$smoke_log" | tail -1 | sed -E 's/^[[:space:]]*Executed ([0-9]+) .*/\1/' || true)"
+        if [ -z "$executed" ]; then
+          # Parallel testing (M19-T53) prints no "Executed N tests" total line: count the
+          # passed test cases of the clones instead (a failed or skipped one is not counted).
+          executed="$(grep -cE "^Test case '.*' passed on " "$smoke_log" || true)"
+        fi
         if [ "${executed:-0}" != "$smoke_count" ]; then
           echo "local-check: FAILED [ios] the smoke set names $smoke_count tests, xcodebuild executed ${executed:-0}. A test of scripts/ci/smoke-ui-tests.txt was renamed or removed. Full output: $smoke_log"
           exit 1
         fi
       fi
     else
-      parallel_args=""
-      if [ "$ui_workers" -gt 1 ]; then
-        # M14-T50: xcodebuild clones the simulator once per worker ("Clone 1 of <name>"). The
-        # clones are this run's own: they are deleted afterwards, whatever the result.
-        parallel_args=" -parallel-testing-enabled YES -parallel-testing-worker-count $ui_workers"
-        if [ "$list_only" != 1 ]; then
-          clone_base="$(xcrun simctl list devices | grep -F "${SIM_DESTINATION##*id=}" | head -1 | sed -E 's/^ +(.*) \([0-9A-Fa-f-]{36}\).*$/\1/' || true)"
-          delete_clones() {
-            [ -n "$clone_base" ] || return 0
-            xcrun simctl list devices | sed -nE "s/^ +(Clone [0-9]+ of ${clone_base}) \(([0-9A-Fa-f-]{36})\).*\$/\2/p" | while read -r clone; do
-              xcrun simctl shutdown "$clone" > /dev/null 2>&1 || true
-              xcrun simctl delete "$clone" > /dev/null 2>&1 || true
-            done
-          }
-          trap delete_clones EXIT
-        fi
-      fi
       step ios ios "xcodebuild test-without-building $xc_args -only-testing:CupmarkUITests -skip-testing:CupmarkUITests/AccessibilityAuditTests$skip_args$parallel_args $ui_timeouts CODE_SIGNING_ALLOWED=NO"
     fi
   fi
