@@ -56,6 +56,9 @@ D1 (consent) and D2 (aggregates) were still open. The lead decides them here.
 - **Restore procedure (M5):** before restored data is used, read every log entry newer than the restore point and delete each `sub`'s partition and each bean-side `PHOTO#` item again.
 - **The privacy policy (M6)** must disclose the 35-day and 365-day retention, and the 400-day retention of the ids-only deletion log.
 
+## Addendum (2026-12-16): ADR 0102
+D1 (opt-in) is planned to change: sharing always on for free people and an opt-out for subscribers, if the lawyer approves (ADR 0102, pending, built dark; this ADR supersedes the planned ADR 0087). Until then D1 is unchanged and `contribute_to_aggregates` is false unless the person agrees.
+
 ## Addendum: tokens issued before deletion (2026-11-25, lead, ADR 0014)
 
 An access token stays valid for up to 60 minutes after `AdminDeleteUser`, and the HTTP API's JWT authorizer does not check revocation. Without a guard, a write sent with such a token after the 204 (for example a queued offline sync) would recreate a partition for the deleted user.

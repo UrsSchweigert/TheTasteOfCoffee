@@ -110,7 +110,7 @@ What this costs, what it rules out, when to revisit.
 - [0084 Owner answers on operator text, picture budget and the free tutorial](0084-owner-answers-offers-text-picture-cap.md)
 - [0085 Made-up raters may be written into the dev stage with one tool](0085-made-up-raters-in-the-dev-stage.md)
 - [0086 Operator-only shelf statistics per coffee](0086-operator-shelf-statistics.md)
-- [0087 Sharing consent on by default, switchable off by anyone (planned, pending the lawyer)](0087-sharing-consent-on-by-default-pending-lawyer.md)
+- [0087 Sharing consent on by default, switchable off by anyone (planned, pending the lawyer)](0087-sharing-consent-on-by-default-pending-lawyer.md) (superseded by 0102)
 - [0088 Operator shop capture and AI proposals](0088-operator-shop-capture-and-ai-proposals.md) (addendum 2: a shop photo as the fallback picture, built dark; addendum 3: scanning a bag's barcode; addendum 5: detect the shop kind and chain from the position)
 - [0089 The home screen diet and "Your week"](0089-home-screen-diet-and-your-week.md)
 - [0090 sharp (libvips) in the picture function, so CoffeeDB pictures of any size get a tile](0090-sharp-in-the-picture-function.md)
@@ -123,3 +123,4 @@ What this costs, what it rules out, when to revisit.
 - [0098 Community numbers on your own bags, and rankings that are community only](0098-community-on-your-bags-and-community-only-rankings.md) (M4-T45: a tag under each bag of the title shelf, `GET /shelf_community`, Explore rankings only; three owner preferences open)
 - [0099 Bundle the AWS SDK clients into every function](0099-bundle-the-aws-sdk-clients.md) (M19-T26: production runs the pinned SDK version, not the runtime's; bundle sizes measured, cold start to be measured after the dev deploy)
 - [0100 The nightly Scan runs in parallel segments now, before the trigger](0100-nightly-scan-in-parallel-segments.md) (M19-T23: amends ADR 0035; segments, one user's partition held at a time, same output)
+- [0102 Sharing always on, with an opt-out for subscribers (planned, pending the lawyer)](0102-sharing-always-on-with-paid-opt-out.md) (owner 2026-12-16: supersedes 0087; changes the opt-in of 0017 D1 for the aggregates; built dark, lawyer-gated, M20)
