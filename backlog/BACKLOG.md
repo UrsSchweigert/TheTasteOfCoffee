@@ -11245,7 +11245,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `CupmarkTests` builds in Swift 6 (the project's setting; the target's `SWIFT_VERSION = 5.0` and its `InferSendableFromCaptures` flag are gone) with zero warnings. The store's test hooks (`StoreShared.willSave`, `willSaveContext`, nil in the app) are typed for the actor that calls them (for example `@Sendable`), and the about 45 tests that set them are rewritten to match, so no hook runs main-actor code on the sync actor; the store's isolation design (write apart, sync actors) is unchanged. Unit tests and the UI smoke set pass.
 
 ### M19-T76 Backend: ADR and design for the brew sort key
-- status: blocked (owner decision)
+- status: done (2026-12-16: ADR 0103 written and reviewed; the owner chose the variant without an extra index; no code changed)
 - owner: backend-engineer
 - batch: q-data-1 (T76, T77)
 - depends: none
@@ -11255,24 +11255,28 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - An ADR proposes `sk = BREW#<id>` with a local or global secondary index on `brewed_at` (cost of the index in docs/06, including write cost and GSI versus LSI limits), the migration steps (dual read, copy, switch, delete), the rollback, and the drill on dev; the task changes no code and the ADR stays `proposed` until the owner says yes.
 
 ### M19-T77 Backend: read both brew layouts, write the new one behind a switch
-- status: blocked (owner decision)
+- status: todo (owner unblocked the migration on 2026-12-16; contract-keeper first)
 - owner: backend-engineer
 - batch: q-data-1
 - depends: M19-T76
-- needs: owner decision (the ADR's yes)
-- implements: assessment C5
+- needs: the owner's go-ahead for dev behind the switch (given 2026-12-16, option B: no index); the ADR 0103 design confirmation by the owner
+- implements: assessment C5, ADR 0103
 - acceptance:
-  - Reads accept both key layouts; writes use the new layout only when `brewKeyLayout=v2` is set per stage (off by default); the export, delete-account and the nightly Scan handle both; tests cover a mixed account, moving a brew's `brewed_at` in v2 (one item write), and invariant 4 counts are the same in both layouts (differential).
+  - Contract first (contract-keeper, its own commit before the code): `GET /brews` summary and description say the list is in brew id order (newest created first), not by `brewed_at`, and that a client merges by id and orders by `brewed_at` itself; `UpdatedSinceQuery` says the items come in the same order as without it; the version note and the generated Swift are updated (ADR 0103, section "Contract wording").
+  - New layout `USER#<sub>` / `BREW#<brewId>`, no pointer, no new index and no infra change other than the `brewKeyLayout` setting in `infra/src/config.ts` (`v1` by default in both stages). Reads (by id, lists with and without `updated_since`, export, delete-account, give-to-get, admin counts, the nightly Scan) accept both key layouts from the base table, strongly consistent where they are today, and skip a v1 item that carries `migratedAt`; writes follow ADR 0103 point 5 (one truth per brew) in both switch positions: every v1-only write is conditional on `attribute_not_exists(migratedAt)` on the v1 item, every write on a twin on `migratedFrom` and `updatedAt` as read, a v2 create or move on `attribute_not_exists(pk)`; a failed brew or pointer condition re-reads both layouts and retries once, then `WriteConflictError` (404 if the brew is gone); create, replace, delete, the replay of `POST /brews` and the `RATED#` marker follow the table in point 5.
+  - Lists skip twins in code and read on until the page is full, with the next cursor from the last key read (`listUserItems`, `changedItems`), so a page of only twins still returns a cursor; if a `FilterExpression` is used instead, the incremental filter is `(updatedAt >= :since OR attribute_not_exists(updatedAt)) AND attribute_not_exists(migratedAt)`; admin counts filter on `attribute_not_exists(migratedAt)`. The nightly Scan pairs twins per partition and counts each brew once (a marked v1 item without its v2 counted once; a pair with different content fails the night). A `brewed_at` before the year 1000 is rejected with 400 (the contract bound comes first).
+  - Implementation notes: `parseBrewSortKey`, the cursor check and `classify` in `scan.ts` accept both patterns; failed transaction items are found by key, not by the fixed indices (`failed.includes(2)`, the idempotency index 4 or 5, `newShelfIndex`) that shift when the pointer leaves; `scripts/seed-dev-test-data.mjs` keeps writing v1 until M19-T80.
+  - Tests cover a mixed account, twins, moving a brew's `brewed_at` in v2 (one item write, no `SYNC_DELETED#`), every row of the write table in both switch positions, the race of point 5 (the v2 read misses, the copy commits, then the replace or delete on the v1 path fails its condition and the retry writes the twin; also with the copy landing between the pointer and the v1 read), a page of only twins that still returns a cursor, a paged pull across both layouts that never misses a brew, give-to-get and the idempotent replay in each layout, and invariant 4 counts that are the same in both layouts (differential); docs/05 data model, docs/06 assumption line and ADR 0010 (amended) are updated.
 
 ### M19-T78 Ops: migrate dev brew items and run the drill
-- status: blocked (owner decision)
+- status: blocked (waits for M19-T77 to be merged and deployed to dev)
 - owner: backend-engineer
 - batch: alone (data)
 - depends: M19-T77, M19-T33
 - needs: owner decision (changes dev data; a backup first: PITR must be on and the restore drill M19-T33 done)
 - implements: assessment C5
 - acceptance:
-  - `scripts/ops/migrate-brew-keys.mjs` has a dry run (counts), `--apply` (copy to the new key with a conditional put, verify, then delete the old items in a later `--finish` step), is idempotent and resumable, per-user bounded; the dev run's counts, duration and a before and after export comparison are noted here; the rollback is tried once.
+  - `scripts/ops/migrate-brew-keys.mjs` has a dry run (counts), `--apply` (copy to the new key with a conditional put, `migratedFrom` on the new item and `migratedAt` on the old one), `--verify`, a later `--finish` (deletes the old items and pointers and removes `migratedFrom`; owner's yes), `--undo-copy` and `--reverse` (undoes twins first) with the conditions of ADR 0103, not run in the hour around the nightly run, is idempotent and resumable, per-user bounded, prints counts only, and needs no permission the dev operator lacks (no `ConditionCheck`, or the owner adds `dynamodb:ConditionCheckItem`); the dev run follows the drill of ADR 0103 (T0 noted, optional restore proof, nightly run compared) and its counts, duration and a before and after comparison are noted here; the rollback is tried once.
 
 ### M19-T79 Human: migrate prod brew items
 - status: blocked (owner decision, prod data)
@@ -11292,7 +11296,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - needs: owner decision (deletes old items: run `--finish` first; deleting data is on the stop list)
 - implements: assessment C5
 - acceptance:
-  - The v1 read path, the `BREWID#` pointer and the retry on GET are removed; the Scan note in `scan.ts` is removed; tests updated; docs/05 data model shows the new keys.
+  - The v1 read path, the `BREWID#` pointer, the retry on GET and the twin (`migratedAt`, `migratedFrom`) rules are removed; `scripts/seed-dev-test-data.mjs` and its test write v2; the Scan note in `scan.ts` is removed; tests updated; docs/05 data model shows the new keys; the `brewKeyLayout` setting is removed (v2 only). Rollback: redeploy the M19-T77 code (ADR 0103, step 5).
 
 ### M19-T81 Infra and backend: sparse index for the nightly job
 - status: blocked (owner decision)
