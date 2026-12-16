@@ -11531,7 +11531,7 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
   - The API minor version rises; the export gets a column `sharing_opt_out`; the generated zod schemas, the export columns and `ios/Cupmark/Generated/API.swift` follow; contract tests (field optional, unknown-field refusal, absent-means-false) and `scripts/check-no-free-text.sh` pass. No new string field.
 
 ### M20-T2 Infra: the sharing switch parameter
-- status: todo
+- status: in-progress
 - owner: infra-engineer
 - batch: alone (infra)
 - depends: none
