@@ -20,7 +20,7 @@ export {
   WRITE_RATE_TTL_SECONDS,
 } from './repository.ts';
 export type { AccountPhotos, AccountTombstone, ExportFeedback, ExportItems, LabelPhoto, ProfileRecord } from './repository.ts';
-export type { BeanCatalogueCoffeeRef, BeanRecord, BeanStatus, ListOptions, NewBean, NewFeedback, OpenFoodFactsCacheEntry, Page, PendingLabelPhoto, RepositoryOptions } from './repository.ts';
+export type { BeanCatalogueCoffeeRef, BeanRecord, BeanStatus, BrewKeyLayout, ListOptions, NewBean, NewFeedback, OpenFoodFactsCacheEntry, Page, PendingLabelPhoto, RepositoryOptions } from './repository.ts';
 export {
   IDEMPOTENCY_TTL_SECONDS,
   SYNC_DELETED_PAGE,

@@ -45,6 +45,12 @@ export const BrewItem = KeyAttributes.extend({
   shelfEntryId: IdSchema,
   beanId: IdSchema,
   values: BrewInputSchema,
+  createdAt: z.string().optional(),
+  updatedAt: z.string().optional(),
+  /** ADR 0103: set on a v1 item whose v2 twin exists (only the migration copy sets it). */
+  migratedAt: z.string().optional(),
+  /** ADR 0103: set on a v2 item whose v1 twin exists: the v1 sort key. */
+  migratedFrom: z.string().optional(),
 }).refine((item) => item.shelfEntryId === item.values.shelf_entry_id);
 export const RatedMarkerItem = KeyAttributes.extend({ beanId: IdSchema });
 export const BrewRefItem = KeyAttributes.extend({ brewId: IdSchema, brewSk: z.string(), createdAt: z.string() });

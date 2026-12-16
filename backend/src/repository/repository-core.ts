@@ -10,7 +10,7 @@ import { AccountDeletedError, CorruptItemError, InvalidKeyError, InvalidValuesEr
 import { canonicalBarcode, tombstoneKey } from './keys.ts';
 import type { Key } from './keys.ts';
 import { LastKey } from './repository-schemas.ts';
-import type { ListOptions, Page } from './repository-types.ts';
+import type { BrewKeyLayout, ListOptions, Page } from './repository-types.ts';
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
@@ -23,6 +23,8 @@ export interface RepoContext {
   readonly newId: (now: Date) => string;
   readonly sleep: (ms: number) => Promise<void>;
   readonly newReviewKey: () => string;
+  /** The layout new and touched brews are written in (ADR 0103). */
+  readonly brewKeyLayout: BrewKeyLayout;
 }
 
 export type TransactItems = NonNullable<TransactWriteCommandInput['TransactItems']>;
@@ -176,6 +178,11 @@ export async function transactOnExisting(ctx: RepoContext, user: UserId, transac
   }
 }
 
+/**
+ * One page of a list of the caller, newest first (strongly consistent). `skip` drops items in code after they were read (a v1 brew
+ * with a v2 twin, ADR 0103): a Query's `Limit` counts items read, not kept, so the page is read on until it holds `limit` kept items
+ * or the range ends, and the next cursor is the last key READ, kept or skipped. A page of only skipped items still has a cursor.
+ */
 export async function listUserItems<T>(
   ctx: RepoContext,
   pk: string,
@@ -183,22 +190,30 @@ export async function listUserItems<T>(
   options: ListOptions,
   isSortKey: (sk: string) => boolean,
   toRecord: (item: unknown) => T,
+  skip?: (item: Record<string, unknown>) => boolean,
 ): Promise<Page<T>> {
   const limit = limitOf(options);
-  const input: QueryCommandInput = {
-    TableName: ctx.table,
-    KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)',
-    ExpressionAttributeValues: { ':pk': pk, ':prefix': prefix },
-    ScanIndexForward: false,
-    ConsistentRead: true,
-    Limit: limit,
-  };
-  if (options.cursor !== undefined) {
-    // Only the sort key comes from the cursor; the partition is always the caller's.
-    input.ExclusiveStartKey = { pk, sk: decodeCursor(options.cursor, isSortKey) };
+  const items: T[] = [];
+  // Only the sort key comes from the cursor; the partition is always the caller's.
+  let start: Record<string, unknown> | undefined = options.cursor === undefined ? undefined : { pk, sk: decodeCursor(options.cursor, isSortKey) };
+  for (;;) {
+    const input: QueryCommandInput = {
+      TableName: ctx.table,
+      KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)',
+      ExpressionAttributeValues: { ':pk': pk, ':prefix': prefix },
+      ScanIndexForward: false,
+      ConsistentRead: true,
+      // At most what is still missing: every item read can be kept, so this request cannot overshoot the page.
+      Limit: limit - items.length,
+      ...(start === undefined ? {} : { ExclusiveStartKey: start }),
+    };
+    const result = await ctx.client.send(new QueryCommand(input));
+    for (const item of (result.Items ?? []) as Record<string, unknown>[]) {
+      if (skip?.(item) !== true) items.push(toRecord(item));
+    }
+    const last = LastKey.safeParse(result.LastEvaluatedKey);
+    if (!last.success) return { items };
+    if (items.length >= limit) return { items, nextCursor: encodeCursor(last.data.sk) };
+    start = { pk, sk: last.data.sk };
   }
-  const result = await ctx.client.send(new QueryCommand(input));
-  const items = (result.Items ?? []).map(toRecord);
-  const last = LastKey.safeParse(result.LastEvaluatedKey);
-  return last.success ? { items, nextCursor: encodeCursor(last.data.sk) } : { items };
 }

@@ -149,12 +149,13 @@ const FeedbackStored = z.object({
 
 const AUDIT_FIELDS = ['audit_id', 'at', 'actor', 'process_id', 'subject_kind', 'subject_id', 'mode', 'decision_id', 'reason_id', 'version', 'counts', 'overrides', 'operator_id', 'shop_kind', 'chain_id'] as const;
 
+/** [count name, sort key prefix, a filter]. A v1 brew with a v2 twin is not counted (ADR 0103): the count query filters after reading and pages on its own. */
 const ACCOUNT_KINDS = [
-  ['shelf_entries', PREFIX.shelf],
-  ['brews', PREFIX.brew],
-  ['recipes', PREFIX.recipe],
-  ['label_photos', PREFIX.labelPhoto],
-  ['feedback_messages', PREFIX.feedback],
+  ['shelf_entries', PREFIX.shelf, undefined],
+  ['brews', PREFIX.brew, 'attribute_not_exists(migratedAt)'],
+  ['recipes', PREFIX.recipe, undefined],
+  ['label_photos', PREFIX.labelPhoto, undefined],
+  ['feedback_messages', PREFIX.feedback, undefined],
 ] as const;
 
 /** `YYYY-MM` of a date, UTC. */
@@ -186,7 +187,7 @@ export class AdminRepository implements AdminReadStore {
     return Math.floor(this.#now().getTime() / 1000);
   }
 
-  async #query(input: { pk: string; below?: string | undefined; limit?: number | undefined; descending?: boolean; between?: readonly [string, string]; prefix?: string; count?: boolean; startAfter?: string | undefined }): Promise<{ items: Item[]; count: number; last?: string | undefined }> {
+  async #query(input: { pk: string; below?: string | undefined; limit?: number | undefined; descending?: boolean; between?: readonly [string, string]; prefix?: string; count?: boolean; filter?: string; startAfter?: string | undefined }): Promise<{ items: Item[]; count: number; last?: string | undefined }> {
     const names: Record<string, string> = { '#pk': 'pk' };
     const values: Record<string, unknown> = { ':pk': input.pk };
     let condition = '#pk = :pk';
@@ -211,6 +212,7 @@ export class AdminRepository implements AdminReadStore {
         ScanIndexForward: input.descending !== true,
         ...(input.limit === undefined ? {} : { Limit: input.limit }),
         ...(input.count === true ? { Select: 'COUNT' as const } : {}),
+        ...(input.filter === undefined ? {} : { FilterExpression: input.filter }),
         ...(input.startAfter === undefined ? {} : { ExclusiveStartKey: { pk: input.pk, sk: input.startAfter } }),
       }),
     );
@@ -318,12 +320,12 @@ export class AdminRepository implements AdminReadStore {
   public async itemCounts(lookupId: string): Promise<ItemCountsOfAccount> {
     const pk = adminAccountPk(lookupId);
     const counts: Record<string, number> = {};
-    for (const [name, prefix] of ACCOUNT_KINDS) {
+    for (const [name, prefix, filter] of ACCOUNT_KINDS) {
       let total = 0;
       let startAfter: string | undefined;
       // A count query still pages at 1 MB of scanned items.
       for (let queries = 0; queries < MAX_QUERIES_PER_PAGE; queries += 1) {
-        const page = await this.#query({ pk, prefix, count: true, startAfter });
+        const page = await this.#query({ pk, prefix, count: true, ...(filter === undefined ? {} : { filter }), startAfter });
         total += page.count;
         if (page.last === undefined) break;
         startAfter = page.last;

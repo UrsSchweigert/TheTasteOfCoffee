@@ -104,7 +104,7 @@ describe('hasRatedBrewOfBean (give-to-get, M4-T11; through the shelf, ADR 0064)'
     TableName: 'cupmark-test-main',
     KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)',
     FilterExpression: 'attribute_exists(#values.#rating)',
-    ProjectionExpression: 'pk, sk, shelfEntryId',
+    ProjectionExpression: 'pk, sk, shelfEntryId, migratedAt',
     ExpressionAttributeNames: { '#values': 'values', '#rating': 'rating' },
     ExpressionAttributeValues: { ':pk': userPk(ALICE), ':prefix': 'BREW#' },
     ConsistentRead: true,
@@ -173,23 +173,26 @@ describe('getBrew under a concurrent move', () => {
     return stub(() => replies[i++] ?? {});
   }
 
+  // ADR 0103: every read starts with the v2 item `BREW#<id>`, then the pointer and the v1 item it names.
+  const v2Sk = `BREW#${ID}`;
+
   it('follows the pointer again when the brew moved between the two reads', async () => {
     const moved = { Item: { pk: userPk(ALICE), sk: newSk, brewId: ID, shelfEntryId: brew.shelf_entry_id, beanId: ID, values: brew } };
-    const { repo, sent } = scripted([ref(oldSk), {}, ref(newSk), moved]);
+    const { repo, sent } = scripted([{}, ref(oldSk), {}, {}, ref(newSk), moved]);
     expect(await repo.getBrew(ALICE, ID)).toEqual({ brew_id: ID, values: brew });
-    expect(sent.map((input) => (input.Key as { sk: string }).sk)).toEqual([`BREWID#${ID}`, oldSk, `BREWID#${ID}`, newSk]);
+    expect(sent.map((input) => (input.Key as { sk: string }).sk)).toEqual([v2Sk, `BREWID#${ID}`, oldSk, v2Sk, `BREWID#${ID}`, newSk]);
   });
 
-  it('is not found when the brew was deleted between the two reads', async () => {
-    const { repo, sent } = scripted([ref(oldSk), {}, {}]);
+  it('is not found when the brew was deleted between the two reads, and only after v2 was read once more', async () => {
+    const { repo, sent } = scripted([{}, ref(oldSk), {}, {}, {}, {}]);
     expect(await repo.getBrew(ALICE, ID)).toBeUndefined();
-    expect(sent).toHaveLength(3);
+    expect(sent.map((input) => (input.Key as { sk: string }).sk)).toEqual([v2Sk, `BREWID#${ID}`, oldSk, v2Sk, `BREWID#${ID}`, v2Sk]);
   });
 
   it('is not found when the pointer still names the empty key', async () => {
-    const { repo, sent } = scripted([ref(oldSk), {}, ref(oldSk)]);
+    const { repo, sent } = scripted([{}, ref(oldSk), {}, {}, ref(oldSk)]);
     expect(await repo.getBrew(ALICE, ID)).toBeUndefined();
-    expect(sent).toHaveLength(3);
+    expect(sent).toHaveLength(5);
   });
 });
 
@@ -426,10 +429,10 @@ describe('concurrent transactions on a hot shelf entry (ADR 0012)', () => {
   });
 
   it('a brew replace and delete cancelled by TransactionConflict are WriteConflictError', async () => {
-    await expect(racing([refItem, brewItem, shelfItem], conflict(3, 2)).replaceBrew(ALICE, ID, brewValues)).rejects.toThrow(
+    await expect(racing([{}, refItem, brewItem, shelfItem], conflict(3, 2)).replaceBrew(ALICE, ID, brewValues)).rejects.toThrow(
       WriteConflictError,
     );
-    await expect(racing([refItem, brewItem], conflict(3, 2)).deleteBrew(ALICE, ID)).rejects.toThrow(WriteConflictError);
+    await expect(racing([{}, refItem, brewItem], conflict(3, 2)).deleteBrew(ALICE, ID)).rejects.toThrow(WriteConflictError);
   });
 
   it('shelf create and replace cancelled by TransactionConflict are WriteConflictError', async () => {

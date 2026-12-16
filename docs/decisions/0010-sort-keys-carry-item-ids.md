@@ -1,6 +1,6 @@
 # 0010 Shelf, brew and recipe sort keys carry the item id
 
-- Status: accepted
+- Status: accepted. Amended by ADR 0103 (M19-T77): the brew's key and the order of the brew list. A brew is keyed `BREW#<brewId>` (layout v2) with no pointer item, and `GET /brews` is in brew id order, newest created first, not by `brewed_at`; the v1 key described below is still read until the migration of ADR 0103 is finished (M19-T80). Shelf entries and recipes are unchanged.
 - Date: 2026-11-25
 - Decided by: agent (backend-engineer), task M1-T3
 

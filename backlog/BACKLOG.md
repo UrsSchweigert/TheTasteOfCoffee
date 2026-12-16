@@ -11255,7 +11255,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - An ADR proposes `sk = BREW#<id>` with a local or global secondary index on `brewed_at` (cost of the index in docs/06, including write cost and GSI versus LSI limits), the migration steps (dual read, copy, switch, delete), the rollback, and the drill on dev; the task changes no code and the ADR stays `proposed` until the owner says yes.
 
 ### M19-T77 Backend: read both brew layouts, write the new one behind a switch
-- status: todo (owner unblocked the migration on 2026-12-16; contract-keeper first)
+- status: done (2026-12-16: contract 0.41.1 and the dual read behind `brewKeyLayout`, `v1` in both stages; Opus review approved; dev deploy next, then M19-T78)
 - owner: backend-engineer
 - batch: q-data-1
 - depends: M19-T76
@@ -11269,7 +11269,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Tests cover a mixed account, twins, moving a brew's `brewed_at` in v2 (one item write, no `SYNC_DELETED#`), every row of the write table in both switch positions, the race of point 5 (the v2 read misses, the copy commits, then the replace or delete on the v1 path fails its condition and the retry writes the twin; also with the copy landing between the pointer and the v1 read), a page of only twins that still returns a cursor, a paged pull across both layouts that never misses a brew, give-to-get and the idempotent replay in each layout, and invariant 4 counts that are the same in both layouts (differential); docs/05 data model, docs/06 assumption line and ADR 0010 (amended) are updated.
 
 ### M19-T78 Ops: migrate dev brew items and run the drill
-- status: blocked (waits for M19-T77 to be merged and deployed to dev)
+- status: blocked (waits for the T77 deploy to dev and for the restore drill timings, which are done)
 - owner: backend-engineer
 - batch: alone (data)
 - depends: M19-T77, M19-T33

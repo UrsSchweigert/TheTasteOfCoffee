@@ -222,13 +222,22 @@ export function shelfEntryKey(user: UserId, shelfEntryId: string): Key {
   return { pk: userPk(user), sk: `${PREFIX.shelf}${id(shelfEntryId, 'shelf entry id')}` };
 }
 
-/** ADR 0010: `BREW#<brewedAt UTC>#<brewId>`, so a query lists brews newest first. */
+/** ADR 0010 (layout v1, read until ADR 0103's migration is finished): `BREW#<brewedAt UTC>#<brewId>`. */
 export function brewKey(user: UserId, brewedAt: string, brewId: string): Key {
   return { pk: userPk(user), sk: brewSortKey(brewedAt, brewId) };
 }
 
 export function brewSortKey(brewedAt: string, brewId: string): string {
   return `${PREFIX.brew}${fixedWidthUtc(brewedAt, 'brew time')}#${id(brewId, 'brew id')}`;
+}
+
+/** ADR 0103 (layout v2): the brew is one item, `BREW#<brewId>`; its key never changes, no pointer item. */
+export function brewKeyV2(user: UserId, brewId: string): Key {
+  return { pk: userPk(user), sk: brewSortKeyV2(brewId) };
+}
+
+export function brewSortKeyV2(brewId: string): string {
+  return `${PREFIX.brew}${id(brewId, 'brew id')}`;
 }
 
 /** ADR 0010: `BREWID#<brewId>` points to the brew's sort key, for reads by id. */
@@ -919,6 +928,7 @@ export function rankingKey(facet: RankingFacet, period: string): Key {
 
 const SHELF_SK = new RegExp(`^${PREFIX.shelf}(${ULID})$`);
 const BREW_SK = new RegExp(`^${PREFIX.brew}(${UTC_MS})#(${ULID})$`);
+const BREW_SK_V2 = new RegExp(`^${PREFIX.brew}(${ULID})$`);
 const RECIPE_SK = new RegExp(`^${PREFIX.recipe}(${ULID})$`);
 const REVIEW_SK = new RegExp(`^(${UTC_MS})#(${ULID})$`);
 
@@ -927,8 +937,13 @@ export function parseShelfSortKey(sk: string): string | undefined {
   return SHELF_SK.exec(sk)?.[1];
 }
 
-/** The time and id of a `BREW#` sort key, or undefined. */
-export function parseBrewSortKey(sk: string): { brewedAtUtc: string; brewId: string } | undefined {
+/** A `BREW#` sort key of either layout (ADR 0103): v1 carries the time, v2 only the id. */
+export type ParsedBrewSortKey = { layout: 'v1'; brewedAtUtc: string; brewId: string } | { layout: 'v2'; brewId: string };
+
+/** The layout, id and (v1) time of a `BREW#` sort key, or undefined if it matches neither pattern. */
+export function parseBrewSortKey(sk: string): ParsedBrewSortKey | undefined {
+  const v2 = BREW_SK_V2.exec(sk)?.[1];
+  if (v2 !== undefined) return { layout: 'v2', brewId: v2 };
   const match = BREW_SK.exec(sk);
   const brewedAtUtc = match?.[1];
   const brewId = match?.[2];
@@ -936,7 +951,7 @@ export function parseBrewSortKey(sk: string): { brewedAtUtc: string; brewId: str
   // The pattern alone accepts 2026-13-45; the time must be one toISOString can produce.
   const date = new Date(brewedAtUtc);
   if (Number.isNaN(date.getTime()) || date.toISOString() !== brewedAtUtc) return undefined;
-  return { brewedAtUtc, brewId };
+  return { layout: 'v1', brewedAtUtc, brewId };
 }
 
 /** The recipe id of a `RECIPE#` sort key, or undefined. */

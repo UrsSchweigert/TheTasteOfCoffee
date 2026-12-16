@@ -205,7 +205,15 @@ export interface StageSettings {
    * overpass-api.de is not used: its operator discourages apps and commercial use.
    */
   readonly overpassHost?: string;
+  /**
+   * brewKeyLayout (ADR 0103, M19-T77): where the API function writes a brew, `v1` (`BREW#<brewedAt>#<id>` plus a pointer item) or `v2`
+   * (`BREW#<id>`). `v1` in both stages until the migration steps of the ADR say otherwise; every reader reads both layouts. Turning it on
+   * is a deploy (dev: the lead; prod: a deploy the owner approves). Passed to the API function as BREW_KEY_LAYOUT.
+   */
+  readonly brewKeyLayout?: BrewKeyLayout;
 }
+
+export type BrewKeyLayout = 'v1' | 'v2';
 
 /**
  * The per-user write rate limit of the API function (M19-T28). Off by default in both stages: no
@@ -227,8 +235,8 @@ export const OVERPASS_HOST_CONTEXT_KEY = 'cupmark:overpassHost';
 export const DEFAULT_OVERPASS_HOST = 'overpass.openstreetmap.fr';
 
 export const STAGE_SETTINGS: Readonly<Record<StageName, StageSettings>> = {
-  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', pictureDailyCap: '1000', lookReportDailyCap: '1000', dailyJobCallCap: '40', overpassHost: DEFAULT_OVERPASS_HOST },
-  prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox,Production', overpassHost: DEFAULT_OVERPASS_HOST },
+  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', pictureDailyCap: '1000', lookReportDailyCap: '1000', dailyJobCallCap: '40', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v1' },
+  prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox,Production', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v1' },
 };
 
 // Daily Highlight list (ADR 0095, M7-T146)

@@ -6,10 +6,14 @@
 // the repository uses, and the existing aggregate and ranking items for the
 // writer to compare. Every other item is skipped by its key prefix.
 //
-// A Scan is not a snapshot: a brew edited or moved during it (a `brewed_at` edit changes
-// its sort key) can be seen twice (the rebuild then fails the night, closed) or missed
-// for a night. Both are rare and repaired the next night, with the 3-day age limit as
-// backstop.
+// A Scan is not a snapshot. Brews of both key layouts are read (ADR 0103). In layout v1 a brew edited or
+// moved during the Scan (a `brewed_at` edit changes its sort key) can be seen twice (the rebuild then fails
+// the night, closed) or missed for a night; both are rare and repaired the next night, with the 3-day age
+// limit as backstop. In layout v2 the key never changes, so that cannot happen once the migration is done.
+// While both layouts exist a brew can be a twin: a v1 item marked `migratedAt` and a v2 item of the same
+// id in the same partition, equal in content. The Scan pairs them per partition and counts the brew once
+// (a marked v1 item whose v2 item was not seen, a copy that committed during the Scan, is counted once as
+// well). Two items of one id that are not such a pair, or a pair whose content differs, fail the run.
 //
 // Fail closed: a page error, a throttle that exhausted the SDK's retries, or an
 // item of a kept type that does not decode throws, and the caller gets nothing:
@@ -69,7 +73,7 @@ function decode<T extends { pk: string }>(schema: { safeParse(input: unknown): {
 type Scanned =
   | { readonly kind: 'profile'; readonly pk: string; readonly userId: string; readonly consent: boolean }
   | { readonly kind: 'shelf'; readonly pk: string; readonly row: RebuildShelfEntry }
-  | { readonly kind: 'brew'; readonly pk: string; readonly row: RebuildBrew }
+  | { readonly kind: 'brew'; readonly pk: string; readonly row: RebuildBrew; readonly copy: BrewCopy }
   | { readonly kind: 'bean'; readonly bean: Bean }
   | { readonly kind: 'top'; readonly key: Key; readonly body: TopBodyValue | undefined }
   | { readonly kind: 'aggregate'; readonly key: Key; readonly body: FoundAggregateItem | undefined }
@@ -77,6 +81,66 @@ type Scanned =
   | { readonly kind: 'skip' };
 
 const SKIP: Scanned = { kind: 'skip' };
+
+/** What the pairing of twins needs of a scanned brew item: its layout, its marks and a text that is equal for equal content. */
+interface BrewCopy {
+  readonly layout: 'v1' | 'v2';
+  /** v1: carries `migratedAt`. v2: carries `migratedFrom`. */
+  readonly marked: boolean;
+  readonly content: string;
+}
+
+/** JSON with sorted keys: equal values give equal text. */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (typeof value === 'object' && value !== null) {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, item]) => item !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([name, item]) => `${JSON.stringify(name)}:${canonical(item)}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/**
+ * The brews of one partition, one per id (ADR 0103): a single item is the brew; a marked v1 item and the marked v2 item of its id are one brew
+ * if their content is equal (the v2 item is taken); a marked v1 item alone is one brew (its v2 item was written after this partition's
+ * v2 range was read). Anything else, two items of one id that are not such a pair, is a corrupt read and throws.
+ */
+class BrewPairing {
+  readonly #seen = new Map<string, { brew: Brew; copy: BrewCopy }[]>();
+
+  public add(brew: Brew, copy: BrewCopy): void {
+    const list = this.#seen.get(brew.brew_id);
+    if (list === undefined) this.#seen.set(brew.brew_id, [{ brew, copy }]);
+    else list.push({ brew, copy });
+  }
+
+  /** The number of items held (the retained brews of the peak count). */
+  public get held(): number {
+    let count = 0;
+    for (const list of this.#seen.values()) count += list.length;
+    return count;
+  }
+
+  public resolve(): Brew[] {
+    const brews: Brew[] = [];
+    for (const list of this.#seen.values()) {
+      const [first, second, third] = list;
+      if (first === undefined || third !== undefined) throw new CorruptItemError('a brew was scanned more than twice');
+      if (second === undefined) {
+        brews.push(first.brew);
+        continue;
+      }
+      const v1 = first.copy.layout === 'v1' ? first : second;
+      const v2 = first.copy.layout === 'v1' ? second : first;
+      if (v1.copy.layout !== 'v1' || v2.copy.layout !== 'v2' || !v1.copy.marked || !v2.copy.marked) throw new CorruptItemError('a brew was scanned twice and is not a twin');
+      if (v1.copy.content !== v2.copy.content) throw new CorruptItemError('the two items of a twin brew differ');
+      brews.push(v2.brew);
+    }
+    return brews;
+  }
+}
 
 /** Decodes one scanned item by its key prefix. A kept item that does not decode throws (the run fails); every other item is skipped. */
 function classify(raw: unknown): Scanned {
@@ -95,8 +159,19 @@ function classify(raw: unknown): Scanned {
     }
     if (sk.startsWith(PREFIX.brew)) {
       const stored = decode(BrewItem, item, pk, 'brew');
-      if (parseBrewSortKey(sk)?.brewId !== stored.brewId) throw new CorruptItemError('a scanned brew does not match its key');
-      return { kind: 'brew', pk, row: { userId: userOf(pk), brew: { brew_id: stored.brewId, values: stored.values } } };
+      const parsed = parseBrewSortKey(sk);
+      if (parsed?.brewId !== stored.brewId) throw new CorruptItemError('a scanned brew does not match its key');
+      // The marks belong to one layout each: `migratedAt` on a v1 item, `migratedFrom` (its own v1 key) on a v2 item.
+      const from = stored.migratedFrom === undefined ? undefined : parseBrewSortKey(stored.migratedFrom);
+      if (parsed.layout === 'v1' ? stored.migratedFrom !== undefined : stored.migratedAt !== undefined || (from !== undefined && (from.layout !== 'v1' || from.brewId !== stored.brewId)) || (stored.migratedFrom !== undefined && from === undefined)) {
+        throw new CorruptItemError('a scanned brew carries a mark of the other layout');
+      }
+      const copy: BrewCopy = {
+        layout: parsed.layout,
+        marked: parsed.layout === 'v1' ? stored.migratedAt !== undefined : stored.migratedFrom !== undefined,
+        content: canonical({ values: stored.values, shelfEntryId: stored.shelfEntryId, beanId: stored.beanId }),
+      };
+      return { kind: 'brew', pk, row: { userId: userOf(pk), brew: { brew_id: stored.brewId, values: stored.values } }, copy };
     }
     // BREWID#, RECIPE#, LOOKUPS#, PHOTO#, PHOTO_PENDING#, BEANPHOTOS#, PHOTO_UPLOADS#, and the
     // user's other write-only items: skipped.
@@ -169,7 +244,7 @@ class FoundCollector {
  * first failure; nothing is returned then.
  */
 export async function scanForRebuild(client: DynamoDBDocumentClient, tableName: string, pageSize = SCAN_PAGE_SIZE): Promise<RebuildScan> {
-  const brews: RebuildBrew[] = [];
+  const pairings = new Map<string, { userId: string; pairing: BrewPairing }>();
   const shelfEntries: RebuildShelfEntry[] = [];
   const beans: Bean[] = [];
   const consentByUser = new Map<string, boolean>();
@@ -186,12 +261,16 @@ export async function scanForRebuild(client: DynamoDBDocumentClient, tableName: 
       if (found.add(scanned)) continue;
       if (scanned.kind === 'profile') consentByUser.set(scanned.userId, scanned.consent);
       else if (scanned.kind === 'shelf') shelfEntries.push(scanned.row);
-      else if (scanned.kind === 'brew') brews.push(scanned.row);
-      else if (scanned.kind === 'bean') beans.push(scanned.bean);
+      else if (scanned.kind === 'brew') {
+        const entry = pairings.get(scanned.pk) ?? { userId: scanned.row.userId, pairing: new BrewPairing() };
+        pairings.set(scanned.pk, entry);
+        entry.pairing.add(scanned.row.brew, scanned.copy);
+      } else if (scanned.kind === 'bean') beans.push(scanned.bean);
     }
     start = page.LastEvaluatedKey;
   } while (start !== undefined);
 
+  const brews: RebuildBrew[] = [...pairings.values()].flatMap(({ userId, pairing }) => pairing.resolve().map((brew) => ({ userId, brew })));
   return { brews, shelfEntries, beans, consentByUser, existing: found.existing(), itemsScanned };
 }
 
@@ -221,7 +300,7 @@ export interface ScanAndRebuild {
 interface Partition {
   readonly pk: string;
   readonly userId: string;
-  brews: Brew[];
+  readonly brews: BrewPairing;
   shelfEntries: ShelfEntry[];
   consent: boolean | undefined;
 }
@@ -254,8 +333,9 @@ export async function scanAndRebuild(client: DynamoDBDocumentClient, tableName: 
   let failed = false;
 
   const finish = (partition: Partition): void => {
-    rebuilder.addUser({ userId: partition.userId, brews: partition.brews, shelfEntries: partition.shelfEntries, consent: partition.consent });
-    retained -= partition.brews.length;
+    const held = partition.brews.held;
+    rebuilder.addUser({ userId: partition.userId, brews: partition.brews.resolve(), shelfEntries: partition.shelfEntries, consent: partition.consent });
+    retained -= held;
   };
 
   const readSegment = async (segment: number): Promise<void> => {
@@ -283,13 +363,13 @@ export async function scanAndRebuild(client: DynamoDBDocumentClient, tableName: 
           if (partition !== undefined) finish(partition);
           if (claimed.has(scanned.pk)) throw new CorruptItemError('a scanned partition was read in two parts');
           claimed.add(scanned.pk);
-          partition = { pk: scanned.pk, userId: userOf(scanned.pk), brews: [], shelfEntries: [], consent: undefined };
+          partition = { pk: scanned.pk, userId: userOf(scanned.pk), brews: new BrewPairing(), shelfEntries: [], consent: undefined };
           current = partition;
         }
         if (scanned.kind === 'profile') partition.consent = scanned.consent;
         else if (scanned.kind === 'shelf') partition.shelfEntries.push(scanned.row.entry);
         else {
-          partition.brews.push(scanned.row.brew);
+          partition.brews.add(scanned.row.brew, scanned.copy);
           retained += 1;
           peak = Math.max(peak, retained);
         }

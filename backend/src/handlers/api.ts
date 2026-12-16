@@ -34,7 +34,7 @@ import { cognitoUserDirectory } from '../account/user-pool.ts';
 import type { AccountDeletionConfig } from '../api/account.ts';
 import { feedbackLimitFromEnv } from '../api/feedback.ts';
 import { placementCapFromEnv } from '../api/placement-events.ts';
-import { ENV, cursorSignerFromParameterStore, lookReportCapFromEnv, lookupCapFromEnv, pictureCapFromEnv } from '../api/config.ts';
+import { ENV, brewKeyLayoutFromEnv, cursorSignerFromParameterStore, lookReportCapFromEnv, lookupCapFromEnv, pictureCapFromEnv } from '../api/config.ts';
 import { empty } from '../api/http.ts';
 import { createApi } from '../api/router.ts';
 import { writeRateLimitFromEnv } from '../api/write-rate-limit.ts';
@@ -111,7 +111,7 @@ function build(overrides: PictureOverrides): Api | undefined {
   if (tableName === '') return undefined;
   const s3 = new S3Client({});
   const client = DynamoDBDocumentClient.from(new DynamoDBClient({}));
-  const repository = new Repository({ client, tableName });
+  const repository = new Repository({ client, tableName, brewKeyLayout: brewKeyLayoutFromEnv(process.env[ENV.brewKeyLayout]) });
   const subscriptions = new SubscriptionRepository({ client, tableName });
   const ssm = new SSMClient({});
   const coffeeDbStore = new CoffeeDbStore({ client, tableName });
