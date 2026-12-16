@@ -28,6 +28,7 @@ import type { StageName, StageSettings } from './config.ts';
 import type { CupmarkData } from './data.ts';
 import { jobsGroupName } from './export.ts';
 import { cupmarkFunction, functionName } from './functions.ts';
+import { SHARING_SWITCH_ENV, sharingSwitchParameter, sharingSwitchReadStatement } from './sharing.ts';
 
 /** Exactly what the job does to the table: a full scan, then batched puts and deletes of aggregate items. */
 export const NIGHTLY_WRITE_ACTIONS = ['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:PutItem'] as const;
@@ -83,7 +84,7 @@ export class CupmarkNightly extends Construct {
       // The Scheduler invokes asynchronously, so Lambda would retry a throwing run twice by itself
       // (up to 6 h). One retry at most overall: Lambda's are off, the Scheduler's one stays.
       retryAttempts: 0,
-      environment: { TABLE_NAME: data.table.tableName, SCAN_SEGMENTS: String(NIGHTLY_SCAN_SEGMENTS) },
+      environment: { TABLE_NAME: data.table.tableName, SCAN_SEGMENTS: String(NIGHTLY_SCAN_SEGMENTS), [SHARING_SWITCH_ENV]: sharingSwitchParameter(stage) },
       statements: [
         new iam.PolicyStatement({
           sid: 'ScanTable',
@@ -106,6 +107,8 @@ export class CupmarkNightly extends Construct {
           // `AUDIT#<YYYY-MM>` only (auditLogKey in backend/src/repository/keys.ts).
           conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...NIGHTLY_AUDIT_PARTITIONS] } },
         }),
+        // ADR 0102 point 8: one read of the sharing switch, nothing else in SSM.
+        sharingSwitchReadStatement(this, stage),
       ],
     });
 

@@ -465,6 +465,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         PICTURES_BUCKET: { Ref: picturesBucketId },
         PICTURES_SWITCH_PARAMETER: `/cupmark/${stage}/pictures-enabled`,
         DESCRIPTIONS_SWITCH_PARAMETER: `/cupmark/${stage}/descriptions-enabled`,
+        SHARING_SWITCH_PARAMETER: `/cupmark/${stage}/sharing-enabled`,
         CAPTURE_PICTURES_SWITCH_PARAMETER: `/cupmark/${stage}/capture-pictures-enabled`,
         PHOTO_BUCKET: { Ref: photoBucketId },
         DELETION_LOG_BUCKET: { Ref: deletionLogBucketId },
@@ -655,7 +656,7 @@ describe.each(STAGES)('stage %s', (stage) => {
     });
 
     it('creates neither CoffeeDB parameter, so a deploy never turns the switch on or off (the one parameter is the tutorials switch, M10-T18)', () => {
-      expect(resources(template, 'AWS::SSM::Parameter').map(([, r]) => r.Properties.Name)).toEqual([`/cupmark/${stage}/tutorials-enabled`]);
+      expect(resources(template, 'AWS::SSM::Parameter').map(([, r]) => r.Properties.Name)).toEqual([`/cupmark/${stage}/tutorials-enabled`, `/cupmark/${stage}/sharing-enabled`]);
       const parameters = (template.toJSON() as { Parameters?: Record<string, unknown> }).Parameters ?? {};
       expect(JSON.stringify(parameters)).not.toContain('coffeedb');
       // Not created, not resolved at deploy: the names appear only in the API function's
@@ -688,8 +689,8 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::Logs::LogGroup': 12,
         'AWS::IAM::Role': 15,
         'AWS::Lambda::Function': 12,
-        // The tutorials switch, created off (M10-T18).
-        'AWS::SSM::Parameter': 1,
+        // The tutorials switch and the sharing switch, created off (M10-T18, ADR 0102).
+        'AWS::SSM::Parameter': 2,
         'Custom::CupmarkAppleIdentityProvider': 1,
         'AWS::ApiGatewayV2::Api': 2,
         'AWS::ApiGatewayV2::Authorizer': 2,
