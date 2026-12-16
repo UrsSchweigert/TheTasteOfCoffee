@@ -43,7 +43,7 @@ extension ShelfScreen {
             HomeCarouselView(
                 model: carousel,
                 // While a bag is made primary on its screen, the order it showed (M14-T74).
-                rows: primaryHold?.rows ?? model.sceneRows,
+                rows: screen.primaryHold?.rows ?? model.sceneRows,
                 vocabulary: vocabulary,
                 language: language,
                 screenHeight: screenHeight,
@@ -91,8 +91,8 @@ extension ShelfScreen {
                 lookup: exploreSection,
                 vocabulary: vocabulary,
                 language: language,
-                isHeld: gate.phase(of: .nearby) == .placeholder,
-                lookupRevealed: groupRevealed
+                isHeld: screen.gate.phase(of: .nearby) == .placeholder,
+                lookupRevealed: screen.groupRevealed
             )
             .environment(\.homeRevealed, isRevealed(.nearby))
         }
@@ -102,7 +102,7 @@ extension ShelfScreen {
             model: newToday,
             pictures: apiClient.map { client in store.catalogueSession.pictures(reading: client) },
             looks: store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision)),
-            phase: gate.phase(of: .highlight),
+            phase: screen.gate.phase(of: .highlight),
             screenWidth: screenWidth,
             screenHeight: screenHeight
         )
@@ -113,12 +113,12 @@ extension ShelfScreen {
                 shelf: communityShelf,
                 pictures: apiClient.map { client in store.catalogueSession.pictures(reading: client) },
                 looks: store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision)),
-                shelfPhase: gate.phase(of: .community),
+                shelfPhase: screen.gate.phase(of: .community),
                 shelfRevealed: isRevealed(.community),
                 screenWidth: screenWidth,
                 screenHeight: screenHeight
             )
-            .environment(\.homeRevealed, groupRevealed)
+            .environment(\.homeRevealed, screen.groupRevealed)
         }
         // The Brew Shots and the full list of bags are one tap behind a row each (M14-T20, ADR 0089); a shelf that
         // could not be read says so here, since the list of bags is no longer on this screen.
@@ -131,13 +131,13 @@ extension ShelfScreen {
                     .homeRowPlate()
                     .homeRow(above: .block)
             }
-            .environment(\.homeRevealed, groupRevealed)
+            .environment(\.homeRevealed, screen.groupRevealed)
         }
         // "Your collection" (M14-T40): one head over the two rows below, in one section so the head stands at the
         // same distance as the others and every row stands under a head.
         if blocks.contains(.brewShots) || blocks.contains(.allBags) {
             collectionRows(blocks: blocks)
-                .environment(\.homeRevealed, groupRevealed)
+                .environment(\.homeRevealed, screen.groupRevealed)
         }
     }
 
