@@ -15,7 +15,8 @@ final class SubscriptionStoreTests: XCTestCase {
     private let monthly = "placeholder.explore.monthly"
 
     override func setUp() async throws {
-        try await super.setUp()
+        // No super call: XCTest\'s own async setUp only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
         suiteName = "cupmark-subscription-tests-\(UUID().uuidString)"
         defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
     }
@@ -27,7 +28,8 @@ final class SubscriptionStoreTests: XCTestCase {
             store.stopListening()
         }
         defaults.removePersistentDomain(forName: suiteName)
-        try await super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     // MARK: - Fixtures

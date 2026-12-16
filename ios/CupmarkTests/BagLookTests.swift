@@ -591,7 +591,8 @@ final class BagLookLibraryTests: XCTestCase {
     override func tearDown() async throws {
         servers = []
         try? FileManager.default.removeItem(at: root)
-        try await super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private func makeStore(maskFails: Bool = false, maskRect: CGRect? = BagLookFixtures.package) throws -> AccountStore {

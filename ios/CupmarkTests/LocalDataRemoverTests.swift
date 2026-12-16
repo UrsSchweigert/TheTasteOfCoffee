@@ -16,7 +16,8 @@ final class LocalDataRemoverTests: XCTestCase {
         try? FileManager.default.removeItem(at: stores)
         try? FileManager.default.removeItem(at: photos)
         try? FileManager.default.removeItem(at: brewPhotos)
-        try await super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private var remover: LocalDataRemover {

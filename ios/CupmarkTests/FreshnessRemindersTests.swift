@@ -10,7 +10,8 @@ final class FreshnessRemindersTests: XCTestCase {
     private var suiteName = ""
 
     override func setUp() async throws {
-        try await super.setUp()
+        // No super call: XCTest\'s own async setUp only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
         suiteName = "FreshnessRemindersTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
     }
@@ -18,7 +19,8 @@ final class FreshnessRemindersTests: XCTestCase {
     override func tearDown() async throws {
         defaults.removePersistentDomain(forName: suiteName)
         defaults = nil
-        try await super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     // MARK: - Fixtures

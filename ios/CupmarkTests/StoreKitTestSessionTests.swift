@@ -36,7 +36,8 @@ final class StoreKitTestSessionTests: XCTestCase {
     nonisolated static let stepLimit: Double = 60
 
     override func setUp() async throws {
-        try await super.setUp()
+        // No super call: XCTest\'s own async setUp only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
         // CI caps this at `-maximum-test-execution-time-allowance` (180 s for the unit tests).
         executionTimeAllowance = name.contains("test00WarmUpStoreKit")
             ? StoreKitTestSessionTests.warmUpAllowance
@@ -53,7 +54,8 @@ final class StoreKitTestSessionTests: XCTestCase {
             store.stopListening()
         }
         defaults.removePersistentDomain(forName: suiteName)
-        try await super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     // MARK: - Fixtures
