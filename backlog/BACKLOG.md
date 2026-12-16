@@ -11531,7 +11531,7 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
   - The API minor version rises; the export gets a column `sharing_opt_out`; the generated zod schemas, the export columns and `ios/Cupmark/Generated/API.swift` follow; contract tests (field optional, unknown-field refusal, absent-means-false) and `scripts/check-no-free-text.sh` pass. No new string field.
 
 ### M20-T2 Infra: the sharing switch parameter
-- status: in-progress
+- status: done (2026-12-16: `/cupmark/<stage>/sharing-enabled`, `off`, read by the API and nightly roles only; Sonnet review approved)
 - owner: infra-engineer
 - batch: alone (infra)
 - depends: none
@@ -11559,6 +11559,7 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
 - batch: sharing-backend (T3, T4)
 - depends: M20-T3
 - implements: ADR 0102 points 1, 3, 7; ADR 0035; ADR 0079; invariant 4
+- note: remove the `NOT_FROM_A_COMMAND` entry for nightly `ssm:GetParameter` in `infra/test/iam-from-code.test.ts` once the handler reads the switch (M20-T2 review).
 - acceptance:
   - With the switch on, the rebuild's consent input (`consentByUser`, built from the profile items in `scan.ts` and `rebuild.ts`) is true for every user with a profile unless the user is subscribed at the run time and has `sharing_opt_out` true; `contribute_to_aggregates` is ignored. The entitlement is evaluated at the run time with the same function the routes use (one code path, a test proves they agree). A user without a profile still has no consent. With the switch off the rebuild is unchanged (a test over the old fixtures).
   - Tests: a free person with `contribute_to_aggregates` false counts; a subscribed person with the opt-out is left out and, when the expiry passes between two runs, counts again at the next run with all their brews (the plausibility rules and the daily caps of ADR 0035 unchanged); a trial person counts; an opt-out removes the ratings from the next run's numbers; the 3-rater minimum is unchanged (a bean with two counted raters still serves nothing; a test with a subscriber's opt-out dropping a bean from 3 to 2 raters).
