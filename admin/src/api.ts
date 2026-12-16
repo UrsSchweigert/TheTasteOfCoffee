@@ -143,6 +143,8 @@ export interface HighlightItem {
   readonly source: HighlightSource;
   readonly set_at: string;
   readonly country_id?: string;
+  /** Response only, present exactly when country_id is (contract 0.12.0). */
+  readonly country_code?: string;
   readonly name?: string;
 }
 
@@ -169,12 +171,14 @@ export function parseHighlightItem(value: unknown): HighlightItem | undefined {
   if (!isTime(v.set_at)) return undefined;
   if (v.country_id !== undefined && (typeof v.country_id !== 'string' || !ULID.test(v.country_id))) return undefined;
   if (v.name !== undefined && (typeof v.name !== 'string' || v.name.length < 1 || v.name.length > 150)) return undefined;
+  const code = typeof v.country_code === 'string' && /^[a-z]{2}$/.test(v.country_code) ? v.country_code : undefined;
   return {
     catalogue_coffee_id: v.catalogue_coffee_id,
     quality: v.quality as HighlightQuality,
     source: (v.source ?? 'operator') as HighlightSource,
     set_at: v.set_at,
     ...(typeof v.country_id === 'string' ? { country_id: v.country_id } : {}),
+    ...(typeof v.country_id === 'string' && code !== undefined ? { country_code: code } : {}),
     ...(typeof v.name === 'string' ? { name: v.name } : {}),
   };
 }

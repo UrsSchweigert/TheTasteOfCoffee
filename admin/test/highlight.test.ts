@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { setLanguage } from '../src/labels.ts';
 import { signedIn, settle } from './helpers.ts';
 import type { Handler } from './helpers.ts';
 
@@ -15,11 +16,13 @@ const itemA = {
   source: 'phones',
   set_at: '2026-12-09T03:14:00Z',
   country_id: COUNTRY_DE,
+  country_code: 'de',
   name: 'Ethiopia Yirgacheffe',
 };
-const itemB = { catalogue_coffee_id: COFFEE_B, quality: 'poor', source: 'operator', set_at: '2026-12-08T10:00:00Z', country_id: COUNTRY_IT };
+const itemB = { catalogue_coffee_id: COFFEE_B, quality: 'poor', source: 'operator', set_at: '2026-12-08T10:00:00Z', country_id: COUNTRY_IT, country_code: 'it' };
 
 beforeEach(() => {
+  setLanguage('en');
   window.sessionStorage.clear();
 });
 
@@ -41,7 +44,8 @@ describe('the Highlight pool tab', () => {
     expect(cards).toHaveLength(2);
     const first = cards[0];
     expect(first?.querySelector('h3')?.textContent).toBe('Ethiopia Yirgacheffe');
-    expect(first?.textContent).toContain(COUNTRY_DE);
+    expect(first?.textContent).toContain('Germany');
+    expect(first?.textContent).not.toContain(COUNTRY_DE);
     expect(first?.textContent).toContain('Phones');
     expect(first?.textContent).toContain('2026-12-09 03:14 UTC');
     expect(cards[1]?.querySelector('h3')?.textContent).toBe(COFFEE_B);
@@ -59,6 +63,7 @@ describe('the Highlight pool tab', () => {
     expect([...filters].map((b) => b.textContent)).toEqual(['All', 'Good', 'Poor']);
     const select = root.querySelector<HTMLSelectElement>('select[name="country_id"]');
     expect([...(select?.options ?? [])].map((o) => o.value)).toEqual(['', COUNTRY_DE, COUNTRY_IT]);
+    expect([...(select?.options ?? [])].map((o) => o.textContent)).toEqual(['Country: any', 'Germany', 'Italy']);
 
     filters[1]?.click();
     await settle();
@@ -74,6 +79,26 @@ describe('the Highlight pool tab', () => {
 
     // Every control is a button or a select: nothing accepts typed text.
     expect(root.querySelectorAll('input, textarea, [contenteditable]')).toHaveLength(0);
+  });
+
+  it('names the countries in the page language, sorted by name, with the id as value', async () => {
+    setLanguage('de');
+    const { root } = await openPool(() => ({ status: 200, body: { items: [itemB, itemA, { ...itemA, catalogue_coffee_id: '01HZX3K9Q7M2N4P5R6S8T0V1WX', country_id: '01HZX3K9Q7M2N4P5R6S8T0V1W2', country_code: 'at' }] } }));
+    const options = [...(root.querySelector<HTMLSelectElement>('select[name="country_id"]')?.options ?? [])];
+    expect(options.map((o) => o.textContent)).toEqual(['Country: any', 'Deutschland', 'Italien', 'Österreich']);
+    expect(options.map((o) => o.value)).toEqual(['', COUNTRY_DE, COUNTRY_IT, '01HZX3K9Q7M2N4P5R6S8T0V1W2']);
+  });
+
+  it('falls back to the id when a country has no code', async () => {
+    const { root } = await openPool(() => ({ status: 200, body: { items: [{ ...itemA, country_code: undefined }] } }));
+    const options = [...(root.querySelector<HTMLSelectElement>('select[name="country_id"]')?.options ?? [])];
+    expect(options.map((o) => o.textContent)).toEqual(['Country: any', COUNTRY_DE]);
+  });
+
+  it('lets the labels of a card keep their width so they do not wrap letter by letter', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/app.css'), 'utf8');
+    expect(css).toMatch(/\.fact dt \{[^}]*flex: none/);
+    expect(css).toMatch(/\.fact dd \{[^}]*overflow-wrap: anywhere/);
   });
 
   it('loads the next page with the server cursor', async () => {
