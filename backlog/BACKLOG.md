@@ -11031,7 +11031,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Same as M19-T54 for the second third.
 
 ### M19-T56 iOS: layout and state checks to unit tests, part 3
-- status: todo
+- status: done (cut = NearbyUITests.swift to WhatsNewUITests.swift, 26 of 74 files, 125 tests; none moved, 125 kept: each needs the real launched screen, stubbed answers, scrolling lists, real touches or German launch. UI test methods stay at 332 over 74 files. The "about 60" target is not reachable without weakening tests: T54 moved four, T55 and T56 none, so about 332 remain; the smoke set of about 25 is untouched)
 - owner: ios-engineer
 - batch: q-uitests-2
 - depends: M19-T55
