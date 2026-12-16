@@ -530,6 +530,46 @@ describe('POST /apple/notifications', () => {
     expect(w.snapshot()).toBe(before);
   });
 
+  // A real notice (two signed inner payloads, each with a chain, encoded twice) is 17 to 20 KB
+  // and was refused as a body over 16 KiB, with no reason in the log.
+  it('accepts a verified notice whose body is over 16 KiB, and applies it', async () => {
+    const w = world();
+    await owned(w);
+    const big = jws(w.chain, {
+      notificationType: 'DID_RENEW',
+      notificationUUID: UUID_1,
+      signedDate: T0 - HOUR,
+      padding: 'x'.repeat(20_000),
+      data: { bundleId: APP_BUNDLE_ID, environment: 'Sandbox', signedTransactionInfo: jws(w.chain, tx({ signedDate: T0 - HOUR, expiresDate: T0 + 60 * DAY })) },
+    });
+    expect(Buffer.byteLength(JSON.stringify({ signedPayload: big }))).toBeGreaterThan(16 * 1024);
+    const response = await w.notify(big);
+    expect(response.status).toBe(200);
+    expect(w.logs.at(-1)).toMatchObject({ operation: 'postAppleNotification', status: 200, reason: 'applied' });
+    expect(w.subscription()).toMatchObject({ expires_at: new Date(T0 + 60 * DAY).toISOString() });
+  });
+
+  it('still refuses a body past the notice limit, with a fixed reason and no payload in the log', async () => {
+    const w = world();
+    const response = await w.call('POST', '/apple/notifications', { json: { signedPayload: `a.${'b'.repeat(80_000)}.c` }, sub: null });
+    expect(response.status).toBe(400);
+    expect(w.logs.at(-1)).toEqual({ operation: 'postAppleNotification', status: 400, request_id: 'request-1', error: 'NotificationBodyRejected', reason: 'body_too_large' });
+  });
+
+  it('logs a fixed reason for every refusal of a notice', async () => {
+    const w = world();
+    const reason = (): unknown => (w.logs.at(-1) as { reason?: unknown }).reason;
+    await w.call('POST', '/apple/notifications', { json: { other: 1 }, sub: null });
+    expect(reason()).toBe('bad_schema');
+    await w.call('POST', '/apple/notifications', { json: { signedPayload: 'a.b.c' }, sub: null, query: 'x=1' });
+    expect(reason()).toBe('bad_query');
+    await w.call('POST', '/apple/notifications', { json: { signedPayload: 'a.b.c' }, sub: null, headers: { 'content-type': 'text/plain' } });
+    expect(reason()).toBe('bad_content_type');
+    await w.notify('a.b.c');
+    expect(w.logs.at(-1)).toMatchObject({ status: 400, error: 'AppleSignedDataError', reason: 'malformed' });
+    expectCleanLogs(w);
+  });
+
   it('answers 400 when the pinned root is not configured', async () => {
     const w = world({ config: { verify: {} } });
     expect((await w.notify(notification(w))).status).toBe(400);
