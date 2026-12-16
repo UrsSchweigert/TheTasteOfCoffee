@@ -80,10 +80,9 @@ extension ShelfScreen {
         let state = newToday.state
         let cards = newToday.cards
         let signature = ShelfScreenLogic.highlightSignature(state: "\(state)", cardIDs: cards.map(\.id), candidateCount: newToday.lookCandidates.count)
-        guard signature != highlightSignature else {
+        guard screen.noteHighlight(signature: signature) else {
             return
         }
-        highlightSignature = signature
         let looks = store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
         let reporter = highlightReporter
         for card in cards {
@@ -94,7 +93,7 @@ extension ShelfScreen {
         looks.onSettled = { imageID, good in
             reporter.settled(imageID: imageID, good: good)
         }
-        gate.report(.highlight, state == .unavailable ? .empty : .ready, value: signature.hashValue)
+        screen.gate.report(.highlight, state == .unavailable ? .empty : .ready, value: signature.hashValue)
         if !cards.isEmpty {
             startHighlightTests(testingFirst: cards.filter(\.lookUnchecked).map(\.imageID))
         }
@@ -103,9 +102,8 @@ extension ShelfScreen {
     /// Tries the unchecked cards' looks, then, in idle time, the day's random candidates (M7-T146). Restarted when the Home
     /// comes back to the screen; the day's budget and the ids tried live in `HighlightDayLedger`.
     func startHighlightTests(testingFirst unchecked: [String?] = []) {
-        highlightTests?.cancel()
         let looks = store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
-        highlightTests = Task { @MainActor in
+        let tests = Task { @MainActor in
             await preloadLooks(unchecked)
             // After the shown cards: wait (at most 20 s) until their looks have settled.
             var waited = 0
@@ -122,18 +120,19 @@ extension ShelfScreen {
                 reporter: highlightReporter,
                 looks: looks,
                 read: { id in await pictures.data(for: id) },
-                isIdle: { isOnScreen && scenePhase == .active }
+                isIdle: { screen.isOnScreen && scenePhase == .active }
             )
             await tester.run(newToday.lookCandidates)
         }
+        screen.replaceHighlightTests(with: tests)
     }
 
     var highlightReporter: HighlightLookReporter {
-        if let highlightReports {
-            return highlightReports
+        if let reports = screen.highlightReports {
+            return reports
         }
         let reporter = HighlightLookReporter(ledger: highlightLedger, send: HighlightLookReporter.live(client: apiClient))
-        highlightReports = reporter
+        screen.highlightReports = reporter
         return reporter
     }
 
@@ -150,14 +149,14 @@ extension ShelfScreen {
         guard !Task.isCancelled else {
             return
         }
-        gate.report(.community, bags.isEmpty ? .empty : .ready, value: bags.map(\.id).hashValue)
+        screen.gate.report(.community, bags.isEmpty ? .empty : .ready, value: bags.map(\.id).hashValue)
     }
 
     /// The nearby section is in once its searches have answered (M14-T48); without strips (switched off, no
     /// permission) at once.
     func reportNearbyIfSettled() {
         if nearby.isSettled {
-            gate.report(.nearby, .ready)
+            screen.gate.report(.nearby, .ready)
         }
     }
 

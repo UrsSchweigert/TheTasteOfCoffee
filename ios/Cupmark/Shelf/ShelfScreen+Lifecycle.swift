@@ -29,11 +29,8 @@ extension ShelfScreen {
             }
         }
         .onAppear {
-            isOnScreen = true
-            reloadCoalescer.reload = { reloadHome() }
-            reloadCoalescer.show(force: true)
             // The store is read: the top of the screen may be drawn (M14-T48).
-            gate.report(.store, .ready)
+            screen.appeared(reload: { reloadHome() })
             offerWelcomeIfDue()
             askForConfirmationIfDue()
             offerWhatsNewIfDue()
@@ -45,19 +42,17 @@ extension ShelfScreen {
             await checkExploreSection(again: true)
         }
         .onDisappear {
-            isOnScreen = false
-            reloadCoalescer.hide()
+            screen.disappeared()
         }
         // The idle tests run only while the Home is the visible screen; back on it they go on (M7-T146).
-        .onChange(of: isOnScreen) { _, onScreen in
+        .onChange(of: screen.isOnScreen) { _, onScreen in
             if onScreen, !newToday.lookCandidates.isEmpty {
                 startHighlightTests()
             }
         }
         // Saves are gathered (M19-T15): one reload per 300 ms burst, none while hidden.
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: store)) { _ in
-            reloadCoalescer.reload = { reloadHome() }
-            reloadCoalescer.saved()
+            screen.saved(reload: { reloadHome() })
         }
         // A bag's own photo is written after the bag was saved (M2-T129): its look follows (M2-T156).
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.bagLabelPhotoDidChangeNotification, object: store)) { _ in
@@ -70,7 +65,7 @@ extension ShelfScreen {
         // until the gate's time limit (M14-T48), then the globe fills in by itself.
         .task {
             await checkExploreSection()
-            gate.report(.lookup, .ready)
+            screen.gate.report(.lookup, .ready)
         }
         // "New today" (M7-T102): one read per sign-in and day; the held answer is used when the screen is shown again.
         .task {
@@ -83,7 +78,7 @@ extension ShelfScreen {
         // It is the cached answer (no request), so the top of the screen waits for it (M14-T48).
         .task {
             await trialBanner.reload(from: entitlementProvider)
-            gate.report(.entitlement, .ready)
+            screen.gate.report(.entitlement, .ready)
         }
         // The loading gate's time limit (M14-T48): what is not in by then appears in its own placeholder later.
         .task {
@@ -91,7 +86,7 @@ extension ShelfScreen {
             guard !Task.isCancelled else {
                 return
             }
-            gate.timeOut()
+            screen.gate.timeOut()
         }
         .onChange(of: newToday.state) { _, _ in
             highlightChanged()
@@ -99,12 +94,12 @@ extension ShelfScreen {
         .onChange(of: newToday.cards) { _, _ in
             highlightChanged()
         }
-        .onChange(of: gate.isOpen) { _, isOpen in
+        .onChange(of: screen.gate.isOpen) { _, isOpen in
             if isOpen {
                 revealGroup()
             }
         }
-        .onChange(of: gate.shownSections) { _, shown in
+        .onChange(of: screen.gate.shownSections) { _, shown in
             revealLate(shown)
         }
         .onChange(of: nearby.isSettled) { _, _ in
@@ -144,7 +139,7 @@ extension ShelfScreen {
                 }
             } else if phase == .background {
                 // The next opening asks again.
-                askedForConfirmation = false
+                screen.appWentToBackground()
                 // The looks being made stop with the app; the next refresh (the return) carries them on (M14-T59).
                 store.bagLookLibrary.pauseWork()
             }
@@ -154,7 +149,7 @@ extension ShelfScreen {
     /// Whether the rows of a held section are on screen (M14-T48): with the group, or, for a section that came after
     /// the time limit, once it has faded into its placeholder.
     func isRevealed(_ section: HomeHeldSection) -> Bool {
-        ShelfScreenLogic.isRevealed(groupRevealed: groupRevealed, isLate: gate.isLate(section), lateRevealed: lateRevealed.contains(section))
+        screen.isRevealed(section)
     }
 
     var revealAnimation: Animation {
@@ -164,25 +159,17 @@ extension ShelfScreen {
     /// The group appears: its rows are built invisible in the gate's update and fade in one turn later, so the fade
     /// runs on views that are already there (a row that a list inserts does not take a transition of its own).
     func revealGroup() {
+        let animation = revealAnimation
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(30))
-            withAnimation(revealAnimation) {
-                groupRevealed = true
-            }
+            await screen.revealGroup(animation: animation)
         }
     }
 
     /// Late sections that have their data now fade into their placeholders, without moving anything else.
     func revealLate(_ shown: Set<HomeHeldSection>) {
-        let due = shown.intersection(gate.lateSections).subtracting(lateRevealed)
-        guard !due.isEmpty else {
-            return
-        }
+        let animation = revealAnimation
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(30))
-            withAnimation(revealAnimation) {
-                lateRevealed.formUnion(due)
-            }
+            await screen.revealLate(shown, animation: animation)
         }
     }
 
@@ -218,7 +205,7 @@ extension ShelfScreen {
         model.reload()
         // The scene follows the user's order of the bags (M2-T78); its first bag is the default. While a bag is made
         // primary on its screen the order is held (M14-T74): it moves when the Home screen is back.
-        if primaryHold == nil {
+        if screen.primaryHold == nil {
             carousel.update(bagIDs: model.sceneRows.map(\.id))
         }
         cupShot.reload()
@@ -249,17 +236,14 @@ extension ShelfScreen {
     /// A bag's screen is about to make it primary (M14-T74): the title screen's order is kept from now until it is shown
     /// again. The order it showed is the one the carousel animates from.
     func holdHomeOrder(_ bagID: UUID) {
-        guard primaryHold == nil else {
-            return
-        }
-        primaryHold = PrimaryHold(bagID: bagID, rows: model.sceneRows)
+        screen.holdOrder(bagID: bagID, rows: model.sceneRows)
     }
 
     /// The title screen is shown again after a bag was made primary (M14-T74): the shelf is scrolled into view, then the
     /// carousel goes to the bag and its tile moves into the first place. Under Reduce Motion nothing is animated and the
     /// move is at once. Without a move (the write failed, or the bag was first already) only the held order is released.
     func releasePrimaryHold(_ scroll: ScrollViewProxy) async {
-        guard let hold = primaryHold else {
+        guard let hold = screen.primaryHold else {
             return
         }
         let moved = HomeCarouselModel.isMoved(bagID: hold.bagID, before: hold.rows.map(\.id), after: model.sceneRows.map(\.id))
@@ -274,7 +258,7 @@ extension ShelfScreen {
             }
         }
         // Never cancelled: the hold must always be released, or the carousel would keep its old order.
-        primaryHold = nil
+        screen.releaseHold()
         if moved {
             carousel.showPrimary(hold.bagID)
         }
@@ -299,7 +283,7 @@ extension ShelfScreen {
     /// The state that decides whether an offer may open now.
     var offerGate: HomeOfferGate {
         HomeOfferGate(
-            isOnScreen: isOnScreen,
+            isOnScreen: screen.isOnScreen,
             isWelcoming: isWelcoming,
             isConfirmingBeans: isConfirmingBeans,
             isShowingWhatsNew: isShowingWhatsNew,
@@ -359,12 +343,12 @@ extension ShelfScreen {
     func askForConfirmationIfDue() {
         // Only on the bare shelf: not over its own brew sheet, and not while any pushed screen
         // (and whatever sheet that screen shows) covers it.
-        guard offerGate.mayAskForConfirmation(alreadyAsked: askedForConfirmation) else {
+        guard offerGate.mayAskForConfirmation(alreadyAsked: screen.askedForConfirmation) else {
             return
         }
         pendingBeans.reload()
         if pendingBeans.current != nil {
-            askedForConfirmation = true
+            screen.markAsked()
             isConfirmingBeans = true
         }
     }

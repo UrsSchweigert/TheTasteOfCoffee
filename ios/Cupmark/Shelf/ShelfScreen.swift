@@ -25,23 +25,15 @@ struct ShelfScreen: View {
     /// The bag that was just added by the scan flow (M2-T101): the shelf scene shows the particle burst for it,
     /// the announcement says so, and it clears itself once the effect is over.
     @State var addedBag: BagBurst?
-    /// A bag was made primary on its own screen (M14-T74): the title screen keeps the order it showed, so the bag can
-    /// move to the first place when the screen is back. Nil otherwise.
-    @State var primaryHold: PrimaryHold?
     /// The shelf entry whose brew form is open (M2-T19).
     @State var brewing: BrewRoute?
     /// The Open Food Facts hits of pending beans waiting for the user (M2-T25).
     @State var pendingBeans: PendingBeansModel
     @State var isConfirmingBeans = false
-    /// Whether the questions were offered since the app was last opened; they are asked once
-    /// each time the app comes to the foreground, not on every return to the shelf.
-    @State var askedForConfirmation = false
-    /// Whether the shelf itself is on screen: false while a screen is pushed over it (an entry,
-    /// the scan flow, the sync issues), whatever that screen presents. With no sheet of its own
-    /// up, this is the gate for the questions.
-    @State var isOnScreen = false
-    /// Gathers the store's save notifications into few reloads of this screen (M19-T15).
-    @State var reloadCoalescer = HomeReloadCoalescer()
+    /// What the screen keeps between updates: the loading gate, the reload coalescer, whether the shelf is on screen
+    /// (false while a screen is pushed over it, whatever that screen presents), whether the questions were offered since
+    /// the app was last opened, the primary hold, the reveal of the held group and the Highlight's last report.
+    @State var screen = ShelfScreenModel()
     /// The title screen's carousel, Cup Shot and last photos (M2-T55).
     @State var carousel = HomeCarouselModel()
     @State var cupShot: CupShotModel
@@ -59,19 +51,9 @@ struct ShelfScreen: View {
     @State var exploreSection = ExploreSectionModel()
     /// The day's three coffees of "New today" (M7-T102): held in memory for the life of the title screen, never stored.
     @State var newToday = NewTodayModel.forScreen()
-    /// What the Highlight last reported (its state and cards), so a report is made once per change (M14-T78).
-    @State var highlightSignature = ""
-    /// The Highlight's reports of looks and its idle tests (M7-T146); the day's counts live in `UserDefaults`.
-    @State var highlightReports: HighlightLookReporter?
-    @State var highlightTests: Task<Void, Never>?
+    /// The day's counts of the Highlight's looks live in `UserDefaults`.
     let highlightLedger = HighlightDayLedger()
     @State var communityShelf = CommunityShelfModel()
-    /// The loading gate (M14-T48): what a read fills in after the first draw is held back and appears in one step.
-    @State var gate = HomeLoadGate()
-    /// The held group below the top has faded in (one animation, after the gate opened).
-    @State var groupRevealed = false
-    /// The sections that came after the time limit and have faded into their own placeholder since.
-    @State var lateRevealed: Set<HomeHeldSection> = []
     @Environment(\.accessibilityReduceMotion) var systemReduceMotion
     /// The welcome (M2-T124): made for the signed-in account when the screen first appears. It is offered once per
     /// account on this device (M14-T10); afterwards it is a row in Settings.
@@ -128,8 +110,8 @@ struct ShelfScreen: View {
                     }
                 }
                 // Back on the title screen after a bag was made primary (M14-T74).
-                .onChange(of: isOnScreen) { _, onScreen in
-                    guard onScreen, primaryHold != nil else {
+                .onChange(of: screen.isOnScreen) { _, onScreen in
+                    guard onScreen, screen.primaryHold != nil else {
                         return
                     }
                     Task {
@@ -139,7 +121,7 @@ struct ShelfScreen: View {
             }
         }
         // Off while a screen is pushed over the Home: its bags start no new looks (M14-T56).
-        .environment(\.homeOnScreen, isOnScreen)
+        .environment(\.homeOnScreen, screen.isOnScreen)
     }
 
     /// The blocks the home screen shows now (M14-T13): with no bag and no brew, the invitation and "New today" only.
@@ -168,7 +150,7 @@ struct ShelfScreen: View {
         let base = List {
             // The top (M14-T48): local values only, drawn once the store and the cached entitlement are in, so the
             // trial banner never pushes the scene down a moment later.
-            if gate.isTopReady {
+            if screen.gate.isTopReady {
                 topRows(blocks: blocks, screenWidth: screenWidth, screenHeight: screenHeight)
             }
             // Everything below is the held group (M14-T48): each section filled in by a read keeps a placeholder of

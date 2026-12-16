@@ -24,7 +24,7 @@ Cupmark/                  app target sources and resources
   BeanEntry/              pick-list bean entry (M2-T22): BeanEntryModel, pick lists, A to Z sections
   LabelPhoto/             label photo (M2-T23, M2-T24): encoder, camera, draft, presigned upload; the bags' own copies (M2-T129)
   BrewPhoto/              brew photos on the device (M2-T42): BrewPhotoEncoder and its limits, BrewPhotoFolders, BrewPhotoFileStore
-  Shelf/                  shelf list, shelf entry form and sync issues (M2-T18)
+  Shelf/                  shelf list, shelf entry form and sync issues (M2-T18); `ShelfScreenModel` (`@MainActor`, `@Observable`) holds the title screen's state (loading gate, reload coalescer, primary hold, reveal, Highlight report); the rules stay in `ShelfScreenLogic`
   Brew/                   brew form of a shelf entry (M2-T19): BrewDraft, BrewFormModel, BrewFormScreen;
                           BrewSheet and the brew list (M2-T20); the brew timer (M2-T21);
                           recipes and one-tap repeat (M2-T27): BrewStart, BrewFlowModel, BrewStartModel, RecipeViews;

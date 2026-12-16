@@ -11452,7 +11452,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - An ADR 0025 note records the write-apart approach (the throwaway context, the main context's follow: refetch, deletes found by fetch before the save, the to-one relink after the deletes, a failed follow reported); the ADR text is written in this task.
 
 ### M19-T94 iOS: move ShelfScreen's state into an observable model
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: alone (screen state; needs the full UI suite)
 - depends: M19-T70
