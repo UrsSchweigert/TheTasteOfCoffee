@@ -1,0 +1,82 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DrillReadSourceTable",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:DescribeTable",
+        "dynamodb:DescribeContinuousBackups",
+        "dynamodb:DescribeTimeToLive",
+        "dynamodb:ListTagsOfResource"
+      ],
+      "Resource": "arn:aws:dynamodb:${REGION}:${ACCOUNT}:table/cupmark-dev-main"
+    },
+    {
+      "Sid": "DrillDescribeSourceExports",
+      "Effect": "Allow",
+      "Action": "dynamodb:DescribeExport",
+      "Resource": "arn:aws:dynamodb:${REGION}:${ACCOUNT}:table/cupmark-dev-main/export/*"
+    },
+    {
+      "Sid": "DrillRestoreFromSource",
+      "Effect": "Allow",
+      "Action": "dynamodb:RestoreTableToPointInTime",
+      "Resource": "arn:aws:dynamodb:${REGION}:${ACCOUNT}:table/cupmark-dev-main"
+    },
+    {
+      "Sid": "DrillRestoredCopiesOnly",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:RestoreTableToPointInTime",
+        "dynamodb:ImportTable",
+        "dynamodb:DescribeTable",
+        "dynamodb:DescribeContinuousBackups",
+        "dynamodb:DescribeTimeToLive",
+        "dynamodb:ListTagsOfResource",
+        "dynamodb:TagResource",
+        "dynamodb:DeleteTable"
+      ],
+      "Resource": "arn:aws:dynamodb:${REGION}:${ACCOUNT}:table/cupmark-dev-restore-*"
+    },
+    {
+      "Sid": "DrillDescribeImports",
+      "Effect": "Allow",
+      "Action": "dynamodb:DescribeImport",
+      "Resource": "arn:aws:dynamodb:${REGION}:${ACCOUNT}:table/cupmark-dev-restore-*/import/*"
+    },
+    {
+      "Sid": "DrillReadDevExports",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:RestoreObject"
+      ],
+      "Resource": "arn:aws:s3:::cupmark-dev-backups-${ACCOUNT}/exports/*"
+    },
+    {
+      "Sid": "DrillListDevExports",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::cupmark-dev-backups-${ACCOUNT}",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": "exports/*"
+        }
+      }
+    },
+    {
+      "Sid": "DrillImportLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": [
+        "arn:aws:logs:${REGION}:${ACCOUNT}:log-group:/aws/dynamodb/imports",
+        "arn:aws:logs:${REGION}:${ACCOUNT}:log-group:/aws/dynamodb/imports:*"
+      ]
+    }
+  ]
+}

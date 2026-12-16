@@ -184,12 +184,17 @@
         "ec2:CreateVpcEndpoint",
         "lambda:PutProvisionedConcurrencyConfig",
         "cloudformation:DeleteStack",
-        "dynamodb:DeleteTable",
         "s3:DeleteBucket",
         "s3:DeleteObjectVersion",
         "cognito-idp:DeleteUserPool"
       ],
       "Resource": "*"
+    },
+    {
+      "Sid": "DenyDeleteTableExceptRestoredCopies",
+      "Effect": "Deny",
+      "Action": "dynamodb:DeleteTable",
+      "NotResource": "arn:aws:dynamodb:${REGION}:${ACCOUNT}:table/cupmark-dev-restore-*"
     }
   ]
 }
