@@ -244,7 +244,8 @@ final class NearbyUITests: XCTestCase {
         }
         XCTAssertEqual(prompts.value, 1, "exactly one prompt after the tap")
         XCTAssertTrue(button.waitForExistence(timeout: 10), "the tile follows the refusal")
-        XCTAssertFalse(prompt.exists, "the prompt stayed")
+        // The prompt going away is the event itself (no positive sign exists for "nothing left"): polled, not read once.
+        XCTAssertTrue(UITestKit.poll(timeout: 10) { !prompt.exists }, "the prompt stayed")
         XCTAssertFalse(UITestKit.element("nearby-roasters-header", in: app).exists, "no strips after a refusal")
     }
 

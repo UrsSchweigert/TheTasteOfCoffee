@@ -566,7 +566,7 @@ enum UITestKit {
         return Int((label.split(separator: " ").first ?? "").split(separator: "/").first ?? "") ?? 0
     }
 
-    /// Waits until `reading` has given the same value at `calm` looks in a row and `condition` holds: "it came to rest",
+    /// Waits until `reading` has given the same value at `calm` looks in a row: "it came to rest",
     /// used after a positive sign, so that something late that would still change the screen is seen.
     @MainActor
     @discardableResult
