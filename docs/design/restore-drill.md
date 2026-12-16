@@ -1,6 +1,6 @@
 # Restore drill on dev (M19-T33)
 
-Status: prepared, not yet run. The lead runs it after the owner has applied the policy change in
+Status: run on 2026-12-16 (see section 6). The lead runs it after the owner has applied the policy change in
 section 1. Source of the steps: `infra/README.md` ("Restore from an export"), ADR 0017 (deletion log),
 `docs/05-system-design.md` (Persistence and recovery).
 
@@ -66,7 +66,7 @@ What the new policy allows, in plain words:
   TTL, if the restore leaves them different), and delete.
 - Read `exports/*` in the dev backups bucket and ask for a Glacier retrieval there (`s3:RestoreObject`); list only the
   `exports/` prefix. DynamoDB's import reads the S3 data with the caller's rights, so this is what makes the import work.
-- Write to the log group `/aws/dynamodb/imports` (create group and stream, put events; no read action). This is the one resource without a `cupmark-` name: DynamoDB writes its
+- Write to the log group `/aws-dynamodb/imports` (create group and stream, put events; no read action). This is the one resource without a `cupmark-` name: DynamoDB writes its
   import log there with the caller's rights. It is a service log group, the six log actions are limited to that one name, and
   no existing project resource is read or changed. If the import fails because of the logs, the lead stops and asks the owner; it adds no permission itself. If the owner prefers, the import can run without this statement and
   the log group stays unused (the import then fails with AccessDenied on the first try and the owner decides).
@@ -110,7 +110,7 @@ echo "restore seconds: $(( $(date +%s) - T0 ))"
 aws dynamodb describe-table --table-name "$RESTORED" \
   --query 'Table.{status:TableStatus,items:ItemCount,billing:BillingModeSummary.BillingMode,deletionProtection:DeletionProtectionEnabled,gsi:GlobalSecondaryIndexes[].IndexName,restore:RestoreSummary}'
 guard "$RESTORED" && aws dynamodb tag-resource \
-  --resource-arn "arn:aws:dynamodb:eu-central-1:$ACCOUNT:table/$RESTORED" \
+  --resource-arn "arn:aws:dynamodb:eu-central-1:${ACCOUNT}:table/$RESTORED" \
   --tags Key=project,Value=cupmark Key=stage,Value=dev Key=purpose,Value=restore-drill
 ```
 
@@ -156,7 +156,7 @@ guard "$RESTORED" && IMPORT_ARN=$(aws dynamodb import-table \
 aws dynamodb describe-import --import-arn "$IMPORT_ARN" \
   --query 'ImportTableDescription.{status:ImportStatus,imported:ImportedItemCount,errors:ErrorCount,processed:ProcessedItemCount,failure:FailureCode}'
 echo "import seconds: $(( $(date +%s) - T0 ))"
-guard "$RESTORED" && aws dynamodb tag-resource --resource-arn "arn:aws:dynamodb:eu-central-1:$ACCOUNT:table/$RESTORED" \
+guard "$RESTORED" && aws dynamodb tag-resource --resource-arn "arn:aws:dynamodb:eu-central-1:${ACCOUNT}:table/$RESTORED" \
   --tags Key=project,Value=cupmark Key=stage,Value=dev Key=purpose,Value=restore-drill
 ```
 
@@ -243,9 +243,9 @@ Write the size next to every row, so that the numbers can be scaled to prod.
 
 | Path | Table size (items / bytes) | Start (UTC) | Time to ACTIVE or COMPLETED (s) | Notes (Glacier wait, errors, key layout) |
 | --- | --- | --- | --- | --- |
-| Point-in-time restore, dev table now |  |  |  |  |
+| Point-in-time restore, dev table now | 3,277 items (restored copy) / about 1.5 MB | 2026-12-16 11:42 | 233 | restored to 30 minutes earlier; the copy is PAY_PER_REQUEST, has `gsi1`, no deletion protection; `ItemCount` shows 0 for hours, count with a scan instead (a scan prints one number per page; add them up) |
 | Point-in-time restore, repeated with more data (if any) |  |  |  |  |
-| Import from the newest weekly export |  |  |  |  |
+| Import from the newest weekly export | export of 2026-12-13: 3,168 items / 1.9 MB | 2026-12-16 11:47 | not done | FAILED in 47 s: `CloudwatchAccessDeniedException`, the import log group is `/aws-dynamodb/imports` (hyphen), the first policy named `/aws/dynamodb/imports`; no table was created; fixed in the policy, to be applied again by the owner |
 | Import from an export older than 30 days (Glacier retrieval wait included, optional) |  |  |  |  |
 | Count checks (c1 to c4) |  |  |  |  |
 | Deletion-log replay (d) |  |  |  |  |
@@ -258,7 +258,7 @@ surprise (a missing setting on the copy, the S3 key layout, an AccessDenied).
 - Cost: a few cents. Point-in-time restore is billed per GB restored, import per GB of source data, and the restored table
   costs on-demand storage and requests for the hours it exists. Check the current price list before the run. For a small dev table this
   is well below one US dollar; a repeat with a larger load scales with the GB. The table is on demand, so no fixed fee
-  (invariant 5). S3 reads are cents. The log group `/aws/dynamodb/imports` keeps its entries until someone sets
+  (invariant 5). S3 reads are cents. The log group `/aws-dynamodb/imports` keeps its entries until someone sets
   a retention: after the drill the lead notes whether it exists (it is cheap, a few KB).
 - Stop rule: abort at once, change nothing, and report if any of these holds:
   1. a table name for a create or delete command does not start with `cupmark-dev-restore-` (the `guard` function above);
@@ -278,7 +278,7 @@ T=<cupmark-dev-restore-... name from the owner's comment>
 guard "$T" || echo "do not continue"
 aws dynamodb describe-table --table-name "$T" \
   --query 'Table.{name:TableName,arn:TableArn,status:TableStatus,created:CreationDateTime,restore:RestoreSummary,billing:BillingModeSummary.BillingMode,deletionProtection:DeletionProtectionEnabled}'
-aws dynamodb list-tags-of-resource --resource-arn "arn:aws:dynamodb:eu-central-1:$ACCOUNT:table/$T" --query 'Tags'
+aws dynamodb list-tags-of-resource --resource-arn "arn:aws:dynamodb:eu-central-1:${ACCOUNT}:table/$T" --query 'Tags'
 aws dynamodb scan --table-name "$T" --select COUNT --query 'Count' --output text      # item count, shown to the owner
 ```
 

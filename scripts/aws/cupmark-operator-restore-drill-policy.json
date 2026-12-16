@@ -74,8 +74,8 @@
         "logs:PutLogEvents"
       ],
       "Resource": [
-        "arn:aws:logs:${REGION}:${ACCOUNT}:log-group:/aws/dynamodb/imports",
-        "arn:aws:logs:${REGION}:${ACCOUNT}:log-group:/aws/dynamodb/imports:*"
+        "arn:aws:logs:${REGION}:${ACCOUNT}:log-group:/aws-dynamodb/imports",
+        "arn:aws:logs:${REGION}:${ACCOUNT}:log-group:/aws-dynamodb/imports:*"
       ]
     }
   ]
