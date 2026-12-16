@@ -3167,3 +3167,10 @@ test('0.41.0: change cursor, idempotency key and Retry-After are optional and cl
   assert.deepEqual([ra.schema.minimum, ra.schema.maximum], [1, 60]);
   assert.match(doc.components.responses.FeedbackTooManyRequests.description, /always means the daily\s+limit/);
 });
+
+test('sharing (0.42.0, ADR 0102): putProfile declares 403, with its own response text', () => {
+  const put = doc.paths['/profile'].put;
+  assert.equal(put.responses['403'].$ref, '#/components/responses/SharingOptOutRefused');
+  assert.match(doc.components.responses.SharingOptOutRefused.description, /not subscribed/);
+  assert.match(put.description, /403 entitlement_required/);
+});

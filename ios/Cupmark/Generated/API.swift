@@ -562,7 +562,7 @@ enum API {
             case .replaceRecipe: return [400, 401, 404, 429]
             case .deleteRecipe: return [400, 401, 404, 429]
             case .getProfile: return [401, 404, 429]
-            case .putProfile: return [400, 401, 429]
+            case .putProfile: return [400, 401, 403, 429]
             case .postSubscriptionTransaction: return [400, 401, 409, 429]
             case .postFeedback: return [400, 401, 429]
             case .postPlacementEvents: return [400, 401, 429, 503]
@@ -3292,8 +3292,8 @@ enum API {
         /// out does not change a stored value (like ai_coach). Honoured only while the server
         /// computes the entitlement as subscribed, never from the client: a write of true by a
         /// person who is not subscribed (free, trial, expired) answers 403 entitlement_required and
-        /// stores nothing; false is always accepted. The trial counts as free. After a lapse all
-        /// ratings count again.
+        /// stores nothing; false is always accepted. A value that is not a boolean is 400. The
+        /// trial counts as free. After a lapse all ratings count again.
         var sharingOptOut: Bool?
 
         init(

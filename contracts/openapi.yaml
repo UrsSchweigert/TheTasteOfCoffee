@@ -1681,6 +1681,9 @@ paths:
         The body is ProfileInput, which has no entitlement field: a client
         cannot set its entitlement (invariant 3, ADR 0046). A body with an
         entitlement is 400. The response carries the computed entitlement.
+        Since 0.42.0 (ADR 0102) a consent.sharing_opt_out of true from a
+        person whose entitlement is not subscribed (free, trial, expired)
+        answers 403 entitlement_required and stores nothing.
       requestBody:
         required: true
         content:
@@ -1698,6 +1701,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SharingOptOutRefused'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -2267,6 +2272,12 @@ components:
         entitlement is not trial or subscribed (and, on the community route,
         the caller has no rated brew of the bean). No body, and nothing about
         whether data exists.
+    SharingOptOutRefused:
+      description: >-
+        entitlement_required (ADR 0046, ADR 0102) on PUT /profile: the body
+        has consent.sharing_opt_out true and the person is not subscribed. A
+        free, trial or expired person cannot opt out (the trial counts as
+        free). Nothing was stored. No body.
     CoachForbidden:
       description: >-
         The coach refuses the caller. The body is a CoachError whose code is
@@ -4307,7 +4318,7 @@ components:
             the entitlement as subscribed, never from the client: a write of
             true by a person who is not subscribed (free, trial, expired)
             answers 403 entitlement_required and stores nothing; false is
-            always accepted. The trial counts as free. After a lapse all
+            always accepted. A value that is not a boolean is 400. The trial counts as free. After a lapse all
             ratings count again.
           type: boolean
 
