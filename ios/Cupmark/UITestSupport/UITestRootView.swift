@@ -188,7 +188,7 @@ final class UITestHarness {
     init(launch: UITestLaunch, vocabulary: VocabularyLoadState) {
         self.launch = launch
         self.vocabulary = vocabulary
-        // The session of the launch (M19-T57): the API client uses it as its token provider only when the launch is the
+        // The session of the launch: the API client uses it as its token provider only when the launch is the
         // expired session, so a refused refresh reaches `AuthModel` through the real chain.
         let session = UITestAuth.session(signedInAs: launch.screen == .signIn ? nil : UITestFixtures.account)
         let tokens: (any TokenProvider)? = UITestRootMode.sessionExpired

@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
 
-/// The launches of the tests that start the app through `RootView` on the stub network (M19-T57). They add to the
+/// The launches of the tests that start the app through `RootView` on the stub network. They add to the
 /// `shelf`, `onboarding` and `sign-in` launches of `UITestLaunch`; without an argument below nothing changes.
 ///
 /// - `-CupmarkUITestSignInSucceeds`: the fake web sheet answers with a callback and the token endpoint redeems the code,

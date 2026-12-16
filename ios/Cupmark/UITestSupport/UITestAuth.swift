@@ -23,7 +23,7 @@ enum UITestAuth {
         model(config: config, session: session(signedInAs: account))
     }
 
-    /// The session of a launch (M19-T57): a real `AuthSession` on an in-memory credential and the fake token endpoint.
+    /// The session of a launch: a real `AuthSession` on an in-memory credential and the fake token endpoint.
     static func session(signedInAs account: AccountID?) -> AuthSession {
         let credential = account.map { StoredCredential(refreshToken: "ui-test-refresh-token", accountID: $0) }
         return AuthSession(endpoint: UITestTokenEndpoint(), store: UITestCredentialStore(credential))
@@ -70,7 +70,7 @@ final class UITestCredentialStore: CredentialStore, @unchecked Sendable {
 }
 
 /// Cognito's token endpoint, refusing every exchange and refresh. Signing out revokes nothing. Two launches of
-/// `RootView` change it (M19-T57): `signInSucceedsArgument` redeems a code for the fixture account's tokens, and
+/// `RootView` change it: `signInSucceedsArgument` redeems a code for the fixture account's tokens, and
 /// `sessionExpiredArgument` answers every refresh with `invalid_grant`, as Cognito does for an ended session.
 struct UITestTokenEndpoint: TokenEndpoint {
     func exchange(code: String, verifier: String) async throws -> TokenResponse {

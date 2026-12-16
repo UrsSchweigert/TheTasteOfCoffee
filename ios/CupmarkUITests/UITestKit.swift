@@ -501,7 +501,7 @@ enum UITestKit {
     /// import the app.
     static let trafficArgument = "-CupmarkUITestStubTraffic"
 
-    /// The launches of the tests that start through `RootView` on the stub network (M19-T57, `UITestRootMode`): a sign-in
+    /// The launches of the tests that start through `RootView` on the stub network (`UITestRootMode`): a sign-in
     /// that succeeds, a saved sign-in that can no longer be refreshed, and no network at all.
     static let signInSucceedsArgument = "-CupmarkUITestSignInSucceeds"
     static let sessionExpiredArgument = "-CupmarkUITestSessionExpired"

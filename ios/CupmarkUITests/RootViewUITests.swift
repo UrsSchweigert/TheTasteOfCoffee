@@ -1,6 +1,6 @@
 import XCTest
 
-/// The app started through `RootView` on a stub network (M19-T57, assessment C7). Every other UI test shows one screen
+/// The app started through `RootView` on a stub network (assessment C7). Every other UI test shows one screen
 /// on its own; these four start where the app starts and walk the real chain: `RootView`, `AuthGate`, `AuthModel` and
 /// `AuthSession`, `SyncHost`, onboarding, the shelf and the brew and rating screens, on an in-memory store and the stub
 /// API (`UITestAPI`: recorded answers, compiled in Debug builds only, no network). The launches are the `sign-in` and
