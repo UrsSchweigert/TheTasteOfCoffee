@@ -433,7 +433,7 @@ export function createApi(deps: ApiDependencies): (event: ApiEvent) => Promise<A
     const open = matchPublic(method, rawPath)?.route;
     if (open !== undefined) {
       try {
-        if (refusedByGuard(open.guard, event)) return done(open.operation, BAD_REQUEST);
+        if (refusedByGuard(open.guard, event)) return done(open.operation, { ...BAD_REQUEST, error: 'RequestRejected', reason: 'bad_query' });
         return done(open.operation, await open.handle({ event, deps }));
       } catch (error) {
         return done(open.operation, failed(500, error));

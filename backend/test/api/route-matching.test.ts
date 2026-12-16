@@ -99,7 +99,7 @@ describe('a matched route without a token is 401 with the operation in the log',
   it('POST /apple/notifications needs no token: it is answered 400 for a bad body, never 401', async () => {
     const { status, entry } = await logged('POST', '/apple/notifications', { sub: null });
     expect(status).toBe(400);
-    expect(entry).toEqual({ operation: 'postAppleNotification', status: 400, request_id: 'request-1' });
+    expect(entry).toEqual({ operation: 'postAppleNotification', status: 400, request_id: 'request-1', error: 'NotificationBodyRejected', reason: 'bad_content_type' });
   });
 });
 

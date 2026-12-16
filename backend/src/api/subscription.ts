@@ -15,18 +15,20 @@
 // POST /apple/notifications (no token): 200 with an empty body for every payload that verified,
 // including one that is ignored (another bundle or environment, no transaction in it, an unknown
 // product, an unknown account, a replay, an older payload), so Apple does not retry what cannot
-// succeed; 400 for a payload that does not verify; 503 for a bad stage setting. Nothing of a
+// succeed; 400 for a body that is not the contract's shape (reason: bad_content_type, no_body, body_too_large,
+// body_encoding, bad_json, bad_schema or bad_query) and for a payload that does not verify (reason: the
+// AppleSignedDataError code or clock_skew); 503 for a bad stage setting. Nothing of a
 // payload is logged: the log has a fixed error name and a fixed reason code.
 import type { UserId } from '../auth/user-id.ts';
 import { computeEntitlement } from '../entitlement/entitlement.ts';
 import { AppleNotificationRequestSchema, SubscriptionProductSchema, SubscriptionTransactionRequestSchema } from '../generated/contract.ts';
 import type { SubscriptionProduct } from '../generated/contract.ts';
-import { AppleSignedDataError, verifyNotification, verifyRenewalInfo, verifyTransaction } from '../apple/signed-data.ts';
+import { AppleSignedDataError, MAX_JWS_LENGTH, verifyNotification, verifyRenewalInfo, verifyTransaction } from '../apple/signed-data.ts';
 import type { AppleEnvironment, AppleSignedDataErrorCode, VerifyOptions } from '../apple/signed-data.ts';
 import { isNotificationUuid, isOriginalTransactionId } from '../repository/keys.ts';
 import type { Repository, SubscriptionRepository, SubscriptionWrite } from '../repository/index.ts';
-import { empty, json, parseJsonBody } from './http.ts';
-import type { ApiEvent, ApiResult } from './http.ts';
+import { empty, json, parseJsonBody, readJsonBody } from './http.ts';
+import type { ApiEvent, ApiResult, BodyRefusal } from './http.ts';
 
 export type SubscriptionStore = Pick<SubscriptionRepository, 'claimSubscription' | 'applyNotification'> & Pick<Repository, 'getProfileRecord'>;
 
@@ -150,9 +152,18 @@ export function parseTransactionRequest(event: ApiEvent): string | undefined {
   return parseJsonBody(event, SubscriptionTransactionRequestSchema)?.signed_transaction;
 }
 
-/** The notification body's signed payload, or undefined (400). */
-export function parseNotificationRequest(event: ApiEvent): string | undefined {
-  return parseJsonBody(event, AppleNotificationRequestSchema)?.signedPayload;
+/**
+ * The largest notification body accepted. A real notice holds two signed inner payloads, each with
+ * its own certificate chain, base64 encoded twice: about 17 to 20 KB, over the 16 KiB of every other
+ * route. The contract caps `signedPayload` at 32768 characters (the tighter bound; the verifier alone
+ * would take MAX_JWS_LENGTH), so the body limit is that cap plus 1 KiB for the JSON around it.
+ */
+export const MAX_NOTIFICATION_BODY_BYTES = 32768 + 1024;
+
+/** The notification body's signed payload, or the fixed reason it was refused (400). */
+export function parseNotificationRequest(event: ApiEvent): { readonly signed: string } | { readonly reason: BodyRefusal } {
+  const read = readJsonBody(event, AppleNotificationRequestSchema, MAX_NOTIFICATION_BODY_BYTES);
+  return 'value' in read ? { signed: read.value.signedPayload } : read;
 }
 
 export async function postSubscriptionTransaction(

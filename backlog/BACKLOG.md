@@ -11461,7 +11461,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The Shelf screen's `@State` (load gate, reload coalescer, primary hold, reveal and highlight state) lives in one `@Observable` model with unit tests of its transitions; no visible change; the full UI suite (`scripts/local-check.sh --ui-full`) passes, because view identity and update timing can change.
 
 ### M19-T95 Backend: why the dev server refused five App Store notifications
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: alone (backend)
 - depends: none
