@@ -11013,7 +11013,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The scheme and `scripts/local-check.sh` run UI tests with 3 or 4 workers by default (the number chosen by a measurement of the smoke set and a stability check: five full smoke runs without a failure that only appears in parallel; the numbers go into the pull request); a documented override exists for one worker; `scripts/nightly/` uses the same default; disk and simulator limits (CLAUDE.md disk upkeep) are respected and written in `ios/README.md`.
 
 ### M19-T54 iOS: layout and state checks move from UI tests to unit tests, part 1
-- status: todo
+- status: done (cut = AccessibilityAuditTests.swift to BrewShotUITests.swift, 24 of 74 files, 112 tests; 4 moved with unit tests, 108 kept; the unit and smoke runs on the Mac are in the pull request)
 - owner: ios-engineer
 - batch: q-uitests-2 (T54 to T58)
 - depends: M19-T52
@@ -11022,7 +11022,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The task classifies the first third of the UI test classes (alphabetical, the cut named in the pull request) as flow test (stays), or layout or state check (moves). Each moved UI test is deleted in the same pull request only together with an XCTest unit test or render check that asserts the same fact (the pull request lists old test, new test, and what is asserted; a fact that cannot be expressed in a unit test stays a UI test). The count of UI tests goes down by the number moved; no test is weakened; smoke set and the unit tests pass.
 
 ### M19-T55 iOS: layout and state checks to unit tests, part 2
-- status: todo
+- status: done (cut = CatalogueBrowseUITests.swift to MarketingScreenshotsUITests.swift, 24 of 74 files, 99 tests; none moved, 99 kept: each needs the real launched screen, stubbed answers, scrolling lists or German launch; UI test methods stay at 332)
 - owner: ios-engineer
 - batch: q-uitests-2
 - depends: M19-T54
