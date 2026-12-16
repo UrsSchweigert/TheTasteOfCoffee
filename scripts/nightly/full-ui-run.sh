@@ -41,7 +41,7 @@
 #                                  the one this script is in)
 #   CUPMARK_NIGHTLY_REF            what to test (default origin/main)
 #   CUPMARK_NIGHTLY_DEVICE         the simulator model (default "iPhone 18 Pro")
-#   CUPMARK_UI_WORKERS             simulators at once for the UI suite, 1 to 4 (default 1; passed on to local-check.sh)
+#   CUPMARK_UI_WORKERS             simulators at once for the UI suite, 1 to 4 (default 2, the default of local-check.sh; 1 = one simulator; M19-T53)
 #   CUPMARK_NIGHTLY_MIN_FREE_GB    default 30
 #   CUPMARK_NIGHTLY_KEEP_DAYS      logs and summaries older than this are deleted (default 14)
 #   CUPMARK_NIGHTLY_MAX_AGE_HOURS  a finished run older than this is a missed night (default 36)
@@ -225,7 +225,16 @@ mkdir "$dir/lock" 2>/dev/null || skip "another nightly run took the lock $dir/lo
 echo $$ > "$dir/lock/pid"
 echo "$started" > "$dir/lock/started"
 udid=""
+# M19-T53: parallel testing clones the simulator ("Clone N of cupmark-nightly-..."). local-check.sh
+# deletes its clones when it ends; this removes any that a killed run left behind.
+delete_nightly_clones() {
+  xcrun simctl list devices 2>/dev/null | sed -nE 's/^ +Clone [0-9]+ of cupmark-nightly-[0-9_-]+ \(([0-9A-Fa-f-]{36})\).*$/\1/p' | while read -r clone; do
+    xcrun simctl shutdown "$clone" > /dev/null 2>&1 || true
+    xcrun simctl delete "$clone" > /dev/null 2>&1 || true
+  done
+}
 cleanup() {
+  delete_nightly_clones
   if [ -n "$udid" ]; then
     xcrun simctl shutdown "$udid" > /dev/null 2>&1 || true
     xcrun simctl delete "$udid" > /dev/null 2>&1 || true
@@ -262,6 +271,7 @@ check="$checkout/scripts/local-check.sh"
 [ -x "$check" ] || skip "$check is missing"
 
 # ---- A clean simulator of its own (leftovers of a crashed night go first) ----
+delete_nightly_clones
 xcrun simctl list devices 2>/dev/null | sed -nE 's/^ +cupmark-nightly-[0-9_-]+ \(([0-9A-Fa-f-]{36})\).*$/\1/p' | while read -r old; do
   xcrun simctl delete "$old" > /dev/null 2>&1 || true
 done
@@ -281,12 +291,26 @@ CUPMARK_SIM_DESTINATION="platform=iOS Simulator,id=$udid" LOCAL_CHECK_LOG_DIR="$
 duration="$(( ($(date +%s) - run_start + 30) / 60 )) min"
 
 # ---- The summary ----
-ui_log="$(grep -lE "^Test Suite 'CupmarkUITests" "$dir"/steps/*-ios.log 2>/dev/null | tail -1)"
+# Two xcodebuild log formats (M19-T53): serial runs print `Test Case '-[CupmarkUITests.Class method]'
+# passed`, parallel runs print `Test case 'Class.method()' passed on 'Clone N of ...'` and
+# `Test suite 'X' started on 'Clone N of ...'`. Both are read; a test counts once.
+ui_log="$(grep -lE "^(Test Suite 'CupmarkUITests|Test suite '.*' started on 'Clone [0-9]+ of )" "$dir"/steps/*-ios.log 2>/dev/null | tail -1)"
 tests="the UI tests did not start"
 failed=""
 if [ -n "$ui_log" ]; then
-  passed_n="$(grep -cE "^Test Case '-\[CupmarkUITests\..*\]' passed" "$ui_log" || true)"
-  failed="$(sed -nE "s/^Test Case '-\[CupmarkUITests\.([A-Za-z0-9_]+) ([A-Za-z0-9_]+)\]' failed.*$/\1\/\2/p" "$ui_log" | sort -u)"
+  case_ids() { # $1 = passed|failed; prints Class/method, one per distinct test
+    sed -nE \
+      -e "s/^Test Case '-\[CupmarkUITests\.([A-Za-z0-9_]+) ([A-Za-z0-9_]+)\]' $1.*\$/\1\/\2/p" \
+      -e "s/^Test case '([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)\(\)' $1 on .*\$/\1\/\2/p" "$ui_log" | sort -u
+  }
+  failed="$(case_ids failed)"
+  # A test that passed and failed (a retry) counts once, as failed.
+  passed_ids="$(case_ids passed)"
+  if [ -n "$failed" ] && [ -n "$passed_ids" ]; then
+    passed_ids="$(printf '%s\n' "$passed_ids" | grep -vxF -f <(printf '%s\n' "$failed") || true)"
+  fi
+  passed_n=0
+  [ -z "$passed_ids" ] || passed_n="$(printf '%s\n' "$passed_ids" | wc -l | tr -d ' ')"
   failed_n=0
   [ -z "$failed" ] || failed_n="$(printf '%s\n' "$failed" | wc -l | tr -d ' ')"
   tests="$((passed_n + failed_n)) run, $passed_n passed, $failed_n failed"
