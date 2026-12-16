@@ -1,4 +1,4 @@
-// The nightly Scan with two brew layouts (ADR 0103, M19-T77): twins are paired per partition and counted once, a marked v1 item whose v2
+// The nightly Scan with two brew layouts (ADR 0103): twins are paired per partition and counted once, a marked v1 item whose v2
 // item was not seen counts once, a pair with different content fails the night (closed), and the invariant-4 counts are identical in
 // every layout (differential, on the 20,000-brew history of the replay tests).
 import { Rebuilder } from '../../src/aggregation/rebuild/rebuild.ts';

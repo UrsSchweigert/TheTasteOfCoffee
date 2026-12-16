@@ -1,4 +1,4 @@
-// Shared set-up of the brew layout tests (ADR 0103, M19-T77): a repository on the in-memory condition table in either switch position,
+// Shared set-up of the brew layout tests (ADR 0103): a repository on the in-memory condition table in either switch position,
 // brews put straight into the table in each of the three states, and a reader of the state a brew is in.
 import { BrewInputSchema } from '../../src/generated/contract.ts';
 import type { BrewInput } from '../../src/generated/contract.ts';

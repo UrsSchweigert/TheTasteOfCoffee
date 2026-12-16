@@ -1,4 +1,4 @@
-// Every reader of a brew reads both layouts (ADR 0103, M19-T77): the lists and the pull, give-to-get, the replay of an idempotent create,
+// Every reader of a brew reads both layouts (ADR 0103): the lists and the pull, give-to-get, the replay of an idempotent create,
 // the export, account deletion and the admin counts; and that another user's brews stay out of reach in each layout.
 import type { QueryCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';

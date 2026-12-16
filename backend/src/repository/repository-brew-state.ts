@@ -117,7 +117,7 @@ export function conditionOf(c: Condition, extraNames: Record<string, string> = {
 }
 
 /**
- * The conditions of today's writes on the brew item that was read (M19-T21): its shelf entry as read, and its rating as present or
+ * The conditions of today's writes on the brew item that was read: its shelf entry as read, and its rating as present or
  * absent as read, because the marker action of the same transaction follows that state.
  */
 function asRead(brew: StoredBrew): Condition {

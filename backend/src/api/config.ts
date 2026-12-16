@@ -58,7 +58,7 @@
 //   off unless ENABLED is exactly `true`; the limit is a plain integer 1 to 10000 write requests per
 //   user and UTC minute (writeRateLimitFromEnv in write-rate-limit.ts). Enabled with a bad limit
 //   falls back to the default 120; it never fails the API.
-// - BREW_KEY_LAYOUT (M19-T77, ADR 0103): where the API writes a brew, `v1` (default) or `v2`. Only the exact text `v2` turns v2 on; every
+// - BREW_KEY_LAYOUT (ADR 0103): where the API writes a brew, `v1` (default) or `v2`. Only the exact text `v2` turns v2 on; every
 //   other value, and none, is v1. Reads use both layouts whatever this is.
 //
 // Without a usable key the list routes answer 500 and issue or accept no

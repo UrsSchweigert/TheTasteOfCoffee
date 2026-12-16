@@ -1,4 +1,4 @@
-// The write table of ADR 0103 point 5 (M19-T77), row by row in both switch positions, and the races its conditions close.
+// The write table of ADR 0103 point 5 , row by row in both switch positions, and the races its conditions close.
 // Against the in-memory table that evaluates conditions; DynamoDB Local (test/integration) skips when it is not running.
 import { GetCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
