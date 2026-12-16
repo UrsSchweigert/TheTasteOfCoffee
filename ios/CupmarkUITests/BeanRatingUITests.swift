@@ -1,8 +1,8 @@
 import XCTest
 
 /// The bean rating control (M2-T139) on its UI-test screen (`bean-rating`): taps, a drag across the row, a vertical
-/// drag that scrolls the screen and leaves the value. The 44-point targets and the row at an accessibility text size are a
-/// unit test (`BeanRatingLayoutTests`, M19-T54). VoiceOver's swipe up and down cannot be driven by XCUITest on iOS: the steps are unit tests
+/// drag that scrolls the screen and leaves the value, the 44-point targets and the row at an accessibility text size.
+/// VoiceOver's swipe up and down cannot be driven by XCUITest on iOS: the steps are unit tests
 /// (`BeanRatingControlTests`). Nothing is typed.
 final class BeanRatingUITests: XCTestCase {
     override func setUpWithError() throws {
@@ -61,5 +61,29 @@ final class BeanRatingUITests: XCTestCase {
         top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 4, dy: -300)))
         XCTAssertLessThan(marked.frame.minY, before - 50, "the screen did not scroll")
         XCTAssertEqual(marked.value as? String, "3.0 of 5", "a vertical drag sets nothing, and the markers never change the value")
+    }
+
+    /// Every bean is at least 44 by 44 points, and at an accessibility text size the row stays whole on the screen
+    /// (run on the small phone too).
+    @MainActor
+    func testEveryBeanIsATargetOf44PointsAndTheRowFitsAtALargeTextSize() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            UITestKit.screenArgument, "bean-rating", UITestKit.noAnimationsArgument, "-AppleLanguages", "(de)",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launch()
+        let beans = row("bean-rating", in: app)
+        XCTAssertTrue(beans.waitForExistence(timeout: 30), "no bean row")
+        XCTAssertGreaterThanOrEqual(beans.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(beans.frame.width, 5 * 44)
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(beans.frame), "the row is cut off: \(beans.frame)")
+        XCTAssertEqual(beans.value as? String, "Nicht bewertet")
+        let marked = row("bean-rating-marked", in: app)
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(marked.frame), "the marked row is cut off: \(marked.frame)")
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "bean-rating-de-xxxl"
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 }

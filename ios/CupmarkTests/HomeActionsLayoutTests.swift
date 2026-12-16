@@ -70,6 +70,10 @@ final class HomeActionsLayoutTests: XCTestCase {
             let path = try XCTUnwrap(Bundle(for: AppBundleToken.self).path(forResource: language, ofType: "lproj"))
             let bundle = try XCTUnwrap(Bundle(path: path))
             XCTAssertEqual(bundle.localizedString(forKey: "home.cup_shot.no_brew", value: "missing", table: nil), "missing", language)
+            // The text itself, under whatever key: no value of the catalogue has the old sentence.
+            let table = try XCTUnwrap(bundle.path(forResource: "Localizable", ofType: "strings"), "no string table for \(language)")
+            let values = try XCTUnwrap(NSDictionary(contentsOfFile: table) as? [String: String], language).values
+            XCTAssertFalse(values.contains { $0.contains("Add a brew first") || $0.contains("within the last 20 minutes") }, "the old note's text is back (\(language))")
         }
     }
 

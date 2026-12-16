@@ -2,7 +2,7 @@ import SwiftUI
 import XCTest
 @testable import Cupmark
 
-/// The bean rating row on screen (M19-T54, moved from `BeanRatingUITests.testEveryBeanIsATargetOf44PointsAndTheRowFitsAtALargeTextSize`):
+/// The bean rating row on screen (M19-T54, additional coverage: `BeanRatingUITests.testEveryBeanIsATargetOf44PointsAndTheRowFitsAtALargeTextSize` stays, because it runs on the real harness screen with its navigation bar and German labels; this hosts the control alone in a plain scrolling column, English titles, no navigation bar):
 /// every bean is at least 44 by 44 points and, at the largest accessibility text size, the row stays whole inside the
 /// window, on the smallest phone as on the phone of the UI-test runs. The rules of the control are in
 /// `BeanRatingControlTests`; the gestures stay in `BeanRatingUITests`.

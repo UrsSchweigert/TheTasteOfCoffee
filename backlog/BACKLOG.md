@@ -11013,7 +11013,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The scheme and `scripts/local-check.sh` run UI tests with 3 or 4 workers by default (the number chosen by a measurement of the smoke set and a stability check: five full smoke runs without a failure that only appears in parallel; the numbers go into the pull request); a documented override exists for one worker; `scripts/nightly/` uses the same default; disk and simulator limits (CLAUDE.md disk upkeep) are respected and written in `ios/README.md`.
 
 ### M19-T54 iOS: layout and state checks move from UI tests to unit tests, part 1
-- status: in-review (built; cut = AccessibilityAuditTests.swift to BrewShotUITests.swift, 24 of 74 files, 112 tests; 5 moved with unit tests, 107 kept; the unit and smoke runs on the Mac are in the pull request)
+- status: in-review (built; cut = AccessibilityAuditTests.swift to BrewShotUITests.swift, 24 of 74 files, 112 tests; 4 moved with unit tests, 108 kept; the unit and smoke runs on the Mac are in the pull request)
 - owner: ios-engineer
 - batch: q-uitests-2 (T54 to T58)
 - depends: M19-T52
