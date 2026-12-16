@@ -11049,7 +11049,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Three to five UI tests launch the app through `RootView` with a network layer that returns recorded answers (no real network; the stub is compiled in the test configuration only): first launch to Home, add a bag and rate a brew, sign-in expiry, and offline start. They run in parallel with the rest and pass five times in a row.
 
 ### M19-T58 iOS: measure and record the UI suite time
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: q-uitests-2
 - depends: M19-T53, M19-T56, M19-T57
