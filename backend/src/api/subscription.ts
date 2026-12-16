@@ -23,7 +23,7 @@ import type { UserId } from '../auth/user-id.ts';
 import { computeEntitlement } from '../entitlement/entitlement.ts';
 import { AppleNotificationRequestSchema, SubscriptionProductSchema, SubscriptionTransactionRequestSchema } from '../generated/contract.ts';
 import type { SubscriptionProduct } from '../generated/contract.ts';
-import { AppleSignedDataError, MAX_JWS_LENGTH, verifyNotification, verifyRenewalInfo, verifyTransaction } from '../apple/signed-data.ts';
+import { AppleSignedDataError, verifyNotification, verifyRenewalInfo, verifyTransaction } from '../apple/signed-data.ts';
 import type { AppleEnvironment, AppleSignedDataErrorCode, VerifyOptions } from '../apple/signed-data.ts';
 import { isNotificationUuid, isOriginalTransactionId } from '../repository/keys.ts';
 import type { Repository, SubscriptionRepository, SubscriptionWrite } from '../repository/index.ts';
