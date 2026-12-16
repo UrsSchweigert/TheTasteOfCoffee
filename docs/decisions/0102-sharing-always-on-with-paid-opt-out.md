@@ -44,3 +44,8 @@ This ADR is lawyer-gated. Built dark behind the idea of ADR 0087 point 5, tested
 
 ## Consequences
 More ratings in the community numbers from day one, which helps the cold start (docs/03). A risk that prod cannot ship it. The `Consent` contract object, the profile response, the nightly rebuild, onboarding screen two, Settings, What's new, the privacy pages and the App Privacy answers change, all behind the switches. ADR 0087's text proposals (the "everything works with these off" line) are not used: they would be untrue for the community numbers. Addendum lines are added to ADR 0017 and ADR 0087 (Status only). No new resource, no cloud cost.
+
+## Owner answers, 2026-12-16
+
+- The 30-day trial counts as free: a person in the trial cannot opt out and shares like a free person.
+- After a lapse, every rating of the person counts again, including those made while opted out. Nothing is stored per rating for this: the nightly rebuild decides from the entitlement, so the past ratings are simply counted again.
