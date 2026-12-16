@@ -34,14 +34,14 @@ final class AccountStore {
     /// Called before every save, with the changes still unsaved; a throw fails the save as a
     /// failed `ModelContext.save()` would. Nil in the app: tests use it to make a write fail.
     /// Shared with the sync stores of this store (`StoreShared`), so it is called for their saves
-    /// too, on their actor.
-    var willSave: (() throws -> Void)? {
+    /// too, on their actor; `@Sendable` for that (`StoreSaveHook`).
+    var willSave: StoreSaveHook? {
         get { shared.willSave }
         set { shared.willSave = newValue }
     }
     /// Like `willSave`, with the context about to be saved, so a test can fail only a save that
     /// holds a certain change. Nil in the app. Shared with the sync stores like `willSave`.
-    var willSaveContext: ((ModelContext) throws -> Void)? {
+    var willSaveContext: StoreSaveContextHook? {
         get { shared.willSaveContext }
         set { shared.willSaveContext = newValue }
     }
@@ -59,8 +59,10 @@ final class AccountStore {
     var isSavingFollowed = false
     /// Called after a write apart saved, before the main context saves the deletes that follow
     /// it (`Store/AccountStore+WriteApart.swift`); a throw fails that save. Nil in the app: tests
-    /// use it to reach the path where the main context cannot follow.
-    var willFollowWriteApart: (() throws -> Void)?
+    /// use it to reach the path where the main context cannot follow. Called on the actor that owns
+    /// this store's main context; `@Sendable` like `willSave`, so a hook set by a test is never
+    /// isolated to the test's actor.
+    var willFollowWriteApart: StoreSaveHook?
     /// Called when something that should never happen happened in a write (`StoreFault`), after
     /// the fault was logged. An `assertionFailure` in the app; tests record the fault instead, so
     /// that a test of that path does not stop a Debug run.

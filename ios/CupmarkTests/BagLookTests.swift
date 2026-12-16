@@ -5,11 +5,13 @@ import XCTest
 @testable import Cupmark
 
 /// Set once from an observation's `onChange` (M14-T64): a test checks that a view was told of a change.
-private final class ObservationFlag: @unchecked Sendable {
-    private(set) var isSet = false
+private final class ObservationFlag: Sendable {
+    private let flag = Locked(false)
+
+    var isSet: Bool { flag.value }
 
     func set() {
-        isSet = true
+        flag.value = true
     }
 }
 
@@ -125,24 +127,22 @@ enum BagLookFixtures {
 
 /// How often something was asked, from any thread.
 /// The clock of the library tests (M7-T154): moved by the test, read by the library's pauses.
-private final class LibraryClock: @unchecked Sendable {
-    var now = Date(timeIntervalSince1970: 1_796_600_000)
+private final class LibraryClock: Sendable {
+    private let current = Locked(Date(timeIntervalSince1970: 1_796_600_000))
+
+    var now: Date {
+        get { current.value }
+        set { current.value = newValue }
+    }
 }
 
-private final class Counter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var count = 0
+private final class Counter: Sendable {
+    private let count = Locked(0)
 
-    var value: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return count
-    }
+    var value: Int { count.value }
 
     func add() {
-        lock.lock()
-        defer { lock.unlock() }
-        count += 1
+        count.change { count in count += 1 }
     }
 }
 
@@ -559,10 +559,16 @@ final class BagLookPictureTests: XCTestCase {
 @MainActor
 final class BagLookLibraryTests: XCTestCase {
     /// A clock a test moves by hand.
-    private final class Clock: @unchecked Sendable {
-        var now: Date
+    private final class Clock: Sendable {
+        private let current: Locked<Date>
+
+        var now: Date {
+            get { current.value }
+            set { current.value = newValue }
+        }
+
         init(_ now: Date) {
-            self.now = now
+            current = Locked(now)
         }
     }
 
@@ -585,7 +591,8 @@ final class BagLookLibraryTests: XCTestCase {
     override func tearDown() async throws {
         servers = []
         try? FileManager.default.removeItem(at: root)
-        try await super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private func makeStore(maskFails: Bool = false, maskRect: CGRect? = BagLookFixtures.package) throws -> AccountStore {

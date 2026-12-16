@@ -1,4 +1,5 @@
 import Foundation
+import os
 import SwiftData
 import XCTest
 @testable import Cupmark
@@ -258,13 +259,34 @@ final class RollbackPinSyncTests: XCTestCase {
     // MARK: - The writes after an answer (engine and label photo queue)
 
     /// Counts the saves; from the second on it records the disk as it is then (once), and throws when `failing`.
-    private final class AnswerProbe {
+    /// Called on the actor of the store that saves (the engine's or the queue's), so its state is behind a lock.
+    private final class AnswerProbe: Sendable {
         let failing: Bool
-        var saves = 0
-        var beforeAnswer: [String: StoreSnapshot.Values]?
+        private let state = OSAllocatedUnfairLock<(saves: Int, beforeAnswer: [String: [String: String]]?)>(initialState: (0, nil))
 
         init(failing: Bool) {
             self.failing = failing
+        }
+
+        /// Counts a save; returns its number.
+        func countSave() -> Int {
+            state.withLock { state in
+                state.saves += 1
+                return state.saves
+            }
+        }
+
+        var beforeAnswer: [String: StoreSnapshot.Values]? {
+            state.withLock { state in state.beforeAnswer }
+        }
+
+        /// Keeps `snapshot` unless one was kept already.
+        func keepBeforeAnswer(_ snapshot: [String: StoreSnapshot.Values]) {
+            state.withLock { state in
+                if state.beforeAnswer == nil {
+                    state.beforeAnswer = snapshot
+                }
+            }
         }
     }
 
@@ -282,13 +304,13 @@ final class RollbackPinSyncTests: XCTestCase {
             let (store, server) = try setup()
             let faults = recordFaults(store)
             let probe = AnswerProbe(failing: failing)
-            store.willSave = { [unowned store] in
-                probe.saves += 1
-                guard probe.saves > 1 else {
+            let container = store.container
+            store.willSave = {
+                guard probe.countSave() > 1 else {
                     return
                 }
                 if probe.beforeAnswer == nil {
-                    probe.beforeAnswer = try StoreSnapshot.saved(store)
+                    probe.keepBeforeAnswer(try StoreSnapshot.saved(container))
                 }
                 if probe.failing {
                     throw WriteFailed()
@@ -331,7 +353,7 @@ final class RollbackPinSyncTests: XCTestCase {
     }
 
     func testAFailedWriteOfACreatedRecipeLeavesTheStoreAsBeforeTheAnswer() async throws {
-        try await pinAnswer("engine: recipe created", setup: localRecipe) { store, server in
+        try await pinAnswer("engine: recipe created", setup: { try self.localRecipe() }) { store, server in
             await self.drain(store, server)
         }
     }

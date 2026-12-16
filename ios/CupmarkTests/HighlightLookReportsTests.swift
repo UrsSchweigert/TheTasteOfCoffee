@@ -6,8 +6,13 @@ import XCTest
 /// fields still read.
 @MainActor
 final class HighlightLookReportsTests: XCTestCase {
-    private final class Clock: @unchecked Sendable {
-        var now = Date(timeIntervalSince1970: 1_796_600_000)
+    private final class Clock: Sendable {
+        private let current = Locked(Date(timeIntervalSince1970: 1_796_600_000))
+
+        var now: Date {
+            get { current.value }
+            set { current.value = newValue }
+        }
     }
 
     private final class Sent: @unchecked Sendable {
@@ -41,7 +46,8 @@ final class HighlightLookReportsTests: XCTestCase {
         for name in suites {
             UserDefaults().removePersistentDomain(forName: name)
         }
-        try await super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private func reporter(_ ledger: HighlightDayLedger, sent: Sent) -> HighlightLookReporter {

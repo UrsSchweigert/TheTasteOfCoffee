@@ -8,10 +8,16 @@ import XCTest
 @MainActor
 final class CatalogueBagLookCacheTests: XCTestCase {
     /// A clock the test moves by hand.
-    private final class Clock: @unchecked Sendable {
-        var now: Date
+    private final class Clock: Sendable {
+        private let current: Locked<Date>
+
+        var now: Date {
+            get { current.value }
+            set { current.value = newValue }
+        }
+
         init(_ now: Date) {
-            self.now = now
+            current = Locked(now)
         }
     }
 
@@ -22,7 +28,8 @@ final class CatalogueBagLookCacheTests: XCTestCase {
     override func tearDown() async throws {
         servers = []
         try? FileManager.default.removeItem(at: root)
-        try await super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private var folder: URL {

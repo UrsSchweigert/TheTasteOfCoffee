@@ -1,4 +1,5 @@
 import Foundation
+import os
 import SQLite3
 import SwiftData
 import XCTest
@@ -284,9 +285,9 @@ final class RollbackPinTests: XCTestCase {
         try prepare(world)
         let before = try snapshot(world, saved: false)
         StoreSnapshot.assertEqual(try snapshot(world, saved: true), before, "\(family), before: disk", file: file, line: line)
-        var saves = 0
+        let saves = OSAllocatedUnfairLock(initialState: 0)
         world.store.willSave = {
-            saves += 1
+            saves.withLock { count in count += 1 }
             throw WriteFailed()
         }
         do {
@@ -298,7 +299,7 @@ final class RollbackPinTests: XCTestCase {
             XCTAssertTrue(expectsThrow, "\(family) threw \(error)", file: file, line: line)
         }
         world.store.willSave = nil
-        XCTAssertGreaterThan(saves, 0, "\(family) did not reach a save", file: file, line: line)
+        XCTAssertGreaterThan(saves.withLock { $0 }, 0, "\(family) did not reach a save", file: file, line: line)
         try checkAsBefore(world, before, family, file: file, line: line)
     }
 

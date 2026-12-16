@@ -8,8 +8,13 @@ import XCTest
 /// are held in memory. The coffee page draws its bag from the same looks.
 @MainActor
 final class NewTodayLooksTests: XCTestCase {
-    private final class Clock: @unchecked Sendable {
-        var now = Date(timeIntervalSince1970: 1_796_600_000)
+    private final class Clock: Sendable {
+        private let current = Locked(Date(timeIntervalSince1970: 1_796_600_000))
+
+        var now: Date {
+            get { current.value }
+            set { current.value = newValue }
+        }
     }
 
     private final class Reader {

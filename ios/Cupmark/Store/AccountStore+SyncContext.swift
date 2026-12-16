@@ -58,12 +58,22 @@ enum SyncSaveError: Error, Equatable {
     case storeClosed
 }
 
+/// A test hook of the store (`willSave`): called before a save, on the actor of the store that
+/// saves. `@Sendable`, so the closure a test sets is never isolated to the test's actor (the main
+/// actor): a sync store calls it on its own actor, where a main-actor closure would trap.
+typealias StoreSaveHook = @Sendable () throws -> Void
+
+/// Like `StoreSaveHook`, with the context about to be saved (`willSaveContext`). The context is
+/// the saving store's own and is used only in the call.
+typealias StoreSaveContextHook = @Sendable (ModelContext) throws -> Void
+
 /// What an `AccountStore` and its sync stores share across actors. The test hooks are nil in the
-/// app; a test sets them on the main actor while no sync work runs, and the sync stores call
-/// them on their actor, never at the same time as the main actor.
+/// app; a test sets them while no sync work runs, and each store calls them on its own actor
+/// (the main actor for the app store, the sync actor for a sync store). They are `@Sendable`, so a
+/// hook holds no state of the actor that set it.
 final class StoreShared: @unchecked Sendable {
     private let lock = NSLock()
-    private var hooks: (willSave: (() throws -> Void)?, willSaveContext: ((ModelContext) throws -> Void)?) = (nil, nil)
+    private var hooks: (willSave: StoreSaveHook?, willSaveContext: StoreSaveContextHook?) = (nil, nil)
     private var reopening = false
     /// The writes of the main store so far. Only read and changed with `lock` held.
     private var mainWrites = 0
@@ -74,12 +84,12 @@ final class StoreShared: @unchecked Sendable {
     /// the main store's writes and the sync stores' saves never interleave.
     private let saveLock = NSLock()
 
-    var willSave: (() throws -> Void)? {
+    var willSave: StoreSaveHook? {
         get { lock.withLock { hooks.willSave } }
         set { lock.withLock { hooks.willSave = newValue } }
     }
 
-    var willSaveContext: ((ModelContext) throws -> Void)? {
+    var willSaveContext: StoreSaveContextHook? {
         get { lock.withLock { hooks.willSaveContext } }
         set { lock.withLock { hooks.willSaveContext = newValue } }
     }

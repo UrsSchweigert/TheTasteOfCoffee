@@ -1,4 +1,5 @@
 import Foundation
+import os
 import SwiftData
 import XCTest
 @testable import Cupmark
@@ -17,16 +18,16 @@ final class SyncOffMainTests: XCTestCase {
     }
 
     /// What the sync store's saves saw, recorded from the actor they run on.
-    private final class SaveProbe: @unchecked Sendable {
-        private let lock = NSLock()
-        private var threads: [Bool] = []
+    private final class SaveProbe: Sendable {
+        private let threads = OSAllocatedUnfairLock<[Bool]>(initialState: [])
 
         func record() {
-            lock.withLock { threads.append(Thread.isMainThread) }
+            let onMain = Thread.isMainThread
+            threads.withLock { threads in threads.append(onMain) }
         }
 
-        var saves: Int { lock.withLock { threads.count } }
-        var onMainThread: Int { lock.withLock { threads.filter { onMain in onMain }.count } }
+        var saves: Int { threads.withLock { threads in threads.count } }
+        var onMainThread: Int { threads.withLock { threads in threads.filter { onMain in onMain }.count } }
     }
 
     /// A value set on the main actor by a task the test waits for.
@@ -35,15 +36,42 @@ final class SyncOffMainTests: XCTestCase {
     }
 
     /// A count changed from any thread.
-    private final class Counter: @unchecked Sendable {
-        private let lock = NSLock()
-        private var count = 0
+    private final class Counter: Sendable {
+        private let count = OSAllocatedUnfairLock(initialState: 0)
 
-        func increment() {
-            lock.withLock { count += 1 }
+        /// Adds one; returns the new count.
+        @discardableResult
+        func increment() -> Int {
+            count.withLock { count in
+                count += 1
+                return count
+            }
         }
 
-        var value: Int { lock.withLock { count } }
+        var value: Int { count.withLock { count in count } }
+    }
+
+    /// A store and a model of it, held for a store hook (`@Sendable`, called on the sync actor) that writes as the user
+    /// would, on the main actor: the hook reaches them only there (`DispatchQueue.main.sync`, then
+    /// `MainActor.assumeIsolated`).
+    @MainActor
+    private final class UserSide: Sendable {
+        let store: AccountStore
+        let recipe: StoredRecipe
+
+        init(_ store: AccountStore, _ recipe: StoredRecipe) {
+            self.store = store
+            self.recipe = recipe
+        }
+
+        /// The user's edit of the recipe's dose, on the main actor, from the hook's thread.
+        nonisolated func setDose(_ dose: Int) throws {
+            try DispatchQueue.main.sync {
+                try MainActor.assumeIsolated {
+                    try store.update(recipe) { item in item.doseDg = dose }
+                }
+            }
+        }
     }
 
     /// Ticks on the main actor every 10 ms while `work` runs, and returns the longest gap between two ticks: how
@@ -194,18 +222,14 @@ final class SyncOffMainTests: XCTestCase {
         // On the server: the same recipe changed on another device, and one more.
         server.backend.seed(recipe: StoreFixtures.recipeID, try recipeValues(dose: 145))
         server.backend.seed(recipe: FakeSyncBackend.id(701), try recipeValues(dose: 170))
-        var userWrote = false
-        store.willSaveContext = { [unowned store] _ in
-            guard !userWrote else {
+        let userWrote = Counter()
+        let user = UserSide(store, recipe)
+        store.willSaveContext = { _ in
+            guard userWrote.increment() == 1 else {
                 return
             }
-            userWrote = true
             // The user's write lands on the main actor while the merge waits to save.
-            try DispatchQueue.main.sync {
-                try MainActor.assumeIsolated {
-                    try store.update(recipe) { item in item.doseDg = 160 }
-                }
-            }
+            try user.setDose(160)
         }
         let puller = Puller(store: store, client: server.client())
 
@@ -215,7 +239,7 @@ final class SyncOffMainTests: XCTestCase {
         guard case .completed(let report) = result else {
             return XCTFail("pull: \(result)")
         }
-        XCTAssertTrue(userWrote)
+        XCTAssertGreaterThan(userWrote.value, 0, "the user wrote")
         XCTAssertEqual(report.keptPending, 1, "the second merge saw the user's queued edit")
         XCTAssertEqual(report.inserted, 1)
         XCTAssertEqual(recipe.doseDg, 160, "the user's edit is not overwritten by the server's value")
@@ -234,18 +258,14 @@ final class SyncOffMainTests: XCTestCase {
         let server = try FakeSyncServer()
         try store.addRecipe { StoredRecipe(try recipeValues(dose: 150)) }
         let recipe = try XCTUnwrap(store.recipes().first)
-        var saves = 0
-        store.willSaveContext = { [unowned store] _ in
-            saves += 1
+        let saves = Counter()
+        let user = UserSide(store, recipe)
+        store.willSaveContext = { _ in
             // The first save marks the create as sent; the second writes its answer.
-            guard saves == 2 else {
+            guard saves.increment() == 2 else {
                 return
             }
-            try DispatchQueue.main.sync {
-                try MainActor.assumeIsolated {
-                    try store.update(recipe) { item in item.doseDg = 165 }
-                }
-            }
+            try user.setDose(165)
         }
         let engine = SyncEngine(store: store, client: server.client(), jitter: { 1 }, sleep: { _ in })
 
@@ -275,22 +295,18 @@ final class SyncOffMainTests: XCTestCase {
         try store.addRecipe { StoredRecipe(try recipeValues(dose: 150)) }
         let recipe = try XCTUnwrap(store.recipes().first)
         let tries = SyncEngine.stepRepeats + 1
-        var saves = 0
-        store.willSaveContext = { [unowned store] _ in
+        let saves = Counter()
+        let user = UserSide(store, recipe)
+        store.willSaveContext = { _ in
             // The user's own writes call the hook too, on the main thread.
             guard !Thread.isMainThread else {
                 return
             }
-            saves += 1
-            guard saves <= tries else {
+            let save = saves.increment()
+            guard save <= tries else {
                 return
             }
-            let dose = 150 + saves
-            try DispatchQueue.main.sync {
-                try MainActor.assumeIsolated {
-                    try store.update(recipe) { item in item.doseDg = dose }
-                }
-            }
+            try user.setDose(150 + save)
         }
         let engine = SyncEngine(store: store, client: server.client(), jitter: { 1 }, sleep: { _ in })
 
@@ -300,7 +316,7 @@ final class SyncOffMainTests: XCTestCase {
         guard case .waiting(let until) = result else {
             return XCTFail("the operation backs off: \(result)")
         }
-        XCTAssertEqual(saves, tries + 1, "every try, then the backoff")
+        XCTAssertEqual(saves.value, tries + 1, "every try, then the backoff")
         XCTAssertTrue(server.log.isEmpty, "no try was marked as sent, so none went out")
         let operation = try XCTUnwrap(store.outboxOperations().first)
         XCTAssertEqual(try store.outboxOperations().count, 1)
@@ -321,18 +337,13 @@ final class SyncOffMainTests: XCTestCase {
         let recipe = try XCTUnwrap(store.recipes().first)
         server.backend.seed(recipe: StoreFixtures.recipeID, try recipeValues(dose: 145))
         server.backend.seed(recipe: FakeSyncBackend.id(703), try recipeValues(dose: 170))
-        var saves = 0
-        store.willSaveContext = { [unowned store] _ in
+        let saves = Counter()
+        let user = UserSide(store, recipe)
+        store.willSaveContext = { _ in
             guard !Thread.isMainThread else {
                 return
             }
-            saves += 1
-            let dose = 160 + saves
-            try DispatchQueue.main.sync {
-                try MainActor.assumeIsolated {
-                    try store.update(recipe) { item in item.doseDg = dose }
-                }
-            }
+            try user.setDose(160 + saves.increment())
         }
         let puller = Puller(store: store, client: server.client())
 
@@ -340,7 +351,7 @@ final class SyncOffMainTests: XCTestCase {
 
         store.willSaveContext = nil
         XCTAssertEqual(result, .storeFailed)
-        XCTAssertEqual(saves, Puller.mergeAttempts)
+        XCTAssertEqual(saves.value, Puller.mergeAttempts)
         XCTAssertEqual(recipe.doseDg, 160 + Puller.mergeAttempts, "the user's last edit stays")
         XCTAssertEqual(recipe.syncState, .pendingUpdate)
         XCTAssertEqual(try store.outboxOperations().map(\.localID), [recipe.localID])
@@ -354,8 +365,10 @@ final class SyncOffMainTests: XCTestCase {
 
     // MARK: - Sign-out during a step
 
-    /// What the host made for the account, for the test to reach.
-    private final class HostParts {
+    /// What the host made for the account, for the test to reach. Main-actor bound, so the store hook reaches it
+    /// only on the main actor.
+    @MainActor
+    private final class HostParts: Sendable {
         weak var host: SyncHost?
         var store: AccountStore?
         var puller: Puller?

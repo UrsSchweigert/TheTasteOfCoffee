@@ -75,6 +75,13 @@ test('the tasks are ids of the backlog', () => {
   assert.match(problems, /"free text" is not a task id/);
   assert.match(checkNotes({ releases: [] }, catalog, languages, tasks).join('\n'), /no "releases"/);
   assert.deepEqual([...backlogTasks('### M14-T55 iOS: x\n### M7-T1 y\n- M2-T3 no')], ['M14-T55', 'M7-T1']);
+  // A task split in parts keeps a letter after its number (M19-T75b).
+  assert.deepEqual([...backlogTasks('### M19-T75b iOS: x\n### M1-T4a y')], ['M19-T75b', 'M1-T4a']);
+  const split = { releases: [release(1, ['whats_new.r1.line1', 'whats_new.r1.line2'], { tasks: ['M19-T75b', 'M19-T75B', 'M19-T75bc'] })] };
+  const splitProblems = checkNotes(split, catalog, languages, new Set(['M19-T75b'])).join('\n');
+  assert.doesNotMatch(splitProblems, /"M19-T75b"/);
+  assert.match(splitProblems, /"M19-T75B" is not a task id/);
+  assert.match(splitProblems, /"M19-T75bc" is not a task id/);
 });
 
 const r1 = release(1, ['whats_new.r1.line1', 'whats_new.r1.line2']);

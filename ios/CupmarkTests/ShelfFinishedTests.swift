@@ -425,21 +425,18 @@ final class ShelfFinishedTests: XCTestCase {
 
     /// Counts the store's saves from now on (`AccountStore.didSaveNotification`, posted after
     /// every successful save).
-    private final class SaveCounter: @unchecked Sendable {
-        private let lock = NSLock()
-        private var saves = 0
+    /// Counts the store's saves. The observer's closure holds only the count (`Locked`), not the counter.
+    private final class SaveCounter {
+        private let saves = Locked(0)
         private var observer: NSObjectProtocol?
 
-        var count: Int { lock.withLock { saves } }
+        var count: Int { saves.value }
 
         init(_ store: AccountStore) {
-            observer = NotificationCenter.default.addObserver(forName: AccountStore.didSaveNotification, object: store, queue: nil) { [weak self] _ in
-                self?.increment()
+            let saves = saves
+            observer = NotificationCenter.default.addObserver(forName: AccountStore.didSaveNotification, object: store, queue: nil) { _ in
+                saves.change { count in count += 1 }
             }
-        }
-
-        private func increment() {
-            lock.withLock { saves += 1 }
         }
 
         deinit {

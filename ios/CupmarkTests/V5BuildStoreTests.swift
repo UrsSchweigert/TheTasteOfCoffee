@@ -28,7 +28,8 @@ final class V5BuildStoreTests: XCTestCase {
             try? FileManager.default.removeItem(at: folder)
         }
         folders = []
-        try await super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private let account = StoreAccountID(stableID: "v5-build-store")

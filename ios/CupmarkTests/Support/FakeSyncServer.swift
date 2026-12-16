@@ -3,8 +3,8 @@ import XCTest
 @testable import Cupmark
 
 /// A small in-memory Cupmark API for the outbox tests (M2-T16), served through
-/// `StubServer`, which records every request.
-final class FakeSyncServer: @unchecked Sendable {
+/// `StubServer`, which records every request. Sendable: it holds only its backend and stub, both Sendable.
+final class FakeSyncServer: Sendable {
     let backend: FakeSyncBackend
     let stub: StubServer
 

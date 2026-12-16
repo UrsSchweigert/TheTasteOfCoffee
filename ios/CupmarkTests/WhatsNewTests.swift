@@ -104,7 +104,8 @@ final class WhatsNewTests: XCTestCase {
             lastDate = release.date
             XCTAssertFalse(release.tasks.isEmpty)
             for task in release.tasks {
-                XCTAssertNotNil(task.wholeMatch(of: /M[0-9]+-T[0-9]+/), task)
+                // A task split in parts keeps a letter after its number (M19-T75b).
+                XCTAssertNotNil(task.wholeMatch(of: /M[0-9]+-T[0-9]+[a-z]?/), task)
             }
         }
     }

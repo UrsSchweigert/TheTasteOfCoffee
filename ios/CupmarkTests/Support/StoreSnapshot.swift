@@ -54,8 +54,9 @@ enum StoreSnapshot {
         "StoredSyncCursor": ["listRaw", "cursor", "fullPullAt"],
     ]
 
-    /// Every model `context` fetches, by "<entity> <key>", with every stored property as text.
-    static func take(_ context: ModelContext) throws -> [String: Values] {
+    /// Every model `context` fetches, by "<entity> <key>", with every stored property as text. Nonisolated: it reads
+    /// only `context`, on the actor that owns it (a store hook reads the disk on a sync actor).
+    nonisolated static func take(_ context: ModelContext) throws -> [String: Values] {
         var result: [String: Values] = [:]
         func add(_ entity: String, _ key: String, _ values: Values) {
             let name = "\(entity) \(key)"
@@ -241,7 +242,13 @@ enum StoreSnapshot {
 
     /// The models as they are on disk: read through a fresh context on `store`'s container.
     static func saved(_ store: AccountStore) throws -> [String: Values] {
-        let context = ModelContext(store.container)
+        try saved(store.container)
+    }
+
+    /// The models as they are on disk in `container`: for a store hook (`@Sendable`), which holds the container,
+    /// not the store.
+    nonisolated static func saved(_ container: ModelContainer) throws -> [String: Values] {
+        let context = ModelContext(container)
         context.autosaveEnabled = false
         return try withExtendedLifetime(context) {
             try take(context)
@@ -280,7 +287,7 @@ enum StoreSnapshot {
         }
     }
 
-    private static func text(_ value: Any?) -> String {
+    private nonisolated static func text(_ value: Any?) -> String {
         guard let value else {
             return "nil"
         }
@@ -296,7 +303,7 @@ enum StoreSnapshot {
         }
     }
 
-    private static func ids(_ list: [UUID]) -> String {
+    private nonisolated static func ids(_ list: [UUID]) -> String {
         "[" + list.map(\.uuidString).sorted().joined(separator: ",") + "]"
     }
 }

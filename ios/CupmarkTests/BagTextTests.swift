@@ -12,13 +12,15 @@ final class BagTextTests: XCTestCase {
     private var folder = FileManager.default.temporaryDirectory.appending(path: "BagTextTests-\(UUID().uuidString)", directoryHint: .isDirectory)
 
     override func setUp() async throws {
-        try await super.setUp()
+        // No super call: XCTest\'s own async setUp only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
         vocabulary = try VocabularyStore.load(from: .main)
     }
 
     override func tearDown() async throws {
         try? FileManager.default.removeItem(at: folder)
-        try await super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     /// A catalogue bean without an Open Food Facts product: one the person described.

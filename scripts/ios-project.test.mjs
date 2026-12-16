@@ -165,25 +165,25 @@ test('check-xcode-project: CupmarkUITests is a UI-test target of the app, built 
   }
 });
 
-test('check-xcode-project: the app and the UI tests build in the Swift 6 language mode, set once on the project (M19-T75)', () => {
+test('check-xcode-project: every target builds in the Swift 6 language mode, set once on the project (M19-T75, M19-T75b)', () => {
   const project = xcodeProject.parsePbxproj(projectText());
   const { objects } = project;
   const root = objects[project.rootObject];
   for (const id of objects[root.buildConfigurationList].buildConfigurations) {
     assert.equal(objects[id].buildSettings.SWIFT_VERSION, '6.0', objects[id].name);
+    assert.equal(objects[id].buildSettings.SWIFT_STRICT_CONCURRENCY, 'complete', objects[id].name);
   }
+  assert.deepEqual(root.targets.map((id) => objects[id].name), ['Cupmark', 'CupmarkTests', 'CupmarkUITests']);
   for (const targetID of root.targets) {
     const name = objects[targetID].name;
     for (const id of objects[objects[targetID].buildConfigurationList].buildConfigurations) {
       const settings = objects[id].buildSettings;
-      if (name === 'CupmarkTests') {
-        // M19-T75b moves the unit tests to Swift 6 once the store's test hooks are typed for the actor that calls them;
-        // until then Swift 5 mode with complete checking and the key path inference of Swift 6.
-        assert.equal(settings.SWIFT_VERSION, '5.0', `${name} ${objects[id].name}`);
-        assert.match(settings.OTHER_SWIFT_FLAGS ?? '', /-enable-upcoming-feature InferSendableFromCaptures/);
-      } else {
-        assert.equal(settings.SWIFT_VERSION, undefined, `${name} ${objects[id].name} inherits it`);
-      }
+      const label = `${name} ${objects[id].name}`;
+      // Each target inherits the project's language mode and checking; none sets its own (the unit tests had
+      // Swift 5 mode and an upcoming-feature flag until M19-T75b) or passes a language mode or feature flag by hand.
+      assert.equal(settings.SWIFT_VERSION, undefined, `${label} inherits it`);
+      assert.equal(settings.SWIFT_STRICT_CONCURRENCY, undefined, `${label} inherits it`);
+      assert.doesNotMatch(settings.OTHER_SWIFT_FLAGS ?? '', /-swift-version|-enable-upcoming-feature|-strict-concurrency/, label);
     }
   }
 });

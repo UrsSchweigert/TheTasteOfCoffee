@@ -26,7 +26,8 @@ final class MachineSettingsStoreTests: XCTestCase {
             try? FileManager.default.removeItem(at: folder)
         }
         folders = []
-        try await super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private let fixtureAccount = StoreAccountID(stableID: "schema10-build-store")

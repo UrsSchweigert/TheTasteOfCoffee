@@ -14,7 +14,8 @@ final class BrewMethodChoicesTests: XCTestCase {
     private var defaults: UserDefaults!
 
     override func setUp() async throws {
-        try await super.setUp()
+        // No super call: XCTest\'s own async setUp only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
         UserDefaults.standard.removePersistentDomain(forName: suiteName)
         defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
     }
@@ -22,7 +23,8 @@ final class BrewMethodChoicesTests: XCTestCase {
     override func tearDown() async throws {
         UserDefaults.standard.removePersistentDomain(forName: suiteName)
         defaults = nil
-        try await super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private var settings: BrewMethodSettings { BrewMethodSettings(defaults: defaults) }

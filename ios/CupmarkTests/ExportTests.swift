@@ -12,7 +12,8 @@ final class ExportTests: XCTestCase {
     override func tearDown() async throws {
         servers.removeAll()
         try? FileManager.default.removeItem(at: root)
-        try await super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     /// A CSV as the contract describes it: quoted fields, CRLF after every row. Followed by

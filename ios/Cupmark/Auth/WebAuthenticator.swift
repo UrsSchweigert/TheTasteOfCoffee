@@ -32,7 +32,11 @@ final class SystemWebAuthenticator: WebAuthenticator {
             // ASWebAuthenticationSession may call the completion even when `start()` returns
             // false; whichever comes first resumes, the other is ignored.
             let once = ResumeOnce(continuation)
-            let completion: ASWebAuthenticationSession.CompletionHandler = { [weak self] callbackURL, error in
+            // `@Sendable`: the system may call the completion off the main thread. A closure made in
+            // this main-actor method without it would be isolated to the main actor and trap there
+            // (Swift 6 checks that at run time). It holds only `once` (Sendable) and a weak `self`,
+            // and goes back to the main actor for `self`.
+            let completion: @Sendable (URL?, (any Error)?) -> Void = { [weak self] callbackURL, error in
                 Task { @MainActor in
                     self?.session = nil
                     self?.anchorProvider = nil

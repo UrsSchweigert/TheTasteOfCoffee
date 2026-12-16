@@ -23348,6 +23348,42 @@
           }
         }
       }
+    },
+    "whats_new.r49.line1" : {
+      "comment" : "What's new, line 1 of release 49 (M19-T75b).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anmeldung mit Apple ist im Hintergrund robuster geworden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in with Apple is sturdier behind the scenes."
+          }
+        }
+      }
+    },
+    "whats_new.r49.line2" : {
+      "comment" : "What's new, line 2 of release 49 (M19-T75b).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die strengeren Prüfungen des Codes gelten jetzt auch für die Tests der App. Sonst ändert sich für dich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The stricter code checks now cover the app's tests too. Nothing else changes for you."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
