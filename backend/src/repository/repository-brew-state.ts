@@ -51,7 +51,11 @@ export async function readBrew(ctx: RepoContext, user: UserId, brewId: string): 
     if (item === undefined) continue;
     const brew = storedItem(BrewItem, item, ref.pk, 'brew');
     if (brew.brewId !== brewId || brew.sk !== ref.brewSk) throw new CorruptItemError('stored brew does not match its pointer');
-    if (brew.migratedAt !== undefined) continue;
+    if (brew.migratedAt !== undefined) {
+      // The copy ran: the twin is read next. An undo may remove it again, so this key is no longer a sign that the brew is gone.
+      followed = undefined;
+      continue;
+    }
     return { kind: 'v1', brew, ref };
   }
   throw new WriteConflictError('the brew kept moving during the read');
