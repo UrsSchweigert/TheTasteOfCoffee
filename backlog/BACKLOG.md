@@ -9748,7 +9748,7 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - Answers and the go are recorded in the issue; each required change is a task.
 
 ### M16-T16 Contract: the default of the sharing consent (built dark)
-- status: blocked (waits for the lawyer's answer in M16-T20 on whether the pre-set switch is allowed; the owner decision of 2026-12-09 is in ADR 0087)
+- status: dropped (superseded by ADR 0102, owner 2026-12-16; replaced by M20-T1; ADR 0087 is superseded)
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M16-T5, M16-T20
@@ -9757,7 +9757,7 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - The descriptions of `Consent` say what a new person's default is and that the server never rewrites a stored value; no field changes shape. If the lawyer's answer needs a recorded "asked again" marker or a notice version, it is added here, optional and absent for everyone; `scripts/check-no-free-text.sh` and contract tests pass.
 
 ### M16-T17 iOS store: the default is a build switch, stored choices never change
-- status: blocked (waits for M16-T16)
+- status: dropped (superseded by ADR 0102, owner 2026-12-16; replaced by M20-T6)
 - owner: ios-engineer
 - batch: alone (store)
 - depends: M16-T8, M16-T16
@@ -9766,7 +9766,7 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - A new account's consent record starts with the default of a build-time switch that is off (so false) until M16-T20; every existing record keeps its value through the migration, proved by tests (true stays true, false stays false, absent stays absent as false); the switch is not in an App Store build until M16-T20.
 
 ### M16-T18 iOS sync: the default reaches the server only by the person's own choice
-- status: blocked (waits for M16-T17)
+- status: dropped (superseded by ADR 0102, owner 2026-12-16; replaced by M20-T7)
 - owner: ios-engineer
 - batch: alone (sync)
 - depends: M16-T9, M16-T17
@@ -9775,7 +9775,7 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - A pre-set value is sent with the first profile PUT of a new account only when the build switch is on; a pull or a second device never changes a stored choice; replay and conflict tests; a person who switched it off is never switched on by a sync.
 
 ### M16-T19 iOS: onboarding page and Settings row with the pre-set switch
-- status: blocked (waits for M16-T18, the lawyer's wording in M16-T20 and the owner's go)
+- status: dropped (superseded by ADR 0102, owner 2026-12-16; replaced by M20-T8 to T10)
 - owner: ios-engineer
 - batch: alone (ios)
 - depends: M16-T18, M16-T20, M16-T10
@@ -9784,7 +9784,7 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - With the build switch on: onboarding screen two lists both sharing choices (ratings, shelf statistics) with the approved short text and the reason line (combined numbers help us negotiate deals and discounts with roasters; never "required" or "necessary"), the switches pre-set as approved and one clear tap to turn it off on that page; the Settings row shows and changes the state for free and paid people; with the switch off nothing changes from today. If the lawyer says it must stay an active tick, this task is closed unbuilt. Strings en and de through the catalogue, VoiceOver, 44 pt, UI tests for default on, turning off on the page, turning off and on in Settings, and an existing person's stored choice unchanged; the smoke set and `scripts/check-no-free-text.sh` pass.
 
 ### M16-T20 Human: the lawyer decides whether a default-on sharing switch is allowed
-- status: blocked (owner action; release gate for M16-T16 to T19)
+- status: dropped (superseded by ADR 0102, owner 2026-12-16; the lawyer questions now stand in docs/design/privacy-lawyer-checklist.md section 5 and in M20-T11)
 - owner: human
 - batch: alone (human)
 - depends: ADR 0087
@@ -11471,3 +11471,161 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - If the cause is a server fault, it is fixed with a test that sends a recorded sample of the failing kind (a made-up payload, no real data); the log line of a refused notice gets a fixed reason code (never the payload), so the next refusal explains itself.
   - If the notices were refused on purpose (for example another environment), the pull request says why and what the owner should expect.
   - The owner is told in plain words whether the server would have learned about the cancellation.
+
+
+## M20 Sharing always on, with an opt-out for subscribers (ADR 0102, owner decision 2026-12-16; supersedes ADR 0087 and M16-T16 to T20)
+
+Owner: a person's coffees and ratings always go into the common database, this is part of onboarding, and people with a subscription may opt out; when an opted-out subscriber lapses, sharing turns on again with a one-time notice. Lawyer-gated: everything is built dark behind a build switch in the app and a server switch (SSM parameter, off in every stage); both are turned on in dev for tests (owner rule of 2026-12-10: one letter, assume ok for dev); prod and every App Store build stay as today (opt-in, off by default) until M20-T11 and M20-T13. Invariants kept: 3 distinct raters (invariant 4, ADR 0079), no free text, user id from the token, closed vocabulary, EU, pay-per-use, no new resource with a fixed fee. The shelf statistics choice of ADR 0086 (M16) is not touched.
+
+Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cannot carry the new meaning because a stored `false` cannot be told apart from "never chose", so a new optional `consent.sharing_opt_out` is added and the old flag is ignored by the server while the switch is on; (2) the server computes who counts from the entitlement at every nightly rebuild (counts unless subscribed and opted out), so a lapse needs no write and no client flag is trusted; (3) the profile response carries a read-only computed `sharing` object (`counts_in_aggregates`, `opt_out_available`), which is also how the app learns about the lapse and how the app knows the server switch is on; (4) the "seen the notice" marker lives on the phone only (a second device may show the notice again, accepted); (5) the trial counts as free for the opt-out (owner to confirm, open question).
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| alone (contract) | M20-T1 | `sharing_opt_out`, `sharing` |
+| alone (infra) | M20-T2 | server switch parameter |
+| sharing-backend | M20-T3, T4 | profile, then nightly rebuild |
+| alone (docs) | M20-T5 | wording drafts, en and de |
+| alone (human) | M20-T11 | lawyer and the owner's go |
+| alone (store) | M20-T6 | local store |
+| alone (sync) | M20-T7 | profile PUT and pull |
+| sharing-ios | M20-T8, T9, T10 | onboarding, Settings, notice (one macOS run) |
+| alone (ios) | M20-T12 | What's new and flow tests |
+| alone (human) | M20-T13 | pages, App Privacy answers, prod switch |
+
+### M20-T1 Contract: `sharing_opt_out` and the computed `sharing` state
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: none
+- implements: ADR 0102 points 2, 3, 5, 8; ADR 0046 (entitlement is computed by the server)
+- acceptance:
+  - `Consent` gets an optional `sharing_opt_out` (boolean): absent means false, a write without it keeps the stored value (like `ai_coach`); the description says it is honoured only while the server computes the entitlement as subscribed, never from the client, and that a write of `true` by a person who is not subscribed answers 403 `entitlement_required`.
+  - The profile response (GET and PUT `/profile`) gets an optional read-only `sharing` object with two booleans, `counts_in_aggregates` and `opt_out_available`; it is absent while the server switch is off; `ProfileInput` has no such field, so a client cannot write it (a body with it is 400, as for the entitlement).
+  - `contribute_to_aggregates` stays required for older builds and for the export; its description says it is deprecated, that the server ignores it while the sharing switch is on, and that a new person's value is whatever the app sends. No stored value is rewritten by the contract.
+  - The API minor version rises; the export gets a column `sharing_opt_out`; the generated zod schemas, the export columns and `ios/Cupmark/Generated/API.swift` follow; contract tests (field optional, unknown-field refusal, absent-means-false) and `scripts/check-no-free-text.sh` pass. No new string field.
+
+### M20-T2 Infra: the sharing switch parameter
+- status: todo
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: none
+- implements: ADR 0102 point 8; ADR 0087 point 5 idea (a stage switch); invariant 5
+- acceptance:
+  - An SSM parameter for the sharing switch is created in infra like the existing switches (`infra/src/api.ts`), value `off` in every stage; the profile function and the nightly rebuild role may read only that one parameter; no new resource with a fixed monthly fee, no Scan permission change. `docs/05` lists the parameter.
+  - `npm test` in `infra/` pins the default `off`, the two read grants and the absence of anything wider; `cdk synth` passes. No deploy by this task (the lead runs the dev deploy under ADR 0054).
+
+### M20-T3 Backend: store `sharing_opt_out`, return the computed `sharing`
+- status: todo
+- owner: backend-engineer
+- batch: sharing-backend (T3, T4)
+- depends: M20-T1, M20-T2
+- implements: ADR 0102 points 2, 3, 5, 8; invariant 3
+- acceptance:
+  - With the switch off, `GET` and `PUT /profile` behave exactly as today (no `sharing` in the answer, `sharing_opt_out` stored if sent but never used) and an existing test suite is unchanged.
+  - With the switch on: `PUT /profile` stores `sharing_opt_out`; a write without it keeps the stored value; a `true` from a person whose entitlement is not subscribed (free, trial, expired) answers 403 `entitlement_required` and stores nothing; a `false` is always accepted. The answer carries `sharing.opt_out_available` (true only while subscribed) and `sharing.counts_in_aggregates` (true unless subscribed and opted out), both computed from the server's entitlement, never from the body.
+  - A subscribed person's opt-out removes nothing at once: the numbers change at the next nightly rebuild (ADR 0035), and a test says so.
+  - The consent audit line of `router.ts` (a withdrawal of `contribute_to_aggregates`) is extended to a change of `sharing_opt_out` with the same ids-only content; the export carries the new column; account deletion removes the field with the profile (existing deletion test extended).
+  - Tests on a fake store and DynamoDB Local where available: free, trial, subscribed, expired, lapsed after opt-out, a replayed PUT, a write with `entitlement` in the body (400).
+
+### M20-T4 Backend: the nightly rebuild counts by entitlement, not by a flag
+- status: todo
+- owner: backend-engineer
+- batch: sharing-backend (T3, T4)
+- depends: M20-T3
+- implements: ADR 0102 points 1, 3, 7; ADR 0035; ADR 0079; invariant 4
+- acceptance:
+  - With the switch on, the rebuild's consent input (`consentByUser`, built from the profile items in `scan.ts` and `rebuild.ts`) is true for every user with a profile unless the user is subscribed at the run time and has `sharing_opt_out` true; `contribute_to_aggregates` is ignored. The entitlement is evaluated at the run time with the same function the routes use (one code path, a test proves they agree). A user without a profile still has no consent. With the switch off the rebuild is unchanged (a test over the old fixtures).
+  - Tests: a free person with `contribute_to_aggregates` false counts; a subscribed person with the opt-out is left out and, when the expiry passes between two runs, counts again at the next run with all their brews (the plausibility rules and the daily caps of ADR 0035 unchanged); a trial person counts; an opt-out removes the ratings from the next run's numbers; the 3-rater minimum is unchanged (a bean with two counted raters still serves nothing; a test with a subscriber's opt-out dropping a bean from 3 to 2 raters).
+  - No new Scan, no new table, no change to what an aggregate item holds, no user id in a log line; `npm test` in `backend/` passes.
+
+### M20-T5 Docs: the texts (en and de), the privacy paragraph and the App Privacy answers, as drafts
+- status: todo
+- owner: contract-keeper
+- batch: alone (docs)
+- depends: none
+- implements: ADR 0102 point 6 (the honesty rule); ADR 0043, ADR 0059; docs/design/privacy-lawyer-checklist.md section 5
+- acceptance:
+  - One file `docs/design/sharing-always-on-texts.md` holds, in English and German (German with "du"): the three short lines of onboarding screen two (what is shared, who sees it, what never is), the full text behind the info icon, the Settings explanation for free people, the Settings text for subscribers, the one-time notice for the lapse and the one for testers, the privacy page paragraph, and a draft of the App Privacy answers (data types, linked or not, purposes). Each line is marked "proposal, the lawyer approves".
+  - A checklist at the top lists the honesty rule and a test of it: no text says that the app stops or loses a function without sharing; the text names what depends on shared data (community numbers, give-to-get score, rankings, top recipes) and what does not (log, statistics, advice, coach, export); it names the commercial purpose (negotiating deals and discounts with roasters with combined numbers of at least 3 people) and says no personal or per-person data goes to roasters; it never calls the sharing a "consent" or shows a tick box for it.
+  - No change to the app or the site pages in this task; `scripts/check-no-free-text.sh` passes.
+
+### M20-T6 iOS store: the opt-out, the build switch and the notice marker
+- status: todo
+- owner: ios-engineer
+- batch: alone (store)
+- depends: M20-T1
+- implements: ADR 0102 points 2, 4, 8
+- acceptance:
+  - A new optional attribute on the consent record (`sharingOptOut`, schema step, lightweight migration, absent for every existing record and read as false); every existing stored value, including `contribute_to_aggregates`, is unchanged by the migration (true stays true, false stays false, absent stays absent), proved by tests.
+  - A build-time switch `sharingAlwaysOn`, false in every App Store build, true only in Debug, UI-test and TestFlight builds as the Home flags are (ADR 0091 pattern); it is read in one place. A phone-only marker (a defaults key, not in the store, the outbox, the sync or the export) records which notice version the person has seen; "Remove local data" and account deletion clear it.
+  - With the switch off nothing in the app changes; unit tests for the migration, the switch and the marker.
+
+### M20-T7 iOS sync: send the opt-out, read the computed `sharing`
+- status: todo
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M20-T3, M20-T6
+- implements: ADR 0102 points 2, 3, 4, 8; ADR 0025 (rules unchanged otherwise)
+- acceptance:
+  - `sharing_opt_out` travels in the profile PUT only when the build switch is on and the pulled profile carries a `sharing` object (server switch on); with either off the PUT is as today. The new app never sends `sharing_opt_out: true` unless the local entitlement says subscribed.
+  - The pull stores the server's `sharing` state in memory for the screens; when the stored opt-out is true and the server says `counts_in_aggregates` true and `opt_out_available` false (the lapse), the store clears the local opt-out and the next PUT sends `false`, and a "lapse notice due" state is set for M20-T10. A pull or a second device never turns an opt-out on; a conflict keeps an opt-out only while `opt_out_available` is true (replaces the "no on either device becomes yes" rule of ADR 0025 for this field only; the old flag's rule is unchanged).
+  - Replay, conflict and offline tests (a PUT refused with 403 `entitlement_required` clears the local opt-out and queues nothing forever); `scripts/check-no-free-text.sh` passes.
+
+### M20-T8 iOS: onboarding screen two explains the sharing, with no switch for it
+- status: todo
+- owner: ios-engineer
+- batch: sharing-ios (T8, T9, T10)
+- depends: M20-T5, M20-T7
+- implements: ADR 0102 points 1, 6; docs/04 (Onboarding)
+- acceptance:
+  - With the build switch on and the server's `sharing` present: screen two shows the approved short lines and a "Continue" button, no switch and no tick box for the ratings sharing, the full text behind the info icon, and one line that subscribers can switch it off in Settings; the shelf statistics choice of M16-T10, if built, stays a separate switch, off by default. With either switch off the screen is exactly as today (agree switch, off by default).
+  - Skip must not skip the notice: Skip on screen one goes to screen two, and screen two has no Skip; a person who closes the app on it sees it again at the next start before the shelf. What is stored when the person continues: nothing about the ratings choice (the server decides).
+  - Strings en and de only through the catalogue, VoiceOver (the lines read in order, the info icon labelled), 44 pt, Dynamic Type; UI tests (switch on: no switch present, Continue works, Skip from screen one lands on screen two; switch off: today's screen) and the smoke set pass; `scripts/check-no-free-text.sh` passes. Every app PR carries a What's new entry as the repo rule says; this task's entry is neutral until M20-T12.
+
+### M20-T9 iOS: the Settings row, a switch for subscribers, the explanation and "View plans" for everyone else
+- status: todo
+- owner: ios-engineer
+- batch: sharing-ios (T8, T9, T10)
+- depends: M20-T7
+- implements: ADR 0102 points 2, 3; docs/04 (Settings, group "Privacy")
+- acceptance:
+  - With both switches on, in the group "Privacy" the sharing row shows: for a person with `opt_out_available` true the switch (sharing on by default, turning it off asks nothing more and says that the ratings leave the numbers at the next nightly update; turning it on again is one tap); for everyone else the explanation, that subscribers can switch it off, and a "View plans" button that opens the paywall; no switch and no way to turn it off for free people or the trial. With the switches off the row is as today (the opt-in switch).
+  - A subscriber's switch sends the opt-out through the sync; if the server refuses (403) the switch snaps back and the explanation shows. The row stands once (`SettingsLayout`); en and de through the catalogue; VoiceOver states the state and the action; UI tests for a subscriber, a free person, the trial and the preview switch of M2-T175; smoke set passes.
+
+### M20-T10 iOS: the one-time notice for a lapse and for testers
+- status: todo
+- owner: ios-engineer
+- batch: sharing-ios (T8, T9, T10)
+- depends: M20-T7
+- implements: ADR 0102 point 4; the owner's follow-up decision of 2026-12-16
+- acceptance:
+  - With both switches on, one notice sheet (one text, one "OK" button, no typed text) is shown once, after sign-in on the next start or foreground: (a) when M20-T7 sets "lapse notice due" (the person had opted out and the subscription ended: "Your subscription ended, so your ratings count in the combined numbers again"), (b) once to a person who existed before the change and whose stored sharing was off or unset (a tester): "Your ratings now count in the combined numbers. Subscribers can switch this off in Settings". A new person who just went through onboarding sees neither; the notice is never shown with a switch off; after "OK" the phone-only marker records it and it does not come back (also not after a new pull).
+  - A person who is offline when the lapse is learned sees it at the next start with a pull; two notices at once show one sheet with the lapse text. Strings en and de; VoiceOver focus moves to the title; UI tests for both cases, "once only", "not shown to a new person" and "not shown with the switch off"; smoke set passes.
+
+### M20-T11 Human: the lawyer decides, and the owner says go
+- status: blocked (owner action; release gate for prod and for every App Store build)
+- owner: human
+- batch: alone (human)
+- depends: M20-T5
+- needs: human. A `human` issue for the owner with: "The owner wants every person's coffees and ratings to go into the combined numbers always, explained in onboarding, with an opt-out only for subscribers (ADR 0102). If sharing cannot be refused it is not a GDPR consent. Please ask the lawyer the questions of docs/design/privacy-lawyer-checklist.md section 5: the legal basis (contract, legitimate interest) and whether 'necessary' is defensible; consent-or-pay (EDPB opinion 08/2024); the exact words in en and de from docs/design/sharing-always-on-texts.md; testers (notice enough?); the lapse rule; the trial; the shelf statistics choice staying an active opt-in; roasters as receivers of combined numbers; the App Privacy answers." The lawyer may answer: go, go only if free people can also object (the opt-out then becomes 'stop sharing' for everyone and ADR 0102 changes), or no (keep the opt-in of ADR 0017 and close M20 unbuilt). Owner rule of 2026-12-10: collect the questions into the one letter; dev is built and tested as if the answer were yes.
+- acceptance:
+  - The answer and the owner's go are recorded in the issue; each required change is a task; no switch is turned on in prod before both.
+
+### M20-T12 iOS: the What's new entry and one flow test across the screens
+- status: todo
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: M20-T8, M20-T9, M20-T10
+- implements: ADR 0102; CLAUDE.md rule "every app PR carries a What's new release entry"
+- acceptance:
+  - The What's new entry for the feature is in `ios/Cupmark/WhatsNew/` (en and de, `scripts/check-whats-new.mjs` passes) and is shown only while the build switch is on, so no App Store build shows it before the go; its text says only what is true (your ratings count in the combined numbers; subscribers can switch this off), never that something stops working.
+  - One UI test walks the whole flow with a stubbed network: new free person (onboarding with no switch, Settings explanation and "View plans"), subscriber opts out in Settings and the PUT carries it, the stub then answers "lapsed" and the notice appears once; the smoke set and `scripts/check-no-free-text.sh` pass. Marked `needs-mac-verification` on Linux.
+
+### M20-T13 Human: privacy pages, App Privacy answers and the prod switch
+- status: blocked (waits for M20-T11; owner action)
+- owner: human
+- batch: alone (human)
+- depends: M20-T11, M20-T12
+- needs: human. After the lawyer's go: the approved words go into the privacy and terms pages (`site/index.html`, `site/de/index.html`, a pull request the lead prepares), the owner enters the App Privacy answers in App Store Connect, and the owner agrees to turn the server switch on in prod (parameter value, owner's prod approval as for any prod deploy) and to build the app with the build switch on. The retired opt-in text stays on the pages until then. A `human` issue lists these steps.
+- acceptance:
+  - The pages, the App Privacy answers and both switches match the approved text on the same day; the owner has read the dev run first; a test in `scripts/site.test.mjs` pins the changed page text if the counts there change.
