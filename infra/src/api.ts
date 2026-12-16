@@ -22,6 +22,7 @@ import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, OPERATOR_UPLOAD_PREFIX, REVIEW_QUEUE_INDEX, UPLOAD_PHOTO_PREFIX } from './data.ts';
 import { cupmarkFunction } from './functions.ts';
+import { SHARING_SWITCH_ENV, createSharingSwitch, sharingSwitchParameter, sharingSwitchReadStatement } from './sharing.ts';
 import { createTutorialsSwitch, tutorialsReadFunction } from './tutorials.ts';
 import { API_ROUTES, NOTIFICATIONS_ROUTE, routeKey } from './routes.ts';
 import type { RouteTarget } from './routes.ts';
@@ -244,6 +245,8 @@ export class CupmarkApi extends Construct {
         PICTURES_SWITCH_PARAMETER: picturesSwitchParameter(stage),
         // ADR 0076 (M7-T117): the name of the roaster's description switch.
         DESCRIPTIONS_SWITCH_PARAMETER: descriptionsSwitchParameter(stage),
+        // ADR 0102 point 8: the name of the sharing switch (created off below); the value is never in code.
+        [SHARING_SWITCH_ENV]: sharingSwitchParameter(stage),
         // ADR 0088 addendum 2 (M11-T29): the name of the capture pictures switch.
         CAPTURE_PICTURES_SWITCH_PARAMETER: capturePicturesSwitchParameter(stage),
         // The backend stores and serves catalogue images under `catalogue/` (ADR 0011),
@@ -312,6 +315,7 @@ export class CupmarkApi extends Construct {
           actions: ['ssm:GetParameter'],
           resources: [parameterArn(descriptionsSwitchParameter(stage))],
         }),
+        sharingSwitchReadStatement(this, stage),
         new iam.PolicyStatement({
           sid: 'CapturePicturesSwitch',
           actions: ['ssm:GetParameter'],
@@ -420,6 +424,8 @@ export class CupmarkApi extends Construct {
     this.tutorialsFunction = tutorialsReadFunction(this, { stage, data, concurrency: limits.tutorialsConcurrency });
     // The switch is created off in every stage; both tutorial functions may read it (tutorials.ts).
     createTutorialsSwitch(this, stage);
+    // The sharing switch (ADR 0102): created off in every stage; the API function and the nightly rebuild read it (sharing.ts).
+    createSharingSwitch(this, stage);
 
     this.healthFunction = cupmarkFunction(this, {
       stage,

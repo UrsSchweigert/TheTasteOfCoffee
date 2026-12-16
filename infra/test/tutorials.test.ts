@@ -196,7 +196,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   describe('the switch', () => {
     it('is one standard parameter named /cupmark/<stage>/tutorials-enabled, created off, never a SecureString', () => {
-      const params = ofType('AWS::SSM::Parameter');
+      const params = ofType('AWS::SSM::Parameter').filter(([, r]) => r.Properties.Name === `/cupmark/${stage}/tutorials-enabled`);
       expect(params).toHaveLength(1);
       expect(params[0]?.[1].Properties).toMatchObject({
         Name: `/cupmark/${stage}/tutorials-enabled`,

@@ -120,6 +120,9 @@ const PROD_ONLY = new Set(['highlight-daily DeleteCommand']);
 
 /** Role actions that are not an SDK call of the handler. One reason per action. */
 const NOT_FROM_A_COMMAND: Readonly<Partial<Record<BackendHandler, Readonly<Record<string, string>>>>> = {
+  'nightly-aggregates': {
+    'ssm:GetParameter': 'the sharing switch (ADR 0102 point 8); granted before the rebuild reads it, which a later backend task adds',
+  },
   'admin-capture-worker': {
     'sqs:ReceiveMessage': 'the SQS event source mapping polls the queue with the function role; the handler makes no SQS call',
     'sqs:DeleteMessage': 'the SQS event source mapping deletes handled messages with the function role; the handler makes no SQS call',

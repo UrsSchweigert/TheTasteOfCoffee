@@ -62,6 +62,7 @@
 [tag] cupmark-dev-core ApiTutorialsReadRole2EE7894E: AWS::IAM::Role lacks tag project=cupmark
 [tag] cupmark-dev-core ApiTutorialsReadFunction967C9CC0: AWS::Lambda::Function lacks tag project=cupmark
 [tag] cupmark-dev-core ApiTutorialsSwitchA4571EF1: AWS::SSM::Parameter lacks tag project=cupmark
+[tag] cupmark-dev-core ApiSharingSwitch1DB50C0A: AWS::SSM::Parameter lacks tag project=cupmark
 [tag] cupmark-dev-core ApiHealthLogsBA320D76: AWS::Logs::LogGroup lacks tag project=cupmark
 [tag] cupmark-dev-core ApiHealthRole254F9A26: AWS::IAM::Role lacks tag project=cupmark
 [tag] cupmark-dev-core ApiHealthFunction73BAB935: AWS::Lambda::Function lacks tag project=cupmark
