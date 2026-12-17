@@ -23456,6 +23456,42 @@
           }
         }
       }
+    },
+    "whats_new.r52.line1" : {
+      "comment" : "What's new, line 1 of release 52 (M20-T7).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund ist die App bereit, deine Wahl zum Teilen auf deinen Geräten abzugleichen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the app is ready to keep your sharing choice in step across your devices."
+          }
+        }
+      }
+    },
+    "whats_new.r52.line2" : {
+      "comment" : "What's new, line 2 of release 52 (M20-T7).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
