@@ -31,7 +31,7 @@ function world(on = true) {
 }
 
 describe('switch on: PUT /profile', () => {
-  it('a subscribed person may opt out; the answer says so and the number does not change at once', async () => {
+  it('a subscribed person may opt out and the answer says so; the write touches the profile only', async () => {
     const w = world();
     await w.call('PUT', '/profile', { json: plain });
     w.subscribe();
@@ -39,6 +39,22 @@ describe('switch on: PUT /profile', () => {
     expect(put.status).toBe(200);
     expect(ProfileSchema.parse(put.body)).toMatchObject({ consent: { sharing_opt_out: true }, sharing: { opt_out_available: true, counts_in_aggregates: false } });
     expect(w.stored()?.sharing_opt_out).toBe(true);
+    // Aggregates are rebuilt by the nightly job only (see nightly-sharing.test.ts): the route reads and writes the profile.
+    expect(w.store.calls.filter((call) => !['getProfileRecord', 'putProfile'].includes(call))).toEqual([]);
+  });
+
+  it('a failing read after the write cannot turn a stored opt-out into a 500: the one read is before the write', async () => {
+    const w = world();
+    await w.call('PUT', '/profile', { json: plain });
+    w.subscribe();
+    let reads = 0;
+    const read = w.store.getProfileRecord.bind(w.store);
+    w.store.getProfileRecord = (user) => (++reads === 1 ? read(user) : Promise.reject(new Error('down')));
+    const put = await w.call('PUT', '/profile', { json: optOut });
+    expect(put.status).toBe(200);
+    expect(ProfileSchema.parse(put.body).sharing).toEqual({ opt_out_available: true, counts_in_aggregates: false });
+    expect(w.stored()?.sharing_opt_out).toBe(true);
+    expect(reads).toBe(1);
   });
 
   it('answers 403 with no body for a true from a free, trial or expired person, and stores nothing', async () => {
@@ -146,12 +162,5 @@ describe('switch off (or absent): as before', () => {
     const got = (await w.call('GET', '/profile')).body as Record<string, unknown>;
     expect(got).not.toHaveProperty('sharing');
     expect(got).toMatchObject({ consent: { sharing_opt_out: true } });
-  });
-
-  it('a read error of the switch means off (the reader answers false)', async () => {
-    const store = new FakeStore();
-    const h = harness({ store, sharingOn: () => Promise.resolve(false) });
-    await h.call('PUT', '/profile', { json: plain });
-    expect((await h.call('PUT', '/profile', { json: optOut })).status).toBe(200);
   });
 });

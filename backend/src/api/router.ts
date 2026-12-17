@@ -88,6 +88,7 @@ import type { AuditProcess } from '../generated/audit.ts';
 import { auditFailureLine } from '../audit/writer.ts';
 import type { Audit } from '../audit/writer.ts';
 import { AccountDeletedError, WriteConflictError } from '../repository/index.ts';
+import type { ProfileRecord } from '../repository/index.ts';
 import type { DailyService } from '../coffeedb/daily.ts';
 import type { CoachDependencies } from '../coach/api.ts';
 import type { CoachReviewRecords } from '../coach/review.ts';
@@ -250,15 +251,21 @@ async function auditUserRequest(deps: ApiDependencies, user: UserId, process: Au
  * Switch off: a write of `contribute_to_aggregates` false. Switch on (ADR 0102): a write of `sharing_opt_out` true.
  * A write that withdraws nothing answers false, and no record is made.
  */
-async function consentBefore(deps: ApiDependencies, user: UserId, input: ProfileInput, sharingOn: boolean): Promise<boolean | 'unread'> {
+async function consentBefore(deps: ApiDependencies, user: UserId, input: ProfileInput, sharingOn: boolean, prior: ProfileRecord | undefined | 'unread'): Promise<boolean | 'unread'> {
   if (deps.audit === undefined) return false;
   if (sharingOn ? input.consent.sharing_opt_out !== true : input.consent.contribute_to_aggregates) return false;
   try {
-    const stored = (await deps.store.getProfileRecord(user))?.values.consent;
+    // Switch on: the record read before the write (the one the opt-out check used), so no further read can fail.
+    const stored = (sharingOn ? throwIfUnread(prior) : await deps.store.getProfileRecord(user))?.values.consent;
     return sharingOn ? stored !== undefined && stored.sharing_opt_out !== true : stored?.contribute_to_aggregates === true;
   } catch {
     return 'unread';
   }
+}
+
+function throwIfUnread(prior: ProfileRecord | undefined | 'unread'): ProfileRecord | undefined {
+  if (prior === 'unread') throw new Error('unread');
+  return prior;
 }
 
 /** A withdrawal is a PUT /profile that turns consent from yes to no (switch on: turns sharing into an opt-out). */
@@ -310,22 +317,29 @@ const accountRoutes: RouteDef[] = [
       const input = parseJsonBody(event, ProfileInputSchema);
       if (input === undefined) return BAD_REQUEST;
       const sharingOn = (await deps.sharingOn?.()) === true;
+      // The profile as it is before the write: the opt-out check, the audit line and the `sharing` answer all use this
+      // one read (the entitlement fields do not change in a profile write), so a failing read after the write cannot
+      // turn a stored opt-out into a 500.
+      let prior: ProfileRecord | undefined | 'unread' = 'unread';
+      if (sharingOn) {
+        try {
+          prior = await deps.store.getProfileRecord(user);
+        } catch {
+          prior = 'unread';
+        }
+      }
       // An opt-out is for subscribers only, decided from the entitlement the server computes now (ADR 0102 points 2 and 5).
       if (sharingOn && input.consent.sharing_opt_out === true) {
-        const read = await run(async () => {
-          const record = await deps.store.getProfileRecord(user);
-          return record !== undefined && canOptOut(computeEntitlement(record, (deps.now ?? defaultNow)())) ? empty(204) : empty(403);
-        });
-        if (read.result.statusCode === 403) return { result: read.result, error: ENTITLEMENT_REQUIRED };
-        if (read.result.statusCode !== 204) return read;
+        if (prior === 'unread') return failed(500, new Error('unread'));
+        if (prior === undefined || !canOptOut(computeEntitlement(prior, (deps.now ?? defaultNow)()))) return { result: empty(403), error: ENTITLEMENT_REQUIRED };
       }
-      const before = await consentBefore(deps, user, input, sharingOn);
+      const before = await consentBefore(deps, user, input, sharingOn, prior);
       let outcome = await run(async () => {
         const values = await attempt(() => deps.store.putProfile(user, input), deps.retryDelayMs ?? jitteredDelay);
-        if (!sharingOn) return json(200, values);
-        // The state is computed from the item as stored now, so a purchase or a lapse is seen at once.
-        const record = await deps.store.getProfileRecord(user);
-        return json(200, record === undefined ? values : { ...values, sharing: sharingOf(record, (deps.now ?? defaultNow)()) });
+        if (!sharingOn || prior === 'unread') return json(200, values);
+        // Computed from the stored values of this write and the creation time and subscription read before it (a first write starts the trial now).
+        const record = { ...(prior ?? { createdAt: (deps.now ?? defaultNow)().toISOString() }), values };
+        return json(200, { ...values, sharing: sharingOf(record, (deps.now ?? defaultNow)()) });
       });
       // Switching the coach review off deletes the session records at once (ADR 0078 addendum section 7).
       if (outcome.result.statusCode === 200 && input.consent.coach_review === false) {

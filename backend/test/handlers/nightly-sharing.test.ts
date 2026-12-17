@@ -2,7 +2,9 @@
 // entitlement computed at the run time (one function with the profile routes), not from `contribute_to_aggregates`.
 // With the switch off the rebuild is what it was. The 3-rater minimum (invariant 4) is unchanged.
 import { describe, expect, it } from 'vitest';
-import { createNightlyHandler } from '../../src/handlers/nightly-aggregates.ts';
+import type { SSMClient } from '@aws-sdk/client-ssm';
+import { sharingSwitchReading } from '../../src/coffeedb/switch.ts';
+import { SharingSwitchUnreadError, createNightlyHandler } from '../../src/handlers/nightly-aggregates.ts';
 import type { StoredSubscription } from '../../src/entitlement/entitlement.ts';
 import { AggregateRepository } from '../../src/repository/index.ts';
 import { scanForRebuild } from '../../src/repository/scan.ts';
@@ -49,7 +51,7 @@ function night(table: FakeTable, o: { runMs?: number; sharing?: boolean | 'absen
     store: repo,
     now: () => runMs,
     log: (line) => lines.push(JSON.parse(line) as Record<string, unknown>),
-    ...(o.sharing === 'absent' ? {} : { sharingOn: () => Promise.resolve(o.sharing === true) }),
+    ...(o.sharing === 'absent' ? {} : { sharingState: () => Promise.resolve(o.sharing === true ? ('on' as const) : ('off' as const)) }),
   });
   return {
     lines,
@@ -159,28 +161,27 @@ describe('switch on', () => {
 
   it('the opt-out changes the numbers at the next rebuild, not at once, and a lapse brings every rating back at the next one', async () => {
     const expiry = RUN_MS + 30 * 60_000;
-    const table = withProfiles([
+    const people = (optOut: boolean): Person[] => [
       { n: 1, contribute: true },
       { n: 2, contribute: true },
       { n: 3, contribute: true },
-      { n: 4, contribute: true, optOut: true, subscription: subscription(expiry) },
-    ]);
-    // Before the opt-out is counted, the numbers of the last run stand: seed them with a run of the same table, opted in.
-    const earlier = withProfiles([
-      { n: 1, contribute: true },
-      { n: 2, contribute: true },
-      { n: 3, contribute: true },
-      { n: 4, contribute: true, optOut: false, subscription: subscription(expiry) },
-    ]);
-    expect((await night(earlier, { sharing: true }).run()).brews_counted).toBe(4);
-
-    const first = night(table, { sharing: true, runMs: RUN_MS });
-    expect((await first.run()).brews_counted).toBe(3);
-    // The subscription lapses between two runs: the same person, the same brews, counted again.
-    const second = night(table, { sharing: true, runMs: RUN_MS + 3_600_000 });
-    expect((await second.run()).brews_counted).toBe(4);
-    // The same input as a person who never opted out gives the same output (nothing was stored per rating).
-    await night(earlier, { sharing: true, runMs: RUN_MS + 3_600_000 }).run();
+      { n: 4, contribute: true, optOut, subscription: subscription(expiry) },
+    ];
+    // One table throughout. Run 1: the subscriber has not opted out.
+    const table = withProfiles(people(false));
+    expect((await night(table, { sharing: true }).run()).brews_counted).toBe(4);
+    const standing = outputs(table);
+    expect(standing.length).toBeGreaterThan(0);
+    // The PUT /profile of the opt-out writes the profile item only: the current numbers stand until the next rebuild.
+    const optedOut = withProfiles(people(true));
+    table.put([...optedOut.items.values()].find((item) => item.pk === `USER#${sub(4)}` && item.sk === 'PROFILE') ?? {});
+    expect(outputs(table)).toEqual(standing);
+    // Run 2: the opt-out takes the rater out.
+    expect((await night(table, { sharing: true }).run()).brews_counted).toBe(3);
+    const without = outputs(table);
+    expect(without).not.toEqual(standing);
+    // Run 3, after the subscription lapsed: the same person and brews count again, equal to a person who never opted out.
+    expect((await night(table, { sharing: true, runMs: RUN_MS + 3_600_000 }).run()).brews_counted).toBe(4);
     const lapsedAfter = withProfiles([1, 2, 3, 4].map((n) => ({ n, contribute: true })));
     await night(lapsedAfter, { sharing: true, runMs: RUN_MS + 3_600_000 }).run();
     expect(outputs(table)).toEqual(outputs(lapsedAfter));
@@ -209,6 +210,72 @@ describe('switch on', () => {
     await expect(n.run()).rejects.toThrow();
     expect(table.writes.length).toBe(writesBefore);
     expect(n.lines.at(-1)).toMatchObject({ status: 'FAILED', stage: 'scan' });
+  });
+});
+
+describe('the switch cannot be read: the night fails before the scan', () => {
+  const people = (): FakeTable =>
+    withProfiles([
+      { n: 1, contribute: true },
+      { n: 2, contribute: true },
+      { n: 3, contribute: true },
+      { n: 4, contribute: false, optOut: true, subscription: subscription(RUN_MS + 100 * DAY) },
+    ]);
+  const ssm = (reply: () => Promise<unknown>): Pick<SSMClient, 'send'> => ({ send: () => reply() as Promise<never> });
+  const NAME = '/cupmark/dev/sharing-enabled';
+
+  async function nightWith(table: FakeTable, reply: () => Promise<unknown>): Promise<{ n: ReturnType<typeof night>; failure: unknown }> {
+    const repo = new AggregateRepository({ client: table.client, tableName: TABLE, sleep: () => Promise.resolve() });
+    const lines: Record<string, unknown>[] = [];
+    const handle = createNightlyHandler({
+      store: repo,
+      now: () => RUN_MS,
+      log: (line) => lines.push(JSON.parse(line) as Record<string, unknown>),
+      sharingState: sharingSwitchReading({ parameterName: NAME, client: ssm(reply) }),
+    });
+    let failure: unknown;
+    try {
+      await handle({}, { getRemainingTimeInMillis: () => 300_000 });
+    } catch (error) {
+      failure = error;
+    }
+    return { n: { lines, repo, run: () => Promise.resolve({}) }, failure };
+  }
+
+  it.each([
+    ['throttling', () => Promise.reject(Object.assign(new Error('Rate exceeded'), { name: 'ThrottlingException' }))],
+    ['access denied', () => Promise.reject(Object.assign(new Error('no'), { name: 'AccessDeniedException' }))],
+    ['any other error', () => Promise.reject(new Error('boom'))],
+  ])('%s while the stored value is on: nothing is scanned or written, a fixed error is logged', async (_name, reply) => {
+    const table = people();
+    const { n, failure } = await nightWith(table, reply);
+    expect(failure).toBeInstanceOf(SharingSwitchUnreadError);
+    expect(table.writes).toEqual([]);
+    expect(table.scanCalls).toBe(0);
+    expect(n.lines).toHaveLength(1);
+    expect(n.lines[0]).toMatchObject({ status: 'FAILED', stage: 'scan', error: 'SharingSwitchUnreadError' });
+    expect(JSON.stringify(n.lines)).not.toContain(sub(1));
+  });
+
+  it('a parameter that does not exist is off: the rule of before counts the subscriber who opted out (contribute false: not counted)', async () => {
+    const table = people();
+    const { n, failure } = await nightWith(table, () => Promise.reject(Object.assign(new Error('x'), { name: 'ParameterNotFound' })));
+    expect(failure).toBeUndefined();
+    expect(n.lines[0]).toMatchObject({ status: 'OK', sharing: false, brews_counted: 3 });
+  });
+
+  it('the value on is the new rule: the subscriber with the opt-out is left out, the free ones count', async () => {
+    const table = people();
+    const { n, failure } = await nightWith(table, () => Promise.resolve({ Parameter: { Value: 'on' } }));
+    expect(failure).toBeUndefined();
+    expect(n.lines[0]).toMatchObject({ status: 'OK', sharing: true, brews_counted: 3 });
+  });
+
+  it('the value off, and a name that is not the sharing parameter, are off and unread', async () => {
+    const off = await nightWith(people(), () => Promise.resolve({ Parameter: { Value: 'off' } }));
+    expect(off.n.lines[0]).toMatchObject({ status: 'OK', sharing: false });
+    const unnamed = await sharingSwitchReading({ parameterName: undefined, client: ssm(() => Promise.resolve({})) })();
+    expect(unnamed).toBe('unread');
   });
 });
 

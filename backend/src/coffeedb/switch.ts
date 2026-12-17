@@ -91,6 +91,27 @@ export function sharingSwitch(options: CoffeeDbSwitchOptions): () => Promise<boo
   return parameterSwitch(options, SHARING_PARAMETER_NAME);
 }
 
+/** What a single read of the sharing switch found. `unread` is anything but a value or a missing parameter: the answer is not known. */
+export type SwitchReading = 'on' | 'off' | 'unread';
+
+/**
+ * A reader of the sharing switch for the nightly rebuild (ADR 0102 point 8), which must tell "off" from "could not
+ * read": `on` for exactly `on`; `off` for any other value or a parameter that does not exist; `unread` for every other
+ * failure (throttling, access denied, a missing or malformed parameter name). No cache: one read per run. Never throws.
+ */
+export function sharingSwitchReading(options: CoffeeDbSwitchOptions): () => Promise<SwitchReading> {
+  const name = options.parameterName;
+  return async () => {
+    if (name === undefined || !SHARING_PARAMETER_NAME.test(name)) return 'unread';
+    try {
+      const result = await options.client.send(new GetParameterCommand({ Name: name }));
+      return result.Parameter?.Value === 'on' ? 'on' : 'off';
+    } catch (error) {
+      return error instanceof Error && error.name === 'ParameterNotFound' ? 'off' : 'unread';
+    }
+  };
+}
+
 /** A reader of the "New today" switch: true while the daily coffees are on. */
 export function dailySwitch(options: CoffeeDbSwitchOptions): () => Promise<boolean> {
   return parameterSwitch(options, DAILY_PARAMETER_NAME);
