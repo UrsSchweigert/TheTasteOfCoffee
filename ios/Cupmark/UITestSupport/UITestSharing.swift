@@ -65,4 +65,130 @@ enum UITestSharing {
         SharingNoticeMarker.standard.forget()
     }
 }
+
+/// The stubbed network of the sharing flow (ADR 0102): with `-CupmarkUITestSharingNetwork <mode>` the stub API answers
+/// `GET` and `PUT /profile` and the three empty lists the pull reads, so a launch walks the real chain (onboarding, the
+/// store, the outbox, the engine, the pull) instead of seeding the state.
+///
+/// - `new`: no profile until the first `PUT` (`GET` is 404), as for a person who has just signed in.
+/// - `existing`: a profile from the start.
+///
+/// The entitlement of the answers is the launch's (`-CupmarkUITestEntitlement`). A person who is subscribed has the
+/// opt-out available; whoever is not does not. Every `PUT` is noted in the traffic marker as
+/// `/profile#put-opt-out-true`, `#put-opt-out-false` or `#put-opt-out-none`, so a test can say what the write carried.
+/// After the first `PUT` that carried an opt-out of `true`, the stub is "lapsed": every later answer says the person is
+/// free, counts in the combined numbers and has no opt-out, which is what the server says after a subscription ended.
+enum UITestSharingNetwork {
+    static let argument = "-CupmarkUITestSharingNetwork"
+
+    private struct State {
+        var hasProfile = false
+        var optOut = false
+        var isLapsed = false
+    }
+
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var state: State?
+
+    private static func mode(arguments: [String]) -> String? {
+        guard let index = arguments.firstIndex(of: argument), index + 1 < arguments.endIndex else {
+            return nil
+        }
+        return arguments[index + 1]
+    }
+
+    /// Forgets what the stub learned (a launch starts a new process; the unit tests start over with this).
+    static func reset() {
+        lock.lock()
+        state = nil
+        lock.unlock()
+    }
+
+    /// Whether this launch answers the sharing routes.
+    static func isOn(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+        mode(arguments: arguments) != nil
+    }
+
+    /// The entitlement of the launch, free when none is named.
+    private static func entitlement(arguments: [String]) -> API.EntitlementState {
+        guard let index = arguments.firstIndex(of: UITestLaunch.entitlementArgument), index + 1 < arguments.endIndex else {
+            return .free
+        }
+        return API.EntitlementState(rawValue: arguments[index + 1]) ?? .free
+    }
+
+    private static func profileBody(_ state: State, arguments: [String]) -> Data {
+        let subscribed = !state.isLapsed && entitlement(arguments: arguments) == .subscribed
+        let profile = API.Profile(
+            locale: VocabularyLanguage.current,
+            consent: API.Consent(contributeToAggregates: false, sharingOptOut: subscribed ? state.optOut : nil),
+            entitlement: API.Entitlement(state: state.isLapsed ? .free : entitlement(arguments: arguments)),
+            sharing: API.Sharing(countsInAggregates: !(subscribed && state.optOut), optOutAvailable: subscribed)
+        )
+        return (try? JSONEncoder().encode(profile)) ?? Data()
+    }
+
+    /// The answer of the stub for a route of this feature, nil for any other route (the stub's other rules go on).
+    /// `body` is the request body, read only for `PUT /profile`.
+    static func answer(method: String, path: String, body: () -> Data?, arguments: [String] = ProcessInfo.processInfo.arguments) -> (status: Int, body: Data)? {
+        guard let launchMode = mode(arguments: arguments) else {
+            return nil
+        }
+        if method == "GET", ["/shelf", "/brews", "/recipes"].contains(path) {
+            let page: Data?
+            switch path {
+            case "/shelf": page = try? JSONEncoder().encode(API.ShelfEntryPage(items: []))
+            case "/brews": page = try? JSONEncoder().encode(API.BrewPage(items: []))
+            default: page = try? JSONEncoder().encode(API.RecipePage(items: []))
+            }
+            return (200, page ?? Data())
+        }
+        guard path == "/profile" else {
+            return nil
+        }
+        lock.lock()
+        defer { lock.unlock() }
+        var current = state ?? State(hasProfile: launchMode == "existing")
+        switch method {
+        case "GET":
+            state = current
+            return current.hasProfile ? (200, profileBody(current, arguments: arguments)) : (404, Data())
+        case "PUT":
+            let sent = body().flatMap { try? JSONDecoder().decode(API.ProfileInput.self, from: $0) }
+            let optOut = sent?.consent.sharingOptOut
+            UITestTraffic.note("/profile#put-opt-out-\(optOut.map { $0 ? "true" : "false" } ?? "none")")
+            current.hasProfile = true
+            current.optOut = optOut ?? current.optOut
+            let answer = (status: 200, body: profileBody(current, arguments: arguments))
+            // The answer to the write that carried an opt-out is still the subscriber's; the next one says "lapsed".
+            if optOut == true {
+                current.isLapsed = true
+            }
+            state = current
+            return answer
+        default:
+            return nil
+        }
+    }
+
+    /// The body of a request as a URL session hands it to a protocol: a stream, rarely bytes.
+    static func bodyData(of request: URLRequest) -> Data? {
+        if let data = request.httpBody {
+            return data
+        }
+        guard let stream = request.httpBodyStream else {
+            return nil
+        }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            guard count > 0 else { break }
+            data.append(buffer, count: count)
+        }
+        return data
+    }
+}
 #endif
