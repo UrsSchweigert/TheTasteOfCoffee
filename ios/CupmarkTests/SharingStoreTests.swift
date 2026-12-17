@@ -54,7 +54,7 @@ final class SharingStoreTests: XCTestCase {
         let folder = try newFolder()
         try writeVersion13Store(in: folder, contribute: true, locale: "de")
         let file = try StoreLocation.fileURL(for: account, in: folder)
-        XCTAssertTrue(StoreOpening.isOfAnotherSchema(file))
+        XCTAssertFalse(StoreOpening.isOfAnotherSchema(file), "version 13 is a known schema, never reset")
 
         let store = try AccountStore.open(for: account, in: folder)
 

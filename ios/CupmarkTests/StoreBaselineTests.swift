@@ -118,9 +118,9 @@ final class StoreBaselineTests: XCTestCase {
 
     // MARK: - The baseline
 
-    func testAStoreOfVersion13OpensAsItIsAndKeepsEveryItem() throws {
+    func testAStoreOfVersion13IsMigratedToVersion14AndKeepsEveryItem() throws {
         let (folder, file) = try copyFixture("schema13-build.store")
-        XCTAssertTrue(StoreOpening.isOfAnotherSchema(file), "version 13 is the baseline, one step behind the current schema")
+        XCTAssertFalse(StoreOpening.isOfAnotherSchema(file), "version 13 is a known schema: never a reason to reset")
 
         let store = try AccountStore.open(for: account, in: folder)
 
@@ -230,6 +230,30 @@ final class StoreBaselineTests: XCTestCase {
         XCTAssertFalse(StoreOpening.isOfAnotherSchema(file), "an unreadable file is never taken as another schema")
 
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path(percentEncoded: false))
+        XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: file.path(percentEncoded: false))[.size] as? Int, size)
+        let store = try AccountStore.open(for: account, in: folder)
+        XCTAssertEqual(store.openOutcome, .opened)
+        try assertEveryFixtureItem(store)
+    }
+
+    func testAVersion13StoreWhoseMigrationFailsIsNeverResetAndTheErrorIsThrown() throws {
+        let (folder, file) = try copyFixture("schema13-build.store")
+        let size = try XCTUnwrap(try FileManager.default.attributesOfItem(atPath: file.path(percentEncoded: false))[.size] as? Int)
+        struct DiskFull: Error {}
+        var attempts = 0
+        let schema = AccountStore.schema
+        let configuration = ModelConfiguration(try StoreLocation.fileStem(for: account), schema: schema, url: file, allowsSave: true, cloudKitDatabase: .none)
+
+        XCTAssertThrowsError(
+            try StoreOpening.container(schema: schema, configuration: configuration, url: file, open: { _, _, _ in
+                attempts += 1
+                throw DiskFull()
+            })
+        ) { error in
+            XCTAssertTrue(error is DiskFull)
+        }
+
+        XCTAssertEqual(attempts, 2, "with the plan, then without it, and nothing more")
         XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: file.path(percentEncoded: false))[.size] as? Int, size)
         let store = try AccountStore.open(for: account, in: folder)
         XCTAssertEqual(store.openOutcome, .opened)

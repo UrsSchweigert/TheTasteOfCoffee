@@ -2,7 +2,7 @@ import Foundation
 
 /// Which version of the sharing notice (ADR 0102 point 4) the person has seen on this phone. One whole number in the
 /// app's defaults (privacy manifest reason `CA92.1`), 0 when none. It is not in the store, the outbox, the sync or an
-/// export, and nothing is sent. "Remove local data" and the deletion of the account forget it (`forget()`).
+/// export, and nothing is sent. It is device-wide, not per account: "Remove local data" resets it for all accounts. "Remove local data" and the deletion of the account forget it (`forget()`).
 struct SharingNoticeMarker: @unchecked Sendable {
     // `UserDefaults` is thread-safe; the value is one number.
     static let key = "sharingNoticeSeenVersion"

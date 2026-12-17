@@ -2,17 +2,19 @@ import CoreData
 import Foundation
 import SwiftData
 
-// Opening an account's store file with the one baseline schema (M19-T83, ADR 0025 addendum 2026-12-15).
+// Opening an account's store file (M19-T83, ADR 0025 addendum 2026-12-15 and 2026-12-17).
 //
 // The schema versions 1 to 13 were squashed into one baseline before the public launch. A store written by version 13
-// is taken to version 14 by the migration plan (`StoreSchemaV14.swift`), and one of version 14 opens as it is. A store of an older version (only on development and TestFlight devices)
-// is first opened as usual: SwiftData migrates it on its own when it can infer the change from the model the store
-// file keeps. When that open fails and the file's model is not the baseline's, the file is of an old version the app
-// can no longer read: its local copy is reset, nothing else. The store files are removed and a new, empty store is
-// made; the server is never asked to change or delete anything, and the next pull fetches the account's data again.
+// is taken to version 14 by the migration plan (`StoreSchemaV14.swift`), and one of version 14 opens as it is. A store of
+// an older version (only on development and TestFlight devices) is not in the plan: when the open with the plan fails it
+// is opened again without the plan, and SwiftData migrates it on its own when it can infer the change from the model the
+// store file keeps. When both opens fail and the file's model fits none of the known schemas (version 13 and version
+// 14), the file is of an old version the app can no longer read: its local copy is reset, nothing else. The store files
+// are removed and a new, empty store is made; the server is never asked to change or delete anything, and the next pull
+// fetches the account's data again.
 //
-// A failure of a file whose model IS the baseline's (a locked device, a full disk) never resets: it is thrown, as
-// before, and the screens show the store error (M2-T18).
+// A failure of a file whose model IS version 13's or version 14's (a locked device, a full disk, an I/O error during the
+// migration) never resets: it is thrown, as before, and the screens show the store error (M2-T18).
 //
 // What a reset loses is what only the device had (docs/04, ADR 0025 addendum): writes still in the outbox, private
 // notes (ADR 0044), the bag's own name and maker (ADR 0058), brew photos (ADR 0033) and the bags' own label photos,
@@ -34,37 +36,45 @@ enum StoreOpening {
         configuration: ModelConfiguration,
         url: URL,
         migrationPlan: (any SchemaMigrationPlan.Type)? = CupmarkMigrationPlan.self,
-        models: [any PersistentModel.Type] = CupmarkSchemaV14.models
+        knownModels: [[any PersistentModel.Type]] = StoreOpening.knownSchemas,
+        open: (Schema, ModelConfiguration, (any SchemaMigrationPlan.Type)?) throws -> ModelContainer = { schema, configuration, plan in
+            try ModelContainer(for: schema, migrationPlan: plan, configurations: configuration)
+        }
     ) throws -> (container: ModelContainer, outcome: StoreOpenOutcome) {
         do {
-            return (try ModelContainer(for: schema, migrationPlan: migrationPlan, configurations: configuration), .opened)
+            return (try open(schema, configuration, migrationPlan), .opened)
         } catch {
             // A store of version 13 is taken to version 14 by the plan. A file of an older version the plan does not list
             // (versions 1 to 12) is migrated by SwiftData from the model the file keeps, as before the plan existed.
-            if migrationPlan != nil, let migrated = try? ModelContainer(for: schema, configurations: configuration) {
+            if migrationPlan != nil, let migrated = try? open(schema, configuration, nil) {
                 return (migrated, .opened)
             }
-            guard isOfAnotherSchema(url, models: models) else {
+            guard isOfAnotherSchema(url, knownModels: knownModels) else {
                 throw error
             }
             try removeStoreFiles(at: url)
-            return (try ModelContainer(for: schema, migrationPlan: migrationPlan, configurations: configuration), .reset)
+            return (try open(schema, configuration, migrationPlan), .reset)
         }
     }
 
-    /// True only when the file at `url` exists, its metadata can be read, and that metadata does not fit the model of
-    /// `models`. False for a missing or unreadable file (a locked device), and for a file of the baseline itself.
-    static func isOfAnotherSchema(_ url: URL, models: [any PersistentModel.Type] = CupmarkSchemaV14.models) -> Bool {
+    /// The models of every schema the app can open as it is: version 13 (taken to 14 by the plan) and version 14.
+    static var knownSchemas: [[any PersistentModel.Type]] { [CupmarkSchemaV13.models, CupmarkSchemaV14.models] }
+
+    /// True only when the file at `url` exists, its metadata can be read, and that metadata fits none of `knownModels`.
+    /// False for a missing or unreadable file (a locked device), and for a file of version 13 or 14.
+    static func isOfAnotherSchema(_ url: URL, knownModels: [[any PersistentModel.Type]] = StoreOpening.knownSchemas) -> Bool {
         guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
             return false
         }
         guard
-            let metadata = try? NSPersistentStoreCoordinator.metadataForPersistentStore(type: .sqlite, at: url),
-            let model = NSManagedObjectModel.makeManagedObjectModel(for: models)
+            let metadata = try? NSPersistentStoreCoordinator.metadataForPersistentStore(type: .sqlite, at: url)
         else {
             return false
         }
-        return !model.isConfiguration(withName: nil, compatibleWithStoreMetadata: metadata)
+        let fitsOne = knownModels.contains { models in
+            NSManagedObjectModel.makeManagedObjectModel(for: models)?.isConfiguration(withName: nil, compatibleWithStoreMetadata: metadata) ?? false
+        }
+        return !fitsOne
     }
 
     /// Removes the store file at `url` with SwiftData's `-wal` and `-shm` files (`AccountLocalData.storeFileSuffixes`).
