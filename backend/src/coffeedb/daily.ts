@@ -130,6 +130,11 @@ export function lookLimitOf(asked: number | undefined): number {
 
 export interface DailyService {
   get(now: Date, request?: DailyRequest): Promise<DailyOutcome>;
+  /**
+   * Whether the day's own switch is on. Read by the router before the entitlement (ADR 0093 point 2), so an
+   * off stage answers 503 to everyone. Absent: treated as on.
+   */
+  enabled?(): Promise<boolean>;
 }
 
 /** The one log line: fixed keys, fixed words and counts only. */
@@ -442,6 +447,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
   }
 
   return {
+    enabled: () => options.dailyOn(),
     async get(now, request) {
       // The request's own clock: every stage below is measured from here.
       const started = clock();

@@ -19,6 +19,11 @@ const PAID = {
   listRankings: 'api/rankings.ts',
   putCatalogueCoffeeLookResult: 'api/look-result.ts',
   getCatalogueDaily: 'api/router.ts',
+  listRoasterCountries: 'api/router.ts (after the CoffeeDB switch; api/coffeedb-gate.ts)',
+  listRoasters: 'api/router.ts (after the CoffeeDB switch)',
+  listRoasterCoffees: 'api/router.ts (after the CoffeeDB switch)',
+  getCatalogueCoffee: 'api/router.ts (after the CoffeeDB switch)',
+  getCataloguePicture: 'api/router.ts (after the pictures switch)',
   postCoachExplanation: 'coach/api.ts',
   getCoachStatus: 'coach/api.ts',
 };

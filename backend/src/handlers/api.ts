@@ -153,7 +153,7 @@ function build(overrides: PictureOverrides): Api | undefined {
       products: productsFromEnv(process.env[ENV.subscriptionProducts]),
     },
     cursorSigner: cursorSignerFromParameterStore(process.env[ENV.cursorKeyParameter], ssm),
-    coffeeDb: { lookup, kept: coffeeDbStore, picturesOn: () => pictures.enabled() },
+    coffeeDb: { lookup, kept: coffeeDbStore, picturesOn: () => pictures.enabled(), switchOn: () => lookup.switchIsOn() },
     lookReports: coffeeDbStore,
     ...lookReportCapOption(process.env[ENV.lookReportDailyCap]),
     // "New today" (M7-T100; ADR 0073): on only with its own switch and the lookup switch.

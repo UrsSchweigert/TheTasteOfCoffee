@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.43.0
+  version: 0.43.1
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -57,7 +57,10 @@ info:
     entitlement_required (the coach routes answer a CoachError with not_entitled). The marker changes no field.
     It is set on getBeanCommunity (one exception: a free user who has rated a brew of that bean is let through
     and gets the overall_only answer), getBeanTopRecipes, listRankings, getCatalogueDaily,
-    putCatalogueCoffeeLookResult, postCoachExplanation and getCoachStatus. Since 0.39.0 (M19-T19) every
+    putCatalogueCoffeeLookResult, postCoachExplanation and getCoachStatus; since 0.43.1 also on the five other
+    CoffeeDB read routes (listRoasterCountries, listRoasters, listRoasterCoffees, getCatalogueCoffee and
+    getCataloguePicture; ADR 0093). createBean and getBean carry no marker: createBean answers 403 only for a body
+    with catalogue_coffee_id, and getBean never does. Since 0.39.0 (M19-T19) every
     free-text string of this file is listed in contracts/free-text-exceptions.json; no field changed. Since 0.40.0
     (M19-T87) postPlacementEvents lists a 503 with no body; no field changed. Since 0.41.0 (M19-T59, M19-T62,
     M19-T89, ADR 0101) everything is optional and new: GET /shelf, /brews and /recipes accept updated_since and
@@ -444,6 +447,7 @@ paths:
   /roaster_countries:
     get:
       operationId: listRoasterCountries
+      x-cupmark-entitlement: paid
       summary: The countries that have roasters at CoffeeDB (pick flow, ADR 0053 points 3 and 7, ADR 0067).
       description: >-
         Paid since 0.43.0 (ADR 0093 points 1 and 2). Order of checks: the token (401), then the CoffeeDB switch (its existing off answer, the same for everyone, whatever the entitlement), then the entitlement (403 entitlement_required, no body, for a caller whose entitlement is not trial or subscribed), then the cache and the lookup. A 403 reaches no cache and no CoffeeDB.  The countries that have roasters at CoffeeDB, without counts, in
@@ -479,6 +483,7 @@ paths:
   /roasters:
     get:
       operationId: listRoasters
+      x-cupmark-entitlement: paid
       summary: The roasters of one country, A to Z as CoffeeDB sorts them (pick flow, ADR 0053 point 7, ADR 0067).
       description: >-
         Paid since 0.43.0 (ADR 0093 points 1 and 2). Order of checks: the token (401), then the CoffeeDB switch (its existing off answer, the same for everyone, whatever the entitlement), then the entitlement (403 entitlement_required, no body, for a caller whose entitlement is not trial or subscribed), then the cache and the lookup. A 403 reaches no cache and no CoffeeDB.  The roasters of the country, looked up at CoffeeDB page by page
@@ -525,6 +530,7 @@ paths:
   /roasters/{roaster_id}/coffees:
     get:
       operationId: listRoasterCoffees
+      x-cupmark-entitlement: paid
       summary: The coffees one roaster offers, A to Z within each page (pick flow and browse, ADR 0053 point 7, ADR 0067, ADR 0070).
       description: >-
         Paid since 0.43.0 (ADR 0093 points 1 and 2). Order of checks: the token (401), then the CoffeeDB switch (its existing off answer, the same for everyone, whatever the entitlement), then the entitlement (403 entitlement_required, no body, for a caller whose entitlement is not trial or subscribed), then the cache and the lookup. A 403 reaches no cache and no CoffeeDB.  The coffees the roaster offers, looked up at CoffeeDB as the app
@@ -683,6 +689,7 @@ paths:
   /catalogue_coffees/{catalogue_coffee_id}:
     get:
       operationId: getCatalogueCoffee
+      x-cupmark-entitlement: paid
       summary: Read one catalogue coffee and the bean made from it, if any (ADR 0053 point 7, ADR 0067).
       description: >-
         Paid since 0.43.0 (ADR 0093 points 1 and 2). Order of checks: the token (401), then the CoffeeDB switch (its existing off answer, the same for everyone, whatever the entitlement), then the entitlement (403 entitlement_required, no body, for a caller whose entitlement is not trial or subscribed), then the cache and the lookup. A 403 reaches no cache and no CoffeeDB.  The fields of one item of the roaster's coffee list, looked up at
@@ -1015,6 +1022,7 @@ paths:
   /catalogue_pictures/{image_id}:
     get:
       operationId: getCataloguePicture
+      x-cupmark-entitlement: paid
       summary: The server's small copy of a CoffeeDB coffee's picture (ADR 0072, option A2).
       description: >-
         Paid since 0.43.0 (ADR 0093 points 1 and 2). Order of checks: the token (401), then the CoffeeDB switch (its existing off answer, the same for everyone, whatever the entitlement), then the entitlement (403 entitlement_required, no body, for a caller whose entitlement is not trial or subscribed), then the cache and the lookup. A 403 reaches no cache and no CoffeeDB.  The same check is made by the picture function (ADR 0090) before any fetch, copy or cap count, and by the

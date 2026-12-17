@@ -4,6 +4,7 @@ import { IdSchema } from '../../generated/contract.ts';
 import { WriteConflictError } from '../../repository/index.ts';
 import { getCatalogueImage } from '../catalogue-images.ts';
 import { getCataloguePicture } from '../catalogue-pictures.ts';
+import { picturesGate } from '../coffeedb-gate.ts';
 import { empty } from '../http.ts';
 import { completeLabelPhoto, createLabelPhotoUpload } from '../label-photos.ts';
 import type { LabelPhotoOutcome } from '../label-photos.ts';
@@ -50,6 +51,8 @@ const photoRoutesTable: RouteDef[] = [
     parameters: { image_id: IdSchema },
     operation: 'getCataloguePicture',
     guard: 'bare',
+    paid: true,
+    gate: picturesGate,
     handle: async ({ user, params, deps }) => {
       try {
         // A write that raced another (the picture counter, hot when several pictures load at once) is repeated, as the

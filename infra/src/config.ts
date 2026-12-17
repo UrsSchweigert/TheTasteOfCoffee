@@ -211,7 +211,17 @@ export interface StageSettings {
    * is a deploy (dev: the lead; prod: a deploy the owner approves). Passed to the API function as BREW_KEY_LAYOUT.
    */
   readonly brewKeyLayout?: BrewKeyLayout;
+  /**
+   * COFFEEDB_HOURLY_BUDGET (ADR 0093 point 14, M12-T58): the shared CoffeeDB source calls per UTC hour and stage, an integer
+   * 1 to 9000 (the backend's own range; anything else falls back to 800 there). Passed to the API function, the only one that
+   * runs the lookup. A setting, not a resource: no cost.
+   */
+  readonly coffeeDbHourlyBudget?: number;
 }
+
+/** The range the backend accepts for COFFEEDB_HOURLY_BUDGET (backend/src/coffeedb/lookup.ts). */
+export const MIN_COFFEEDB_HOURLY_BUDGET = 1;
+export const MAX_COFFEEDB_HOURLY_BUDGET = 9000;
 
 export type BrewKeyLayout = 'v1' | 'v2';
 
@@ -235,8 +245,8 @@ export const OVERPASS_HOST_CONTEXT_KEY = 'cupmark:overpassHost';
 export const DEFAULT_OVERPASS_HOST = 'overpass.openstreetmap.fr';
 
 export const STAGE_SETTINGS: Readonly<Record<StageName, StageSettings>> = {
-  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', pictureDailyCap: '1000', lookReportDailyCap: '1000', dailyJobCallCap: '40', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v2' },
-  prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox,Production', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v1' },
+  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', pictureDailyCap: '1000', lookReportDailyCap: '1000', dailyJobCallCap: '40', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v2', coffeeDbHourlyBudget: 800 },
+  prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox,Production', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v1', coffeeDbHourlyBudget: 800 },
 };
 
 // Daily Highlight list (ADR 0095, M7-T146)

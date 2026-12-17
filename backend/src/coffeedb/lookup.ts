@@ -69,6 +69,25 @@ export const SOURCE_PAGE = PAGE_LIMIT;
 export const MAX_LIST_POSITION = LIST_RESULT_LIMIT;
 /** The limits of the addendum: 800 source calls per UTC clock hour per stage, 100 lookups per caller and UTC day. */
 export const DEFAULT_LIMITS: CoffeeDbLimits = { hourlyBudget: 800, userDailyCap: 100 };
+/** The env name of the shared hourly budget (ADR 0093 point 14): a stage setting, set by the infrastructure. */
+export const COFFEEDB_HOURLY_BUDGET_ENV = 'COFFEEDB_HOURLY_BUDGET';
+/** The bounds of the setting: 1 to 9,000 source calls per UTC hour. */
+export const MIN_HOURLY_BUDGET = 1;
+export const MAX_HOURLY_BUDGET = 9000;
+
+/**
+ * COFFEEDB_HOURLY_BUDGET: a plain decimal integer MIN_HOURLY_BUDGET..MAX_HOURLY_BUDGET. Unset, or anything else (empty, a
+ * sign, a fraction, an exponent, spaces inside, out of range), is DEFAULT_LIMITS.hourlyBudget (800): a bad value never
+ * widens the budget and never stops the lookups.
+ */
+export function hourlyBudgetFromEnv(value: string | undefined): number {
+  if (value === undefined) return DEFAULT_LIMITS.hourlyBudget;
+  const trimmed = value.trim();
+  if (!/^[1-9][0-9]{0,3}$/.test(trimmed)) return DEFAULT_LIMITS.hourlyBudget;
+  const budget = Number(trimmed);
+  return budget >= MIN_HOURLY_BUDGET && budget <= MAX_HOURLY_BUDGET ? budget : DEFAULT_LIMITS.hourlyBudget;
+}
+
 /** A failed key read is remembered this long before the key is read again (as ADR 0013). */
 export const KEY_RETRY_MS = 60_000;
 /** The pause after a 429 without a usable `Retry-After`, and its bounds. */
@@ -272,7 +291,11 @@ export interface DailySource {
   roaster(roasterSlug: string): Promise<JobResult<LookupRoaster>>;
 }
 
-export type CoffeeDbLookupWithDaily = CoffeeDbLookup & { readonly daily: DailySource };
+export type CoffeeDbLookupWithDaily = CoffeeDbLookup & {
+  readonly daily: DailySource;
+  /** Whether the CoffeeDB switch is on (the same reader the lookups use). Never throws a switch read: unreadable is off. */
+  readonly switchIsOn: () => Promise<boolean>;
+};
 
 /** The source calls, as named in the log. */
 export type SourceCall = 'countries' | 'probe' | 'roasters' | 'coffees' | 'coffee' | 'roaster' | 'lots';
@@ -657,6 +680,14 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
   return {
     daily,
 
+    async switchIsOn() {
+      try {
+        return await options.switchOn();
+      } catch {
+        return false;
+      }
+    },
+
     async roasterCountries(user) {
       const started = now();
       if (!(await available())) return NOT_AVAILABLE;
@@ -803,6 +834,7 @@ export function coffeeDbLookupFromEnvironment(env: Readonly<Record<string, strin
   const dailyJobCallCap = dailyJobCallCapFromEnv(env[DAILY_JOB_CALL_CAP_ENV]);
   return createCoffeeDbLookup({
     store: deps.store,
+    limits: { ...DEFAULT_LIMITS, hourlyBudget: hourlyBudgetFromEnv(env[COFFEEDB_HOURLY_BUDGET_ENV]) },
     ...(deps.daily === undefined ? {} : { daily: deps.daily }),
     switchOn: coffeeDbSwitch({ parameterName: env[COFFEEDB_SWITCH_PARAMETER_ENV], client: deps.ssm }),
     descriptionsOn: descriptionsSwitch({ parameterName: env[DESCRIPTIONS_SWITCH_PARAMETER_ENV], client: deps.ssm }),

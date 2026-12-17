@@ -5212,6 +5212,52 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - The `EntitlementRequired` description names the CoffeeDB routes beside the community routes.
   - Tests in `contracts/test/`: every route whose operation is in the list above has the 403 (a test with the list); no other route gains it; no new request field; the Swift and zod generators still build; `contracts/README.md` notes the version.
 
+### M12-T53 Backend: the entitlement gate on the CoffeeDB lookup routes
+- status: done (2026-12-17: the gate on the CoffeeDB routes and the picture route, the hourly budget from the stage settings; contract 0.43.1 markers; Opus review, one blocking finding fixed; the picture function needs its profile read grant from M12-T58)
+- owner: backend-engineer
+- batch: backend-coffeedb-gate
+- depends: M12-T50, M4-T8 (done)
+- implements: ADR 0093 points 1, 2 and 5; ADR 0046 points 1 and 6; ADR 0067 point 3; CLAUDE.md invariants 3, 4
+- acceptance:
+  - `/roaster_countries`, `/roasters`, `/roasters/{id}/coffees`, `/catalogue_coffees/{id}`, `/catalogue_daily` and `POST /beans` with `catalogue_coffee_id` call the shared entitlement check after the switch and before any cache read or CoffeeDB call. Table test per route with a fixed clock: `free` and `expired` give 403 with no body; `trial` and `subscribed` give today's answer; switch off gives today's off answer for every state.
+  - A 403 makes no CoffeeDB call, no cache read, no budget or per-user count and no daily pick build (fake client and fake table count zero).
+  - `GET /beans/{bean_id}` for a caller without paid access makes no CoffeeDB call and returns the kept name without roaster, website or picture; with paid access as today (test both).
+  - The user id is read only from the token (a test adds another user's id as a query parameter and a header, and in the body of `POST /beans`, and shows the answer follows the token's user).
+  - A structural test lists every module that imports the CoffeeDB client and fails if its handler does not call the check before it.
+  - Tests: `backend/test/coffeedb/entitlement-gate.test.ts`; the existing lookup tests pass with a paid caller.
+
+### M12-T54 Backend: the picture function checks the entitlement
+- status: done (2026-12-17: the gate on the CoffeeDB routes and the picture route, the hourly budget from the stage settings; contract 0.43.1 markers; Opus review, one blocking finding fixed; the picture function needs its profile read grant from M12-T58)
+- owner: backend-engineer
+- batch: backend-coffeedb-gate
+- depends: M12-T50, M7-T109
+- implements: ADR 0093 points 1 and 2.3; ADR 0090; ADR 0046 point 6
+- acceptance:
+  - `GET /catalogue_pictures/{image_id}` in `cupmark-<stage>-pictures` answers 403 with no body for `free` and `expired` before any fetch, copy or cap count; `trial` and `subscribed` as today; the pictures switch off as today (table test with a fixed clock).
+  - It uses the same shared check as the API function (one module, no copy; a test imports it from one place).
+  - The fallback path of ADR 0090 in the API function applies the same check (test).
+
+### M12-T55 Backend: the CoffeeDB hourly budget from the stage settings
+- status: done (2026-12-17: the gate on the CoffeeDB routes and the picture route, the hourly budget from the stage settings; contract 0.43.1 markers; Opus review, one blocking finding fixed; the picture function needs its profile read grant from M12-T58)
+- owner: backend-engineer
+- batch: backend-coffeedb-gate
+- depends: M12-T49
+- implements: ADR 0093 point 14; ADR 0067 addendum (the shared budget)
+- acceptance:
+  - The shared budget of source calls per UTC hour (800 today) is read from the stage settings (an integer, default 800, bounded 1 to 9,000) instead of a constant; the per-user daily cap is unchanged; a test with 800 and with 9,000 shows the budget stops at the setting and the 429 pause is unchanged.
+  - No CoffeeDB call is added; the README of the backend names the setting.
+
+### M12-T58 Infra: the picture function reads the profile; the budget setting
+- status: done (2026-12-17: the picture function may read the profile item (GetItem limited to USER# and CDB#PICTURE# keys); the hourly budget 800 in the stage settings and the API function; Sonnet review approved, every read on the picture path traced)
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M12-T54, M12-T55
+- implements: ADR 0093 points 2.3 and 14; CLAUDE.md invariants 5, 6, 9
+- acceptance:
+  - The role of `cupmark-<stage>-pictures` may `dynamodb:GetItem` on the existing table, limited to profile keys as far as IAM allows (template test pins the action, the table ARN and the condition; no write, query or scan).
+  - The stage configuration holds the hourly CoffeeDB budget (dev and prod 800) passed to the API function; template test.
+  - No new resource; `cupmark-` names and tags; no other project's resource referenced; `cdk synth` and `npm test` in `infra/` pass. Not deployed.
+
 ## M13 Roaster outreach research
 
 ### M7-T108 iOS: a bag with a coffee picture looks like that bag everywhere, "New today" included

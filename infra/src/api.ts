@@ -104,7 +104,15 @@ export const API_TABLE_ACTIONS = [
   'dynamodb:UpdateItem',
 ] as const;
 /** The picture function (ADR 0090) reads the way back and counts the daily cap in one transaction with the tombstone check: no put, no delete. */
-export const PICTURES_TABLE_ACTIONS = ['dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:UpdateItem'] as const;
+export const PICTURES_TABLE_ACTIONS = ['dynamodb:ConditionCheckItem', 'dynamodb:UpdateItem'] as const;
+/**
+ * The picture function's reads (ADR 0093 points 2.3 and 14, M12-T58): GetItem only, and only on partitions it needs. The profile
+ * is `USER#<sub>` / `PROFILE` (the entitlement of the caller, read on every picture request); the way back from a picture id is
+ * `CDB#PICTURE#<id>` / `META`. IAM cannot limit by sort key, so the condition names the partitions: `USER#*` (the caller's own
+ * partition, as far as IAM allows) and `CDB#PICTURE#*`. No Query, no Scan, no write here.
+ */
+export const PICTURES_READ_ACTIONS = ['dynamodb:GetItem'] as const;
+export const PICTURES_READ_LEADING_KEYS = ['USER#*', 'CDB#PICTURE#*'] as const;
 /** On the review-queue index only reads. */
 export const API_INDEX_ACTIONS = ['dynamodb:Query'] as const;
 
@@ -265,6 +273,8 @@ export class CupmarkApi extends Construct {
         ...(STAGE_SETTINGS[stage].lookReportDailyCap === undefined ? {} : { LOOK_REPORT_DAILY_CAP: STAGE_SETTINGS[stage].lookReportDailyCap }),
         // ADR 0073 point 3.6 (M7-T156): the source calls a day of the job; only the API function reads CoffeeDB.
         ...(STAGE_SETTINGS[stage].dailyJobCallCap === undefined ? {} : { DAILY_JOB_CALL_CAP: STAGE_SETTINGS[stage].dailyJobCallCap }),
+        // ADR 0093 point 14 (M12-T58): the shared CoffeeDB source calls per UTC hour; only this function runs the lookup.
+        ...(STAGE_SETTINGS[stage].coffeeDbHourlyBudget === undefined ? {} : { COFFEEDB_HOURLY_BUDGET: String(STAGE_SETTINGS[stage].coffeeDbHourlyBudget) }),
         // M19-T28: the per-user write rate limit; the backend counts only when ENABLED is exactly `true`.
         WRITE_RATE_LIMIT_ENABLED: String(WRITE_RATE_LIMIT[stage].enabled),
         WRITE_RATE_LIMIT_PER_MINUTE: String(WRITE_RATE_LIMIT[stage].perMinute),
@@ -407,6 +417,12 @@ export class CupmarkApi extends Construct {
           sid: 'Table',
           actions: [...PICTURES_TABLE_ACTIONS],
           resources: [data.table.tableArn],
+        }),
+        new iam.PolicyStatement({
+          sid: 'TableRead',
+          actions: [...PICTURES_READ_ACTIONS],
+          resources: [data.table.tableArn],
+          conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...PICTURES_READ_LEADING_KEYS] } },
         }),
         new iam.PolicyStatement({
           sid: 'PicturesSwitch',

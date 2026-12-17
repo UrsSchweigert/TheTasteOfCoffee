@@ -23,7 +23,8 @@ for (const item of Object.values(contract.paths)) {
   }
 }
 
-const CENTRAL = ROUTES.filter((route) => route.paid === true && route.paidInHandler !== true);
+// The CoffeeDB routes (route.gate) check a stage switch first; test/coffeedb/entitlement-gate.test.ts covers them.
+const CENTRAL = ROUTES.filter((route) => route.paid === true && route.paidInHandler !== true && route.gate === undefined);
 
 describe('the route table and the contract agree on the paid tier', () => {
   it('a route is paid exactly when its operation carries x-cupmark-entitlement: paid', () => {
@@ -65,7 +66,6 @@ const REQUESTS: Record<string, { method: string; path: string; json?: unknown }>
   getBeanTopRecipes: { method: 'GET', path: `/beans/${BEAN}/recipes/top?method=v60` },
   listRankings: { method: 'GET', path: '/rankings' },
   putCatalogueCoffeeLookResult: { method: 'PUT', path: `/catalogue_coffees/${IDS}/look_result`, json: { result: 'good' } },
-  getCatalogueDaily: { method: 'GET', path: '/catalogue_daily' },
 };
 
 describe('the central check', () => {

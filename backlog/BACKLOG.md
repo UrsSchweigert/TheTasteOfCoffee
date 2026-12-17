@@ -2842,41 +2842,6 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - Dry run then confirm for every write (the admin lint); audit decision and subject ids appended in a new `audit/v<N>` file only if the existing ones do not fit; the operator id is never in a request.
   - Tests: `contracts/test/admin.test.mjs` extended; the admin lint allows exactly the named operator-text fields; the app contract unchanged by this task (test).
 
-### M12-T53 Backend: the entitlement gate on the CoffeeDB lookup routes
-- status: todo
-- owner: backend-engineer
-- batch: backend-coffeedb-gate
-- depends: M12-T50, M4-T8 (done)
-- implements: ADR 0093 points 1, 2 and 5; ADR 0046 points 1 and 6; ADR 0067 point 3; CLAUDE.md invariants 3, 4
-- acceptance:
-  - `/roaster_countries`, `/roasters`, `/roasters/{id}/coffees`, `/catalogue_coffees/{id}`, `/catalogue_daily` and `POST /beans` with `catalogue_coffee_id` call the shared entitlement check after the switch and before any cache read or CoffeeDB call. Table test per route with a fixed clock: `free` and `expired` give 403 with no body; `trial` and `subscribed` give today's answer; switch off gives today's off answer for every state.
-  - A 403 makes no CoffeeDB call, no cache read, no budget or per-user count and no daily pick build (fake client and fake table count zero).
-  - `GET /beans/{bean_id}` for a caller without paid access makes no CoffeeDB call and returns the kept name without roaster, website or picture; with paid access as today (test both).
-  - The user id is read only from the token (a test adds another user's id as a query parameter and a header, and in the body of `POST /beans`, and shows the answer follows the token's user).
-  - A structural test lists every module that imports the CoffeeDB client and fails if its handler does not call the check before it.
-  - Tests: `backend/test/coffeedb/entitlement-gate.test.ts`; the existing lookup tests pass with a paid caller.
-
-### M12-T54 Backend: the picture function checks the entitlement
-- status: todo
-- owner: backend-engineer
-- batch: backend-coffeedb-gate
-- depends: M12-T50, M7-T109
-- implements: ADR 0093 points 1 and 2.3; ADR 0090; ADR 0046 point 6
-- acceptance:
-  - `GET /catalogue_pictures/{image_id}` in `cupmark-<stage>-pictures` answers 403 with no body for `free` and `expired` before any fetch, copy or cap count; `trial` and `subscribed` as today; the pictures switch off as today (table test with a fixed clock).
-  - It uses the same shared check as the API function (one module, no copy; a test imports it from one place).
-  - The fallback path of ADR 0090 in the API function applies the same check (test).
-
-### M12-T55 Backend: the CoffeeDB hourly budget from the stage settings
-- status: todo
-- owner: backend-engineer
-- batch: backend-coffeedb-gate
-- depends: M12-T49
-- implements: ADR 0093 point 14; ADR 0067 addendum (the shared budget)
-- acceptance:
-  - The shared budget of source calls per UTC hour (800 today) is read from the stage settings (an integer, default 800, bounded 1 to 9,000) instead of a constant; the per-user daily cap is unchanged; a test with 800 and with 9,000 shows the budget stops at the setting and the 429 pause is unchanged.
-  - No CoffeeDB call is added; the README of the backend names the setting.
-
 ### M12-T56 Backend: the offer source and `GET /deals`
 - status: todo (the text fields wait for M12-T72)
 - owner: backend-engineer
@@ -2901,17 +2866,6 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - The admin write of a `partner_link` deal stores the composed link as the target; the dry run returns it; a deal with `source: coffeedb` or with a catalogue coffee id is refused for any link kind (test); with the stage's publisher id empty a `partner_link` deal cannot be set active (test).
   - Dry run, confirm and an audit record with ids only; the code, link and texts never in an audit record or a log (test).
   - Tests: `backend/test/admin/deals.test.ts` with made-up merchant ids and hosts only.
-
-### M12-T58 Infra: the picture function reads the profile; the budget setting
-- status: todo
-- owner: infra-engineer
-- batch: alone (infra)
-- depends: M12-T54, M12-T55
-- implements: ADR 0093 points 2.3 and 14; CLAUDE.md invariants 5, 6, 9
-- acceptance:
-  - The role of `cupmark-<stage>-pictures` may `dynamodb:GetItem` on the existing table, limited to profile keys as far as IAM allows (template test pins the action, the table ARN and the condition; no write, query or scan).
-  - The stage configuration holds the hourly CoffeeDB budget (dev and prod 800) passed to the API function; template test.
-  - No new resource; `cupmark-` names and tags; no other project's resource referenced; `cdk synth` and `npm test` in `infra/` pass. Not deployed.
 
 ### M12-T59 Infra: the deals routes and the Awin publisher id setting
 - status: todo
