@@ -773,7 +773,7 @@ test('path filter: unknown events always run ios, and any doubt fails safe to io
 });
 
 function ciOk({ ios, changesIos, others = 'success' }) {
-  const otherResults = ['changes', 'workflow-lint', 'contracts', 'backend', 'infra']
+  const otherResults = ['changes', 'workflow-lint', 'contracts', 'backend', 'infra', 'admin']
     .map((id) => `${id}=${typeof others === 'string' ? others : (others[id] ?? 'success')}`)
     .join(' ');
   return runShell(ciOkStep.run, { CHANGES_IOS: changesIos, IOS_RESULT: ios, OTHER_RESULTS: otherResults }).status;
@@ -918,7 +918,7 @@ test('ci-ok: fails on a failed, cancelled or unexpectedly skipped ios', () => {
 });
 
 test('ci-ok: fails when any other job is not success, also when ios was rightly skipped', () => {
-  for (const id of ['changes', 'workflow-lint', 'contracts', 'backend', 'infra']) {
+  for (const id of ['changes', 'workflow-lint', 'contracts', 'backend', 'infra', 'admin']) {
     for (const result of ['failure', 'cancelled', 'skipped']) {
       assert.equal(ciOk({ ios: 'skipped', changesIos: 'false', others: { [id]: result } }), 1, `${id}=${result}`);
       assert.equal(ciOk({ ios: 'success', changesIos: 'true', others: { [id]: result } }), 1, `${id}=${result}`);

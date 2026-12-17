@@ -293,6 +293,46 @@
       ],
       "dir": "infra",
       "cmd": "npm run synth"
+    },
+    {
+      "id": "licences-admin",
+      "name": "Licences",
+      "group": "admin",
+      "ciJobs": [
+        "admin"
+      ],
+      "dir": ".",
+      "cmd": "node scripts/check-licences.mjs admin"
+    },
+    {
+      "id": "admin-test",
+      "name": "Test",
+      "group": "admin",
+      "ciJobs": [
+        "admin"
+      ],
+      "dir": "admin",
+      "cmd": "npm test"
+    },
+    {
+      "id": "admin-typecheck",
+      "name": "Type check",
+      "group": "admin",
+      "ciJobs": [
+        "admin"
+      ],
+      "dir": "admin",
+      "cmd": "npx tsc --noEmit"
+    },
+    {
+      "id": "admin-build",
+      "name": "Build",
+      "group": "admin",
+      "ciJobs": [
+        "admin"
+      ],
+      "dir": "admin",
+      "cmd": "npm run build"
     }
   ],
   "ciOnly": [
@@ -350,6 +390,11 @@
       "job": "changes",
       "name": "Paths that affect the app",
       "reason": "decides the macOS job; local-check reads the same IOS_PATHS from ci.yml (affects_ios)"
+    },
+    {
+      "job": "admin",
+      "name": "Install",
+      "reason": "dependency install; local-check has `deps`"
     },
     {
       "job": "ci-ok",
