@@ -384,7 +384,8 @@ final class RatingTests: XCTestCase {
         let online = await engine.drain()
 
         XCTAssertEqual(online, .idle)
-        XCTAssertEqual(server.log, ["PUT /brews/\(StoreFixtures.brewID)", "PUT /brews/\(StoreFixtures.brewID)"])
+        // Each attempt reads the brew before its `PUT` (ADR 0104 point 4); offline the read fails and nothing is sent.
+        XCTAssertEqual(server.log, ["GET /brews/\(StoreFixtures.brewID)", "GET /brews/\(StoreFixtures.brewID)", "PUT /brews/\(StoreFixtures.brewID)"])
         let sent = try JSONDecoder().decode(API.BrewInput.self, from: XCTUnwrap(server.requests.last?.body))
         XCTAssertEqual(sent.rating, rating)
         XCTAssertEqual(sent.parameters, unrated.parameters)

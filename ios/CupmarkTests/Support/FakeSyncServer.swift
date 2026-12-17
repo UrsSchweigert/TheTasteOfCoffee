@@ -402,7 +402,8 @@ final class FakeSyncBackend: @unchecked Sendable {
                 return try brews[parts[1]].map { values in try reply(200, API.Brew(brewId: parts[1], values: values)) } ?? StubResponse(status: 404)
             case ("PUT", "brews", 2):
                 let values = try decode(API.BrewInput.self, request)
-                guard brews[parts[1]] != nil else {
+                // As the server: 404 for an unknown brew, and for a bag (shelf entry) the caller does not have (ADR 0104).
+                guard brews[parts[1]] != nil, shelf[values.shelfEntryId] != nil else {
                     return StubResponse(status: 404)
                 }
                 brews[parts[1]] = values

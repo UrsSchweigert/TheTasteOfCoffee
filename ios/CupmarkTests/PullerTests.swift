@@ -654,3 +654,64 @@ final class PullerTests: XCTestCase {
         XCTAssertNil(host.lastPull)
     }
 }
+
+// MARK: - Moved brews (ADR 0104)
+
+/// The pull and a brew's bag: a move made here and not sent yet is kept, a move made on another device is taken, and
+/// the brew's photos and note go with it.
+extension PullerTests {
+    func testAnUnsentMoveIsKeptByThePullAndTheServersBagShowsOnceItIsSent() async throws {
+        let store = try AccountStore.inMemory()
+        let server = try FakeSyncServer()
+        let source = try syncedShelfEntry(store, server)
+        let target = try syncedShelfEntry(store, server, entryID: 904)
+        let brew = try syncedBrew(store, server, on: source, brewID: 950, minute: 0)
+        try store.moveBrews([brew], to: target)
+
+        _ = try completed(await puller(store, server).pull())
+
+        XCTAssertEqual(brew.shelfEntry?.localID, target.localID, "the pull does not undo a move that is not sent")
+        XCTAssertEqual(brew.syncState, .pendingUpdate)
+        XCTAssertEqual(try store.outboxOperations().map(\.actionRaw), ["move_brew"])
+
+        let engine = SyncEngine(store: store, client: server.client(), jitter: { 1 }, sleep: { _ in })
+        let drained = await engine.drain()
+        XCTAssertEqual(drained, .idle)
+        _ = try completed(await puller(store, server).pull())
+
+        XCTAssertEqual(server.backend.storedBrews[id(950)]?.shelfEntryId, id(904))
+        XCTAssertEqual(brew.shelfEntry?.localID, target.localID)
+        XCTAssertEqual(brew.syncState, .synced)
+        XCTAssertEqual(source.liveBrewCount, 0)
+    }
+
+    /// Another device moved brew 950 from bag 902 to bag 904 and removed bag 902. The pull re-links the brew; its
+    /// photo and note are the brew's and follow it; the emptied bag goes.
+    func testABrewMovedOnAnotherDeviceIsReLinkedWithItsPhotosAndNote() async throws {
+        let photos = BrewPhotoFileStore(directory: BrewPhotoFixtures.temporaryDirectory())
+        defer { try? FileManager.default.removeItem(at: photos.directory) }
+        let store = try AccountStore.inMemory(brewPhotoFiles: photos)
+        let server = try FakeSyncServer()
+        let source = try syncedShelfEntry(store, server)
+        let target = try syncedShelfEntry(store, server, entryID: 904)
+        let brew = try syncedBrew(store, server, on: source, brewID: 950, minute: 0)
+        let photo = try store.addBrewPhoto(to: brew, jpeg: try BrewPhotoFixtures.photo(), createdAt: BrewPhotoFixtures.start)
+        let paid = Entitlement(state: .subscribed)
+        _ = try store.savePrivateNote("Brew note", for: .brew(brew.localID), entitlement: paid, at: BrewPhotoFixtures.start)
+        var moved = try XCTUnwrap(server.backend.storedBrews[id(950)])
+        moved.shelfEntryId = id(904)
+        server.backend.seed(brew: id(950), moved)
+        server.backend.remove(shelfEntry: id(902))
+
+        _ = try completed(await puller(store, server).pull())
+
+        XCTAssertEqual(brew.shelfEntry?.localID, target.localID)
+        XCTAssertEqual(brew.syncState, .synced)
+        XCTAssertEqual(try store.brewPhotos(of: brew).map(\.localID), [photo.localID])
+        XCTAssertTrue(BrewPhotoFixtures.exists(try store.brewPhotoFileURL(of: photo)))
+        XCTAssertEqual(try store.privateNote(for: .brew(brew.localID), entitlement: paid)?.text, "Brew note")
+        XCTAssertNil(try store.shelfEntry(localID: source.localID), "the emptied bag removed on the other device goes")
+        XCTAssertEqual(target.liveBrewCount, 1)
+        XCTAssertTrue(try store.outboxOperations().isEmpty, "the pull queues nothing")
+    }
+}

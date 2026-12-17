@@ -298,3 +298,251 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertEqual(recipe.syncState, .pendingUpdate)
     }
 }
+
+// MARK: - Moving brews to another bag (ADR 0104)
+
+/// `AccountStore.moveBrews(_:to:)`: one write and one save, one queued operation per brew, nothing else of a brew
+/// changes, and a refusal of any brew leaves every brew where it was.
+extension AccountStoreTests {
+    private struct MoveWorld {
+        let store: AccountStore
+        let source: StoredShelfEntry
+        let target: StoredShelfEntry
+    }
+
+    private static let targetID = "01JD00000000000000000SHEF2"
+
+    /// Two synced bags of one synced bean: `source` (`StoreFixtures.shelfEntryID`) and `target`.
+    private func moveWorld() throws -> MoveWorld {
+        let store = try AccountStore.inMemory()
+        let source = try StoreFixtures.syncedShelfEntry(in: store)
+        let bean = try XCTUnwrap(source.bean)
+        var target = StoredShelfEntry(try StoreFixtures.shelfEntryInput(roastDate: "2026-11-20"), serverID: Self.targetID)
+        try store.addShelfEntry(&target, bean: bean, syncState: .synced)
+        return MoveWorld(store: store, source: source, target: target)
+    }
+
+    /// A rated brew on `entry`: synced with `serverID`, or made on the device when it is nil.
+    private func brew(on entry: StoredShelfEntry, in store: AccountStore, serverID: String?, minute: Int) throws -> StoredBrew {
+        try BrewPhotoFixtures.brew(in: store, entry: entry, serverID: serverID, minute: minute)
+    }
+
+    private func queue(_ store: AccountStore) throws -> [String] {
+        try store.outboxOperations().map { operation in
+            "\(operation.actionRaw) \(operation.resourceRaw)\(operation.parked ? " parked" : "")"
+        }
+    }
+
+    func testMovingBrewsIsOneSaveAndQueuesOneOperationPerBrew() throws {
+        let world = try moveWorld()
+        let store = world.store
+        let synced = try brew(on: world.source, in: store, serverID: "01JD00000000000000000BREW1", minute: 0)
+        let made = try brew(on: world.source, in: store, serverID: nil, minute: 1)
+        let edited = try brew(on: world.source, in: store, serverID: "01JD00000000000000000BREW3", minute: 2)
+        try store.update(edited) { brew in brew.waterG = 260 }
+        XCTAssertEqual(try queue(store), ["create brew", "update brew"])
+        let ratings = [synced, made, edited].map(\.rating)
+        let versions = [synced, made, edited].map(\.vocabularyVersion)
+        let saves = Locked(0)
+        store.willSave = { saves.change { count in count += 1 } }
+
+        try store.moveBrews([synced, made, edited], to: world.target)
+
+        store.willSave = nil
+        XCTAssertEqual(saves.value, 1, "one save for every brew")
+        XCTAssertEqual([synced, made, edited].map { brew in brew.shelfEntry?.localID }, Array(repeating: world.target.localID, count: 3))
+        XCTAssertEqual([synced, made, edited].map(\.syncState), [.pendingUpdate, .pendingCreate, .pendingUpdate])
+        XCTAssertEqual([synced, made, edited].map(\.rating), ratings, "the ratings do not change")
+        XCTAssertEqual([synced, made, edited].map(\.vocabularyVersion), versions, "a move never raises the version")
+        XCTAssertEqual(edited.waterG, 260)
+        // The create carries the new bag; the unsent update became the move; the synced brew got one.
+        XCTAssertEqual(try queue(store), ["create brew", "move_brew brew", "move_brew brew"])
+        XCTAssertEqual(try store.outboxOperations().map(\.localID), [made.localID, edited.localID, synced.localID])
+        XCTAssertEqual(world.source.liveBrewCount, 0)
+        XCTAssertEqual(world.target.liveBrewCount, 3)
+        XCTAssertEqual(try synced.apiInput().shelfEntryId, Self.targetID, "the body names the target's server id")
+    }
+
+    func testAMoveAgainAndAnEditAfterItAddNoSecondOperation() throws {
+        let world = try moveWorld()
+        let store = world.store
+        let synced = try brew(on: world.source, in: store, serverID: StoreFixtures.brewID, minute: 0)
+
+        try store.moveBrews([synced], to: world.target)
+        try store.moveBrews([synced], to: world.source)
+        try store.update(synced) { brew in brew.waterG = 250 }
+
+        XCTAssertEqual(try queue(store), ["move_brew brew"])
+        XCTAssertEqual(synced.shelfEntry?.localID, world.source.localID)
+    }
+
+    func testAMoveOfABrewWhoseUpdateIsOnItsWayQueuesTheMoveBehindIt() throws {
+        let world = try moveWorld()
+        let store = world.store
+        let synced = try brew(on: world.source, in: store, serverID: StoreFixtures.brewID, minute: 0)
+        try store.update(synced) { brew in brew.waterG = 250 }
+        try store.writeAndSave {
+            try XCTUnwrap(store.outboxOperations().first).sentWithoutAnswer = true
+        }
+
+        try store.moveBrews([synced], to: world.target)
+
+        XCTAssertEqual(try queue(store), ["update brew", "move_brew brew"])
+    }
+
+    func testAParkedUpdateOfAMovedBrewBecomesAParkedMove() throws {
+        let world = try moveWorld()
+        let store = world.store
+        let synced = try brew(on: world.source, in: store, serverID: StoreFixtures.brewID, minute: 0)
+        try store.update(synced) { brew in brew.waterG = 250 }
+        try store.writeAndSave {
+            let operation = try XCTUnwrap(store.outboxOperations().first)
+            operation.parked = true
+            operation.parkReason = .rejected
+        }
+
+        try store.moveBrews([synced], to: world.target)
+
+        XCTAssertEqual(try queue(store), ["move_brew brew parked"], "a redo sends the move, not an edit that takes the server's bag")
+        XCTAssertEqual(synced.shelfEntry?.localID, world.target.localID)
+    }
+
+    func testABrewAlreadyOnTheTargetIsSkippedAndAnEmptyListDoesNothing() throws {
+        let world = try moveWorld()
+        let store = world.store
+        let there = try brew(on: world.target, in: store, serverID: StoreFixtures.brewID, minute: 0)
+        let saves = Locked(0)
+        store.willSave = { saves.change { count in count += 1 } }
+
+        try store.moveBrews([], to: world.target)
+        try store.moveBrews([there], to: world.target)
+
+        store.willSave = nil
+        XCTAssertEqual(saves.value, 0)
+        XCTAssertEqual(there.syncState, .synced)
+        XCTAssertTrue(try store.outboxOperations().isEmpty)
+    }
+
+    func testAMoveToARemovedBagThrowsAndChangesNothing() throws {
+        let world = try moveWorld()
+        let store = world.store
+        let synced = try brew(on: world.source, in: store, serverID: StoreFixtures.brewID, minute: 0)
+        try store.markDeleted(world.target)
+        XCTAssertEqual(world.target.syncState, .pendingDelete)
+        let before = try queue(store)
+
+        XCTAssertThrowsError(try store.moveBrews([synced], to: world.target)) { error in
+            XCTAssertEqual(error as? BrewMoveError, .targetRemoved)
+        }
+
+        XCTAssertEqual(synced.shelfEntry?.localID, world.source.localID)
+        XCTAssertEqual(synced.syncState, .synced)
+        XCTAssertEqual(try queue(store), before)
+    }
+
+    /// One brew of the batch is removed: no brew moves, nothing is queued (the whole write is dropped).
+    func testOneRemovedBrewRollsBackTheWholeBatch() throws {
+        let world = try moveWorld()
+        let store = world.store
+        let first = try brew(on: world.source, in: store, serverID: StoreFixtures.brewID, minute: 0)
+        let removed = try brew(on: world.source, in: store, serverID: "01JD00000000000000000BREW2", minute: 1)
+        try store.markDeleted(removed)
+        let before = try queue(store)
+        XCTAssertEqual(before, ["delete brew"])
+
+        XCTAssertThrowsError(try store.moveBrews([first, removed], to: world.target)) { error in
+            XCTAssertEqual(error as? BrewMoveError, .brewRemoved)
+        }
+
+        XCTAssertEqual(first.shelfEntry?.localID, world.source.localID)
+        XCTAssertEqual(first.syncState, .synced)
+        XCTAssertEqual(try queue(store), before)
+    }
+
+    func testABrewOfANewerVocabularyIsReadOnlyAndRollsBackTheWholeBatch() throws {
+        let world = try moveWorld()
+        let store = world.store
+        let older = try brew(on: world.source, in: store, serverID: StoreFixtures.brewID, minute: 0)
+        let newer = try brew(on: world.source, in: store, serverID: "01JD00000000000000000BREW2", minute: 1)
+        try store.writeAndSave {
+            try store.sameItem(older).vocabularyVersion = Vocabulary.version - 1
+        }
+        XCTAssertEqual(newer.vocabularyVersion, Vocabulary.version)
+
+        // An app that bundles the version before: the newer brew is read-only there.
+        XCTAssertThrowsError(try store.moveBrews([older, newer], to: world.target, appVersion: Vocabulary.version - 1)) { error in
+            XCTAssertEqual(error as? LocalStoreError, .newerVocabulary(version: Vocabulary.version))
+        }
+
+        XCTAssertEqual([older, newer].map { brew in brew.shelfEntry?.localID }, [world.source.localID, world.source.localID])
+        XCTAssertTrue(try store.outboxOperations().isEmpty)
+    }
+
+    func testAFailedSaveMovesNothing() throws {
+        struct Refused: Error {}
+        let world = try moveWorld()
+        let store = world.store
+        let first = try brew(on: world.source, in: store, serverID: StoreFixtures.brewID, minute: 0)
+        let second = try brew(on: world.source, in: store, serverID: "01JD00000000000000000BREW2", minute: 1)
+        store.willSave = { throw Refused() }
+
+        XCTAssertThrowsError(try store.moveBrews([first, second], to: world.target))
+
+        store.willSave = nil
+        XCTAssertEqual([first, second].map { brew in brew.shelfEntry?.localID }, [world.source.localID, world.source.localID])
+        XCTAssertEqual([first, second].map(\.syncState), [.synced, .synced])
+        XCTAssertTrue(try store.outboxOperations().isEmpty)
+        XCTAssertEqual(world.source.liveBrewCount, 2)
+    }
+
+    func testABrewCannotMoveBetweenATestBagAndANormalBag() throws {
+        let world = try moveWorld()
+        let store = world.store
+        let synced = try brew(on: world.source, in: store, serverID: StoreFixtures.brewID, minute: 0)
+        try store.writeAndSave {
+            try store.stageLocalOnlyMark(for: world.target.localID, tag: .testData)
+        }
+
+        XCTAssertThrowsError(try store.moveBrews([synced], to: world.target)) { error in
+            XCTAssertEqual(error as? BrewMoveError, .localOnlyMismatch)
+        }
+        XCTAssertEqual(synced.shelfEntry?.localID, world.source.localID)
+        XCTAssertTrue(try store.outboxOperations().isEmpty)
+    }
+
+    /// The emptied bag can be removed; its delete goes after the moves, so the server's count is 0 when it arrives.
+    func testTheEmptiedBagCanBeRemovedAndItsDeleteIsQueuedAfterTheMoves() throws {
+        let world = try moveWorld()
+        let store = world.store
+        let first = try brew(on: world.source, in: store, serverID: StoreFixtures.brewID, minute: 0)
+        let second = try brew(on: world.source, in: store, serverID: "01JD00000000000000000BREW2", minute: 1)
+        XCTAssertThrowsError(try store.markDeleted(world.source))
+
+        try store.moveBrews([first, second], to: world.target)
+        try store.markDeleted(world.source)
+
+        XCTAssertEqual(try queue(store), ["move_brew brew", "move_brew brew", "delete shelf_entry"])
+        XCTAssertEqual(world.source.syncState, .pendingDelete)
+        XCTAssertEqual(world.target.liveBrewCount, 2)
+    }
+
+    /// The brew's photos and private note are the brew's (keyed by its local id): they stay with it on the new bag.
+    func testAMovedBrewKeepsItsPhotosAndNote() throws {
+        let photos = BrewPhotoFileStore(directory: BrewPhotoFixtures.temporaryDirectory())
+        defer { try? FileManager.default.removeItem(at: photos.directory) }
+        let store = try AccountStore.inMemory(brewPhotoFiles: photos)
+        let source = try StoreFixtures.syncedShelfEntry(in: store)
+        var target = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: Self.targetID)
+        try store.addShelfEntry(&target, bean: try XCTUnwrap(source.bean), syncState: .synced)
+        let synced = try brew(on: source, in: store, serverID: StoreFixtures.brewID, minute: 0)
+        _ = try store.addBrewPhoto(to: synced, jpeg: try BrewPhotoFixtures.photo(), createdAt: BrewPhotoFixtures.start)
+        let paid = Entitlement(state: .subscribed)
+        _ = try store.savePrivateNote("Brew note", for: .brew(synced.localID), entitlement: paid, at: BrewPhotoFixtures.start)
+
+        try store.moveBrews([synced], to: target)
+
+        XCTAssertEqual(try store.brewPhotos(of: synced).count, 1)
+        XCTAssertEqual(try store.privateNote(for: .brew(synced.localID), entitlement: paid)?.text, "Brew note")
+        XCTAssertEqual(synced.shelfEntry?.localID, target.localID)
+    }
+}

@@ -58,20 +58,26 @@ enum OutboxAction: String, CaseIterable, Sendable {
     /// stored property: the store schema does not change, and a build that does not know it parks it
     /// (`unknownOperation`).
     case changeBean = "change_bean"
+    /// The update of a brew that puts it on another bag (ADR 0104). Sent as the same `PUT /brews/{brew_id}` as
+    /// `update`, but without reading the server's bag first: this operation is the move. A plain `update` of a brew
+    /// first takes the server's `shelf_entry_id` (ADR 0104 point 4), so an old edit from a device that has not pulled a
+    /// move made elsewhere does not put the brew back. Like `changeBean`, a new raw value and not a stored property:
+    /// the store schema does not change.
+    case moveBrew = "move_brew"
 
     /// Whether the operation brings its item to the server for the first time: a create, or
     /// the look-up of a pending bean that ends in one.
     var createsItem: Bool {
         switch self {
         case .create, .lookUp, .awaitConfirmation, .awaitDescription: return true
-        case .update, .changeBean, .delete: return false
+        case .update, .changeBean, .moveBrew, .delete: return false
         }
     }
 
-    /// Whether the operation sends the item's current values as a `PUT`: a plain update, or a shelf entry's change
-    /// of coffee (M2-T152).
+    /// Whether the operation sends the item's current values as a `PUT`: a plain update, a shelf entry's change of
+    /// coffee, or a brew's move to another bag.
     var isReplace: Bool {
-        self == .update || self == .changeBean
+        self == .update || self == .changeBean || self == .moveBrew
     }
 
     /// Whether this is the operation of a scanned bean that is not settled yet: a look-up or a
@@ -79,7 +85,7 @@ enum OutboxAction: String, CaseIterable, Sendable {
     var isPendingScan: Bool {
         switch self {
         case .lookUp, .awaitConfirmation, .awaitDescription: return true
-        case .create, .update, .changeBean, .delete: return false
+        case .create, .update, .changeBean, .moveBrew, .delete: return false
         }
     }
 }
@@ -153,7 +159,11 @@ extension AccountStore {
     ///   with everything that needs it; everything else keeps its order. So is a bean from a
     ///   catalogue coffee whose create waits for its next attempt (M7-T26): CoffeeDB being down or
     ///   over a limit holds up that bean only (ADR 0067 point 6).
-    /// - A delete never waits: an item the server never had is removed locally by the engine.
+    /// - A delete never waits for its own item: an item the server never had is removed locally by the engine.
+    /// - One exception: a shelf entry's delete waits while a brew move queued before it waits (ADR 0104). A bag is
+    ///   removed once its brews have moved away, and the server refuses to delete a bag that still has brews (409,
+    ///   which would bring the bag back). The device no longer knows which bag a moved brew came from, so any earlier
+    ///   move that waits holds the bag deletes behind it; everything else keeps its order.
     /// - `skipping` lists sequences the caller already deferred in this pass (the engine's
     ///   drain), treated as waiting, so a deferred operation is never picked twice in a row.
     func nextOutboxOperation(at now: Date = Date(), skipping: Set<Int> = []) throws -> OutboxOperation? {
@@ -163,10 +173,18 @@ extension AccountStore {
         )
         let candidates = try context.fetch(descriptor)
         let queue = OutboxDependencies(operations: candidates, now: now, catalogueBeans: try catalogueBeansAwaitingCreate())
+        var moveWaits = false
         for operation in candidates {
-            if let next = try resolve(operation, in: queue, depth: 0), !skipping.contains(next.sequence) {
-                return next
+            guard let next = try resolve(operation, in: queue, depth: 0), !skipping.contains(next.sequence) else {
+                if operation.action == .moveBrew {
+                    moveWaits = true
+                }
+                continue
             }
+            if moveWaits, operation.resource == .shelfEntry, operation.action == .delete {
+                continue
+            }
+            return next
         }
         return nil
     }
