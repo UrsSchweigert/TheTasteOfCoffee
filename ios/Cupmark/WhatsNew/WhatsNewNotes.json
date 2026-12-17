@@ -325,6 +325,12 @@
       "tasks": ["M20-T12"],
       "requires": "sharing_always_on",
       "lines": ["whats_new.r54.line1", "whats_new.r54.line2"]
+    },
+    {
+      "release": 55,
+      "date": "2026-12-17",
+      "tasks": ["M20-T14"],
+      "lines": ["whats_new.r55.line1", "whats_new.r55.line2"]
     }
   ]
 }

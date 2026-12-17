@@ -11671,7 +11671,7 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
   - One UI test walks the whole flow with a stubbed network: new free person (onboarding with no switch, Settings explanation and "View plans"), subscriber opts out in Settings and the PUT carries it, the stub then answers "lapsed" and the notice appears once; the smoke set and `scripts/check-no-free-text.sh` pass. Marked `needs-mac-verification` on Linux.
 
 ### M20-T14 iOS sync: a profile write's answer must not reset the remembered entitlement
-- status: in-progress
+- status: done
 - owner: ios-engineer
 - batch: alone (sync)
 - depends: M20-T7
