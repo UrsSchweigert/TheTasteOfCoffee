@@ -11670,6 +11670,17 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
   - The What's new entry for the feature is in `ios/Cupmark/WhatsNew/` (en and de, `scripts/check-whats-new.mjs` passes) and is shown only while the build switch is on, so no App Store build shows it before the go; its text says only what is true (your ratings count in the combined numbers; subscribers can switch this off), never that something stops working.
   - One UI test walks the whole flow with a stubbed network: new free person (onboarding with no switch, Settings explanation and "View plans"), subscriber opts out in Settings and the PUT carries it, the stub then answers "lapsed" and the notice appears once; the smoke set and `scripts/check-no-free-text.sh` pass. Marked `needs-mac-verification` on Linux.
 
+### M20-T14 iOS sync: a profile write's answer must not reset the remembered entitlement
+- status: in-progress
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M20-T7
+- implements: finding of M19-T98 (2026-12-17): the server's PUT /profile answer never carries `entitlement`, but `SyncEngine+Profile.swift` calls `sharing.learn(from:)` on that answer and `SharingSyncState.learn` sets `entitlement = Entitlement(profile.entitlement)`, which is `.free` for nil.
+- evidence: after every successful profile PUT the app forgets that the person is subscribed until the next GET /profile; in that window `optOutToSend` sends `false`, so a subscriber's stored opt-out is silently turned off on the server (the person's own "no" undone), and the lapse check reads a wrong entitlement.
+- acceptance:
+  - The entitlement is learned only from an answer that carries one (GET /profile); a PUT answer updates the `sharing` state only. A subscriber with a stored opt-out keeps sending `true` on later profile writes; a replay test (pull, PUT, second PUT) proves it and fails on the old code.
+  - The wrong comment about the PUT answer carrying the entitlement is corrected; docs 05 ("The sharing opt-out in sync") says where each value comes from. Dark: no visible change. After this, M19-T98 changes the contract sentence (the response is the stored profile plus `sharing`, no entitlement).
+
 ### M20-T13 Human: privacy pages, App Privacy answers and the prod switch
 - status: blocked (waits for M20-T11; owner action)
 - owner: human
