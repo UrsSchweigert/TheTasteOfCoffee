@@ -62,13 +62,16 @@
 // The pick flow GET /roaster_countries, GET /roasters,
 // GET /roasters/{roaster_id}/coffees and GET /catalogue_coffees/{id}, POST
 // /beans with a catalogue coffee, and `catalogue_coffee` and `roaster` on the
-// bean reads (catalogue-coffees.ts): free for every signed-in user; CoffeeDB
-// not reachable is 503 and the caller's day cap 429 on those routes only, a
-// bean read never fails because of CoffeeDB. Their answers are
+// bean reads (catalogue-coffees.ts): paid since ADR 0093 (trial or
+// subscribed, else 403 with no body), checked after the stage switch and before
+// any lookup (coffeedb-gate.ts). The bean reads stay free: without paid access
+// they answer the kept name and make no CoffeeDB call. CoffeeDB not reachable
+// is 503 and the caller's day cap 429 on the pick-flow routes only, a bean read
+// never fails because of CoffeeDB. Their answers are
 // `Cache-Control: private, no-store`.
 //
-// GET /catalogue_daily, "New today" (catalogue-daily.ts, ADR 0073): the same
-// up to three coffees for every caller on a UTC day; the caller is not read.
+// GET /catalogue_daily, "New today" (catalogue-daily.ts, ADR 0073): paid, the
+// same up to three coffees for every caller on a UTC day; the caller is not read.
 //
 // The AI coach: POST /coach/explanations and GET /coach/status (coach/api.ts, ADR 0078), paid and
 // trial, with consent; refusals carry a CoachError body. Their log line adds the outcome code, the token counts
@@ -516,7 +519,11 @@ export function createApi(deps: ApiDependencies): (event: ApiEvent) => Promise<A
         if ('refuse' in before) return done(route.operation, before.refuse);
         bean = before.bean;
       }
-      if (route.paid === true && route.paidInHandler !== true) {
+      // A CoffeeDB route reads its stage switch first: off answers the route's off answer to everyone, with no entitlement read.
+      let handlerDeps = deps;
+      const switchedOff = route.paid === true && route.gate !== undefined && !(await route.gate.on(deps));
+      if (route.gate !== undefined && switchedOff) handlerDeps = route.gate.off(deps);
+      if (route.paid === true && route.paidInHandler !== true && !switchedOff) {
         const denied = await requirePaid(deps.store, user, (deps.now ?? defaultNow)());
         if (denied !== undefined) {
           const base = { event, user, params, deps };
@@ -525,7 +532,7 @@ export function createApi(deps: ApiDependencies): (event: ApiEvent) => Promise<A
         }
       }
       if (refusedByGuard(route.guard, event)) return done(route.operation, BAD_REQUEST);
-      return done(route.operation, await route.handle({ event, user, params, deps, entitled, ...(bean === undefined ? {} : { bean }) }));
+      return done(route.operation, await route.handle({ event, user, params, deps: handlerDeps, entitled, ...(bean === undefined ? {} : { bean }) }));
     } catch (error) {
       return done(route.operation, failed(500, error));
     }

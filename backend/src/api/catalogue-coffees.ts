@@ -1,7 +1,7 @@
 // The pick flow and beans made from a catalogue coffee (ADR 0067 points 1 to 6
 // and its addendum of 2026-12-06; ADR 0053 points 3, 5, 6 and 7):
 //
-// - the four free read routes: GET /roaster_countries, GET /roasters,
+// - the four read routes (paid since ADR 0093; the router checks the entitlement first): GET /roaster_countries, GET /roasters,
 //   GET /roasters/{roaster_id}/coffees and GET /catalogue_coffees/{id};
 // - POST /beans with `catalogue_coffee_id`;
 // - `catalogue_coffee` and `roaster` on every bean read.
@@ -71,6 +71,11 @@ export interface CoffeeDbDependencies {
    * the coffee had no picture.
    */
   readonly picturesOn?: () => Promise<boolean>;
+  /**
+   * Whether the CoffeeDB switch is on, read by the router before the entitlement (ADR 0093 point 2). Absent: on
+   * whenever there is a lookup (the lookup itself still answers its own off).
+   */
+  readonly switchOn?: () => Promise<boolean>;
 }
 
 /** The bean store's part: the pointer from a catalogue coffee to its bean, and the create. */

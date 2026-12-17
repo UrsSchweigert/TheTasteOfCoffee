@@ -1,11 +1,13 @@
 // The pick flow (roaster countries, roasters, their coffees, one catalogue coffee), "New today", the look result
-// and the tutorials. Free for every signed-in user, except the paid daily list and look result (ADR 0093);
+// and the tutorials. Paid since ADR 0093 for everything that reads CoffeeDB (the router checks the stage switch, then the
+// entitlement, before any handler here runs); the tutorials stay free;
 // CoffeeDB not reachable is 503 and the caller's day cap 429 on the pick-flow routes only.
 import { IdSchema, LookResultReportSchema } from '../../generated/contract.ts';
 import { LOOK_CANDIDATE_DEFAULT, LOOK_CANDIDATE_MAX } from '../../coffeedb/daily.ts';
 import { getCatalogueCoffee, listRoasterCoffees, listRoasterCountries, listRoasters, ROASTERS_QUERY, ROASTER_COFFEES_QUERY } from '../catalogue-coffees.ts';
 import type { PickFlowOutcome } from '../catalogue-coffees.ts';
 import { getCatalogueDaily } from '../catalogue-daily.ts';
+import { dailyGate, lookupGate } from '../coffeedb-gate.ts';
 import { empty, hasNoBody, parseJsonBody, parseLimit, parseQuery } from '../http.ts';
 import { putLookResult } from '../look-result.ts';
 import { getTutorials } from '../tutorials.ts';
@@ -42,6 +44,8 @@ const catalogueRoutesTable: RouteDef[] = [
     parameters: {},
     operation: 'listRoasterCountries',
     guard: 'bare',
+    paid: true,
+    gate: lookupGate,
     handle: async ({ user, deps }) => {
       return pickFlowOutcome(() => listRoasterCountries(deps.coffeeDb, user));
     },
@@ -51,6 +55,8 @@ const catalogueRoutesTable: RouteDef[] = [
     path: '/roasters',
     parameters: {},
     operation: 'listRoasters',
+    paid: true,
+    gate: lookupGate,
     handle: async ({ event, user, deps }) => {
       const query = parseQuery(event, ROASTERS_QUERY);
       if (query === undefined || !hasNoBody(event)) return BAD_REQUEST;
@@ -66,6 +72,8 @@ const catalogueRoutesTable: RouteDef[] = [
     // RoasterIdPath: the contract's `Id`.
     parameters: { roaster_id: IdSchema },
     operation: 'listRoasterCoffees',
+    paid: true,
+    gate: lookupGate,
     handle: async ({ event, user, params, deps }) => {
       const query = parseQuery(event, ROASTER_COFFEES_QUERY);
       if (query === undefined || !hasNoBody(event)) return BAD_REQUEST;
@@ -80,6 +88,7 @@ const catalogueRoutesTable: RouteDef[] = [
     parameters: {},
     operation: 'getCatalogueDaily',
     paid: true,
+    gate: dailyGate,
     handle: async ({ event, deps }) => {
       const query = parseQuery(event, ['country_id', 'look_limit']);
       const rawCountry = query?.get('country_id');
@@ -123,6 +132,8 @@ const catalogueRoutesTable: RouteDef[] = [
     parameters: { catalogue_coffee_id: IdSchema },
     operation: 'getCatalogueCoffee',
     guard: 'bare',
+    paid: true,
+    gate: lookupGate,
     handle: async ({ user, params, deps }) => {
       return pickFlowOutcome(() => getCatalogueCoffee(deps.store, deps.coffeeDb, user, params.catalogue_coffee_id ?? ''));
     },

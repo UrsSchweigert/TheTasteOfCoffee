@@ -54,6 +54,8 @@
 //   unset or invalid means the contract's 30 (lookReportCapFromEnv; 1000 on the dev stage only, ADR 0095 addendum M7-T156).
 // - DAILY_JOB_CALL_CAP: CoffeeDB source calls a day of the "New today" job and the Highlight candidates, 1 to 800; unset or
 //   invalid means 10 (the ADR 0073 rule for prod). Dev sets 40; read by coffeeDbLookupFromEnvironment in coffeedb/lookup.ts (ADR 0095 addendum, M7-T156).
+// - COFFEEDB_HOURLY_BUDGET: the shared CoffeeDB source calls per UTC hour and stage, a plain integer 1 to 9000; unset or
+//   invalid means 800 (hourlyBudgetFromEnv in coffeedb/lookup.ts; ADR 0093 point 14). The caller's day cap stays 100.
 // - WRITE_RATE_LIMIT_ENABLED, WRITE_RATE_LIMIT_PER_MINUTE (M19-T28): the per-user write rate limit,
 //   off unless ENABLED is exactly `true`; the limit is a plain integer 1 to 10000 write requests per
 //   user and UTC minute (writeRateLimitFromEnv in write-rate-limit.ts). Enabled with a bad limit

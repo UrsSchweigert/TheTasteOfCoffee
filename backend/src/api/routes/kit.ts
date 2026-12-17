@@ -23,6 +23,7 @@ import { fingerprintOf } from '../../log/fingerprint.ts';
 import { CoffeeDbCallerCapError, CoffeeDbNotReachableError } from '../catalogue-coffees.ts';
 import { empty } from '../http.ts';
 import type { ApiEvent, ApiResult } from '../http.ts';
+import type { SwitchGate } from '../coffeedb-gate.ts';
 import type { InputGuard, PathRoute } from '../route-table.ts';
 import type { ApiDependencies } from '../router.ts';
 
@@ -95,6 +96,12 @@ export interface RouteDef extends PathRoute {
    * once and hand it to the handler. `refuse` is the answer to return as is.
    */
   readonly beforePaid?: (call: Omit<Call, 'entitled' | 'bean'>) => Promise<{ readonly refuse: Outcome } | { readonly bean: Bean }>;
+  /**
+   * The stage switch that comes before the entitlement (ADR 0093 point 2; coffeedb-gate.ts). Only with `paid`:
+   * `createApi` reads the switch first; while it is off the entitlement is not read and the handler runs with the
+   * dependencies of "nothing set up", which is the route's off answer for everyone. Every CoffeeDB read route has one.
+   */
+  readonly gate?: SwitchGate;
   /** An exception to `paid`: a free caller for whom this is true is let in, with `entitled` false on the call. */
   readonly paidUnless?: (call: Omit<Call, 'entitled' | 'bean'>) => Promise<boolean>;
   /**

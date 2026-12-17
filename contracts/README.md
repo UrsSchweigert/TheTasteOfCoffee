@@ -620,6 +620,10 @@ The `PUT /profile` answer is the stored profile plus `sharing` while the switch 
 
 `GET /roaster_countries`, `/roasters`, `/roasters/{roaster_id}/coffees`, `/catalogue_coffees/{catalogue_coffee_id}` and `/catalogue_pictures/{image_id}` list `403` (the shared `EntitlementRequired`, no body); `GET /catalogue_daily` already had it. `POST /beans` has its own `403`, only when the body holds `catalogue_coffee_id`. Order of checks, said in each description: the token, then the CoffeeDB switch (its existing off answer, the same for everyone), then the entitlement, then the cache and the lookup. `GET /beans/{bean_id}` stays free and never 403: for a caller without paid access a bean from a catalogue coffee carries `catalogue_coffee` with the kept name and no `roaster` (the fields were already optional). The `x-cupmark-entitlement: paid` marker is not set on these routes (the backend compares it with its route table; it follows with the gate). `test/coffeedb-entitlement.test.mjs` pins the list. A minor version.
 
+### The paid marker on the CoffeeDB read routes (M12-T53; API 0.43.1; no field changed, nothing removed)
+
+`x-cupmark-entitlement: paid` is set on `listRoasterCountries`, `listRoasters`, `listRoasterCoffees`, `getCatalogueCoffee` and `getCataloguePicture` (`getCatalogueDaily` had it). `createBean` and `getBean` carry no marker: `createBean` answers 403 only for a body with `catalogue_coffee_id`, `getBean` never does. The header sentence of `openapi.yaml` names the five operations. The 403 answers themselves are those of 0.43.0.
+
 ### Withdrawing a published tutorial picture: admin 0.11.0, audit/v7 (M10-T26a, ADR 0092 points 5 and 7)
 
 `audit/v7/audit.json` is v6 with one id appended (v6 stays, a test pins its hash): decision `tutorial_picture_withdrawn`. The admin contract binds `audit/v7`.
