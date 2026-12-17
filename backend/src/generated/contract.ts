@@ -821,6 +821,7 @@ export const ConsentSchema = z.strictObject({
   contribute_to_aggregates: z.boolean(),
   ai_coach: z.boolean().optional(),
   coach_review: z.boolean().optional(),
+  sharing_opt_out: z.boolean().optional(),
 });
 export type Consent = z.infer<typeof ConsentSchema>;
 
@@ -858,10 +859,17 @@ export const EntitlementSchema = z.strictObject({
 });
 export type Entitlement = z.infer<typeof EntitlementSchema>;
 
+export const SharingSchema = z.strictObject({
+  counts_in_aggregates: z.boolean(),
+  opt_out_available: z.boolean(),
+});
+export type Sharing = z.infer<typeof SharingSchema>;
+
 export const ProfileSchema = z.strictObject({
   locale: LocaleSchema,
   consent: ConsentSchema,
   entitlement: EntitlementSchema.optional(),
+  sharing: SharingSchema.optional(),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
@@ -1261,6 +1269,7 @@ export const componentSchemas = {
   Consent: ConsentSchema,
   ProfileInput: ProfileInputSchema,
   Profile: ProfileSchema,
+  Sharing: SharingSchema,
   EntitlementState: EntitlementStateSchema,
   SubscriptionProduct: SubscriptionProductSchema,
   SubscriptionSource: SubscriptionSourceSchema,
