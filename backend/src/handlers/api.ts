@@ -47,7 +47,7 @@ import { createOpenFoodFactsClient } from '../openfoodfacts/client.ts';
 import { createAudit } from '../audit/writer.ts';
 import { createDailyService } from '../coffeedb/daily.ts';
 import { coffeeDbLookupFromEnvironment } from '../coffeedb/lookup.ts';
-import { COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, dailySwitch, picturesSwitch } from '../coffeedb/switch.ts';
+import { COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, SHARING_SWITCH_PARAMETER_ENV, dailySwitch, picturesSwitch, sharingSwitch } from '../coffeedb/switch.ts';
 import { createPictureFetcher } from '../pictures/fetcher.ts';
 import { functionMemoryMb } from '../pictures/image.ts';
 import { createPictureService } from '../pictures/service.ts';
@@ -174,6 +174,8 @@ function build(overrides: PictureOverrides): Api | undefined {
     accountDeletion: accountDeletion(s3),
     // The coach's session records: deleted on a review flag turned off and on account deletion (M15-T19).
     coachReview: new CoachReviewRepository({ client, tableName }),
+    // The sharing switch (M20-T3; ADR 0102): off unless the parameter is exactly `on`.
+    sharingOn: sharingSwitch({ parameterName: process.env[SHARING_SWITCH_PARAMETER_ENV], client: ssm }),
   });
 }
 

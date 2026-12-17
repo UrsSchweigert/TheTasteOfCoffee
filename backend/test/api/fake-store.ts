@@ -613,7 +613,7 @@ export class FakeStore implements ApiStore {
       // Like the repository: a coach consent flag the write leaves out keeps its stored value (ADR 0078).
       const before = this.profiles.get(pk)?.consent;
       const consent = { ...profile.consent };
-      for (const flag of ['ai_coach', 'coach_review'] as const) {
+      for (const flag of ['ai_coach', 'coach_review', 'sharing_opt_out'] as const) {
         const kept = before?.[flag];
         if (consent[flag] === undefined && kept !== undefined) consent[flag] = kept;
       }
