@@ -1,4 +1,4 @@
-// M2-T191 (ADR 0064 point 12, ADR 0104): the nightly rebuild takes each cup's coffee from the shelf entry its brew names. A brew moved to
+// (ADR 0064 point 12, ADR 0104): the nightly rebuild takes each cup's coffee from the shelf entry its brew names. A brew moved to
 // another bag therefore counts for the target bag's coffee, for its original day, and no longer for the old coffee; the minimum of
 // raters applies to both items. The rebuild is from scratch each night, so "before" and "after" are two runs on two inputs.
 import { describe, expect, it } from 'vitest';

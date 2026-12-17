@@ -1,4 +1,4 @@
-// M2-T191 (ADR 0104; ADR 0012; ADR 0064 points 3 and 12): a brew moves to another bag with `PUT /brews/{brew_id}` and another
+// (ADR 0104; ADR 0012; ADR 0064 points 3 and 12): a brew moves to another bag with `PUT /brews/{brew_id}` and another
 // `shelf_entry_id`. No new endpoint: these tests pin what `replaceBrew` already does, through the API router on the real repository
 // over the in-memory condition table, in both switch positions of the brew key layout (ADR 0103). The same flows against
 // DynamoDB Local are in test/integration/brew-move.test.ts (skipped when it does not run).

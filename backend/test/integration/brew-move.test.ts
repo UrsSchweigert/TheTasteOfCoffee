@@ -1,4 +1,4 @@
-// M2-T191 (ADR 0104): moving a brew to another bag, `PUT /brews/{brew_id}` with another `shelf_entry_id`, against DynamoDB Local with
+// (ADR 0104): moving a brew to another bag, `PUT /brews/{brew_id}` with another `shelf_entry_id`, against DynamoDB Local with
 // the real router and repository. The same cases run on the in-memory table in test/repository/brew-move.test.ts; here the
 // transactions, conditions and conflicts are DynamoDB's own. Skipped when DynamoDB Local does not run (see dynamodb-local.ts).
 import { GetCommand } from '@aws-sdk/lib-dynamodb';
