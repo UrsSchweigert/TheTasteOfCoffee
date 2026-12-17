@@ -354,6 +354,22 @@ final class SharingSyncTests: XCTestCase {
 
     // MARK: - A refused write
 
+    func testASubscribersOptOutKeepsTravelingAsTrueAfterAWritesAnswerWithoutAnEntitlement() async throws {
+        let world = try makeWorld()
+        world.server.backend.seed(profile: serverProfile(state: .subscribed, sharing: subscribedSharing))
+        try storeProfile(world.store, optOut: true)
+        await pull(world)
+        // Edits that leave the opt-out as it is: the answer of the first write carries no entitlement.
+        try world.store.update(try XCTUnwrap(try world.store.profile())) { $0.localeID = VocabularyLanguage.fallback.rawValue }
+        _ = await world.engine.drain()
+        XCTAssertTrue(world.sharing.isSubscribed, "a write's answer does not reset the remembered entitlement")
+        try world.store.update(try XCTUnwrap(try world.store.profile())) { $0.localeID = VocabularyLanguage.fallback.rawValue }
+        _ = await world.engine.drain()
+
+        XCTAssertEqual(try sentOptOuts(world.server), [true, true])
+        XCTAssertEqual(try world.store.profile()?.sharingOptOut, true)
+    }
+
     func testA403EntitlementRequiredClearsTheOptOutAndSendsFalseOnce() async throws {
         let world = try makeWorld()
         // The device still believes the person is subscribed: the pull says so, then the server's view changes.

@@ -98,9 +98,19 @@ final class WhatsNewTests: XCTestCase {
         let releases = WhatsNewLines.releases(bundle: appBundle)
         let sharing = try XCTUnwrap(releases.last { $0.requires == WhatsNewLines.sharingAlwaysOnFeature }, "the release about sharing")
         let before = try XCTUnwrap(releases.last { $0.requires == nil }, "a release every build shows")
-        XCTAssertGreaterThan(sharing.release, before.release, "the sharing release is the newest")
-        XCTAssertEqual(WhatsNewLines.newest(bundle: appBundle, features: [WhatsNewLines.sharingAlwaysOnFeature])?.release, sharing.release)
-        XCTAssertEqual(WhatsNewLines.newest(bundle: appBundle, features: [])?.release, before.release, "switch off: the release before")
+        let newestOverall = try XCTUnwrap(releases.last, "the newest release")
+        // Later neutral releases may follow the sharing one: it is gated, not necessarily the newest.
+        XCTAssertGreaterThan(sharing.release, 0)
+        XCTAssertGreaterThanOrEqual(newestOverall.release, sharing.release)
+        let withSwitch = try XCTUnwrap(WhatsNewLines.newest(bundle: appBundle, features: [WhatsNewLines.sharingAlwaysOnFeature]))
+        XCTAssertEqual(withSwitch.release, newestOverall.release, "switch on: every release is included")
+        if newestOverall.requires == WhatsNewLines.sharingAlwaysOnFeature {
+            XCTAssertEqual(withSwitch.release, sharing.release)
+        }
+        let withoutSwitch = try XCTUnwrap(WhatsNewLines.newest(bundle: appBundle, features: []))
+        XCTAssertNil(withoutSwitch.requires, "switch off: the sharing release is skipped")
+        XCTAssertNotEqual(withoutSwitch.release, sharing.release)
+        XCTAssertEqual(withoutSwitch.release, before.release, "switch off: the newest release without the feature")
         XCTAssertEqual(WhatsNewLines.newest(bundle: appBundle, features: ["another"])?.release, before.release)
         XCTAssertEqual(WhatsNewLines.keys(bundle: appBundle, features: []), before.lines)
         for language in ["en", "de"] {

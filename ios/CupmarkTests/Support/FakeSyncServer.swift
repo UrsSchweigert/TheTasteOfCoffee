@@ -469,7 +469,10 @@ final class FakeSyncBackend: @unchecked Sendable {
                     values.consent.sharingOptOut = profile?.consent.sharingOptOut
                 }
                 profile = values
-                return try reply(200, values)
+                // Like the real server: the answer is the stored profile plus `sharing`, never the entitlement.
+                var answer = values
+                answer.entitlement = nil
+                return try reply(200, answer)
             default:
                 return StubResponse(status: 500)
             }
