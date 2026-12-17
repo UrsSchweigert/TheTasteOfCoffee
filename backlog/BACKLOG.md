@@ -11279,7 +11279,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `scripts/ops/migrate-brew-keys.mjs` has a dry run (counts), `--apply` (copy to the new key with a conditional put, `migratedFrom` on the new item and `migratedAt` on the old one), `--verify`, a later `--finish` (deletes the old items and pointers and removes `migratedFrom`; owner's yes), `--undo-copy` and `--reverse` (undoes twins first) with the conditions of ADR 0103, not run in the hour around the nightly run, is idempotent and resumable, per-user bounded, prints counts only, and needs no permission the dev operator lacks (no `ConditionCheck`, or the owner adds `dynamodb:ConditionCheckItem`); the dev run follows the drill of ADR 0103 (T0 noted, optional restore proof, nightly run compared) and its counts, duration and a before and after comparison are noted here; the rollback is tried once.
 
 ### M19-T79 Human: migrate prod brew items
-- status: blocked (owner decision, prod data)
+- status: blocked (owner said yes on 2026-12-17; the owner runs the prod steps, GitHub issue #759)
 - owner: human
 - batch: alone (prod data)
 - depends: M19-T78
@@ -11289,7 +11289,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Prod counts equal before and after, a sample of 20 accounts compared by export, `brewKeyLayout=v2` on in prod, results noted here.
 
 ### M19-T80 Backend: remove the old brew layout and the pointer item
-- status: blocked (waits for M19-T79 and a quiet period set by the owner)
+- status: blocked (owner said yes on 2026-12-17; runs after 7 days on v2 in prod and the owner's "go" in issue #759)
 - owner: backend-engineer
 - batch: alone
 - depends: M19-T79
@@ -11422,7 +11422,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The owner checks it once on the dev admin page after the dev deploy.
 
 ### M19-T92 Guardrails follow-ups: a name-free Deny for foreign IAM roles, the `/tags` gap, REST APIs
-- status: blocked (human: apply; files and tests done, the owner runs `ALLOW_ROOT=1 scripts/aws/apply-guardrails.sh` then `--apply`, see `docs/design/guardrail-change-2026-12b.md`; the `/tags` gap cannot be closed with IAM, stated in that note)
+- status: done (the owner applied the policy files on 2026-12-17; a dev deploy from main afterwards succeeded, so the new refusals do not block the stack)
 - owner: infra-engineer
 - batch: alone (infra)
 - depends: M19-T32
@@ -11498,6 +11498,15 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - acceptance:
   - A step in `scripts/ci/steps.json` (directory `admin`: `npm ci`, `npm test`, `npx tsc --noEmit`, `npm run build`) that `scripts/local-check.sh` and the `ci.yml` jobs both run, with a `changes` filter path for `admin/` so an admin-only change starts it; `ci-ok` needs it; `scripts/ci/steps.test.mjs` and `scripts/check-workflows.mjs` stay green. Done as: the job runs on every pull request and push (no path filter, on purpose: no other non-iOS job is filtered, the admin page imports `contracts/`, and the cost is about 1 to 2 minutes).
   - The step is green on `main` today (fix what is red in a separate commit, never skip or bound a test); no new third-party action, no secret.
+
+### M19-T100 iOS tests: the StoreKit renewal-and-refund test times out in group runs
+- status: todo
+- owner: ios-engineer
+- batch: alone (test)
+- depends: none
+- evidence: 2026-12-17, on the Mac, `StoreKitTestSessionTests.testARenewalAndARefundArriveThroughTheUpdates` failed with "timed out (session [0:1, 1:1], posted 1, recorded 1, owed [])" (StoreKitTestSessionTests.swift:300) in three full unit runs (M20-T12, M20-T14, and a group run of the class), and passed when run alone and in later full runs. CI skips this class (ADR 0055), so only the Mac shows it.
+- acceptance:
+  - Find why the update seen by the test arrives late or twice when other tests ran before it (shared StoreKit test session state, a second `Transaction.updates` listener, a leftover transaction from the previous test) and fix the test or its support code so it passes in the full unit run ten times in a row on the Mac; never raise the timeout, skip or bound the test as the fix; report the root cause in the pull request.
 
 ### M19-T98 Contract: PUT /profile description claims the response carries the computed entitlement, the code never returns it
 - status: todo
