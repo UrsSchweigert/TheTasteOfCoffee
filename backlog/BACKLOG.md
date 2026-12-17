@@ -1905,36 +1905,6 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - The AccessibilityAuditTests stay skipped as today. The run must give the same set of executed tests as one simulator (test: the two groups together equal the one-simulator list).
   - Tests: `scripts/local-check.test.mjs` covers the split (every class in exactly one group, the commands built for both simulators, the merge of two results including one failure); a real full run on this Mac is the demonstration. Docs: the next-task skill and CLAUDE.md "Environment notes" one line each.
 
-### M2-T190 ADR and docs: move brews from one bag to another (replaces "Wrong coffee?" for a bag with brews)
-- status: todo
-- owner: contract-keeper (ADR and docs only; no `contracts/` change, see the reading)
-- batch: alone
-- depends: none (written next to M2-T189, whose part 2 removes the row)
-- implements: owner decision of 2026-12-07 (the "Wrong coffee?" row goes, ADR 0064 describes the swap) and owner request "find a mechanism that supports the user moving bagless brews"; docs/04 (bag screen, brews); ADR 0012, ADR 0064, ADR 0025
-- reading (checked in the code and contract, 2026-12-07):
-  - A brew names its bag with `shelf_entry_id` in `BrewInput`, and `PUT /brews/{brew_id}` (`replaceBrew`) already accepts another `shelf_entry_id`: `replaceBrew` in `backend/src/repository/repository.ts` checks that the new entry exists in the caller's partition (404 otherwise) and moves `brewCount` from the old to the new entry in the same transaction (ADR 0012). So moving a brew is an edit of that brew; no new endpoint, no field, no vocabulary change, no contract change.
-  - The app: `StoredBrew.shelfEntry` is the relationship; the pull (`Puller`) already re-links a pulled brew to the bag the server names; a local edit goes through `markUpdated(brew)` and one queued `PUT /brews/{brew_id}` (as `rateBrew` does). Remove of a bag is blocked only by `liveBrewCount > 0` (`AccountStore.markDeleted`, `ShelfEntryEditorModel.delete`), so a bag whose brews have moved can be removed with what exists.
-  - Brew photos, private notes (ADR 0044) and the rating hang on the brew's local id, not the bag, so they move with it; the server holds no photos and no notes.
-  - Aggregates: the nightly rebuild takes each cup's coffee from the shelf entry (ADR 0064 point 12), so a moved brew counts for the target bag's coffee at the next successful run, for its original day; nothing is recomputed at the time and no task is needed. If both bags have the same coffee nothing changes in any aggregate. Give-to-get reads the bags (ADR 0064 point 3) and follows at once.
-- acceptance:
-  - A new ADR (next free number) decides: (1) the mechanism is one `PUT /brews/{brew_id}` per moved brew with the target bag's `shelf_entry_id`, everything else of the body unchanged, in particular `vocabulary_version` stays the brew's own (a move never raises it; the pinned-vocabulary rule: the app only writes a version it bundles, and a brew stored with a newer version than the app is read-only and cannot be moved); (2) several brews are several queued operations, each idempotent, with no batch endpoint (a batch call would be a contract change for a rare action); (3) offline first: the local relationship changes in one save with the queued operations (ADR 0025); (4) conflict rules, last write wins as ADR 0025: a move not yet sent is not undone by a pull; a stale edit of the same brew from another device (for example a rating made before it learned of the move) must not move the brew back, so new builds read `GET /brews/{brew_id}` before sending a brew `PUT` that is not a move and send the server's `shelf_entry_id` if it differs (the answer of ADR 0064 point 9, one extra read per such write; older builds can still move it back, accepted); (5) the target must exist: a target bag still `pendingCreate` makes the move wait for the bag's create, a target that the server refuses or has lost parks the operation and shows it on the sync issues screen, and the brew stays where the server has it until then; (6) a bag with no brews left is not removed by itself (deleting data is the person's act); the person removes it with the existing Remove, which now works; (7) free and paid users are the same: moving is personal log and needs no entitlement; (8) aggregates and give-to-get as in the reading; the 3-rater (M2-T184) or 5-rater minimum applies to the nightly items as before.
-  - The ADR says what replaces "Wrong coffee?" for a bag with brews and for one without: nothing. A wrong coffee is corrected by moving its brews to the right bag (an existing bag or a new one made through the add flow) and removing the empty bag. For a bag without brews: Remove, then add the right coffee. The owner accepted this on 2026-12-07; ADR 0064 gets a line "the app part (M2-T152) is withdrawn by the ADR of M2-T190; the server part stays".
-  - docs/04 (bag screen and brews) describes the move (paths and tap counts below); docs/07 and `docs/design/` need no change unless they name "Wrong coffee?" (search and fix the sentence). `scripts/check-no-free-text.sh` passes.
-  - Tap counts (written into the ADR, tested by M2-T193 and M2-T194): from the bag screen, to move all brews to an existing bag: "Move brews" (1), "Select all" (2), "Next" (3), the target bag (4), "Move" in the confirmation (5). One brew from the brew's screen to an existing bag: "Move to another bag" (1), the target bag (2), "Move" in the confirmation (3). To a new bag for the right coffee: the same, but the target step is "New bag" and then the existing add flow (scan or search, about three taps for a catalogue coffee), after which the person lands on the confirmation with the new bag chosen; no step types text.
-  - Tests: docs only; links resolve.
-
-### M2-T191 Backend: pin that a brew can move to another bag (tests, no new endpoint)
-- status: todo
-- owner: backend-engineer
-- batch: alone (backend)
-- depends: M2-T190
-- implements: ADR of M2-T190; ADR 0012; ADR 0064 points 3 and 12; `replaceBrew` in `backend/src/repository/repository.ts`
-- acceptance:
-  - Tests (unit and, where DynamoDB Local runs, integration) that `PUT /brews/{brew_id}` with another `shelf_entry_id`: (a) answers 200 and `GET /brews/{brew_id}` and `GET /brews` show the new bag; (b) the old entry's `brewCount` goes down by 1 and the new one's up by 1, in one transaction, also when `brewed_at` changes in the same request (the delete-and-put branch); (c) a target that does not exist or belongs to another user answers 404 and changes nothing (the user comes from the token); (d) repeating the same request gives the same state and the same counts; (e) moving 120 brews one by one leaves both counts exact; (f) after the move `DELETE /shelf/{old}` succeeds when its count is 0 and still answers 409 when it is not; (g) give-to-get follows the entry: a rated brew moved to a bag of coffee B unlocks B and no longer A unless another bag of A has a rated brew; (h) a brew write racing the move ends with exact counts after the retries of ADR 0012.
-  - A test that the nightly rebuild (the existing aggregation test harness) counts a moved brew's cup for the target bag's coffee with its original day, and no longer for the old coffee; the minimum-raters rule applies to both items.
-  - If a test finds a defect, fix it in this task (small) and say so in the pull request; then the server needs a dev deploy before M2-T192's check on a device (the lead may approve it as before; mind the deploy hold of the ratings tasks). With no code change there is nothing to deploy.
-  - `backend/README.md` names the move in the brew section; no change in `contracts/` (`npm test` in `backend/` passes).
-
 ### M2-T192 iOS store and sync: move brews to another bag (one write, queued updates, no revert)
 - status: todo
 - owner: ios-engineer
@@ -5011,15 +4981,6 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Open question to settle with that photo test: `GET /admin/photos/{id}` serves contribution, label and curated photos from `contributions/`, `labels/` and `catalogue/`, while the admin-read role has `s3:GetObject` only on `tutorial/*` (`infra/src/admin.ts` around line 226); if those kinds answer 500, open a separate infra task to grant the exact prefixes.
 
 - progress (2026-12-16): the owner opened the dev admin page. Server log of the three admin functions for that hour: `adminGetRebuildStatus` 200 (admin-read), `adminListAudit` 200 (admin-read), `adminListHighlightPool` 200 (admin-highlight), `adminListTutorials` 200 and `adminGetTutorial` 200 (admin-tutorials); no AccessDenied in any of them. The owner saw no error on the page. Still open: the routes with no screen on the page (placements, placement_counters, feedback, subscriptions, data_requests, proposals, moderated_beans, thresholds, contributions, unverified_beans, curated_makers, curated_entries, and `GET /admin/photos/{id}` for contribution and label photos) need a direct call with an admin token; the lead has none and will not ask for one. Open question about contribution and label photos (`s3:GetObject` only on `tutorial/*`) stays open.
-
-### M19-T100 iOS tests: the StoreKit renewal-and-refund test times out in group runs
-- status: todo
-- owner: ios-engineer
-- batch: alone (test)
-- depends: none
-- evidence: 2026-12-17, on the Mac, `StoreKitTestSessionTests.testARenewalAndARefundArriveThroughTheUpdates` failed with "timed out (session [0:1, 1:1], posted 1, recorded 1, owed [])" (StoreKitTestSessionTests.swift:300) in three full unit runs (M20-T12, M20-T14, and a group run of the class), and passed when run alone and in later full runs. CI skips this class (ADR 0055), so only the Mac shows it.
-- acceptance:
-  - Find why the update seen by the test arrives late or twice when other tests ran before it (shared StoreKit test session state, a second `Transaction.updates` listener, a leftover transaction from the previous test) and fix the test or its support code so it passes in the full unit run ten times in a row on the Mac; never raise the timeout, skip or bound the test as the fix; report the root cause in the pull request.
 
 ## M20 Sharing always on, with an opt-out for subscribers (ADR 0102, owner decision 2026-12-16; supersedes ADR 0087 and M16-T16 to T20)
 
