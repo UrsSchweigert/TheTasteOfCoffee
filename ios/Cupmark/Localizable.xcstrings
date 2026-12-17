@@ -19695,6 +19695,42 @@
         }
       }
     },
+    "whats_new.r55.line1" : {
+      "comment" : "What's new, line 1 of release 55.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund merkt sich die App deinen Abo-Status jetzt auch direkt nach dem Speichern deiner Einstellungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the app now keeps your subscription status right after you save your settings."
+          }
+        }
+      }
+    },
+    "whats_new.r55.line2" : {
+      "comment" : "What's new, line 2 of release 55.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you."
+          }
+        }
+      }
+    },
     "whats_new.r6.line1" : {
       "comment" : "What's new, line 1 of release 6 (M7-T147): the Test data screen can test 100 coffees for the Highlight.",
       "extractionState" : "manual",
