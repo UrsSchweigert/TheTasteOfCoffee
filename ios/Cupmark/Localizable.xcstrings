@@ -19702,13 +19702,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Im Hintergrund haben wir einen Fehler beim Abgleich deines Profils behoben."
+            "value" : "Im Hintergrund merkt sich die App deinen Abo-Status jetzt auch direkt nach dem Speichern deiner Einstellungen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Behind the scenes, we fixed a problem in how your profile is synced."
+            "value" : "Behind the scenes, the app now keeps your subscription status right after you save your settings."
           }
         }
       }
