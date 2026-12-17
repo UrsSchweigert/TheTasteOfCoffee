@@ -2317,6 +2317,37 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - Tests: `AccountStoreTests` (write, throws, rollback of the whole batch when one brew fails), `SyncEngineTests` (order, restart, idempotent resend, stale edit, discard), `PullerTests` (re-link and unsent move kept); the existing outbox, pull and store tests pass; no schema change (no new model version; if one is found necessary, stop and raise it).
   - Mac: the `ios` job (store and sync, one run, and no UI in this task).
 
+### M2-T193 iOS: "Move brews" on the bag screen (several brews to another bag)
+- status: done (2026-12-17: Move brews on the bag, Move to another bag on a brew, new bag through the add flow; 5 and 3 taps asserted; smoke set and 7 new UI tests green on the Mac; Sonnet review approved. No bag menu exists, so Move brews has one place; the offline restart is covered by unit tests)
+- owner: ios-engineer
+- batch: ios-move (with M2-T194; the same macOS run; M2-T192 is merged first, since it changes the store)
+- depends: M2-T192, M2-T189
+- implements: ADR of M2-T190; docs/04 bag screen
+- note (2026-12-17, from the review of M2-T192): `moveBrews` throws `localOnlyMismatch` between a test bag (ADR 0091) and a normal bag; the target list leaves such bags out (or explains them), so the person never reaches that error.
+- acceptance:
+  - A "Move brews" row (de: "Brews verschieben") in the bag's menu and, when the bag has at least one brew that is not removed, in the "My brews" group; with no brews it is not shown (nothing to move). Tapping it pushes a list of the bag's brews (date, method, rating overall, newest first, one compact row each, the same row look as the brew list) with a checkbox per row and "Select all" at the top; "Next" is off until one is chosen. A brew that is read-only (newer vocabulary) is shown off with the reason, as every greyed-out button of the app explains itself.
+  - Next pushes the target list: all the person's other bags (not removed), each with the same bag line as the shelf (name, coffee, roaster, brew count; most recent first), a search is not needed (the shelf has no search either: list only); and a first row "New bag for another coffee" (the add flow of M2-T194, which returns here with the new bag chosen).
+  - A confirmation (a sheet, not typed) says "Move 3 brews (2 rated) to <bag>?" with plural forms (en and de), and for a target whose coffee differs from this bag's one more sentence "Ratings count for <coffee> from then on" (the app's own statement of ADR 0064 point 12; no number from the community is shown); then one "Move" button. After it the app returns to this bag's screen, with the brews gone from "My brews" and its statistics and the diagram (M2-T181) recomputed, a short confirmation line (a toast of the app's existing kind) with "Show bag" that opens the target; VoiceOver announces the result.
+  - What happens to the empty bag: when the last brew leaves, the bag screen simply shows no brews and "Remove" is now enabled (it was blocked only by brews); the reason text under a disabled Remove ("This bag has brews") adds the way out: "Move the brews to another bag to remove it" (en and de), so the person finds the path from the place where they are stuck. Nothing is removed without the person's Remove tap and its existing confirmation.
+  - The "Wrong coffee?" row stays gone (M2-T189 part 2); nothing is added in its place beyond the above. The string audit passes (en and de, plural forms); no control accepts typed text; `scripts/check-no-free-text.sh` passes.
+  - Tap count (tested): bag screen, "Move brews" (1), "Select all" (2), "Next" (3), the target bag (4), "Move" (5) for all brews to an existing bag; one brew chosen instead of all is the same count. The test asserts 5.
+  - Tests: model tests (selection, select all, none chosen, read-only brew, a target list without the source and without removed bags, the confirmation text for one, two and many, same coffee and different coffee); UI tests for the whole path with fixtures (two bags, three brews) offline in airplane mode: the brews are on the target at once, the source shows none, Remove then works, and after the sync stub runs the fake server holds the new bags; accessibility labels and Dynamic Type at the largest size.
+  - Mac: the `ios` job and the touched UI tests; the UI run once for the batch (smoke set, ADR 0075).
+
+### M2-T194 iOS: "Move to another bag" on one brew, and "New bag for another coffee" through the add flow
+- status: done (2026-12-17: Move brews on the bag, Move to another bag on a brew, new bag through the add flow; 5 and 3 taps asserted; smoke set and 7 new UI tests green on the Mac; Sonnet review approved. No bag menu exists, so Move brews has one place; the offline restart is covered by unit tests)
+- owner: ios-engineer
+- batch: ios-move (with M2-T193)
+- depends: M2-T192, M2-T189
+- implements: ADR of M2-T190; docs/04 brews and the add flow (scan, describe, catalogue)
+- acceptance:
+  - On the brew's own screen (the one that shows the brew, its rating and photos and has its delete, `RatingScreen`) a "Move to another bag" row (de: "In andere Packung verschieben") in the same menu as delete; it opens the target list of M2-T193 (the same view, reused), then the confirmation ("Move this brew (rated) to <bag>?"), then returns to the brew, which now shows the new bag's name in its header, and the "Show bag" action. Off, with the reason, for a removed or read-only brew.
+  - "New bag for another coffee" (both entry points): opens the existing add flow (scan, describe, catalogue pick) in a mode that creates the bag through the same path as today (`addShelfEntry`, offline, pending coffee allowed, M2-T25) and, when the person finishes it, returns to the confirmation with the new bag chosen; cancel at any point returns to the target list and leaves nothing behind (no bag is created before the add flow's own save). The bag is created in front of the shelf as for any new bag. No new typed field (the own name and own roaster of ADR 0058 are available as in the add flow, nothing more).
+  - Tap count (tested): one brew to an existing bag: "Move to another bag" (1), the bag (2), "Move" (3). To a new bag for a catalogue coffee: "Move to another bag" (1), "New bag" (2), then the add flow's own taps to pick the coffee, then "Move" (the add flow's count is not changed by this task).
+  - Sync: the new bag is `pendingCreate` and the brew's update waits for it (M2-T192); a UI test offline: add the new bag and move, kill and relaunch the app, still there; with the sync stub: the order of requests is bag create, then brew update, and the old bag's count on the server is one lower.
+  - Tests: model tests for the single-brew path and the add-flow return (including cancel); UI tests for both paths; strings en and de; no typed text; check-no-free-text passes.
+  - Mac: the `ios` job and the touched UI tests (with M2-T193 one UI run for the batch (smoke set, ADR 0075)).
+
 ## M3 Aggregation
 
 ### M2-T117 iOS: the describe screen leads with the label photo and the bean description
