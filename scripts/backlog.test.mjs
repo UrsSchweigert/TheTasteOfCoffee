@@ -3,10 +3,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { BACKLOG_FILE, documentedStatuses, parseBacklog, splitStatus, validateBacklog } from './lib/backlog.mjs';
+import { BACKLOG_FILE, DONE_FILE, documentedStatuses, parseBacklog, readBacklog, readBacklogText, splitStatus, validateBacklog } from './lib/backlog.mjs';
 
-const text = readFileSync(BACKLOG_FILE, 'utf8');
-const documented = documentedStatuses(text);
+// Ids resolve across both files: BACKLOG.md (open queue) and DONE.md (finished tasks, M19-T85).
+const openText = readFileSync(BACKLOG_FILE, 'utf8');
+const text = readBacklogText();
+const documented = documentedStatuses(openText);
 
 const sample = (blocks) => parseBacklog(`# Backlog\n\n## M0 Test\n\n${blocks.join('\n')}\n`);
 const task = (id, { status = 'todo', owner = 'infra-engineer', depends } = {}) =>
@@ -15,19 +17,19 @@ const task = (id, { status = 'todo', owner = 'infra-engineer', depends } = {}) =
 test('the header documents the status values and the file uses nothing else', () => {
   assert.ok(documented.length >= 8, `documented: ${documented.join(', ')}`);
   for (const must of ['todo', 'in-progress', 'in-review', 'done', 'blocked', 'needs-mac-verification']) assert.ok(documented.includes(must), must);
-  const tasks = parseBacklog(text);
+  const tasks = readBacklog();
   assert.ok(tasks.length > 800, `parsed ${tasks.length} tasks`);
   const used = new Set(tasks.map((t) => t.status));
   for (const word of documented) assert.ok(used.has(word) , `${word} is documented but unused`);
 });
 
 test('the real backlog: no unknown status, no missing owner, no duplicate id, no dangling dependency', () => {
-  assert.deepEqual(validateBacklog(parseBacklog(text), documented), []);
+  assert.deepEqual(validateBacklog(readBacklog(), documented), []);
 });
 
 test('every `- status:` line of the file belongs to a parsed task', () => {
   const statusLines = text.split('\n').filter((l) => l.startsWith('- status:')).length;
-  const tasks = parseBacklog(text);
+  const tasks = readBacklog();
   const parsed = tasks.filter((t) => t.status !== undefined).length;
   // The header explains the format with a few example lines inside code spans, never as list items in a task.
   assert.equal(parsed, statusLines);
@@ -77,4 +79,18 @@ test('a task without a status fails, and fields of nested lists are not read', (
 test('splitStatus', () => {
   assert.deepEqual(splitStatus('needs-mac-verification (built 2026-12-10)'), { status: 'needs-mac-verification', note: '(built 2026-12-10)' });
   assert.deepEqual(splitStatus('todo'), { status: 'todo', note: '' });
+});
+
+test('DONE.md holds only done tasks and BACKLOG.md none (M19-T85)', () => {
+  const done = parseBacklog(readFileSync(DONE_FILE, 'utf8'));
+  assert.ok(done.length > 0);
+  for (const t of done) assert.equal(t.status, 'done', `${t.id} in DONE.md has status ${t.status}`);
+  for (const t of parseBacklog(openText)) assert.notEqual(t.status, 'done', `${t.id} is done: move it to DONE.md`);
+});
+
+test('a task of BACKLOG.md may depend on a task of DONE.md, and the ids stay unique across both', () => {
+  const open = parseBacklog('## M0\n\n' + task('M0-T2', { depends: 'M0-T1' }));
+  const done = parseBacklog('## M0\n\n' + task('M0-T1', { status: 'done' }));
+  assert.deepEqual(validateBacklog([...open, ...done], documented), []);
+  assert.match(validateBacklog([...open, ...open], documented).join('\n'), /duplicate task id/);
 });

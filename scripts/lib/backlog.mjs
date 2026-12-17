@@ -1,4 +1,4 @@
-// A small reader for backlog/BACKLOG.md (M19-T5). One task block starts at `### <id> <title>` and
+// A small reader for backlog/BACKLOG.md and backlog/DONE.md (M19-T5, M19-T85; finished tasks live in DONE.md). One task block starts at `### <id> <title>` and
 // runs to the next `###` or `##` heading. Fields are the `- key: value` lines of the block that
 // start in column 0 (`status`, `owner`, `depends`, `batch`, `needs`, `implements`).
 // Reused by scripts/backlog.test.mjs and by M19-T85.
@@ -6,7 +6,11 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const BACKLOG_FILE = join(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..'), 'backlog', 'BACKLOG.md');
+const BACKLOG_DIR = join(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..'), 'backlog');
+export const BACKLOG_FILE = join(BACKLOG_DIR, 'BACKLOG.md');
+export const DONE_FILE = join(BACKLOG_DIR, 'DONE.md');
+/** Both files, in the order they are read: the open queue first, then the finished tasks. */
+export const BACKLOG_FILES = [BACKLOG_FILE, DONE_FILE];
 
 const HEADING = /^###\s+(M\d+-T\d+[a-z]*|L\d+)\b\s*(.*)$/;
 const FIELD = /^- ([a-z_]+):\s*(.*)$/;
@@ -62,8 +66,14 @@ export function parseBacklog(text) {
   return tasks;
 }
 
-export function readBacklog(file = BACKLOG_FILE) {
-  return parseBacklog(readFileSync(file, 'utf8'));
+/** The text of both files joined, for checks that look at lines rather than tasks. */
+export function readBacklogText(files = BACKLOG_FILES) {
+  return files.map((f) => readFileSync(f, 'utf8')).join('\n');
+}
+
+/** Every task of BACKLOG.md and DONE.md. `line` is the line in its own file. */
+export function readBacklog(files = BACKLOG_FILES) {
+  return (Array.isArray(files) ? files : [files]).flatMap((f) => parseBacklog(readFileSync(f, 'utf8')));
 }
 
 /** The status words listed in the header of the file: the lines `- `word`: sentence` above the first `##` heading. */
