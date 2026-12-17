@@ -224,4 +224,4 @@ export interface PendingLabelPhoto {
 }
 
 /** The optional consent flags a profile write keeps when it leaves them out (ADR 0078; older app builds do not send them). */
-export const KEPT_CONSENT_FLAGS = ['ai_coach', 'coach_review'] as const;
+export const KEPT_CONSENT_FLAGS = ['ai_coach', 'coach_review', 'sharing_opt_out'] as const;

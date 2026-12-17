@@ -37,6 +37,7 @@ const PHOTO_REJECTED = '01JDR0000000000000000000B3';
 const PHOTO_PENDING = '01JDR0000000000000000000B4';
 const PHOTO_BOB = '01JDR0000000000000000000B5';
 const PROFILE = { locale: 'en', consent: { contribute_to_aggregates: true } } as const;
+const PROFILE_WITH_OPT_OUT = { locale: 'en', consent: { contribute_to_aggregates: true, sharing_opt_out: true } } as const;
 const SUBSCRIPTION = { product_id: 'explore_annual', expires_at: '2027-11-25T12:00:00.000Z', source: 'apple_transaction', environment: 'production' } as const;
 const EAN13 = '4006381333931';
 
@@ -162,7 +163,9 @@ const feedbackBody = (message: string): Record<string, unknown> => ({ vocabulary
 
 /** Alice with a bit of everything: profile, shelf, brew, recipe, label photos of three bean states, a pending upload, counters. */
 async function populate(w: World): Promise<void> {
-  expect((await w.call('PUT', '/profile', { json: PROFILE })).status).toBe(200);
+  expect((await w.call('PUT', '/profile', { json: PROFILE_WITH_OPT_OUT })).status).toBe(200);
+  // The opt-out is stored with the profile (ADR 0102); account deletion removes it with the item.
+  expect((await w.store.getProfileRecord(ALICE))?.values.consent.sharing_opt_out).toBe(true);
   // An active subscription on the profile item (M4-T8): account deletion must remove it with the item.
   w.store.profileMeta.set(userPk(ALICE), { ...w.store.profileMeta.get(userPk(ALICE)), subscription: SUBSCRIPTION });
   const shelf = ShelfEntrySchema.parse((await w.call('POST', '/shelf', { json: shelfBody() })).body);

@@ -21,11 +21,14 @@
 // counts per reason id and a few totals. Numbers only. A failed audit write
 // neither fails the run nor changes what it wrote.
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { SSMClient } from '@aws-sdk/client-ssm';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { utcDay } from '../aggregation/age.ts';
 import type { AggregateItem, RankingItem, RebuildResult, TopItem } from '../aggregation/rebuild/types.ts';
 import { NIGHTLY_RULE_VERSION, createAudit } from '../audit/writer.ts';
 import type { Audit } from '../audit/writer.ts';
+import { SHARING_SWITCH_PARAMETER_ENV, sharingSwitchReading } from '../coffeedb/switch.ts';
+import type { SwitchReading } from '../coffeedb/switch.ts';
 import { REASON_IDS } from '../generated/aggregation.ts';
 import { AggregateRepository, AuditRepository } from '../repository/index.ts';
 import { DEFAULT_SCAN_SEGMENTS, MAX_SCAN_SEGMENTS } from '../repository/scan.ts';
@@ -59,7 +62,8 @@ export function newDynamoClient(): DynamoDBClient {
 /** What the job needs from the aggregate repository (the real `AggregateRepository` fits). */
 export interface NightlyStore {
   /** Reads the table and rebuilds as pages arrive (M19-T23); `runTimeMs` is the run's clock read. */
-  scanAndRebuild(runTimeMs: number): Promise<ScanAndRebuild>;
+  /** `sharing`: the sharing switch is on, so who counts is decided from the entitlement at `runTimeMs` (ADR 0102). */
+  scanAndRebuild(runTimeMs: number, sharing: boolean): Promise<ScanAndRebuild>;
   replaceAggregates(
     next: { readonly aggregates: readonly AggregateItem[]; readonly rankings: readonly RankingItem[]; readonly tops: readonly TopItem[] },
     existing: ExistingAggregates,
@@ -75,6 +79,12 @@ export interface NightlyDependencies {
   readonly log: (line: string) => void;
   /** Called with the rebuilt set before the write (stage `rebuild`); replaceable for tests, which make it throw or measure. */
   readonly rebuild?: (result: RebuildResult) => RebuildResult;
+  /**
+   * The sharing switch (ADR 0102 point 8), read once per run. Absent, or `off`: the opt-in rule of before. `unread`
+   * (the read failed for any reason but a missing parameter): the run fails before the scan and writes nothing, because
+   * the old rule could count a subscriber who opted out. The reader never throws.
+   */
+  readonly sharingState?: () => Promise<SwitchReading>;
   /** The audit writer (M4-T35). Absent: no record. It never throws. */
   readonly audit?: Audit;
 }
@@ -82,6 +92,14 @@ export interface NightlyDependencies {
 /** The part of the Lambda context the job uses. */
 export interface NightlyContext {
   getRemainingTimeInMillis(): number;
+}
+
+/** The sharing switch could not be read: the run stops before the scan (last night's numbers stand). Fixed message, no values. */
+export class SharingSwitchUnreadError extends Error {
+  public constructor() {
+    super('the sharing switch could not be read');
+    this.name = 'SharingSwitchUnreadError';
+  }
 }
 
 type Stage = 'scan' | 'rebuild' | 'write';
@@ -115,7 +133,10 @@ export function createNightlyHandler(deps: NightlyDependencies): (event: unknown
 
     try {
       // The scan and the per-user part of the rebuild run together (stage `scan`): the brews are never all in memory.
-      const scan = await deps.store.scanAndRebuild(runTimeMs);
+      const reading = (await deps.sharingState?.()) ?? 'off';
+      if (reading === 'unread') throw new SharingSwitchUnreadError();
+      const sharing = reading === 'on';
+      const scan = await deps.store.scanAndRebuild(runTimeMs, sharing);
       stage = 'rebuild';
       const result = afterScan(scan.result);
       stage = 'write';
@@ -128,6 +149,7 @@ export function createNightlyHandler(deps: NightlyDependencies): (event: unknown
           operation: 'nightly-aggregates',
           status: 'OK',
           dry_run: dryRun,
+          sharing,
           ...timed,
           items_scanned: scan.itemsScanned,
           users_seen: result.counts.users_seen,
@@ -211,6 +233,7 @@ export async function handler(event: unknown, context: NightlyContext): Promise<
           console.log(line);
         },
       }),
+      sharingState: sharingSwitchReading({ parameterName: process.env[SHARING_SWITCH_PARAMETER_ENV], client: new SSMClient({}) }),
       now: () => Date.now(),
       log: (line) => {
         console.log(line);

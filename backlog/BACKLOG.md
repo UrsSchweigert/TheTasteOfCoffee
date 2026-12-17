@@ -11499,6 +11499,16 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - A step in `scripts/ci/steps.json` (directory `admin`: `npm ci`, `npm test`, `npx tsc --noEmit`, `npm run build`) that `scripts/local-check.sh` and the `ci.yml` jobs both run, with a `changes` filter path for `admin/` so an admin-only change starts it; `ci-ok` needs it; `scripts/ci/steps.test.mjs` and `scripts/check-workflows.mjs` stay green.
   - The step is green on `main` today (fix what is red in a separate commit, never skip or bound a test); no new third-party action, no secret.
 
+### M19-T98 Contract: PUT /profile description claims the response carries the computed entitlement, the code never returns it
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: none
+- implements: finding of the M20-T3 review (2026-12-17)
+- evidence: found in the M20-T3 review 2026-12-17: the contract's `putProfile` description says "The response carries the computed entitlement", but the code returns the stored values (and `sharing` while the sharing switch is on), never `entitlement`; the contract says one thing, the code another.
+- acceptance:
+  - Decide with a one-line change to the description (the response is the stored profile, no entitlement) unless the app needs the field; no code change. Contract tests and `scripts/check-no-free-text.sh` pass.
+
 ## M20 Sharing always on, with an opt-out for subscribers (ADR 0102, owner decision 2026-12-16; supersedes ADR 0087 and M16-T16 to T20)
 
 Owner: a person's coffees and ratings always go into the common database, this is part of onboarding, and people with a subscription may opt out; when an opted-out subscriber lapses, sharing turns on again with a one-time notice. Lawyer-gated: everything is built dark behind a build switch in the app and a server switch (SSM parameter, off in every stage); both are turned on in dev for tests (owner rule of 2026-12-10: one letter, assume ok for dev); prod and every App Store build stay as today (opt-in, off by default) until M20-T11 and M20-T13. Invariants kept: 3 distinct raters (invariant 4, ADR 0079), no free text, user id from the token, closed vocabulary, EU, pay-per-use, no new resource with a fixed fee. The shelf statistics choice of ADR 0086 (M16) is not touched.
@@ -11541,7 +11551,7 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
   - `npm test` in `infra/` pins the default `off`, the two read grants and the absence of anything wider; `cdk synth` passes. No deploy by this task (the lead runs the dev deploy under ADR 0054).
 
 ### M20-T3 Backend: store `sharing_opt_out`, return the computed `sharing`
-- status: todo
+- status: done (2026-12-17: switch-gated opt-out store, 403 for a non-subscriber, computed `sharing`, audit line; Opus review, fixes made)
 - owner: backend-engineer
 - batch: sharing-backend (T3, T4)
 - depends: M20-T1, M20-T2
@@ -11554,7 +11564,7 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
   - Tests on a fake store and DynamoDB Local where available: free, trial, subscribed, expired, lapsed after opt-out, a replayed PUT, a write with `entitlement` in the body (400).
 
 ### M20-T4 Backend: the nightly rebuild counts by entitlement, not by a flag
-- status: todo
+- status: done (2026-12-17: the rebuild counts by entitlement while the switch is on; an unreadable switch fails the night before the scan; Opus review, fixes made)
 - owner: backend-engineer
 - batch: sharing-backend (T3, T4)
 - depends: M20-T3
@@ -11596,6 +11606,7 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
 - acceptance:
   - `sharing_opt_out` travels in the profile PUT only when the build switch is on and the pulled profile carries a `sharing` object (server switch on); with either off the PUT is as today. The new app never sends `sharing_opt_out: true` unless the local entitlement says subscribed.
   - The pull stores the server's `sharing` state in memory for the screens; when the stored opt-out is true and the server says `counts_in_aggregates` true and `opt_out_available` false (the lapse), the store clears the local opt-out and the next PUT sends `false`, and a "lapse notice due" state is set for M20-T10. A pull or a second device never turns an opt-out on; a conflict keeps an opt-out only while `opt_out_available` is true (replaces the "no on either device becomes yes" rule of ADR 0025 for this field only; the old flag's rule is unchanged).
+  - After a lapse the app must leave `sharing_opt_out` out of the profile PUT or send `false`: a full profile write that still carries `true` from a person who is no longer subscribed is refused with 403 as a whole (nothing stored, also not the locale; found in the M20-T3 review).
   - Replay, conflict and offline tests (a PUT refused with 403 `entitlement_required` clears the local opt-out and queues nothing forever); `scripts/check-no-free-text.sh` passes.
 
 ### M20-T8 iOS: onboarding screen two explains the sharing, with no switch for it

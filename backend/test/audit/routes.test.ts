@@ -7,7 +7,7 @@ import { createAudit } from '../../src/audit/writer.ts';
 import { APP_BUNDLE_ID } from '../../src/apple/signed-data.ts';
 import type { ApiDependencies } from '../../src/api/router.ts';
 import { empty } from '../../src/api/http.ts';
-import { AuditRepository, Repository, SubscriptionRepository } from '../../src/repository/index.ts';
+import { AuditRepository, Repository, SubscriptionRepository, userPk } from '../../src/repository/index.ts';
 import { NOW, b64u, jws, makeChain } from '../apple/chain.ts';
 import { ALICE_SUB, BOB_SUB, harness } from '../api/helpers.ts';
 import type { Harness } from '../api/helpers.ts';
@@ -117,6 +117,32 @@ describe('consent withdrawal', () => {
     expect((await w.call('PUT', '/profile', { json: NO })).status).toBe(200);
     expect(w.audits.items.size).toBe(0);
     expect(w.auditLines).toEqual(['{"operation":"audit","status":"FAILED","process_id":"consent_withdrawal","error":"Error"}']);
+  });
+});
+
+describe('consent withdrawal under the sharing switch (ADR 0102)', () => {
+  const SUBSCRIPTION = { product_id: 'explore_annual', expires_at: '2099-01-01T00:00:00.000Z', source: 'apple_transaction', environment: 'production' } as const;
+  const OPT_OUT = { locale: 'en', consent: { contribute_to_aggregates: true, sharing_opt_out: true } };
+
+  it('records a change to an opt-out once, with ids only, and not a write of contribute_to_aggregates false', async () => {
+    const w = world({ sharingOn: () => Promise.resolve(true) });
+    await w.call('PUT', '/profile', { json: YES });
+    w.store.profileMeta.set(userPk(verifiedUserId(ALICE_SUB)), { ...w.store.profileMeta.get(userPk(verifiedUserId(ALICE_SUB))), subscription: SUBSCRIPTION });
+    expect((await w.call('PUT', '/profile', { json: NO })).status).toBe(200);
+    expect(w.audits.items.size).toBe(0);
+    expect((await w.call('PUT', '/profile', { json: OPT_OUT })).status).toBe(200);
+    expect((await w.call('PUT', '/profile', { json: OPT_OUT })).status).toBe(200);
+    expect(w.seen()).toEqual(['consent_withdrawal/request_completed/none/user']);
+    expect(w.audits.records()[0]).toMatchObject({ subject_id: ALICE_SUB });
+    expectIdsOnly(w.audits.items.values());
+  });
+
+  it('records nothing for a refused opt-out (403) or a return to sharing', async () => {
+    const w = world({ sharingOn: () => Promise.resolve(true) });
+    await w.call('PUT', '/profile', { json: YES });
+    expect((await w.call('PUT', '/profile', { json: OPT_OUT })).status).toBe(403);
+    expect((await w.call('PUT', '/profile', { json: { ...YES, consent: { ...YES.consent, sharing_opt_out: false } } })).status).toBe(200);
+    expect(w.audits.items.size).toBe(0);
   });
 });
 

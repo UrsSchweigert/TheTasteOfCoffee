@@ -49,3 +49,9 @@ More ratings in the community numbers from day one, which helps the cold start (
 
 - The 30-day trial counts as free: a person in the trial cannot opt out and shares like a free person.
 - After a lapse, every rating of the person counts again, including those made while opted out. Nothing is stored per rating for this: the nightly rebuild decides from the entitlement, so the past ratings are simply counted again.
+
+## Notes from the backend review, 2026-12-17
+
+- With the switch on, a write of `contribute_to_aggregates` from true to false is not audited as a consent withdrawal, because the server ignores that flag; only a change to `sharing_opt_out` is. If the switch is ever turned back off, the stored value of `contribute_to_aggregates` becomes the live consent again. Accepted.
+- A person who lapsed after opting out, and whose app still sends `sharing_opt_out: true` in a full profile write, gets 403 for the whole write (nothing is stored, also not the locale). After a lapse the app must leave the field out or send `false` (M20-T7).
+- The nightly rebuild reads the switch with three answers: `on`, `off` (any other value, or no such parameter) and `unread` (any other failure). On `unread` the run fails before the scan and writes nothing, so last night's numbers stand (ADR 0035); falling back to the old rule could count a subscriber who opted out. The API keeps the simple fail-closed reading, because it only decides the shape of one answer.
