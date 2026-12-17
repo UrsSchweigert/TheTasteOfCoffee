@@ -32,13 +32,44 @@ struct SharingNoticeMarker: @unchecked Sendable {
         defaults.set(version, forKey: SharingNoticeMarker.key)
     }
 
-    /// Forgets the marker, so the notice shows again.
+    /// Forgets the marker, so the notice shows again, and every account's lapse flag.
     func forget() {
         defaults.removeObject(forKey: SharingNoticeMarker.key)
+        SharingLapseFlag.forgetAll(in: defaults)
     }
 
     /// Forgets the device's marker (the deletion paths, where no instance is at hand).
     static func forget() {
         standard.forget()
+    }
+}
+
+/// Whether the "your subscription ended" notice is due for one account (ADR 0102 point 4): one flag in the app's
+/// defaults (privacy manifest reason `CA92.1`), so it survives a restart and an account switch. Phone only: not in the
+/// store, the outbox, the sync or an export, and nothing is sent. It is written before the store save that clears the
+/// opt-out, and removed when the notice is taken or the local data is removed.
+struct SharingLapseFlag: @unchecked Sendable {
+    // `UserDefaults` is thread-safe; the key is a constant.
+    static let keyPrefix = "sharingLapseNoticeDue."
+
+    private let defaults: UserDefaults
+    private let key: String
+
+    init(defaults: UserDefaults = .standard, account: AccountID) {
+        self.defaults = defaults
+        self.key = SharingLapseFlag.keyPrefix + account.rawValue
+    }
+
+    var isSet: Bool { defaults.bool(forKey: key) }
+
+    func set() { defaults.set(true, forKey: key) }
+
+    func clear() { defaults.removeObject(forKey: key) }
+
+    /// Removes the flag of every account.
+    static func forgetAll(in defaults: UserDefaults) {
+        for name in defaults.dictionaryRepresentation().keys where name.hasPrefix(keyPrefix) {
+            defaults.removeObject(forKey: name)
+        }
     }
 }

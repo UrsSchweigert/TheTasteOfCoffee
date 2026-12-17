@@ -460,7 +460,14 @@ final class FakeSyncBackend: @unchecked Sendable {
             case ("GET", "profile", 1):
                 return try profile.map { values in try reply(200, values) } ?? StubResponse(status: 404)
             case ("PUT", "profile", 1):
-                let values = try decode(API.Profile.self, request)
+                var values = try decode(API.Profile.self, request)
+                // The entitlement and the sharing state are the server's own: a write never changes them.
+                values.entitlement = profile?.entitlement
+                values.sharing = profile?.sharing
+                // Like the real server: a write that leaves `sharing_opt_out` out keeps the stored value.
+                if values.consent.sharingOptOut == nil {
+                    values.consent.sharingOptOut = profile?.consent.sharingOptOut
+                }
                 profile = values
                 return try reply(200, values)
             default:

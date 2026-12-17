@@ -83,6 +83,13 @@ final class StoreShared: @unchecked Sendable {
     /// Held while a context of this container saves (and while the main context follows a save):
     /// the main store's writes and the sync stores' saves never interleave.
     private let saveLock = NSLock()
+    /// What the sync learned about sharing for this account (ADR 0102): in memory, shared by the pull, the engine and
+    /// the screens.
+    let sharing: SharingSyncState
+
+    init(sharing: SharingSyncState = SharingSyncState()) {
+        self.sharing = sharing
+    }
 
     var willSave: StoreSaveHook? {
         get { lock.withLock { hooks.willSave } }

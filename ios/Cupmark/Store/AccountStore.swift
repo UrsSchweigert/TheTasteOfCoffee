@@ -168,7 +168,8 @@ final class AccountStore {
         // The bags' own label photos are in the account's label photo folder.
         let bagPhotos = accountID.map { id in labelPhotos.bags(for: id) }
         let looks = accountID.map { id in labelPhotos.looks(for: id) }
-        let store = AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos, bagLooks: looks)
+        let sharing = SharingSyncState(lapseFlag: accountID.map { id in SharingLapseFlag(account: id) })
+        let store = AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos, bagLooks: looks, shared: StoreShared(sharing: sharing))
         store.openOutcome = outcome
         return store
     }
@@ -179,7 +180,8 @@ final class AccountStore {
     static func inMemory(
         brewPhotoFiles: BrewPhotoFileStore? = nil,
         bagLabelPhotos: BagLabelPhotoStore? = nil,
-        bagLooks: BagLookStore? = nil
+        bagLooks: BagLookStore? = nil,
+        sharing: SharingSyncState = SharingSyncState()
     ) throws -> AccountStore {
         let configuration = ModelConfiguration(
             UUID().uuidString,
@@ -190,7 +192,7 @@ final class AccountStore {
             cloudKitDatabase: .none
         )
         let container = try ModelContainer(for: schema, configurations: configuration)
-        return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles, bagLabelPhotos: bagLabelPhotos, bagLooks: bagLooks)
+        return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles, bagLabelPhotos: bagLabelPhotos, bagLooks: bagLooks, shared: StoreShared(sharing: sharing))
     }
 
     // MARK: - Writes

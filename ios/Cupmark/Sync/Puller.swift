@@ -26,6 +26,8 @@ struct PullReport: Equatable, Sendable {
     /// When the pull's `GET /profile` started, so an answer that started before a newer one already kept
     /// (the answer to a posted subscription transaction) does not overwrite it.
     var profileRequestedAt: Date?
+    /// The pull queued a profile write (the lapse), so the engine is woken to send it.
+    var queuedProfileWrite = false
 
     /// The lists (`SyncList`) read with their change cursor, only what changed; the others were read in full.
     var incrementalLists: Set<SyncList> = []
@@ -632,13 +634,44 @@ actor Puller {
         report.profileRequestedAt = fetched.profileRequestedAt
         if let server = fetched.profile {
             report.entitlement = Entitlement(server.entitlement)
+            let sharing = store.shared.sharing
+            sharing.learn(from: server)
             if let local = try store.profile() {
                 if isPending(local) {
                     report.keptPending += 1
-                } else if (try? local.apiProfile())?.input != server.input {
+                    // A waiting edit meets the server's opt-out: true if either says true (never off by itself).
+                    if sharing.isActive, !sharing.isLapse(localOptOut: local.isSharingOptedOut) {
+                        let merged = sharing.mergedOptOut(localOptOut: local.isSharingOptedOut, server: server.consent)
+                        if merged != local.isSharingOptedOut {
+                            local.isSharingOptedOut = merged
+                        }
+                    }
+                } else {
                     // Locale and consent only: the entitlement is the server's and not stored.
-                    local.apply(server)
-                    report.updated += 1
+                    var changed = (try? local.apiProfile()).map { stored in !server.hasSameCoreValues(as: stored) } ?? true
+                    if changed {
+                        local.apply(server)
+                    }
+                    if sharing.isActive {
+                        if sharing.isLapse(localOptOut: local.isSharingOptedOut) {
+                            // The subscription ended: the opt-out is gone here and the next write says so.
+                            local.isSharingOptedOut = false
+                            local.syncState = .pendingUpdate
+                            try store.enqueueEdit(of: local)
+                            sharing.markLapse()
+                            report.queuedProfileWrite = true
+                            changed = true
+                        } else {
+                            let next = sharing.pulledOptOut(localOptOut: local.isSharingOptedOut, server: server.consent)
+                            if next != local.isSharingOptedOut {
+                                local.isSharingOptedOut = next
+                                changed = true
+                            }
+                        }
+                    }
+                    if changed {
+                        report.updated += 1
+                    }
                 }
             } else {
                 let profile = StoredProfile(server)
