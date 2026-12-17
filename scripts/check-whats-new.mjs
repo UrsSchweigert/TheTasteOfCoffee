@@ -29,6 +29,8 @@ export const NOTES_PATH = 'ios/Cupmark/WhatsNew/WhatsNewNotes.json';
 export const NOTES_FILE = join(root, NOTES_PATH);
 export const CATALOG_FILE = join(root, 'ios', 'Cupmark', 'Localizable.xcstrings');
 export const BACKLOG_FILE = join(root, 'backlog', 'BACKLOG.md');
+// Finished tasks live here (M19-T85); a release entry may name either file's tasks.
+export const DONE_FILE = join(root, 'backlog', 'DONE.md');
 export const ALLOWED_LINES = { min: 2, max: 4 };
 /**
  * App paths that do not reach a person: the UI-test stubs (Debug only), the generated contract types and the Test data
@@ -76,7 +78,7 @@ export function checkNotes(notes, catalog, languages, tasks) {
     } else {
       for (const id of ids) {
         if (typeof id !== 'string' || !/^M[0-9]+-T[0-9]+[a-z]?$/.test(id)) problems.push(`${name}: ${JSON.stringify(id)} is not a task id`);
-        else if (tasks && !tasks.has(id)) problems.push(`${name}: ${id} is not a task of backlog/BACKLOG.md`);
+        else if (tasks && !tasks.has(id)) problems.push(`${name}: ${id} is not a task of backlog/BACKLOG.md or backlog/DONE.md`);
       }
       if (new Set(ids).size !== ids.length) problems.push(`${name}: a task is named twice`);
     }
@@ -207,7 +209,7 @@ async function main(argv) {
     const { LANGUAGES } = await import('../contracts/lib/vocabulary.mjs');
     const notes = JSON.parse(readFileSync(NOTES_FILE, 'utf8'));
     const catalog = JSON.parse(readFileSync(CATALOG_FILE, 'utf8'));
-    problems.push(...checkNotes(notes, catalog, LANGUAGES, backlogTasks(readFileSync(BACKLOG_FILE, 'utf8'))));
+    problems.push(...checkNotes(notes, catalog, LANGUAGES, backlogTasks(`${readFileSync(BACKLOG_FILE, 'utf8')}\n${readFileSync(DONE_FILE, 'utf8')}`)));
   }
   for (const problem of problems) console.error(`check-whats-new: ${problem}`);
   if (problems.length === 0) console.log(`check-whats-new: ${diffOnly ? 'the notes follow the app' : 'the notes file is complete'}`);

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import {
   BACKLOG_FILE,
+  DONE_FILE,
   CATALOG_FILE,
   NOTES_FILE,
   backlogTasks,
@@ -133,7 +134,7 @@ test('the repository\'s own notes file is complete', async () => {
   const { LANGUAGES } = await import('../contracts/lib/vocabulary.mjs');
   const notes = JSON.parse(readFileSync(NOTES_FILE, 'utf8'));
   const real = JSON.parse(readFileSync(CATALOG_FILE, 'utf8'));
-  assert.deepEqual(checkNotes(notes, real, LANGUAGES, backlogTasks(readFileSync(BACKLOG_FILE, 'utf8'))), []);
+  assert.deepEqual(checkNotes(notes, real, LANGUAGES, backlogTasks(`${readFileSync(BACKLOG_FILE, 'utf8')}\n${readFileSync(DONE_FILE, 'utf8')}`)), []);
 });
 
 test('a Swift file whose code did not change (comments only) is quiet; a changed file is not (M19-T50)', () => {
