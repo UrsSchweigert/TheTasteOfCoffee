@@ -42,6 +42,13 @@ final class HighlightLookReportsTests: XCTestCase {
         return HighlightDayLedger(defaults: UserDefaults(suiteName: name) ?? .standard, now: { clock.now }, calendar: calendar, bulkStep: bulkStep, bulkCeiling: bulkCeiling)
     }
 
+    override func setUp() async throws {
+        // No super call: XCTest's own async setUp does nothing, and calling it from the main actor is rejected by
+        // Swift 6.1. The 100-coffee test looks at a hundred pictures, which takes well over a minute on a slow
+        // runner; CI caps the allowance at 180 s.
+        executionTimeAllowance = name.contains("testTheRowStopsAtOneHundred") ? 170 : 60
+    }
+
     override func tearDown() async throws {
         for name in suites {
             UserDefaults().removePersistentDomain(forName: name)
