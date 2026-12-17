@@ -168,7 +168,8 @@ final class AccountStore {
         // The bags' own label photos are in the account's label photo folder.
         let bagPhotos = accountID.map { id in labelPhotos.bags(for: id) }
         let looks = accountID.map { id in labelPhotos.looks(for: id) }
-        let store = AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos, bagLooks: looks)
+        let sharing = SharingSyncState(lapseFlag: accountID.map { id in SharingLapseFlag(account: id) })
+        let store = AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos, bagLooks: looks, shared: StoreShared(sharing: sharing))
         store.openOutcome = outcome
         return store
     }

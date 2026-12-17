@@ -305,6 +305,9 @@ final class SyncHost {
         switch result {
         case .completed(let report):
             lastPull = report
+            if report.queuedProfileWrite {
+                engine.kick()
+            }
             lastPullFailed = false
             lastPullCompletedAt = now()
             return .done

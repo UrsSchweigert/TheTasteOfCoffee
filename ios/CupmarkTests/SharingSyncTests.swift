@@ -173,20 +173,119 @@ final class SharingSyncTests: XCTestCase {
         XCTAssertTrue(try other.store.outboxOperations().isEmpty)
     }
 
-    func testAPullNeverTurnsAnOptOutOnButCanTurnItOff() async throws {
+    func testASecondDevicesOptOutArrivesByPullAndNothingIsQueued() async throws {
         let world = try makeWorld()
         world.server.backend.seed(profile: serverProfile(state: .subscribed, sharing: API.Sharing(countsInAggregates: false, optOutAvailable: true), optOut: true))
         try storeProfile(world.store, optOut: false)
 
         await pull(world)
 
-        XCTAssertEqual(try world.store.profile()?.sharingOptOut, false, "a second device's opt-out does not switch this one on")
+        XCTAssertEqual(try world.store.profile()?.sharingOptOut, true)
+        XCTAssertTrue(try world.store.outboxOperations().isEmpty)
+    }
 
-        let off = try makeWorld()
-        off.server.backend.seed(profile: serverProfile(state: .subscribed, sharing: subscribedSharing, optOut: false))
-        try storeProfile(off.store, optOut: true)
-        await pull(off)
-        XCTAssertEqual(try off.store.profile()?.sharingOptOut, false, "a second device's opt-in turns it off here")
+    func testALocaleWriteFromTheOtherDeviceDoesNotUndoTheOptOut() async throws {
+        let world = try makeWorld()
+        world.server.backend.seed(profile: serverProfile(state: .subscribed, sharing: API.Sharing(countsInAggregates: false, optOutAvailable: true), optOut: true))
+        try storeProfile(world.store, optOut: false)
+        await pull(world)
+        let profile = try XCTUnwrap(try world.store.profile())
+        try world.store.update(profile) { $0.localeID = VocabularyLanguage.allCases.first { $0 != VocabularyLanguage.fallback }?.rawValue ?? $0.localeID }
+
+        _ = await world.engine.drain()
+
+        XCTAssertEqual(try sentOptOuts(world.server), [true])
+        XCTAssertEqual(world.server.backend.storedProfile?.consent.sharingOptOut, true)
+    }
+
+    func testAWaitingEditMeetingTheServersOptOutKeepsItOn() async throws {
+        let world = try makeWorld()
+        world.server.backend.seed(profile: serverProfile(state: .subscribed, sharing: API.Sharing(countsInAggregates: false, optOutAvailable: true), optOut: true))
+        try storeProfile(world.store, optOut: false, state: .pendingUpdate)
+
+        await pull(world)
+        XCTAssertEqual(try world.store.profile()?.sharingOptOut, true, "either side true wins")
+        _ = await world.engine.drain()
+
+        XCTAssertEqual(try sentOptOuts(world.server), [true])
+        XCTAssertEqual(world.server.backend.storedProfile?.consent.sharingOptOut, true)
+    }
+
+    func testAConflictOfAnUnconfirmedProfileKeepsAnOptOutFromEitherSide() async throws {
+        let theirs = try makeWorld()
+        theirs.server.backend.seed(profile: serverProfile(state: .subscribed, sharing: API.Sharing(countsInAggregates: false, optOutAvailable: true), optOut: true))
+        try storeProfile(theirs.store, optOut: false, state: .pendingCreate)
+        _ = await theirs.engine.drain()
+        XCTAssertEqual(try theirs.store.profile()?.sharingOptOut, true)
+        XCTAssertEqual(theirs.server.backend.storedProfile?.consent.sharingOptOut, true)
+        XCTAssertTrue(try sentOptOuts(theirs.server).allSatisfy { $0 != false })
+    }
+
+    func testADeliberateOptInAgainFromOneDeviceReachesTheServerAndTheOther() async throws {
+        let b = try makeWorld()
+        b.server.backend.seed(profile: serverProfile(state: .subscribed, sharing: API.Sharing(countsInAggregates: false, optOutAvailable: true), optOut: true))
+        try storeProfile(b.store, optOut: false)
+        await pull(b)
+        XCTAssertEqual(try b.store.profile()?.sharingOptOut, true)
+        try editLocally(b.store, optOut: false)
+        _ = await b.engine.drain()
+        XCTAssertEqual(try sentOptOuts(b.server), [false])
+        XCTAssertEqual(b.server.backend.storedProfile?.consent.sharingOptOut, false)
+
+        // Device A held true and now pulls the server's false.
+        let a = try AccountStore.inMemory(sharing: SharingSyncState(isSwitchOn: true))
+        try storeProfile(a, optOut: true)
+        let result = await Puller(store: a, client: b.server.client()).pull()
+        guard case .completed = result else { return XCTFail("pull did not complete") }
+        XCTAssertEqual(try a.profile()?.sharingOptOut, false)
+    }
+
+    func testAnActiveWriteAlwaysCarriesTheFieldAndAnInactiveOneLeavesTheServersValue() async throws {
+        let active = try makeWorld()
+        active.server.backend.seed(profile: serverProfile(state: .subscribed, sharing: subscribedSharing, optOut: false))
+        try storeProfile(active.store, optOut: false)
+        await pull(active)
+        let profile = try XCTUnwrap(try active.store.profile())
+        try active.store.update(profile) { $0.localeID = VocabularyLanguage.allCases.first { $0 != VocabularyLanguage.fallback }?.rawValue ?? $0.localeID }
+        _ = await active.engine.drain()
+        XCTAssertEqual(try sentOptOuts(active.server), [false], "a write while active never leaves the field out")
+
+        let inactive = try makeWorld(isSwitchOn: false)
+        inactive.server.backend.seed(profile: serverProfile(state: .subscribed, sharing: subscribedSharing, optOut: true))
+        try storeProfile(inactive.store, optOut: false)
+        try editLocally(inactive.store, optOut: false)
+        _ = await inactive.engine.drain()
+        XCTAssertEqual(try sentOptOuts(inactive.server), [nil])
+        XCTAssertEqual(inactive.server.backend.storedProfile?.consent.sharingOptOut, true, "the server keeps what a write leaves out")
+    }
+
+    func testTheLapseNoticeFlagSurvivesANewStateAndANewStoreAndIsForgotten() async throws {
+        let suite = "SharingSyncTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let account = AccountID(subject: AuthFixtures.subject)
+        let flag = SharingLapseFlag(defaults: defaults, account: account)
+
+        let first = SharingSyncState(isSwitchOn: true, lapseFlag: flag)
+        let store = try AccountStore.inMemory(sharing: first)
+        let server = try FakeSyncServer()
+        server.backend.seed(profile: serverProfile(state: .expired, sharing: lapsedSharing, optOut: true))
+        try storeProfile(store, optOut: true)
+        let result = await Puller(store: store, client: server.client()).pull()
+        guard case .completed(let report) = result else { return XCTFail("pull did not complete") }
+        XCTAssertTrue(report.queuedProfileWrite)
+        XCTAssertTrue(first.isLapseNoticeDue)
+
+        let second = SharingSyncState(isSwitchOn: true, lapseFlag: SharingLapseFlag(defaults: defaults, account: account))
+        XCTAssertTrue(second.isLapseNoticeDue, "a new state, as after a restart")
+        let other = SharingSyncState(isSwitchOn: true, lapseFlag: SharingLapseFlag(defaults: defaults, account: AccountID(subject: "another-subject")))
+        XCTAssertFalse(other.isLapseNoticeDue, "per account")
+
+        SharingNoticeMarker(defaults: defaults).forget()
+        XCTAssertFalse(second.isLapseNoticeDue)
+        second.markLapse()
+        second.clearLapseNotice()
+        XCTAssertFalse(flag.isSet)
     }
 
     func testAPullWithTheSwitchOffLeavesTheOptOutAlone() async throws {
@@ -217,17 +316,6 @@ final class SharingSyncTests: XCTestCase {
         XCTAssertEqual(try gone.store.profile()?.sharingOptOut, false)
         XCTAssertEqual(try gone.store.profile()?.syncState, .synced)
         XCTAssertTrue(try sentOptOuts(gone.server).isEmpty, "the merged profile equals the server's, so nothing is sent")
-    }
-
-    func testAConflictNeverTakesTheServersOptOutAsOurs() async throws {
-        let world = try makeWorld()
-        world.server.backend.seed(profile: serverProfile(state: .subscribed, sharing: API.Sharing(countsInAggregates: false, optOutAvailable: true), optOut: true))
-        try storeProfile(world.store, optOut: false, state: .pendingCreate)
-
-        _ = await world.engine.drain()
-
-        XCTAssertEqual(try sentOptOuts(world.server), [false])
-        XCTAssertEqual(try world.store.profile()?.sharingOptOut, false)
     }
 
     // MARK: - A refused write

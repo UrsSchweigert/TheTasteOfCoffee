@@ -51,8 +51,8 @@ extension SyncEngine {
                 current.apply(resolved)
                 var sameAsServer = resolved.hasSameCoreValues(as: server)
                 if sharing.isActive {
-                    // An opt-out is kept only while it is available, and the server's never turns ours on.
-                    let optOut = sharing.conflictOptOut(localOptOut: current.isSharingOptedOut)
+                    // An opt-out stays true if either side says true, and only while it is available.
+                    let optOut = sharing.mergedOptOut(localOptOut: current.isSharingOptedOut, server: server.consent)
                     if optOut != current.isSharingOptedOut {
                         sharing.markLapse()
                     }

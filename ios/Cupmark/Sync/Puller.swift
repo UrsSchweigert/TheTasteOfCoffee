@@ -26,6 +26,8 @@ struct PullReport: Equatable, Sendable {
     /// When the pull's `GET /profile` started, so an answer that started before a newer one already kept
     /// (the answer to a posted subscription transaction) does not overwrite it.
     var profileRequestedAt: Date?
+    /// The pull queued a profile write (the lapse), so the engine is woken to send it.
+    var queuedProfileWrite = false
 
     /// The lists (`SyncList`) read with their change cursor, only what changed; the others were read in full.
     var incrementalLists: Set<SyncList> = []
@@ -637,6 +639,13 @@ actor Puller {
             if let local = try store.profile() {
                 if isPending(local) {
                     report.keptPending += 1
+                    // A waiting edit meets the server's opt-out: true if either says true (never off by itself).
+                    if sharing.isActive, !sharing.isLapse(localOptOut: local.isSharingOptedOut) {
+                        let merged = sharing.mergedOptOut(localOptOut: local.isSharingOptedOut, server: server.consent)
+                        if merged != local.isSharingOptedOut {
+                            local.isSharingOptedOut = merged
+                        }
+                    }
                 } else {
                     // Locale and consent only: the entitlement is the server's and not stored.
                     var changed = (try? local.apiProfile()).map { stored in !server.hasSameCoreValues(as: stored) } ?? true
@@ -650,6 +659,7 @@ actor Puller {
                             local.syncState = .pendingUpdate
                             try store.enqueueEdit(of: local)
                             sharing.markLapse()
+                            report.queuedProfileWrite = true
                             changed = true
                         } else {
                             let next = sharing.pulledOptOut(localOptOut: local.isSharingOptedOut, server: server.consent)

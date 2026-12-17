@@ -9,7 +9,9 @@ import Foundation
 /// - The state is active only when the build switch is on and the last profile answer carried a `sharing` object (the
 ///   server switch is on). Inactive, the profile is sent as before and nothing here changes it.
 /// - `true` goes out only while the entitlement of that answer is `subscribed`.
-/// - A pull or a second device never turns an opt-out on; it can only turn it off.
+/// - A pull with no waiting local edit takes the server's value both ways, so another device's opt-out and a deliberate
+///   opt-in-again arrive. When a local edit waits, or the profile was never confirmed, the opt-out stays true if either
+///   side says true: a sync never turns an opt-out off by itself, except on a lapse.
 /// - After a lapse the local opt-out is cleared, and the next write sends `false`.
 final class SharingSyncState: @unchecked Sendable {
     // Every property is read and written with `lock` held.
@@ -17,12 +19,15 @@ final class SharingSyncState: @unchecked Sendable {
     private var sharing: API.Sharing?
     private var entitlement: Entitlement?
     private var lapseDue = false
+    /// Where the lapse notice flag is kept so it survives a restart; nil keeps it in memory (tests).
+    private let lapseFlag: SharingLapseFlag?
 
     /// The build switch (`SharingAlwaysOn`).
     let isSwitchOn: Bool
 
-    init(isSwitchOn: Bool = SharingAlwaysOn.live.isOn) {
+    init(isSwitchOn: Bool = SharingAlwaysOn.live.isOn, lapseFlag: SharingLapseFlag? = nil) {
         self.isSwitchOn = isSwitchOn
+        self.lapseFlag = lapseFlag
     }
 
     /// True when the build switch is on and the server sent a `sharing` object.
@@ -42,7 +47,7 @@ final class SharingSyncState: @unchecked Sendable {
 
     /// True once the app learned that an opt-out no longer holds and the notice has not been taken.
     var isLapseNoticeDue: Bool {
-        lock.withLock { lapseDue }
+        lock.withLock { lapseFlag?.isSet ?? lapseDue }
     }
 
     /// Takes the state of a profile answer (a pull or the answer of a `PUT`).
@@ -55,7 +60,10 @@ final class SharingSyncState: @unchecked Sendable {
 
     /// The notice was shown or handled.
     func clearLapseNotice() {
-        lock.withLock { lapseDue = false }
+        lock.withLock {
+            lapseDue = false
+            lapseFlag?.clear()
+        }
     }
 
     /// The server refused a stored opt-out (403 `entitlement_required`): the person is not subscribed, whatever this
@@ -65,7 +73,7 @@ final class SharingSyncState: @unchecked Sendable {
             guard isSwitchOn else { return }
             sharing = API.Sharing(countsInAggregates: true, optOutAvailable: false)
             entitlement = Entitlement(state: .free)
-            lapseDue = true
+            raiseLapseFlag()
         }
     }
 
@@ -79,7 +87,14 @@ final class SharingSyncState: @unchecked Sendable {
 
     /// Raises the notice after the caller cleared the stored opt-out.
     func markLapse() {
-        lock.withLock { lapseDue = true }
+        lock.withLock { raiseLapseFlag() }
+    }
+
+    /// Written before the store save that clears the opt-out, so a restart in between still shows the notice. Called
+    /// with `lock` held.
+    private func raiseLapseFlag() {
+        lapseDue = true
+        lapseFlag?.set()
     }
 
     /// The `sharing_opt_out` of a profile write: nil while inactive (the write is as before), else the stored choice,
@@ -91,14 +106,21 @@ final class SharingSyncState: @unchecked Sendable {
         }
     }
 
-    /// The local opt-out after a pull: the server can turn it off, never on.
+    /// The local opt-out after a pull with no waiting local edit: the server's value both ways while the opt-out is
+    /// available (a missing value keeps ours). Not available: unchanged, a lapse is cleared by the caller.
     func pulledOptOut(localOptOut: Bool, server: API.Consent) -> Bool {
-        localOptOut && (server.sharingOptOut ?? true)
+        lock.withLock {
+            guard sharing?.optOutAvailable == true else { return localOptOut }
+            return server.sharingOptOut ?? localOptOut
+        }
     }
 
-    /// The opt-out after a conflict of a profile the server never confirmed: kept only while the opt-out is
-    /// available (this replaces "no on either device becomes yes" for this field only).
-    func conflictOptOut(localOptOut: Bool) -> Bool {
-        lock.withLock { localOptOut && (sharing?.optOutAvailable ?? false) }
+    /// The opt-out when two sides meet (a waiting local edit, or a profile the server never confirmed): true if either
+    /// side says true, and only while the opt-out is available. Not available is a lapse: false.
+    func mergedOptOut(localOptOut: Bool, server: API.Consent) -> Bool {
+        lock.withLock {
+            guard sharing?.optOutAvailable == true else { return false }
+            return localOptOut || server.sharingOptOut == true
+        }
     }
 }
