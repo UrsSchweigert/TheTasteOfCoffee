@@ -11004,7 +11004,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Every "does not appear" wait and every `Thread.sleep` in `ios/CupmarkUITests/` is replaced by waiting for a positive marker (an accessibility identifier the screen shows when it has settled, added through the existing UI-test harness only); the list of the 24 and 11 is in the pull request with the marker used for each; no test timeout is raised and no assertion is removed; the changed tests and the smoke set pass three times in a row.
 
 ### M19-T53 iOS UI tests: parallel workers by default
-- status: needs-mac-verification (built 2026-12-16 on `task/m19-t53-parallel-workers`: every UI run of `scripts/local-check.sh` (smoke, `--ui`, `--ui-full`) and so the nightly run uses 2 parallel workers by default, `--ui-workers 1` or `CUPMARK_UI_WORKERS=1` is the override, the scheme's UI target is parallelizable, the nightly script deletes leftover clones, the limits are in `ios/README.md` "UI tests: parallel workers". DEVIATION from the acceptance text: the smoke-set measurement does not favour 3 or 4 workers (UI step: 1 worker 507 s, 2 workers 460 s, 3 workers 504 s, 4 workers 558 s on the 8-core, 16 GB Mac), so the default is 2; the lead decides whether to accept that. Stability result: see the pull request text.)
+- status: done (2026-12-17: the nightly full UI run of 2026-12-17 02:30 on commit 527855bd, the first full run with two workers, passed: 2975 unit tests, 0 failures, and the full UI step ok in 73 min instead of 145 serial; its status line wrongly said the UI tests did not start, issue #750). Earlier note: needs-mac-verification (built 2026-12-16 on `task/m19-t53-parallel-workers`: every UI run of `scripts/local-check.sh` (smoke, `--ui`, `--ui-full`) and so the nightly run uses 2 parallel workers by default, `--ui-workers 1` or `CUPMARK_UI_WORKERS=1` is the override, the scheme's UI target is parallelizable, the nightly script deletes leftover clones, the limits are in `ios/README.md` "UI tests: parallel workers". DEVIATION from the acceptance text: the smoke-set measurement does not favour 3 or 4 workers (UI step: 1 worker 507 s, 2 workers 460 s, 3 workers 504 s, 4 workers 558 s on the 8-core, 16 GB Mac), so the default is 2; the lead decides whether to accept that. Stability result: see the pull request text.)
 - owner: ios-engineer
 - batch: q-uitests-1
 - depends: M19-T52
@@ -11269,7 +11269,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Tests cover a mixed account, twins, moving a brew's `brewed_at` in v2 (one item write, no `SYNC_DELETED#`), every row of the write table in both switch positions, the race of point 5 (the v2 read misses, the copy commits, then the replace or delete on the v1 path fails its condition and the retry writes the twin; also with the copy landing between the pointer and the v1 read), a page of only twins that still returns a cursor, a paged pull across both layouts that never misses a brew, give-to-get and the idempotent replay in each layout, and invariant 4 counts that are the same in both layouts (differential); docs/05 data model, docs/06 assumption line and ADR 0010 (amended) are updated.
 
 ### M19-T78 Ops: migrate dev brew items and run the drill
-- status: in-progress (tool merged in #742; dev switched to v2 in the next PR; then the copy and verify on dev are the lead's)
+- status: done for the copy (2026-12-17; the step `--finish` that deletes the old items waits for M19-T80 and the owner's yes). Dev ran the drill: tool merged in #742 after an Opus review (two fixes: UTC quiet window 01:30-03:00, differing twins untouched); dev switched to `v2` in #745 and deployed; dry run 2026-12-16 at 19:33 UTC: 21 users, 984 brews, all v1, 0 anomalies, 0 before year 1000; `--apply` copied 984 in about 1 minute, `--verify` ok (21 of 21 users equal to the snapshot); rollback tried once: `--undo-copy` undid 984 (verify ok, all v1 again), then `--apply` copied 984 again, verify ok. The server's nightly job on dev (2026-12-17 02:04 UTC, on twins) gave the same numbers as the two nights before: brews_seen 984, brews_counted 960, no_consent 24; items_scanned 3417 and 3532 before, 4407 after (the copies), duration 2.8 s and 3.2 s before, 4.0 s after. Nothing was deleted.
 - owner: backend-engineer
 - batch: alone (data)
 - depends: M19-T77, M19-T33
@@ -11508,6 +11508,16 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - evidence: found in the M20-T3 review 2026-12-17: the contract's `putProfile` description says "The response carries the computed entitlement", but the code returns the stored values (and `sharing` while the sharing switch is on), never `entitlement`; the contract says one thing, the code another.
 - acceptance:
   - Decide with a one-line change to the description (the response is the stored profile, no entitlement) unless the app needs the field; no code change. Contract tests and `scripts/check-no-free-text.sh` pass.
+
+### M19-T99 Nightly: the summary of the full UI run reads the real test count
+- status: todo
+- owner: infra-engineer
+- batch: alone (script)
+- depends: none
+- implements: GitHub issue #750 (the run of 2026-12-17 passed, the summary said "the UI tests did not start")
+- acceptance:
+  - `scripts/nightly/full-ui-run.sh` keeps the `.xcresult` of the UI step in the nightly checkout (pruned after a few runs) and the summary reads the counts with `xcrun xcresulttool get test-results summary`; with two parallel workers the log has no `Executed N tests` line, so the log is no longer the source.
+  - When the step ended ok and no count can be read the line says "passed, count unknown", never "did not start"; when the step did not run it still says so. The script tests (`scripts/nightly/*.test.mjs` or where the M19-T53 parser is tested) cover: serial log, parallel log, a missing bundle, a failed step.
 
 ## M20 Sharing always on, with an opt-out for subscribers (ADR 0102, owner decision 2026-12-16; supersedes ADR 0087 and M16-T16 to T20)
 
