@@ -450,7 +450,7 @@ if [ "$run_ios" = 1 ]; then
         # result lines can be cut by other output, so the result bundle is the first source.
         executed=""
         bundle="$(ls -dt "$DERIVED_DATA"/Logs/Test/*.xcresult 2>/dev/null | head -1 || true)"
-        if [ -n "$bundle" ] && [ "$(stat -f %m "$bundle" 2>/dev/null || stat -c %Y "$bundle" 2>/dev/null || echo 0)" -ge "$smoke_start" ]; then
+        if [ -n "$bundle" ] && [ "$(stat -c %Y "$bundle" 2>/dev/null || stat -f %m "$bundle" 2>/dev/null || echo 0)" -ge "$smoke_start" ]; then
           executed="$(xcrun xcresulttool get test-results summary --path "$bundle" --compact 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const v=JSON.parse(s).passedTests;if(Number.isInteger(v))console.log(v)}catch(e){}})' 2>/dev/null || true)"
         fi
         if [ -z "$executed" ]; then

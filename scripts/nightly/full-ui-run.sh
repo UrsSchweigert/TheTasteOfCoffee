@@ -304,7 +304,7 @@ tests="the UI tests did not start"
 failed=""
 bundle=""
 newest="$(ls -dt "$checkout"/ios/DerivedData/Logs/Test/*.xcresult 2>/dev/null | head -1 || true)"
-if [ -n "$newest" ] && [ "$(stat -f %m "$newest" 2>/dev/null || echo 0)" -ge "$run_start" ]; then
+if [ -n "$newest" ] && [ "$(stat -c %Y "$newest" 2>/dev/null || stat -f %m "$newest" 2>/dev/null || echo 0)" -ge "$run_start" ]; then
   bundle="$newest"  # made by this run, not left from an earlier night
 fi
 bundle_counts=""
