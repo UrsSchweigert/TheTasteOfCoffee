@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, utimesSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +23,7 @@ case "$2 $3" in
   "list devices") echo "    iPhone 18 Pro (99999999-9999-9999-9999-999999999999) (Shutdown)"; echo "    cupmark-nightly-2026-12-01_0230 (${OLD_UDID}) (Shutdown)" ;;
   "list runtimes") echo "iOS 26.4 (26.4 - 23E1) - com.apple.CoreSimulator.SimRuntime.iOS-26-4"; echo "iOS 27.2 (27.2 - 24B8117) - com.apple.CoreSimulator.SimRuntime.iOS-27-2"; echo "iOS 27.2 (27.2 - 24B9s) - com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4" ;;
 esac
+if [ "$2 $3" = "get test-results" ]; then [ -f "$FAKE_DIR/summary.json" ] && cat "$FAKE_DIR/summary.json" || exit 1; fi
 if [ "$2" = create ]; then [ -z "\${FAKE_NO_DEVICE:-}" ] || { echo "Invalid device type" >&2; exit 1; }; echo ${UDID}; fi
 exit 0
 `,
@@ -45,6 +46,7 @@ echo "local-check $* dest=$CUPMARK_SIM_DESTINATION" >> "$FAKE_DIR/calls.log"
 mkdir -p "$LOCAL_CHECK_LOG_DIR"
 cp "$FAKE_DIR/ui.log" "$LOCAL_CHECK_LOG_DIR/04-ios.log"
 echo "Test Suite 'CupmarkTests.xctest' started" > "$LOCAL_CHECK_LOG_DIR/03-ios.log"
+[ -z "\${FAKE_BUNDLE:-}" ] || mkdir -p "$(dirname "$0")/../ios/DerivedData/Logs/Test/New.xcresult"
 [ "\${FAKE_CODE:-0}" = 0 ] || echo "local-check: FAILED [ios] xcodebuild test-without-building (exit 65, 9 s). Full output: x"
 exit "\${FAKE_CODE:-0}"
 `;
@@ -60,7 +62,7 @@ const PAR_PASS = [...parHead, parLine('HomeScreenUITests', 'testA', 'passed'), p
 const PAR_FAIL = [...parHead, parLine('HomeScreenUITests', 'testA', 'passed'), parLine('HomeScreenUITests', 'testB', 'failed'), parLine('PaywallUITests', 'testC', 'failed', "'Clone 2 of iPhone 18 Pro - CupmarkUITests-Runner (58576)'"), parLine('PaywallUITests', 'testC', 'failed'), parLine('PaywallUITests', 'testD', 'passed'), parLine('PaywallUITests', 'testD', 'passed'), ''].join('\n');
 
 let n = 0;
-function setup({ ui = UI_PASS, checkout = true } = {}) {
+function setup({ ui = UI_PASS, checkout = true, summary } = {}) {
   const fake = join(work, `case-${(n += 1)}`);
   const bin = join(fake, 'bin');
   const dir = join(fake, 'nightly');
@@ -70,9 +72,15 @@ function setup({ ui = UI_PASS, checkout = true } = {}) {
     chmodSync(join(bin, name), 0o755);
   }
   writeFileSync(join(fake, 'ui.log'), ui);
+  if (summary !== undefined) writeFileSync(join(fake, 'summary.json'), summary);
   if (checkout) {
     mkdirSync(join(dir, 'checkout', 'scripts'), { recursive: true });
-    mkdirSync(join(dir, 'checkout', 'ios', 'DerivedData', 'Logs', 'Test', 'Old.xcresult'), { recursive: true });
+    const tdir = join(dir, 'checkout', 'ios', 'DerivedData', 'Logs', 'Test');
+    for (const [i, name] of ['Old1', 'Old2', 'Old3', 'Old4', 'Old5'].entries()) {
+      mkdirSync(join(tdir, `${name}.xcresult`), { recursive: true });
+      const t = new Date(Date.now() - (10 + i) * 86400000);
+      utimesSync(join(tdir, `${name}.xcresult`), t, t);
+    }
     writeFileSync(join(dir, 'checkout', '.git'), 'gitdir: elsewhere\n');
     writeFileSync(join(dir, 'checkout', 'scripts', 'local-check.sh'), CHECK);
     chmodSync(join(dir, 'checkout', 'scripts', 'local-check.sh'), 0o755);
@@ -109,7 +117,8 @@ test('a pass: a clean simulator is created and deleted, the full suite runs, and
   assert.match(readFileSync(join(dir, 'last-success'), 'utf8'), /^\d+ \d{4}-\d\d-\d\d \d\d:\d\d abc1234/);
   assert.ok(existsSync(join(dir, 'last-run')));
   assert.ok(!existsSync(join(dir, 'lock')), 'the lock is released');
-  assert.ok(!existsSync(join(dir, 'checkout', 'ios', 'DerivedData', 'Logs', 'Test', 'Old.xcresult')), 'old result bundles are deleted');
+  const kept = readdirSync(join(dir, 'checkout', 'ios', 'DerivedData', 'Logs', 'Test')).sort();
+  assert.deepEqual(kept, ['Old1.xcresult', 'Old2.xcresult', 'Old3.xcresult'], 'the three newest earlier result bundles stay, older ones are deleted');
   const status = run(['--status']);
   assert.equal(status.status, 0);
   assert.match(status.out, /^result: PASS$/m);
@@ -277,4 +286,38 @@ test('the script installs nothing, and the launchd template is a template', () =
   assert.doesNotMatch(plist, /\/Users\/[a-z]/i);
   assert.doesNotMatch(plist, /<key>RunAtLoad<\/key>\s*<true\/>/, 'loading the job must not start a run');
   assert.ok(plist.includes('checkout/scripts/nightly/full-ui-run.sh'));
+});
+
+// M19-T99: the counts come from the result bundle, not from the log.
+const summaryJson = (p, f, sk = 0) => JSON.stringify({ passedTests: p, failedTests: f, skippedTests: sk, totalTestCount: p + f + sk, result: f ? 'Failed' : 'Passed' });
+
+test('M19-T99: the counts are read from the result bundle, whatever the log shows', () => {
+  // A serial log, a parallel log and a log with no result lines at all: the bundle wins.
+  for (const ui of [UI_PASS, PAR_PASS, "Testing started\nTest suite 'HomeScreenUITests' started on 'Clone 1 of X'\n"]) {
+    const r = setup({ ui, summary: summaryJson(41, 0, 2) }).run([], { FAKE_BUNDLE: '1' });
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.summary, /^tests: 43 run, 41 passed, 0 failed, 2 skipped$/m);
+  }
+  const fail = setup({ ui: PAR_FAIL, summary: summaryJson(40, 3) }).run([], { FAKE_BUNDLE: '1', FAKE_CODE: '1' });
+  assert.equal(fail.status, 1, fail.out);
+  assert.match(fail.summary, /^tests: 43 run, 40 passed, 3 failed$/m);
+  assert.match(fail.summary, /^failed tests:\n {2}HomeScreenUITests\/testB\n/m);
+});
+
+test('M19-T99: a missing or unreadable bundle never says "did not start" when the step ran', () => {
+  const noBundle = setup({ ui: "Testing started\nTest suite 'HomeScreenUITests' started on 'Clone 1 of X'\n" }).run();
+  assert.equal(noBundle.status, 0, noBundle.out);
+  assert.match(noBundle.summary, /^tests: passed, count unknown$/m);
+  const unreadable = setup({ ui: "Testing started\nTest suite 'HomeScreenUITests' started on 'Clone 1 of X'\n" }).run([], { FAKE_BUNDLE: '1' });
+  assert.match(unreadable.summary, /^tests: passed, count unknown$/m);
+  const failedStep = setup({ ui: "Testing started\nTest suite 'HomeScreenUITests' started on 'Clone 1 of X'\n" }).run([], { FAKE_CODE: '1' });
+  assert.match(failedStep.summary, /^tests: failed, count unknown$/m);
+  // The step did not run at all: nothing in any log, no bundle.
+  const none = setup({ ui: 'nothing here\n' }).run();
+  assert.match(none.summary, /^tests: the UI tests did not start$/m);
+});
+
+test('M19-T99: a bundle left from an earlier night is not read as this run', () => {
+  const r = setup({ ui: 'nothing here\n', summary: summaryJson(99, 0) }).run();
+  assert.match(r.summary, /^tests: the UI tests did not start$/m);
 });

@@ -247,8 +247,11 @@ trap 'exit 1' INT TERM HUP
 
 # ---- Disk: this job's own files only ----
 find "$dir/logs" "$dir/summaries" -type f -mtime +"$keep_days" -delete 2>/dev/null || true
-# Result bundles of earlier nights (about 400 MB each).
-rm -rf "$checkout"/ios/DerivedData/Logs/Test/*.xcresult 2>/dev/null || true
+# Result bundles (about 400 MB each): the summary reads its counts from the newest one (M19-T99),
+# so the last few nights are kept and older ones go.
+ls -dt "$checkout"/ios/DerivedData/Logs/Test/*.xcresult 2>/dev/null | tail -n +4 | while read -r old_bundle; do
+  rm -rf "$old_bundle"
+done || true
 free="$(free_gb "$dir")"
 if [ "${free:-0}" -lt "$min_free_gb" ]; then
   # The build products can be made again: about 2 GB back.
@@ -295,8 +298,30 @@ duration="$(( ($(date +%s) - run_start + 30) / 60 )) min"
 # passed`, parallel runs print `Test case 'Class.method()' passed on 'Clone N of ...'` and
 # `Test suite 'X' started on 'Clone N of ...'`. Both are read; a test counts once.
 ui_log="$(grep -lE "^(Test Suite 'CupmarkUITests|Test suite '.*' started on 'Clone [0-9]+ of )" "$dir"/steps/*-ios.log 2>/dev/null | tail -1)"
+# The counts come from the result bundle (`xcresulttool get test-results summary`, M19-T99): with two
+# parallel workers the log has no `Executed N tests` line and its result lines can be cut by other
+# output. The log still names the failed tests, and gives counts when no bundle can be read.
 tests="the UI tests did not start"
 failed=""
+bundle=""
+newest="$(ls -dt "$checkout"/ios/DerivedData/Logs/Test/*.xcresult 2>/dev/null | head -1 || true)"
+if [ -n "$newest" ] && [ "$(stat -f %m "$newest" 2>/dev/null || echo 0)" -ge "$run_start" ]; then
+  bundle="$newest"  # made by this run, not left from an earlier night
+fi
+bundle_counts=""
+if [ -n "$bundle" ]; then
+  summary_json="$(xcrun xcresulttool get test-results summary --path "$bundle" --compact 2>/dev/null || true)"
+  json_num() { printf '%s' "$summary_json" | sed -nE "s/.*\"$1\" *: *([0-9]+).*/\1/p" | head -1; }
+  b_pass="$(json_num passedTests)"
+  b_fail="$(json_num failedTests)"
+  b_skip="$(json_num skippedTests)"
+  if [ -n "$b_pass" ] && [ -n "$b_fail" ]; then
+    bundle_counts="$((b_pass + b_fail + ${b_skip:-0})) run, $b_pass passed, $b_fail failed"
+    [ "${b_skip:-0}" -eq 0 ] || bundle_counts="$bundle_counts, $b_skip skipped"
+  fi
+fi
+ui_log="$(grep -lE "^(Test Suite 'CupmarkUITests|Test suite '.*' started on 'Clone [0-9]+ of )" "$dir"/steps/*-ios.log 2>/dev/null | tail -1 || true)"
+log_counts=""
 if [ -n "$ui_log" ]; then
   case_ids() { # $1 = passed|failed; prints Class/method, one per distinct test
     sed -nE \
@@ -313,7 +338,15 @@ if [ -n "$ui_log" ]; then
   [ -z "$passed_ids" ] || passed_n="$(printf '%s\n' "$passed_ids" | wc -l | tr -d ' ')"
   failed_n=0
   [ -z "$failed" ] || failed_n="$(printf '%s\n' "$failed" | wc -l | tr -d ' ')"
-  tests="$((passed_n + failed_n)) run, $passed_n passed, $failed_n failed"
+  [ "$((passed_n + failed_n))" -eq 0 ] || log_counts="$((passed_n + failed_n)) run, $passed_n passed, $failed_n failed"
+fi
+if [ -n "$bundle_counts" ]; then
+  tests="$bundle_counts"
+elif [ -n "$log_counts" ]; then
+  tests="$log_counts"
+elif [ -n "$ui_log" ] || [ -n "$bundle" ]; then
+  # The UI step ran but no count can be read.
+  if [ "$code" -eq 0 ]; then tests="passed, count unknown"; else tests="failed, count unknown"; fi
 fi
 note="$fetch_note"
 if [ "$code" -ne 0 ]; then
@@ -324,14 +357,12 @@ fi
 echo "$now $started $commit" > "$dir/last-run"
 echo "$seq" > "$dir/last-run.seq"
 if [ "$code" -eq 0 ]; then
-  # The next summary has nothing to miss, and a pass needs no result bundle.
+  # The next summary has nothing to miss. The result bundle stays (pruned to a few at the next start).
   missed=""
   echo "$now $started $commit" > "$dir/last-success"
-  rm -rf "$checkout"/ios/DerivedData/Logs/Test/*.xcresult 2>/dev/null || true
   write_summary PASS "$commit" "$duration" "$tests" "" "$note"
   exit 0
 fi
-bundle="$(ls -dt "$checkout"/ios/DerivedData/Logs/Test/*.xcresult 2>/dev/null | head -1)"
 write_summary FAIL "$commit" "$duration" "$tests" "$failed" "$note${bundle:+; result bundle: $bundle}"
 exit 1
 }

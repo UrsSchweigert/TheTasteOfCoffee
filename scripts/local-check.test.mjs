@@ -281,7 +281,7 @@ test('the ios group runs the smoke set by default when the change touches ios/Cu
 
 // ADR 0075: xcodebuild is silent about an `-only-testing` id that names no test, so the smoke step
 // counts. Run for real in a throwaway repository, with a stub `xcodebuild` first on PATH.
-function smokeRun({ executed, list } = {}) {
+function smokeRun({ executed, list, log } = {}) {
   const repo = mkdtempSync(join(tmpdir(), 'local-check-smoke-'));
   try {
     for (const f of ['scripts/local-check.sh', 'scripts/ci/steps.mjs', 'scripts/ci/steps.json', '.github/workflows/ci.yml', 'scripts/ci/smoke-ui-tests.txt', '.nvmrc']) {
@@ -289,6 +289,7 @@ function smokeRun({ executed, list } = {}) {
       copyFileSync(join(root, f), join(repo, f));
     }
     if (list !== undefined) writeFileSync(join(repo, 'scripts', 'ci', 'smoke-ui-tests.txt'), list);
+    if (log !== undefined) writeFileSync(join(repo, 'fake.log'), log);
     mkdirSync(join(repo, 'ios'));
     mkdirSync(join(repo, 'bin'));
     writeFileSync(
@@ -297,7 +298,7 @@ function smokeRun({ executed, list } = {}) {
 echo "$*" >> "${repo}/xcodebuild.log"
 case "$*" in
   -version) echo "Xcode 99" ;;
-  *-only-testing:CupmarkUITests/*) printf '\\t Executed %s tests, with 0 failures (0 unexpected) in 1.0 (1.0) seconds\\n' "$FAKE_EXECUTED" ;;
+  *-only-testing:CupmarkUITests/*) if [ -n "$FAKE_LOG" ]; then cat "$FAKE_LOG"; else printf '\\t Executed %s tests, with 0 failures (0 unexpected) in 1.0 (1.0) seconds\\n' "$FAKE_EXECUTED"; fi ;;
   *-only-testing:CupmarkTests*) printf '\\t Executed 5 tests, with 0 failures (0 unexpected) in 1.0 (1.0) seconds\\n' ;;
 esac
 `,
@@ -305,7 +306,7 @@ esac
     );
     const r = spawnSync('bash', [join(repo, 'scripts', 'local-check.sh'), '--only', 'ios', '--ui-smoke'], {
       encoding: 'utf8',
-      env: { PATH: `${join(repo, 'bin')}:${process.env.PATH}`, HOME: repo, ...GIT_ENV, CUPMARK_SIM_DESTINATION: 'platform=iOS Simulator,id=stub', LOCAL_CHECK_LOG_DIR: join(repo, 'logs'), FAKE_EXECUTED: String(executed) },
+      env: { PATH: `${join(repo, 'bin')}:${process.env.PATH}`, HOME: repo, ...GIT_ENV, CUPMARK_SIM_DESTINATION: 'platform=iOS Simulator,id=stub', LOCAL_CHECK_LOG_DIR: join(repo, 'logs'), FAKE_EXECUTED: String(executed), FAKE_LOG: log === undefined ? '' : join(repo, 'fake.log') },
     });
     let calls = '';
     try {
@@ -367,4 +368,23 @@ test('the script cannot reach AWS and never deploys', () => {
   for (const s of list(['--ios', '--ui-full'], { env: { DYNAMODB_ENDPOINT: 'x' } }).steps) {
     assert.doesNotMatch(s.cmd, /deploy|destroy|bootstrap|push/);
   }
+});
+
+// M19-T99: a parallel run has no "Executed N tests" line, and a result line can be cut by other output.
+const parallelLog = (n, { cut = false, failedOne = false } = {}) =>
+  Array.from({ length: n }, (_, i) => {
+    if (cut && i === 3) return "Test case 'HomeScreenUITests.testTheTit2026-12-17 10:00:00.000 xcodebuild[1:2] IDELaunchParametersSnapshot";
+    if (failedOne && i === 3) return `Test case 'HomeScreenUITests.test${i}()' failed on 'Clone 1 of iPhone' (1.0 seconds)`;
+    return `Test case 'HomeScreenUITests.test${i}()' passed on 'Clone ${(i % 2) + 1} of iPhone' (1.0 seconds)`;
+  }).join('\n') + '\n';
+
+test('M19-T99: the smoke count survives a result line cut by interleaved output, and still fails on a missing test', () => {
+  assert.equal(smokeRun({ log: parallelLog(smokeEntries) }).status, 0);
+  const cut = smokeRun({ log: parallelLog(smokeEntries, { cut: true }) });
+  assert.equal(cut.status, 0, cut.out);
+  const missing = smokeRun({ log: parallelLog(smokeEntries - 1) });
+  assert.equal(missing.status, 1, missing.out);
+  assert.match(missing.out, new RegExp(`xcodebuild executed ${smokeEntries - 1}\\.`));
+  const failedOne = smokeRun({ log: parallelLog(smokeEntries, { failedOne: true }) });
+  assert.equal(failedOne.status, 1, failedOne.out);
 });
