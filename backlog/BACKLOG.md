@@ -11490,13 +11490,13 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Tests cover the server answer and the page (the select shows the names, filtering still sends the id); the owner checks it once on the dev admin page.
 
 ### M19-T97 CI and local check: run the admin page tests, type check and build
-- status: in-progress
+- status: done
 - owner: infra-engineer
 - batch: alone (CI)
 - depends: none
 - implements: finding of the T96 review (2026-12-16): `admin/` has 336 tests, a type check and a build, and no CI job, no `scripts/ci/steps.json` step and no `scripts/local-check.sh` group runs them, so the admin page has no automatic gate.
 - acceptance:
-  - A step in `scripts/ci/steps.json` (directory `admin`: `npm ci`, `npm test`, `npx tsc --noEmit`, `npm run build`) that `scripts/local-check.sh` and the `ci.yml` jobs both run, with a `changes` filter path for `admin/` so an admin-only change starts it; `ci-ok` needs it; `scripts/ci/steps.test.mjs` and `scripts/check-workflows.mjs` stay green.
+  - A step in `scripts/ci/steps.json` (directory `admin`: `npm ci`, `npm test`, `npx tsc --noEmit`, `npm run build`) that `scripts/local-check.sh` and the `ci.yml` jobs both run, with a `changes` filter path for `admin/` so an admin-only change starts it; `ci-ok` needs it; `scripts/ci/steps.test.mjs` and `scripts/check-workflows.mjs` stay green. Done as: the job runs on every pull request and push (no path filter, on purpose: no other non-iOS job is filtered, the admin page imports `contracts/`, and the cost is about 1 to 2 minutes).
   - The step is green on `main` today (fix what is red in a separate commit, never skip or bound a test); no new third-party action, no secret.
 
 ### M19-T98 Contract: PUT /profile description claims the response carries the computed entitlement, the code never returns it
