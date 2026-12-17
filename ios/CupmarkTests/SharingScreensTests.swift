@@ -7,12 +7,13 @@ import XCTest
 final class SharingScreensTests: XCTestCase {
     private var suites: [String] = []
 
-    override func tearDown() {
+    override func tearDown() async throws {
         for name in suites {
             UserDefaults(suiteName: name)?.removePersistentDomain(forName: name)
         }
         suites = []
-        super.tearDown()
+        // No super call: XCTest's own async tearDown does nothing, and calling it from the main actor would send
+        // `self` off it, which Swift 6.1 rejects.
     }
 
     // MARK: - Fixtures
