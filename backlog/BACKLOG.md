@@ -11507,7 +11507,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - implements: finding of the M20-T3 review (2026-12-17)
 - evidence: found in the M20-T3 review 2026-12-17: the contract's `putProfile` description says "The response carries the computed entitlement", but the code returns the stored values (and `sharing` while the sharing switch is on), never `entitlement`; the contract says one thing, the code another.
 - acceptance:
-  - Decide with a one-line change to the description (the response is the stored profile, no entitlement) unless the app needs the field; no code change. Contract tests and `scripts/check-no-free-text.sh` pass.
+  - Decide with a one-line change to the description (the response is the stored profile, no entitlement) unless the app needs the field; no code change. Found while building M20-T14 (2026-12-17): the app does NOT need the field on the PUT answer (it learns the entitlement from GET /profile only). Also reword contracts/openapi.yaml ~lines 4344-4345 ("the app treats an absent entitlement as free"): that holds for GET /profile only; the sharing state keeps its last entitlement when an answer carries none. Wait for M20-T14 to merge first. Contract tests and `scripts/check-no-free-text.sh` pass.
 
 ### M19-T99 Nightly: the summary of the full UI run reads the real test count
 - status: todo
