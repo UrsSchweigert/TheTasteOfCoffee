@@ -88,7 +88,7 @@ function setup({ ui = UI_PASS, checkout = true, summary } = {}) {
   const run = (args = [], env = {}) => {
     const r = spawnSync('bash', [SCRIPT, ...args], {
       encoding: 'utf8',
-      env: { PATH: `${bin}:/usr/bin:/bin`, HOME: fake, FAKE_DIR: fake, CUPMARK_NIGHTLY_DIR: dir, CUPMARK_NIGHTLY_REPO: join(fake, 'repo'), ...env },
+      env: { PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`, HOME: fake, FAKE_DIR: fake, CUPMARK_NIGHTLY_DIR: dir, CUPMARK_NIGHTLY_REPO: join(fake, 'repo'), ...env },
     });
     const calls = existsSync(join(fake, 'calls.log')) ? readFileSync(join(fake, 'calls.log'), 'utf8') : '';
     const read = (name) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : '');
@@ -289,7 +289,7 @@ test('the script installs nothing, and the launchd template is a template', () =
 });
 
 // M19-T99: the counts come from the result bundle, not from the log.
-const summaryJson = (p, f, sk = 0) => JSON.stringify({ passedTests: p, failedTests: f, skippedTests: sk, totalTestCount: p + f + sk, result: f ? 'Failed' : 'Passed' });
+const summaryJson = (p, f, sk = 0) => JSON.stringify({ devicesAndConfigurations: [{ device: {}, passedTests: 7, failedTests: 1, skippedTests: 0 }, { device: {}, passedTests: 900, failedTests: 0, skippedTests: 0 }], passedTests: p, failedTests: f, skippedTests: sk, totalTestCount: p + f + sk, result: f ? 'Failed' : 'Passed' });
 
 test('M19-T99: the counts are read from the result bundle, whatever the log shows', () => {
   // A serial log, a parallel log and a log with no result lines at all: the bundle wins.
@@ -305,6 +305,10 @@ test('M19-T99: the counts are read from the result bundle, whatever the log show
 });
 
 test('M19-T99: a missing or unreadable bundle never says "did not start" when the step ran', () => {
+  const empty = setup({ ui: PAR_PASS, summary: summaryJson(0, 0) }).run([], { FAKE_BUNDLE: '1' });
+  assert.match(empty.summary, /^tests: 3 run, 3 passed, 0 failed$|^tests: passed, count unknown$/m);
+  const emptyNoLog = setup({ ui: "Testing started\nTest suite 'HomeScreenUITests' started on 'Clone 1 of X'\n", summary: summaryJson(0, 0) }).run([], { FAKE_BUNDLE: '1' });
+  assert.match(emptyNoLog.summary, /^tests: passed, count unknown$/m);
   const noBundle = setup({ ui: "Testing started\nTest suite 'HomeScreenUITests' started on 'Clone 1 of X'\n" }).run();
   assert.equal(noBundle.status, 0, noBundle.out);
   assert.match(noBundle.summary, /^tests: passed, count unknown$/m);

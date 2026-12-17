@@ -281,7 +281,7 @@ test('the ios group runs the smoke set by default when the change touches ios/Cu
 
 // ADR 0075: xcodebuild is silent about an `-only-testing` id that names no test, so the smoke step
 // counts. Run for real in a throwaway repository, with a stub `xcodebuild` first on PATH.
-function smokeRun({ executed, list, log } = {}) {
+function smokeRun({ executed, list, log, summary } = {}) {
   const repo = mkdtempSync(join(tmpdir(), 'local-check-smoke-'));
   try {
     for (const f of ['scripts/local-check.sh', 'scripts/ci/steps.mjs', 'scripts/ci/steps.json', '.github/workflows/ci.yml', 'scripts/ci/smoke-ui-tests.txt', '.nvmrc']) {
@@ -290,15 +290,20 @@ function smokeRun({ executed, list, log } = {}) {
     }
     if (list !== undefined) writeFileSync(join(repo, 'scripts', 'ci', 'smoke-ui-tests.txt'), list);
     if (log !== undefined) writeFileSync(join(repo, 'fake.log'), log);
+    if (summary !== undefined) {
+      writeFileSync(join(repo, 'summary.json'), summary);
+      mkdirSync(join(repo, 'bin'), { recursive: true });
+      writeFileSync(join(repo, 'bin', 'xcrun'), `#!/bin/bash\ncat "${repo}/summary.json"\n`, { mode: 0o755 });
+    }
     mkdirSync(join(repo, 'ios'));
-    mkdirSync(join(repo, 'bin'));
+    mkdirSync(join(repo, 'bin'), { recursive: true });
     writeFileSync(
       join(repo, 'bin', 'xcodebuild'),
       `#!/bin/bash
 echo "$*" >> "${repo}/xcodebuild.log"
 case "$*" in
   -version) echo "Xcode 99" ;;
-  *-only-testing:CupmarkUITests/*) if [ -n "$FAKE_LOG" ]; then cat "$FAKE_LOG"; else printf '\\t Executed %s tests, with 0 failures (0 unexpected) in 1.0 (1.0) seconds\\n' "$FAKE_EXECUTED"; fi ;;
+  *-only-testing:CupmarkUITests/*) [ ! -f "${repo}/summary.json" ] || mkdir -p "${repo}/ios/DerivedData/Logs/Test/X.xcresult"; if [ -n "$FAKE_LOG" ]; then cat "$FAKE_LOG"; else printf '\\t Executed %s tests, with 0 failures (0 unexpected) in 1.0 (1.0) seconds\\n' "$FAKE_EXECUTED"; fi ;;
   *-only-testing:CupmarkTests*) printf '\\t Executed 5 tests, with 0 failures (0 unexpected) in 1.0 (1.0) seconds\\n' ;;
 esac
 `,
@@ -387,4 +392,12 @@ test('M19-T99: the smoke count survives a result line cut by interleaved output,
   assert.match(missing.out, new RegExp(`xcodebuild executed ${smokeEntries - 1}\\.`));
   const failedOne = smokeRun({ log: parallelLog(smokeEntries, { failedOne: true }) });
   assert.equal(failedOne.status, 1, failedOne.out);
+});
+
+test('M19-T99: the smoke count reads the top-level totals of the xcresult summary, not a device entry', () => {
+  const sum = (n) => JSON.stringify({ devicesAndConfigurations: [{ passedTests: 3 }, { passedTests: 999 }], passedTests: n, failedTests: 0 });
+  assert.equal(smokeRun({ log: 'no result lines\n', summary: sum(smokeEntries) }).status, 0);
+  const short = smokeRun({ log: 'no result lines\n', summary: sum(smokeEntries - 1) });
+  assert.equal(short.status, 1, short.out);
+  assert.match(short.out, new RegExp(`xcodebuild executed ${smokeEntries - 1}\\.`));
 });

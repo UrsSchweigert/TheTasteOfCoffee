@@ -297,7 +297,6 @@ duration="$(( ($(date +%s) - run_start + 30) / 60 )) min"
 # Two xcodebuild log formats (M19-T53): serial runs print `Test Case '-[CupmarkUITests.Class method]'
 # passed`, parallel runs print `Test case 'Class.method()' passed on 'Clone N of ...'` and
 # `Test suite 'X' started on 'Clone N of ...'`. Both are read; a test counts once.
-ui_log="$(grep -lE "^(Test Suite 'CupmarkUITests|Test suite '.*' started on 'Clone [0-9]+ of )" "$dir"/steps/*-ios.log 2>/dev/null | tail -1)"
 # The counts come from the result bundle (`xcresulttool get test-results summary`, M19-T99): with two
 # parallel workers the log has no `Executed N tests` line and its result lines can be cut by other
 # output. The log still names the failed tests, and gives counts when no bundle can be read.
@@ -311,11 +310,12 @@ fi
 bundle_counts=""
 if [ -n "$bundle" ]; then
   summary_json="$(xcrun xcresulttool get test-results summary --path "$bundle" --compact 2>/dev/null || true)"
-  json_num() { printf '%s' "$summary_json" | sed -nE "s/.*\"$1\" *: *([0-9]+).*/\1/p" | head -1; }
+  # Top-level keys only: devicesAndConfigurations holds per-device numbers of the same names.
+  json_num() { printf '%s' "$summary_json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const v=JSON.parse(s)[process.argv[1]];if(Number.isInteger(v))console.log(v)}catch(e){}})' "$1" 2>/dev/null || true; }
   b_pass="$(json_num passedTests)"
   b_fail="$(json_num failedTests)"
   b_skip="$(json_num skippedTests)"
-  if [ -n "$b_pass" ] && [ -n "$b_fail" ]; then
+  if [ -n "$b_pass" ] && [ -n "$b_fail" ] && [ "$((b_pass + b_fail))" -gt 0 ]; then
     bundle_counts="$((b_pass + b_fail + ${b_skip:-0})) run, $b_pass passed, $b_fail failed"
     [ "${b_skip:-0}" -eq 0 ] || bundle_counts="$bundle_counts, $b_skip skipped"
   fi
