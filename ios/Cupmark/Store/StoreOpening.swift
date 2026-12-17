@@ -5,7 +5,7 @@ import SwiftData
 // Opening an account's store file with the one baseline schema (M19-T83, ADR 0025 addendum 2026-12-15).
 //
 // The schema versions 1 to 13 were squashed into one baseline before the public launch. A store written by version 13
-// has the baseline's model and opens as it is. A store of an older version (only on development and TestFlight devices)
+// is taken to version 14 by the migration plan (`StoreSchemaV14.swift`), and one of version 14 opens as it is. A store of an older version (only on development and TestFlight devices)
 // is first opened as usual: SwiftData migrates it on its own when it can infer the change from the model the store
 // file keeps. When that open fails and the file's model is not the baseline's, the file is of an old version the app
 // can no longer read: its local copy is reset, nothing else. The store files are removed and a new, empty store is
@@ -33,22 +33,28 @@ enum StoreOpening {
         schema: Schema,
         configuration: ModelConfiguration,
         url: URL,
-        models: [any PersistentModel.Type] = CupmarkSchemaV13.models
+        migrationPlan: (any SchemaMigrationPlan.Type)? = CupmarkMigrationPlan.self,
+        models: [any PersistentModel.Type] = CupmarkSchemaV14.models
     ) throws -> (container: ModelContainer, outcome: StoreOpenOutcome) {
         do {
-            return (try ModelContainer(for: schema, configurations: configuration), .opened)
+            return (try ModelContainer(for: schema, migrationPlan: migrationPlan, configurations: configuration), .opened)
         } catch {
+            // A store of version 13 is taken to version 14 by the plan. A file of an older version the plan does not list
+            // (versions 1 to 12) is migrated by SwiftData from the model the file keeps, as before the plan existed.
+            if migrationPlan != nil, let migrated = try? ModelContainer(for: schema, configurations: configuration) {
+                return (migrated, .opened)
+            }
             guard isOfAnotherSchema(url, models: models) else {
                 throw error
             }
             try removeStoreFiles(at: url)
-            return (try ModelContainer(for: schema, configurations: configuration), .reset)
+            return (try ModelContainer(for: schema, migrationPlan: migrationPlan, configurations: configuration), .reset)
         }
     }
 
     /// True only when the file at `url` exists, its metadata can be read, and that metadata does not fit the model of
     /// `models`. False for a missing or unreadable file (a locked device), and for a file of the baseline itself.
-    static func isOfAnotherSchema(_ url: URL, models: [any PersistentModel.Type] = CupmarkSchemaV13.models) -> Bool {
+    static func isOfAnotherSchema(_ url: URL, models: [any PersistentModel.Type] = CupmarkSchemaV14.models) -> Bool {
         guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
             return false
         }
