@@ -214,8 +214,13 @@ final class UITestHarness {
                         UITestSharing.seed(store, entitlement: launch.entitlement)
                         return store
                     },
+                    // The engine sends nothing, unless the launch has the stubbed network of the sharing flow: then the
+                    // outbox and the pull run against the stub (`UITestSharingNetwork`).
                     makeEngine: { _, store in
-                        SyncEngine(store: store, client: client, isCurrentAccount: { false })
+                        SyncEngine(store: store, client: client, isCurrentAccount: { UITestSharingNetwork.isOn() })
+                    },
+                    makePuller: { _, store in
+                        UITestSharingNetwork.isOn() ? Puller(store: store, client: client, isCurrentAccount: { true }) : nil
                     },
                     labelPhotos: LabelPhotoFolders(root: FileManager.default.temporaryDirectory.appending(path: "CupmarkUITestLabelPhotos")),
                     brewPhotos: nil

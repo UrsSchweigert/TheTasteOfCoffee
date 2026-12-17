@@ -50,7 +50,7 @@ final class SharingFlowUITests: XCTestCase {
         // The first write of the profile says nothing about an opt-out: the rule is not known to the phone yet.
         let gear = app.buttons["shelf-settings"]
         XCTAssertTrue(gear.waitForExistence(timeout: 30), "the home screen did not follow onboarding")
-        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["put-opt-out-none": 1], in: app), "the profile was not written")
+        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["put-opt-out-none": 1], in: app), "the profile was not written: \(UITestKit.element("ui-test-stub-traffic", in: app).label)")
         XCTAssertFalse(UITestKit.element("sharing-notice", in: app).exists, "a new person gets no notice")
         gear.tap()
 
