@@ -2867,17 +2867,6 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - Dry run, confirm and an audit record with ids only; the code, link and texts never in an audit record or a log (test).
   - Tests: `backend/test/admin/deals.test.ts` with made-up merchant ids and hosts only.
 
-### M12-T58 Infra: the picture function reads the profile; the budget setting
-- status: todo
-- owner: infra-engineer
-- batch: alone (infra)
-- depends: M12-T54, M12-T55
-- implements: ADR 0093 points 2.3 and 14; CLAUDE.md invariants 5, 6, 9
-- acceptance:
-  - The role of `cupmark-<stage>-pictures` may `dynamodb:GetItem` on the existing table, limited to profile keys as far as IAM allows (template test pins the action, the table ARN and the condition; no write, query or scan).
-  - The stage configuration holds the hourly CoffeeDB budget (dev and prod 800) passed to the API function; template test.
-  - No new resource; `cupmark-` names and tags; no other project's resource referenced; `cdk synth` and `npm test` in `infra/` pass. Not deployed.
-
 ### M12-T59 Infra: the deals routes and the Awin publisher id setting
 - status: todo
 - owner: infra-engineer

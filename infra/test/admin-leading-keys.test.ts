@@ -104,7 +104,7 @@ describe.each(STAGES)('stage %s: the synthesised role', (stage) => {
       .map((r) => r.Properties.RoleName)
       .sort();
     expect(withCondition).toEqual(
-      [`cupmark-${stage}-admin-read`, `cupmark-${stage}-nightly-aggregates`, ...(stage === 'dev' ? [`cupmark-${stage}-highlight-daily`] : [])].sort(),
+      [`cupmark-${stage}-admin-read`, `cupmark-${stage}-nightly-aggregates`, `cupmark-${stage}-pictures`, ...(stage === 'dev' ? [`cupmark-${stage}-highlight-daily`] : [])].sort(),
     );
   });
 });

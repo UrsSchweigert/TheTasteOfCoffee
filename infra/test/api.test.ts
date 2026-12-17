@@ -471,6 +471,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         APPLE_ENVIRONMENTS: stage === 'prod' ? 'Sandbox,Production' : 'Sandbox',
         ...(stage === 'prod' ? {} : { PICTURE_DAILY_CAP: '1000', LOOK_REPORT_DAILY_CAP: '1000', DAILY_JOB_CALL_CAP: '40' }),
         // M19-T28: the write rate limit is off by default in both stages (no counter write, no cost).
+        COFFEEDB_HOURLY_BUDGET: '800',
         WRITE_RATE_LIMIT_ENABLED: 'false',
         WRITE_RATE_LIMIT_PER_MINUTE: '120',
         BREW_KEY_LAYOUT: stage === 'prod' ? 'v1' : 'v2',
