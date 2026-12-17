@@ -18,6 +18,7 @@ const NOT_READ: Readonly<Record<string, string>> = {
   'src/repository/admin-write-repository.ts': 'reached through the repository/index.ts barrel; the write repository is built by no read route (M4-T37 routes get their own function)',
   'src/repository/audit-repository.ts': 'reached through the repository/index.ts barrel; the admin read store has its own audit queries',
   'src/repository/coach-repository.ts': 'reached through the repository/index.ts barrel; the coach is not served by this function',
+  'src/repository/repository-shelf-community.ts': 'reached through the repository/index.ts barrel; the caller\'s own shelf and brews for GET /shelf_community (M4-T47) are the API function\'s, in the caller\'s partition; no admin route reads them',
   'src/repository/repository-sync.ts': 'reached through the repository/index.ts barrel; the change markers, deletion records and idempotency keys are the API function\'s, in the caller\'s partition (M19-T60, M19-T63); no admin route reads them',
   'src/repository/subscription-repository.ts': 'reached through the repository/index.ts barrel; the admin read store reads the subscription items itself',
   'src/repository/validation-repository.ts': 'reached through the repository/index.ts barrel; validation marks are written by the nightly job',

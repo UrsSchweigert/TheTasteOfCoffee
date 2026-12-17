@@ -90,6 +90,7 @@ const REPOSITORY_METHODS: readonly string[] = [
   'replaceBrew',
   'replaceRecipe',
   'replaceShelfEntry',
+  'shelfCommunityScope',
   'verifyBean',
 ];
 
@@ -111,6 +112,7 @@ const INDEX_EXPORTS: readonly string[] = [
   'BATCH_WRITE_CONCURRENCY',
   'BATCH_WRITE_SIZE',
   'BarcodeTakenError',
+  'BatchReadUnavailableError',
   'BeanNotFoundError',
   'BeanNotUnverifiedError',
   'COACH_BRAKE_MARGIN_SECONDS',
@@ -157,6 +159,7 @@ const INDEX_EXPORTS: readonly string[] = [
   'Repository',
   'RepositoryError',
   'SCAN_PAGE_SIZE',
+  'SHELF_COMMUNITY_LIMIT',
   'SORT_KEY',
   'STREAM_VIEW_TYPE',
   'SYNC_DELETED_PAGE',

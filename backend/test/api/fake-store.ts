@@ -51,7 +51,8 @@ import {
   labelPhotoUploadCounterKey,
   pendingLabelPhotoKey,
 } from '../../src/repository/index.ts';
-import type { PendingLabelPhoto } from '../../src/repository/index.ts';
+import type { PendingLabelPhoto, ShelfCommunityScope } from '../../src/repository/index.ts';
+import { SHELF_COMMUNITY_LIMIT } from '../../src/repository/index.ts';
 import { AccountDeletedError, CatalogueCoffeeTakenError, TOMBSTONE_TTL_SECONDS } from '../../src/repository/index.ts';
 import type { AccountPhotos, AccountTombstone, ExportItems, ProfileRecord } from '../../src/repository/index.ts';
 import type { StoredSubscription } from '../../src/entitlement/entitlement.ts';
@@ -338,6 +339,24 @@ export class FakeStore implements ApiStore {
     this.calls.push('hasRatedBrewOfBean');
     const p = this.#of(user);
     return Promise.resolve([...p.brews.values()].some((brew) => brew.values.rating !== undefined && p.shelf.get(brew.values.shelf_entry_id)?.values.bean_id === beanId));
+  }
+
+  /** Like the repository: current beans in shelf order (position, then creation order, then id), at most 50, and the beans of the caller's rated brews. */
+  public shelfCommunityScope(user: UserId, options: { readonly withRated: boolean }): Promise<ShelfCommunityScope> {
+    this.calls.push('shelfCommunityScope');
+    const p = this.#of(user);
+    const order = [...p.shelf.values()].map((entry, index) => ({ entry, index }));
+    const current = order
+      .filter(({ entry }) => entry.values.finished !== true)
+      .sort((a, b) => (a.entry.values.position ?? Infinity) - (b.entry.values.position ?? Infinity) || a.index - b.index || a.entry.shelf_entry_id.localeCompare(b.entry.shelf_entry_id));
+    const beanIds = [...new Set(current.map(({ entry }) => entry.values.bean_id))].slice(0, SHELF_COMMUNITY_LIMIT);
+    if (!options.withRated) return Promise.resolve({ beanIds });
+    const rated = new Set<string>();
+    for (const brew of p.brews.values()) {
+      const bean = p.shelf.get(brew.values.shelf_entry_id)?.values.bean_id;
+      if (brew.values.rating !== undefined && bean !== undefined) rated.add(bean);
+    }
+    return Promise.resolve({ beanIds, ratedBeanIds: rated });
   }
 
   public listRecipes(user: UserId, options: ListOptions = {}): Promise<Page<Recipe>> {

@@ -140,3 +140,12 @@ export function canonical(value: unknown): string {
   }
   return JSON.stringify(value);
 }
+
+/** What the batch read of a bean item needs: its key and its status. */
+const StoredBeanStatus = KeyAttributes.extend({ status: z.enum(['unverified', 'verified', 'rejected', 'draft']) }).loose();
+
+/** The status of a stored bean item, or undefined if it does not decode. */
+export function decodeStoredBeanStatus(item: unknown): { readonly pk: string; readonly sk: string; readonly status: 'unverified' | 'verified' | 'rejected' | 'draft' } | undefined {
+  const parsed = StoredBeanStatus.safeParse(item);
+  return parsed.success ? { pk: parsed.data.pk, sk: parsed.data.sk, status: parsed.data.status } : undefined;
+}

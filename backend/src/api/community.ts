@@ -52,8 +52,8 @@ const CRITERIA = CommunityCriteriaSchema.keyof().options;
 const DIMENSIONS = CommunityIntensitiesSchema.keyof().options;
 const METHOD_ORDER = MethodSchema.options;
 
-const tenths = (value: number): number => value / 10;
-const share = (percent: number): number => percent / 100;
+export const tenths = (value: number): number => value / 10;
+export const share = (percent: number): number => percent / 100;
 
 function criteriaOf(served: ServedAggregate): CommunityCriteria {
   return Object.fromEntries(
@@ -79,12 +79,12 @@ function intensitiesOf(served: ServedAggregate): CommunityIntensities | undefine
 }
 
 /** The most-picked notes, most picked first (ties in vocabulary order), at most MAX_NOTES. */
-function notesOf(served: ServedAggregate): FlavourNote[] | undefined {
+export function notesOf(served: ServedAggregate, max: number = MAX_NOTES): FlavourNote[] | undefined {
   const source = served.notes;
   if (source === undefined) return undefined;
   const ranked = (Object.entries(source) as [FlavourNote, number][])
     .sort(([a, x], [b, y]) => y - x || NOTE_ORDER.indexOf(a) - NOTE_ORDER.indexOf(b))
-    .slice(0, MAX_NOTES)
+    .slice(0, max)
     .map(([note]) => note);
   return ranked.length === 0 ? undefined : ranked;
 }

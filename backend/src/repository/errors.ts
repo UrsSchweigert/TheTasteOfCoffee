@@ -112,6 +112,11 @@ export class AggregateWriteIncompleteError extends RepositoryError {
   public override readonly name = 'AggregateWriteIncompleteError';
 }
 
+/** A batched read of aggregates or beans was still unprocessed after the retries (API: 500; the app asks again). */
+export class BatchReadUnavailableError extends RepositoryError {
+  public override readonly name = 'BatchReadUnavailableError';
+}
+
 /** The curated revisions of a page of beans were still unprocessed after the retries (API: 500; the app asks again; ADR 0069 point 7). */
 export class CuratedRevisionsUnavailableError extends RepositoryError {
   public override readonly name = 'CuratedRevisionsUnavailableError';

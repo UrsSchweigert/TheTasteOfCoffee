@@ -36,6 +36,8 @@ import { addPlacementEvents, countWrite, createFeedback, registeredPlacementIds 
 import { cacheOpenFoodFactsResult, countLookup, getOpenFoodFactsCache } from './repository-lookups.ts';
 import { completeLabelPhoto, countLabelPhotoUpload, createPendingLabelPhoto, deleteBeanLabelPhoto, discardPendingLabelPhoto, getPendingLabelPhoto, hasLabelPhoto, labelPhotoCount } from './repository-photos.ts';
 import { getProfile, getProfileRecord, putProfile } from './repository-profile.ts';
+import { shelfCommunityScope } from './repository-shelf-community.ts';
+import type { ShelfCommunityScope } from './repository-shelf-community.ts';
 import { createRecipe, deleteRecipe, getRecipe, listRecipeChanges, listRecipes, replaceRecipe } from './repository-recipes.ts';
 import type { ProfileRecord } from './repository-schemas.ts';
 import { createShelfEntry, deleteShelfEntry, getShelfEntry, listShelfChanges, listShelfEntries, replaceShelfEntry } from './repository-shelf.ts';
@@ -180,6 +182,11 @@ export class Repository {
 
   public hasRatedBrewOfBean(user: UserId, beanId: string): Promise<boolean> {
     return hasRatedBrewOfBean(this.#ctx, user, beanId);
+  }
+
+  /** GET /shelf_community: the caller's current beans in shelf order (at most 50) and, with `withRated`, the beans with a rated brew. */
+  public shelfCommunityScope(user: UserId, options: { readonly withRated: boolean }): Promise<ShelfCommunityScope> {
+    return shelfCommunityScope(this.#ctx, user, options);
   }
 
 

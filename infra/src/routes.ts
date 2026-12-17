@@ -73,6 +73,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
   api('GET', '/beans/{bean_id}/community'),
   api('GET', '/beans/{bean_id}/recipes/top'),
   api('GET', '/rankings'),
+  api('GET', '/shelf_community'),
   api('POST', '/feedback'),
   api('POST', '/placement_events'),
   { method: 'GET', path: '/health', target: 'health', auth: 'none' },

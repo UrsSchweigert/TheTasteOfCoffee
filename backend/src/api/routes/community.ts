@@ -6,8 +6,9 @@ import { getBean } from '../catalogue.ts';
 import { getBeanCommunity } from '../community.ts';
 import { empty, hasNoBody, parseQuery } from '../http.ts';
 import { RANKING_QUERY, listRankings } from '../rankings.ts';
+import { getShelfCommunity } from '../shelf-community.ts';
 import { TOP_RECIPES_QUERY, getBeanTopRecipes } from '../top-recipes.ts';
-import { BAD_REQUEST, NOT_FOUND, outcomeOf } from './kit.ts';
+import { BAD_REQUEST, NOT_FOUND, defaultNow, outcomeOf } from './kit.ts';
 import type { Call, Outcome, RouteDef } from './kit.ts';
 
 /** beforePaid of the two community routes: the bean from the catalogue, or the 404 (also for a rejected bean). */
@@ -85,10 +86,37 @@ const rankingRoutesTable: RouteDef[] = [
   },
 ];
 
+/**
+ * The title screen's community numbers (ADR 0098). Not `paid`: it never answers 403, a free or expired caller gets
+ * `overall_only` for the beans of their own rated brews and `locked` for the rest, so the handler reads the entitlement itself.
+ * No query and no body (`bare`); the beans are the caller's own, from the token's subject.
+ */
+const shelfCommunityRoutesTable: RouteDef[] = [
+  {
+    method: 'GET',
+    path: '/shelf_community',
+    parameters: {},
+    operation: 'getShelfCommunity',
+    guard: 'bare',
+    handle: async ({ user, deps }) => {
+      if (deps.aggregates === undefined) return { result: empty(500), error: 'AggregatesUnavailable' };
+      try {
+        return await getShelfCommunity(deps.store, deps.aggregates, user, (deps.now ?? defaultNow)());
+      } catch (error) {
+        return outcomeOf(error);
+      }
+    },
+  },
+];
+
 export function communityRoutes(): readonly RouteDef[] {
   return communityRoutesTable;
 }
 
 export function rankingRoutes(): readonly RouteDef[] {
   return rankingRoutesTable;
+}
+
+export function shelfCommunityRoutes(): readonly RouteDef[] {
+  return shelfCommunityRoutesTable;
 }
