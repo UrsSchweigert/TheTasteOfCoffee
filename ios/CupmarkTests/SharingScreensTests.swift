@@ -100,11 +100,11 @@ final class SharingScreensTests: XCTestCase {
 
         model.refresh()
         XCTAssertEqual(model.current, .tester)
-        XCTAssertFalse(seen.hasSeen(SharingNotice.version), "shown is not yet confirmed")
+        XCTAssertFalse(seen.hasSeen(SharingNotice.version, account: nil), "shown is not yet confirmed")
 
         model.confirm()
         XCTAssertNil(model.current)
-        XCTAssertTrue(seen.hasSeen(SharingNotice.version))
+        XCTAssertTrue(seen.hasSeen(SharingNotice.version, account: nil))
 
         model.refresh()
         XCTAssertNil(model.current, "it does not come back")
@@ -151,6 +151,27 @@ final class SharingScreensTests: XCTestCase {
         model.refresh()
 
         XCTAssertEqual(model.current, .lapse)
+    }
+
+    func testAPersonFromBeforeOnAPhoneWhereAnotherPersonConfirmedStillGetsTheNotice() throws {
+        let seen = marker()
+        let anna = AccountID(subject: "anna-subject")
+        let ben = AccountID(subject: "ben-subject")
+        seen.markSeen(SharingNotice.version, account: anna)
+
+        func store(for account: AccountID) throws -> AccountStore {
+            let state = SharingSyncState(isSwitchOn: true)
+            let store = try AccountStore.inMemory(sharing: state, accountID: account)
+            try store.addSyncedProfile(API.Profile(locale: .en, consent: API.Consent(contributeToAggregates: false)))
+            state.learn(from: answer(subscribed, state: .subscribed))
+            return store
+        }
+        let annas = SharingNoticeModel(store: try store(for: anna), marker: seen)
+        annas.refresh()
+        XCTAssertNil(annas.current)
+        let bens = SharingNoticeModel(store: try store(for: ben), marker: seen)
+        bens.refresh()
+        XCTAssertEqual(bens.current, .tester)
     }
 
     func testTheModelShowsNothingWithTheServerSwitchOffOrTheBuildSwitchOff() throws {
@@ -207,7 +228,7 @@ final class SharingScreensTests: XCTestCase {
         let profile = try XCTUnwrap(try store.profile())
         XCTAssertFalse(profile.contributeToAggregates)
         XCTAssertNil(profile.sharingOptOut)
-        XCTAssertTrue(seen.hasSeen(SharingNotice.version))
+        XCTAssertTrue(seen.hasSeen(SharingNotice.version, account: nil))
     }
 
     func testAClosedAppLeavesNoProfileSoOnboardingComesBack() throws {
@@ -232,7 +253,7 @@ final class SharingScreensTests: XCTestCase {
         model.next()
 
         XCTAssertTrue(try XCTUnwrap(try store.profile()).contributeToAggregates, "the agree control still decides")
-        XCTAssertFalse(seen.hasSeen(SharingNotice.version), "nothing is recorded")
+        XCTAssertFalse(seen.hasSeen(SharingNotice.version, account: nil), "nothing is recorded")
 
         let skipped = try makeStore(withProfile: false)
         let skipping = OnboardingModel(store: skipped, usesSharingScreen: false, marker: seen)

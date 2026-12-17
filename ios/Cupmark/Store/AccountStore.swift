@@ -169,7 +169,7 @@ final class AccountStore {
         let bagPhotos = accountID.map { id in labelPhotos.bags(for: id) }
         let looks = accountID.map { id in labelPhotos.looks(for: id) }
         let sharing = SharingSyncState(lapseFlag: accountID.map { id in SharingLapseFlag(account: id) })
-        let store = AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos, bagLooks: looks, shared: StoreShared(sharing: sharing))
+        let store = AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos, bagLooks: looks, shared: StoreShared(sharing: sharing, accountID: accountID))
         store.openOutcome = outcome
         return store
     }
@@ -181,7 +181,8 @@ final class AccountStore {
         brewPhotoFiles: BrewPhotoFileStore? = nil,
         bagLabelPhotos: BagLabelPhotoStore? = nil,
         bagLooks: BagLookStore? = nil,
-        sharing: SharingSyncState = SharingSyncState()
+        sharing: SharingSyncState = SharingSyncState(),
+        accountID: AccountID? = nil
     ) throws -> AccountStore {
         let configuration = ModelConfiguration(
             UUID().uuidString,
@@ -192,7 +193,7 @@ final class AccountStore {
             cloudKitDatabase: .none
         )
         let container = try ModelContainer(for: schema, configurations: configuration)
-        return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles, bagLabelPhotos: bagLabelPhotos, bagLooks: bagLooks, shared: StoreShared(sharing: sharing))
+        return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles, bagLabelPhotos: bagLabelPhotos, bagLooks: bagLooks, shared: StoreShared(sharing: sharing, accountID: accountID))
     }
 
     // MARK: - Writes

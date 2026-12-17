@@ -27,7 +27,7 @@ enum SharingNoticeRules {
         var hasProfile: Bool
         /// The stored `contribute_to_aggregates`, false when the person never agreed or turned it off.
         var storedContribution: Bool
-        /// The phone's marker says the person confirmed the notice (`SharingNoticeMarker`).
+        /// The phone's marker says the person confirmed the notice (`SharingNoticeMarker`, per account).
         var hasSeenNotice: Bool
     }
 
@@ -84,13 +84,13 @@ final class SharingNoticeModel {
             isLapseDue: sharing.isLapseNoticeDue,
             hasProfile: profile != nil,
             storedContribution: profile?.contributeToAggregates ?? false,
-            hasSeenNotice: marker.hasSeen(SharingNotice.version)
+            hasSeenNotice: marker.hasSeen(SharingNotice.version, account: store.shared.accountID)
         ))
     }
 
     /// The person confirmed: the phone remembers it, and a lapse flag goes, so neither comes back.
     func confirm() {
-        marker.markSeen(SharingNotice.version)
+        marker.markSeen(SharingNotice.version, account: store.shared.accountID)
         store.shared.sharing.clearLapseNotice()
         current = nil
     }

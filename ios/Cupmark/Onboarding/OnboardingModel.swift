@@ -82,8 +82,8 @@ final class OnboardingModel {
         do {
             if try store.profile() == nil {
                 if usesSharingScreen {
-                    // Before the save, which opens the shelf: the notice must find the marker already set.
-                    marker.markSeen(SharingNotice.version)
+                    // Before the save: the save opens the shelf at once, and its notice must already find the marker set.
+                    marker.markSeen(SharingNotice.version, account: store.shared.accountID)
                 }
                 try store.setProfile(OnboardingRules.profile(agreed: agreed, preferredLanguages: preferredLanguages()))
             }
