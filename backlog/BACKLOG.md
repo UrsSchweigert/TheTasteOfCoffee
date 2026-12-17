@@ -11500,7 +11500,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The step is green on `main` today (fix what is red in a separate commit, never skip or bound a test); no new third-party action, no secret.
 
 ### M19-T98 Contract: PUT /profile description claims the response carries the computed entitlement, the code never returns it
-- status: todo
+- status: in-progress
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: none
