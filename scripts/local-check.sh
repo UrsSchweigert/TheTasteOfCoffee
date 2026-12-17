@@ -6,6 +6,7 @@
 #   contracts  npm test in contracts/
 #   backend    licences, lint, unit tests, build, generated contract
 #   infra      licences, lint, tests, offline synth (--no-lookups)
+#   admin      licences, tests, type check, build of the admin page
 #   ios        build-for-testing, the StoreKit prime when scripts/ci/prime-storekit.sh
 #              exists, then the unit tests, then (see --ui-smoke) the UI tests, on a local
 #              simulator
@@ -42,7 +43,7 @@
 #                  measurements: on this 8-core, 16 GB Mac 2 is the fastest, 3 and 4 are not)
 #   --no-ui        do not run the UI tests even when the change touches a screen (prints a
 #                  WARNING line; the result must say so in the pull request)
-#   --only <group> run only this group (repeatable): scripts contracts backend infra ios
+#   --only <group> run only this group (repeatable): scripts contracts backend infra admin ios
 #   --base <ref>   the commit to compare with for the ios decision (default origin/main)
 #   --list         print the steps that would run, one per line, and run nothing
 #   --verbose      show every step's output while it runs (default: only on failure)
@@ -101,8 +102,8 @@ while [ "$#" -gt 0 ]; do
     --only)
       [ "$#" -ge 2 ] || { echo "local-check: --only needs a group" >&2; exit 2; }
       case "$2" in
-        scripts|contracts|backend|infra|ios) only="$only $2" ;;
-        *) echo "local-check: unknown group $2 (scripts contracts backend infra ios)" >&2; exit 2 ;;
+        scripts|contracts|backend|infra|admin|ios) only="$only $2" ;;
+        *) echo "local-check: unknown group $2 (scripts contracts backend infra admin ios)" >&2; exit 2 ;;
       esac
       shift ;;
     -h|--help) sed -n '2,67p' "$0" | sed -E 's/^# ?//'; exit 0 ;;
@@ -362,6 +363,11 @@ if wanted infra; then
   group_steps infra
 fi
 
+if wanted admin; then
+  deps admin admin
+  group_steps admin
+fi
+
 if [ "$run_ios" = 1 ]; then
   export LOCAL_CHECK_ROOT="$root"
   export DERIVED_DATA="${CUPMARK_DERIVED_DATA:-$root/ios/DerivedData}"
@@ -439,17 +445,30 @@ if [ "$run_ios" = 1 ]; then
     fi
     if [ "$ui_mode" = smoke ]; then
       fail_hint="the smoke set failed: fix it, then run scripts/local-check.sh --ui-full before the push (ADR 0075)."
+      smoke_start="$(date +%s)"
       step ios ios "xcodebuild test-without-building $xc_args$only_args$parallel_args $ui_timeouts CODE_SIGNING_ALLOWED=NO"
       fail_hint=""
       if [ "$list_only" != 1 ]; then
         # xcodebuild runs what it finds and says nothing about an id that names no test
         # (a renamed test): a green run of fewer tests than the list is a failure.
         smoke_log="$log_dir/$(printf '%02d' "$step_count")-ios.log"
-        executed="$(grep -E '^[[:space:]]*Executed [0-9]+ tests?, with' "$smoke_log" | tail -1 | sed -E 's/^[[:space:]]*Executed ([0-9]+) .*/\1/' || true)"
+        # M19-T99: with parallel workers xcodebuild prints no "Executed N tests" total and its
+        # result lines can be cut by other output, so the result bundle is the first source.
+        executed=""
+        bundle="$(ls -dt "$DERIVED_DATA"/Logs/Test/*.xcresult 2>/dev/null | head -1 || true)"
+        if [ -n "$bundle" ] && [ "$(stat -c %Y "$bundle" 2>/dev/null || stat -f %m "$bundle" 2>/dev/null || echo 0)" -ge "$smoke_start" ]; then
+          executed="$(xcrun xcresulttool get test-results summary --path "$bundle" --compact 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const v=JSON.parse(s).passedTests;if(Number.isInteger(v))console.log(v)}catch(e){}})' 2>/dev/null || true)"
+        fi
         if [ -z "$executed" ]; then
-          # Parallel testing (M19-T53) prints no "Executed N tests" total line: count the
-          # passed test cases of the clones instead (a failed or skipped one is not counted).
-          executed="$(grep -cE "^Test case '.*' passed on " "$smoke_log" || true)"
+          executed="$(grep -E '^[[:space:]]*Executed [0-9]+ tests?, with' "$smoke_log" | tail -1 | sed -E 's/^[[:space:]]*Executed ([0-9]+) .*/\1/' || true)"
+        fi
+        if [ -z "$executed" ]; then
+          # No bundle, no total line: count the passed lines, and the lines cut by interleaved
+          # output (they start like a result line but lose the end; the exit code of xcodebuild
+          # already catches a real failure).
+          passed_lines="$(grep -cE "^Test [Cc]ase '.*' passed" "$smoke_log" || true)"
+          cut_lines="$(grep -E "^Test case '" "$smoke_log" | grep -vE "' (passed|failed|skipped|started)" | grep -cE "^Test case '[A-Za-z0-9_]+\.test" || true)"
+          executed=$((${passed_lines:-0} + ${cut_lines:-0}))
         fi
         if [ "${executed:-0}" != "$smoke_count" ]; then
           echo "local-check: FAILED [ios] the smoke set names $smoke_count tests, xcodebuild executed ${executed:-0}. A test of scripts/ci/smoke-ui-tests.txt was renamed or removed. Full output: $smoke_log"
