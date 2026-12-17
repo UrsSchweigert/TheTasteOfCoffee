@@ -23798,6 +23798,42 @@
           }
         }
       }
+    },
+    "whats_new.r54.line1" : {
+      "comment" : "What's new, line 1 of release 54. Shown only while the sharing build switch is on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Kaffees und Bewertungen fließen jetzt in die Community-Werte, ohne Namen und nur ab 3 Personen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coffees and ratings now go into the community numbers, with no names and only for at least 3 people."
+          }
+        }
+      }
+    },
+    "whats_new.r54.line2" : {
+      "comment" : "What's new, line 2 of release 54. Shown only while the sharing build switch is on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnentinnen und Abonnenten können das Teilen in den Einstellungen ausschalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribers can switch sharing off in Settings."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
