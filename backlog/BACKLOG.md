@@ -11490,7 +11490,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Tests cover the server answer and the page (the select shows the names, filtering still sends the id); the owner checks it once on the dev admin page.
 
 ### M19-T97 CI and local check: run the admin page tests, type check and build
-- status: todo
+- status: in-progress
 - owner: infra-engineer
 - batch: alone (CI)
 - depends: none
