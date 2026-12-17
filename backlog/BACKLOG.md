@@ -11608,7 +11608,7 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
   - With the switch off nothing in the app changes; unit tests for the migration, the switch and the marker.
 
 ### M20-T7 iOS sync: send the opt-out, read the computed `sharing`
-- status: todo
+- status: in-progress
 - owner: ios-engineer
 - batch: alone (sync)
 - depends: M20-T3, M20-T6
