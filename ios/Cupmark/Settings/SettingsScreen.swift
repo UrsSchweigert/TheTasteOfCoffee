@@ -18,6 +18,9 @@ struct SettingsScreen: View {
     let store: AccountStore
     @Environment(SyncHost.self) private var sync: SyncHost?
     @State private var model: SettingsModel
+    /// The sharing row (ADR 0102): the opt-in switch, the subscriber's switch or the explanation.
+    @State private var sharingRow: SharingRowModel
+    @State private var isShowingSharingPaywall = false
     @State private var localData: LocalDataModel?
     /// The nearby section's choices (M2-T73b); nil in previews, which show no section.
     private let nearby: NearbySettingsModel?
@@ -31,6 +34,9 @@ struct SettingsScreen: View {
     @Environment(AuthModel.self) private var auth: AuthModel?
     /// The StoreKit purchase layer (M4-T21); nil in a build without a stage configuration.
     @Environment(\.subscriptionStore) private var subscriptions
+    /// The account's entitlement (the real one, or the hidden preview's) and the preview, for the sharing row.
+    @Environment(\.entitlementProvider) private var entitlementProvider
+    @Environment(\.offerPreview) private var offerPreview
     /// The explainer video (M2-T124); nil until the owner has published it.
     @Environment(\.explainerVideoURL) private var explainerVideoURL
     /// The App Store's write-review page (M4-T58); nil until the app has an App Store id.
@@ -57,6 +63,7 @@ struct SettingsScreen: View {
         self.language = language
         self.testDataGate = testDataGate
         _model = State(initialValue: SettingsModel(store: store, backup: backup, folders: folders))
+        _sharingRow = State(initialValue: SharingRowModel(store: store))
         _localData = State(initialValue: account.map { LocalDataModel(account: $0) })
     }
 
@@ -97,11 +104,31 @@ struct SettingsScreen: View {
         }
         .onAppear {
             model.reload()
+            sharingRow.reload()
             localData?.reload()
         }
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: store)) { _ in
             // A pull may bring the consent chosen on another device.
             model.reload()
+            sharingRow.reload()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: SharingSyncState.didChangeNotification, object: store.shared.sharing).receive(on: DispatchQueue.main)) { _ in
+            sharingRow.reload()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
+            Task { await pullIfSharingIsBehind() }
+        }
+        .task {
+            await pullIfSharingIsBehind()
+        }
+    }
+
+    /// After a purchase (or a lapse) the entitlement is newer than the server's last `sharing` answer; the pull
+    /// (`GET /profile`) brings `opt_out_available` up to date before the switch shows.
+    private func pullIfSharingIsBehind() async {
+        let real = await entitlementProvider.underlyingProvider?.current() ?? .free
+        if sharingRow.needsPull(for: real) {
+            sync?.requestPull()
         }
     }
 
@@ -131,8 +158,92 @@ struct SettingsScreen: View {
         }
     }
 
-    /// The consent (D1, ADR 0017): opt-in, and turning it off keeps every personal feature.
+    /// The sharing row, once (ADR 0102): the opt-in as before while a switch is off, else the subscriber's switch or the
+    /// explanation with "View plans".
+    @ViewBuilder
     private var consentRows: some View {
+        let preview = offerPreview?.mode
+        switch sharingRow.presentation(preview: preview) {
+        case .optIn: optInRows
+        case .subscriberSwitch: subscriberSharingRows(preview: preview)
+        case .explanation: sharingExplanationRows
+        }
+    }
+
+    /// A subscriber's switch: sharing on by default; turning it off asks nothing more and the text says when the
+    /// ratings leave the numbers.
+    private func subscriberSharingRows(preview: OfferPreviewModel.Mode?) -> some View {
+        Group {
+            Toggle(isOn: Binding(
+                get: { sharingRow.isSharing(preview: preview) },
+                set: { value in sharingRow.setSharing(value, preview: preview) }
+            )) {
+                Label {
+                    Text(L10n.settingsSharingPaidToggle)
+                } icon: {
+                    ThemeIcon(.art(.group), family: .row)
+                }
+            }
+            .tint(Theme.accent)
+            .minimumTapTarget()
+            .accessibilityIdentifier("settings-sharing")
+            Text(L10n.settingsSharingPaidMessage)
+                .font(.footnote)
+                .secondaryText()
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("settings-sharing-message")
+            if sharingRow.saveFailed {
+                Label {
+                    Text(L10n.settingsConsentSaveFailed)
+                } icon: {
+                    ThemeGlyph(Theme.Icon.warning)
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(Theme.errorText)
+            }
+        }
+    }
+
+    /// Free people and the trial: what happens with their ratings, and "View plans". No switch.
+    private var sharingExplanationRows: some View {
+        Group {
+            VStack(alignment: .leading, spacing: 6) {
+                Label {
+                    Text(L10n.settingsSharingFreeTitle)
+                } icon: {
+                    ThemeIcon(.art(.group), family: .row)
+                }
+                .foregroundStyle(Theme.textPrimary)
+                Text(L10n.settingsSharingFreeMessage)
+                    .font(.footnote)
+                    .secondaryText()
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("settings-sharing-explanation")
+            Button {
+                isShowingSharingPaywall = true
+            } label: {
+                Label {
+                    Text(L10n.settingsSubscriptionPlans)
+                } icon: {
+                    ThemeIcon(.system("sparkles"), family: .row)
+                }
+                .foregroundStyle(Theme.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .minimumTapTarget()
+            }
+            .accessibilityHint(Text(L10n.settingsSubscriptionPlansHint))
+            .accessibilityIdentifier("settings-sharing-plans")
+            .sheet(isPresented: $isShowingSharingPaywall) {
+                PaywallSheet(store: subscriptions)
+            }
+        }
+    }
+
+    /// The consent (D1, ADR 0017): opt-in, and turning it off keeps every personal feature.
+    private var optInRows: some View {
         Group {
             // One summary sentence beside the toggle and the full text behind the icon in the same row (owner,
             // 2026-12-02, M2-T114). The onboarding consent screen, where people agree, keeps the full text.

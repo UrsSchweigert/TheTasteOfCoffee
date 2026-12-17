@@ -110,7 +110,7 @@ Proposal, the lawyer approves. A switch, on by default, as a feature of the subs
 
 - EN switch: "Share my coffees and ratings"
 - EN: "With the switch off, your ratings leave the community numbers at the next nightly update, usually within a day. Your own log does not change. The switch works while your subscription runs. If it ends, your ratings count again."
-- DE switch: "Meine Kaffees und Bewertungen teilen"
+- DE switch: "Deine Kaffees und Bewertungen teilen" (the app says "Deine", never "Meine": the retired-words rule, ADR 0074 f)
 - DE: "Ist der Schalter aus, verschwinden deine Bewertungen bei der nächsten nächtlichen Aktualisierung aus den Community-Werten, in der Regel innerhalb eines Tages. Dein eigenes Tagebuch ändert sich nicht. Der Schalter gilt, solange dein Abo läuft. Endet es, zählen deine Bewertungen wieder."
 
 ## 5. One-time notice: the opt-out ended with the subscription
