@@ -11620,7 +11620,7 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
   - Replay, conflict and offline tests (a PUT refused with 403 `entitlement_required` clears the local opt-out and queues nothing forever); `scripts/check-no-free-text.sh` passes.
 
 ### M20-T8 iOS: onboarding screen two explains the sharing, with no switch for it
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: sharing-ios (T8, T9, T10)
 - depends: M20-T5, M20-T7
@@ -11631,7 +11631,7 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
   - Strings en and de only through the catalogue, VoiceOver (the lines read in order, the info icon labelled), 44 pt, Dynamic Type; UI tests (switch on: no switch present, Continue works, Skip from screen one lands on screen two; switch off: today's screen) and the smoke set pass; `scripts/check-no-free-text.sh` passes. Every app PR carries a What's new entry as the repo rule says; this task's entry is neutral until M20-T12.
 
 ### M20-T9 iOS: the Settings row, a switch for subscribers, the explanation and "View plans" for everyone else
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: sharing-ios (T8, T9, T10)
 - depends: M20-T7
@@ -11642,7 +11642,7 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
   - A subscriber's switch sends the opt-out through the sync; if the server refuses (403) the switch snaps back and the explanation shows. The row stands once (`SettingsLayout`); en and de through the catalogue; VoiceOver states the state and the action; UI tests for a subscriber, a free person, the trial and the preview switch of M2-T175; smoke set passes.
 
 ### M20-T10 iOS: the one-time notice for a lapse and for testers
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: sharing-ios (T8, T9, T10)
 - depends: M20-T7

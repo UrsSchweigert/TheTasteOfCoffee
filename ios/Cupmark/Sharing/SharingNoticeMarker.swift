@@ -1,11 +1,14 @@
 import Foundation
 
-/// Which version of the sharing notice (ADR 0102 point 4) the person has seen on this phone. One whole number in the
-/// app's defaults (privacy manifest reason `CA92.1`), 0 when none. It is not in the store, the outbox, the sync or an
-/// export, and nothing is sent. It is device-wide, not per account: "Remove local data" resets it for all accounts. "Remove local data" and the deletion of the account forget it (`forget()`).
+/// Which version of the sharing notice (ADR 0102 point 4) the person has seen on this phone, kept per account: one whole
+/// number per account in the app's defaults (privacy manifest reason `CA92.1`), 0 when none, so a second person on the
+/// same phone still gets their notice. It is not in the store, the outbox, the sync or an export, and nothing is sent.
+/// "Remove local data" and the deletion of an account forget every account's marker (`forget()`).
 struct SharingNoticeMarker: @unchecked Sendable {
-    // `UserDefaults` is thread-safe; the value is one number.
-    static let key = "sharingNoticeSeenVersion"
+    // `UserDefaults` is thread-safe; the keys are constants.
+    static let keyPrefix = "sharingNoticeSeenVersion."
+    /// The key of a store without an account (tests, previews).
+    private static let noAccount = "none"
 
     /// The device's marker.
     static let standard = SharingNoticeMarker(defaults: .standard)
@@ -16,29 +19,35 @@ struct SharingNoticeMarker: @unchecked Sendable {
         self.defaults = defaults
     }
 
-    /// The newest notice version seen, 0 when none.
-    var seenVersion: Int {
-        defaults.integer(forKey: SharingNoticeMarker.key)
+    static func key(for account: AccountID?) -> String {
+        keyPrefix + (account?.rawValue ?? noAccount)
     }
 
-    /// Whether the person has seen the notice of `version` or a later one.
-    func hasSeen(_ version: Int) -> Bool {
-        seenVersion >= version
+    /// The newest notice version `account` has seen, 0 when none.
+    func seenVersion(for account: AccountID?) -> Int {
+        defaults.integer(forKey: SharingNoticeMarker.key(for: account))
     }
 
-    /// Records that the notice of `version` was seen. An older version never lowers the marker.
-    func markSeen(_ version: Int) {
-        guard version > seenVersion else { return }
-        defaults.set(version, forKey: SharingNoticeMarker.key)
+    /// Whether `account` has seen the notice of `version` or a later one.
+    func hasSeen(_ version: Int, account: AccountID?) -> Bool {
+        seenVersion(for: account) >= version
     }
 
-    /// Forgets the marker, so the notice shows again, and every account's lapse flag.
+    /// Records that `account` saw the notice of `version`. An older version never lowers the marker.
+    func markSeen(_ version: Int, account: AccountID?) {
+        guard version > seenVersion(for: account) else { return }
+        defaults.set(version, forKey: SharingNoticeMarker.key(for: account))
+    }
+
+    /// Forgets every account's marker, so the notice shows again, and every account's lapse flag.
     func forget() {
-        defaults.removeObject(forKey: SharingNoticeMarker.key)
+        for name in defaults.dictionaryRepresentation().keys where name.hasPrefix(SharingNoticeMarker.keyPrefix) {
+            defaults.removeObject(forKey: name)
+        }
         SharingLapseFlag.forgetAll(in: defaults)
     }
 
-    /// Forgets the device's marker (the deletion paths, where no instance is at hand).
+    /// Forgets the device's markers (the deletion paths, where no instance is at hand).
     static func forget() {
         standard.forget()
     }

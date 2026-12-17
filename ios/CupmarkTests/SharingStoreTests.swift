@@ -135,22 +135,33 @@ final class SharingStoreTests: XCTestCase {
 
     func testTheMarkerStartsAtNothingSeenAndRemembersTheVersion() throws {
         let (marker, _) = try marker()
-        XCTAssertEqual(marker.seenVersion, 0)
-        XCTAssertFalse(marker.hasSeen(1))
-        marker.markSeen(1)
-        XCTAssertTrue(marker.hasSeen(1))
-        XCTAssertFalse(marker.hasSeen(2), "a newer notice is shown again")
-        marker.markSeen(2)
-        marker.markSeen(1)
-        XCTAssertEqual(marker.seenVersion, 2, "an older version never lowers it")
+        XCTAssertEqual(marker.seenVersion(for: account), 0)
+        XCTAssertFalse(marker.hasSeen(1, account: account))
+        marker.markSeen(1, account: account)
+        XCTAssertTrue(marker.hasSeen(1, account: account))
+        XCTAssertFalse(marker.hasSeen(2, account: account), "a newer notice is shown again")
+        marker.markSeen(2, account: account)
+        marker.markSeen(1, account: account)
+        XCTAssertEqual(marker.seenVersion(for: account), 2, "an older version never lowers it")
     }
 
-    func testForgettingTheMarkerShowsTheNoticeAgain() throws {
+    func testTheMarkerIsPerAccount() throws {
+        let (marker, _) = try marker()
+        let other = AccountID(subject: "another-subject")
+        marker.markSeen(1, account: account)
+        XCTAssertFalse(marker.hasSeen(1, account: other), "a second person on the phone still gets their notice")
+        XCTAssertTrue(marker.hasSeen(1, account: account))
+    }
+
+    func testForgettingTheMarkerShowsTheNoticeAgainForEveryAccount() throws {
         let (marker, defaults) = try marker()
-        marker.markSeen(3)
+        let other = AccountID(subject: "another-subject")
+        marker.markSeen(3, account: account)
+        marker.markSeen(3, account: other)
         marker.forget()
-        XCTAssertEqual(marker.seenVersion, 0)
-        XCTAssertNil(defaults.object(forKey: SharingNoticeMarker.key))
+        XCTAssertEqual(marker.seenVersion(for: account), 0)
+        XCTAssertEqual(marker.seenVersion(for: other), 0)
+        XCTAssertNil(defaults.object(forKey: SharingNoticeMarker.key(for: account)))
     }
 
     func testRemovingLocalDataForgetsTheMarker() throws {

@@ -87,8 +87,12 @@ final class StoreShared: @unchecked Sendable {
     /// the screens.
     let sharing: SharingSyncState
 
-    init(sharing: SharingSyncState = SharingSyncState()) {
+    /// The signed-in account of this store, nil for a store made for tests or previews.
+    let accountID: AccountID?
+
+    init(sharing: SharingSyncState = SharingSyncState(), accountID: AccountID? = nil) {
         self.sharing = sharing
+        self.accountID = accountID
     }
 
     var willSave: StoreSaveHook? {

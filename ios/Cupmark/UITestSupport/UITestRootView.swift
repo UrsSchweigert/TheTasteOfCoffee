@@ -190,6 +190,7 @@ final class UITestHarness {
         self.vocabulary = vocabulary
         // The session of the launch: the API client uses it as its token provider only when the launch is the
         // expired session, so a refused refresh reaches `AuthModel` through the real chain.
+        UITestSharing.forgetMarker()
         let session = UITestAuth.session(signedInAs: launch.screen == .signIn ? nil : UITestFixtures.account)
         let tokens: (any TokenProvider)? = UITestRootMode.sessionExpired
             ? AccountTokenProvider(session: session, account: UITestFixtures.account)
@@ -207,7 +208,12 @@ final class UITestHarness {
             sync = client.map { client in
                 SyncHost(
                     // The fixture's store, or an empty one for the first-run home screen (M14-T13).
-                    makeStore: { _ in try UITestFixtures.shelfStore(withProfile: withProfile) },
+                    makeStore: { _ in
+                        let store = try UITestFixtures.shelfStore(withProfile: withProfile)
+                        // What a pull would have learned about sharing, for the launches that ask for it.
+                        UITestSharing.seed(store, entitlement: launch.entitlement)
+                        return store
+                    },
                     makeEngine: { _, store in
                         SyncEngine(store: store, client: client, isCurrentAccount: { false })
                     },
@@ -224,6 +230,9 @@ final class UITestHarness {
             sync = nil
             let seeded = try? UITestFixtures.seed(withProfile: true)
             self.seeded = seeded
+            if let seeded {
+                UITestSharing.seed(seeded.store, entitlement: launch.entitlement)
+            }
             if let barcode, let client {
                 let model = LookupModel(barcode: barcode, client: client)
                 if ProcessInfo.processInfo.arguments.contains(UITestFixtures.openFoodFactsHitArgument) {

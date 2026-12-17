@@ -78,6 +78,8 @@ struct ShelfRoot: View {
                             .environment(\.noteStore, store)
                             // The freshness reminders follow the open bags (M12-T26); phone only.
                             .freshnessReminderUpkeep(store: store)
+                            // The one-time sharing notice (ADR 0102); nothing while a switch is off.
+                            .sharingNotice(store: store)
                     }
                     .id(ObjectIdentifier(store))
                 } else {

@@ -12,7 +12,7 @@ struct OnboardingGate<Content: View>: View {
 
     init(store: AccountStore, sync: SyncHost, @ViewBuilder content: () -> Content) {
         self.sync = sync
-        _model = State(initialValue: OnboardingGateModel(store: store))
+        _model = State(initialValue: OnboardingGateModel(store: store, usesSharingScreen: SharingAlwaysOn.live.isOn))
         self.content = content()
     }
 
@@ -45,7 +45,8 @@ struct OnboardingGate<Content: View>: View {
 /// The onboarding pages (M2-T29, shortened by M14-T21): one intro page with three lines, then the consent as three short
 /// lines (what is shared, who sees it, what is never shared), the full text one tap away behind the info icon, and an
 /// explicit agree control, off by default (D1, ADR 0017). "Skip" on any page finishes with consent false. No control
-/// takes typed text.
+/// takes typed text. With the sharing rule built in (ADR 0102) the second page is the sharing explanation, with no
+/// agree control; "Skip" on the first page goes on to it, and it has no "Skip".
 struct OnboardingScreen: View {
     @Bindable var model: OnboardingModel
 
@@ -70,7 +71,13 @@ struct OnboardingScreen: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
                         Spacer(minLength: 0)
-                        if model.page == .consent {
+                        if model.page == .consent && model.usesSharingScreen {
+                            InfoButton(
+                                L10n.onboardingSharingMessage,
+                                identifier: "info-onboarding-sharing",
+                                subject: L10n.onboardingSharingTitle
+                            )
+                        } else if model.page == .consent {
                             InfoButton(
                                 L10n.onboardingConsentMessage,
                                 identifier: "info-onboarding-consent",
@@ -102,6 +109,15 @@ struct OnboardingScreen: View {
             line(Theme.Icon.cupShot, L10n.onboardingIntroLog, identifier: "onboarding-line-log")
             line(Theme.Icon.lock, L10n.onboardingIntroPrivate, identifier: "onboarding-line-private")
             line(Theme.Icon.cloudSlash, L10n.onboardingIntroOffline, identifier: "onboarding-line-offline")
+        case .consent where model.usesSharingScreen:
+            line(Theme.Icon.group, L10n.onboardingSharingShortShared, identifier: "onboarding-line-shared")
+            line(Theme.Icon.star, L10n.onboardingSharingShortSeen, identifier: "onboarding-line-seen")
+            line(Theme.Icon.lock, L10n.onboardingSharingShortNever, identifier: "onboarding-line-never")
+            Text(L10n.onboardingSharingSubscribersOff)
+                .font(.footnote)
+                .secondaryText()
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("onboarding-sharing-subscribers-off")
         case .consent:
             line(Theme.Icon.group, L10n.onboardingConsentShortShared, identifier: "onboarding-line-shared")
             line(Theme.Icon.star, L10n.onboardingConsentShortSeen, identifier: "onboarding-line-seen")
@@ -147,16 +163,19 @@ struct OnboardingScreen: View {
             }
             .buttonStyle(.titlePill(.amber))
             .accessibilityIdentifier(model.page.isLast ? "onboarding-finish" : "onboarding-next")
-            Button {
-                model.skip()
-            } label: {
-                // The dark title pill (M2-T79b), at least 56 points high; it was a bare text button in
-                // the system's primary colour.
-                ThemePillLabel(kind: .dark, title: L10n.onboardingSkip)
+            if model.showsSkip {
+                Button {
+                    model.skipTapped()
+                } label: {
+                    // The dark title pill (M2-T79b), at least 56 points high; it was a bare text button in
+                    // the system's primary colour.
+                    ThemePillLabel(kind: .dark, title: L10n.onboardingSkip)
+                }
+                .buttonStyle(.titlePill(.dark))
+                // The old hint says the introduction ends; with the sharing screen it only goes on.
+                .modifier(SkipHint(isShown: !model.usesSharingScreen))
+                .accessibilityIdentifier("onboarding-skip")
             }
-            .buttonStyle(.titlePill(.dark))
-            .accessibilityHint(Text(L10n.onboardingSkipHint))
-            .accessibilityIdentifier("onboarding-skip")
         }
         .padding()
         // A solid colour: the contrast audit measures against what shows through a material.
@@ -166,7 +185,21 @@ struct OnboardingScreen: View {
     private func title(for page: OnboardingPage) -> LocalizedStringKey {
         switch page {
         case .intro: return L10n.onboardingLogTitle
-        case .consent: return L10n.onboardingConsentTitle
+        case .consent: return model.usesSharingScreen ? L10n.onboardingSharingTitle : L10n.onboardingConsentTitle
+        }
+    }
+}
+
+/// The hint of "Skip": the old one says the introduction ends, which is untrue where "Skip" only goes on.
+private struct SkipHint: ViewModifier {
+    let isShown: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isShown {
+            content.accessibilityHint(Text(L10n.onboardingSkipHint))
+        } else {
+            content
         }
     }
 }
