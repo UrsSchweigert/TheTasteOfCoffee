@@ -25,9 +25,12 @@ import type { Criterion, FoundAggregateItem, IntensityDimension } from '../aggre
 import type { HistogramParameterId } from '../generated/aggregation.ts';
 import { HISTOGRAM_PARAMETER_IDS, HISTOGRAM_PARAMETERS } from '../generated/aggregation.ts';
 import type { FlavourNote, IntensityLevel, Method } from '../generated/contract.ts';
-import { decodeStoredAggregate, decodeStoredTop } from './aggregate-schemas.ts';
+import { decodeStoredAggregate, decodeStoredBeanStatus, decodeStoredTop } from './aggregate-schemas.ts';
+import { batchGetItems } from './batch-get.ts';
+import { moderatedAmong } from './moderation-read.ts';
 import { CorruptItemError } from './errors.ts';
-import { aggregateAllKey, aggregateMethodKey, aggregateTopKey, parseAggregateSortKey, parseBeanPk } from './keys.ts';
+import { aggregateAllKey, aggregateMethodKey, aggregateTopKey, beanMetaKey, parseAggregateSortKey, parseBeanPk } from './keys.ts';
+import type { Key } from './keys.ts';
 import { AggregationArithmeticError } from '../aggregation/arithmetic.ts';
 
 /** Mean and spread of one criterion on the 1 to 5 scale (beans), in tenths of a bean (`38` is 3.8). */
@@ -126,15 +129,10 @@ function serveFrom(item: FoundAggregateItem): ServedAggregate {
   };
 }
 
-/**
- * The aggregate of one bean (all methods) or of one bean and method, behind the
- * MIN_RATERS threshold. `now` is the read time (injected for tests).
- */
-export async function readAggregate(client: DynamoDBDocumentClient, table: string, now: Date, beanId: string, method?: Method): Promise<AggregateRead> {
-  const key = method === undefined ? aggregateAllKey(beanId) : aggregateMethodKey(beanId, method);
-  const result = await client.send(new GetCommand({ TableName: table, Key: key }));
-  if (result.Item === undefined) return { kind: 'not_enough_raters' };
-  const decoded = decodeStoredAggregate(result.Item);
+/** Decodes a stored aggregate item under `key` and applies the threshold and age rules (steps 2 and 3 of the header). One place for both read shapes. */
+function readFromItem(stored: unknown, key: Key, now: Date): AggregateRead {
+  if (stored === undefined) return { kind: 'not_enough_raters' };
+  const decoded = decodeStoredAggregate(stored);
   const kind = parseAggregateSortKey(key.sk);
   if (
     decoded === undefined ||
@@ -152,6 +150,80 @@ export async function readAggregate(client: DynamoDBDocumentClient, table: strin
   if (item.raters < MIN_RATERS) return { kind: 'not_enough_raters' };
   if (item.score_units_per_bean === undefined || !isServable(item.run_day, utcDay(now.getTime()))) return { kind: 'not_available' };
   return { kind: 'served', aggregate: serveFrom(item) };
+}
+
+/**
+ * The aggregate of one bean (all methods) or of one bean and method, behind the
+ * MIN_RATERS threshold. `now` is the read time (injected for tests).
+ */
+export async function readAggregate(client: DynamoDBDocumentClient, table: string, now: Date, beanId: string, method?: Method): Promise<AggregateRead> {
+  const key = method === undefined ? aggregateAllKey(beanId) : aggregateMethodKey(beanId, method);
+  const result = await client.send(new GetCommand({ TableName: table, Key: key }));
+  return readFromItem(result.Item, key, now);
+}
+
+/** What `readAggregates` answers for one bean: `no_bean` (not in the catalogue, or rejected, or only a draft), or the answer of `readAggregate`, with the bean's `verified` when it is served. */
+export type BeanAggregateRead =
+  | { readonly kind: 'no_bean' }
+  | { readonly kind: 'not_enough_raters' }
+  | { readonly kind: 'not_available' }
+  | { readonly kind: 'served'; readonly aggregate: ServedAggregate; readonly verified: boolean };
+
+/** Beans per call: two keys each (the bean item and its all-methods aggregate), so one BatchGetItem of at most 100 keys. */
+export const BEANS_PER_BATCH = 50;
+
+/**
+ * The batch variant of `readAggregate` for the title screen (ADR 0098): for at most BEANS_PER_BATCH distinct beans, the
+ * bean item and its all-methods aggregate in one BatchGetItem (unprocessed keys retried, then an error), and the same rules per
+ * bean as `readAggregate`: below MIN_RATERS or no item is `not_enough_raters`, too old or without a score unit is `not_available`,
+ * each optional part with its own MIN_RATERS. A bean that is missing, rejected or only a draft is `no_bean` (the caller leaves it out,
+ * as GET /beans/{bean_id} answers 404). `served` beans are then checked against the operator's hidden or blocked beans in one more
+ * batch, and one that is moderated is `not_available`, as in AggregateRepository.readAggregate. Nothing here reads a user's items.
+ */
+export async function readAggregates(
+  client: DynamoDBDocumentClient,
+  table: string,
+  now: Date,
+  sleep: (ms: number) => Promise<void>,
+  beanIds: readonly string[],
+): Promise<ReadonlyMap<string, BeanAggregateRead>> {
+  const distinct = [...new Set(beanIds)];
+  if (distinct.length > BEANS_PER_BATCH) throw new RangeError('a batch read takes at most 50 beans');
+  const answers = new Map<string, BeanAggregateRead>();
+  if (distinct.length === 0) return answers;
+  const beanKeys = new Map(distinct.map((beanId) => [beanId, beanMetaKey(beanId)] as const));
+  const aggregateKeys = new Map(distinct.map((beanId) => [beanId, aggregateAllKey(beanId)] as const));
+  const found = new Map<string, Record<string, unknown>>();
+  for (const item of await batchGetItems({ client, table, sleep }, [...beanKeys.values(), ...aggregateKeys.values()])) {
+    found.set(`${String(item.pk)}\u0000${String(item.sk)}`, item);
+  }
+  const at = (key: Key): Record<string, unknown> | undefined => found.get(`${key.pk}\u0000${key.sk}`);
+  const served: string[] = [];
+  for (const beanId of distinct) {
+    const beanKey = beanKeys.get(beanId);
+    const aggregateKey = aggregateKeys.get(beanId);
+    if (beanKey === undefined || aggregateKey === undefined) continue;
+    const bean = at(beanKey);
+    if (bean === undefined) {
+      answers.set(beanId, { kind: 'no_bean' });
+      continue;
+    }
+    const status = decodeStoredBeanStatus(bean);
+    if (status?.pk !== beanKey.pk || status.sk !== beanKey.sk) throw new CorruptItemError('a stored bean does not match its schema or its key');
+    if (status.status === 'rejected' || status.status === 'draft') {
+      answers.set(beanId, { kind: 'no_bean' });
+      continue;
+    }
+    const read = readFromItem(at(aggregateKey), aggregateKey, now);
+    if (read.kind === 'served') {
+      answers.set(beanId, { kind: 'served', aggregate: read.aggregate, verified: status.status === 'verified' });
+      served.push(beanId);
+    } else {
+      answers.set(beanId, read);
+    }
+  }
+  for (const beanId of await moderatedAmong({ client, table, sleep }, served)) answers.set(beanId, { kind: 'not_available' });
+  return answers;
 }
 
 /** A range of one parameter in the scaled integer unit of the bucket file. A side that would be an outer edge of the set is absent. */

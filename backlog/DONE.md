@@ -3399,6 +3399,18 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - `ios/StoreKit/Cupmark.storekit` has `displayPrice` 29.99 (yearly) and 3.99 (monthly); `SubscriptionStoreTests` fixtures and expectation follow ("29,99 €", "3,99 €"); product ids unchanged.
   - No source file or catalogue string gains a price (prices come only from StoreKit). The unit tests and the StoreKit tests (ADR 0055, on the Mac) pass.
 
+### M4-T47 Backend: headline numbers for the rankings and for the user's own coffees
+- status: done (2026-12-17: batch read and GET /shelf_community built, 3-rater rule kept; Opus review approved after the comment fix; dev deploy follows)
+- owner: backend-engineer
+- batch: server-community
+- depends: M4-T46, M7-T93
+- implements: ADR 0098; `docs/design/community-on-your-bags.md` section 5; invariants 3, 4 and 6
+- acceptance:
+  - (Adjusted by M4-T45, 2026-12-14: 3 raters, ADR 0079; the route line in `infra/src/routes.ts` is part of this task, with infra-engineer.)
+  - `listRankings` and `getShelfCommunity` answer the new fields from the nightly aggregates (no new scan). The batch is read by a new `readAggregates` in `backend/src/repository/aggregate-read.ts` (one `BatchGetItem` of the bean items and their `AGG#ALL` items, unprocessed keys retried, the same threshold, age and per-part rules as `readAggregate`; the structural test still passes). A free or expired caller's beans without a rated, not removed brew (one `Query` of the caller's brews, the rule of `hasRatedBrewOfBean`) are `locked` and their aggregates are not read. Tests with fake aggregates for 0, 2 and 3 raters; a part below 3 raters is absent; finished bags left out; one bean on two bags answered once; 51 beans give 50; a bean no longer in the catalogue left out; too old is `not_available`; the user id from the token only; the order of ranking rows unchanged and `raters` present.
+  - (Review note of M4-T46, 2026-12-14: the contract schema does not tie fields to the status, so the handler and its tests carry it: a `locked` item holds exactly `bean_id` and `status` and its aggregate is never read; `not_enough_ratings` and `not_available` hold nothing else; `overall`, `raters`, `verified` only with `ok` or `overall_only`; `buy_again_share` and `flavour_notes` only with `ok`.)
+  - `api('GET', '/shelf_community')` in `infra/src/routes.ts`, the route removed from `CONTRACT_ONLY`; no IAM, function or table change (the API role has `BatchGetItem`); infra tests and `cdk synth` pass. docs/05 and backend README updated; backend tests pass. The dev deploy follows (the lead approves).
+
 ## M6 Launch
 
 ### M2-T35 Failed saves put edited fields back

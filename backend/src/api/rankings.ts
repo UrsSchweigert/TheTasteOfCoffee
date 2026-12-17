@@ -114,7 +114,7 @@ export async function listRankings(
 
   const page = await reader.readRanking(facet, lastBean === undefined ? { limit } : { limit, after: lastBean });
   if (page.kind === 'not_available') return answer({ status: 'not_available', items: [] });
-  const items: RankingItem[] = page.items.map((item) => ({ bean_id: item.bean_id, overall: item.overall_tenths / 10 }));
+  const items: RankingItem[] = page.items.map((item) => ({ bean_id: item.bean_id, overall: item.overall_tenths / 10, raters: item.raters }));
   const next = page.next_after === undefined ? {} : { next_cursor: signer.sign(listName(facet), user, Buffer.from(page.next_after, 'utf8').toString('base64url')) };
   return answer({ status: 'ok', items, ...next });
 }

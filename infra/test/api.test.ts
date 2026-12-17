@@ -56,8 +56,6 @@ const CONTRACT_ONLY: string[] = [
   // M15-T4 (ADR 0078): the coach routes wait for M15-T7 and the coach Lambda of M15-T8.
   'POST /coach/explanations',
   'GET /coach/status',
-  // M4-T46 (ADR 0098): the shelf community route waits for M4-T47, which wires it and removes this line.
-  'GET /shelf_community',
 ];
 
 function contractOperations(): ContractOperation[] {
@@ -707,7 +705,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::SQS::QueuePolicy': 2,
         'AWS::Lambda::EventSourceMapping': 1,
       });
-      expect(API_ROUTES).toHaveLength(43);
+      expect(API_ROUTES).toHaveLength(44);
     });
 
     it('runs the lookup outside any VPC (no NAT gateway; the outbound host is documented only)', () => {

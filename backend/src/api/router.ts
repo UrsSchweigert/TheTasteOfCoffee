@@ -124,7 +124,8 @@ import type { ApiStore } from './resources.ts';
 import { beanRoutes } from './routes/beans.ts';
 import { catalogueRoutes } from './routes/catalogue.ts';
 import { coachRoutes } from './routes/coach.ts';
-import { communityRoutes, rankingRoutes } from './routes/community.ts';
+import { communityRoutes, rankingRoutes, shelfCommunityRoutes } from './routes/community.ts';
+import type { ShelfCommunityReader } from './shelf-community.ts';
 import { BAD_REQUEST, NOT_FOUND, WRITE_ATTEMPTS, attempt, defaultNow, failed, jitteredDelay, run } from './routes/kit.ts';
 import type { Outcome, RouteDef } from './routes/kit.ts';
 import { photoRoutes } from './routes/photos.ts';
@@ -207,7 +208,7 @@ export interface ApiDependencies {
   /** The daily limit of POST /feedback. Absent: the default (5); present with an undefined limit (a bad setting): the route is 503. */
   readonly feedback?: FeedbackConfig;
   /** The one read path of aggregate data (AggregateRepository); absent, the community route answers 500. */
-  readonly aggregates?: CommunityReader & RankingReader & TopRecipesReader;
+  readonly aggregates?: CommunityReader & RankingReader & TopRecipesReader & ShelfCommunityReader;
   /** The placement counters: the registry read and the counter write; absent, the route answers 500. */
   readonly placements?: PlacementStore;
   /** The daily cap of POST /placement_events. Absent: the default; present with an undefined cap (a bad setting): the route is 503. */
@@ -417,6 +418,7 @@ export const ROUTES: readonly Route[] = ([
   ...accountRoutes,
   ...communityRoutes(),
   ...rankingRoutes(),
+  ...shelfCommunityRoutes(),
   ...feedbackRoutes(),
   ...placementRoutes(),
   ...subscriptionRoutes(),
