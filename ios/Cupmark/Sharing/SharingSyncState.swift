@@ -1,14 +1,14 @@
 import Foundation
 
 /// What the sync knows about sharing (ADR 0102 points 2, 3, 4 and 8), in memory only and for one account: the
-/// server's computed `sharing` object and the entitlement of the last profile answer, and a flag that says the
+/// server's computed `sharing` object and the entitlement the last `GET /profile` computed, and a flag that says the
 /// "your subscription ended" notice is due. The store's `StoredProfile.sharingOptOut` is the person's choice; this
 /// is what the server said about it. Nothing here is saved, sent or exported.
 ///
 /// The rules of the opt-out live here so the pull, the profile send and the tests share one reading:
 /// - The state is active only when the build switch is on and the last profile answer carried a `sharing` object (the
 ///   server switch is on). Inactive, the profile is sent as before and nothing here changes it.
-/// - `true` goes out only while the entitlement of that answer is `subscribed`.
+/// - `true` goes out only while the entitlement of the last read is `subscribed` (a `PUT` answer has none).
 /// - A pull with no waiting local edit takes the server's value both ways, so another device's opt-out and a deliberate
 ///   opt-in-again arrive. When a local edit waits, or the profile was never confirmed, the opt-out stays true if either
 ///   side says true: a sync never turns an opt-out off by itself, except on a lapse.
@@ -44,7 +44,7 @@ final class SharingSyncState: @unchecked Sendable {
         lock.withLock { isSwitchOn ? sharing : nil }
     }
 
-    /// True when the last profile answer said the person is subscribed.
+    /// True when the last answer that carried an entitlement said the person is subscribed.
     var isSubscribed: Bool {
         lock.withLock { entitlement?.state == .subscribed }
     }
@@ -54,11 +54,15 @@ final class SharingSyncState: @unchecked Sendable {
         lock.withLock { lapseFlag?.isSet ?? lapseDue }
     }
 
-    /// Takes the state of a profile answer (a pull or the answer of a `PUT`).
+    /// Takes the state of a profile answer. The `sharing` object comes from every answer (a pull or a `PUT`). The
+    /// entitlement comes only from an answer that carries one: `GET /profile` computes it, the answer of a `PUT` is
+    /// the stored profile and has none, so a write never resets what the last read said.
     func learn(from profile: API.Profile) {
         lock.withLock {
             sharing = isSwitchOn ? profile.sharing : nil
-            entitlement = Entitlement(profile.entitlement)
+            if let answered = profile.entitlement {
+                entitlement = Entitlement(answered)
+            }
         }
         announceChange()
     }
