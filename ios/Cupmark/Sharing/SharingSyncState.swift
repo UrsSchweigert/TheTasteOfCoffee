@@ -40,7 +40,7 @@ final class SharingSyncState: @unchecked Sendable {
         lock.withLock { entitlement?.state == .subscribed }
     }
 
-    /// True once the app learned that an opt-out no longer holds and the notice has not been taken (M20-T10).
+    /// True once the app learned that an opt-out no longer holds and the notice has not been taken.
     var isLapseNoticeDue: Bool {
         lock.withLock { lapseDue }
     }
