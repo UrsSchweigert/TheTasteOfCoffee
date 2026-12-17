@@ -5200,6 +5200,18 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - acceptance:
   - The ADR records the gated routes, the order of checks, the 403 answer, the teasers, saved coffees, "Highlight of the day", the offer source, the Deals list, Awin links, the admin Deals screen, the invariant 1 question, testers and the dev override, prod gating, the fixed fee as the owner's decision, cost, invariants 1 to 9, alternatives and the owner questions. No code and no contract change.
 
+### M12-T50 Contract: "subscription needed" on every CoffeeDB route
+- status: done (2026-12-17: openapi 0.43.0, 403 on the CoffeeDB routes and on POST /beans with a catalogue coffee; GET /beans/{id} stays free; Sonnet review approved; the x-cupmark-entitlement marker follows with the gate in M12-T53/T54)
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M12-T49
+- implements: ADR 0093 points 1 to 3; ADR 0046 points 4 and 6; CLAUDE.md invariants 1, 3
+- acceptance:
+  - `contracts/openapi.yaml` (the next minor version) adds `'403': $ref: '#/components/responses/EntitlementRequired'` to `GET /roaster_countries`, `GET /roasters`, `GET /roasters/{roaster_id}/coffees`, `GET /catalogue_coffees/{catalogue_coffee_id}`, `GET /catalogue_daily`, `GET /catalogue_pictures/{image_id}` and `POST /beans` (only when the body holds `catalogue_coffee_id`, said in the description); each description states the order: token, then the CoffeeDB switch (its existing off answer), then the entitlement, then the lookup; the response stays without a body.
+  - `GET /beans/{bean_id}` says that for a caller without paid access a bean from a catalogue coffee carries only the kept name (no roaster, website or picture fields); the schema already makes them optional, or it is made so without removing a field.
+  - The `EntitlementRequired` description names the CoffeeDB routes beside the community routes.
+  - Tests in `contracts/test/`: every route whose operation is in the list above has the 403 (a test with the list); no other route gains it; no new request field; the Swift and zod generators still build; `contracts/README.md` notes the version.
+
 ## M13 Roaster outreach research
 
 ### M7-T108 iOS: a bag with a coffee picture looks like that bag everywhere, "New today" included

@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.42.1
+  version: 0.43.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -73,7 +73,11 @@ info:
     server switch is off); contribute_to_aggregates stays required and is deprecated; the export has the column
     sharing_opt_out. Since 0.42.1 (M19-T98) the description of putProfile and of Profile says what the server
     does: the PUT answer is the stored profile with no entitlement (plus sharing while the switch is on); no
-    field changed. Rules
+    field changed. Since 0.43.0 (ADR 0093 points 1 to 3) the CoffeeDB routes answer 403 entitlement_required
+    (no body) for a caller without paid access, after the switch and before any lookup: listRoasterCountries,
+    listRoasters, listRoasterCoffees, getCatalogueCoffee, getCataloguePicture, createBean with catalogue_coffee_id
+    (getCatalogueDaily had it); getBean leaves out the roaster of a CoffeeDB bean for such a caller; no field
+    changed. Rules
     for this file, including the x-vocabulary extensions and the exceptions, are in contracts/README.md.
 
 security:
@@ -144,6 +148,16 @@ paths:
     post:
       operationId: createBean
       summary: Create an unverified catalogue entry from pick lists, a confirmed Open Food Facts hit or a picked catalogue coffee.
+      description: >-
+        Since 0.43.0 (ADR 0093 points 1 and 2) the 403 applies only when the
+        body holds catalogue_coffee_id (a bean from a CoffeeDB coffee is paid);
+        a body without it is free as before and never answers 403. Order of
+        checks for a body with catalogue_coffee_id: the token (401), then the
+        body (400), then the CoffeeDB switch (its existing answer, 404 while
+        lookups are off or not set up), then the entitlement (403
+        entitlement_required, no body, for a caller whose entitlement is not
+        trial or subscribed), then the lookup and the write. A 403 makes no
+        CoffeeDB call and writes nothing.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKeyHeader'
       requestBody:
@@ -168,6 +182,11 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: >-
+            entitlement_required (ADR 0093): the body holds catalogue_coffee_id
+            and the caller's entitlement is not trial or subscribed. No body.
+            Never answered for a body without catalogue_coffee_id.
         '404':
           description: >-
             No catalogue coffee has catalogue_coffee_id: the id is unknown or
@@ -193,6 +212,15 @@ paths:
     get:
       operationId: getBean
       summary: Read one catalogue entry.
+      description: >-
+        Free, and never 403. Since 0.43.0 (ADR 0093 point 1) a bean made from a
+        CoffeeDB coffee is answered differently for a caller without paid
+        access (entitlement not trial or subscribed): the server makes no
+        CoffeeDB call and Bean carries catalogue_coffee with the kept name
+        only, and no roaster (so no roaster name, city, website or picture
+        field), while a caller with paid access gets the answer as before.
+        Those fields are optional in Bean and are only left out, none is
+        removed. The token's user decides, never a request field.
       parameters:
         - $ref: '#/components/parameters/BeanIdPath'
       responses:
@@ -418,7 +446,7 @@ paths:
       operationId: listRoasterCountries
       summary: The countries that have roasters at CoffeeDB (pick flow, ADR 0053 points 3 and 7, ADR 0067).
       description: >-
-        Free. The countries that have roasters at CoffeeDB, without counts, in
+        Paid since 0.43.0 (ADR 0093 points 1 and 2). Order of checks: the token (401), then the CoffeeDB switch (its existing off answer, the same for everyone, whatever the entitlement), then the entitlement (403 entitlement_required, no body, for a caller whose entitlement is not trial or subscribed), then the cache and the lookup. A 403 reaches no cache and no CoffeeDB.  The countries that have roasters at CoffeeDB, without counts, in
         one answer (no paging); the app sorts them for its locale. CoffeeDB
         offers no list of these countries, so the server builds it (ADR 0067,
         addendum of 2026-12-06): CoffeeDB's list of all countries, then one
@@ -441,6 +469,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/EntitlementRequired'
         '429':
           $ref: '#/components/responses/CatalogueTooManyRequests'
         '503':
@@ -451,7 +481,7 @@ paths:
       operationId: listRoasters
       summary: The roasters of one country, A to Z as CoffeeDB sorts them (pick flow, ADR 0053 point 7, ADR 0067).
       description: >-
-        Free. The roasters of the country, looked up at CoffeeDB page by page
+        Paid since 0.43.0 (ADR 0093 points 1 and 2). Order of checks: the token (401), then the CoffeeDB switch (its existing off answer, the same for everyone, whatever the entitlement), then the entitlement (403 entitlement_required, no body, for a caller whose entitlement is not trial or subscribed), then the cache and the lookup. A 403 reaches no cache and no CoffeeDB.  The roasters of the country, looked up at CoffeeDB page by page
         as the app asks (no copy of the list), and paged with the cursor.
         CoffeeDB sorts them by name from A to Z, and the server keeps that
         order across pages; the server does not sort them again, so the order
@@ -485,6 +515,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/EntitlementRequired'
         '429':
           $ref: '#/components/responses/CatalogueTooManyRequests'
         '503':
@@ -495,7 +527,7 @@ paths:
       operationId: listRoasterCoffees
       summary: The coffees one roaster offers, A to Z within each page (pick flow and browse, ADR 0053 point 7, ADR 0067, ADR 0070).
       description: >-
-        Free. The coffees the roaster offers, looked up at CoffeeDB as the app
+        Paid since 0.43.0 (ADR 0093 points 1 and 2). Order of checks: the token (401), then the CoffeeDB switch (its existing off answer, the same for everyone, whatever the entitlement), then the entitlement (403 entitlement_required, no body, for a caller whose entitlement is not trial or subscribed), then the cache and the lookup. A 403 reaches no cache and no CoffeeDB.  The coffees the roaster offers, looked up at CoffeeDB as the app
         asks (no copy of the list), and paged with the cursor. Since 0.24.0
         (ADR 0070 point 1.1) only offered coffees are listed: coffees the
         roaster no longer offers and archived coffees are left out, so
@@ -531,6 +563,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/EntitlementRequired'
         '404':
           description: >-
             No roaster has this id: unknown or no longer known to the server,
@@ -566,7 +600,8 @@ paths:
         of all countries; a country_id gives that country's list, and a country
         with none gets the global list. The first-request pick of ADR 0073 (German
         coffees) serves only while no list is prepared at all. Paid since ADR 0093: 403 entitlement_required
-        before any lookup. Since 0.30.0 (ADR 0095 addendum) the answer also
+        before any lookup (since 0.43.0 the order is: the token, then the switches with their existing 503, then the
+        entitlement, then the cache, the pick and the lookup; the 403 has no body). Since 0.30.0 (ADR 0095 addendum) the answer also
         carries look_candidates, coffees for the phone to test, and the
         prepared list may be topped up with unflagged coffees marked
         look_unchecked. Since 0.31.0 (M7-T150) look_limit asks for up to 100
@@ -650,7 +685,7 @@ paths:
       operationId: getCatalogueCoffee
       summary: Read one catalogue coffee and the bean made from it, if any (ADR 0053 point 7, ADR 0067).
       description: >-
-        Free. The fields of one item of the roaster's coffee list, looked up at
+        Paid since 0.43.0 (ADR 0093 points 1 and 2). Order of checks: the token (401), then the CoffeeDB switch (its existing off answer, the same for everyone, whatever the entitlement), then the entitlement (403 entitlement_required, no body, for a caller whose entitlement is not trial or subscribed), then the cache and the lookup. A 403 reaches no cache and no CoffeeDB.  The fields of one item of the roaster's coffee list, looked up at
         CoffeeDB (or taken from the server's cache of at most 24 hours), plus
         bean_id when a bean already exists for this coffee. After a 409 of
         POST /beans the app reads this again and uses bean_id. Unlike the
@@ -675,6 +710,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/EntitlementRequired'
         '404':
           description: >-
             No catalogue coffee has this id: unknown or no longer known to the
@@ -980,7 +1017,8 @@ paths:
       operationId: getCataloguePicture
       summary: The server's small copy of a CoffeeDB coffee's picture (ADR 0072, option A2).
       description: >-
-        image_id is the one of CatalogueCoffee. The server fetches the
+        Paid since 0.43.0 (ADR 0093 points 1 and 2). Order of checks: the token (401), then the CoffeeDB switch (its existing off answer, the same for everyone, whatever the entitlement), then the entitlement (403 entitlement_required, no body, for a caller whose entitlement is not trial or subscribed), then the cache and the lookup. A 403 reaches no cache and no CoffeeDB.  The same check is made by the picture function (ADR 0090) before any fetch, copy or cap count, and by the
+        API function's fallback path. image_id is the one of CatalogueCoffee. The server fetches the
         roaster's picture once, makes it small (about 30 KB), strips all
         metadata and keeps the copy for at most 24 hours; this route returns
         its bytes, so the app never contacts the roasters' shop hosts and the
@@ -1008,6 +1046,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/EntitlementRequired'
         '404':
           description: The id is unknown, or its record's cache (at most 24 hours) has expired.
         '429':
@@ -2274,8 +2314,13 @@ components:
       description: >-
         entitlement_required (ADR 0046): the route is paid and the caller's
         entitlement is not trial or subscribed (and, on the community route,
-        the caller has no rated brew of the bean). No body, and nothing about
-        whether data exists.
+        the caller has no rated brew of the bean). The CoffeeDB routes are
+        paid too since 0.43.0 (ADR 0093): GET /roaster_countries, /roasters,
+        /roasters/{roaster_id}/coffees, /catalogue_coffees/{catalogue_coffee_id},
+        /catalogue_daily and /catalogue_pictures/{image_id}, and POST /beans
+        when the body holds catalogue_coffee_id (that route describes its own
+        403). The CoffeeDB switch is checked first and gives its own off
+        answer. No body, and nothing about whether data exists.
     SharingOptOutRefused:
       description: >-
         entitlement_required (ADR 0046, ADR 0102) on PUT /profile: the body
