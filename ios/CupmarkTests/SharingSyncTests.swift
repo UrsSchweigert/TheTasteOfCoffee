@@ -205,6 +205,7 @@ final class SharingSyncTests: XCTestCase {
 
         await pull(world)
         XCTAssertEqual(try world.store.profile()?.sharingOptOut, true, "either side true wins")
+        XCTAssertFalse(world.sharing.isLapseNoticeDue)
         _ = await world.engine.drain()
 
         XCTAssertEqual(try sentOptOuts(world.server), [true])
@@ -219,6 +220,7 @@ final class SharingSyncTests: XCTestCase {
         XCTAssertEqual(try theirs.store.profile()?.sharingOptOut, true)
         XCTAssertEqual(theirs.server.backend.storedProfile?.consent.sharingOptOut, true)
         XCTAssertTrue(try sentOptOuts(theirs.server).allSatisfy { $0 != false })
+        XCTAssertFalse(theirs.sharing.isLapseNoticeDue, "turning an opt-out on is not a lapse")
     }
 
     func testADeliberateOptInAgainFromOneDeviceReachesTheServerAndTheOther() async throws {
@@ -238,6 +240,38 @@ final class SharingSyncTests: XCTestCase {
         let result = await Puller(store: a, client: b.server.client()).pull()
         guard case .completed = result else { return XCTFail("pull did not complete") }
         XCTAssertEqual(try a.profile()?.sharingOptOut, false)
+    }
+
+    /// This field is the one exception to "a pending item keeps its local values": a waiting or parked edit meets the
+    /// server's opt-out as either-true, so a person's own opt-out is never undone by a sync (one more tap undoes it).
+    func testAWaitingEditThatSwitchesTheOptOutOffMeetsTheServersTrueAndTheOptOutStays() async throws {
+        let world = try makeWorld()
+        world.server.backend.seed(profile: serverProfile(state: .subscribed, sharing: API.Sharing(countsInAggregates: false, optOutAvailable: true), optOut: true))
+        try storeProfile(world.store, optOut: true)
+        try editLocally(world.store, optOut: false)
+
+        await pull(world)
+
+        XCTAssertEqual(try world.store.profile()?.sharingOptOut, true)
+        XCTAssertEqual(try world.store.profile()?.syncState, .pendingUpdate)
+        XCTAssertFalse(world.sharing.isLapseNoticeDue)
+    }
+
+    func testAParkedEditMeetsTheServersOptOutTheSameWay() async throws {
+        let world = try makeWorld()
+        world.server.backend.seed(profile: serverProfile(state: .subscribed, sharing: API.Sharing(countsInAggregates: false, optOutAvailable: true), optOut: true))
+        try storeProfile(world.store, optOut: true)
+        try editLocally(world.store, optOut: false)
+        try world.store.writeAndSave {
+            for operation in try world.store.outboxOperations() {
+                operation.parked = true
+            }
+        }
+
+        await pull(world)
+
+        XCTAssertEqual(try world.store.profile()?.sharingOptOut, true)
+        XCTAssertFalse(world.sharing.isLapseNoticeDue)
     }
 
     func testAnActiveWriteAlwaysCarriesTheFieldAndAnInactiveOneLeavesTheServersValue() async throws {

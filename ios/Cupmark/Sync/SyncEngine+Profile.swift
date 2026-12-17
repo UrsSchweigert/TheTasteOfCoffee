@@ -53,7 +53,8 @@ extension SyncEngine {
                 if sharing.isActive {
                     // An opt-out stays true if either side says true, and only while it is available.
                     let optOut = sharing.mergedOptOut(localOptOut: current.isSharingOptedOut, server: server.consent)
-                    if optOut != current.isSharingOptedOut {
+                    if current.isSharingOptedOut && !optOut {
+                        // Only a lapse turns a stored opt-out off here.
                         sharing.markLapse()
                     }
                     current.isSharingOptedOut = optOut
