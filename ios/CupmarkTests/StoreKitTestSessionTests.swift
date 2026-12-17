@@ -288,6 +288,11 @@ final class StoreKitTestSessionTests: XCTestCase {
         let outcome = await store.purchase(annual)
         XCTAssertEqual(outcome, .purchased(Entitlement(state: .subscribed)))
         let afterPurchase = api.posted.count
+        // The purchase's `finish()` reaches the StoreKit daemon asynchronously. A renewal forced in
+        // the milliseconds after it can be dropped by the daemon, and nothing then reaches
+        // `Transaction.updates` until the next StoreKit read. This read returns after the daemon
+        // has the purchase settled, so the renewal below arrives as it would days later.
+        _ = try await latestTransactionID(for: annual.id)
 
         // For the intermittent timeout (issue 281): whether the test session made the transaction, and whether the
         // store has it. No `Transaction` sequence is read here (such a read has hung before).
