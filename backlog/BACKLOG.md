@@ -11576,7 +11576,7 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
   - No new Scan, no new table, no change to what an aggregate item holds, no user id in a log line; `npm test` in `backend/` passes.
 
 ### M20-T5 Docs: the texts (en and de), the privacy paragraph and the App Privacy answers, as drafts
-- status: in-progress
+- status: done (texts drafted in docs/design/sharing-always-on-texts.md; the lawyer approves them in M20-T11)
 - owner: contract-keeper
 - batch: alone (docs)
 - depends: none
