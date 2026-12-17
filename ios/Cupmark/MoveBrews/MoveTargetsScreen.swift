@@ -85,13 +85,12 @@ struct MoveTargetsScreen: View {
                 NotConfiguredView()
             }
         }
-        .confirmationDialog(
+        .alert(
             Text(verbatim: flow.confirmation(locale: locale)?.title ?? String()),
             isPresented: isConfirming,
-            titleVisibility: .visible,
             presenting: flow.chosen
         ) { bagID in
-            // The bag is the one the dialog was opened for, whatever the binding does when a button is tapped.
+            // The bag is the one the alert was opened for, whatever the binding does when a button is tapped.
             Button(L10n.moveBrewsConfirmButton) {
                 move(to: bagID)
             }
@@ -114,7 +113,7 @@ struct MoveTargetsScreen: View {
         }
     }
 
-    /// Open while a bag is chosen and this list is the screen on top. A dismissed dialog clears the choice.
+    /// Open while a bag is chosen and this list is the screen on top. A dismissed alert clears the choice.
     private var isConfirming: Binding<Bool> {
         Binding(
             get: { flow.chosen != nil && isShown },
