@@ -5025,7 +5025,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - progress (2026-12-16): the owner opened the dev admin page. Server log of the three admin functions for that hour: `adminGetRebuildStatus` 200 (admin-read), `adminListAudit` 200 (admin-read), `adminListHighlightPool` 200 (admin-highlight), `adminListTutorials` 200 and `adminGetTutorial` 200 (admin-tutorials); no AccessDenied in any of them. The owner saw no error on the page. Still open: the routes with no screen on the page (placements, placement_counters, feedback, subscriptions, data_requests, proposals, moderated_beans, thresholds, contributions, unverified_beans, curated_makers, curated_entries, and `GET /admin/photos/{id}` for contribution and label photos) need a direct call with an admin token; the lead has none and will not ask for one. Open question about contribution and label photos (`s3:GetObject` only on `tutorial/*`) stays open.
 
 ### M19-T100 iOS tests: the StoreKit renewal-and-refund test times out in group runs
-- status: todo
+- status: in-progress
 - owner: ios-engineer
 - batch: alone (test)
 - depends: none
