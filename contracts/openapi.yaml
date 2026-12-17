@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.42.0
+  version: 0.42.1
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -71,7 +71,9 @@ info:
     changed. Since 0.42.0 (M20-T1, ADR 0102) the profile has an optional Consent.sharing_opt_out and the profile
     response an optional read-only sharing object (counts_in_aggregates, opt_out_available, absent while the
     server switch is off); contribute_to_aggregates stays required and is deprecated; the export has the column
-    sharing_opt_out. Rules
+    sharing_opt_out. Since 0.42.1 (M19-T98) the description of putProfile and of Profile says what the server
+    does: the PUT answer is the stored profile with no entitlement (plus sharing while the switch is on); no
+    field changed. Rules
     for this file, including the x-vocabulary extensions and the exceptions, are in contracts/README.md.
 
 security:
@@ -1680,7 +1682,9 @@ paths:
       description: >-
         The body is ProfileInput, which has no entitlement field: a client
         cannot set its entitlement (invariant 3, ADR 0046). A body with an
-        entitlement is 400. The response carries the computed entitlement.
+        entitlement is 400. The response is the stored profile (locale and consent),
+        plus the read-only `sharing` object while the sharing switch is on; it
+        carries no `entitlement` (GET /profile does).
         Since 0.42.0 (ADR 0102) a consent.sharing_opt_out of true from a
         person whose entitlement is not subscribed (free, trial, expired)
         answers 403 entitlement_required and stores nothing.
@@ -4341,8 +4345,11 @@ components:
         The stored profile as the server returns it: ProfileInput plus the
         read-only entitlement and sharing state. The server computes the entitlement on every
         read from its own clock and the subscription record (ADR 0046); no
-        request writes it. Optional while the backend that computes it is
-        built (M4); the app treats an absent entitlement as free.
+        request writes it. GET /profile always sends it; the answer of PUT
+        /profile does not (it is the stored profile, plus sharing while the
+        switch is on). The entitlement is optional in the schema only for that
+        reason: the app treats a GET /profile answer without one as free, and on
+        a PUT answer it keeps what the last GET /profile told it.
       type: object
       additionalProperties: false
       required: [locale, consent]
