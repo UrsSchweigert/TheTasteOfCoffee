@@ -613,6 +613,600 @@
         }
       }
     },
+    "move_brews.title" : {
+      "comment" : "Title of the move-brews screen and the row that opens it on the bag screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brews verschieben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move brews"
+          }
+        }
+      }
+    },
+    "move_brews.row.hint" : {
+      "comment" : "Accessibility hint of the Move brews row on the bag screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle Brews dieser Packung und verschiebe sie in eine andere Packung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose brews of this bag and move them to another bag."
+          }
+        }
+      }
+    },
+    "move_brews.select_all" : {
+      "comment" : "Row at the top of the brews to move: chooses every brew that can be moved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle auswählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select all"
+          }
+        }
+      }
+    },
+    "move_brews.select_none" : {
+      "comment" : "The same row once every brew is chosen: clears the choice.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine auswählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select none"
+          }
+        }
+      }
+    },
+    "move_brews.chosen" : {
+      "comment" : "Accessibility value of a brew (or Select all) that is chosen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgewählt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected"
+          }
+        }
+      }
+    },
+    "move_brews.not_chosen" : {
+      "comment" : "Accessibility value of a brew (or Select all) that is not chosen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht ausgewählt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not selected"
+          }
+        }
+      }
+    },
+    "move_brews.read_only" : {
+      "comment" : "Under a brew in the list of brews to move that was saved with a newer version: why it is off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Brew wurde mit einer neueren Version von Mokiva gespeichert und lässt sich nicht verschieben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This brew was saved with a newer version of Mokiva, so it cannot be moved."
+          }
+        }
+      }
+    },
+    "move_brews.next" : {
+      "comment" : "Button under the brews to move: goes to the list of bags.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next"
+          }
+        }
+      }
+    },
+    "move_brews.next.hint" : {
+      "comment" : "Accessibility hint of Next in the move-brews screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt die Packungen, in die du die gewählten Brews verschieben kannst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the bags you can move the chosen brews to."
+          }
+        }
+      }
+    },
+    "move_brews.next.off" : {
+      "comment" : "Under Next while no brew is chosen: why it is off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle zuerst mindestens einen Brew."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose at least one brew first."
+          }
+        }
+      }
+    },
+    "move_brews.targets.title" : {
+      "comment" : "Title of the list of bags a brew or brews can be moved to.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschieben nach"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to"
+          }
+        }
+      }
+    },
+    "move_brews.new_bag" : {
+      "comment" : "First row of the list of bags to move to: opens the add flow.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Packung für einen anderen Kaffee"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New bag for another coffee"
+          }
+        }
+      }
+    },
+    "move_brews.new_bag.hint" : {
+      "comment" : "Accessibility hint of the new-bag row of the move list.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Schritte zum Hinzufügen einer Packung. Erst wenn du dort speicherst, wird etwas angelegt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the steps to add a bag. Nothing is made until you save it there."
+          }
+        }
+      }
+    },
+    "move_brews.targets.empty" : {
+      "comment" : "In the list of bags to move to when there is no other bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast noch keine andere Packung. Lege eine neue für einen anderen Kaffee an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have no other bag yet. Make a new one for another coffee."
+          }
+        }
+      }
+    },
+    "move_brews.targets.left_out" : {
+      "comment" : "Under the list of bags to move to when a bag is not listed because test bags and your own bags cannot take each other's brews.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manche Packungen fehlen in der Liste: Test-Packungen und deine eigenen Packungen können die Brews der anderen nicht aufnehmen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some bags are not listed: test bags and your own bags cannot take each other's brews."
+          }
+        }
+      }
+    },
+    "move_brews.target.hint" : {
+      "comment" : "Accessibility hint of a bag in the list of bags to move to.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle diese Packung, um die Brews dorthin zu verschieben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose this bag to move the brews to it."
+          }
+        }
+      }
+    },
+    "move_brews.confirm.one_rated %@" : {
+      "comment" : "Question before one rated brew moves; %@ is the bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Brew (bewertet) in %@ verschieben?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move this brew (rated) to %@?"
+          }
+        }
+      }
+    },
+    "move_brews.confirm.one %@" : {
+      "comment" : "Question before one brew that is not rated moves; %@ is the bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Brew in %@ verschieben?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move this brew to %@?"
+          }
+        }
+      }
+    },
+    "move_brews.confirm.many %@ %@" : {
+      "comment" : "Question before several brews, none rated, move; %1$@ is how many, %2$@ the bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Brews in %@ verschieben?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move %@ brews to %@?"
+          }
+        }
+      }
+    },
+    "move_brews.confirm.many_one_rated %@ %@" : {
+      "comment" : "Question before several brews, one of them rated, move; %1$@ is how many, %2$@ the bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Brews (1 bewertet) in %@ verschieben?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move %@ brews (1 rated) to %@?"
+          }
+        }
+      }
+    },
+    "move_brews.confirm.many_rated %@ %@ %@" : {
+      "comment" : "Question before several brews, several of them rated, move; %1$@ is how many, %2$@ how many are rated, %3$@ the bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Brews (%@ bewertet) in %@ verschieben?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move %@ brews (%@ rated) to %@?"
+          }
+        }
+      }
+    },
+    "move_brews.confirm.new_coffee %@" : {
+      "comment" : "Second line of the confirmation when the bag is another coffee; %@ is the coffee.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewertungen zählen danach für %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ratings count for %@ from then on."
+          }
+        }
+      }
+    },
+    "move_brews.confirm.button" : {
+      "comment" : "The button of the confirmation that moves the brews.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschieben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move"
+          }
+        }
+      }
+    },
+    "move_brews.done.one %@" : {
+      "comment" : "Line after one brew moved; %@ is the bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Brew in %@ verschoben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved 1 brew to %@."
+          }
+        }
+      }
+    },
+    "move_brews.done.many %@ %@" : {
+      "comment" : "Line after several brews moved; %1$@ is how many, %2$@ the bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Brews in %@ verschoben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved %@ brews to %@."
+          }
+        }
+      }
+    },
+    "move_brews.show_bag" : {
+      "comment" : "Button of the line after a move: opens the bag the brews went to.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Packung zeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show bag"
+          }
+        }
+      }
+    },
+    "move_brews.show_bag.hint" : {
+      "comment" : "Accessibility hint of Show bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Packung, in die die Brews verschoben wurden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the bag the brews were moved to."
+          }
+        }
+      }
+    },
+    "move_brews.failed.read_only" : {
+      "comment" : "Message when a brew to move was saved with a newer version.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein mit einer neueren Version von Mokiva gespeicherter Brew lässt sich nicht verschieben. Aktualisiere die App und versuche es erneut. Es wurde nichts geändert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A brew saved with a newer version of Mokiva cannot be moved. Update the app and try again. Nothing was changed."
+          }
+        }
+      }
+    },
+    "move_brews.failed.gone" : {
+      "comment" : "Message when a brew or the bag is no longer there.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Brew oder eine Packung ist nicht mehr da. Geh zurück und versuche es erneut. Es wurde nichts geändert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A brew or a bag is no longer there. Go back and try again. Nothing was changed."
+          }
+        }
+      }
+    },
+    "move_brews.failed.not_saved" : {
+      "comment" : "Message when the move could not be saved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Brews konnten nicht verschoben werden. Es wurde nichts geändert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The brews could not be moved. Nothing was changed."
+          }
+        }
+      }
+    },
+    "move_brews.brew.row" : {
+      "comment" : "Row on a brew's own screen that moves this brew to another bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In andere Packung verschieben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to another bag"
+          }
+        }
+      }
+    },
+    "move_brews.brew.hint" : {
+      "comment" : "Accessibility hint of the move row on a brew's own screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt deine anderen Packungen, in die du diesen Brew verschieben kannst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows your other bags to move this brew to."
+          }
+        }
+      }
+    },
+    "move_brews.brew.read_only" : {
+      "comment" : "Why the move row of a brew saved with a newer version is off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Brew wurde mit einer neueren Version von Mokiva gespeichert und lässt sich nicht verschieben. Aktualisiere die App, um ihn zu verschieben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This brew was saved with a newer version of Mokiva, so it cannot be moved. Update the app to move it."
+          }
+        }
+      }
+    },
     "preview.paid" : {
       "comment" : "Offer preview banner (M2-T175, removed by M2-T176): the app shows the paid view; nothing else changes.",
       "extractionState" : "manual",
@@ -8486,13 +9080,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für diese Packung sind Brews erfasst, deshalb lässt sie sich nicht entfernen. Ihr Kaffee und ihre Merkmale lassen sich weiter ändern. Um sie zu entfernen, entferne zuerst diese Brews."
+            "value" : "Für diese Packung sind Brews erfasst, deshalb lässt sie sich nicht entfernen. Ihre Merkmale lassen sich weiter ändern. Verschiebe die Brews in eine andere Packung, um sie zu entfernen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brews are logged for this bag, so it cannot be removed. Its coffee and characteristics can still be changed. To remove it, remove those brews first."
+            "value" : "Brews are logged for this bag, so it cannot be removed. Its characteristics can still be changed. Move the brews to another bag to remove it."
           }
         }
       }
@@ -19732,37 +20326,37 @@
       }
     },
     "whats_new.r56.line1" : {
-      "comment" : "What's new, line 2 of release 56.",
+      "comment" : "What's new, line 1 of release 56: moving brews to another bag.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Im Hintergrund ist die App jetzt bereit, Brews von einer Packung in eine andere zu verschieben."
+            "value" : "Falsche Packung gewählt? Öffne sie, tippe auf Brews verschieben und wähle die Packung, in die die Brews gehören."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Behind the scenes, the app is now ready to move brews from one bag to another."
+            "value" : "Picked the wrong bag? Open it, tap Move brews and choose the bag the brews belong in."
           }
         }
       }
     },
     "whats_new.r56.line2" : {
-      "comment" : "What's new, line 2 of release 56.",
+      "comment" : "What's new, line 2 of release 56: moving one brew.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für dich ändert sich noch nichts."
+            "value" : "Einen einzelnen Brew verschiebst du auf seinem Bildschirm, auch in eine neue Packung für einen anderen Kaffee."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing changes for you yet."
+            "value" : "You can also move a single brew from its own screen, even to a new bag for another coffee."
           }
         }
       }

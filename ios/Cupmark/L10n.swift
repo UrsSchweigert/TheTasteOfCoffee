@@ -512,6 +512,39 @@ enum L10n {
     static var lookupTitle: LocalizedStringKey { "lookup.title" }
     static var lookupUnavailableMessage: LocalizedStringKey { "lookup.unavailable.message" }
     static var lookupUnavailableTitle: LocalizedStringKey { "lookup.unavailable.title" }
+    static var moveBrewsBrewHint: LocalizedStringKey { "move_brews.brew.hint" }
+    static var moveBrewsBrewReadOnly: LocalizedStringKey { "move_brews.brew.read_only" }
+    static var moveBrewsBrewRow: LocalizedStringKey { "move_brews.brew.row" }
+    static var moveBrewsChosen: LocalizedStringKey { "move_brews.chosen" }
+    static var moveBrewsConfirmButton: LocalizedStringKey { "move_brews.confirm.button" }
+    static func moveBrewsConfirmMany(_ count: String, _ bag: String, bundle: Bundle = .main) -> String { String(localized: "move_brews.confirm.many \(count) \(bag)", bundle: bundle) }
+    static func moveBrewsConfirmManyOneRated(_ count: String, _ bag: String, bundle: Bundle = .main) -> String { String(localized: "move_brews.confirm.many_one_rated \(count) \(bag)", bundle: bundle) }
+    static func moveBrewsConfirmManyRated(_ count: String, _ rated: String, _ bag: String, bundle: Bundle = .main) -> String { String(localized: "move_brews.confirm.many_rated \(count) \(rated) \(bag)", bundle: bundle) }
+    static func moveBrewsConfirmNewCoffee(_ coffee: String, bundle: Bundle = .main) -> String { String(localized: "move_brews.confirm.new_coffee \(coffee)", bundle: bundle) }
+    static func moveBrewsConfirmOne(_ bag: String, bundle: Bundle = .main) -> String { String(localized: "move_brews.confirm.one \(bag)", bundle: bundle) }
+    static func moveBrewsConfirmOneRated(_ bag: String, bundle: Bundle = .main) -> String { String(localized: "move_brews.confirm.one_rated \(bag)", bundle: bundle) }
+    static func moveBrewsDoneMany(_ count: String, _ bag: String, bundle: Bundle = .main) -> String { String(localized: "move_brews.done.many \(count) \(bag)", bundle: bundle) }
+    static func moveBrewsDoneOne(_ bag: String, bundle: Bundle = .main) -> String { String(localized: "move_brews.done.one \(bag)", bundle: bundle) }
+    static var moveBrewsFailedGone: LocalizedStringKey { "move_brews.failed.gone" }
+    static var moveBrewsFailedNotSaved: LocalizedStringKey { "move_brews.failed.not_saved" }
+    static var moveBrewsFailedReadOnly: LocalizedStringKey { "move_brews.failed.read_only" }
+    static var moveBrewsNewBag: LocalizedStringKey { "move_brews.new_bag" }
+    static var moveBrewsNewBagHint: LocalizedStringKey { "move_brews.new_bag.hint" }
+    static var moveBrewsNext: LocalizedStringKey { "move_brews.next" }
+    static var moveBrewsNextHint: LocalizedStringKey { "move_brews.next.hint" }
+    static var moveBrewsNextOff: LocalizedStringKey { "move_brews.next.off" }
+    static var moveBrewsNotChosen: LocalizedStringKey { "move_brews.not_chosen" }
+    static var moveBrewsReadOnly: LocalizedStringKey { "move_brews.read_only" }
+    static var moveBrewsRowHint: LocalizedStringKey { "move_brews.row.hint" }
+    static var moveBrewsSelectAll: LocalizedStringKey { "move_brews.select_all" }
+    static var moveBrewsSelectNone: LocalizedStringKey { "move_brews.select_none" }
+    static var moveBrewsShowBag: LocalizedStringKey { "move_brews.show_bag" }
+    static var moveBrewsShowBagHint: LocalizedStringKey { "move_brews.show_bag.hint" }
+    static var moveBrewsTargetHint: LocalizedStringKey { "move_brews.target.hint" }
+    static var moveBrewsTargetsEmpty: LocalizedStringKey { "move_brews.targets.empty" }
+    static var moveBrewsTargetsLeftOut: LocalizedStringKey { "move_brews.targets.left_out" }
+    static var moveBrewsTargetsTitle: LocalizedStringKey { "move_brews.targets.title" }
+    static var moveBrewsTitle: LocalizedStringKey { "move_brews.title" }
     static var nearMeAppleCreditHint: LocalizedStringKey { "near.apple.credit_hint" }
     static var nearMeCafeKind: LocalizedStringKey { "near.cafe.kind" }
     static var nearMeCafesFailed: LocalizedStringKey { "near.cafes.failed" }

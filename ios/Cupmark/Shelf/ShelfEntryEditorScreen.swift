@@ -46,6 +46,11 @@ struct ShelfEntryEditorScreen: View {
     @State var confirmingDelete = false
     /// A tap on the greyed-out removal shows why it is off (M2-T147).
     @State var explainingDelete = false
+    /// "Move brews" is open (ADR 0104): its screens are pushed over this one and close together.
+    @State var isMovingBrews = false
+    /// The line after a move, with "Show bag"; nil once it has gone.
+    @State var moved: MoveResult?
+    @Environment(\.rootNavigationPath) var rootPath
     @State var swipeClock = ShelfDragClock()
     /// The own name and maker are being edited (M2-T128).
     @State var isNaming = false
@@ -163,6 +168,18 @@ struct ShelfEntryEditorScreen: View {
             } label: {
                 Text(L10n.shelfEntryDelete)
             }
+        }
+        // "Move brews" (ADR 0104): the brews to move, then the bag to move them to; both close when the move is done.
+        .navigationDestination(isPresented: $isMovingBrews) {
+            if case .edit(let localID) = model.mode {
+                MoveBrewsScreen(store: model.store, bag: localID, vocabulary: vocabulary, language: language) { result in
+                    isMovingBrews = false
+                    moved = result
+                }
+            }
+        }
+        .moveToast($moved) { bagID in
+            rootPath?.wrappedValue.append(ShelfEntryRoute(localID: bagID))
         }
         .sheet(item: $brewing) { route in
             // The brew form, then the rating of the new brew (M2-T20).

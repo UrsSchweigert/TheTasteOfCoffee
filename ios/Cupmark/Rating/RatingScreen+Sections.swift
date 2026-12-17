@@ -300,6 +300,11 @@ extension RatingScreen {
     /// rating too: the brew is the user's to remove.
     var deleteSection: some View {
         Section {
+            // Not straight after a brew (the logging flow, in a sheet): the brew list's rating is where a brew is
+            // moved (ADR 0104).
+            if mode == .later {
+                moveRow
+            }
             Button(role: .destructive) {
                 confirmingDelete = true
             } label: {
@@ -314,5 +319,34 @@ extension RatingScreen {
             .accessibilityIdentifier("rating-delete")
         }
         .surfaceRow()
+    }
+
+    /// "Move to another bag" (ADR 0104): the list of the person's other bags, then the confirmation. Off, with the
+    /// reason, for a brew saved with a newer vocabulary (the store never moves it); a tap says why.
+    var moveRow: some View {
+        let isOff = model.isReadOnly
+        return Button {
+            if isOff {
+                explainingMove = true
+            } else {
+                moveFlow = MoveBrewsFlow(store: noteStore, brews: [brewLocalID], vocabulary: vocabulary, language: language)
+                isMovingBrew = true
+            }
+        } label: {
+            Label {
+                Text(L10n.moveBrewsBrewRow)
+                    .foregroundStyle(isOff ? Theme.textSecondary : Theme.textPrimary)
+            } icon: {
+                ThemeIcon(.system("arrow.right.arrow.left"), family: .row)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .offReason(isShowing: $explainingMove, text: L10n.moveBrewsBrewReadOnly, identifier: "rating-move-reason")
+        .accessibilityValue(isOff ? L10n.buttonOffValue(L10n.moveBrewsBrewReadOnly) : Text(verbatim: String()))
+        .accessibilityHint(Text(L10n.moveBrewsBrewHint))
+        .accessibilityIdentifier("rating-move")
     }
 }

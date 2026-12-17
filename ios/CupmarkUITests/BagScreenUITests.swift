@@ -534,7 +534,7 @@ final class BagScreenUITests: XCTestCase {
         remove.tap()
         let reason = element("shelf-entry-delete-reason-text", in: app)
         XCTAssertTrue(reason.waitForExistence(timeout: 10), "the tap did not show the reason")
-        XCTAssertTrue(reason.label.contains("coffee and characteristics can still be changed"), "the lock reason: \(reason.label)")
+        XCTAssertTrue(reason.label.contains("Move the brews to another bag to remove it"), "the lock reason: \(reason.label)")
         XCTAssertFalse(app.staticTexts["Remove this bag from your shelf?"].exists, "it must not ask to remove")
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "bag-screen-off-reason"
