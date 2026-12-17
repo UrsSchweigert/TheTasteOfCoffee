@@ -1917,30 +1917,13 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - The AccessibilityAuditTests stay skipped as today. The run must give the same set of executed tests as one simulator (test: the two groups together equal the one-simulator list).
   - Tests: `scripts/local-check.test.mjs` covers the split (every class in exactly one group, the commands built for both simulators, the merge of two results including one failure); a real full run on this Mac is the demonstration. Docs: the next-task skill and CLAUDE.md "Environment notes" one line each.
 
-### M2-T192 iOS store and sync: move brews to another bag (one write, queued updates, no revert)
-- status: todo
-- owner: ios-engineer
-- batch: alone (store and sync; never batched)
-- depends: M2-T190, M2-T191
-- implements: ADR of M2-T190 points 1 to 5; ADR 0025; docs/04 brews
-- acceptance:
-  - `AccountStore.moveBrews(_ brews: [StoredBrew], to bag: StoredShelfEntry)`: in one `write` (one save on the caller's actor) every brew that is not removed gets `shelfEntry = bag` and `markUpdated(brew)`; the brews' ratings, `vocabularyVersion`, photos and notes are untouched. A brew already on the target bag is skipped. Throws and changes nothing when the target is removed or `pendingDelete`, when any brew is removed (`pendingDelete`), or when any brew was stored with a newer vocabulary than the app (`newerVocabulary`, read-only). An empty list does nothing.
-  - Queue: a brew the server has gets `pendingUpdate` and one `PUT /brews/{brew_id}` (no second operation if an unsent update already exists, `enqueueEdit(of:)`); a brew whose create is unsent keeps that one create, which carries the new bag; the body is built from the stored brew when sent, so it names the target's server id.
-  - Order: a move to a bag that is still `pendingCreate` (made offline, also with a pending coffee, M2-T25) is sent after that bag's create, whatever the operations' sequence numbers (the engine defers the brew operation, as it does for a brew on a pending bag, and does not park it as `missingServerID`); a test covers: new bag offline, brews moved, app killed and restarted, reconnect, all arrive in the right order and the server's counts are exact.
-  - The pull does not undo a move that has not been sent (a brew `pendingUpdate` keeps its local bag, as today for other fields); after it is sent a pull shows the server's bag. A brew pulled onto a different bag (moved on another device) is re-linked, and its photos and notes follow (test).
-  - No revert by a stale edit (ADR of M2-T190 point 4): a brew `PUT` that is not a move first reads `GET /brews/{brew_id}` and sends the server's `shelf_entry_id` if it differs from the local one and the local bag was not changed by an unsent move (an operation marker, as for the coffee change of ADR 0064 point 9, no new field in the API); a 404 on that read is handled as today. Tests with a fake server: device A moves, device B (stale) rates, the brew stays on A's bag.
-  - Failures: a refused move (404 target, then parked) leaves the brew's local bag as chosen and shows on the sync issues screen with the existing wording; the existing "retry" and "discard" keep working, discard puts the brew back on the server's bag (test); a 409, 429 or network error is retried as for every brew `PUT`.
-  - Remove of the source bag: after every brew has moved (`liveBrewCount` 0) `markDeleted` succeeds and the bag's DELETE is queued after the brews' updates, so the server's count is 0 when it arrives; if a brew the device did not know (logged elsewhere) makes the server answer 409, the existing 409 path restores the bag (test).
-  - Free and paid: no entitlement check; no network call is needed to move.
-  - Tests: `AccountStoreTests` (write, throws, rollback of the whole batch when one brew fails), `SyncEngineTests` (order, restart, idempotent resend, stale edit, discard), `PullerTests` (re-link and unsent move kept); the existing outbox, pull and store tests pass; no schema change (no new model version; if one is found necessary, stop and raise it).
-  - Mac: the `ios` job (store and sync, one run, and no UI in this task).
-
 ### M2-T193 iOS: "Move brews" on the bag screen (several brews to another bag)
 - status: todo
 - owner: ios-engineer
 - batch: ios-move (with M2-T194; the same macOS run; M2-T192 is merged first, since it changes the store)
 - depends: M2-T192, M2-T189
 - implements: ADR of M2-T190; docs/04 bag screen
+- note (2026-12-17, from the review of M2-T192): `moveBrews` throws `localOnlyMismatch` between a test bag (ADR 0091) and a normal bag; the target list leaves such bags out (or explains them), so the person never reaches that error.
 - acceptance:
   - A "Move brews" row (de: "Brews verschieben") in the bag's menu and, when the bag has at least one brew that is not removed, in the "My brews" group; with no brews it is not shown (nothing to move). Tapping it pushes a list of the bag's brews (date, method, rating overall, newest first, one compact row each, the same row look as the brew list) with a checkbox per row and "Select all" at the top; "Next" is off until one is chosen. A brew that is read-only (newer vocabulary) is shown off with the reason, as every greyed-out button of the app explains itself.
   - Next pushes the target list: all the person's other bags (not removed), each with the same bag line as the shelf (name, coffee, roaster, brew count; most recent first), a search is not needed (the shelf has no search either: list only); and a first row "New bag for another coffee" (the add flow of M2-T194, which returns here with the new bag chosen).

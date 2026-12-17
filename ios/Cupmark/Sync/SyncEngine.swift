@@ -55,7 +55,7 @@ extension StoredRecipe: ServerIdentified {}
 /// This file holds the run loop, the drain and the dispatch of each operation (`process`). The
 /// steps live in extensions: `SyncEngine+Create.swift` (creates and the bean's create),
 /// `SyncEngine+LookUp.swift` (the pending bean look-up), `SyncEngine+Replace.swift`,
-/// `SyncEngine+Delete.swift`, `SyncEngine+Profile.swift` and `SyncEngine+Helpers.swift` (what every
+/// `SyncEngine+BrewBag.swift` (a brew's bag before its `PUT`), `SyncEngine+Delete.swift`, `SyncEngine+Profile.swift` and `SyncEngine+Helpers.swift` (what every
 /// step shares). They all run on this actor, with its one sync store.
 actor SyncEngine {
     enum DrainResult: Equatable, Sendable {
@@ -527,14 +527,16 @@ actor SyncEngine {
                 accept: { (brew: StoredBrew, server: API.Brew) in _ = try? brew.apply(server.values) }
             )
         case (.brew, .update):
-            return try await replace(
-                sequence, localID, resource: .brew,
-                find: store.brew(localID:),
-                body: { (brew: StoredBrew) in try brew.apiInput() },
-                put: { id, body in try await self.client.replaceBrew(id, with: body) },
-                get: { id in _ = try await self.client.getBrew(id) },
-                accept: { (brew: StoredBrew, server: API.Brew) in _ = try? brew.apply(server.values) }
-            )
+            // An edit that does not move the brew sends the server's bag (ADR 0104 point 4).
+            switch try await takeServerBag(sequence, localID) {
+            case .proceed(let counted, let serverShelfEntryID):
+                return try await replaceBrew(sequence, localID, countsAttempt: !counted, shelfEntryID: serverShelfEntryID)
+            case .finished(let outcome):
+                return outcome
+            }
+        case (.brew, .moveBrew):
+            // The move itself: sent as it is.
+            return try await replaceBrew(sequence, localID)
         case (.brew, .delete):
             return try await delete(sequence, localID, resource: .brew, find: store.brew(localID:)) { id in
                 try await self.client.deleteBrew(id)

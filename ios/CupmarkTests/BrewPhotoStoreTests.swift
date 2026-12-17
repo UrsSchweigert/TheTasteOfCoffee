@@ -452,7 +452,8 @@ final class BrewPhotoStoreTests: XCTestCase {
         let result = await engine.drain()
 
         XCTAssertEqual(result, .idle)
-        XCTAssertEqual(server.log, ["PUT /brews/\(id(703))", "GET /brews/\(id(703))"])
+        // The read before the `PUT` finds the brew gone (ADR 0104 point 4): nothing is sent.
+        XCTAssertEqual(server.log, ["GET /brews/\(id(703))"])
         XCTAssertNil(try store.brew(localID: brewID))
         try assertOnlyKept(photos.keptName, in: store)
     }

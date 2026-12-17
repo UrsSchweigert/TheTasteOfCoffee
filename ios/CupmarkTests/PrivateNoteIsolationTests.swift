@@ -110,7 +110,9 @@ final class PrivateNoteIsolationTests: XCTestCase {
         XCTAssertEqual(second, .idle)
 
         XCTAssertEqual(Array(server.log.prefix(4)), ["POST /beans", "POST /shelf", "POST /brews", "POST /recipes"])
-        XCTAssertEqual(server.log.count, 5)
+        // The edit reads the brew before its `PUT` (ADR 0104 point 4).
+        XCTAssertEqual(server.log.count, 6)
+        XCTAssertTrue(server.log.dropLast().last?.hasPrefix("GET /brews/") ?? false)
         XCTAssertTrue(server.log.last?.hasPrefix("PUT /brews/") ?? false)
         for request in server.requests {
             let body = String(decoding: request.body ?? Data(), as: UTF8.self)

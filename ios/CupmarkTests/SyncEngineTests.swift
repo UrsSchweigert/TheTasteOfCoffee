@@ -448,7 +448,8 @@ final class SyncEngineTests: XCTestCase {
         let result = await harness.engine.drain()
 
         XCTAssertEqual(result, .idle)
-        XCTAssertEqual(harness.server.log, ["PUT /brews/\(id(703))", "GET /brews/\(id(703))"])
+        // A brew edit reads the brew before its `PUT` (ADR 0104 point 4); its 404 is handled as one on the `PUT`.
+        XCTAssertEqual(harness.server.log, ["GET /brews/\(id(703))"])
         XCTAssertTrue(try harness.store.context.fetch(FetchDescriptor<StoredBrew>()).isEmpty)
         XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
     }
@@ -471,7 +472,7 @@ final class SyncEngineTests: XCTestCase {
         let result = await harness.engine.drain()
 
         XCTAssertEqual(result, .idle)
-        XCTAssertEqual(harness.server.log, ["PUT /brews/\(id(703))", "GET /brews/\(id(703))"])
+        XCTAssertEqual(harness.server.log, ["GET /brews/\(id(703))", "PUT /brews/\(id(703))", "GET /brews/\(id(703))"])
         XCTAssertEqual(try harness.store.brewsNewestFirst().map(\.localID), [brew.localID])
         XCTAssertEqual(brew.waterG, 320)
         XCTAssertEqual(brew.syncIssue, .rejected)
@@ -1076,5 +1077,424 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertFalse(SyncEngine.mayHaveActed(.notFound))
         // M4-T18: a 403 `entitlement_required` refuses before the route writes anything.
         XCTAssertFalse(SyncEngine.mayHaveActed(.entitlementRequired))
+    }
+}
+
+// MARK: - Moving brews to another bag (ADR 0104)
+
+/// A move of brews through the outbox and the engine against `FakeSyncServer`, which answers like the server: one `PUT
+/// /brews/{brew_id}` per brew moves it, 404 for a bag the caller does not have, and 409 on the delete of a bag that
+/// still has brews. The order (moves after a pending bag's create, the old bag's delete after the moves), a restart,
+/// a repeated send, an old edit from a device that has not pulled the move, and the ways out of a refused move.
+extension SyncEngineTests {
+    /// Bag 902 with brews 950 and 951 and bag 904 without brews, one bean, all on the server and synced here.
+    private struct MoveWorld {
+        let source: StoredShelfEntry
+        let target: StoredShelfEntry
+        let first: StoredBrew
+        let second: StoredBrew
+    }
+
+    private func moveWorld(_ harness: Harness) throws -> MoveWorld {
+        let source = try syncedShelfEntry(harness)
+        let values = try shelfValues(beanID: id(901))
+        harness.server.backend.seed(shelfEntry: id(904), values)
+        var target = StoredShelfEntry(values, serverID: id(904))
+        try harness.store.addShelfEntry(&target, bean: try XCTUnwrap(source.bean), syncState: .synced)
+        let first = try syncedBrew(harness, on: source, brewID: 950, brewedAt: "2026-11-25T08:30:00.123Z")
+        let second = try syncedBrew(harness, on: source, brewID: 951, brewedAt: "2026-11-26T08:30:00.123Z")
+        return MoveWorld(source: source, target: target, first: first, second: second)
+    }
+
+    private func syncedBrew(_ harness: Harness, on entry: StoredShelfEntry, brewID: Int, brewedAt: String) throws -> StoredBrew {
+        let values = try brewValues(shelfEntryID: try XCTUnwrap(entry.serverID), brewedAt: brewedAt)
+        harness.server.backend.seed(brew: id(brewID), values)
+        var brew = try StoredBrew(values, serverID: id(brewID))
+        try harness.store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
+        return brew
+    }
+
+    /// The server's brews on `shelfEntryID`: what its brew count of the bag is.
+    private func serverBrewCount(_ harness: Harness, on shelfEntryID: String) -> Int {
+        harness.server.backend.storedBrews.values.filter { brew in brew.shelfEntryId == shelfEntryID }.count
+    }
+
+    private func movesQueue(_ store: AccountStore) throws -> [String] {
+        try store.outboxOperations().map { operation in
+            "\(operation.actionRaw) \(operation.resourceRaw)\(operation.parked ? " parked" : "")"
+        }
+    }
+
+    private func pull(_ harness: Harness) async throws {
+        let result = await Puller(store: harness.store, client: harness.server.client()).pull()
+        guard case .completed = result else {
+            return XCTFail("the pull did not complete: \(result)")
+        }
+    }
+
+    func testAMoveIsOnePutPerBrewWithoutAReadAndTheEmptiedBagGoesAfterIt() async throws {
+        let harness = try makeHarness()
+        let world = try moveWorld(harness)
+        try harness.store.moveBrews([world.first, world.second], to: world.target)
+        try harness.store.markDeleted(world.source)
+        XCTAssertEqual(try movesQueue(harness.store), ["move_brew brew", "move_brew brew", "delete shelf_entry"])
+
+        let result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(harness.server.log, ["PUT /brews/\(id(950))", "PUT /brews/\(id(951))", "DELETE /shelf/\(id(902))"])
+        XCTAssertEqual(try body(API.BrewInput.self, of: harness.server.requests.first).shelfEntryId, id(904))
+        XCTAssertEqual(serverBrewCount(harness, on: id(904)), 2)
+        XCTAssertNil(harness.server.backend.shelfEntries[id(902)], "the old bag is gone: its count was 0")
+        XCTAssertEqual([world.first, world.second].map(\.syncState), [.synced, .synced])
+        XCTAssertEqual(world.first.shelfEntry?.localID, world.target.localID)
+        XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
+        XCTAssertNil(try harness.store.shelfEntry(localID: world.source.localID))
+    }
+
+    /// A move to a bag made offline on a coffee scanned offline, the old bag removed, the app ended and started again:
+    /// the moves wait for the new bag's create (they are not parked for a missing id), the old bag's delete waits for
+    /// the moves, and everything arrives in that order once the coffee is settled. The server's counts are exact.
+    func testMovesToABagMadeOfflineWaitForItsCreateAcrossARestartAndArriveInOrder() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "SyncEngineMoveTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        folders.append(folder)
+        let account = StoreAccountID(stableID: "move-brews-account")
+        let server = try FakeSyncServer()
+        let barcode = "5901234123457"
+
+        do {
+            let harness = try makeHarness(store: try AccountStore.open(for: account, in: folder), server: server)
+            let world = try moveWorld(harness)
+            server.backend.setOverride { _ in throw URLError(.notConnectedToInternet) }
+            let canonical = try XCTUnwrap(CanonicalBarcode(barcode))
+            let beanID = try harness.store.writeApart { () throws -> UUID in
+                let bean = try harness.store.pendingBean(barcode: canonical)
+                try harness.store.save()
+                return bean.localID
+            }
+            var target = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+            try harness.store.addShelfEntry(&target, bean: try XCTUnwrap(harness.store.bean(localID: beanID)))
+            try harness.store.moveBrews([world.first, world.second], to: target)
+            try harness.store.markDeleted(world.source)
+            XCTAssertEqual(try movesQueue(harness.store), [
+                "look_up bean", "create shelf_entry", "move_brew brew", "move_brew brew", "delete shelf_entry",
+            ])
+
+            _ = await harness.engine.drain()
+
+            XCTAssertFalse(server.log.contains { line in line.hasPrefix("PUT") || line.hasPrefix("DELETE") }, "offline: nothing written")
+        }
+
+        // The app was ended; the queue is on disk.
+        let reopened = try AccountStore.open(for: account, in: folder)
+        XCTAssertEqual(try movesQueue(reopened), [
+            "look_up bean", "create shelf_entry", "move_brew brew", "move_brew brew", "delete shelf_entry",
+        ])
+        let harness = try makeHarness(store: reopened, server: server)
+        server.backend.setOverride(nil)
+        server.backend.seed(openFoodFacts: API.OpenFoodFactsProduct(name: "Test Roast", brand: "Test Roastery", imageId: id(990)), barcode: barcode)
+        // Back online later: the look-up that failed offline waits for its next attempt, which has come.
+        harness.clock.advance(7200)
+
+        var before = server.requests.count
+        var result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(Array(server.log.dropFirst(before)), ["GET /barcodes/\(barcode)", "GET /barcodes/\(barcode)/open_food_facts"])
+        XCTAssertEqual(try movesQueue(reopened), [
+            "await_confirmation bean", "create shelf_entry", "move_brew brew", "move_brew brew", "delete shelf_entry",
+        ], "the moves wait for the bag, and the old bag's delete waits for the moves")
+        XCTAssertEqual(serverBrewCount(harness, on: id(902)), 2)
+
+        let prompts = PendingBeansModel(store: reopened)
+        prompts.reload()
+        prompts.confirm()
+        before = server.requests.count
+        result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(Array(server.log.dropFirst(before)), [
+            "POST /beans", "POST /shelf", "PUT /brews/\(id(950))", "PUT /brews/\(id(951))", "DELETE /shelf/\(id(902))",
+        ])
+        let newBag = try XCTUnwrap(reopened.brew(serverID: id(950))?.shelfEntry?.serverID)
+        XCTAssertEqual(serverBrewCount(harness, on: newBag), 2)
+        XCTAssertNil(server.backend.shelfEntries[id(902)])
+        XCTAssertEqual(server.backend.storedBrews.count, 2, "no brew made twice")
+        XCTAssertTrue(try reopened.outboxOperations().isEmpty)
+        XCTAssertTrue(try reopened.syncIssues().isEmpty)
+    }
+
+    func testAMoveToABagWaitingForItsCreateIsSentAfterIt() async throws {
+        let harness = try makeHarness()
+        let world = try moveWorld(harness)
+        var target = StoredShelfEntry(try shelfValues(beanID: id(901)))
+        try harness.store.addShelfEntry(&target, bean: try XCTUnwrap(world.source.bean))
+        try harness.store.moveBrews([world.first], to: target)
+        // The move waits for the new bag's create: the create goes first, then the move.
+        let operations = try harness.store.outboxOperations()
+        XCTAssertEqual(operations.map(\.actionRaw), ["create", "move_brew"])
+
+        let result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(harness.server.log, ["POST /shelf", "PUT /brews/\(id(950))"])
+        XCTAssertEqual(harness.server.backend.storedBrews[id(950)]?.shelfEntryId, target.serverID)
+        XCTAssertTrue(try harness.store.syncIssues().isEmpty)
+    }
+
+    func testAMoveWhoseFirstAnswerWasLostIsSentAgainAndCountsOnce() async throws {
+        let harness = try makeHarness()
+        let world = try moveWorld(harness)
+        let backend = harness.server.backend
+        let moved = Locked(false)
+        backend.setOverride { request in
+            guard request.method == "PUT", !moved.value else {
+                return nil
+            }
+            // The server did the move; its answer is lost.
+            moved.value = true
+            var values = try JSONDecoder().decode(API.BrewInput.self, from: XCTUnwrap(request.body))
+            values.shelfEntryId = FakeSyncBackend.id(904)
+            backend.seed(brew: FakeSyncBackend.id(950), values)
+            return StubResponse(status: 500)
+        }
+        try harness.store.moveBrews([world.first], to: world.target)
+
+        let first = await harness.engine.drain()
+        XCTAssertEqual(first, .waiting(until: harness.clock.now.addingTimeInterval(2)))
+        XCTAssertEqual(try harness.store.outboxOperations().first?.sentWithoutAnswer, true)
+        harness.clock.advance(3)
+        let second = await harness.engine.drain()
+
+        XCTAssertEqual(second, .idle)
+        XCTAssertEqual(harness.server.log, ["PUT /brews/\(id(950))", "PUT /brews/\(id(950))"])
+        XCTAssertEqual(serverBrewCount(harness, on: id(904)), 1)
+        XCTAssertEqual(serverBrewCount(harness, on: id(902)), 1)
+        XCTAssertEqual(harness.server.backend.storedBrews.count, 2)
+        XCTAssertEqual(world.first.syncState, .synced)
+    }
+
+    func testA429OrNoNetworkOnAMoveIsRetried() async throws {
+        let harness = try makeHarness()
+        let world = try moveWorld(harness)
+        harness.server.backend.setOverride { request in
+            request.method == "PUT" ? StubResponse(status: 429) : nil
+        }
+        try harness.store.moveBrews([world.first], to: world.target)
+
+        let limited = await harness.engine.drain()
+        XCTAssertNotEqual(limited, .idle)
+        XCTAssertEqual(try movesQueue(harness.store), ["move_brew brew"], "nothing parked")
+        harness.server.backend.setOverride { _ in throw URLError(.notConnectedToInternet) }
+        harness.clock.advance(3)
+        let offline = await harness.engine.drain()
+        XCTAssertNotEqual(offline, .idle)
+        XCTAssertEqual(try movesQueue(harness.store), ["move_brew brew"], "nothing parked")
+        harness.server.backend.setOverride(nil)
+        harness.clock.advance(60)
+        let online = await harness.engine.drain()
+
+        XCTAssertEqual(online, .idle)
+        XCTAssertEqual(harness.server.backend.storedBrews[id(950)]?.shelfEntryId, id(904))
+        XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
+    }
+
+    // MARK: Old edits from a device that has not pulled the move (ADR 0104 point 4)
+
+    /// Device A moved brew 950 to bag 904; this device (B) has not pulled and rates the brew. Its `PUT` reads the
+    /// brew first and sends the server's bag, so the brew stays on A's bag, and here it follows to that bag.
+    func testAStaleRatingSendsTheServersBagAndTheBrewStaysWhereTheOtherDevicePutIt() async throws {
+        let harness = try makeHarness()
+        let world = try moveWorld(harness)
+        var movedOnA = try XCTUnwrap(harness.server.backend.storedBrews[id(950)])
+        movedOnA.shelfEntryId = id(904)
+        harness.server.backend.seed(brew: id(950), movedOnA)
+        try harness.store.rateBrew(world.first, rating: RatingValues(try StoreFixtures.rating()))
+        XCTAssertEqual(try movesQueue(harness.store), ["update brew"])
+
+        let result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(harness.server.log, ["GET /brews/\(id(950))", "PUT /brews/\(id(950))"])
+        XCTAssertEqual(harness.server.backend.storedBrews[id(950)]?.shelfEntryId, id(904), "the move made elsewhere stays")
+        XCTAssertNotNil(harness.server.backend.storedBrews[id(950)]?.rating, "and the rating is sent")
+        XCTAssertEqual(world.first.shelfEntry?.localID, world.target.localID, "the brew here follows to that bag")
+        XCTAssertNil(world.first.syncIssue)
+        XCTAssertEqual(world.first.syncState, .synced)
+    }
+
+    /// The bag the other device moved the brew to is not on this device yet: the brew stays here until the pull, and
+    /// the `PUT` still sends the server's bag.
+    func testAStaleEditForABagThisDeviceDoesNotHaveSendsTheServersBag() async throws {
+        let harness = try makeHarness()
+        let world = try moveWorld(harness)
+        harness.server.backend.seed(shelfEntry: id(906), try shelfValues(beanID: id(901)))
+        var movedOnA = try XCTUnwrap(harness.server.backend.storedBrews[id(950)])
+        movedOnA.shelfEntryId = id(906)
+        harness.server.backend.seed(brew: id(950), movedOnA)
+        try harness.store.update(world.first) { brew in brew.waterG = 300 }
+
+        let result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(harness.server.log, ["GET /brews/\(id(950))", "PUT /brews/\(id(950))"])
+        XCTAssertEqual(harness.server.backend.storedBrews[id(950)]?.shelfEntryId, id(906))
+        XCTAssertEqual(harness.server.backend.storedBrews[id(950)]?.parameters.waterG, 300)
+        XCTAssertEqual(world.first.shelfEntry?.localID, world.source.localID)
+
+        try await pull(harness)
+
+        XCTAssertEqual(world.first.shelfEntry?.serverID, id(906), "the pull brings the bag and re-links the brew")
+    }
+
+    func testAPlainEditOfABrewOnTheServersBagOnlyReadsAndSends() async throws {
+        let harness = try makeHarness()
+        let world = try moveWorld(harness)
+        try harness.store.update(world.first) { brew in brew.waterG = 300 }
+
+        let result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(harness.server.log, ["GET /brews/\(id(950))", "PUT /brews/\(id(950))"])
+        XCTAssertEqual(harness.server.backend.storedBrews[id(950)]?.shelfEntryId, id(902))
+        XCTAssertEqual(world.first.shelfEntry?.localID, world.source.localID)
+    }
+
+    /// The person moves the brew while the engine's read of it is on its way: that very update becomes the move. The
+    /// engine must see it after the answer and send the person's bag, not take the server's.
+    func testAMoveMadeWhileTheBrewIsReadIsSentAndNotUndone() async throws {
+        let harness = try makeHarness()
+        let world = try moveWorld(harness)
+        try harness.store.update(world.first) { brew in brew.waterG = 300 }
+        let store = harness.store
+        let hook = MoveWhileOnItsWay {
+            try? store.moveBrews([world.first], to: world.target)
+        }
+        harness.server.backend.setOverride { request in
+            if request.method == "GET", request.path == "/brews/\(FakeSyncBackend.id(950))" {
+                hook.runOnce()
+            }
+            return nil
+        }
+
+        let result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(harness.server.log, ["GET /brews/\(id(950))", "PUT /brews/\(id(950))"])
+        XCTAssertEqual(harness.server.backend.storedBrews[id(950)]?.shelfEntryId, id(904), "the person's move is sent")
+        XCTAssertEqual(harness.server.backend.storedBrews[id(950)]?.parameters.waterG, 300)
+        XCTAssertEqual(world.first.shelfEntry?.localID, world.target.localID)
+        XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
+    }
+
+    func testABrewGoneOnTheServerIsRemovedHereOnTheRead() async throws {
+        let harness = try makeHarness()
+        let world = try moveWorld(harness)
+        harness.server.backend.remove(brew: id(950))
+        try harness.store.update(world.first) { brew in brew.waterG = 300 }
+
+        let result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(harness.server.log, ["GET /brews/\(id(950))"])
+        XCTAssertNil(try harness.store.brew(localID: world.first.localID))
+        XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
+    }
+
+    // MARK: Refusals
+
+    /// The target bag is gone on the server (removed on another device): 404, the brew is still there, so the move is
+    /// parked and shown with the wording of a refused change. The brew stays on the bag the person chose; a retry
+    /// sends it again; a discard drops the move, and the next pull puts the brew back on the server's bag.
+    func testARefusedMoveIsParkedAndADiscardPutsTheBrewBackOnTheServersBag() async throws {
+        let harness = try makeHarness()
+        let world = try moveWorld(harness)
+        harness.server.backend.remove(shelfEntry: id(904))
+        try harness.store.moveBrews([world.first], to: world.target)
+
+        var result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(harness.server.log, ["PUT /brews/\(id(950))", "GET /brews/\(id(950))"])
+        XCTAssertEqual(try movesQueue(harness.store), ["move_brew brew parked"])
+        XCTAssertEqual(world.first.shelfEntry?.localID, world.target.localID, "the brew stays where the person put it")
+        XCTAssertEqual(harness.server.backend.storedBrews[id(950)]?.shelfEntryId, id(902))
+        var issues = try harness.store.syncIssues()
+        XCTAssertEqual(issues.map(\.localID), [world.first.localID])
+        let kind = try XCTUnwrap(issues.first?.kind)
+        XCTAssertEqual(kind, .parked(.moveBrew, .rejected))
+        XCTAssertEqual(SyncIssueTexts.title(for: kind), SyncIssueTexts.title(for: .parked(.update, .rejected)))
+        XCTAssertEqual(SyncIssueTexts.message(for: kind), SyncIssueTexts.message(for: .parked(.update, .rejected)))
+        XCTAssertTrue(try XCTUnwrap(issues.first).allowsDiscard)
+
+        // Retry: sent again, refused again.
+        try harness.store.redo(try XCTUnwrap(issues.first))
+        let before = harness.server.requests.count
+        result = await harness.engine.drain()
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(Array(harness.server.log.dropFirst(before)), ["PUT /brews/\(id(950))", "GET /brews/\(id(950))"])
+        XCTAssertEqual(try movesQueue(harness.store), ["move_brew brew parked"])
+
+        // A pull meanwhile does not undo the move.
+        try await pull(harness)
+        XCTAssertEqual(world.first.shelfEntry?.localID, world.target.localID)
+
+        // Discard: the move is dropped, and the pull puts the brew back on the server's bag.
+        issues = try harness.store.syncIssues()
+        try harness.store.discard(try XCTUnwrap(issues.first))
+        XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
+        try await pull(harness)
+
+        XCTAssertEqual(world.first.shelfEntry?.localID, world.source.localID)
+        XCTAssertEqual(world.first.syncState, .synced)
+        XCTAssertTrue(try harness.store.syncIssues().isEmpty)
+    }
+
+    /// A brew logged on another device is still on the old bag, which this device does not know: the server refuses
+    /// the bag's delete (409), and the bag comes back, flagged, as for every refused delete.
+    func testABagDeleteRefusedForABrewLoggedElsewhereRestoresTheBag() async throws {
+        let harness = try makeHarness()
+        let world = try moveWorld(harness)
+        harness.server.backend.seed(brew: id(952), try brewValues(shelfEntryID: id(902), brewedAt: "2026-11-27T08:30:00.123Z"))
+        try harness.store.moveBrews([world.first, world.second], to: world.target)
+        try harness.store.markDeleted(world.source)
+
+        let result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(harness.server.log, ["PUT /brews/\(id(950))", "PUT /brews/\(id(951))", "DELETE /shelf/\(id(902))"])
+        XCTAssertNotNil(harness.server.backend.shelfEntries[id(902)])
+        XCTAssertEqual(world.source.syncState, .synced)
+        XCTAssertEqual(world.source.syncIssue, .deleteRestored)
+        XCTAssertEqual(try harness.store.shelfEntries().map(\.localID).sorted { $0.uuidString < $1.uuidString },
+                       [world.source.localID, world.target.localID].sorted { $0.uuidString < $1.uuidString })
+
+        try await pull(harness)
+        XCTAssertEqual(world.source.liveBrewCount, 1, "the brew logged elsewhere arrives on it")
+        XCTAssertEqual(world.target.liveBrewCount, 2)
+    }
+
+    /// Runs a main-actor step from inside the fake server's answer, while the engine awaits that request.
+    private final class MoveWhileOnItsWay: @unchecked Sendable {
+        private let lock = NSLock()
+        private var step: (@MainActor () -> Void)?
+
+        init(_ step: @escaping @MainActor () -> Void) {
+            self.step = step
+        }
+
+        func runOnce() {
+            guard let step = lock.withLock({ () -> (@MainActor () -> Void)? in
+                defer { self.step = nil }
+                return self.step
+            }) else {
+                return
+            }
+            DispatchQueue.main.sync {
+                MainActor.assumeIsolated {
+                    step()
+                }
+            }
+        }
     }
 }
