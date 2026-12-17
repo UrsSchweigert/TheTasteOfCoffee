@@ -19,6 +19,7 @@ import Foundation
 ///   accounts go with them (`LabelPhotoFolders`, `BrewPhotoFolders`).
 /// - The held placement events (M4-T28, `PlacementEventBatcher`) are forgotten too: they name no account, and "Remove
 ///   local data" removes them (ADR 0043).
+/// - Which sharing notice was seen (`SharingNoticeMarker`, ADR 0102) is forgotten too: it lives on the phone only.
 /// - The freshness reminders (M12-T26) are removed too; the signed-in account's are planned again from its open bags.
 /// - Nothing is sent to the server, and the server's data is not touched.
 struct LocalDataRemover: Sendable {
@@ -27,6 +28,8 @@ struct LocalDataRemover: Sendable {
     let brewPhotos: BrewPhotoFolders
     /// Forgets the held placement events; the app's defaults in the app, a recorder in tests.
     let forgetPlacementEvents: @Sendable () -> Void
+    /// Forgets which sharing notice was seen (ADR 0102); the app's defaults in the app, a recorder in tests.
+    let forgetSharingNotice: @Sendable () -> Void
     /// Removes the freshness reminders and has the signed-in account's planned again (M12-T26); a recorder in tests.
     let cancelFreshnessReminders: @Sendable () -> Void
 
@@ -35,12 +38,14 @@ struct LocalDataRemover: Sendable {
         labelPhotos: LabelPhotoFolders = .standard,
         brewPhotos: BrewPhotoFolders = .standard,
         forgetPlacementEvents: @escaping @Sendable () -> Void = { PlacementEventBatcher.forget() },
+        forgetSharingNotice: @escaping @Sendable () -> Void = { SharingNoticeMarker.forget() },
         cancelFreshnessReminders: @escaping @Sendable () -> Void = { FreshnessReminderService.cancelAndReplan() }
     ) {
         self.storesDirectory = storesDirectory
         self.labelPhotos = labelPhotos
         self.brewPhotos = brewPhotos
         self.forgetPlacementEvents = forgetPlacementEvents
+        self.forgetSharingNotice = forgetSharingNotice
         self.cancelFreshnessReminders = cancelFreshnessReminders
     }
 
@@ -83,6 +88,7 @@ struct LocalDataRemover: Sendable {
         }
         labelPhotos.removeFolders(exceptOf: account)
         forgetPlacementEvents()
+        forgetSharingNotice()
         cancelFreshnessReminders()
         do {
             try brewPhotos.removeFolders(exceptOf: account)
