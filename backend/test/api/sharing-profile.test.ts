@@ -24,7 +24,7 @@ function world(on = true) {
       store.now = new Date(START.getTime() + ms);
     },
     subscribe(user = ALICE, subscription: StoredSubscription = SUBSCRIPTION) {
-      this.store.profileMeta.set(userPk(user), { ...this.store.profileMeta.get(userPk(user)), subscription });
+      store.profileMeta.set(userPk(user), { ...store.profileMeta.get(userPk(user)), subscription });
     },
     stored: () => store.profiles.get(userPk(ALICE))?.consent,
   });

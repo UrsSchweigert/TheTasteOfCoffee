@@ -312,14 +312,12 @@ const accountRoutes: RouteDef[] = [
       const sharingOn = (await deps.sharingOn?.()) === true;
       // An opt-out is for subscribers only, decided from the entitlement the server computes now (ADR 0102 points 2 and 5).
       if (sharingOn && input.consent.sharing_opt_out === true) {
-        let allowed = false;
         const read = await run(async () => {
           const record = await deps.store.getProfileRecord(user);
-          allowed = record !== undefined && canOptOut(computeEntitlement(record, (deps.now ?? defaultNow)()));
-          return empty(204);
+          return record !== undefined && canOptOut(computeEntitlement(record, (deps.now ?? defaultNow)())) ? empty(204) : empty(403);
         });
+        if (read.result.statusCode === 403) return { result: read.result, error: ENTITLEMENT_REQUIRED };
         if (read.result.statusCode !== 204) return read;
-        if (!allowed) return { result: empty(403), error: ENTITLEMENT_REQUIRED };
       }
       const before = await consentBefore(deps, user, input, sharingOn);
       let outcome = await run(async () => {

@@ -237,7 +237,7 @@ describe('one code path with the routes', () => {
       store.profileMeta.set(user, { createdAt: p.created, subscription: p.subscription });
       const h = apiHarness({ store, now: () => new Date(RUN_MS), sharingOn: () => Promise.resolve(true) });
       const body = (await h.call('GET', '/profile', { sub: sub(p.n) })).body as { sharing: { counts_in_aggregates: boolean } };
-      expect(scan.consentByUser.get(sub(p.n)), `person ${p.n}`).toBe(body.sharing.counts_in_aggregates);
+      expect(scan.consentByUser.get(sub(p.n)), `person ${String(p.n)}`).toBe(body.sharing.counts_in_aggregates);
     }
     expect([...scan.consentByUser.values()].filter((counts) => !counts)).toHaveLength(1);
   });
