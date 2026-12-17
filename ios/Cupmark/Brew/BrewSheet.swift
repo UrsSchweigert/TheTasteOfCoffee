@@ -30,7 +30,7 @@ struct BrewSheet: View {
                     store: store,
                     brew: savedBrewID,
                     mode: .afterBrew,
-                    repeatedFrom: flow.form.copiedBrewID,
+                    repeatedFrom: flow.copiedBrewID,
                     vocabulary: vocabulary,
                     language: language
                 )

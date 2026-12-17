@@ -13260,6 +13260,60 @@
         }
       }
     },
+    "home.same_again" : {
+      "comment" : "Button next to Add Brew on the title screen: saves a brew with the numbers of the bag's last brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nochmal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same again"
+          }
+        }
+      }
+    },
+    "home.same_again.hint" : {
+      "comment" : "Hint of the Same again button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichert ein Brew mit den Zahlen des letzten und öffnet die Bewertung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves a brew with the numbers of the last one and opens its rating."
+          }
+        }
+      }
+    },
+    "home.same_again.with_bag %@" : {
+      "comment" : "What VoiceOver reads for the Same again button: the action and the name of the bag. %@ is the bag's name; it is shown on the phone only.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nochmal, %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same again, %@"
+          }
+        }
+      }
+    },
     "home.cup_shot.saved" : {
       "comment" : "Shown on the title screen after a Brew Shot photo was saved.",
       "extractionState" : "manual",
@@ -20361,6 +20415,42 @@
         }
       }
     },
+    "whats_new.r57.line1" : {
+      "comment" : "What's new, line 1 of release 57.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Knopf „Nochmal“ neben Brew hinzufügen: Ein Tipp speichert ein Brew mit den Zahlen deines letzten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New button \"Same again\" next to Add Brew: one tap saves a brew with the numbers of your last one."
+          }
+        }
+      }
+    },
+    "whats_new.r57.line2" : {
+      "comment" : "What's new, line 2 of release 57.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst es auch in der Kurzbefehle-App oder mit Siri starten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can also start it from the Shortcuts app or with Siri."
+          }
+        }
+      }
+    },
     "whats_new.r6.line1" : {
       "comment" : "What's new, line 1 of release 6 (M7-T147): the Test data screen can test 100 coffees for the Highlight.",
       "extractionState" : "manual",
@@ -24497,6 +24587,114 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Subscribers can switch sharing off in Settings."
+          }
+        }
+      }
+    },
+    "usual_brew.intent.title" : {
+      "comment" : "Title of the shortcut that saves the usual brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Übliches speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log my usual"
+          }
+        }
+      }
+    },
+    "usual_brew.intent.description" : {
+      "comment" : "Description of the shortcut that saves the usual brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichert ein Brew mit den Zahlen des letzten Brews der Packung, für die Brew hinzufügen gilt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves a brew with the numbers of the last brew of the bag that Add Brew is for."
+          }
+        }
+      }
+    },
+    "usual_brew.intent.done" : {
+      "comment" : "What the shortcut says after it saved the brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein übliches Brew ist gespeichert. Bewerte es in der App."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved your usual brew. Rate it in the app."
+          }
+        }
+      }
+    },
+    "usual_brew.intent.none" : {
+      "comment" : "What the shortcut says when there is no earlier brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt noch kein früheres Brew, darum wurde nichts gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is no earlier brew yet, so nothing was saved."
+          }
+        }
+      }
+    },
+    "usual_brew.intent.failed" : {
+      "comment" : "What the shortcut says when the brew could not be saved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Brew konnte nicht gespeichert werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The brew could not be saved."
+          }
+        }
+      }
+    },
+    "usual_brew.intent.not_ready" : {
+      "comment" : "What the shortcut says when the app was not ready.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App ist noch nicht bereit. Öffne sie und versuche es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app is not ready yet. Open it and try again."
           }
         }
       }

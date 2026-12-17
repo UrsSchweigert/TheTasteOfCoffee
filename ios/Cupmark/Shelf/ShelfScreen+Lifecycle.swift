@@ -31,6 +31,7 @@ extension ShelfScreen {
         .onAppear {
             // The store is read: the top of the screen may be drawn (M14-T48).
             screen.appeared(reload: { reloadHome() })
+            registerUsualBrewShortcut()
             offerWelcomeIfDue()
             askForConfirmationIfDue()
             offerWhatsNewIfDue()
@@ -43,6 +44,7 @@ extension ShelfScreen {
         }
         .onDisappear {
             screen.disappeared()
+            unregisterUsualBrewShortcut()
         }
         // The idle tests run only while the Home is the visible screen; back on it they go on (M7-T146).
         .onChange(of: screen.isOnScreen) { _, onScreen in

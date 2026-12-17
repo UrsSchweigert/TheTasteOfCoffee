@@ -432,6 +432,9 @@ enum L10n {
     static func homePhotoCaption(_ method: String, day: String, bundle: Bundle = .main) -> String { String(localized: "home.photo.caption \(method) \(day)", bundle: bundle) }
     static var homePhotoHint: LocalizedStringKey { "home.photo.hint" }
     static var homePhotosHeader: LocalizedStringKey { "home.photos.header" }
+    static var homeSameAgain: LocalizedStringKey { "home.same_again" }
+    static var homeSameAgainHint: LocalizedStringKey { "home.same_again.hint" }
+    static func homeSameAgainWithBag(_ bag: String, bundle: Bundle = .main) -> String { String(localized: "home.same_again.with_bag \(bag)", bundle: bundle) }
     static var homeShelfSpoken: LocalizedStringKey { "home.shelf.spoken" }
     static var homeWeekAverage: LocalizedStringKey { "home.week.average" }
     static var homeWeekBrews: LocalizedStringKey { "home.week.brews" }
@@ -1116,6 +1119,12 @@ enum L10n {
     static var trialBannerViewPlans: LocalizedStringKey { "trial_banner.view_plans" }
     static var trialBannerViewPlansHint: LocalizedStringKey { "trial_banner.view_plans.hint" }
     static var upgradeEntryHint: LocalizedStringKey { "upgrade_entry.hint" }
+    static var usualBrewIntentDescription: LocalizedStringKey { "usual_brew.intent.description" }
+    static func usualBrewIntentDone(bundle: Bundle = .main) -> String { String(localized: "usual_brew.intent.done", bundle: bundle) }
+    static func usualBrewIntentFailed(bundle: Bundle = .main) -> String { String(localized: "usual_brew.intent.failed", bundle: bundle) }
+    static func usualBrewIntentNone(bundle: Bundle = .main) -> String { String(localized: "usual_brew.intent.none", bundle: bundle) }
+    static func usualBrewIntentNotReady(bundle: Bundle = .main) -> String { String(localized: "usual_brew.intent.not_ready", bundle: bundle) }
+    static var usualBrewIntentTitle: LocalizedStringKey { "usual_brew.intent.title" }
     static var viewerDeleteFailed: LocalizedStringKey { "viewer.delete.failed" }
     static var viewerDeleteLabel: LocalizedStringKey { "viewer.delete.label" }
     static func viewerDetailAmount(bundle: Bundle = .main) -> String { String(localized: "viewer.detail.amount", bundle: bundle) }
@@ -1270,6 +1279,8 @@ enum L10n {
     static var whatsNewR55Line2: LocalizedStringKey { "whats_new.r55.line2" }
     static var whatsNewR56Line1: LocalizedStringKey { "whats_new.r56.line1" }
     static var whatsNewR56Line2: LocalizedStringKey { "whats_new.r56.line2" }
+    static var whatsNewR57Line1: LocalizedStringKey { "whats_new.r57.line1" }
+    static var whatsNewR57Line2: LocalizedStringKey { "whats_new.r57.line2" }
     static var whatsNewR6Line1: LocalizedStringKey { "whats_new.r6.line1" }
     static var whatsNewR6Line2: LocalizedStringKey { "whats_new.r6.line2" }
     static var whatsNewR7Line1: LocalizedStringKey { "whats_new.r7.line1" }

@@ -5651,6 +5651,18 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - `npm test` and `npm run lint` in `backend/` pass; `scripts/check-no-free-text.sh` passes.
 - no infra change; no new resource.
 
+### M14-T23 iOS: "Same again" saves the usual brew in one tap
+- status: done (2026-12-17: a visible Same again button next to Add Brew, a VoiceOver action and the App Shortcut Log my usual; 3 taps asserted, Later keeps the brew; unit tests, smoke set and 53 UI tests green on the Mac; Sonnet review, two blocking findings fixed. The Siri phrase itself still needs a phone check)
+- owner: ios-engineer
+- batch: alone (new code path with App Intents, not batched)
+- depends: M14-T2, M14-T3, M14-T7
+- implements: review B1; docs/03 "under 30 seconds"; ADR 0028; the Lock Screen control and the widget button are left to M12-T27 and M12-T28 (not duplicated)
+- taps: usual brew: Add Brew, Save, last rating, Save (4) before; "Same again", last rating, Save (3) after, and 1 tap when the person chooses "Later" on the rating; with the App Shortcut 0 taps to start. Add Brew keeps its 4-tap path unchanged.
+- acceptance:
+  - A visible second button next to Add Brew ("Same again", shown only when the target bag has an earlier brew; a visible control, not a long press, because hidden gestures are a finding) saves a brew with the last brew's numbers and the current time through the existing save path and opens the rating; "Later" keeps the brew, the rating screen still can delete it. A VoiceOver action does the same.
+  - An App Shortcut "Log my usual" (App Intents in the app target, on-device, no network, no third-party code, no new entitlement) runs the same code; the phrase and title are strings en and de; the shortcut does nothing and says so when there is no earlier brew.
+  - Tests: the pure "usual brew" builder (bag with and without a brew, finished bag, second call within a minute makes a second brew only after a second tap), the stored brew equals the last numbers, the intent calls the same function; UI test of 3 taps and of "Later"; no store schema change (if one is needed, stop and split).
+
 ## M15 AI coach
 
 ### M15-T1 Verify: Claude Haiku 5.5 on Bedrock, region, price and data terms

@@ -171,11 +171,20 @@ extension ShelfScreen {
     /// The Add Brew pill, with the Brew Shot pill while a brew is recent.
     var addBrewSection: some View {
         Section {
-            HomeActionsView(cupShot: cupShot, brewBag: brewBag, allBagsFinished: model.currentRows.isEmpty && !model.finishedRows.isEmpty) { id in
-                // The existing brew sheet of a shelf entry (M2-T19), prefilled from the bag's last brew when it has
-                // one (M14-T2, ADR 0074 a): Add Brew, Save, last rating, Save is the repeat in 4 taps.
-                brewing = BrewRoute(shelfEntryLocalID: id, start: store.addBrewStart(forBag: id))
-            }
+            HomeActionsView(
+                cupShot: cupShot,
+                brewBag: brewBag,
+                allBagsFinished: model.currentRows.isEmpty && !model.finishedRows.isEmpty,
+                onAddBrew: { id in
+                    // The existing brew sheet of a shelf entry (M2-T19), prefilled from the bag's last brew when it has
+                    // one (M14-T2, ADR 0074 a): Add Brew, Save, last rating, Save is the repeat in 4 taps.
+                    brewing = BrewRoute(shelfEntryLocalID: id, start: store.addBrewStart(forBag: id))
+                },
+                sameAgain: brewBag.map { bag in store.offersSameAgain(forBag: bag.id) } ?? false,
+                onSameAgain: { id in
+                    sameAgain(bag: id)
+                }
+            )
             // The scene and the pills are one block: the pills stand one item gap under the scene's controls.
             .homeRow(above: .item)
         }
