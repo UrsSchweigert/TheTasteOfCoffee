@@ -14,6 +14,9 @@ struct WhatsNewRelease: Decodable, Equatable, Sendable {
     let date: String
     let tasks: [String]
     let lines: [String]
+    /// The build feature the release needs, or nil for a release every build shows. A release that names a feature the
+    /// build does not have is skipped, and the newest of the others is shown (`WhatsNewLines.features`).
+    let requires: String?
 }
 
 /// The lines "What's new" shows (M7-T136, M14-T55). They come from one file the build includes,
@@ -45,17 +48,27 @@ enum WhatsNewLines {
         return file.releases.sorted { $0.release < $1.release }
     }
 
-    /// The release the installed build shows: the newest one, when it has two to four lines.
-    static func newest(bundle: Bundle = .main) -> WhatsNewRelease? {
-        guard let newest = releases(bundle: bundle).last, allowedCounts.contains(newest.lines.count) else {
+    /// The `requires` value of a release that is about the sharing rule (ADR 0102): shown only while the build switch is on.
+    static let sharingAlwaysOnFeature = "sharing_always_on"
+
+    /// The features this build has: the sharing rule while its build switch is on, so no App Store build shows the
+    /// release about it before the owner's go.
+    static var features: Set<String> {
+        SharingAlwaysOn.live.isOn ? [sharingAlwaysOnFeature] : []
+    }
+
+    /// The release the installed build shows: the newest one the build has the feature for, when it has two to four lines.
+    static func newest(bundle: Bundle = .main, features: Set<String> = WhatsNewLines.features) -> WhatsNewRelease? {
+        let shown = releases(bundle: bundle).filter { release in release.requires.map(features.contains) ?? true }
+        guard let newest = shown.last, allowedCounts.contains(newest.lines.count) else {
             return nil
         }
         return newest
     }
 
     /// The keys of the lines the installed build shows; empty without a usable release.
-    static func keys(bundle: Bundle = .main) -> [String] {
-        newest(bundle: bundle)?.lines ?? []
+    static func keys(bundle: Bundle = .main, features: Set<String> = WhatsNewLines.features) -> [String] {
+        newest(bundle: bundle, features: features)?.lines ?? []
     }
 
     /// `keys` in the language of `strings` (the app bundle; tests pass a language's `.lproj`). `notes` holds the file.
@@ -64,8 +77,8 @@ enum WhatsNewLines {
     }
 
     /// The lines the installed build shows, in the app's language.
-    static func current(bundle: Bundle = .main) -> [String] {
-        lines(keys: keys(bundle: bundle), strings: bundle)
+    static func current(bundle: Bundle = .main, features: Set<String> = WhatsNewLines.features) -> [String] {
+        lines(keys: keys(bundle: bundle, features: features), strings: bundle)
     }
 }
 

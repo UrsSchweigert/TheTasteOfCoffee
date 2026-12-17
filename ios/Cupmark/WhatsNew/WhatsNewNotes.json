@@ -318,6 +318,13 @@
       "date": "2026-12-17",
       "tasks": ["M20-T8", "M20-T9", "M20-T10"],
       "lines": ["whats_new.r53.line1", "whats_new.r53.line2"]
+    },
+    {
+      "release": 54,
+      "date": "2026-12-17",
+      "tasks": ["M20-T12"],
+      "requires": "sharing_always_on",
+      "lines": ["whats_new.r54.line1", "whats_new.r54.line2"]
     }
   ]
 }

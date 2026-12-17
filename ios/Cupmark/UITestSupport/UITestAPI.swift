@@ -187,7 +187,9 @@ final class UITestStubURLProtocol: URLProtocol {
         let method = request.httpMethod ?? "GET"
         let path = url.path(percentEncoded: true)
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        let answer = UITestFixtures.failsDaily(path: path) ? (status: 503, body: Data()) : UITestAPI.answer(method: method, path: path, query: query)
+        let request = self.request
+        let sharing = UITestSharingNetwork.answer(method: method, path: path, body: { UITestSharingNetwork.bodyData(of: request) })
+        let answer = UITestFixtures.failsDaily(path: path) ? (status: 503, body: Data()) : sharing ?? UITestAPI.answer(method: method, path: path, query: query)
         guard let response = HTTPURLResponse(
             url: url,
             statusCode: answer.status,
@@ -463,6 +465,15 @@ enum UITestTraffic {
     static func began() {
         lock.lock()
         begun += 1
+        lock.unlock()
+        announce()
+    }
+
+    /// Counts an event that is not a request (a write's content, for a test to read in the marker) as one answered path.
+    /// `key` has no space and no "=".
+    static func note(_ key: String) {
+        lock.lock()
+        answeredByPath[key, default: 0] += 1
         lock.unlock()
         announce()
     }

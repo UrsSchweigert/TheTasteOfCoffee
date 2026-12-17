@@ -364,6 +364,59 @@ final class SharingScreensTests: XCTestCase {
         XCTAssertEqual(UITestSharing.stubbedAnswer(entitlement: Entitlement(state: .trial), arguments: on)?.sharing?.optOutAvailable, false)
         XCTAssertEqual(UITestSharing.stubbedAnswer(entitlement: .free, arguments: on)?.sharing?.optOutAvailable, false)
     }
+
+    private func decoded(_ answer: (status: Int, body: Data)?) throws -> API.Profile {
+        let answer = try XCTUnwrap(answer)
+        XCTAssertEqual(answer.status, 200)
+        return try JSONDecoder().decode(API.Profile.self, from: answer.body)
+    }
+
+    private func put(optOut: Bool?, arguments: [String]) throws -> (status: Int, body: Data)? {
+        let body = try JSONEncoder().encode(API.ProfileInput(
+            locale: VocabularyLanguage.current,
+            consent: API.Consent(contributeToAggregates: false, sharingOptOut: optOut)
+        ))
+        return UITestSharingNetwork.answer(method: "PUT", path: "/profile", body: { body }, arguments: arguments)
+    }
+
+    func testTheStubbedNetworkIsSilentWithoutItsArgument() {
+        UITestSharingNetwork.reset()
+        XCTAssertNil(UITestSharingNetwork.answer(method: "GET", path: "/profile", body: { nil }, arguments: []))
+        XCTAssertNil(UITestSharingNetwork.answer(method: "GET", path: "/shelf", body: { nil }, arguments: []))
+    }
+
+    func testANewPersonHasNoProfileUntilThePutAndIsThenCountedWithNoOptOut() throws {
+        UITestSharingNetwork.reset()
+        defer { UITestSharingNetwork.reset() }
+        let arguments = [UITestSharingNetwork.argument, "new"]
+        XCTAssertEqual(UITestSharingNetwork.answer(method: "GET", path: "/profile", body: { nil }, arguments: arguments)?.status, 404)
+        XCTAssertEqual(UITestSharingNetwork.answer(method: "GET", path: "/shelf", body: { nil }, arguments: arguments)?.status, 200)
+        let profile = try decoded(put(optOut: nil, arguments: arguments))
+        XCTAssertEqual(profile.sharing, API.Sharing(countsInAggregates: true, optOutAvailable: false))
+        XCTAssertEqual(try decoded(UITestSharingNetwork.answer(method: "GET", path: "/profile", body: { nil }, arguments: arguments)).entitlement?.state, .free)
+    }
+
+    func testASubscriberOptsOutAndTheNextAnswerIsLapsed() throws {
+        UITestSharingNetwork.reset()
+        defer { UITestSharingNetwork.reset() }
+        let arguments = [UITestSharingNetwork.argument, "existing", UITestLaunch.entitlementArgument, "subscribed"]
+        let first = try decoded(UITestSharingNetwork.answer(method: "GET", path: "/profile", body: { nil }, arguments: arguments))
+        XCTAssertEqual(first.sharing, API.Sharing(countsInAggregates: true, optOutAvailable: true))
+        let written = try decoded(put(optOut: true, arguments: arguments))
+        XCTAssertEqual(written.sharing, API.Sharing(countsInAggregates: false, optOutAvailable: true), "the write is answered as a subscriber")
+        let lapsed = try decoded(UITestSharingNetwork.answer(method: "GET", path: "/profile", body: { nil }, arguments: arguments))
+        XCTAssertEqual(lapsed.sharing, API.Sharing(countsInAggregates: true, optOutAvailable: false), "then the subscription has ended")
+        XCTAssertEqual(lapsed.entitlement?.state, .free)
+    }
+
+    func testTheBodyOfARequestIsReadFromItsBytesOrItsStream() throws {
+        var request = URLRequest(url: try XCTUnwrap(URL(string: "https://api.cupmark.test/profile")))
+        request.httpBody = Data("abc".utf8)
+        XCTAssertEqual(UITestSharingNetwork.bodyData(of: request), Data("abc".utf8))
+        request.httpBody = nil
+        request.httpBodyStream = InputStream(data: Data("streamed".utf8))
+        XCTAssertEqual(UITestSharingNetwork.bodyData(of: request), Data("streamed".utf8))
+    }
     #endif
 }
 
