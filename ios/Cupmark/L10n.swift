@@ -614,6 +614,12 @@ enum L10n {
     static var onboardingIntroPrivate: LocalizedStringKey { "onboarding.intro.private" }
     static var onboardingLogTitle: LocalizedStringKey { "onboarding.log.title" }
     static var onboardingSaveFailed: LocalizedStringKey { "onboarding.save_failed" }
+    static var onboardingSharingMessage: LocalizedStringKey { "onboarding.sharing.message" }
+    static var onboardingSharingShortNever: LocalizedStringKey { "onboarding.sharing.short.never" }
+    static var onboardingSharingShortSeen: LocalizedStringKey { "onboarding.sharing.short.seen" }
+    static var onboardingSharingShortShared: LocalizedStringKey { "onboarding.sharing.short.shared" }
+    static var onboardingSharingSubscribersOff: LocalizedStringKey { "onboarding.sharing.subscribers_off" }
+    static var onboardingSharingTitle: LocalizedStringKey { "onboarding.sharing.title" }
     static var onboardingSkip: LocalizedStringKey { "onboarding.skip" }
     static var onboardingSkipHint: LocalizedStringKey { "onboarding.skip.hint" }
     static func onboardingStep(_ current: String, of total: String) -> String { String(localized: "onboarding.step \(current) \(total)") }
@@ -822,6 +828,10 @@ enum L10n {
     static var settingsPhotoBackupToggle: LocalizedStringKey { "settings.photo_backup.toggle" }
     static var settingsRateHint: LocalizedStringKey { "settings.rate.hint" }
     static var settingsRateRow: LocalizedStringKey { "settings.rate.row" }
+    static var settingsSharingFreeMessage: LocalizedStringKey { "settings.sharing.free.message" }
+    static var settingsSharingFreeTitle: LocalizedStringKey { "settings.sharing.free.title" }
+    static var settingsSharingPaidMessage: LocalizedStringKey { "settings.sharing.paid.message" }
+    static var settingsSharingPaidToggle: LocalizedStringKey { "settings.sharing.paid.toggle" }
     static func settingsSubscriptionActiveUntil(_ value: String) -> String { String(localized: "settings.subscription.active_until \(value)") }
     static func settingsSubscriptionEndedOn(_ value: String) -> String { String(localized: "settings.subscription.ended_on \(value)") }
     static var settingsSubscriptionFooter: LocalizedStringKey { "settings.subscription.footer" }
@@ -848,6 +858,11 @@ enum L10n {
     static func shareScoreOf(_ value: String, _ maximum: String) -> String { String(localized: "share.score_of \(value) \(maximum)") }
     static func shareYearCups(_ cups: String) -> String { String(localized: "share.year.cups \(cups)") }
     static var shareYearTitle: String { String(localized: "share.year.title") }
+    static var sharingNoticeConfirm: LocalizedStringKey { "sharing.notice.confirm" }
+    static var sharingNoticeLapseMessage: LocalizedStringKey { "sharing.notice.lapse.message" }
+    static var sharingNoticeLapseTitle: LocalizedStringKey { "sharing.notice.lapse.title" }
+    static var sharingNoticeTesterMessage: LocalizedStringKey { "sharing.notice.tester.message" }
+    static var sharingNoticeTesterTitle: LocalizedStringKey { "sharing.notice.tester.title" }
     static var shelfAdd: LocalizedStringKey { "shelf.add" }
     static var shelfBeanUnnamed: LocalizedStringKey { "shelf.bean.unnamed" }
     static var shelfBrewCount: LocalizedStringKey { "shelf.brew_count" }
@@ -1214,6 +1229,8 @@ enum L10n {
     static var whatsNewR51Line2: LocalizedStringKey { "whats_new.r51.line2" }
     static var whatsNewR52Line1: LocalizedStringKey { "whats_new.r52.line1" }
     static var whatsNewR52Line2: LocalizedStringKey { "whats_new.r52.line2" }
+    static var whatsNewR53Line1: LocalizedStringKey { "whats_new.r53.line1" }
+    static var whatsNewR53Line2: LocalizedStringKey { "whats_new.r53.line2" }
     static var whatsNewR6Line1: LocalizedStringKey { "whats_new.r6.line1" }
     static var whatsNewR6Line2: LocalizedStringKey { "whats_new.r6.line2" }
     static var whatsNewR7Line1: LocalizedStringKey { "whats_new.r7.line1" }

@@ -14,6 +14,10 @@ import Foundation
 ///   side says true: a sync never turns an opt-out off by itself, except on a lapse.
 /// - After a lapse the local opt-out is cleared, and the next write sends `false`.
 final class SharingSyncState: @unchecked Sendable {
+    /// Posted (on any thread, the state as the object) after what the screens read changed: the server's answer, the
+    /// entitlement, a refusal or the notice flag. A screen reads the state again on it.
+    static let didChangeNotification = Notification.Name("app.cupmark.SharingSyncState.didChange")
+
     // Every property is read and written with `lock` held.
     private let lock = NSLock()
     private var sharing: API.Sharing?
@@ -56,6 +60,7 @@ final class SharingSyncState: @unchecked Sendable {
             sharing = isSwitchOn ? profile.sharing : nil
             entitlement = Entitlement(profile.entitlement)
         }
+        announceChange()
     }
 
     /// The notice was shown or handled.
@@ -64,16 +69,21 @@ final class SharingSyncState: @unchecked Sendable {
             lapseDue = false
             lapseFlag?.clear()
         }
+        announceChange()
     }
 
     /// The server refused a stored opt-out (403 `entitlement_required`): the person is not subscribed, whatever this
     /// device believed.
     func learnRefusal() {
-        lock.withLock {
-            guard isSwitchOn else { return }
+        let changed = lock.withLock { () -> Bool in
+            guard isSwitchOn else { return false }
             sharing = API.Sharing(countsInAggregates: true, optOutAvailable: false)
             entitlement = Entitlement(state: .free)
             raiseLapseFlag()
+            return true
+        }
+        if changed {
+            announceChange()
         }
     }
 
@@ -88,6 +98,11 @@ final class SharingSyncState: @unchecked Sendable {
     /// Raises the notice after the caller cleared the stored opt-out.
     func markLapse() {
         lock.withLock { raiseLapseFlag() }
+        announceChange()
+    }
+
+    private func announceChange() {
+        NotificationCenter.default.post(name: SharingSyncState.didChangeNotification, object: self)
     }
 
     /// Written before the store save that clears the opt-out, so a restart in between still shows the notice. Called

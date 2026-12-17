@@ -26,6 +26,10 @@ struct SharingAlwaysOn: Equatable, Sendable {
     /// The switch of the running app.
     static var live: SharingAlwaysOn {
         #if DEBUG
+        // A UI-test launch has the switch off unless it asks for it, so every other test sees the app as it was.
+        if let launched = UITestSharing.buildSwitch(arguments: ProcessInfo.processInfo.arguments) {
+            return SharingAlwaysOn(Environment(isDebugBuild: launched, receiptFileName: nil))
+        }
         let isDebug = true
         #else
         let isDebug = false

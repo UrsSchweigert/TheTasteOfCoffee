@@ -23492,6 +23492,312 @@
           }
         }
       }
+    },
+    "onboarding.sharing.title" : {
+      "comment" : "Onboarding, second screen: the title of the sharing explanation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teilen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sharing"
+          }
+        }
+      }
+    },
+    "onboarding.sharing.short.shared" : {
+      "comment" : "Onboarding, second screen, line 1: what is shared.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Kaffees und Bewertungen kommen in die gemeinsame Datenbank, mit Zubereitungsart und Rezeptwerten. Nie dein Name oder Konto."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coffees and ratings go into the common database, with the brew method and recipe values. Never your name or account."
+          }
+        }
+      }
+    },
+    "onboarding.sharing.short.seen" : {
+      "comment" : "Onboarding, second screen, line 2: who sees it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere sehen nur zusammengefasste Werte, und erst wenn einen Kaffee mindestens 3 verschiedene Personen bewertet haben. Abonnentinnen und Abonnenten sehen alle. Ohne Abo siehst du den Gesamtwert eines Kaffees nur für Kaffees, die du selbst bewertet hast."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Others see only combined numbers, and only once at least 3 different people have rated a coffee. Subscribers see all of them. Without a subscription you see a coffee's overall score only for coffees you rated yourself."
+          }
+        }
+      }
+    },
+    "onboarding.sharing.short.never" : {
+      "comment" : "Onboarding, second screen, line 3: what is never shown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie sichtbar für andere: dein Name, eine einzelne Bewertung oder etwas pro Person. Röstereien bekommen nur zusammengefasste Werte von mindestens 3 Personen, nichts über dich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Never shown to anyone: your name, a single rating or anything per person. Roasters get combined numbers of at least 3 people, nothing about you."
+          }
+        }
+      }
+    },
+    "onboarding.sharing.subscribers_off" : {
+      "comment" : "Onboarding, second screen, the line under the three lines.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnentinnen und Abonnenten können das in den Einstellungen ausschalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribers can switch this off in Settings."
+          }
+        }
+      }
+    },
+    "onboarding.sharing.message" : {
+      "comment" : "Onboarding, second screen: the full text behind the info icon. Paragraphs are separated by a blank line.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mokiva hat für jeden Kaffee Werte der Community: Durchschnittsbewertungen, die häufigsten Aromen, Top-Rezepte und Ranglisten. Es gibt sie, weil die Kaffees und Bewertungen aller in eine gemeinsame Datenbank fließen. Dazu gehören deine Kaffees und deine bewerteten Brews, auch frühere, zusammen mit der Zubereitungsart und den Rezeptwerten. Nie dazu gehören dein Name oder dein Konto.\n\nNiemand sieht Namen, Daten einer einzelnen Person oder eine einzelne Bewertung. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 3 verschiedene Personen bewertet haben. Abonnentinnen und Abonnenten sehen alle Community-Werte, auch Top-Rezepte und Ranglisten. Wer kein Abo hat, sieht den Gesamtwert eines Kaffees nur für Kaffees, die er oder sie selbst bewertet hat. Die Werte werden jede Nacht neu berechnet und sind in der Regel bis zu einen Tag alt.\n\nWir nutzen die zusammengefassten Werte auch, um Kaffees zu bewerten und um mit Röstereien über Angebote und Rabatte zu verhandeln. Röstereien bekommen nie persönliche Daten oder Daten einzelner Personen, nur zusammengefasste Werte von mindestens 3 Personen.\n\nDein eigenes Tagebuch, deine Statistik, die Einstellhilfe, der Coach und der Export funktionieren genauso, egal ob deine Bewertungen in den gemeinsamen Werten sind. Abonnentinnen und Abonnenten können das Teilen in den Einstellungen ausschalten. Diese Wahl gilt, solange das Abo läuft."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mokiva has community numbers for each coffee: average scores, the most common flavour notes, top recipes and rankings. They exist because everybody's coffees and ratings go into one common database. That includes your coffees and your rated brews, also earlier ones, together with the brew method and the recipe values. It never includes your name or your account.\n\nNobody sees names, data of a single person or a single rating. A coffee's numbers are shown only once at least 3 different people have rated it. Subscribers see all the community numbers, including top recipes and rankings. People without a subscription see a coffee's overall score only for coffees they rated themselves. The numbers are rebuilt every night and are usually up to a day old.\n\nWe also use the combined numbers to evaluate coffees and to negotiate deals and discounts with roasters. Roasters never get personal or per-person data, only combined numbers of at least 3 people.\n\nYour own log, your statistics, Dial-in help, the coach and the export work the same whether or not your ratings are in the common numbers. Subscribers can switch sharing off in Settings. That choice lasts as long as the subscription."
+          }
+        }
+      }
+    },
+    "settings.sharing.free.title" : {
+      "comment" : "Settings, Privacy: the title of the sharing row for people without a subscription.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teilen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sharing"
+          }
+        }
+      }
+    },
+    "settings.sharing.free.message" : {
+      "comment" : "Settings, Privacy: the sharing explanation for free people and the trial. No switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Kaffees und Bewertungen sind Teil der Community-Werte. Niemand sieht deinen Namen oder eine einzelne Bewertung, und Werte gibt es erst ab 3 Personen. Abonnentinnen und Abonnenten können das Teilen ausschalten. Im kostenlosen ersten Monat ist das Teilen für alle an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coffees and ratings are part of the community numbers. Nobody sees your name or a single rating, and numbers are shown only for at least 3 people. Subscribers can switch sharing off. In the free first month sharing is on for everyone."
+          }
+        }
+      }
+    },
+    "settings.sharing.paid.toggle" : {
+      "comment" : "Settings, Privacy: the switch of a subscriber.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Kaffees und Bewertungen teilen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share my coffees and ratings"
+          }
+        }
+      }
+    },
+    "settings.sharing.paid.message" : {
+      "comment" : "Settings, Privacy: the explanation under the subscriber's switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ist der Schalter aus, verschwinden deine Bewertungen bei der nächsten nächtlichen Aktualisierung aus den Community-Werten, in der Regel innerhalb eines Tages. Dein eigenes Tagebuch ändert sich nicht. Der Schalter gilt, solange dein Abo läuft. Endet es, zählen deine Bewertungen wieder."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With the switch off, your ratings leave the community numbers at the next nightly update, usually within a day. Your own log does not change. The switch works while your subscription runs. If it ends, your ratings count again."
+          }
+        }
+      }
+    },
+    "sharing.notice.lapse.title" : {
+      "comment" : "One-time notice: the subscription ended and the opt-out with it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Abo ist beendet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your subscription ended"
+          }
+        }
+      }
+    },
+    "sharing.notice.lapse.message" : {
+      "comment" : "One-time notice: the text after a lapse.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Bewertungen zählen wieder in den zusammengefassten Werten, auch die, die du bei ausgeschaltetem Teilen gemacht hast. Niemand sieht deinen Namen oder eine einzelne Bewertung. Mit einem Abo kannst du das Teilen wieder ausschalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your ratings count in the combined numbers again, including those you made while sharing was off. Nobody sees your name or a single rating. You can switch sharing off again with a subscription."
+          }
+        }
+      }
+    },
+    "sharing.notice.tester.title" : {
+      "comment" : "One-time notice for people who used the app before the rule changed: the title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So funktioniert das Teilen jetzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How sharing works now"
+          }
+        }
+      }
+    },
+    "sharing.notice.tester.message" : {
+      "comment" : "One-time notice for people who used the app before the rule changed: the text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ab jetzt fließen die Kaffees und Bewertungen aller in die gemeinsame Datenbank, auch deine. Andere sehen nur zusammengefasste Werte, von mindestens 3 verschiedenen Personen, nie deinen Namen oder eine einzelne Bewertung. Abonnentinnen und Abonnenten sehen alle; ohne Abo siehst du den Gesamtwert eines Kaffees nur für Kaffees, die du selbst bewertet hast. Röstereien bekommen nur zusammengefasste Werte von mindestens 3 Personen. Abonnentinnen und Abonnenten können das Teilen in den Einstellungen ausschalten. Dein Tagebuch, deine Statistik und der Export funktionieren wie bisher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From now on everybody's coffees and ratings go into the common database, including yours. Others see only combined numbers, from at least 3 different people, never your name or a single rating. Subscribers see all of them; without a subscription you see a coffee's overall score only for coffees you rated yourself. Roasters get only combined numbers of at least 3 people. Subscribers can switch sharing off in Settings. Your own log, statistics and export work as before."
+          }
+        }
+      }
+    },
+    "sharing.notice.confirm" : {
+      "comment" : "One-time notice: the one button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verstanden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got it"
+          }
+        }
+      }
+    },
+    "whats_new.r53.line1" : {
+      "comment" : "What's new, line 1 of release 53.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund sind die Bildschirme vorbereitet, die erklären, wie das Teilen funktioniert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the screens that explain how sharing works are prepared."
+          }
+        }
+      }
+    },
+    "whats_new.r53.line2" : {
+      "comment" : "What's new, line 2 of release 53.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
