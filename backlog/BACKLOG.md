@@ -5000,15 +5000,6 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - acceptance:
   - The lead lists the branches whose head is already in `main` (a dry run written into the issue), the owner says yes, and only those are deleted with one `git push --delete` per batch of 50; open pull requests' branches are never touched; the list and count are noted here.
 
-### M19-T85 Backlog: move finished tasks to `backlog/DONE.md`
-- status: in-progress
-- owner: infra-engineer
-- batch: alone (backlog; the lead picks a quiet moment with no other open branch editing BACKLOG.md)
-- depends: M19-T5
-- implements: assessment B5 (10,462 lines, 819 tasks on 2026-12-14; the file is read by `scripts/check-whats-new.mjs`, `scripts/deploy-gate.test.mjs`, `scripts/check-workflows.test.mjs`, the skills `status`, `plan-milestone`, `next-task` and the agents `planner` and `reviewer`)
-- acceptance:
-  - Tasks with status `done` (and a milestone's text when all its tasks are done) move to `backlog/DONE.md` unchanged in order and wording; `BACKLOG.md` keeps the header, the status table, every non-done task and the milestone headers; ids still resolve across the two files (the parser test of M19-T5 reads both and checks `depends:` ids); every script and skill file that reads BACKLOG.md still works, and the skills are not edited by this task (the proposal for their text goes into `docs/design/` and the lead edits `.claude/` after the owner agrees).
-
 ### M19-T86 Human: the full UI suite at the end
 - status: blocked (waits for every iOS task of M19)
 - owner: human

@@ -6536,6 +6536,15 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - `scripts/nightly/full-ui-run.sh` keeps the `.xcresult` of the UI step in the nightly checkout (pruned after a few runs) and the summary reads the counts with `xcrun xcresulttool get test-results summary`; with two parallel workers the log has no `Executed N tests` line, so the log is no longer the source.
   - When the step ended ok and no count can be read the line says "passed, count unknown", never "did not start"; when the step did not run it still says so. The script tests (`scripts/nightly/*.test.mjs` or where the M19-T53 parser is tested) cover: serial log, parallel log, a missing bundle, a failed step.
 
+### M19-T85 Backlog: move finished tasks to `backlog/DONE.md`
+- status: done
+- owner: infra-engineer
+- batch: alone (backlog; the lead picks a quiet moment with no other open branch editing BACKLOG.md)
+- depends: M19-T5
+- implements: assessment B5 (10,462 lines, 819 tasks on 2026-12-14; the file is read by `scripts/check-whats-new.mjs`, `scripts/deploy-gate.test.mjs`, `scripts/check-workflows.test.mjs`, the skills `status`, `plan-milestone`, `next-task` and the agents `planner` and `reviewer`)
+- acceptance:
+  - Tasks with status `done` (and a milestone's text when all its tasks are done) move to `backlog/DONE.md` unchanged in order and wording; `BACKLOG.md` keeps the header, the status table, every non-done task and the milestone headers; ids still resolve across the two files (the parser test of M19-T5 reads both and checks `depends:` ids); every script and skill file that reads BACKLOG.md still works, and the skills are not edited by this task (the proposal for their text goes into `docs/design/` and the lead edits `.claude/` after the owner agrees).
+
 ## M20 Sharing always on, with an opt-out for subscribers (ADR 0102, owner decision 2026-12-16; supersedes ADR 0087 and M16-T16 to T20)
 
 ### M20-T1 Contract: `sharing_opt_out` and the computed `sharing` state
