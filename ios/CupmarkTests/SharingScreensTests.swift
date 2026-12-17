@@ -186,7 +186,7 @@ final class SharingScreensTests: XCTestCase {
         let model = OnboardingModel(store: store, usesSharingScreen: true, marker: marker())
         XCTAssertTrue(model.showsSkip)
 
-        model.skip()
+        model.skipTapped()
 
         XCTAssertEqual(model.page, .consent)
         XCTAssertFalse(model.finished, "nothing is stored by a skip")
@@ -236,7 +236,7 @@ final class SharingScreensTests: XCTestCase {
 
         let skipped = try makeStore(withProfile: false)
         let skipping = OnboardingModel(store: skipped, usesSharingScreen: false, marker: seen)
-        skipping.skip()
+        skipping.skipTapped()
         XCTAssertTrue(skipping.finished, "Skip still finishes at once")
     }
 

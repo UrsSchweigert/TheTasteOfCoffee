@@ -165,7 +165,7 @@ struct OnboardingScreen: View {
             .accessibilityIdentifier(model.page.isLast ? "onboarding-finish" : "onboarding-next")
             if model.showsSkip {
                 Button {
-                    model.skip()
+                    model.skipTapped()
                 } label: {
                     // The dark title pill (M2-T79b), at least 56 points high; it was a bare text button in
                     // the system's primary colour.

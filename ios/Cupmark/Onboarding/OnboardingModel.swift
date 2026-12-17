@@ -62,14 +62,19 @@ final class OnboardingModel {
         }
     }
 
-    /// Ends onboarding without agreeing: sends false (D1). With the sharing screen it goes on to that page instead,
-    /// which cannot be skipped.
+    /// Ends onboarding without agreeing: sends false (D1).
     func skip() {
+        finish(agreed: false)
+    }
+
+    /// What the "Skip" button does: with the sharing screen, a skip on a page before it goes on to that page, which
+    /// cannot be skipped; otherwise it is `skip()`.
+    func skipTapped() {
         if usesSharingScreen, let following = page.next {
             page = following
             return
         }
-        finish(agreed: false)
+        skip()
     }
 
     private func finish(agreed: Bool) {
