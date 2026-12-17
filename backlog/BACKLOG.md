@@ -11597,7 +11597,7 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
   - No change to the app or the site pages in this task; `scripts/check-no-free-text.sh` passes.
 
 ### M20-T6 iOS store: the opt-out, the build switch and the notice marker
-- status: in-progress
+- status: done
 - owner: ios-engineer
 - batch: alone (store)
 - depends: M20-T1
