@@ -405,6 +405,8 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     join('AppReview', 'AppReview.swift'),
     // M12-T26: the freshness reminders' switch and day choice, on this phone only (reason CA92.1).
     join('Freshness', 'FreshnessReminders.swift'),
+    // The version of the sharing notice the person has seen, on this phone only, never sent (reason CA92.1).
+    join('Sharing', 'SharingNoticeMarker.swift'),
   ]);
   const sources = readdirSync(join(iosDir, 'Cupmark'), { recursive: true }).filter((f) => f.endsWith('.swift'));
   for (const f of sources) {

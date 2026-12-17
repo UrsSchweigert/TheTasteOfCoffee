@@ -118,14 +118,15 @@ final class StoreBaselineTests: XCTestCase {
 
     // MARK: - The baseline
 
-    func testAStoreOfVersion13OpensAsItIsAndKeepsEveryItem() throws {
+    func testAStoreOfVersion13IsMigratedToVersion14AndKeepsEveryItem() throws {
         let (folder, file) = try copyFixture("schema13-build.store")
-        XCTAssertFalse(StoreOpening.isOfAnotherSchema(file), "version 13 is the baseline")
+        XCTAssertFalse(StoreOpening.isOfAnotherSchema(file), "version 13 is a known schema: never a reason to reset")
 
         let store = try AccountStore.open(for: account, in: folder)
 
-        XCTAssertEqual(store.openOutcome, .opened)
+        XCTAssertEqual(store.openOutcome, .opened, "taken to version 14 by the plan, not reset")
         try assertEveryFixtureItem(store)
+        XCTAssertNil(try store.profile()?.sharingOptOut)
         XCTAssertEqual(try store.outboxOperations().first?.idempotencyKey, "00000000-0000-4000-8000-0000000000a9")
         XCTAssertEqual(try store.syncCursor(for: .shelf)?.cursor, "c7xshelf")
         XCTAssertEqual(try store.syncCursor(for: .shelf)?.fullPullAt, Date(timeIntervalSince1970: 1_800_000_000))
@@ -153,7 +154,7 @@ final class StoreBaselineTests: XCTestCase {
             }
         }
 
-        XCTAssertFalse(StoreOpening.isOfAnotherSchema(file), "the file is of the baseline now")
+        XCTAssertFalse(StoreOpening.isOfAnotherSchema(file), "the file is of the current schema now")
         let reopened = try AccountStore.open(for: account, in: folder)
         XCTAssertEqual(reopened.openOutcome, .opened)
         try assertEveryFixtureItem(reopened)
@@ -199,7 +200,7 @@ final class StoreBaselineTests: XCTestCase {
         XCTAssertEqual(store.openOutcome, .reset)
         let afterReset = try counts(store)
         XCTAssertEqual(afterReset.values.reduce(0, +), 0, "\(afterReset)")
-        XCTAssertFalse(StoreOpening.isOfAnotherSchema(file), "the new file is of the baseline")
+        XCTAssertFalse(StoreOpening.isOfAnotherSchema(file), "the new file is of the current schema")
         XCTAssertTrue(server.requests.isEmpty, "opening the store sends nothing")
 
         let result = await Puller(store: store, client: server.client()).pull()
@@ -229,6 +230,30 @@ final class StoreBaselineTests: XCTestCase {
         XCTAssertFalse(StoreOpening.isOfAnotherSchema(file), "an unreadable file is never taken as another schema")
 
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path(percentEncoded: false))
+        XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: file.path(percentEncoded: false))[.size] as? Int, size)
+        let store = try AccountStore.open(for: account, in: folder)
+        XCTAssertEqual(store.openOutcome, .opened)
+        try assertEveryFixtureItem(store)
+    }
+
+    func testAVersion13StoreWhoseMigrationFailsIsNeverResetAndTheErrorIsThrown() throws {
+        let (folder, file) = try copyFixture("schema13-build.store")
+        let size = try XCTUnwrap(try FileManager.default.attributesOfItem(atPath: file.path(percentEncoded: false))[.size] as? Int)
+        struct DiskFull: Error {}
+        var attempts = 0
+        let schema = AccountStore.schema
+        let configuration = ModelConfiguration(try StoreLocation.fileStem(for: account), schema: schema, url: file, allowsSave: true, cloudKitDatabase: .none)
+
+        XCTAssertThrowsError(
+            try StoreOpening.container(schema: schema, configuration: configuration, url: file, open: { _, _, _ in
+                attempts += 1
+                throw DiskFull()
+            })
+        ) { error in
+            XCTAssertTrue(error is DiskFull)
+        }
+
+        XCTAssertEqual(attempts, 2, "with the plan, then without it, and nothing more")
         XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: file.path(percentEncoded: false))[.size] as? Int, size)
         let store = try AccountStore.open(for: account, in: folder)
         XCTAssertEqual(store.openOutcome, .opened)

@@ -25,8 +25,8 @@ import SwiftData
 // SwiftData from the model kept in the store file when it can be, and otherwise reset by
 // `StoreOpening` (the local copy only; the next pull fetches the server's data again).
 //
-// A later change adds `CupmarkSchemaV14` with its changed models, and a
-// `SchemaMigrationPlan` with this baseline and a stage from it.
+// Version 14 (`StoreSchemaV14.swift`, ADR 0102) changes `StoredProfile` only; this file keeps the baseline's copy of it,
+// which a migration from version 13 needs.
 
 /// The baseline of the local schema (version 13, M19-T83). The models of `Store/PrivateNoteModel.swift`,
 /// `Store/BagTextModel.swift`, `Store/LocalOnlyMarkModel.swift` and `Store/SyncCursorModel.swift` belong to it too.
@@ -486,7 +486,7 @@ typealias StoredBean = CupmarkSchemaV13.StoredBean
 typealias StoredShelfEntry = CupmarkSchemaV13.StoredShelfEntry
 typealias StoredBrew = CupmarkSchemaV13.StoredBrew
 typealias StoredRecipe = CupmarkSchemaV13.StoredRecipe
-typealias StoredProfile = CupmarkSchemaV13.StoredProfile
+typealias StoredProfile = CupmarkSchemaV14.StoredProfile
 typealias OutboxOperation = CupmarkSchemaV13.OutboxOperation
 typealias QueuedLabelPhoto = CupmarkSchemaV13.QueuedLabelPhoto
 typealias StoredBrewPhoto = CupmarkSchemaV13.StoredBrewPhoto

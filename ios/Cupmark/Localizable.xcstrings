@@ -23420,6 +23420,42 @@
           }
         }
       }
+    },
+    "whats_new.r51.line1" : {
+      "comment" : "What's new, line 1 of release 51 (M20-T6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund ist die Ablage für deine Einstellungen für das Teilen vorbereitet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the place for your sharing settings is prepared."
+          }
+        }
+      }
+    },
+    "whats_new.r51.line2" : {
+      "comment" : "What's new, line 2 of release 51 (M20-T6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -161,7 +161,7 @@ struct SyncModelGroup: Sendable {
 
     /// The group again, with its model type, nil for a type the schema does not have.
     var modelGroup: AccountStore.ModelGroup? {
-        for model in CupmarkSchemaV13.models where ObjectIdentifier(model) == type {
+        for model in CupmarkSchemaV14.models where ObjectIdentifier(model) == type {
             return AccountStore.ModelGroup(type: model, ids: ids)
         }
         return nil

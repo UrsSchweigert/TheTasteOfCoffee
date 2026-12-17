@@ -41,7 +41,7 @@ enum StoreSnapshot {
             "waterG", "waterTempC", "waterTempSpecialID", "brewTimeS", "grindNormalised", "waterTypeID", "milkID",
             "grinderID", "grindSetting", "machineStrengthID", "machineAmountID",
         ],
-        "StoredProfile": ["localID", "vocabularyVersion", "syncStateRaw", "syncIssueRaw", "localeID", "contributeToAggregates"],
+        "StoredProfile": ["localID", "vocabularyVersion", "syncStateRaw", "syncIssueRaw", "localeID", "contributeToAggregates", "sharingOptOut"],
         "OutboxOperation": [
             "sequence", "resourceRaw", "actionRaw", "localID", "createdAt", "attemptCount", "nextAttemptAt",
             "sentWithoutAnswer", "sentBody", "parked", "parkReasonRaw", "idempotencyKey",
@@ -169,6 +169,7 @@ enum StoreSnapshot {
                 "syncIssueRaw": text(profile.syncIssueRaw),
                 "localeID": text(profile.localeID),
                 "contributeToAggregates": text(profile.contributeToAggregates),
+                "sharingOptOut": text(profile.sharingOptOut),
             ])
         }
         for operation in try context.fetch(FetchDescriptor<OutboxOperation>()) {

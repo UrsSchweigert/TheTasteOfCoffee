@@ -300,6 +300,12 @@
       "date": "2026-12-16",
       "tasks": ["M19-T94"],
       "lines": ["whats_new.r50.line1", "whats_new.r50.line2"]
+    },
+    {
+      "release": 51,
+      "date": "2026-12-17",
+      "tasks": ["M20-T6"],
+      "lines": ["whats_new.r51.line1", "whats_new.r51.line2"]
     }
   ]
 }
