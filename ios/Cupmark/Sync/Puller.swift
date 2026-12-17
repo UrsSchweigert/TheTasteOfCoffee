@@ -632,13 +632,36 @@ actor Puller {
         report.profileRequestedAt = fetched.profileRequestedAt
         if let server = fetched.profile {
             report.entitlement = Entitlement(server.entitlement)
+            let sharing = store.shared.sharing
+            sharing.learn(from: server)
             if let local = try store.profile() {
                 if isPending(local) {
                     report.keptPending += 1
-                } else if (try? local.apiProfile())?.input != server.input {
+                } else {
                     // Locale and consent only: the entitlement is the server's and not stored.
-                    local.apply(server)
-                    report.updated += 1
+                    var changed = (try? local.apiProfile()).map { stored in !server.hasSameCoreValues(as: stored) } ?? true
+                    if changed {
+                        local.apply(server)
+                    }
+                    if sharing.isActive {
+                        if sharing.isLapse(localOptOut: local.isSharingOptedOut) {
+                            // The subscription ended: the opt-out is gone here and the next write says so.
+                            local.isSharingOptedOut = false
+                            local.syncState = .pendingUpdate
+                            try store.enqueueEdit(of: local)
+                            sharing.markLapse()
+                            changed = true
+                        } else {
+                            let next = sharing.pulledOptOut(localOptOut: local.isSharingOptedOut, server: server.consent)
+                            if next != local.isSharingOptedOut {
+                                local.isSharingOptedOut = next
+                                changed = true
+                            }
+                        }
+                    }
+                    if changed {
+                        report.updated += 1
+                    }
                 }
             } else {
                 let profile = StoredProfile(server)

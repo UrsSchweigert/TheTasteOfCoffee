@@ -55,6 +55,10 @@ final class SyncHost {
         return lastPullFailed ? .unreachable : .notYet
     }
 
+    /// What the sync learned about sharing for the current account (ADR 0102): the server's computed state and the
+    /// lapse notice flag. Nil while no store is open.
+    var sharing: SharingSyncState? { store?.shared.sharing }
+
     /// The signed-in account's store. Screens (M2-T18) read and write through it.
     @ObservationIgnored private(set) var store: AccountStore?
     @ObservationIgnored private(set) var engine: SyncEngine?

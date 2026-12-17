@@ -179,7 +179,8 @@ final class AccountStore {
     static func inMemory(
         brewPhotoFiles: BrewPhotoFileStore? = nil,
         bagLabelPhotos: BagLabelPhotoStore? = nil,
-        bagLooks: BagLookStore? = nil
+        bagLooks: BagLookStore? = nil,
+        sharing: SharingSyncState = SharingSyncState()
     ) throws -> AccountStore {
         let configuration = ModelConfiguration(
             UUID().uuidString,
@@ -190,7 +191,7 @@ final class AccountStore {
             cloudKitDatabase: .none
         )
         let container = try ModelContainer(for: schema, configurations: configuration)
-        return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles, bagLabelPhotos: bagLabelPhotos, bagLooks: bagLooks)
+        return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles, bagLabelPhotos: bagLabelPhotos, bagLooks: bagLooks, shared: StoreShared(sharing: sharing))
     }
 
     // MARK: - Writes

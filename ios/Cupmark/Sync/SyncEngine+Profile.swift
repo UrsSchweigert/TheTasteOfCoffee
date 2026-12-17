@@ -17,7 +17,12 @@ extension SyncEngine {
     /// `pendingUpdate`, and it is sent as the one `PUT` of this operation. In both branches
     /// every other operation of the profile is removed, parked ones included; the profile's
     /// flag stays until the screen's "OK" clears it (ADR 0025 addenda M2-T18 and M2-T37).
-    func putProfile(_ sequence: Int, _ localID: UUID) async throws -> Outcome {
+    ///
+    /// The sharing opt-out (ADR 0102) is read and written only while `SharingSyncState.isActive`; otherwise the body is
+    /// as before. A write of `true` is refused with 403 `entitlement_required` for a person who is no longer
+    /// subscribed: the stored opt-out is then cleared and the write is sent once more with `false`.
+    func putProfile(_ sequence: Int, _ localID: UUID, afterRefusal: Bool = false) async throws -> Outcome {
+        let sharing = store.shared.sharing
         guard let checked = try store.profile(), checked.localID == localID else {
             return try await drop(sequence)
         }
@@ -39,13 +44,24 @@ extension SyncEngine {
                 guard let current = try store.profile(), current.localID == localID else {
                     return try await drop(sequence)
                 }
+                sharing.learn(from: server)
                 let resolved = SyncEngine.resolvedProfile(server: server, localConsent: current.contributeToAggregates)
                 // A throw or a failed save drops all of this with the sync store's context
                 // (`saveFollowed`).
                 current.apply(resolved)
+                var sameAsServer = resolved.hasSameCoreValues(as: server)
+                if sharing.isActive {
+                    // An opt-out is kept only while it is available, and the server's never turns ours on.
+                    let optOut = sharing.conflictOptOut(localOptOut: current.isSharingOptedOut)
+                    if optOut != current.isSharingOptedOut {
+                        sharing.markLapse()
+                    }
+                    current.isSharingOptedOut = optOut
+                    sameAsServer = sameAsServer && optOut == (server.consent.sharingOptOut ?? false)
+                }
                 // Locale and consent only: the server's answer also carries the entitlement
                 // it computes (ADR 0046), which a client never writes.
-                if resolved.input == server.input {
+                if sameAsServer {
                     try store.removeOutboxOperations(for: localID)
                     current.syncState = .synced
                     try await store.saveFollowed()
@@ -75,12 +91,18 @@ extension SyncEngine {
         guard let profile = try store.profile(), profile.localID == localID else {
             return try await drop(sequence)
         }
-        let body: API.ProfileInput
+        if sharing.isLapse(localOptOut: profile.isSharingOptedOut) {
+            // The subscription ended while the edit waited: the opt-out is gone, and this write says so.
+            profile.isSharingOptedOut = false
+            sharing.markLapse()
+        }
+        var body: API.ProfileInput
         do {
             body = try profile.apiProfile().input
         } catch {
             return try await park(sequence, .notSendable, resource: .profile, localID: localID)
         }
+        body.consent.sharingOptOut = sharing.optOutToSend(localOptOut: profile.isSharingOptedOut)
 
         try await markSending(sequence, countsAttempt: !counted)
         switch await call({ try await self.client.putProfile(body) }) {
@@ -88,6 +110,7 @@ extension SyncEngine {
             guard let current = try store.profile(), current.localID == localID else {
                 return try await drop(sequence)
             }
+            sharing.learn(from: server)
             let isLast = try complete(sequence, localID: localID)
             if isLast {
                 current.apply(server)
@@ -97,6 +120,19 @@ extension SyncEngine {
             return .next
         case .cancelled:
             return .cancelled
+        case .failed(.entitlementRequired) where body.consent.sharingOptOut == true && !afterRefusal:
+            // The server says the person is not subscribed: the opt-out is gone, nothing was stored there. Clear it
+            // here and send the write again with `false`, once.
+            guard let current = try store.profile(), current.localID == localID else {
+                return try await drop(sequence)
+            }
+            current.isSharingOptedOut = false
+            sharing.learnRefusal()
+            if let operation = try store.outboxOperation(sequence: sequence) {
+                operation.sentWithoutAnswer = false
+            }
+            try await store.saveFollowed()
+            return try await putProfile(sequence, localID, afterRefusal: true)
         case .failed(let error):
             return try await failure(error, sequence, resource: .profile, localID: localID)
         }
