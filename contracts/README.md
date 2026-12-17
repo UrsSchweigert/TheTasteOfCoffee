@@ -612,6 +612,10 @@ What is in it: the nine exceptions of invariant 1 (feedback message, private not
 
 `GET /shelf`, `/brews`, `/recipes`: optional query `updated_since` (`SyncCursor`); optional response fields `sync_cursor`, `deleted_ids` (at most 100, `Id`), `full_resync`. `createBean`, `createShelfEntry`, `createBrew`, `createRecipe`: optional header `Idempotency-Key` (`IdempotencyKey`, UUID pattern); a repeat with the same body answers 200 (the routes keep one documented 2xx, 201, because the iOS generator needs exactly one), another body 409. Shared `TooManyRequests` and `CatalogueTooManyRequests` document an optional `Retry-After` (`RetryAfterShort`, 1 to 60); the feedback 429 is the daily limit only (the route leaves the per-minute write rate limit). A client that sends none of the new inputs sees the old behaviour.
 
+### putProfile description (M19-T98; API 0.42.1; no field changed)
+
+The `PUT /profile` answer is the stored profile plus `sharing` while the switch is on, with no `entitlement` (only `GET /profile` carries it); the descriptions of `putProfile` and `Profile` now say so. A patch version, documentation only.
+
 ### Withdrawing a published tutorial picture: admin 0.11.0, audit/v7 (M10-T26a, ADR 0092 points 5 and 7)
 
 `audit/v7/audit.json` is v6 with one id appended (v6 stays, a test pins its hash): decision `tutorial_picture_withdrawn`. The admin contract binds `audit/v7`.
