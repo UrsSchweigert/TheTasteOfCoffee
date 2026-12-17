@@ -11338,7 +11338,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The lead lists the branches whose head is already in `main` (a dry run written into the issue), the owner says yes, and only those are deleted with one `git push --delete` per batch of 50; open pull requests' branches are never touched; the list and count are noted here.
 
 ### M19-T85 Backlog: move finished tasks to `backlog/DONE.md`
-- status: todo
+- status: in-progress
 - owner: infra-engineer
 - batch: alone (backlog; the lead picks a quiet moment with no other open branch editing BACKLOG.md)
 - depends: M19-T5
