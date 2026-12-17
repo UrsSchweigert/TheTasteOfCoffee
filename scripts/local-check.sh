@@ -6,6 +6,7 @@
 #   contracts  npm test in contracts/
 #   backend    licences, lint, unit tests, build, generated contract
 #   infra      licences, lint, tests, offline synth (--no-lookups)
+#   admin      licences, tests, type check, build of the admin page
 #   ios        build-for-testing, the StoreKit prime when scripts/ci/prime-storekit.sh
 #              exists, then the unit tests, then (see --ui-smoke) the UI tests, on a local
 #              simulator
@@ -42,7 +43,7 @@
 #                  measurements: on this 8-core, 16 GB Mac 2 is the fastest, 3 and 4 are not)
 #   --no-ui        do not run the UI tests even when the change touches a screen (prints a
 #                  WARNING line; the result must say so in the pull request)
-#   --only <group> run only this group (repeatable): scripts contracts backend infra ios
+#   --only <group> run only this group (repeatable): scripts contracts backend infra admin ios
 #   --base <ref>   the commit to compare with for the ios decision (default origin/main)
 #   --list         print the steps that would run, one per line, and run nothing
 #   --verbose      show every step's output while it runs (default: only on failure)
@@ -101,8 +102,8 @@ while [ "$#" -gt 0 ]; do
     --only)
       [ "$#" -ge 2 ] || { echo "local-check: --only needs a group" >&2; exit 2; }
       case "$2" in
-        scripts|contracts|backend|infra|ios) only="$only $2" ;;
-        *) echo "local-check: unknown group $2 (scripts contracts backend infra ios)" >&2; exit 2 ;;
+        scripts|contracts|backend|infra|admin|ios) only="$only $2" ;;
+        *) echo "local-check: unknown group $2 (scripts contracts backend infra admin ios)" >&2; exit 2 ;;
       esac
       shift ;;
     -h|--help) sed -n '2,67p' "$0" | sed -E 's/^# ?//'; exit 0 ;;
@@ -360,6 +361,11 @@ if wanted infra; then
   wanted backend || step infra backend "npm run build"
   deps infra infra
   group_steps infra
+fi
+
+if wanted admin; then
+  deps admin admin
+  group_steps admin
 fi
 
 if [ "$run_ios" = 1 ]; then

@@ -16,7 +16,7 @@ const yaml = createRequire(join(root, 'contracts', 'package.json'))('yaml');
 const parseCi = () => yaml.parse(readFileSync(join(root, '.github', 'workflows', 'ci.yml'), 'utf8'));
 
 function localPlan() {
-  const r = spawnSync('bash', [join(root, 'scripts', 'local-check.sh'), '--list', '--no-ios', '--only', 'scripts', '--only', 'contracts', '--only', 'backend', '--only', 'infra'], {
+  const r = spawnSync('bash', [join(root, 'scripts', 'local-check.sh'), '--list', '--no-ios', '--only', 'scripts', '--only', 'contracts', '--only', 'backend', '--only', 'infra', '--only', 'admin'], {
     encoding: 'utf8',
     env: { PATH: process.env.PATH, HOME: process.env.HOME ?? '', DYNAMODB_ENDPOINT: 'http://localhost:8000' },
   });
@@ -40,7 +40,7 @@ test('the list is well formed: unique ids, known groups, every step run by a CI 
   assert.equal(new Set(steps.map((s) => s.id)).size, steps.length);
   for (const s of steps) {
     assert.match(s.id, /^[a-z0-9-]+$/);
-    assert.ok(['scripts', 'contracts', 'backend', 'infra'].includes(s.group), s.id);
+    assert.ok(['scripts', 'contracts', 'backend', 'infra', 'admin'].includes(s.group), s.id);
     assert.ok(s.ciJobs.length > 0 && s.cmd && s.dir, s.id);
   }
 });
@@ -87,6 +87,16 @@ test('steps.mjs: run executes the listed command in its directory and passes the
   assert.equal(run('list', 'infra').stdout.trim().split('\n').length, 4);
   assert.match(run('list', 'backend').stdout, /^\.\|-\|node scripts\/check-licences\.mjs backend\n/);
   assert.match(run('list', 'backend').stdout, /\nbackend\|DYNAMODB_ENDPOINT\|REQUIRE_DYNAMODB_LOCAL=1 npm run test:integration\n/);
+});
+
+test('the admin page has its own CI job and local group: tests, type check, build', () => {
+  const { list, ci } = setup();
+  const admin = list.steps.filter((s) => s.group === 'admin');
+  assert.deepEqual(admin.map((s) => `${s.dir}: ${s.cmd}`), ['.: node scripts/check-licences.mjs admin', 'admin: npm test', 'admin: npx tsc --noEmit', 'admin: npm run build']);
+  assert.ok(admin.every((s) => s.ciJobs.length === 1 && s.ciJobs[0] === 'admin'));
+  assert.ok(ci.jobs.admin, 'ci.yml has an admin job');
+  assert.ok(ci.jobs['ci-ok'].needs.includes('admin'));
+  assert.equal(ci.jobs.admin.if, "github.event_name != 'schedule'", 'no path filter: an admin-only change starts it');
 });
 
 test('steps.mjs run: the command runs in its directory, and its exit code is the step result', () => {

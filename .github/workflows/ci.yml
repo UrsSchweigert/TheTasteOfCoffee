@@ -656,6 +656,34 @@ jobs:
       - name: Synth
         run: node scripts/ci/steps.mjs run infra-synth
 
+  admin:
+    name: admin
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+      # The admin page imports JSON and one pure module from contracts/ by relative path; no install needed there.
+      - name: Install
+        working-directory: admin
+        run: npm ci
+      # Licence allowlist (M0-T10), on the lockfile installed just above.
+      - name: Licences
+        run: node scripts/ci/steps.mjs run licences-admin
+      - name: Test
+        run: node scripts/ci/steps.mjs run admin-test
+      - name: Type check
+        run: node scripts/ci/steps.mjs run admin-typecheck
+      - name: Build
+        run: node scripts/ci/steps.mjs run admin-build
+
   # Every job must succeed (`ios-newest` is deliberately not one of them, M2-T84). The one exception: `ios` may be skipped, but only
   # when `changes` succeeded and said ios=false. A failed or cancelled ios, or
   # a skip for any other reason, fails ci-ok.
@@ -668,7 +696,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: ${{ !cancelled() && github.event_name != 'schedule' }}
-    needs: [changes, workflow-lint, contracts, whats-new, ios, backend, infra]
+    needs: [changes, workflow-lint, contracts, whats-new, ios, backend, infra, admin]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -682,6 +710,7 @@ jobs:
             contracts=${{ needs.contracts.result }}
             backend=${{ needs.backend.result }}
             infra=${{ needs.infra.result }}
+            admin=${{ needs.admin.result }}
             whats-new=${{ needs.whats-new.result }}
         run: |
           set -euo pipefail
