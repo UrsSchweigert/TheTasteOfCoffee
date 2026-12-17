@@ -17,7 +17,10 @@ import UIKit
 ///   name, else the catalogue's): shown on the phone only, never sent, logged or put in a share image (ADR 0058).
 ///   VoiceOver reads "Add Brew, <bag>"; without a bag there is no second line.
 ///
-/// Identifiers: `home-cup-shot`, `home-add-brew`, `home-cup-shot-saved`,
+/// - "Same again" sits next to Add Brew while the target bag has an earlier brew: it saves a brew with that brew's
+///   numbers and the current time and opens its rating (`UsualBrew`). The Add Brew pill carries the same action for VoiceOver.
+///
+/// Identifiers: `home-cup-shot`, `home-add-brew`, `home-same-again`, `home-cup-shot-saved`,
 /// `home-cup-shot-error`, `home-cup-shot-settings`.
 struct HomeActionsView: View {
     let cupShot: CupShotModel
@@ -26,6 +29,10 @@ struct HomeActionsView: View {
     /// Bags exist but every one is finished (M2-T68): the hint of the dimmed Add Brew says so.
     var allBagsFinished = false
     let onAddBrew: (UUID) -> Void
+    /// The target bag has an earlier brew, so "Same again" is offered (`UsualBrew.isOffered`).
+    var sameAgain = false
+    /// Saves the usual brew of the bag with this local id and opens its rating.
+    var onSameAgain: (UUID) -> Void = { _ in }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.openURL) private var openURL
 
@@ -47,39 +54,93 @@ struct HomeActionsView: View {
         }
     }
 
+    @ViewBuilder
     private var pills: some View {
-        // Both pills are equally high whenever both are shown (M14-T35): Add Brew's second line must not make it
-        // higher than Brew Shot.
-        return EqualHeightPills(stacked: dynamicTypeSize.isAccessibilitySize, spacing: 12) {
-            // Only while a brew of the last 20 minutes exists (M14-T3); otherwise Add Brew has the row to itself.
-            if cupShot.hasRecentBrew {
-                Button {
-                    cupShot.start()
-                } label: {
-                    TitlePillLabel(kind: .dark, icon: Theme.Icon.cupShot, title: L10n.homeCupShot)
-                }
-                .buttonStyle(.titlePill(.dark, fillsHeight: true))
-                .disabled(!cupShot.canTakePhoto)
-                .accessibilityHint(cupShotHint)
-                .accessibilityIdentifier("home-cup-shot")
+        if sameAgain, brewBag != nil, !cupShot.hasRecentBrew {
+            // Add Brew has "Same again" next to it.
+            EqualHeightPills(stacked: dynamicTypeSize.isAccessibilitySize, spacing: 12) {
+                addBrewPill
+                sameAgainPill
             }
-
-            Button {
-                if let brewBag {
-                    onAddBrew(brewBag.id)
+        } else if sameAgain, brewBag != nil {
+            // Three pills would not fit one row: Brew Shot and Add Brew keep their row, equally high, and "Same again"
+            // stands under them while a brew of the last 20 minutes exists.
+            VStack(spacing: 12) {
+                EqualHeightPills(stacked: dynamicTypeSize.isAccessibilitySize, spacing: 12) {
+                    brewShotPill
+                    addBrewPill
                 }
-            } label: {
-                TitlePillLabel(kind: .amber, icon: Theme.Icon.addBrew, title: L10n.homeAddBrew, detail: HomeAddBrewLabel.secondLine(bag: brewBag?.title))
+                EqualHeightPills(stacked: true, spacing: 12) { sameAgainPill }
             }
-            .buttonStyle(.titlePill(.amber, fillsHeight: true))
-            .disabled(brewBag == nil)
-            // "Add Brew, <bag>" (M14-T3); the bag's name stays on the phone (ADR 0058).
-            .accessibilityLabel(addBrewLabel)
-            // Voice Control: "Tap Add Brew" still works with the bag's name in the label.
-            .accessibilityInputLabels([Text(L10n.homeAddBrew)])
-            .accessibilityHint(addBrewHint)
-            .accessibilityIdentifier("home-add-brew")
+        } else {
+            // Both pills are equally high whenever both are shown (M14-T35): Add Brew's second line must not make it
+            // higher than Brew Shot.
+            EqualHeightPills(stacked: dynamicTypeSize.isAccessibilitySize, spacing: 12) {
+                // Only while a brew of the last 20 minutes exists (M14-T3); otherwise Add Brew has the row to itself.
+                if cupShot.hasRecentBrew {
+                    brewShotPill
+                }
+                addBrewPill
+            }
         }
+    }
+
+    private var brewShotPill: some View {
+        Button {
+            cupShot.start()
+        } label: {
+            TitlePillLabel(kind: .dark, icon: Theme.Icon.cupShot, title: L10n.homeCupShot)
+        }
+        .buttonStyle(.titlePill(.dark, fillsHeight: true))
+        .disabled(!cupShot.canTakePhoto)
+        .accessibilityHint(cupShotHint)
+        .accessibilityIdentifier("home-cup-shot")
+    }
+
+    private var addBrewPill: some View {
+        Button {
+            if let brewBag {
+                onAddBrew(brewBag.id)
+            }
+        } label: {
+            TitlePillLabel(kind: .amber, icon: Theme.Icon.addBrew, title: L10n.homeAddBrew, detail: HomeAddBrewLabel.secondLine(bag: brewBag?.title))
+        }
+        .buttonStyle(.titlePill(.amber, fillsHeight: true))
+        .disabled(brewBag == nil)
+        // "Add Brew, <bag>" (M14-T3); the bag's name stays on the phone (ADR 0058).
+        .accessibilityLabel(addBrewLabel)
+        // Voice Control: "Tap Add Brew" still works with the bag's name in the label.
+        .accessibilityInputLabels([Text(L10n.homeAddBrew)])
+        .accessibilityHint(addBrewHint)
+        .accessibilityIdentifier("home-add-brew")
+        .modifier(SameAgainAction(isOn: sameAgain && brewBag != nil) {
+            if let brewBag {
+                onSameAgain(brewBag.id)
+            }
+        })
+    }
+
+    /// "Same again": a visible button, not a gesture, that saves the usual brew of the target bag at once.
+    private var sameAgainPill: some View {
+        Button {
+            if let brewBag {
+                onSameAgain(brewBag.id)
+            }
+        } label: {
+            TitlePillLabel(kind: .dark, systemImage: "arrow.clockwise", title: L10n.homeSameAgain)
+        }
+        .buttonStyle(.titlePill(.dark, fillsHeight: true))
+        .accessibilityLabel(sameAgainLabel)
+        .accessibilityInputLabels([Text(L10n.homeSameAgain)])
+        .accessibilityHint(Text(L10n.homeSameAgainHint))
+        .accessibilityIdentifier("home-same-again")
+    }
+
+    private var sameAgainLabel: Text {
+        if let label = HomeAddBrewLabel.secondLine(bag: brewBag?.title) {
+            return Text(verbatim: L10n.homeSameAgainWithBag(label))
+        }
+        return Text(L10n.homeSameAgain)
     }
 
     private var addBrewLabel: Text {
@@ -152,6 +213,20 @@ struct HomeActionsView: View {
             .themeCard(cornerRadius: HomeColumn.cornerRadius)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(identifier)
+    }
+}
+
+/// The VoiceOver action "Same again" on the Add Brew pill, the same call as the button next to it.
+private struct SameAgainAction: ViewModifier {
+    let isOn: Bool
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content.accessibilityAction(named: Text(L10n.homeSameAgain), action)
+        } else {
+            content
+        }
     }
 }
 

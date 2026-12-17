@@ -27,6 +27,8 @@ struct ShelfScreen: View {
     @State var addedBag: BagBurst?
     /// The shelf entry whose brew form is open (M2-T19).
     @State var brewing: BrewRoute?
+    /// Names this screen as the owner of the shortcut handler (`UsualBrewCoordinator`).
+    @State var usualBrewOwner = UUID()
     /// The Open Food Facts hits of pending beans waiting for the user (M2-T25).
     @State var pendingBeans: PendingBeansModel
     @State var isConfirmingBeans = false

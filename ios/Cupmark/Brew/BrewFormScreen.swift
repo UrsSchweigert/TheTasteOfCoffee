@@ -7,6 +7,8 @@ struct BrewRoute: Identifiable, Hashable {
     let shelfEntryLocalID: UUID
     /// What the new brew starts from.
     var start: BrewStart = .blank
+    /// A brew "Same again" already saved: the sheet opens on its rating, not on the form.
+    var saved: UsualBrew.Saved?
 
     var id: BrewRoute { self }
 }
