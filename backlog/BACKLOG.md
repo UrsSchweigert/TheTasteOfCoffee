@@ -11541,7 +11541,7 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
   - `npm test` in `infra/` pins the default `off`, the two read grants and the absence of anything wider; `cdk synth` passes. No deploy by this task (the lead runs the dev deploy under ADR 0054).
 
 ### M20-T3 Backend: store `sharing_opt_out`, return the computed `sharing`
-- status: todo
+- status: in-progress
 - owner: backend-engineer
 - batch: sharing-backend (T3, T4)
 - depends: M20-T1, M20-T2
