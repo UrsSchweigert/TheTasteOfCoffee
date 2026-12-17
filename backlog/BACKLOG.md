@@ -5024,15 +5024,6 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 
 - progress (2026-12-16): the owner opened the dev admin page. Server log of the three admin functions for that hour: `adminGetRebuildStatus` 200 (admin-read), `adminListAudit` 200 (admin-read), `adminListHighlightPool` 200 (admin-highlight), `adminListTutorials` 200 and `adminGetTutorial` 200 (admin-tutorials); no AccessDenied in any of them. The owner saw no error on the page. Still open: the routes with no screen on the page (placements, placement_counters, feedback, subscriptions, data_requests, proposals, moderated_beans, thresholds, contributions, unverified_beans, curated_makers, curated_entries, and `GET /admin/photos/{id}` for contribution and label photos) need a direct call with an admin token; the lead has none and will not ask for one. Open question about contribution and label photos (`s3:GetObject` only on `tutorial/*`) stays open.
 
-### M19-T100 iOS tests: the StoreKit renewal-and-refund test times out in group runs
-- status: in-progress
-- owner: ios-engineer
-- batch: alone (test)
-- depends: none
-- evidence: 2026-12-17, on the Mac, `StoreKitTestSessionTests.testARenewalAndARefundArriveThroughTheUpdates` failed with "timed out (session [0:1, 1:1], posted 1, recorded 1, owed [])" (StoreKitTestSessionTests.swift:300) in three full unit runs (M20-T12, M20-T14, and a group run of the class), and passed when run alone and in later full runs. CI skips this class (ADR 0055), so only the Mac shows it.
-- acceptance:
-  - Find why the update seen by the test arrives late or twice when other tests ran before it (shared StoreKit test session state, a second `Transaction.updates` listener, a leftover transaction from the previous test) and fix the test or its support code so it passes in the full unit run ten times in a row on the Mac; never raise the timeout, skip or bound the test as the fix; report the root cause in the pull request.
-
 ## M20 Sharing always on, with an opt-out for subscribers (ADR 0102, owner decision 2026-12-16; supersedes ADR 0087 and M16-T16 to T20)
 
 Owner: a person's coffees and ratings always go into the common database, this is part of onboarding, and people with a subscription may opt out; when an opted-out subscriber lapses, sharing turns on again with a one-time notice. Lawyer-gated: everything is built dark behind a build switch in the app and a server switch (SSM parameter, off in every stage); both are turned on in dev for tests (owner rule of 2026-12-10: one letter, assume ok for dev); prod and every App Store build stay as today (opt-in, off by default) until M20-T11 and M20-T13. Invariants kept: 3 distinct raters (invariant 4, ADR 0079), no free text, user id from the token, closed vocabulary, EU, pay-per-use, no new resource with a fixed fee. The shelf statistics choice of ADR 0086 (M16) is not touched.

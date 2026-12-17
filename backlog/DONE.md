@@ -6545,6 +6545,15 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - acceptance:
   - Tasks with status `done` (and a milestone's text when all its tasks are done) move to `backlog/DONE.md` unchanged in order and wording; `BACKLOG.md` keeps the header, the status table, every non-done task and the milestone headers; ids still resolve across the two files (the parser test of M19-T5 reads both and checks `depends:` ids); every script and skill file that reads BACKLOG.md still works, and the skills are not edited by this task (the proposal for their text goes into `docs/design/` and the lead edits `.claude/` after the owner agrees).
 
+### M19-T100 iOS tests: the StoreKit renewal-and-refund test times out in group runs
+- status: done
+- owner: ios-engineer
+- batch: alone (test)
+- depends: none
+- evidence: 2026-12-17, on the Mac, `StoreKitTestSessionTests.testARenewalAndARefundArriveThroughTheUpdates` failed with "timed out (session [0:1, 1:1], posted 1, recorded 1, owed [])" (StoreKitTestSessionTests.swift:300) in three full unit runs (M20-T12, M20-T14, and a group run of the class), and passed when run alone and in later full runs. CI skips this class (ADR 0055), so only the Mac shows it.
+- acceptance:
+  - Find why the update seen by the test arrives late or twice when other tests ran before it (shared StoreKit test session state, a second `Transaction.updates` listener, a leftover transaction from the previous test) and fix the test or its support code so it passes in the full unit run ten times in a row on the Mac; never raise the timeout, skip or bound the test as the fix; report the root cause in the pull request.
+
 ## M20 Sharing always on, with an opt-out for subscribers (ADR 0102, owner decision 2026-12-16; supersedes ADR 0087 and M16-T16 to T20)
 
 ### M20-T1 Contract: `sharing_opt_out` and the computed `sharing` state
