@@ -11661,7 +11661,7 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
   - The answer and the owner's go are recorded in the issue; each required change is a task; no switch is turned on in prod before both.
 
 ### M20-T12 iOS: the What's new entry and one flow test across the screens
-- status: todo
+- status: in-progress
 - owner: ios-engineer
 - batch: alone (ios)
 - depends: M20-T8, M20-T9, M20-T10
