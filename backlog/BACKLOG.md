@@ -11510,7 +11510,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Decide with a one-line change to the description (the response is the stored profile, no entitlement) unless the app needs the field; no code change. Contract tests and `scripts/check-no-free-text.sh` pass.
 
 ### M19-T99 Nightly: the summary of the full UI run reads the real test count
-- status: todo
+- status: in-progress
 - owner: infra-engineer
 - batch: alone (script)
 - depends: none
