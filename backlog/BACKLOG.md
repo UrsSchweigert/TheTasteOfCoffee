@@ -1906,7 +1906,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Tests: `scripts/local-check.test.mjs` covers the split (every class in exactly one group, the commands built for both simulators, the merge of two results including one failure); a real full run on this Mac is the demonstration. Docs: the next-task skill and CLAUDE.md "Environment notes" one line each.
 
 ### M2-T193 iOS: "Move brews" on the bag screen (several brews to another bag)
-- status: todo
+- status: in-progress
 - owner: ios-engineer
 - batch: ios-move (with M2-T194; the same macOS run; M2-T192 is merged first, since it changes the store)
 - depends: M2-T192, M2-T189
@@ -1923,7 +1923,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Mac: the `ios` job and the touched UI tests; the UI run once for the batch (smoke set, ADR 0075).
 
 ### M2-T194 iOS: "Move to another bag" on one brew, and "New bag for another coffee" through the add flow
-- status: todo
+- status: in-progress
 - owner: ios-engineer
 - batch: ios-move (with M2-T193)
 - depends: M2-T192, M2-T189

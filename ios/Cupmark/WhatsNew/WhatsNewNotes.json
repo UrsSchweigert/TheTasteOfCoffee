@@ -335,7 +335,7 @@
     {
       "release": 56,
       "date": "2026-12-17",
-      "tasks": ["M2-T192"],
+      "tasks": ["M2-T192", "M2-T193", "M2-T194"],
       "lines": ["whats_new.r56.line1", "whats_new.r56.line2"]
     }
   ]

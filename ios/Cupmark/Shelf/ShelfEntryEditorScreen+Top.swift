@@ -231,20 +231,41 @@ extension ShelfEntryEditorScreen {
     /// The brews of this bag, to rate one later (M2-T20), with their number. A value link, resolved at the stack
     /// root (M2-T40).
     func brewsLink(_ route: BrewRoute) -> some View {
-        NavigationLink(value: BrewListRoute(shelfEntryLocalID: route.shelfEntryLocalID)) {
-            LabeledContent {
-                Text(model.brewCount, format: .number)
-            } label: {
-                Label {
-                    Text(L10n.brewListTitle)
-                        .foregroundStyle(Theme.textPrimary)
-                } icon: {
-                    // The row family's caramel, not the inherited tint (M2-T81, M14-T42).
-                    ThemeIcon(.art(.list), family: .row)
+        Group {
+            NavigationLink(value: BrewListRoute(shelfEntryLocalID: route.shelfEntryLocalID)) {
+                LabeledContent {
+                    Text(model.brewCount, format: .number)
+                } label: {
+                    Label {
+                        Text(L10n.brewListTitle)
+                            .foregroundStyle(Theme.textPrimary)
+                    } icon: {
+                        // The row family's caramel, not the inherited tint (M2-T81, M14-T42).
+                        ThemeIcon(.art(.list), family: .row)
+                    }
                 }
+                .minimumTapTarget()
             }
-            .minimumTapTarget()
+            .accessibilityIdentifier("shelf-entry-brews")
+            // Right under the brews, while there is one to move (ADR 0104); nothing without brews.
+            if model.brewCount > 0 {
+                Button {
+                    isMovingBrews = true
+                } label: {
+                    Label {
+                        Text(L10n.moveBrewsTitle)
+                            .foregroundStyle(Theme.textPrimary)
+                    } icon: {
+                        ThemeIcon(.system("arrow.right.arrow.left"), family: .row)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .minimumTapTarget()
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text(L10n.moveBrewsRowHint))
+                .accessibilityIdentifier("shelf-entry-move-brews")
+            }
         }
-        .accessibilityIdentifier("shelf-entry-brews")
     }
 }

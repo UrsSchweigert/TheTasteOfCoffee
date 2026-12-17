@@ -277,5 +277,13 @@
   {"key":"viewer.detail.ratio","name":"viewerDetailRatio","kind":"function","params":"bundle: Bundle = .main"},
   {"key":"viewer.detail.strength","name":"viewerDetailStrength","kind":"function","params":"bundle: Bundle = .main"},
   {"key":"viewer.detail.temperature","name":"viewerDetailTemperature","kind":"function","params":"bundle: Bundle = .main"},
-  {"key":"viewer.title.no_bag","name":"viewerTitleNoBag","kind":"function","params":"bundle: Bundle = .main"}
+  {"key":"viewer.title.no_bag","name":"viewerTitleNoBag","kind":"function","params":"bundle: Bundle = .main"},
+  {"key":"move_brews.confirm.one_rated %@","name":"moveBrewsConfirmOneRated","kind":"function","params":"_ bag: String, bundle: Bundle = .main","args":["bag"]},
+  {"key":"move_brews.confirm.one %@","name":"moveBrewsConfirmOne","kind":"function","params":"_ bag: String, bundle: Bundle = .main","args":["bag"]},
+  {"key":"move_brews.confirm.many %@ %@","name":"moveBrewsConfirmMany","kind":"function","params":"_ count: String, _ bag: String, bundle: Bundle = .main","args":["count","bag"]},
+  {"key":"move_brews.confirm.many_one_rated %@ %@","name":"moveBrewsConfirmManyOneRated","kind":"function","params":"_ count: String, _ bag: String, bundle: Bundle = .main","args":["count","bag"]},
+  {"key":"move_brews.confirm.many_rated %@ %@ %@","name":"moveBrewsConfirmManyRated","kind":"function","params":"_ count: String, _ rated: String, _ bag: String, bundle: Bundle = .main","args":["count","rated","bag"]},
+  {"key":"move_brews.confirm.new_coffee %@","name":"moveBrewsConfirmNewCoffee","kind":"function","params":"_ coffee: String, bundle: Bundle = .main","args":["coffee"]},
+  {"key":"move_brews.done.one %@","name":"moveBrewsDoneOne","kind":"function","params":"_ bag: String, bundle: Bundle = .main","args":["bag"]},
+  {"key":"move_brews.done.many %@ %@","name":"moveBrewsDoneMany","kind":"function","params":"_ count: String, _ bag: String, bundle: Bundle = .main","args":["count","bag"]}
 ]

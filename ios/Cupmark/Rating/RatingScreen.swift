@@ -47,6 +47,15 @@ struct RatingScreen: View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     /// The delete confirmation is open (M2-T57).
     @State var confirmingDelete = false
+    /// "Move to another bag" is open (ADR 0104): the list of bags is pushed over this screen.
+    @State var isMovingBrew = false
+    /// A tap on the greyed-out move shows why it is off.
+    @State var explainingMove = false
+    /// The flow of the move that is open; made when "Move to another bag" is tapped.
+    @State var moveFlow: MoveBrewsFlow?
+    /// The line after a move, with "Show bag"; nil once it has gone.
+    @State var moved: MoveResult?
+    @Environment(\.rootNavigationPath) var rootPath
     /// The community numbers of the brew's bean (M4-T23): read from the server, kept for the session only.
     @State var community = CommunityModel()
     @Environment(\.communityLoader) var communityLoader
@@ -184,6 +193,17 @@ struct RatingScreen: View {
             .accessibilityIdentifier("rating-delete-confirm")
         } message: {
             Text(L10n.brewListDeleteMessage)
+        }
+        .navigationDestination(isPresented: $isMovingBrew) {
+            if let moveFlow {
+                MoveTargetsScreen(flow: moveFlow, vocabulary: vocabulary, language: language) { result in
+                    isMovingBrew = false
+                    moved = result
+                }
+            }
+        }
+        .moveToast($moved) { bagID in
+            rootPath?.wrappedValue.append(ShelfEntryRoute(localID: bagID))
         }
         .navigationTitle(Text(L10n.ratingTitle))
         .navigationBarTitleDisplayMode(.inline)
