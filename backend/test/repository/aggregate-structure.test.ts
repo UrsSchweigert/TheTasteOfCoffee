@@ -74,6 +74,16 @@ describe('one read path for aggregates', () => {
     expect(defined).toEqual(['repository/aggregate-read.ts']);
   });
 
+  it('(b) the batch read readAggregates is defined only in aggregate-read.ts and reached only through the repository class', () => {
+    const defined = all.filter((f) => /export async function readAggregates\b/.test(read(f))).map(rel);
+    expect(defined).toEqual(['repository/aggregate-read.ts']);
+    const callers = all.filter((f) => /\breadAggregates\(/.test(read(f)) && !f.endsWith('aggregate-read.ts')).map(rel);
+    expect(callers.sort()).toEqual(['api/shelf-community.ts', 'repository/aggregate-repository.ts']);
+    // The handler reaches it through its reader interface and names no key, table client or threshold.
+    const handler = read(join(SRC, 'api', 'shelf-community.ts'));
+    expect(handler).not.toMatch(/AGG#|aggregateAllKey|MIN_RATERS|DynamoDB|GetCommand/);
+  });
+
   it('keys.ts has no rater marker', () => {
     const keys = read(join(SRC, 'repository', 'keys.ts'));
     expect(keys).not.toMatch(/RATER#|raterMarkerKey|rater:/);

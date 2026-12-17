@@ -91,7 +91,7 @@ const NOT_CALLED: Readonly<Partial<Record<BackendHandler, Readonly<Record<string
     QueryCommand: SHARED,
     ScanCommand: SHARED,
   },
-  'nightly-aggregates': { GetCommand: SHARED, QueryCommand: SHARED, UpdateCommand: SHARED },
+  'nightly-aggregates': { BatchGetCommand: SHARED, GetCommand: SHARED, QueryCommand: SHARED, UpdateCommand: SHARED },
   'admin-read': {
     DeleteObjectCommand: SHARED,
     ListObjectVersionsCommand: SHARED,

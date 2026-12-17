@@ -44,8 +44,6 @@ const CONTRACT_ONLY_PATHS: string[] = [
   '/contributions',
   '/contributions/{contribution_id}',
   '/contributions/{contribution_id}/photos',
-  // M4-T46 (ADR 0098): the handler comes with M4-T47, which removes this line.
-  '/shelf_community',
 ];
 
 describe('routes', () => {
@@ -73,6 +71,7 @@ describe('routes', () => {
       '/beans/{bean_id}/community',
       '/beans/{bean_id}/recipes/top',
       '/rankings',
+      '/shelf_community',
       '/feedback',
       '/placement_events',
       '/subscription/transactions',
@@ -93,7 +92,7 @@ describe('routes', () => {
       }
     }
     expect(served).toEqual(expected.sort());
-    expect(served).toHaveLength(44);
+    expect(served).toHaveLength(45);
     for (const path of CONTRACT_ONLY_PATHS) expect(contract.paths).toHaveProperty([path]);
     expect(Object.keys(contract.paths).filter((path) => path !== '/health' && !CONTRACT_ONLY_PATHS.includes(path)).sort()).toEqual(
       [...new Set([...ROUTES, ...PUBLIC_ROUTES].map((route) => route.segments.join('/')))].sort(),

@@ -5,8 +5,8 @@
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import type { AggregateItem, RankingItem, TopItem } from '../aggregation/rebuild/types.ts';
 import type { Method } from '../generated/contract.ts';
-import { readAggregate, readTopAggregate } from './aggregate-read.ts';
-import type { AggregateRead, TopRead } from './aggregate-read.ts';
+import { readAggregate, readAggregates, readTopAggregate } from './aggregate-read.ts';
+import type { AggregateRead, BeanAggregateRead, TopRead } from './aggregate-read.ts';
 import { isModerated } from './moderation-read.ts';
 import { readRankingList } from './ranking-read.ts';
 import type { RankingFacet } from './keys.ts';
@@ -89,6 +89,14 @@ export class AggregateRepository {
     return read;
   }
 
+  /**
+   * `readAggregate` for up to 50 distinct beans at once: the same threshold, age, per-part and moderation rules, plus the
+   * bean's `verified`; a bean that is not in the catalogue is `no_bean`. One BatchGetItem of the beans and their all-methods items.
+   */
+  public readAggregates(beanIds: readonly string[]): Promise<ReadonlyMap<string, BeanAggregateRead>> {
+    return readAggregates(this.#client, this.#table, this.#now(), this.#sleep, beanIds);
+  }
+
   /** The top-scoring quarter of one bean and method (ADR 0047), as ranges: behind the MIN_RATERS minimum per part and the age limit. */
   public async readTopRecipes(beanId: string, method: Method): Promise<TopRead> {
     const read = await readTopAggregate(this.#client, this.#table, this.#now(), beanId, method);
@@ -118,7 +126,7 @@ export class AggregateRepository {
     const reads = await Promise.all(candidates.map(async (beanId) => ({ beanId, read: await this.readAggregate(beanId) })));
     const items: RankedBean[] = [];
     for (const { beanId, read } of reads) {
-      if (read.kind === 'served') items.push({ bean_id: beanId, overall_tenths: read.aggregate.criteria.overall.mean_tenths });
+      if (read.kind === 'served') items.push({ bean_id: beanId, overall_tenths: read.aggregate.criteria.overall.mean_tenths, raters: read.aggregate.raters });
     }
     const last = candidates[candidates.length - 1];
     const more = start + candidates.length < beanIds.length;
@@ -126,10 +134,11 @@ export class AggregateRepository {
   }
 }
 
-/** One listed bean: its id and its all-methods overall mean in tenths of a bean. */
+/** One listed bean: its id, its all-methods overall mean in tenths of a bean and its distinct raters (at least MIN_RATERS). */
 export interface RankedBean {
   readonly bean_id: string;
   readonly overall_tenths: number;
+  readonly raters: number;
 }
 
 export type RankingPageRead =

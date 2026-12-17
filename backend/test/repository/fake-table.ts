@@ -1,10 +1,11 @@
 // An in-memory DynamoDB document client for the aggregate repository tests:
-// Scan (Limit, ExclusiveStartKey, key order), Query (one partition key, ScanIndexForward, Limit), BatchWriteItem (25 request limit,
+// Scan (Limit, ExclusiveStartKey, key order), Query (one partition key, ScanIndexForward, Limit), BatchGetItem (100 key limit, no repeated key,
+// optional unprocessed keys), BatchWriteItem (25 request limit,
 // no repeated key in one batch, optional unprocessed items) and GetItem. Only
 // these commands exist; any other throws, so a test notices a new access
 // pattern. Items are copied in and out, so nothing is shared by reference.
 // DynamoDB Local runs the same scenarios in test/integration/aggregates.test.ts.
-import { BatchWriteCommand, GetCommand, QueryCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchGetCommand, BatchWriteCommand, GetCommand, QueryCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 
 export type Item = Record<string, unknown>;
@@ -19,6 +20,12 @@ export class FakeTable {
   /** The `Segment` of every Scan call (undefined: not a segmented Scan). */
   public readonly scanSegments: (number | undefined)[] = [];
   public getCalls = 0;
+  /** BatchGetItem calls, and the number of keys of each. */
+  public readonly batchGets: number[] = [];
+  /** For the first this-many BatchGetItem calls, returns every key but the first as unprocessed. */
+  public leaveUnprocessedGets = 0;
+  /** Every BatchGetItem returns all its keys as unprocessed. */
+  public neverProcessGets = false;
   public queryCalls = 0;
   /** Put and delete requests that reached the table, in order. */
   public readonly writes: { op: 'put' | 'delete'; pk: string; sk: string }[] = [];
@@ -102,6 +109,20 @@ export class FakeTable {
       const { pk, sk } = command.input.Key ?? {};
       const found = this.get(String(pk), String(sk));
       return found === undefined ? {} : { Item: found };
+    }
+    if (command instanceof BatchGetCommand) {
+      this.batchGets.push(Object.values(command.input.RequestItems ?? {}).reduce((total, request) => total + (request.Keys?.length ?? 0), 0));
+      const [name, request] = Object.entries(command.input.RequestItems ?? {})[0] ?? ['', { Keys: [] }];
+      const keys = (request.Keys ?? []) as { pk: string; sk: string }[];
+      if (keys.length === 0 || keys.length > 100) throw new Error('a batch read holds 1 to 100 keys');
+      if (new Set(keys.map((k) => `${k.pk}\u0000${k.sk}`)).size !== keys.length) throw new Error('a batch read must not repeat a key');
+      const left = this.neverProcessGets ? keys : this.batchGets.length <= this.leaveUnprocessedGets ? keys.slice(1) : [];
+      const done = keys.filter((k) => !left.includes(k));
+      const items = done.flatMap((k) => {
+        const found = this.get(k.pk, k.sk);
+        return found === undefined ? [] : [found];
+      });
+      return { Responses: { [name]: items }, ...(left.length === 0 ? {} : { UnprocessedKeys: { [name]: { Keys: left } } }) };
     }
     if (command instanceof BatchWriteCommand) {
       this.batchCalls += 1;

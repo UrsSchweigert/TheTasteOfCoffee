@@ -32,9 +32,11 @@ export {
 export type { ChangePage, ChangeQuery, IdempotencyEntry, IdempotencyWrite } from './repository-sync.ts';
 export { REVIEW_QUEUE_INDEX, STREAM_VIEW_TYPE, TABLE_ATTRIBUTES, tableKeySchema } from './table.ts';
 export type { TableKeySchema } from './table.ts';
+export { SHELF_COMMUNITY_LIMIT } from './repository-shelf-community.ts';
+export type { ShelfCommunityScope } from './repository-shelf-community.ts';
 export { AggregateRepository } from './aggregate-repository.ts';
 export type { AggregateRepositoryOptions, RankedBean, RankingPageRead } from './aggregate-repository.ts';
-export type { AggregateRead, CriterionFigures, ServedAggregate, ServedRange, TopRead } from './aggregate-read.ts';
+export type { AggregateRead, BeanAggregateRead, CriterionFigures, ServedAggregate, ServedRange, TopRead } from './aggregate-read.ts';
 export { AGGREGATE_BATCH_ATTEMPTS, AGGREGATE_BATCH_CONCURRENCY, AGGREGATE_BATCH_SIZE } from './aggregate-write.ts';
 export type { WriteReport } from './aggregate-write.ts';
 export { DEFAULT_SCAN_SEGMENTS, SCAN_PAGE_SIZE } from './scan.ts';
