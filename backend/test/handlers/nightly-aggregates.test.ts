@@ -66,6 +66,7 @@ const FIXED_KEYS = [
   'operation',
   'reasons',
   'share_of_timeout',
+  'sharing',
   'status',
   'top_items',
   'top_skipped_tie',

@@ -1,4 +1,4 @@
-// PUT and GET /profile under the sharing switch (M20-T3; ADR 0102), against the in-memory store with a fixed clock.
+// PUT and GET /profile under the sharing switch (ADR 0102), against the in-memory store with a fixed clock.
 import { describe, expect, it } from 'vitest';
 import { ProfileSchema } from '../../src/generated/contract.ts';
 import type { StoredSubscription } from '../../src/entitlement/entitlement.ts';

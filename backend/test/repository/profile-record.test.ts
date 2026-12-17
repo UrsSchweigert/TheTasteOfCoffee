@@ -82,7 +82,7 @@ describe('putProfile keeps the coach consent flags a write leaves out (M15-T7; A
     expect(stored(table)).toEqual({ locale: 'en', consent: { contribute_to_aggregates: true, ai_coach: false, coach_review: false } });
   });
 
-  it('keeps a stored sharing_opt_out the write leaves out, and replaces it when sent (M20-T3)', async () => {
+  it('keeps a stored sharing_opt_out the write leaves out, and replaces it when sent', async () => {
     const table = new ConditionTable();
     const repo = repoOn(table);
     await repo.putProfile(ALICE, { locale: 'en', consent: { contribute_to_aggregates: true, sharing_opt_out: true } });

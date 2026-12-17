@@ -33,7 +33,8 @@ import { CorruptItemError } from './errors.ts';
 import { ExistingAggregates, keyText } from './existing-aggregates.ts';
 import { PREFIX, SORT_KEY, parseAggregateSortKey, parseBeanPk, parseBrewSortKey, parseRankingPk, parseShelfSortKey } from './keys.ts';
 import type { Key } from './keys.ts';
-import { BeanItem, BrewItem, ProfileItem, ShelfItem, beanOf } from './repository.ts';
+import { BeanItem, BrewItem, ProfileItem, ProfileRecordItem, ShelfItem, beanOf } from './repository.ts';
+import { sharingOf } from '../entitlement/sharing.ts';
 
 /** Items per Scan request (`Limit`). A page is at most 1 MB whatever this is. */
 export const SCAN_PAGE_SIZE = 500;
@@ -48,6 +49,15 @@ export interface RebuildScan {
   readonly existing: ExistingAggregates;
   /** Every item the Scan returned, skipped ones included. */
   readonly itemsScanned: number;
+}
+
+/**
+ * How a profile becomes the rebuild's consent. Absent: the stored `contribute_to_aggregates` (the opt-in rule of
+ * before). Present (the sharing switch is on, ADR 0102): the person counts unless subscribed at `runTimeMs` and
+ * opted out, from the same function the profile routes use; `contribute_to_aggregates` is not read.
+ */
+export interface SharingRule {
+  readonly runTimeMs: number;
 }
 
 /** The user id of a `USER#<sub>` partition key. Anything that is not a Cognito sub is a corrupt item (the run fails). */
@@ -143,14 +153,16 @@ class BrewPairing {
 }
 
 /** Decodes one scanned item by its key prefix. A kept item that does not decode throws (the run fails); every other item is skipped. */
-function classify(raw: unknown): Scanned {
+function classify(raw: unknown, rule: SharingRule | undefined): Scanned {
   const item = raw as Record<string, unknown>;
   const pk = stringAttribute(item, 'pk');
   const sk = stringAttribute(item, 'sk');
   if (pk.startsWith(PREFIX.user)) {
     if (sk === SORT_KEY.profile) {
       const profile = decode(ProfileItem, item, pk, 'profile');
-      return { kind: 'profile', pk, userId: userOf(pk), consent: profile.values.consent.contribute_to_aggregates };
+      if (rule === undefined) return { kind: 'profile', pk, userId: userOf(pk), consent: profile.values.consent.contribute_to_aggregates };
+      const record = decode(ProfileRecordItem, item, pk, 'profile');
+      return { kind: 'profile', pk, userId: userOf(pk), consent: sharingOf(record, new Date(rule.runTimeMs)).counts_in_aggregates };
     }
     if (sk.startsWith(PREFIX.shelf)) {
       const stored = decode(ShelfItem, item, pk, 'shelf entry');
@@ -243,7 +255,7 @@ class FoundCollector {
  * the plain read, and the reference of the differential test. Throws on the
  * first failure; nothing is returned then.
  */
-export async function scanForRebuild(client: DynamoDBDocumentClient, tableName: string, pageSize = SCAN_PAGE_SIZE): Promise<RebuildScan> {
+export async function scanForRebuild(client: DynamoDBDocumentClient, tableName: string, pageSize = SCAN_PAGE_SIZE, rule?: SharingRule): Promise<RebuildScan> {
   const pairings = new Map<string, { userId: string; pairing: BrewPairing }>();
   const shelfEntries: RebuildShelfEntry[] = [];
   const beans: Bean[] = [];
@@ -257,7 +269,7 @@ export async function scanForRebuild(client: DynamoDBDocumentClient, tableName: 
     const page = await client.send(new ScanCommand(input));
     for (const raw of page.Items ?? []) {
       itemsScanned += 1;
-      const scanned = classify(raw);
+      const scanned = classify(raw, rule);
       if (found.add(scanned)) continue;
       if (scanned.kind === 'profile') consentByUser.set(scanned.userId, scanned.consent);
       else if (scanned.kind === 'shelf') shelfEntries.push(scanned.row);
@@ -284,6 +296,8 @@ export interface ScanAndRebuildOptions {
   readonly segments?: number;
   /** The run time, epoch milliseconds (the run's single clock read). */
   readonly runTimeMs: number;
+  /** The sharing rule (the switch is on); absent: the opt-in rule of before. */
+  readonly sharing?: boolean;
 }
 
 export interface ScanAndRebuild {
@@ -323,6 +337,7 @@ export async function scanAndRebuild(client: DynamoDBDocumentClient, tableName: 
   const segments = options.segments ?? DEFAULT_SCAN_SEGMENTS;
   if (!Number.isInteger(segments) || segments < 1 || segments > MAX_SCAN_SEGMENTS) throw new RangeError('the number of scan segments is not valid');
   const rebuilder = new Rebuilder(options.runTimeMs);
+  const rule: SharingRule | undefined = options.sharing === true ? { runTimeMs: options.runTimeMs } : undefined;
   const beans: Bean[] = [];
   const found = new FoundCollector();
   /** Every partition key any segment has opened (open or finished). A key can be opened once: a second opening, in the same or another segment, means it would be judged in two halves. */
@@ -352,7 +367,7 @@ export async function scanAndRebuild(client: DynamoDBDocumentClient, tableName: 
       const page = await client.send(new ScanCommand(input));
       for (const raw of page.Items ?? []) {
         itemsScanned += 1;
-        const scanned = classify(raw);
+        const scanned = classify(raw, rule);
         if (scanned.kind !== 'profile' && scanned.kind !== 'shelf' && scanned.kind !== 'brew') {
           found.add(scanned);
           if (scanned.kind === 'bean') beans.push(scanned.bean);

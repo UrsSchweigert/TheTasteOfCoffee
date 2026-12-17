@@ -174,7 +174,7 @@ function build(overrides: PictureOverrides): Api | undefined {
     accountDeletion: accountDeletion(s3),
     // The coach's session records: deleted on a review flag turned off and on account deletion (M15-T19).
     coachReview: new CoachReviewRepository({ client, tableName }),
-    // The sharing switch (M20-T3; ADR 0102): off unless the parameter is exactly `on`.
+    // The sharing switch (ADR 0102): off unless the parameter is exactly `on`.
     sharingOn: sharingSwitch({ parameterName: process.env[SHARING_SWITCH_PARAMETER_ENV], client: ssm }),
   });
 }

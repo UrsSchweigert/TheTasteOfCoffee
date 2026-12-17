@@ -34,7 +34,7 @@ export const TUTORIALS_SWITCH_PARAMETER_ENV = 'TUTORIALS_SWITCH_PARAMETER';
 export const COACH_SWITCH_PARAMETER_ENV = 'COACH_SWITCH_PARAMETER';
 /** The coach session review switch (M15-T19; ADR 0078 addendum section 7): `/cupmark/<stage>/coach-review-enabled`, on only when exactly `on`. Off: no session record is written, whatever the person chose. */
 export const COACH_REVIEW_SWITCH_PARAMETER_ENV = 'COACH_REVIEW_SWITCH_PARAMETER';
-/** The sharing switch (M20-T3; ADR 0102 point 8): `/cupmark/<stage>/sharing-enabled`, on only when exactly `on`. Off (also on a read error): the opt-in rule of before. */
+/** The sharing switch (ADR 0102 point 8): `/cupmark/<stage>/sharing-enabled`, on only when exactly `on`. Off (also on a read error): the opt-in rule of before. */
 export const SHARING_SWITCH_PARAMETER_ENV = 'SHARING_SWITCH_PARAMETER';
 /** How long a read value (or a failed read) is used before the parameter is read again. */
 export const SWITCH_REFRESH_MS = 60_000;

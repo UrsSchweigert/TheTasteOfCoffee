@@ -15,6 +15,7 @@ import type { WriteReport } from './aggregate-write.ts';
 import { InvalidCursorError, InvalidValuesError } from './errors.ts';
 import type { ExistingAggregates } from './existing-aggregates.ts';
 import { scanAndRebuild, scanForRebuild } from './scan.ts';
+import type { SharingRule } from './scan.ts';
 import type { ScanAndRebuild } from './scan.ts';
 import type { RebuildScan } from './scan.ts';
 
@@ -50,14 +51,15 @@ export class AggregateRepository {
   }
 
   /** The whole table in pages. Throws on any failure, and returns nothing then (ADR 0035 point 7). */
-  public scanForRebuild(): Promise<RebuildScan> {
-    return scanForRebuild(this.#client, this.#table, this.#pageSize);
+  public scanForRebuild(sharing?: SharingRule): Promise<RebuildScan> {
+    return scanForRebuild(this.#client, this.#table, this.#pageSize, sharing);
   }
 
   /** The nightly read: parallel Scan segments, the rebuild accumulated as pages arrive (M19-T23). Throws on any failure and returns nothing then. */
-  public scanAndRebuild(runTimeMs: number): Promise<ScanAndRebuild> {
+  public scanAndRebuild(runTimeMs: number, sharing = false): Promise<ScanAndRebuild> {
     return scanAndRebuild(this.#client, this.#table, {
       runTimeMs,
+      sharing,
       ...(this.#pageSize === undefined ? {} : { pageSize: this.#pageSize }),
       ...(this.#segments === undefined ? {} : { segments: this.#segments }),
     });
