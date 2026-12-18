@@ -1425,7 +1425,7 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - The description rules of ADR 0076 stay (not stored on the phone; the switch off means no descriptions, and then the planner's recorded fallback applies: show the shelf unfiltered).
 
 ### M7-T133 iOS: a world map and flags on the country browse screen
-- status: todo
+- status: in-progress (design note `docs/design/country-map.md` and mock-up decided by the owner on 2026-12-18: Natural Earth 50m outline, system emoji flags, listed countries coloured and the ones on screen bright; built in three steps T133a data and loader, T133b map view and hit test, T133c flags and the screen, in one batch)
 - owner: ios-engineer
 - depends: none
 - implements: owner phone check #448, 2026-12-09: "this page needs more love ... a world map in the upper part that colours in whatever is on screen, add the flag to the country ... this page does not yet look sexy"
