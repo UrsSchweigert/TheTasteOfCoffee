@@ -1424,17 +1424,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - With none that qualify, the shelf is hidden and no error shows (test).
   - The description rules of ADR 0076 stay (not stored on the phone; the switch off means no descriptions, and then the planner's recorded fallback applies: show the shelf unfiltered).
 
-### M7-T133 iOS: a world map and flags on the country browse screen
-- status: in-progress (design note `docs/design/country-map.md` and mock-up decided by the owner on 2026-12-18: Natural Earth 50m outline, system emoji flags, listed countries coloured and the ones on screen bright; built in three steps T133a data and loader, T133b map view and hit test, T133c flags and the screen, in one batch)
-- owner: ios-engineer
-- depends: none
-- implements: owner phone check #448, 2026-12-09: "this page needs more love ... a world map in the upper part that colours in whatever is on screen, add the flag to the country ... this page does not yet look sexy"
-- notes: pure drawing, no new data and no network. The planner decides first (short design note) how the map is drawn without a third-party SDK (invariant 7) and with which licence for the outlines (a simple bundled outline, our own or public domain, credited), and shows the owner a mock-up before the build.
-- acceptance:
-  - The top of the screen shows a world map in which the countries listed below are coloured; scrolling the list highlights the countries on screen; a tap on a country on the map opens it.
-  - Each country row shows its flag (drawn from the country id, no network); VoiceOver reads the country name; the map is decorative for VoiceOver with the list as the accessible path.
-  - Dynamic Type, Reduce Motion and dark mode hold; no typed text; a UI test.
-
 ### M7-T134 iOS: "Community" with positive numbers, top coffees and bags on a shelf
 - status: todo
 - owner: ios-engineer
