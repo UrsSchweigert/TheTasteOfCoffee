@@ -631,7 +631,7 @@ export class FakeStore implements ApiStore {
       this.profileMeta.set(pk, { ...meta, createdAt: meta.createdAt ?? this.now.toISOString() });
       // Like the repository: a coach consent flag the write leaves out keeps its stored value (ADR 0078).
       const before = this.profiles.get(pk)?.consent;
-      const consent = { ...profile.consent };
+      const consent = { ...profile.consent, contribute_shelf_statistics: profile.consent.contribute_shelf_statistics ?? false };
       for (const flag of ['ai_coach', 'coach_review', 'sharing_opt_out'] as const) {
         const kept = before?.[flag];
         if (consent[flag] === undefined && kept !== undefined) consent[flag] = kept;

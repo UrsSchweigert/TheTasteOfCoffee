@@ -3820,24 +3820,6 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - acceptance:
   - `finished_date` travels in the outbox create and replace and is read back from the pull; absent stays absent; conflict and replay tests; a bag finished on one device shows its date on another; `scripts/check-no-free-text.sh` passes.
 
-### M16-T6 Backend: accept and store the finished date
-- status: todo
-- owner: backend-engineer
-- batch: shelf-stats-backend
-- depends: M16-T1
-- implements: ADR 0086 point 3
-- acceptance:
-  - `POST /shelf` and `PUT /shelf/{id}` store `finished_date`, reject it when `finished` is not true or when it is more than one day in the future (400); returned as stored; the export column is filled; existing entries are untouched; an older app build that omits it simply stores none (a full replace may clear it: the person put the bag back or the build is old, both safe). Tests for create, replace, clear and the export.
-
-### M16-T7 Backend: store and return the consent flag
-- status: todo
-- owner: backend-engineer
-- batch: shelf-stats-backend
-- depends: M16-T5
-- implements: ADR 0086 point 4
-- acceptance:
-  - `PUT /profile` stores `contribute_shelf_statistics` as given (absent stored as false), `GET /profile` and the export return it; withdrawing it is a plain PUT. Tests, including that an old body without the field gives false and that the aggregates flag is untouched by it.
-
 ### M16-T8 iOS: store the shelf-statistics consent
 - status: todo
 - owner: ios-engineer
