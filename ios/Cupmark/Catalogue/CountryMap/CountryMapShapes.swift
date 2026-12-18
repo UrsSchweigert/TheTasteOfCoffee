@@ -8,6 +8,9 @@ struct CountryMapShapes {
     let size: CGSize
     /// One path per country, keyed by its lower-case code.
     let paths: [String: Path]
+    /// The same outlines as plain rings, for the hit test: it does not depend on how a system version decides whether a
+    /// path holds a point.
+    let rings: [String: [[CGPoint]]]
     /// The middle of each country's largest outline, and the place of each dot: where a tap that misses the land is
     /// matched to the nearest country.
     let anchors: [String: CGPoint]
@@ -16,6 +19,7 @@ struct CountryMapShapes {
 
     init(outline: WorldOutline) {
         var paths: [String: Path] = [:]
+        var rings: [String: [[CGPoint]]] = [:]
         var anchors: [String: CGPoint] = [:]
         for country in outline.countries {
             var path = Path()
@@ -24,6 +28,7 @@ struct CountryMapShapes {
                 path.closeSubpath()
             }
             paths[country.code] = path
+            rings[country.code] = country.rings
             if let largest = country.rings.max(by: { lhs, rhs in Self.extent(lhs) < Self.extent(rhs) }) {
                 anchors[country.code] = Self.middle(of: largest)
             }
@@ -35,8 +40,39 @@ struct CountryMapShapes {
         }
         self.size = outline.size
         self.paths = paths
+        self.rings = rings
         self.anchors = anchors
         self.dots = dots
+    }
+
+    /// Whether the land of `code` holds `point`: the even-odd rule over all its rings.
+    func holds(_ code: String, _ point: CGPoint) -> Bool {
+        guard let rings = rings[code] else {
+            return false
+        }
+        var inside = false
+        for ring in rings where Self.ringHolds(ring, point) {
+            inside.toggle()
+        }
+        return inside
+    }
+
+    private static func ringHolds(_ ring: [CGPoint], _ point: CGPoint) -> Bool {
+        guard ring.count > 2 else {
+            return false
+        }
+        var inside = false
+        var previous = ring[ring.count - 1]
+        for current in ring {
+            if (current.y > point.y) != (previous.y > point.y) {
+                let crossing = (previous.x - current.x) * (point.y - current.y) / (previous.y - current.y) + current.x
+                if point.x < crossing {
+                    inside.toggle()
+                }
+            }
+            previous = current
+        }
+        return inside
     }
 
     private static func extent(_ ring: [CGPoint]) -> CGFloat {
@@ -81,15 +117,15 @@ enum CountryMapHit {
     static func country(at point: CGPoint, in shapes: CountryMapShapes, listed: Set<String>, radius: CGFloat) -> String? {
         let candidates = listed.sorted()
         for code in candidates {
-            if shapes.paths[code]?.contains(point, eoFill: true) == true {
+            if shapes.holds(code, point) {
                 return code
             }
         }
         if let dot = nearest(of: candidates.filter { code in shapes.dots[code] != nil }, to: point, in: shapes.dots, within: radius) {
             return dot
         }
-        for (code, path) in shapes.paths where !listed.contains(code) {
-            if path.contains(point, eoFill: true) {
+        for code in shapes.rings.keys.sorted() where !listed.contains(code) {
+            if shapes.holds(code, point) {
                 return nil
             }
         }

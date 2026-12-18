@@ -184,10 +184,10 @@ final class CountryMapTests: XCTestCase {
         let crimea = point(lon: 34.1, lat: 45.1, in: outline)
         XCTAssertEqual(CountryMapHit.country(at: crimea, in: shapes, listed: ["ua", "ru"], radius: 1), "ua")
         XCTAssertNil(CountryMapHit.country(at: crimea, in: shapes, listed: ["ru"], radius: 1), "not Russia")
-        XCTAssertEqual(shapes.paths["ru"]?.contains(crimea, eoFill: true), false)
+        XCTAssertEqual(shapes.holds("ru", crimea), false)
         let sahara = point(lon: -13.5, lat: 25.0, in: outline)
-        XCTAssertEqual(shapes.paths["eh"]?.contains(sahara, eoFill: true), true, "Western Sahara has its own outline")
-        XCTAssertEqual(shapes.paths["ma"]?.contains(sahara, eoFill: true), false)
+        XCTAssertEqual(shapes.holds("eh", sahara), true, "Western Sahara has its own outline")
+        XCTAssertEqual(shapes.holds("ma", sahara), false)
     }
 
     func testSingaporeIsReachedThroughItsDot() async throws {
