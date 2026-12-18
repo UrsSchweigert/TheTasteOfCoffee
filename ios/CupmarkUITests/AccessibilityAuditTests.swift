@@ -379,7 +379,9 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
             try scrollUntilHittable(browse, in: app, attempts: 40)
             browse.tap()
             let country = app.buttons["catalogue-country-01JD00000000000000000000K5"]
-            XCTAssertTrue(country.waitForExistence(timeout: 15))
+            // The world map stands above the rows: at the largest text size the row may start below the first screen, so wait
+            // for the list (its map) and scroll to the row.
+            XCTAssertTrue(UITestKit.element("catalogue-country-map", in: app).waitForExistence(timeout: 15))
             try scrollUntilHittable(country, in: app)
             country.tap()
             XCTAssertTrue(app.buttons["catalogue-roaster-01JD00000000000000000000R5"].waitForExistence(timeout: 15))

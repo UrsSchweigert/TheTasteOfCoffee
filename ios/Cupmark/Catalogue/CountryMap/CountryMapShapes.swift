@@ -72,9 +72,12 @@ enum CountryMapHit {
     /// The smallest radius, in points, around a country's middle (or dot) in which a tap counts for it when it hit no land.
     static let minimumRadius: CGFloat = 22
 
-    /// The code of the listed country at `point` (in the outline's own coordinates): the one whose land holds the point, else the
-    /// nearest listed country whose middle is within `radius` (also in outline units). Land that is not in `listed` is not
-    /// tappable. nil for the sea and for unlisted land.
+    /// The code of the listed country a tap at `point` (in the outline's own coordinates) means, by these rules in order:
+    /// 1. the listed country whose land holds the point;
+    /// 2. a listed small country whose dot is within `radius` (outline units), the nearest first, even over a neighbour's land;
+    /// 3. nothing, when the point is on land of a country that is not listed;
+    /// 4. at sea, the nearest listed country whose middle is within `radius`.
+    /// So a tap on unlisted land does nothing, and the sea near a country opens that country only when it is the nearest listed one.
     static func country(at point: CGPoint, in shapes: CountryMapShapes, listed: Set<String>, radius: CGFloat) -> String? {
         let candidates = listed.sorted()
         for code in candidates {
@@ -82,17 +85,29 @@ enum CountryMapHit {
                 return code
             }
         }
-        var nearest: (code: String, distance: CGFloat)?
-        for code in candidates {
-            guard let anchor = shapes.anchors[code] else {
-                continue
-            }
-            let distance = hypot(anchor.x - point.x, anchor.y - point.y)
-            if distance <= radius, distance < (nearest?.distance ?? .infinity) {
-                nearest = (code, distance)
+        if let dot = nearest(of: candidates.filter { code in shapes.dots[code] != nil }, to: point, in: shapes.dots, within: radius) {
+            return dot
+        }
+        for (code, path) in shapes.paths where !listed.contains(code) {
+            if path.contains(point, eoFill: true) {
+                return nil
             }
         }
-        return nearest?.code
+        return nearest(of: candidates, to: point, in: shapes.anchors, within: radius)
+    }
+
+    private static func nearest(of codes: [String], to point: CGPoint, in places: [String: CGPoint], within radius: CGFloat) -> String? {
+        var best: (code: String, distance: CGFloat)?
+        for code in codes {
+            guard let place = places[code] else {
+                continue
+            }
+            let distance = hypot(place.x - point.x, place.y - point.y)
+            if distance <= radius, distance < (best?.distance ?? .infinity) {
+                best = (code, distance)
+            }
+        }
+        return best?.code
     }
 }
 

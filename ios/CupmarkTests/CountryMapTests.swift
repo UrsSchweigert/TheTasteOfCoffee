@@ -166,6 +166,30 @@ final class CountryMapTests: XCTestCase {
         XCTAssertEqual(CountryMapHit.country(at: brazil, in: shapes, listed: ["br"], radius: 1), "br")
     }
 
+    func testUnlistedLandDoesNothingEvenWithinTheRadiusAndTheSeaNearAListedCountryOpensIt() async throws {
+        let outline = try await bundledOutline()
+        let shapes = CountryMapShapes(outline: outline)
+        let austria = point(lon: 14.5, lat: 47.3, in: outline)
+        XCTAssertNil(CountryMapHit.country(at: austria, in: shapes, listed: ["de"], radius: 200), "Austria is not listed")
+        XCTAssertEqual(CountryMapHit.country(at: austria, in: shapes, listed: ["at", "de"], radius: 200), "at")
+        let baltic = point(lon: 14.0, lat: 54.8, in: outline)
+        XCTAssertNil(CountryMapHit.country(at: baltic, in: shapes, listed: ["de"], radius: 1), "outside the radius")
+        XCTAssertEqual(CountryMapHit.country(at: baltic, in: shapes, listed: ["de"], radius: 200), "de", "the sea near Germany, the only listed country")
+        XCTAssertEqual(CountryMapHit.country(at: baltic, in: shapes, listed: ["de", "dk"], radius: 200), "dk", "the nearest listed country wins")
+    }
+
+    func testCrimeaBelongsToUkraineInTheGermanWorldview() async throws {
+        let outline = try await bundledOutline()
+        let shapes = CountryMapShapes(outline: outline)
+        let crimea = point(lon: 34.1, lat: 45.1, in: outline)
+        XCTAssertEqual(CountryMapHit.country(at: crimea, in: shapes, listed: ["ua", "ru"], radius: 1), "ua")
+        XCTAssertNil(CountryMapHit.country(at: crimea, in: shapes, listed: ["ru"], radius: 1), "not Russia")
+        XCTAssertEqual(shapes.paths["ru"]?.contains(crimea, eoFill: true), false)
+        let sahara = point(lon: -13.5, lat: 25.0, in: outline)
+        XCTAssertEqual(shapes.paths["eh"]?.contains(sahara, eoFill: true), true, "Western Sahara has its own outline")
+        XCTAssertEqual(shapes.paths["ma"]?.contains(sahara, eoFill: true), false)
+    }
+
     func testSingaporeIsReachedThroughItsDot() async throws {
         let outline = try await bundledOutline()
         let shapes = CountryMapShapes(outline: outline)

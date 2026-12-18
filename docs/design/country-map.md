@@ -61,7 +61,9 @@ All three can share one batch and one macOS run; the data file makes 1 large in 
 
 ## As built
 
-- Outline: equirectangular, latitude 84 to -57 (no Antarctica), a 2000 by 783 integer box, Douglas-Peucker tolerance 0.2 units, about 390 KB, 227 countries and 117 dots (Natural Earth's tiny-countries file gives the dots of countries that have no land at this scale). Each country is a list of rings filled with the even-odd rule. Source files are pinned by tag `v5.1.2` and SHA-256 in `scripts/world-outline/build.mjs`.
+- Worldview: German, decided by the owner 2026-12-18 (Crimea in Ukraine, Western Sahara its own outline). Natural Earth has the German edition at 1:10m only (`ne_10m_admin_0_countries_deu.geojson`, tag v5.1.2), so it is simplified to the map's grain; the dots still come from the 50m tiny-countries file.
+- Tap rules, in order: listed land; a small listed country's dot within 22 pt; nothing on unlisted land; at sea the nearest listed country within 22 pt.
+- Outline: equirectangular, latitude 84 to -57 (no Antarctica), a 2000 by 783 integer box, Douglas-Peucker tolerance 0.6 units, about 450 KB, 231 countries and 119 dots (Natural Earth's tiny-countries file gives the dots of countries that have no land at this scale). Each country is a list of rings filled with the even-odd rule. Source files are pinned by tag `v5.1.2` and SHA-256 in `scripts/world-outline/build.mjs`.
 - The map keeps the outline's own shape (about 2.5 to 1), so it is about 140 pt high on a phone, at most 200 pt (140 pt at accessibility sizes), not a fixed 200 pt.
 - It draws in the dark colour scheme in both appearances, so the accent and amber are their light-on-dark values on the espresso plate (`scripts/check-ios-colours.mjs`, `mapGraphics`).
 - The colour change of the countries on the screen is immediate: a `Canvas` cannot fade one country, so there is no 0.2 s ease (which also satisfies Reduce Motion).

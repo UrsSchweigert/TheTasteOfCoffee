@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Builds ios/Cupmark/Catalogue/CountryMap/WorldOutline.json, the outline of the country map (docs/design/country-map.md).
 //
-// Source: Natural Earth 1:50m "Admin 0 - Countries" and "Admin 0 - Tiny Countries" (public domain, no credit needed;
+// Source: Natural Earth 1:10m "Admin 0 - Countries" in the German worldview (the "deu" edition: Crimea belongs to Ukraine, Western Sahara
+// is its own entry; owner decision 2026-12-18; Natural Earth has this edition at 1:10m only, so it is simplified here to the map's grain) and
+// 1:50m "Admin 0 - Tiny Countries" for the dots (public domain, no credit needed;
 // the app credits it anyway on its Sources page), the GeoJSON files of the nvkelso/natural-earth-vector mirror at the
 // pinned tag below. The files are downloaded once into a folder of your choice and checked against the pinned SHA-256.
 //
@@ -10,7 +12,7 @@
 //   node scripts/world-outline/build.mjs <folder-with-the-two-files> [output.json]
 //
 // Deterministic: the same input gives the same bytes. The shape of the output (all numbers are integers):
-//   { "width": 2000, "height": 778,
+//   { "width": 2000, "height": 783,
 //     "countries": [ { "cc": "de", "rings": [ [[x, y], ...], ... ] }, ... ],   // lower-case ISO 3166-1 alpha-2, sorted
 //     "dots": [ { "cc": "sg", "x": 1, "y": 2 }, ... ] }                          // countries too small to see as land
 // A country's rings are filled together with the even-odd rule (a hole is a ring inside another ring).
@@ -24,7 +26,7 @@ export const BASE_URL = `https://raw.githubusercontent.com/nvkelso/natural-earth
 export const LICENCE_URL = `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/${TAG}/LICENSE.md`;
 /** The two input files and the SHA-256 of each at the tag above. */
 export const SOURCES = {
-  countries: { file: 'ne_50m_admin_0_countries.geojson', sha256: '3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb' },
+  countries: { file: 'ne_10m_admin_0_countries_deu.geojson', sha256: 'fc4d56c6bc256f779e0ba21579f81d64885f5296dba3c23c3e78a9b89a7aa0fb' },
   tiny: { file: 'ne_50m_admin_0_tiny_countries.geojson', sha256: 'e44d2a67feed7fd0c74b4b2c0342ade1983c038e43e32acc461c82bfa6538009' },
 };
 export const WIDTH = 2000;
@@ -33,9 +35,9 @@ export const LAT_TOP = 84;
 export const LAT_BOTTOM = -57;
 export const HEIGHT = Math.round((WIDTH * (LAT_TOP - LAT_BOTTOM)) / 360);
 /** Douglas-Peucker tolerance in output units (one unit is 0.18 degrees). */
-export const TOLERANCE = 0.2;
+export const TOLERANCE = 0.6;
 /** A ring whose area is below this (square units) is dropped, unless it is all the country has. */
-export const MIN_RING_AREA = 1;
+export const MIN_RING_AREA = 3;
 /** A country whose largest ring is smaller than this (units, either direction) also gets a dot, so it can be seen. */
 export const DOT_BELOW = 24;
 export const MAX_BYTES = 700 * 1024;

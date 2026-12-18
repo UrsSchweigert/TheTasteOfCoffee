@@ -80,9 +80,13 @@ test('the same input gives the same bytes', () => {
   assert.doesNotThrow(() => JSON.parse(a));
 });
 
+test('the German worldview is pinned: the countries file is the "deu" edition', () => {
+  assert.match(SOURCES.countries.file, /^ne_10m_admin_0_countries_deu\.geojson$/);
+});
+
 test('the sources are pinned: a tag, a file name and a SHA-256 each', () => {
   for (const { file, sha256 } of Object.values(SOURCES)) {
-    assert.match(file, /^ne_50m_admin_0_.*\.geojson$/);
+    assert.match(file, /^ne_(10|50)m_admin_0_.*\.geojson$/);
     assert.match(sha256, /^[0-9a-f]{64}$/);
   }
 });
@@ -105,7 +109,7 @@ test('the committed outline is valid, under the size limit and holds integers in
       }
     }
   }
-  for (const code of ['de', 'us', 'ke', 'br', 'et']) assert.ok(seen.has(code), code);
+  for (const code of ['de', 'us', 'ke', 'br', 'et', 'ua', 'ru', 'eh', 'ma']) assert.ok(seen.has(code), code);
   assert.ok(outline.dots.some((d) => d.cc === 'sg'));
   assert.deepEqual([...seen].sort(), outline.countries.map((c) => c.cc), 'sorted by code');
 });
