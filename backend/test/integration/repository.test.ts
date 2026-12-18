@@ -120,10 +120,12 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
     it('is absent, then created, then replaced', async () => {
       const user = verifiedUserId('11111111-1111-4111-8111-111111111111');
       expect(await repo.getProfile(user)).toBeUndefined();
+      // The shelf-statistics flag is stored as given, and false when the write omits it (M16-T7).
       const first = ProfileSchema.parse({ locale: 'de', consent: { contribute_to_aggregates: true } });
-      expect(await repo.putProfile(user, first)).toEqual(first);
-      expect(await repo.getProfile(user)).toEqual(first);
-      const second = ProfileSchema.parse({ locale: 'en', consent: { contribute_to_aggregates: false } });
+      const firstStored = { locale: 'de', consent: { contribute_to_aggregates: true, contribute_shelf_statistics: false } };
+      expect(await repo.putProfile(user, first)).toEqual(firstStored);
+      expect(await repo.getProfile(user)).toEqual(firstStored);
+      const second = ProfileSchema.parse({ locale: 'en', consent: { contribute_to_aggregates: false, contribute_shelf_statistics: true } });
       await repo.putProfile(user, second);
       expect(await repo.getProfile(user)).toEqual(second);
       expect((await raw({ pk: userPk(user), sk: 'PROFILE' }))?.type).toBe('PROFILE');

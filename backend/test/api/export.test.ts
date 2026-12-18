@@ -211,6 +211,21 @@ describe('GET /export', () => {
     expect(byId.get(current.shelf_entry_id)).toBe('false');
   });
 
+  it('fills finished_date on shelf_entry rows from the stored value, empty when none (M16-T6) and the profile flag contribute_shelf_statistics (M16-T7)', async () => {
+    const h = harness();
+    const dated = ShelfEntrySchema.parse((await h.call('POST', '/shelf', { json: shelfBody({ finished: true, finished_date: '2026-11-30' }) })).body);
+    const plain = ShelfEntrySchema.parse((await h.call('POST', '/shelf', { json: shelfBody({ finished: true }) })).body);
+    await h.call('PUT', '/profile', { json: { locale: 'de', consent: { contribute_to_aggregates: false, contribute_shelf_statistics: true } } });
+    const [header, ...rows] = parseCsv((await h.call('GET', '/export')).result.body ?? '');
+    const col = (name: string): number => (header ?? []).indexOf(name);
+    const byId = new Map(rows.filter((row) => row[col('item_type')] === 'shelf_entry').map((row) => [row[col('shelf_entry_id')], row[col('finished_date')]]));
+    expect(byId.get(dated.shelf_entry_id)).toBe('2026-11-30');
+    expect(byId.get(plain.shelf_entry_id)).toBe('');
+    const profile = rows.find((row) => row[col('item_type')] === 'profile');
+    expect(profile?.[col('contribute_shelf_statistics')]).toBe('true');
+    expect(profile?.[col('finished_date')]).toBe('');
+  });
+
   it('writes sharing_opt_out on the profile row as stored: true, false, or empty when never set', async () => {
     const column = async (consent: Record<string, boolean>): Promise<string | undefined> => {
       const h = harness();

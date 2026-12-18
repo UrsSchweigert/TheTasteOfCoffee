@@ -207,6 +207,30 @@ function logEntries(w: World): { sub: string; photo_ids: string[]; deleted_at: s
 }
 
 describe('GET and PUT /profile', () => {
+  it('contribute_shelf_statistics (M16-T7, ADR 0086): stored as given, false when absent, returned by GET, withdrawn by a plain PUT, aggregates flag untouched', async () => {
+    const h = harness();
+    const on = await h.call('PUT', '/profile', { json: { locale: 'en', consent: { contribute_to_aggregates: false, contribute_shelf_statistics: true } } });
+    expect(ProfileSchema.parse(on.body).consent).toEqual({ contribute_to_aggregates: false, contribute_shelf_statistics: true });
+    expect(ProfileSchema.parse((await h.call('GET', '/profile')).body).consent).toEqual({ contribute_to_aggregates: false, contribute_shelf_statistics: true });
+    // An older build omits the field: stored false, never kept, never derived from the aggregates flag.
+    const old = await h.call('PUT', '/profile', { json: { locale: 'en', consent: { contribute_to_aggregates: true } } });
+    expect(ProfileSchema.parse(old.body).consent).toEqual({ contribute_to_aggregates: true, contribute_shelf_statistics: false });
+    expect(ProfileSchema.parse((await h.call('GET', '/profile')).body).consent.contribute_shelf_statistics).toBe(false);
+    // Switching the aggregates flag off does not touch the shelf-statistics flag, and withdrawing is a plain PUT.
+    await h.call('PUT', '/profile', { json: { locale: 'en', consent: { contribute_to_aggregates: true, contribute_shelf_statistics: true } } });
+    const aggOff = await h.call('PUT', '/profile', { json: { locale: 'en', consent: { contribute_to_aggregates: false, contribute_shelf_statistics: true } } });
+    expect(ProfileSchema.parse(aggOff.body).consent).toEqual({ contribute_to_aggregates: false, contribute_shelf_statistics: true });
+    const withdrawn = await h.call('PUT', '/profile', { json: { locale: 'en', consent: { contribute_to_aggregates: true, contribute_shelf_statistics: false } } });
+    expect(ProfileSchema.parse(withdrawn.body).consent).toEqual({ contribute_to_aggregates: true, contribute_shelf_statistics: false });
+    expect((await h.call('PUT', '/profile', { json: { locale: 'en', consent: { contribute_to_aggregates: true, contribute_shelf_statistics: 'yes' } } })).status).toBe(400);
+  });
+
+  it('contribute_shelf_statistics is the caller\'s own: another user\'s profile is unaffected', async () => {
+    const h = harness();
+    await h.call('PUT', '/profile', { json: { locale: 'en', consent: { contribute_to_aggregates: true, contribute_shelf_statistics: true } } });
+    expect((await h.call('GET', '/profile', { sub: BOB_SUB })).status).toBe(404);
+  });
+
   it('GET is 404 before the first PUT; PUT stores and answers 200 with the stored profile; GET then returns it', async () => {
     const h = harness();
     const before = await h.call('GET', '/profile');
@@ -214,12 +238,12 @@ describe('GET and PUT /profile', () => {
     expect(before.result.body).toBeUndefined();
     const put = await h.call('PUT', '/profile', { json: PROFILE });
     expect(put.status).toBe(200);
-    expect(ProfileSchema.parse(put.body)).toEqual(PROFILE);
+    expect(ProfileSchema.parse(put.body)).toEqual({ ...PROFILE, consent: { ...PROFILE.consent, contribute_shelf_statistics: false } });
     // GET adds the computed entitlement (M4-T8): the first write started the trial.
     const got = await h.call('GET', '/profile');
     expect(ProfileSchema.parse(got.body)).toMatchObject({ ...PROFILE, entitlement: { state: 'trial' } });
     const replaced = { locale: 'de', consent: { contribute_to_aggregates: false } };
-    expect((await h.call('PUT', '/profile', { json: replaced })).body).toEqual(replaced);
+    expect((await h.call('PUT', '/profile', { json: replaced })).body).toEqual({ ...replaced, consent: { ...replaced.consent, contribute_shelf_statistics: false } });
     expect((await h.call('GET', '/profile')).body).toMatchObject(replaced);
   });
 

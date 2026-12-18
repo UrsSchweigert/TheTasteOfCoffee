@@ -46,7 +46,9 @@ export async function putProfile(ctx: RepoContext, user: UserId, profile: Profil
   const input = validValues(ProfileInputSchema, profile, 'profile');
   const kept = KEPT_CONSENT_FLAGS.filter((flag) => input.consent[flag] === undefined);
   const stored = kept.length === 0 ? undefined : (await getProfile(ctx, user))?.consent;
-  const consent = { ...input.consent };
+  // The shelf-statistics flag (ADR 0086 point 4) is stored as given; a body without it (an older build) stores false,
+  // unlike the kept flags above: the safe direction here is withdrawal.
+  const consent = { ...input.consent, contribute_shelf_statistics: input.consent.contribute_shelf_statistics ?? false };
   const names: Record<string, string> = { '#type': 'type', '#values': 'values' };
   const conditionValues: Record<string, unknown> = {};
   const conditions: string[] = [];

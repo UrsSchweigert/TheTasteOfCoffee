@@ -71,7 +71,7 @@ describe('PUT /profile', () => {
     w.at(5 * DAY);
     const replaced = { locale: 'de', consent: { contribute_to_aggregates: false } };
     const put = await w.call('PUT', '/profile', { json: replaced });
-    expect(put.body).toEqual(replaced);
+    expect(put.body).toEqual({ ...replaced, consent: { ...replaced.consent, contribute_shelf_statistics: false } });
     expect(w.store.profileMeta.get(userPk(ALICE))).toEqual({ createdAt: created, subscription: SUBSCRIPTION });
     const got = ProfileSchema.parse((await w.call('GET', '/profile')).body);
     expect(got).toMatchObject({ ...replaced, entitlement: { state: 'subscribed', subscription: SUBSCRIPTION } });

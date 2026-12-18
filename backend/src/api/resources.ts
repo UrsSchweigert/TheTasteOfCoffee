@@ -73,7 +73,7 @@ export interface Resource<I extends { vocabulary_version: number }, O> {
   /** The name of `inputSchema` in contracts/openapi.yaml, for the vocabulary bindings. */
   readonly inputSchemaName: string;
   /** Checks beyond the schema and the vocabulary: the method-dependent rules. */
-  readonly accepts: (input: I) => boolean;
+  readonly accepts: (input: I, now: Date) => boolean;
   /** The route of an Idempotency-Key on the create (the key item's route part). */
   readonly route: IdempotentRoute;
   /** One page of the list: the whole list, or with `since` the changes and deletions since the cursor. */
@@ -102,6 +102,17 @@ async function withCuratedRevision(store: ApiStore, entry: ShelfEntry): Promise<
   return (await withCuratedRevisions(store, [entry]))[0] ?? entry;
 }
 
+/**
+ * `finished_date` (ADR 0086 point 3): only on a bag that is finished (`finished` true), and not more than one day after
+ * today's UTC date (a phone ahead of UTC by up to 14 hours has a local date at most one day ahead). Calendar dates compare as strings.
+ */
+export function finishedDateHolds(input: ShelfEntryInput, now: Date): boolean {
+  if (input.finished_date === undefined) return true;
+  if (input.finished !== true) return false;
+  const latest = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toISOString().slice(0, 10);
+  return input.finished_date <= latest;
+}
+
 export const shelfResource: Resource<ShelfEntryInput, ShelfEntry> = {
   collection: 'shelf',
   idParam: 'shelf_entry_id',
@@ -115,7 +126,7 @@ export const shelfResource: Resource<ShelfEntryInput, ShelfEntry> = {
   route: 'shelf',
   inputSchema: ShelfEntryInputSchema,
   inputSchemaName: 'ShelfEntryInput',
-  accepts: () => true,
+  accepts: finishedDateHolds,
   changes: async (store, user, query) => {
     const page = await store.listShelfChanges(user, query);
     return { ...page, items: await withCuratedRevisions(store, page.items) };
@@ -136,7 +147,7 @@ export const brewResource: Resource<BrewInput, Brew> = {
   route: 'brews',
   inputSchema: BrewInputSchema,
   inputSchemaName: 'BrewInput',
-  accepts: methodRulesHold,
+  accepts: (input) => methodRulesHold(input),
   changes: (store, user, query) => store.listBrewChanges(user, query),
   create: (store, user, input, idempotency) => store.createBrew(user, input, idempotency),
   get: (store, user, id) => store.getBrew(user, id),
@@ -151,7 +162,7 @@ export const recipeResource: Resource<RecipeInput, Recipe> = {
   route: 'recipes',
   inputSchema: RecipeInputSchema,
   inputSchemaName: 'RecipeInput',
-  accepts: methodRulesHold,
+  accepts: (input) => methodRulesHold(input),
   changes: (store, user, query) => store.listRecipeChanges(user, query),
   create: (store, user, input, idempotency) => store.createRecipe(user, input, idempotency),
   get: (store, user, id) => store.getRecipe(user, id),
