@@ -175,6 +175,7 @@ struct ExploreBeanSections {
                 }
                 .buttonStyle(.borderless)
                 .tint(Theme.accent)
+                .minimumTapTarget()
                 .accessibilityIdentifier("explore-recipes-retry")
             }
             if display.isEmpty, model.recipeRead != .loading, !model.recipeReadFailed {
