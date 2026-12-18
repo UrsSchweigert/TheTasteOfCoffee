@@ -727,9 +727,16 @@ actor Puller {
     /// counted as false (`API.ShelfEntryInput.hasSameValues(as:)`). The app always
     /// sends `finished`; an entry an older build wrote, or one never marked, comes back without
     /// it, and must not be rewritten on every pull.
+    ///
+    /// A finished bag the server holds without a `finished_date` (an older build wrote it) leaves the device's day as
+    /// it is (`StoredShelfEntry.apply`), so that difference alone is no change either.
     static func sameValues(_ local: API.ShelfEntryInput?, _ server: API.ShelfEntryInput) -> Bool {
         guard let local else {
             return false
+        }
+        var server = server
+        if server.isFinished, server.finishedDate == nil {
+            server.finishedDate = local.finishedDate
         }
         return local.hasSameValues(as: server)
     }

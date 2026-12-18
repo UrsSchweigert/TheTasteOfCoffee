@@ -578,7 +578,11 @@ final class ShelfFinishedTests: XCTestCase {
             let request = try XCTUnwrap(harness.server.requests.last)
             XCTAssertEqual(request.method, "POST")
             XCTAssertEqual(try sentFinished(request), finished, "finished is in the body as \(finished)")
-            XCTAssertEqual(Set(try object(of: request).keys), ["vocabulary_version", "bean_id", "purchase_date", "finished"])
+            // A finished bag also sends the day it was finished.
+            let expected: Set<String> = finished
+                ? ["vocabulary_version", "bean_id", "purchase_date", "finished", "finished_date"]
+                : ["vocabulary_version", "bean_id", "purchase_date", "finished"]
+            XCTAssertEqual(Set(try object(of: request).keys), expected)
             XCTAssertEqual(entry.finished, finished)
             XCTAssertNotNil(entry.serverID)
             XCTAssertEqual(entry.syncState, .synced)

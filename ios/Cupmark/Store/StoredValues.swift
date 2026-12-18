@@ -327,8 +327,12 @@ extension StoredShelfEntry {
 
     /// Takes every value of `input` but `bean_id`: the caller links the matching bean. An absent
     /// `finished` is false (ADR 0038); an absent `position` is none (ADR 0041), taken as it is, so
-    /// a duplicate or a gap from another device is left to the reading order to repair. The day the bag was finished
-    /// is not taken from it and stays as the device has it, except that a bag the server holds on the shelf has none.
+    /// a duplicate or a gap from another device is left to the reading order to repair.
+    ///
+    /// The day the bag was finished (`finished_date`, ADR 0086 point 3, ADR 0025 note of 2026-12-18): a finished bag
+    /// takes the server's day when the server has one (finished on another device, or this device's own word coming
+    /// back); a finished bag the server holds without a day (written by an older build, or finished before the day was
+    /// kept) keeps the day this device has, if any, and nothing is made up; a bag the server holds on the shelf has none.
     func apply(_ input: API.ShelfEntryInput) {
         vocabularyVersion = input.vocabularyVersion
         purchaseDateRaw = input.purchaseDate.description
@@ -338,6 +342,8 @@ extension StoredShelfEntry {
         finished = input.isFinished
         if !input.isFinished {
             finishedDateRaw = nil
+        } else if let serverDay = input.finishedDate {
+            finishedDateRaw = serverDay.description
         }
         position = input.position
         attributeOverrideIDs = BeanAttributeIDs(override: input.attributeOverrides)
@@ -376,8 +382,8 @@ extension StoredShelfEntry {
         set { roastDateRaw = newValue?.description }
     }
 
-    /// The day the bag was switched to finished (ADR 0086 point 3), nil while it has none. Written only by
-    /// `markFinished`.
+    /// The day the bag was switched to finished (ADR 0086 point 3), nil while it has none. Written by `markFinished`
+    /// on this device and by `apply` with the server's day.
     var finishedDate: API.CalendarDate? {
         finishedDateRaw.flatMap { raw in API.CalendarDate(raw) }
     }
@@ -410,14 +416,28 @@ extension StoredShelfEntry {
             .sorted { lhs, rhs in lhs.brewedAtMilliseconds > rhs.brewedAtMilliseconds }
     }
 
+    /// `day` when the server takes it: not later than the UTC day after `now`, as the server checks.
+    private static func dayTheServerTakes(_ day: API.CalendarDate, now: Date) -> API.CalendarDate? {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        guard let latest = ShelfDates.day(of: now.addingTimeInterval(86_400), calendar: utc) else {
+            return day
+        }
+        return day.description <= latest.description ? day : nil
+    }
+
     /// The `POST /shelf` or `PUT /shelf/{id}` body. Throws while the bean has no server id.
     /// `finished` is always in it, `true` or `false`: a PUT replaces the whole entry,
     /// so an omitted value would clear the flag on the server. `position` is the entry's current
     /// one (ADR 0041) for the same reason; an entry without one sends none. So is
     /// `attribute_overrides` (ADR 0052): every PUT carries the entry's current override,
     /// also one that only changes `finished` or `position`, since a PUT without it clears it on the
-    /// server; an entry without an override sends none.
-    func apiInput() throws -> API.ShelfEntryInput {
+    /// server; an entry without an override sends none. So is `finished_date` (ADR 0086 point 3): the day the bag was
+    /// finished, sent only while `finished` is true (the server answers 400 for a day on a bag on the shelf); a
+    /// finished bag without a day (finished before the day was kept) sends none, and a stored day that does not read
+    /// as a date is left out rather than holding up the bag's other values, and so is a day later than tomorrow in UTC
+    /// (a phone whose clock is far ahead): the server would answer 400 and park the whole bag.
+    func apiInput(now: Date = Date()) throws -> API.ShelfEntryInput {
         guard let beanID = bean?.serverID else {
             throw LocalStoreError.missingServerID
         }
@@ -439,6 +459,7 @@ extension StoredShelfEntry {
             bagSize: try StoredVocabulary.require(bagSizeID),
             priceBand: try StoredVocabulary.require(priceBandID),
             finished: finished,
+            finishedDate: finished ? finishedDate.flatMap { Self.dayTheServerTakes($0, now: now) } : nil,
             position: position,
             attributeOverrides: try attributeOverrideIDs.apiOverride()
         )
