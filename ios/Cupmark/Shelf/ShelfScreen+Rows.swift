@@ -64,12 +64,17 @@ extension ShelfScreen {
                 // The ghost while a look is made, then the label pops in (M14-T60).
                 popInOf: { [library = store.bagLookLibrary] id in library.popIn(of: id, marker: "home-bag") },
                 // First run (M14-T13): the tile is the one large invitation, "Add your first bag".
-                isInvitation: blocks.contains(.firstBagInvitation)
+                isInvitation: blocks.contains(.firstBagInvitation),
+                // The community tag under each bag: the numbers of one read per session, a tap unfolds the panel.
+                tagOf: { id in communityTag(for: id) },
+                showsTags: showsCommunityTags,
+                onTag: { beanID in toggleCommunityPanel(beanID) }
             )
             .homeColumnMarker("home-scene")
             .marbleRow(horizontal: HomeColumn.inset, top: HomeSceneLayout.carouselTop(rowAbove: hasRowAboveScene), bottom: 0)
             .id(Self.shelfScrollID)
         }
+        communityPanelSection
         if blocks.contains(.addBrew) {
             addBrewSection
         }

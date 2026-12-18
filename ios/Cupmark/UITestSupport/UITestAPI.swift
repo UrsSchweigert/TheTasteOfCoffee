@@ -101,6 +101,9 @@ enum UITestAPI {
             }
             return (204, Data())
         }
+        if method == "GET", path == "/shelf_community", let mode = UITestShelfCommunityMode.ofProcess {
+            return mode.answer()
+        }
         if method == "GET", path == "/beans/\(UITestFixtures.catalogueBeanID)/community",
            let mode = UITestCommunityMode.ofProcess {
             return mode.answer(verified: true)
@@ -291,6 +294,43 @@ enum UITestCommunityMode: String, Sendable {
     }
 }
 
+/// The fixed answer of `GET /shelf_community` of a UI-test launch: the two fixture beans, as the server answers a paid or a
+/// free caller who rated the first bag only.
+enum UITestShelfCommunityMode: String, Sendable {
+    /// Paid: the first bean `ok` (4.2 from 23 raters, buy-again, three notes), the second `not_enough_ratings`.
+    case paid
+    /// Free: the first bean `overall_only` (the bag has rated brews), the second `locked`.
+    case free
+
+    static var ofProcess: UITestShelfCommunityMode? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: UITestFixtures.shelfCommunityArgument), index + 1 < arguments.endIndex else {
+            return nil
+        }
+        return UITestShelfCommunityMode(rawValue: arguments[index + 1])
+    }
+
+    func answer() -> (status: Int, body: Data) {
+        let items: [API.ShelfCommunityItem]
+        switch self {
+        case .paid:
+            items = [
+                API.ShelfCommunityItem(
+                    beanId: UITestFixtures.catalogueBeanID, status: .ok, verified: true, overall: 4.2, raters: 23,
+                    buyAgainShare: 0.64, flavourNotes: Array(Vocabulary.FlavourNote.allCases.prefix(3))
+                ),
+                API.ShelfCommunityItem(beanId: UITestFixtures.describedBeanID, status: .notEnoughRatings),
+            ]
+        case .free:
+            items = [
+                API.ShelfCommunityItem(beanId: UITestFixtures.catalogueBeanID, status: .overallOnly, verified: true, overall: 4.2, raters: 23),
+                API.ShelfCommunityItem(beanId: UITestFixtures.describedBeanID, status: .locked),
+            ]
+        }
+        return (200, (try? JSONEncoder().encode(API.ShelfCommunity(items: items))) ?? Data())
+    }
+}
+
 /// The fixed answer of `GET /rankings` of a UI-test launch (M4-T25).
 enum UITestRankingsMode: String, Sendable {
     /// Status `ok`: the two fixture beans and one bean the catalogue cannot read, best first.
@@ -315,8 +355,8 @@ enum UITestRankingsMode: String, Sendable {
         switch self {
         case .ok:
             page = API.RankingPage(status: .ok, items: [
-                API.RankingItem(beanId: UITestFixtures.catalogueBeanID, overall: 4.2),
-                API.RankingItem(beanId: UITestFixtures.describedBeanID, overall: 3.9),
+                API.RankingItem(beanId: UITestFixtures.catalogueBeanID, overall: 4.2, raters: 23),
+                API.RankingItem(beanId: UITestFixtures.describedBeanID, overall: 3.9, raters: 12),
                 API.RankingItem(beanId: UITestFixtures.unreadBeanID, overall: 3.6),
             ])
         case .many:
@@ -324,8 +364,8 @@ enum UITestRankingsMode: String, Sendable {
                 API.RankingItem(beanId: id, overall: 3.5 - Double(index) * 0.2)
             }
             page = API.RankingPage(status: .ok, items: [
-                API.RankingItem(beanId: UITestFixtures.catalogueBeanID, overall: 4.2),
-                API.RankingItem(beanId: UITestFixtures.describedBeanID, overall: 3.9),
+                API.RankingItem(beanId: UITestFixtures.catalogueBeanID, overall: 4.2, raters: 23),
+                API.RankingItem(beanId: UITestFixtures.describedBeanID, overall: 3.9, raters: 12),
             ] + more)
         case .empty:
             page = API.RankingPage(status: .ok, items: [])

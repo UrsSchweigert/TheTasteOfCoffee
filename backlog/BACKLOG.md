@@ -408,7 +408,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - **Per-user placement counts** need an opt-in and new privacy answers (ADR 0043); not planned.
 
 ### M4-T48 iOS: the community strip on the title screen's bag cards, and ranking cards
-- status: todo
+- status: in-progress
 - owner: ios-engineer
 - batch: ios-community
 - depends: M4-T47, M7-T94

@@ -1,0 +1,243 @@
+import Foundation
+import Observation
+
+/// The one read of the shelf's community numbers (`GET /shelf_community`), as a seam so tests and UI-test launches give
+/// a fixed answer. `APIClient` is the real one. The request holds nothing: the server takes the beans from the caller's
+/// own shelf.
+protocol ShelfCommunityReading: Sendable {
+    func getShelfCommunity() async throws -> API.ShelfCommunity
+}
+
+extension APIClient: ShelfCommunityReading {}
+
+/// What the tag under a bag of the shelf scene shows (docs/design/community-on-your-bags.md section 2). Every number is
+/// the server's; nothing is counted or computed here. The type has no field that could hold a count below the minimum
+/// of raters.
+enum ShelfCommunityTag: Equatable, Sendable {
+    /// The numbers: the tag reads `4.2 (23)` and unfolds the panel.
+    case numbers(Numbers)
+    /// Fewer than 3 raters: the sentence, no number, no count.
+    case notEnough
+    /// A free person who has not rated the coffee: "Rate it to see".
+    case locked
+
+    struct Numbers: Equatable, Sendable {
+        let overall: Double
+        let raters: Int
+        /// False when the server says the bean was added by a user.
+        let verified: Bool?
+        /// The full view of a paid person. False: the overall only (give-to-get).
+        let isFull: Bool
+        let buyAgainShare: Double?
+        let flavourNotes: [Vocabulary.FlavourNote]
+    }
+
+    /// The tag for one item of the server's answer, nil for an empty slot (`not_available`, and a body that breaks the
+    /// contract: raters under 3, a mean off the scale). `paid` is what the device knows; the device never widens what
+    /// the server sent.
+    static func tag(from item: API.ShelfCommunityItem, paid: Bool) -> ShelfCommunityTag? {
+        switch item.status {
+        case .notEnoughRatings:
+            return .notEnough
+        case .locked:
+            return .locked
+        case .notAvailable:
+            return nil
+        case .ok, .overallOnly:
+            break
+        }
+        guard let overall = item.overall, let raters = item.raters, raters >= CommunityState.minimumRaters else {
+            return nil
+        }
+        let scale = Vocabulary.Ranges.scale
+        guard scale.minimum <= overall, overall <= scale.maximum else {
+            return nil
+        }
+        let isFull = item.status == .ok && paid
+        var share = isFull ? item.buyAgainShare : nil
+        if let value = share, !(0...1).contains(value) {
+            share = nil
+        }
+        return .numbers(Numbers(
+            overall: overall,
+            raters: raters,
+            verified: item.verified,
+            isFull: isFull,
+            buyAgainShare: share,
+            flavourNotes: isFull ? Array((item.flavourNotes ?? []).prefix(3)) : []
+        ))
+    }
+
+    /// Whether a tap on the tag unfolds the panel.
+    var unfolds: Bool {
+        if case .numbers = self {
+            return true
+        }
+        return false
+    }
+}
+
+/// The community numbers of the title screen's bags and the panel that is open (ADR 0098), kept in memory.
+///
+/// - One `GET /shelf_community` per opening of the title screen's session, never one per bag. It is read again only
+///   when the set of the current bags' server bean ids changed or the paid flag changed; a failed read is tried again
+///   at most once a minute.
+/// - Nothing is stored or queued: no SwiftData, outbox, defaults or file. The model lives with the title screen.
+/// - The app never decides a threshold: it shows what the server sent.
+@MainActor
+@Observable
+final class ShelfCommunityModel {
+    /// The least time between two reads after a failed one.
+    static let retryPause: TimeInterval = 60
+
+    /// The tags by the server's bean id.
+    private(set) var tags: [String: ShelfCommunityTag] = [:]
+    /// What the device knows of paid access; set before the first draw of the tag row, from the cached entitlement.
+    private(set) var isPaid = false
+    /// The bean whose panel is open, nil when none is.
+    private(set) var openBeanID: String?
+    /// Requests made, for tests.
+    @ObservationIgnored private(set) var readCount = 0
+
+    private struct Key: Equatable {
+        let beans: [String]
+        let paid: Bool
+    }
+
+    @ObservationIgnored private var loadedKey: Key?
+    @ObservationIgnored private var wanted: Key?
+    @ObservationIgnored private var failedAt: (key: Key, at: Date)?
+    @ObservationIgnored private var isReading = false
+
+    init() {}
+
+    /// Whether the row of tags is drawn at all: paid access, or at least one rated current bag. No teaser row for a
+    /// free person who has rated none.
+    func showsRow(hasRatedBag: Bool) -> Bool {
+        isPaid || hasRatedBag
+    }
+
+    func setPaid(_ paid: Bool) {
+        guard paid != isPaid else {
+            return
+        }
+        isPaid = paid
+    }
+
+    /// The tag of a bag, nil for an empty slot.
+    func tag(forBean beanID: String?) -> ShelfCommunityTag? {
+        guard let beanID else {
+            return nil
+        }
+        return tags[beanID]
+    }
+
+    /// Reads the numbers for `beanIDs` (the current bags' server ids, in shelf order, ULIDs only). Nothing is asked for
+    /// the same beans and paid flag that were read, nor for a read that failed in the last minute, nor for no beans.
+    ///
+    /// The request runs in a task of its own, so a screen task that is cancelled while it waits (the screen asks again
+    /// because the beans changed) neither loses the answer nor leaves the model waiting: whoever calls while a read is
+    /// running only says what is wanted now, and the running read goes on with that.
+    func load(beanIDs: [String], reader: (any ShelfCommunityReading)?, now: Date = Date()) async {
+        var unique: [String] = []
+        for id in beanIDs where ResourceID(id) != nil && !unique.contains(id) {
+            unique.append(id)
+        }
+        guard !unique.isEmpty else {
+            wanted = nil
+            tags = [:]
+            loadedKey = nil
+            closePanel()
+            return
+        }
+        wanted = Key(beans: unique.sorted(), paid: isPaid)
+        guard let reader, !isReading else {
+            return
+        }
+        isReading = true
+        defer {
+            isReading = false
+        }
+        while let key = wanted, key != loadedKey {
+            if let failedAt, failedAt.key == key, now.timeIntervalSince(failedAt.at) < Self.retryPause {
+                return
+            }
+            readCount += 1
+            let result = await Task { try await reader.getShelfCommunity() }.result
+            guard wanted == key else {
+                // The beans or the paid flag changed while the read ran: read again for what is wanted now.
+                continue
+            }
+            switch result {
+            case .success(let answer):
+                var read: [String: ShelfCommunityTag] = [:]
+                for item in answer.items where key.beans.contains(item.beanId) {
+                    if let tag = ShelfCommunityTag.tag(from: item, paid: key.paid) {
+                        read[item.beanId] = tag
+                    }
+                }
+                tags = read
+                loadedKey = key
+                failedAt = nil
+                if let openBeanID, read[openBeanID]?.unfolds != true {
+                    closePanel()
+                }
+            case .failure:
+                // Empty slots, no error line; the next appearance tries again after a minute.
+                tags = [:]
+                loadedKey = nil
+                failedAt = (key, now)
+                closePanel()
+                return
+            }
+        }
+    }
+
+    // MARK: - The panel's full read
+
+    @ObservationIgnored private var detailModels: [String: ExploreBeanModel] = [:]
+    @ObservationIgnored private var detailsReading: Set<String> = []
+
+    /// The full community page of a bean for the panel's "Details" group, made once and kept for the session.
+    func details(forBean beanID: String, reader: (any ExploreReading)?, names: ExploreNames) -> ExploreBeanModel {
+        if let kept = detailModels[beanID] {
+            return kept
+        }
+        let made = ExploreBeanModel(beanID: beanID, reader: reader, names: names)
+        detailModels[beanID] = made
+        return made
+    }
+
+    /// Reads `GET /beans/{bean_id}/community` when a paid panel unfolds. An answer that was read is kept for the session
+    /// and not asked again; a failed or cancelled read is asked again at the next unfold. Returns the model.
+    @discardableResult
+    func loadDetails(forBean beanID: String, reader: (any ExploreReading)?, names: ExploreNames, entitlement: Entitlement?) async -> ExploreBeanModel {
+        let model = details(forBean: beanID, reader: reader, names: names)
+        if case .numbers = model.state {
+            return model
+        }
+        guard !detailsReading.contains(beanID) else {
+            return model
+        }
+        detailsReading.insert(beanID)
+        defer {
+            detailsReading.remove(beanID)
+        }
+        await model.load(entitlement: entitlement)
+        return model
+    }
+
+    // MARK: - The panel
+
+    /// A tap on a tag: opens that bag's panel, a second tap on the same tag closes it, a tap on another tag switches.
+    func toggle(bean beanID: String) {
+        guard tags[beanID]?.unfolds == true else {
+            return
+        }
+        openBeanID = openBeanID == beanID ? nil : beanID
+    }
+
+    func closePanel() {
+        openBeanID = nil
+    }
+}

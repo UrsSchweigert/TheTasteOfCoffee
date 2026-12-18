@@ -17634,42 +17634,6 @@
         }
       }
     },
-    "explore.coffees.header" : {
-      "comment" : "Explore, section header: the user's own coffees. At most 24 characters.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Kaffees"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your coffees"
-          }
-        }
-      }
-    },
-    "explore.coffees.empty" : {
-      "comment" : "Explore, the user has no coffee on the shelf yet.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kaffees, die du ins Regal legst, erscheinen hier."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coffees you add to the shelf show here."
-          }
-        }
-      }
-    },
     "explore.rankings.header" : {
       "comment" : "Explore, section header of the rankings. At most 24 characters.",
       "extractionState" : "manual",
@@ -24695,6 +24659,258 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The app is not ready yet. Open it and try again."
+          }
+        }
+      }
+    },
+    "home.community_tag.value %@ %@" : {
+      "comment" : "Title screen, the community tag under a bag, and a ranking card: the community's score and the number of raters in brackets.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "home.community_tag.not_enough" : {
+      "comment" : "Title screen, the community tag under a bag: fewer than 3 raters, no number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch zu wenige Bewertende"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough raters yet"
+          }
+        }
+      }
+    },
+    "home.community_tag.locked" : {
+      "comment" : "Title screen, the community tag under a bag a free person has not rated.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewerte ihn zuerst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rate it to see"
+          }
+        }
+      }
+    },
+    "home.community_tag.spoken %@ %@ %@" : {
+      "comment" : "VoiceOver label of the community tag: coffee, score, raters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community für %1$@: %2$@, bei %3$@ Bewertenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community for %1$@: %2$@, from %3$@ raters"
+          }
+        }
+      }
+    },
+    "home.community_tag.spoken_not_enough %@" : {
+      "comment" : "VoiceOver label of the community tag without enough raters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community für %@: noch zu wenige Bewertende"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community for %@: not enough raters yet"
+          }
+        }
+      }
+    },
+    "home.community_tag.spoken_locked %@" : {
+      "comment" : "VoiceOver label of the community tag of a coffee not rated yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community für %@: bewerte ihn, dann siehst du, was die Community denkt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community for %@: rate it to see what the community thinks"
+          }
+        }
+      }
+    },
+    "home.community_tag.hint" : {
+      "comment" : "VoiceOver hint of the community tag that unfolds the panel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt die Community-Werte hier an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the community numbers here."
+          }
+        }
+      }
+    },
+    "home.community_panel.title" : {
+      "comment" : "Title screen, the panel under the shelf: its small head.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community"
+          }
+        }
+      }
+    },
+    "home.community_panel.buy_again %@" : {
+      "comment" : "Title screen, the community panel: the share that would buy again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Würden wieder kaufen: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Would buy again: %@"
+          }
+        }
+      }
+    },
+    "home.community_panel.details" : {
+      "comment" : "Title screen, the community panel: the closed group with the rest of the bean page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        }
+      }
+    },
+    "home.community_panel.spoken %@" : {
+      "comment" : "VoiceOver label of the community panel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community für %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community for %@"
+          }
+        }
+      }
+    },
+    "explore.rank_card.spoken %@ %@ %@ %@" : {
+      "comment" : "VoiceOver label of a ranking card: rank, coffee and maker, community score, raters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platz %1$@, %2$@, Community %3$@, bei %4$@ Bewertenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rank %1$@, %2$@, community %3$@, from %4$@ raters"
+          }
+        }
+      }
+    },
+    "whats_new.r58.line1" : {
+      "comment" : "What's new, release 58, line 1.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter deinen Kaffees im Regal siehst du jetzt, was andere davon halten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under your coffees on the shelf you now see what other people think of them."
+          }
+        }
+      }
+    },
+    "whats_new.r58.line2" : {
+      "comment" : "What's new, release 58, line 2.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Ranglisten in Entdecken sind jetzt Karten mit Bild."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The rankings in Explore are now cards with a picture."
           }
         }
       }

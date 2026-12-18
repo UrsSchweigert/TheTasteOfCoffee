@@ -12,7 +12,7 @@ extension HomeCarouselView {
             shelfLayer(Theme.Art.shelfFront, top: layout.shelfFrontTop, height: layout.shelfFrontHeight)
             burstOverlay
         }
-        .frame(width: layout.width, height: layout.height, alignment: .topLeading)
+        .frame(width: layout.width, height: sceneHeight, alignment: .topLeading)
         // The whole scene takes the swipe, the bare board too.
         .contentShape(Rectangle())
         // Only a sideways drag is the shelf's; a vertical one, also a quick flick, scrolls the list (M2-T170).

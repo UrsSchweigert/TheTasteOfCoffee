@@ -425,7 +425,6 @@ final class UITestHarness {
 
     private func exploreScreen(seeded: UITestFixtures.Seeded, client: APIClient, vocabulary: VocabularyStore, language: VocabularyLanguage) -> ExploreScreen {
         ExploreScreen(
-            coffees: ExploreCoffee.list(from: seeded.store, vocabulary: vocabulary, language: language),
             reader: client,
             names: exploreNames,
             vocabulary: vocabulary,

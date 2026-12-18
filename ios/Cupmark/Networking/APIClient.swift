@@ -225,6 +225,14 @@ final class APIClient: Sendable {
         return try decode(API.Community.self, from: data)
     }
 
+    /// `GET /shelf_community`: the headline community numbers of the beans on the caller's own shelf. No parameters and no
+    /// body; the server takes the beans from the caller's shelf. Never 403: a free caller gets `locked` for a bean they did
+    /// not rate.
+    func getShelfCommunity() async throws -> API.ShelfCommunity {
+        let data = try await send(.getShelfCommunity)
+        return try decode(API.ShelfCommunity.self, from: data)
+    }
+
     /// `GET /beans/{bean_id}/recipes/top?method=<id>`. `notFound` when the bean is not in the
     /// catalogue; `403` when the caller has no paid access. Each part is optional (its own 3-rater
     /// minimum); a bean below the minimum answers status `notEnoughRatings` with no part.

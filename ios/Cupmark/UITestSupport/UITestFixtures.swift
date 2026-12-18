@@ -47,6 +47,10 @@ enum UITestFixtures {
     /// with a fixed body (`UITestCommunityMode`); without it the route answers 503, so the community values stay hidden.
     static let communityArgument = "-CupmarkUITestCommunity"
 
+    /// Launch argument: `-CupmarkUITestShelfCommunity <mode>` makes the stub answer `GET /shelf_community` with a fixed body
+    /// (`UITestShelfCommunityMode`); without it the route answers 503, so the title screen shows empty tag slots.
+    static let shelfCommunityArgument = "-CupmarkUITestShelfCommunity"
+
     /// Launch argument: `-CupmarkUITestRankings <mode>` makes the stub answer `GET /rankings` with a fixed page
     /// (`UITestRankingsMode`) and `GET /beans/<id>` with the fixture beans, for Explore; without it both answer 503.
     static let rankingsArgument = "-CupmarkUITestRankings"

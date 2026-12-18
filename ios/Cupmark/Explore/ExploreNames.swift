@@ -21,6 +21,9 @@ final class ExploreNames {
     private(set) var owned: [String: String] = [:]
     /// The beans read from the server, by id.
     private(set) var beans: [String: ShelfBeanSummary] = [:]
+    /// What a ranking card adds to the name, by id: the curated name and maker and the picture's id (the curated one, else the
+    /// stored Open Food Facts one), as the bean answered them. Never a CoffeeDB picture.
+    private(set) var cardParts: [String: ExploreCardParts] = [:]
     @ObservationIgnored private var attempts: [String: Int] = [:]
     @ObservationIgnored private var reading: Set<String> = []
 
@@ -43,6 +46,16 @@ final class ExploreNames {
             return title
         }
         return beans[beanID]?.title(vocabulary: vocabulary, language: language)
+    }
+
+    /// What a ranking card shows of `beanID`: its name, its maker and its picture's id. Nil until the bean was read.
+    func card(of beanID: String, vocabulary: VocabularyStore, language: VocabularyLanguage) -> ExploreBeanCard? {
+        guard let summary = beans[beanID], let parts = cardParts[beanID] else {
+            return nil
+        }
+        let title = owned[beanID] ?? parts.curatedName ?? summary.title(vocabulary: vocabulary, language: language)
+        let maker = parts.curatedMaker ?? summary.maker
+        return ExploreBeanCard(title: title, maker: maker == title ? nil : maker, imageID: parts.imageID)
     }
 
     /// Whether `beanID` still needs a read: not owned, not read, not being read, and tried fewer than the maximum.
@@ -91,8 +104,30 @@ final class ExploreNames {
                 inFlight -= 1
                 if let bean {
                     beans[beanID] = ExploreBeanTitle.summary(of: bean)
+                    cardParts[beanID] = ExploreCardParts(bean: bean)
                 }
             }
         }
     }
+}
+
+/// The parts of a bean a ranking card needs beyond its summary.
+struct ExploreCardParts: Equatable, Sendable {
+    let curatedName: String?
+    let curatedMaker: String?
+    /// The curated picture, else the stored Open Food Facts picture; nil for the stock bag.
+    let imageID: String?
+
+    init(bean: API.Bean) {
+        curatedName = bean.curated?.name
+        curatedMaker = bean.curated?.maker
+        imageID = bean.curated?.imageId ?? bean.openFoodFacts?.imageId
+    }
+}
+
+/// What a ranking card shows of a coffee. Untrusted catalogue text: `Text(verbatim:)` only.
+struct ExploreBeanCard: Equatable, Sendable {
+    let title: String
+    let maker: String?
+    let imageID: String?
 }

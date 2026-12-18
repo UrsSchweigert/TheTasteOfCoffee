@@ -42,6 +42,8 @@ struct RankingRow: Identifiable, Equatable, Sendable {
     let rank: Int
     let beanID: String
     let overall: Double
+    /// The server's number of distinct raters (3 or more); nil when the server sent none.
+    var raters: Int?
 
     var id: Int { rank }
 }
@@ -191,7 +193,7 @@ final class ExploreRankingsModel {
             return
         }
         let added = page.items.enumerated().map { index, item in
-            RankingRow(rank: first + index, beanID: item.beanId, overall: item.overall)
+            RankingRow(rank: first + index, beanID: item.beanId, overall: item.overall, raters: item.raters.flatMap { raters in raters >= CommunityState.minimumRaters ? raters : nil })
         }
         rows += added
         nextCursor = page.nextCursor
@@ -221,6 +223,6 @@ final class ExploreRankingsModel {
 /// (`ShelfBeanSummary.title`).
 enum ExploreBeanTitle {
     static func summary(of bean: API.Bean) -> ShelfBeanSummary {
-        ShelfBeanSummary(apiBean: bean)
+        ShelfBeanSummary(apiBean: bean).withCatalogueRoaster(bean.roaster?.name)
     }
 }

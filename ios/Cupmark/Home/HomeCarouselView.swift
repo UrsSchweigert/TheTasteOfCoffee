@@ -43,6 +43,10 @@ import SwiftUI
 ///   is the primary one, which Add Brew uses: it carries a small mark, and its VoiceOver hint says so. `rows` come in
 ///   that order.
 ///
+/// - Community tags (ADR 0098): when the row is shown (`showsTags`), each bag stands in a column with its tag under the
+///   shelf board, so the tag pages, slides and is read right after its bag. The scan tile has none. The row's height is
+///   reserved from the first draw and scales with Dynamic Type (`HomeCommunityTagMetrics`).
+///
 /// Identifiers: the scan tile keeps `shelf-scan`; a bag tile is `home-bag-tile`; the arrows are
 /// `home-carousel-previous` and `home-carousel-next`; the dots `home-carousel-pages`.
 struct HomeCarouselView: View {
@@ -75,6 +79,13 @@ struct HomeCarouselView: View {
     /// The first-run home screen (M14-T13): the scan tile is one large invitation, "Add your first bag", as wide as
     /// a page of bags. The same button, action and identifier (`shelf-scan`).
     var isInvitation = false
+    /// The community tag under a bag, by the bag's id; nil leaves the slot empty. A closure, so the carousel reads only the
+    /// tags it draws.
+    var tagOf: (UUID) -> HomeBagTag? = { _ in nil }
+    /// Whether the row of tags is drawn at all (paid access, or a rated current bag): its place is reserved from the first draw.
+    var showsTags = false
+    /// A tap on a tag that unfolds, with the bean's server id.
+    var onTag: (String) -> Void = { _ in }
     /// The width of the list row this view is in, measured (a list card is narrower than the screen
     /// by the list's margins, which depend on the device).
     @State var rowWidth: CGFloat = 0
@@ -91,6 +102,9 @@ struct HomeCarouselView: View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.layoutDirection) var layoutDirection
     @Environment(\.locale) var locale
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
+    /// The height of the tag row before the text size scales it.
+    @ScaledMetric(relativeTo: .caption2) var tagBaseHeight: CGFloat = HomeCommunityTagMetrics.baseHeight
     /// UI tests only (Debug builds, M19-T14): a launch argument makes a page two tiles, so the few seeded bags still
     /// need the arrows and show the dots. Release builds have no reader.
     static let tilesPerPageOverride: Int? = {
@@ -135,7 +149,7 @@ struct HomeCarouselView: View {
             .frame(width: proxy.size.width, alignment: .top)
             .preference(key: CarouselRowWidthKey.self, value: proxy.size.width)
         }
-        .frame(height: layout.rowHeight(hasControls: model.isPaged))
+        .frame(height: layout.rowHeight(hasControls: model.isPaged, extra: tagExtraHeight))
         .onChange(of: burst) { _, added in
             // The carousel goes to the bag just added, whichever add flow it came from (M14-T64); the slide follows the
             // selection (`onChange(of: model.selectedPage)`). VoiceOver reads the new bag's tile; the announcement follows
@@ -192,6 +206,21 @@ struct HomeCarouselView: View {
                 rowWidth = width
             }
         }
+    }
+
+    /// The reserved height of one tag, scaled with Dynamic Type.
+    var tagHeight: CGFloat {
+        HomeCommunityTagMetrics.height(scaledBase: tagBaseHeight, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
+    }
+
+    /// The room the tag row adds under the scene: nothing without tags.
+    var tagExtraHeight: CGFloat {
+        showsTags ? HomeCommunityTagMetrics.gap + tagHeight : 0
+    }
+
+    /// The scene's height with the tags under the shelf board.
+    var sceneHeight: CGFloat {
+        layout.height + tagExtraHeight
     }
 
     // MARK: - The page change

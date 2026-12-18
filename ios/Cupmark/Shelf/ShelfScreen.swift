@@ -56,6 +56,8 @@ struct ShelfScreen: View {
     /// The day's counts of the Highlight's looks live in `UserDefaults`.
     let highlightLedger = HighlightDayLedger()
     @State var communityShelf = CommunityShelfModel()
+    /// The community numbers under the shelf's bags and the open panel: in memory for the life of the title screen.
+    @State var shelfCommunity = ShelfCommunityModel()
     @Environment(\.accessibilityReduceMotion) var systemReduceMotion
     /// The welcome (M2-T124): made for the signed-in account when the screen first appears. It is offered once per
     /// account on this device (M14-T10); afterwards it is a row in Settings.

@@ -145,6 +145,8 @@ export const PAIRINGS = [
   ['AverageMarker', 'Surface', { light: 7.48, dark: 8.75 }],
   // The title screen's bar and plates (M2-T59): cream text on dark espresso, the same in both appearances.
   ['Cream', 'Espresso', { light: CREAM_ON_ESPRESSO, dark: CREAM_ON_ESPRESSO }],
+  // The community tag under a bag of the shelf scene (M4-T48): espresso text on a cream label, the same pair the other way round.
+  ['Espresso', 'Cream', { light: CREAM_ON_ESPRESSO, dark: CREAM_ON_ESPRESSO }],
   // The rating beans (M14-T42, docs/design/icon-system.md section 2): amber is the score, so it stands only on cards and forms.
   ['Amber', 'Surface', { light: 5.66, dark: 6.71 }],
   ['Amber', 'FormBackground', { light: 4.94, dark: 7.64 }],

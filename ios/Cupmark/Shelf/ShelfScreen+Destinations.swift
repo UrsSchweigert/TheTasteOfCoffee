@@ -45,9 +45,9 @@ extension ShelfScreen {
         // Explore and its bean page (M4-T25): read from the API only, nothing stored; the coffees come from the store.
         .navigationDestination(for: ExploreRoute.self) { _ in
             ExploreScreen(
-                coffees: ExploreCoffee.list(from: store, vocabulary: vocabulary, language: language),
                 reader: apiClient,
                 names: exploreNames,
+                pictures: apiClient.map { client in store.catalogueSession.pictures(reading: client) },
                 vocabulary: vocabulary,
                 language: language
             )
