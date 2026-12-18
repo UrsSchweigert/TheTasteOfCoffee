@@ -207,7 +207,7 @@ function logEntries(w: World): { sub: string; photo_ids: string[]; deleted_at: s
 }
 
 describe('GET and PUT /profile', () => {
-  it('contribute_shelf_statistics (M16-T7, ADR 0086): stored as given, false when absent, returned by GET, withdrawn by a plain PUT, aggregates flag untouched', async () => {
+  it('contribute_shelf_statistics (ADR 0086): stored as given, false when absent, returned by GET, withdrawn by a plain PUT, aggregates flag untouched', async () => {
     const h = harness();
     const on = await h.call('PUT', '/profile', { json: { locale: 'en', consent: { contribute_to_aggregates: false, contribute_shelf_statistics: true } } });
     expect(ProfileSchema.parse(on.body).consent).toEqual({ contribute_to_aggregates: false, contribute_shelf_statistics: true });

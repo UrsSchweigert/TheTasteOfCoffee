@@ -211,7 +211,7 @@ describe('GET /export', () => {
     expect(byId.get(current.shelf_entry_id)).toBe('false');
   });
 
-  it('fills finished_date on shelf_entry rows from the stored value, empty when none (M16-T6) and the profile flag contribute_shelf_statistics (M16-T7)', async () => {
+  it('fills finished_date on shelf_entry rows from the stored value, empty when none and the profile flag contribute_shelf_statistics', async () => {
     const h = harness();
     const dated = ShelfEntrySchema.parse((await h.call('POST', '/shelf', { json: shelfBody({ finished: true, finished_date: '2026-11-30' }) })).body);
     const plain = ShelfEntrySchema.parse((await h.call('POST', '/shelf', { json: shelfBody({ finished: true }) })).body);

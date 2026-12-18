@@ -95,7 +95,7 @@ describe('finished on the shelf', () => {
     expect((await h.call('GET', `/shelf/${made.shelf_entry_id}`)).body as { values: Record<string, unknown> }).not.toHaveProperty('values.finished');
   });
 
-  describe('finished_date (M16-T6, ADR 0086 point 3)', () => {
+  describe('finished_date (ADR 0086 point 3)', () => {
     const NOW = new Date('2026-12-10T12:00:00.000Z');
     const dated = (finished_date: unknown, ...rest: [] | [unknown]): Record<string, unknown> => shelfBody({ finished: rest.length === 0 ? true : rest[0], finished_date });
 
