@@ -848,23 +848,47 @@ extension StoredRecipe {
 // MARK: - Profile
 
 extension StoredProfile {
+    /// A profile from the server's values: the shelf-statistics consent as the server holds it, none when the
+    /// answer has none (read as false).
     convenience init(_ profile: API.Profile) {
         self.init(localeID: profile.locale.rawValue, contributeToAggregates: profile.consent.contributeToAggregates)
+        contributeShelfStatistics = profile.consent.contributeShelfStatistics
     }
 
+    /// Locale and the aggregates consent. The shelf-statistics consent is left as it is: a screen's write of the
+    /// other values carries none, and the server's word goes through `adoptShelfStatistics(from:)`.
     func apply(_ profile: API.Profile) {
         localeID = profile.locale.rawValue
         contributeToAggregates = profile.consent.contributeToAggregates
     }
 
+    /// Takes the server's shelf-statistics consent when the answer says true or false; an answer without it (an
+    /// older server) keeps the local value. True when the value as read changed. A local nil that the server
+    /// confirms as false stays nil: both read as false.
+    @discardableResult
+    func adoptShelfStatistics(from consent: API.Consent) -> Bool {
+        guard let server = consent.contributeShelfStatistics, server != isContributingShelfStatistics else {
+            return false
+        }
+        contributeShelfStatistics = server
+        return true
+    }
+
     /// The locale, nil for a language the app has no labels for.
     var locale: VocabularyLanguage? { VocabularyLanguage(rawValue: localeID) }
 
-    /// The `PUT /profile` body.
+    /// The `PUT /profile` body. It always carries the shelf-statistics consent, false when none was ever set: the
+    /// server stores a write without it as false (ADR 0086 point 4), so leaving it out would withdraw it.
     func apiProfile() throws -> API.Profile {
         guard let locale else {
             throw LocalStoreError.unknownLanguage(localeID)
         }
-        return API.Profile(locale: locale, consent: API.Consent(contributeToAggregates: contributeToAggregates))
+        return API.Profile(
+            locale: locale,
+            consent: API.Consent(
+                contributeToAggregates: contributeToAggregates,
+                contributeShelfStatistics: isContributingShelfStatistics
+            )
+        )
     }
 }

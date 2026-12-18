@@ -384,6 +384,12 @@
       "date": "2026-12-18",
       "tasks": ["M16-T8"],
       "lines": ["whats_new.r64.line1", "whats_new.r64.line2"]
+    },
+    {
+      "release": 65,
+      "date": "2026-12-18",
+      "tasks": ["M16-T9"],
+      "lines": ["whats_new.r65.line1", "whats_new.r65.line2"]
     }
   ]
 }

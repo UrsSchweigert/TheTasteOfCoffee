@@ -6,7 +6,7 @@ import XCTest
 ///
 /// It is nil on every profile of an older store and on every new profile, and reads as false: never pre-set. It is a
 /// separate consent: a write of the aggregates consent never changes it, and setting it never changes the aggregates
-/// consent. It stays on the device for now: the profile body and the pull do not carry it yet.
+/// consent. How it travels in the profile write and the pull is in `ShelfStatisticsConsentSyncTests`.
 @MainActor
 final class ShelfStatisticsConsentStoreTests: XCTestCase {
     private let account = AccountID(subject: AuthFixtures.subject)
@@ -213,7 +213,7 @@ final class ShelfStatisticsConsentStoreTests: XCTestCase {
         }
     }
 
-    func testApplyingAServerProfileKeepsTheLocalConsent() throws {
+    func testApplyingProfileValuesKeepsTheLocalConsent() throws {
         let store = try AccountStore.inMemory()
         let profile = try store.setProfile(profileValues(aggregates: false))
         try store.update(profile) { $0.isContributingShelfStatistics = true }
@@ -224,20 +224,21 @@ final class ShelfStatisticsConsentStoreTests: XCTestCase {
             consent: API.Consent(contributeToAggregates: true, contributeShelfStatistics: false)
         ))
 
-        XCTAssertEqual(current.contributeShelfStatistics, true, "the pull does not read the flag yet")
+        XCTAssertEqual(current.contributeShelfStatistics, true, "only adoptShelfStatistics(from:) takes the server's word")
         XCTAssertTrue(current.contributeToAggregates)
     }
 
-    // MARK: - Not sent yet
+    // MARK: - The body
 
-    func testTheProfileBodyDoesNotCarryTheConsentYet() throws {
+    func testTheProfileBodyAlwaysCarriesTheConsent() throws {
         let store = try AccountStore.inMemory()
         let profile = try store.setProfile(profileValues(aggregates: true))
-        try store.update(profile) { $0.isContributingShelfStatistics = true }
+        XCTAssertEqual(try XCTUnwrap(try store.profile()).apiProfile().consent.contributeShelfStatistics, false, "none set is sent as false")
 
+        try store.update(profile) { $0.isContributingShelfStatistics = true }
         let body = try XCTUnwrap(try store.profile()).apiProfile()
 
-        XCTAssertNil(body.consent.contributeShelfStatistics)
+        XCTAssertEqual(body.consent.contributeShelfStatistics, true)
         XCTAssertTrue(body.consent.contributeToAggregates)
     }
 }

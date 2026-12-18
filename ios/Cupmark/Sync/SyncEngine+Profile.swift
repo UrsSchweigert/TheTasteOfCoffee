@@ -18,6 +18,9 @@ extension SyncEngine {
     /// every other operation of the profile is removed, parked ones included; the profile's
     /// flag stays until the screen's "OK" clears it (ADR 0025 addenda M2-T18 and M2-T37).
     ///
+    /// The shelf-statistics consent (ADR 0086 point 4) goes out in every write with its current value, false when
+    /// none was set, and is taken from the answer like the other values.
+    ///
     /// The sharing opt-out (ADR 0102) is read and written only while `SharingSyncState.isActive`; otherwise the body is
     /// as before. A write of `true` is refused with 403 `entitlement_required` for a person who is no longer
     /// subscribed: the stored opt-out is then cleared and the write is sent once more with `false`.
@@ -50,6 +53,14 @@ extension SyncEngine {
                 // (`saveFollowed`).
                 current.apply(resolved)
                 var sameAsServer = resolved.hasSameCoreValues(as: server)
+                // The shelf-statistics consent as the aggregates consent: on only if both say so; a side that never
+                // set it takes the other's word.
+                let shelfStatistics = SyncEngine.mergedShelfStatistics(
+                    local: current.contributeShelfStatistics,
+                    server: server.consent.contributeShelfStatistics
+                )
+                current.contributeShelfStatistics = shelfStatistics
+                sameAsServer = sameAsServer && (shelfStatistics ?? false) == (server.consent.contributeShelfStatistics ?? false)
                 if sharing.isActive {
                     // An opt-out stays true if either side says true, and only while it is available.
                     let optOut = sharing.mergedOptOut(localOptOut: current.isSharingOptedOut, server: server.consent)
@@ -115,6 +126,7 @@ extension SyncEngine {
             let isLast = try complete(sequence, localID: localID)
             if isLast {
                 current.apply(server)
+                current.adoptShelfStatistics(from: server.consent)
             }
             settle(current, isLast: isLast)
             try await store.saveFollowed()
@@ -148,5 +160,16 @@ extension SyncEngine {
             locale: server.locale,
             consent: API.Consent(contributeToAggregates: server.consent.contributeToAggregates && localConsent)
         )
+    }
+
+    /// The shelf-statistics consent when a profile the server never confirmed meets the server's (ADR 0086 point 4,
+    /// ADR 0025 addendum 2026-12-18): true only if both say true, false if either says false, and the other side's
+    /// value when one side has none. Never taken from the aggregates consent.
+    nonisolated static func mergedShelfStatistics(local: Bool?, server: Bool?) -> Bool? {
+        switch (local, server) {
+        case (nil, let server): return server
+        case (let local, nil): return local
+        case (let local?, let server?): return local && server
+        }
     }
 }

@@ -25330,7 +25330,7 @@
       }
     },
     "whats_new.r64.line1" : {
-      "comment" : "What's new, line 1 of release 63.",
+      "comment" : "What's new, line 1 of release 64.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -25348,7 +25348,7 @@
       }
     },
     "whats_new.r64.line2" : {
-      "comment" : "What's new, line 2 of release 63.",
+      "comment" : "What's new, line 2 of release 64.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -25361,6 +25361,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The choice stays on your phone for now. Nothing changes for you."
+          }
+        }
+      }
+    },
+    "whats_new.r65.line1" : {
+      "comment" : "What's new, line 1 of release 65.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund wird deine Wahl zur Regalstatistik jetzt mit deinem Konto gesichert, damit alle deine Geräte sie kennen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, your choice about shelf statistics is now saved with your account, so all your devices know it."
+          }
+        }
+      }
+    },
+    "whats_new.r65.line2" : {
+      "comment" : "What's new, line 2 of release 65.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie bleibt ausgeschaltet, bis du sie selbst einschaltest. Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It stays switched off until you switch it on yourself. Nothing changes for you."
           }
         }
       }

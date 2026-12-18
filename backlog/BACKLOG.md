@@ -3812,15 +3812,6 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 | alone (human) | M16-T14, T15 | wording; lawyer and go |
 
 
-### M16-T9 iOS: sync the shelf-statistics consent
-- status: todo
-- owner: ios-engineer
-- batch: alone (sync)
-- depends: M16-T7, M16-T8
-- implements: ADR 0086 point 4
-- acceptance:
-  - The profile PUT carries the flag with the current value; the pull and a second device show the same value; a failed PUT is retried like the aggregates consent; tests for replay and for a device that has never seen the flag.
-
 ### M16-T10 iOS: the choice in onboarding and Settings
 - status: todo
 - owner: ios-engineer
@@ -3829,6 +3820,7 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - implements: ADR 0086 point 4; the consent wording of M16-T14
 - acceptance:
   - A separate control, off by default, with the approved wording en and de (including the reason line about deals and discounts with roasters, and no wording that calls sharing required or necessary), in onboarding screen two (layered like the other consent) and as a Settings row; people who already used the app see it once as a choice and nothing is pre-set; no shelf data is sent for statistics by this control (the server reads the stored shelf). Strings through the catalogue, VoiceOver and 44 pt, UI test for on, off and withdraw; `scripts/check-no-free-text.sh` passes; the smoke set passes.
+  - Know before building: every profile write now carries the flag (M16-T9), and a profile the server never confirmed meets the server's with "on only if both sides say on", so a yes given on a new or offline device can be dropped when the server already holds an explicit off. Decide whether onboarding tells the person or asks again after the first profile answer. The Debug UI stub for `PUT /profile` (UITestSharing) answers without the flag; align it with the real server (an omitted flag answers off) when adding the UI tests.
 
 ### M16-T11 Backend: the nightly shelf pass
 - status: todo

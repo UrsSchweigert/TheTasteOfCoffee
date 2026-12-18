@@ -24,6 +24,12 @@ final class OnboardingTests: XCTestCase {
         API.Profile(locale: locale, consent: API.Consent(contributeToAggregates: consent))
     }
 
+    /// The values a profile write sends and the server then holds: the shelf-statistics consent goes with every
+    /// write, false here because nothing set it.
+    private func writtenValues(consent: Bool, locale: VocabularyLanguage = .en) -> API.Profile {
+        API.Profile(locale: locale, consent: API.Consent(contributeToAggregates: consent, contributeShelfStatistics: false))
+    }
+
     /// A profile read from the server: synced, no operation.
     private func syncedProfile(_ store: AccountStore, consent: Bool) throws {
         let profile = try store.setProfile(profileValues(consent: consent))
@@ -290,7 +296,7 @@ final class OnboardingTests: XCTestCase {
         XCTAssertEqual(result, .idle)
         withExtendedLifetime(server) {
             XCTAssertEqual(server.log, ["GET /profile", "PUT /profile"])
-            XCTAssertEqual(server.backend.storedProfile, profileValues(consent: false, locale: .de))
+            XCTAssertEqual(server.backend.storedProfile, writtenValues(consent: false, locale: .de))
         }
         XCTAssertEqual(try store.profile()?.syncState, .synced)
     }
@@ -328,7 +334,7 @@ final class OnboardingTests: XCTestCase {
         XCTAssertEqual(try store.profile()?.syncState, .synced)
         withExtendedLifetime(server) {
             XCTAssertEqual(Array(server.log.suffix(2)), ["GET /profile", "PUT /profile"])
-            XCTAssertEqual(server.backend.storedProfile, profileValues(consent: true))
+            XCTAssertEqual(server.backend.storedProfile, writtenValues(consent: true))
         }
     }
 
@@ -361,7 +367,7 @@ final class OnboardingTests: XCTestCase {
         withExtendedLifetime(server) {
             XCTAssertEqual(server.log, ["GET /profile", "PUT /profile"])
             // The server's locale, and the "no" given here.
-            XCTAssertEqual(server.backend.storedProfile, profileValues(consent: false, locale: .de))
+            XCTAssertEqual(server.backend.storedProfile, writtenValues(consent: false, locale: .de))
         }
         let profile = try XCTUnwrap(try store.profile())
         XCTAssertFalse(profile.contributeToAggregates)
@@ -384,7 +390,7 @@ final class OnboardingTests: XCTestCase {
         XCTAssertEqual(result, .idle)
         withExtendedLifetime(server) {
             XCTAssertEqual(server.log, ["GET /profile", "PUT /profile"])
-            XCTAssertEqual(server.backend.storedProfile, profileValues(consent: false, locale: .de))
+            XCTAssertEqual(server.backend.storedProfile, writtenValues(consent: false, locale: .de))
         }
         XCTAssertEqual(try store.profile()?.contributeToAggregates, false)
         XCTAssertTrue(try store.outboxOperations().isEmpty)
@@ -491,7 +497,7 @@ final class OnboardingTests: XCTestCase {
         withExtendedLifetime(server) {
             XCTAssertEqual(server.log, ["GET /profile", "PUT /profile"])
             let sent = try? JSONDecoder().decode(API.Profile.self, from: server.requests.last?.body ?? Data())
-            XCTAssertEqual(sent, profileValues(consent: false, locale: .de))
+            XCTAssertEqual(sent, writtenValues(consent: false, locale: .de))
         }
         XCTAssertEqual(try store.profile()?.contributeToAggregates, false)
         XCTAssertTrue(try store.outboxOperations().isEmpty)
@@ -534,8 +540,8 @@ final class OnboardingTests: XCTestCase {
         withExtendedLifetime(server) {
             XCTAssertEqual(server.log, ["GET /profile", "PUT /profile"], "one PUT for both operations")
             let sent = try? JSONDecoder().decode(API.Profile.self, from: server.requests.last?.body ?? Data())
-            XCTAssertEqual(sent, profileValues(consent: false, locale: .de))
-            XCTAssertEqual(server.backend.storedProfile, profileValues(consent: false, locale: .de))
+            XCTAssertEqual(sent, writtenValues(consent: false, locale: .de))
+            XCTAssertEqual(server.backend.storedProfile, writtenValues(consent: false, locale: .de))
         }
         let profile = try XCTUnwrap(try store.profile())
         XCTAssertFalse(profile.contributeToAggregates)
@@ -661,7 +667,7 @@ final class OnboardingTests: XCTestCase {
         XCTAssertEqual(result, .idle)
         withExtendedLifetime(server) {
             XCTAssertEqual(server.log, ["GET /profile", "GET /profile", "GET /profile", "PUT /profile"])
-            XCTAssertEqual(server.backend.storedProfile, profileValues(consent: false))
+            XCTAssertEqual(server.backend.storedProfile, writtenValues(consent: false))
         }
         XCTAssertTrue(try store.outboxOperations().isEmpty)
         XCTAssertEqual(try store.profile()?.syncState, .synced)
@@ -722,7 +728,7 @@ final class OnboardingTests: XCTestCase {
         withExtendedLifetime(server) {
             // A profile the server has is sent at once, with its stored locale.
             XCTAssertEqual(server.log, ["PUT /profile"])
-            XCTAssertEqual(server.backend.storedProfile, profileValues(consent: true, locale: .de))
+            XCTAssertEqual(server.backend.storedProfile, writtenValues(consent: true, locale: .de))
         }
 
         settings.setContributesToAggregates(false)
@@ -731,7 +737,7 @@ final class OnboardingTests: XCTestCase {
         XCTAssertEqual(off, .idle)
         withExtendedLifetime(server) {
             XCTAssertEqual(server.log, ["PUT /profile", "PUT /profile"])
-            XCTAssertEqual(server.backend.storedProfile, profileValues(consent: false, locale: .de))
+            XCTAssertEqual(server.backend.storedProfile, writtenValues(consent: false, locale: .de))
         }
         XCTAssertEqual(try store.profile()?.syncState, .synced)
 
