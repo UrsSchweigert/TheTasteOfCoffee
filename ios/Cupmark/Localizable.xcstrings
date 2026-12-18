@@ -25300,6 +25300,42 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "Im Hintergrund wird der Tag, an dem du eine Packung als leer markierst, jetzt mit deinem Konto gesichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the day you mark a bag as finished is now saved with your account."
+          }
+        }
+      }
+    },
+    "whats_new.r63.line2" : {
+      "comment" : "What's new, line 2 of release 63.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So kennen ihn auch deine anderen Geräte. Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your other devices know it too. Nothing changes for you."
+          }
+        }
+      }
+    },
+    "whats_new.r64.line1" : {
+      "comment" : "What's new, line 1 of release 63.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
             "value" : "Im Hintergrund kann dein Profil jetzt eine eigene Wahl zur Regalstatistik speichern. Sie ist zu Beginn ausgeschaltet."
           }
         },
@@ -25311,7 +25347,7 @@
         }
       }
     },
-    "whats_new.r63.line2" : {
+    "whats_new.r64.line2" : {
       "comment" : "What's new, line 2 of release 63.",
       "extractionState" : "manual",
       "localizations" : {

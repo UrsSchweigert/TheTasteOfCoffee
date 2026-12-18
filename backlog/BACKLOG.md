@@ -3811,14 +3811,6 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 | alone (admin page) | M16-T13 | view |
 | alone (human) | M16-T14, T15 | wording; lawyer and go |
 
-### M16-T3 iOS: sync the finished date
-- status: todo
-- owner: ios-engineer
-- batch: alone (sync)
-- depends: M16-T2, M16-T6
-- implements: ADR 0086 point 3; ADR 0025 rules unchanged
-- acceptance:
-  - `finished_date` travels in the outbox create and replace and is read back from the pull; absent stays absent; conflict and replay tests; a bag finished on one device shows its date on another; `scripts/check-no-free-text.sh` passes.
 
 ### M16-T9 iOS: sync the shelf-statistics consent
 - status: todo

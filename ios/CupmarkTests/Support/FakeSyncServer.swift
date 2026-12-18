@@ -312,9 +312,13 @@ final class FakeSyncBackend: @unchecked Sendable {
             // Shelf entries as the backend keeps them (ADR 0038): the decoded body is stored as
             // sent and returned as stored, so an absent `finished` stays absent and `false`
             // stays `false`; a PUT replaces the whole entry, so a body without `finished`
-            // clears a stored `true`.
+            // clears a stored `true`. The same holds for `finished_date`, which the server accepts only on a finished
+            // bag and not more than a day after today's UTC date (ADR 0086 point 3): 400 otherwise.
             case ("POST", "shelf", 1):
                 let values = try decode(API.ShelfEntryInput.self, request)
+                guard Self.finishedDateHolds(values) else {
+                    return StubResponse(status: 400)
+                }
                 if let repeated = try repeatOfCreate("shelf", values, request, current: { id in shelf[id].map { API.ShelfEntry(shelfEntryId: id, values: $0) } }) {
                     return repeated
                 }
@@ -345,6 +349,9 @@ final class FakeSyncBackend: @unchecked Sendable {
                 return try shelf[parts[1]].map { values in try reply(200, API.ShelfEntry(shelfEntryId: parts[1], values: values)) } ?? StubResponse(status: 404)
             case ("PUT", "shelf", 2):
                 let values = try decode(API.ShelfEntryInput.self, request)
+                guard Self.finishedDateHolds(values) else {
+                    return StubResponse(status: 400)
+                }
                 guard let old = shelf[parts[1]] else {
                     return StubResponse(status: 404)
                 }
@@ -522,6 +529,21 @@ final class FakeSyncBackend: @unchecked Sendable {
     }
 
     // MARK: - Change cursor and idempotency keys (called with the lock held)
+
+    /// The server's rule for `finished_date` (backend `finishedDateHolds`): none, or a day on a bag whose `finished`
+    /// is true and not later than one day after today's UTC date.
+    static func finishedDateHolds(_ values: API.ShelfEntryInput, now: Date = Date()) -> Bool {
+        guard let day = values.finishedDate else {
+            return true
+        }
+        guard values.finished == true else {
+            return false
+        }
+        guard let utc = TimeZone(identifier: "UTC"), let latest = API.CalendarDate(date: now.addingTimeInterval(86_400), timeZone: utc) else {
+            return false
+        }
+        return day <= latest
+    }
 
     private func changed(_ list: String, _ id: String) {
         revision += 1

@@ -6955,6 +6955,15 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - A new optional attribute (local schema version step, lightweight migration; old bags keep none, no backfill). Switching a bag to finished (switch or swipe) sets it to today's local calendar date; putting it back clears it; editing the bag, changing its bean or a sync pull keeps it. No new control, no typed text.
   - Tests: migration; flip, unflip and flip again; changing the bean resets nothing; an edit of another field keeps the date.
 
+### M16-T3 iOS: sync the finished date
+- status: done
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M16-T2, M16-T6
+- implements: ADR 0086 point 3; ADR 0025 rules unchanged
+- acceptance:
+  - `finished_date` travels in the outbox create and replace and is read back from the pull; absent stays absent; conflict and replay tests; a bag finished on one device shows its date on another; `scripts/check-no-free-text.sh` passes.
+
 ### M16-T4 Contract: the admin read route for shelf statistics
 - status: done
 - owner: contract-keeper
