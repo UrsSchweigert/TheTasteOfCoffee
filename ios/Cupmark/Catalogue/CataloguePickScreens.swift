@@ -91,6 +91,10 @@ struct RoasterCountryListScreen: View {
     @State private var model: RoasterCountryListModel
     @State private var country: RoasterCountryRow?
     @State private var describing: BeanEntryModel?
+    /// The world map above the list, once its outline has been read; without it the list stands alone.
+    @State private var map: CountryMapShapes?
+    /// The ids of the country rows on the screen now; the map colours those countries brightly.
+    @State private var visibleCountryIDs: Set<String> = []
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// The id of a letter's row, the target of the A to Z index.
@@ -143,6 +147,9 @@ struct RoasterCountryListScreen: View {
         .task {
             await model.load()
         }
+        .task {
+            map = await CountryMapStore.shapes()
+        }
         .navigationDestination(item: $country) { row in
             RoasterListScreen(context: context, country: row)
         }
@@ -161,6 +168,23 @@ struct RoasterCountryListScreen: View {
                 }
             }
         case .loaded(let sections):
+            let rows = sections.flatMap(\.rows)
+            if let map, !rows.isEmpty {
+                // The map scrolls away with the list. It is decorative: the rows below are the way for VoiceOver.
+                Section {
+                    CountryMapView(
+                        shapes: map,
+                        listed: CountryMapHighlight.listedCodes(rows),
+                        onScreen: CountryMapHighlight.onScreenCodes(visibleIDs: visibleCountryIDs, rows: rows),
+                        onSelect: { code in
+                            country = CountryMapHighlight.row(forCode: code, in: rows)
+                        }
+                    )
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 4, trailing: 16))
+                }
+            }
             ForEach(sections) { section in
                 Section {
                     // The letter is a small row of its own, not a section header: a plain list's header takes far more
@@ -177,13 +201,22 @@ struct RoasterCountryListScreen: View {
                             country = row
                         } label: {
                             PickListRowLabel(isSelected: false, isRegion: false) {
-                                Text(verbatim: row.name)
+                                HStack(spacing: 10) {
+                                    CountryFlagView(code: row.countryCode, countryID: row.countryID)
+                                    Text(verbatim: row.name)
+                                }
                             }
                             .frame(minHeight: 44)
                         }
                         .accessibilityIdentifier("catalogue-country-\(row.countryID)")
                         .denseRowInsets()
                         .id(row.id)
+                        .onAppear {
+                            visibleCountryIDs.insert(row.countryID)
+                        }
+                        .onDisappear {
+                            visibleCountryIDs.remove(row.countryID)
+                        }
                     }
                 }
                 .surfaceRow()

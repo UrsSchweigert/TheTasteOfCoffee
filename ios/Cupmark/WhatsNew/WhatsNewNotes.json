@@ -21,8 +21,7 @@
     {
       "release": 4,
       "date": "2026-12-10",
-      "tasks": ["M14-T57",
-      "M7-T146"],
+      "tasks": ["M14-T57", "M7-T146"],
       "lines": ["whats_new.r4.line1", "whats_new.r4.line2", "whats_new.r4.line3"]
     },
     {
@@ -361,6 +360,12 @@
       "date": "2026-12-18",
       "tasks": ["M12-T18", "M12-T23"],
       "lines": ["whats_new.r60.line1", "whats_new.r60.line2"]
+    },
+    {
+      "release": 61,
+      "date": "2026-12-18",
+      "tasks": ["M7-T133"],
+      "lines": ["whats_new.r61.line1", "whats_new.r61.line2"]
     }
   ]
 }

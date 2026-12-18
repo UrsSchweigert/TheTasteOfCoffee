@@ -14,6 +14,8 @@ enum SourceLicence: CaseIterable {
     case geoNames
     /// The text of the licence of that table, CC BY 4.0.
     case attribution
+    /// Natural Earth, the outlines of the world map above the country list: public domain, credited on this page anyway.
+    case naturalEarth
 
     var url: URL? {
         switch self {
@@ -22,6 +24,7 @@ enum SourceLicence: CaseIterable {
         case .coffeeDB: URL(string: "https://coffeedb.pro")
         case .geoNames: URL(string: "https://www.geonames.org")
         case .attribution: URL(string: "https://creativecommons.org/licenses/by/4.0/")
+        case .naturalEarth: URL(string: "https://www.naturalearthdata.com/about/terms-of-use/")
         }
     }
 
@@ -32,6 +35,7 @@ enum SourceLicence: CaseIterable {
         case .coffeeDB: L10n.sourcesLinkCoffeeDB
         case .geoNames: L10n.sourcesLinkGeoNames
         case .attribution: L10n.sourcesLinkAttribution
+        case .naturalEarth: L10n.sourcesLinkNaturalEarth
         }
     }
 
@@ -42,6 +46,7 @@ enum SourceLicence: CaseIterable {
         case .coffeeDB: "sources-link-coffeedb"
         case .geoNames: "sources-link-geonames"
         case .attribution: "sources-link-cc-by"
+        case .naturalEarth: "sources-link-natural-earth"
         }
     }
 }
@@ -81,6 +86,15 @@ struct SourcesScreen: View {
                     .accessibilityIdentifier("sources-geonames")
                 paragraph(L10n.sourcesGeoNamesData, licence: .geoNames, identifier: "sources-geonames-data")
                 licenceLink(.attribution)
+            }
+            .cardRow()
+            // Natural Earth: the outlines of the country map. Public domain and no credit asked; credited all the same.
+            Section {
+                Text(L10n.sourcesNaturalEarthName)
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("sources-natural-earth")
+                paragraph(L10n.sourcesNaturalEarthData, licence: .naturalEarth, identifier: "sources-natural-earth-data")
             }
             .cardRow()
         }

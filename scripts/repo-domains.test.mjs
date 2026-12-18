@@ -58,6 +58,8 @@ export const ALLOWED_HOSTS = new Set([
   'fal.run',
   'geonames.org',
   'www.geonames.org',
+  'www.naturalearthdata.com',
+  'raw.githubusercontent.com',
   'github.com',
   'token.actions.githubusercontent.com',
   'json-schema.org',

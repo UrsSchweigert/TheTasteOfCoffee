@@ -4317,6 +4317,17 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - Unit tests: `CataloguePictureLoaderTests` (one 503 hides one picture, a mix shows the good ones, many 503s never pause, the bytes path, 404 and 429 unchanged).
 - note (2026-12-09, ios-engineer, branch `task/m7-picture-regression`): the loader paused everything for 30 s to 10 min after any 503, so with about 44% of pictures answering 503 almost none showed.
 
+### M7-T133 iOS: a world map and flags on the country browse screen
+- status: done
+- owner: ios-engineer
+- depends: none
+- implements: owner phone check #448, 2026-12-09: "this page needs more love ... a world map in the upper part that colours in whatever is on screen, add the flag to the country ... this page does not yet look sexy"
+- notes: pure drawing, no new data and no network. The planner decides first (short design note) how the map is drawn without a third-party SDK (invariant 7) and with which licence for the outlines (a simple bundled outline, our own or public domain, credited), and shows the owner a mock-up before the build.
+- acceptance:
+  - The top of the screen shows a world map in which the countries listed below are coloured; scrolling the list highlights the countries on screen; a tap on a country on the map opens it.
+  - Each country row shows its flag (drawn from the country id, no network); VoiceOver reads the country name; the map is decorative for VoiceOver with the list as the accessible path.
+  - Dynamic Type, Reduce Motion and dark mode hold; no typed text; a UI test.
+
 ## M8 Own coffee database
 
 ### M8-T0 Review: what of M7 (CoffeeDB) is still wanted beside the own database

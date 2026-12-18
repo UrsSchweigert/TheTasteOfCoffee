@@ -50,7 +50,7 @@ enum Theme {
     /// 3:1 or more on espresso and on cream (`scripts/check-ios-colours.mjs`, `ThemeColourTests`).
     static let busy = Color("Busy")
     /// The rating beans, the one amber that is not the main action's pill (M14-T42): light `#94560F` (5.66:1 on
-    /// `Surface`), dark `#E8942A` (6.71:1). Amber means the score, the main action and the app's own mark, nothing else.
+    /// `Surface`), dark `#E8942A` (6.71:1). Amber means the score, the main action and the app's own mark, and the countries on the screen on the country map (drawn on its dark plate, `Theme.espresso`).
     static let amber = Color("Amber")
     /// How much espresso lies over the blurred bag graphic behind a bag's screen (`BagBackdrop`, M2-T177): a fixed
     /// amount, whatever the bag's colours. `scripts/check-ios-colours.mjs` recomputes the plates' cream text over

@@ -56,9 +56,13 @@ final class DenseListsUITests: XCTestCase {
 
         let germany = app.buttons["catalogue-country-\(countryID)"]
         XCTAssertTrue(germany.waitForExistence(timeout: 15))
+        // The world map stands above the rows and scrolls away with them: the rows are counted once it has gone.
+        app.swipeUp()
         let countries = visibleRows("catalogue-country-", in: app)
         report("countries", countries)
         XCTAssertGreaterThanOrEqual(countries, smallest(8, compact: 7, in: app), "countries on a screen")
+        app.swipeDown()
+        XCTAssertTrue(UITestKit.scrollUntilHittable(germany, in: app), "Germany is back in reach")
         germany.tap()
 
         let roaster = app.buttons["catalogue-roaster-\(roasterID)"]
