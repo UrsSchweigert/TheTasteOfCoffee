@@ -624,6 +624,10 @@ The `PUT /profile` answer is the stored profile plus `sharing` while the switch 
 
 `x-cupmark-entitlement: paid` is set on `listRoasterCountries`, `listRoasters`, `listRoasterCoffees`, `getCatalogueCoffee` and `getCataloguePicture` (`getCatalogueDaily` had it). `createBean` and `getBean` carry no marker: `createBean` answers 403 only for a body with `catalogue_coffee_id`, `getBean` never does. The header sentence of `openapi.yaml` names the five operations. The 403 answers themselves are those of 0.43.0.
 
+### Operator shelf statistics (M16-T1, T4, T5; API 0.44.0, admin 0.13.0, ADR 0086; nothing removed)
+
+`ShelfEntryInput.finished_date` (`CalendarDate`, optional, `dependentRequired` on `finished`; the server also refuses it when `finished` is not true) is the device's local date on which the bag was marked finished; it can be faked and a PUT is a full replace. The export gains `finished_date` after `finished`. `Consent.contribute_shelf_statistics` (boolean, default false, optional) is a separate opt-in, independent of `contribute_to_aggregates`; a `PUT /profile` without it stores false; the export gains the column after `sharing_opt_out`. The admin contract gains `GET /admin/shelf_stats` (`AdminShelfStatsPage`, `AdminShelfStatsItem`, `ShelfDaysBoxplot`): per bean id the counts `people`, `bags`, `finished_bags`, `finished_with_date`, `left_out` and `days_until_finished` as `p5`..`p95` (linear interpolation, PERCENTILE.INC) plus `n`, `computed_at` and `enabled`; no mean, no user id, no entry id, no name; not in `openapi.yaml`. `test/shelf-stats.test.mjs` pins all three.
+
 ### Withdrawing a published tutorial picture: admin 0.11.0, audit/v7 (M10-T26a, ADR 0092 points 5 and 7)
 
 `audit/v7/audit.json` is v6 with one id appended (v6 stays, a test pins its hash): decision `tutorial_picture_withdrawn`. The admin contract binds `audit/v7`.

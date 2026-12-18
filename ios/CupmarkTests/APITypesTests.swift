@@ -97,6 +97,7 @@ final class APITypesTests: XCTestCase {
             bagSize: first(Vocabulary.BagSize.self),
             priceBand: last(Vocabulary.PriceBand.self),
             finished: true,
+            finishedDate: day("2026-12-01"),
             position: 3,
             attributeOverrides: makeAttributes()
         )
@@ -287,7 +288,7 @@ final class APITypesTests: XCTestCase {
         let brewPage = API.BrewPage(items: [brew, brew], nextCursor: "page_3", syncCursor: "sync_2", deletedIds: [id(2)], fullResync: false)
         let recipe = try makeRecipe()
         let recipePage = API.RecipePage(items: [recipe], nextCursor: "page_4", syncCursor: "sync_3", deletedIds: [id(3)], fullResync: false)
-        let consent = API.Consent(contributeToAggregates: true, aiCoach: true, coachReview: false, sharingOptOut: false)
+        let consent = API.Consent(contributeToAggregates: true, aiCoach: true, coachReview: false, sharingOptOut: false, contributeShelfStatistics: true)
         let sharing = API.Sharing(countsInAggregates: true, optOutAvailable: true)
         let locale = try XCTUnwrap(VocabularyLanguage.allCases.first)
         let subscription = try API.Subscription(
@@ -811,7 +812,7 @@ final class APITypesTests: XCTestCase {
         XCTAssertEqual(API.Endpoint.postCoachExplanation.requestSchema, "CoachExplanationRequest")
         XCTAssertEqual(API.Endpoint.postCoachExplanation.responseSchema, "CoachExplanation")
         XCTAssertEqual(API.Endpoint.getCoachStatus.responseSchema, "CoachStatus")
-        XCTAssertEqual(API.Schemas.properties["Consent"], ["ai_coach", "coach_review", "contribute_to_aggregates", "sharing_opt_out"])
+        XCTAssertEqual(API.Schemas.properties["Consent"], ["ai_coach", "coach_review", "contribute_shelf_statistics", "contribute_to_aggregates", "sharing_opt_out"])
         XCTAssertNil(API.Schemas.properties["CoachExplanationRequest"]?.first { ["user_id", "brew_id", "bean_id", "picture"].contains($0) })
     }
 
