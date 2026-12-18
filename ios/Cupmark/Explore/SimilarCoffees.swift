@@ -8,7 +8,7 @@ import Foundation
 /// One of the person's own bags, as far as the model needs it. Made on the phone from the local store.
 struct SimilarBag: Equatable, Sendable {
     /// The person's own mean overall of the bag on the rating scale.
-    let rating: Double
+    let meanScore: Double
     /// The roaster of the bag's coffee as the server last answered it in this session, nil when not known.
     let roasterID: String?
     /// The catalogue coffee the bag was made from, nil for any other bag.
@@ -68,14 +68,14 @@ enum SimilarCoffees {
     private static let roastPoints = 1
 
     static func isBestRated(_ bag: SimilarBag) -> Bool {
-        bag.rating >= minimumRating
+        bag.meanScore >= minimumRating
     }
 
     /// The roasters to ask: those of the best-rated bags, best first, each once, at most `maximumRoasters`. A bag without a
     /// roaster adds none.
     static func roasterIDs(of bags: [SimilarBag]) -> [String] {
         let best = bags.filter(isBestRated).enumerated().sorted { first, second in
-            first.element.rating != second.element.rating ? first.element.rating > second.element.rating : first.offset < second.offset
+            first.element.meanScore != second.element.meanScore ? first.element.meanScore > second.element.meanScore : first.offset < second.offset
         }
         var ids: [String] = []
         for (_, bag) in best {
@@ -95,28 +95,28 @@ enum SimilarCoffees {
         }
         let own = Set(bags.compactMap(\.catalogueCoffeeID))
         var seen: Set<String> = []
-        var scored: [(suggestion: SimilarSuggestion, score: Int, rating: Double)] = []
+        var scored: [(suggestion: SimilarSuggestion, score: Int, meanScore: Double)] = []
         for candidate in candidates where !own.contains(candidate.catalogueCoffeeID) && seen.insert(candidate.catalogueCoffeeID).inserted {
-            var top: (shared: [SimilarAttribute], score: Int, rating: Double)?
+            var top: (shared: [SimilarAttribute], score: Int, meanScore: Double)?
             for bag in best {
                 let match = compare(bag, with: candidate)
                 guard match.score >= minimumScore else {
                     continue
                 }
-                if top == nil || match.score > top?.score ?? 0 || (match.score == top?.score && bag.rating > top?.rating ?? 0) {
-                    top = (match.shared, match.score, bag.rating)
+                if top == nil || match.score > top?.score ?? 0 || (match.score == top?.score && bag.meanScore > top?.meanScore ?? 0) {
+                    top = (match.shared, match.score, bag.meanScore)
                 }
             }
             if let top {
-                scored.append((SimilarSuggestion(candidate: candidate, shared: top.shared), top.score, top.rating))
+                scored.append((SimilarSuggestion(candidate: candidate, shared: top.shared), top.score, top.meanScore))
             }
         }
         scored.sort { first, second in
             if first.score != second.score {
                 return first.score > second.score
             }
-            if first.rating != second.rating {
-                return first.rating > second.rating
+            if first.meanScore != second.meanScore {
+                return first.meanScore > second.meanScore
             }
             return first.suggestion.id < second.suggestion.id
         }

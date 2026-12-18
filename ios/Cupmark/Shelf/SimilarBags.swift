@@ -37,7 +37,7 @@ extension SimilarBag {
                 names[roaster.roasterId] = roaster.name
             }
             bags.append(SimilarBag(
-                rating: mean,
+                meanScore: mean,
                 roasterID: roaster?.roasterId,
                 catalogueCoffeeID: entry.bean?.catalogueCoffeeID,
                 origin: value(.origin).flatMap { Vocabulary.Origin(rawValue: $0) },
@@ -47,5 +47,21 @@ extension SimilarBag {
             ))
         }
         return (bags, names)
+    }
+}
+
+extension SimilarCoffeesSource {
+    /// The source of a signed-in account: its store, and the roaster route of its API client when there is one.
+    @MainActor
+    static func live(store: AccountStore, client: APIClient?) -> SimilarCoffeesSource {
+        SimilarCoffeesSource(
+            bags: { SimilarBag.list(from: store) },
+            read: client.map { client in
+                { @Sendable roasterID in
+                    try await client.roasterCoffeesResult(roasterID, limit: SimilarCoffeesModel.pageLimit)
+                }
+            },
+            session: store.catalogueSession
+        )
     }
 }
