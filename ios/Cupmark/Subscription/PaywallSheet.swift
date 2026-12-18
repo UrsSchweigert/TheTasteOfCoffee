@@ -16,6 +16,8 @@ import SwiftUI
 /// `paywall-manage`, `paywall-terms`, `paywall-privacy`, `paywall-not-now`, `paywall-notice`, `paywall-unavailable`.
 struct PaywallSheet: View {
     @State private var model: PaywallModel
+    /// The line of the locked teaser that opened the paywall (ADR 0093 point 6); nil when another entry opened it.
+    private let teaser: String?
     /// The system's sheet of the user's subscriptions is open.
     @State private var isManaging = false
     @Environment(\.dismiss) private var dismiss
@@ -23,7 +25,8 @@ struct PaywallSheet: View {
     @Environment(\.legalLinks) private var links
     @Environment(\.locale) private var locale
 
-    init(store: (any SubscriptionStore)?) {
+    init(store: (any SubscriptionStore)?, teaser: String? = nil) {
+        self.teaser = teaser
         _model = State(initialValue: PaywallModel(store: store))
     }
 
@@ -76,6 +79,11 @@ struct PaywallSheet: View {
                 .font(.title3.bold())
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
+            if let teaser {
+                Text(verbatim: teaser)
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityIdentifier("paywall-teaser")
+            }
             situationLine
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Theme.accent)

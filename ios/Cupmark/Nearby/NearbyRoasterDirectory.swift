@@ -23,6 +23,9 @@ struct NearbyRoasterDirectory {
     let readRoasters: RoasterRead
     var tables: CityTableStore = .shared
     var townLocator: TownLocating?
+    /// False for a person without paid access (ADR 0093 point 4): the directory reads nothing and gives nothing, so
+    /// only Apple Maps places are listed.
+    var isOpen = true
 
     /// The directory of the app's API client.
     static func live(client: APIClient, session: CatalogueSession, locale: Locale, townLocator: TownLocating?) -> NearbyRoasterDirectory {
@@ -40,7 +43,7 @@ struct NearbyRoasterDirectory {
     /// The lists of every listed country with a place within `radiusMeters`; nil when the lookup is off or the city table
     /// cannot be read. Throws when a list cannot be read.
     func read(around position: NearbyCoordinate, radiusMeters: Double) async throws -> NearbyDirectoryRead? {
-        guard let table = await tables.table() else {
+        guard isOpen, let table = await tables.table() else {
             return nil
         }
         let listed = try await countryList()

@@ -26,7 +26,7 @@ import Foundation
 ///   (`UITestCataloguePickMode`): made-up countries, a roaster list in two pages, a roaster's coffees, the coffee's
 ///   detail, and `POST /beans` the bean from the picked coffee; or `not_available`; or 503.
 ///   `GET /catalogue_daily` (M7-T102) answers the three coffees of the day in `ok` and `many`, and 503 in `off` and
-///   `unreachable`.
+///   `unreachable`. In `locked` every one of these routes answers 403 and the launch is a free person's (ADR 0093).
 /// - Every other request answers 503, which the app treats as "unavailable for now": a screen
 ///   that asks for something else shows its offline state, and nothing waits forever.
 enum UITestAPI {
@@ -386,6 +386,9 @@ enum UITestCataloguePickMode: String, Sendable {
     case off
     /// CoffeeDB cannot be asked: the pick-flow routes answer 503.
     case unreachable
+    /// A free person (ADR 0093): every CoffeeDB route answers 403 `entitlement_required`, and the launch's CoffeeDB
+    /// entitlement is `free` (`UITestLaunch.coffeeDBProvider`), so the app asks only the two daily probes.
+    case locked
 
     static var ofProcess: UITestCataloguePickMode? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -407,6 +410,9 @@ enum UITestCataloguePickMode: String, Sendable {
         switch self {
         case .unreachable:
             return (503, Data())
+        case .locked:
+            // The count of these requests is what the tests read: the app asks each probe path at most once a day.
+            return (403, Data())
         case .off:
             if parts.first == "catalogue_daily" {
                 // The lookup is off: the server answers 503 and the section is hidden (M7-T102).

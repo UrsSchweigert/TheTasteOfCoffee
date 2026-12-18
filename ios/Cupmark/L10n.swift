@@ -1083,6 +1083,9 @@ enum L10n {
     static var syncIssuesRetry: LocalizedStringKey { "sync_issues.retry" }
     static var syncIssuesSaveFailed: LocalizedStringKey { "sync_issues.save_failed" }
     static var syncIssuesTitle: LocalizedStringKey { "sync_issues.title" }
+    static var teaserArtisans: String { String(localized: "teaser.artisans") }
+    static var teaserHighlight: String { String(localized: "teaser.highlight") }
+    static var teaserRoasters: String { String(localized: "teaser.roasters") }
     static var testDataAdd: LocalizedStringKey { "test_data.add" }
     static var testDataAdded: LocalizedStringKey { "test_data.added" }
     static var testDataAlreadyThere: LocalizedStringKey { "test_data.already_there" }
@@ -1293,6 +1296,9 @@ enum L10n {
     static var whatsNewR57Line2: LocalizedStringKey { "whats_new.r57.line2" }
     static var whatsNewR58Line1: LocalizedStringKey { "whats_new.r58.line1" }
     static var whatsNewR58Line2: LocalizedStringKey { "whats_new.r58.line2" }
+    static var whatsNewR59Line1: LocalizedStringKey { "whats_new.r59.line1" }
+    static var whatsNewR59Line2: LocalizedStringKey { "whats_new.r59.line2" }
+    static var whatsNewR59Line3: LocalizedStringKey { "whats_new.r59.line3" }
     static var whatsNewR6Line1: LocalizedStringKey { "whats_new.r6.line1" }
     static var whatsNewR6Line2: LocalizedStringKey { "whats_new.r6.line2" }
     static var whatsNewR7Line1: LocalizedStringKey { "whats_new.r7.line1" }

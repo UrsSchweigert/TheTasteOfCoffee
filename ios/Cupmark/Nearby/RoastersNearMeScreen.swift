@@ -24,8 +24,13 @@ struct RoastersNearMeScreen: View {
     @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
 
-    init(context: CatalogueListContext, services: NearbyServices) {
+    /// A free or expired person after a 403 (ADR 0093 point 6): one line under the Apple results, opening the paywall.
+    private let showsTeaser: Bool
+
+    /// `coffeeDBIsOpen` is false without paid access: the list holds Apple Maps places only and asks no roaster list.
+    init(context: CatalogueListContext, services: NearbyServices, coffeeDBIsOpen: Bool = true, showsTeaser: Bool = false) {
         self.context = context
+        self.showsTeaser = showsTeaser
         settings = services.settings
         let client = context.client
         _model = State(initialValue: RoastersNearMeModel(
@@ -38,7 +43,8 @@ struct RoastersNearMeScreen: View {
                 try await client.listRoasters(countryID: id, cursor: cursor, limit: NearMeRules.pageSize)
             },
             townLocator: services.townLocator,
-            search: services.search
+            search: services.search,
+            coffeeDBIsOpen: coffeeDBIsOpen
         ))
     }
 
@@ -299,6 +305,13 @@ struct RoastersNearMeScreen: View {
                     .secondaryText()
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("near-me-centre")
+            }
+            .surfaceRow()
+        }
+        if showsTeaser {
+            // One line under the Apple results (ADR 0093 point 6): the app's own text, opening the paywall.
+            Section {
+                CoffeeDBTeaserLine(teaser: CoffeeDBTeaserModel(kind: .artisans))
             }
             .surfaceRow()
         }

@@ -53,6 +53,8 @@ struct ShelfScreen: View {
     @State var exploreSection = ExploreSectionModel()
     /// The day's three coffees of "New today" (M7-T102): held in memory for the life of the title screen, never stored.
     @State var newToday = NewTodayModel.forScreen()
+    /// Whether CoffeeDB may be asked for this person, and whether a locked teaser shows (ADR 0093 points 4 to 6).
+    @State var coffeeDB = CoffeeDBAccess()
     /// The day's counts of the Highlight's looks live in `UserDefaults`.
     let highlightLedger = HighlightDayLedger()
     @State var communityShelf = CommunityShelfModel()
@@ -69,6 +71,7 @@ struct ShelfScreen: View {
     @State var isShowingWhatsNew = false
     @Environment(\.whatsNewSetting) var whatsNewSetting
     @Environment(\.entitlementProvider) var entitlementProvider
+    @Environment(\.coffeeDBProvider) var coffeeDBProvider
     @Environment(\.offerPreview) var offerPreview
     /// The root stack's path, to push the gallery from the photo section's header (M2-T59).
     @Environment(\.rootNavigationPath) var rootPath

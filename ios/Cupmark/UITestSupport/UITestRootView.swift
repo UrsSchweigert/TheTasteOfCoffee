@@ -277,6 +277,8 @@ final class UITestHarness {
                     // Where the app makes the account's provider, not at the top: the screens get it only
                     // through the app's own injection, so a pushed screen that misses it fails a UI test (M4-T22).
                     .environment(\.entitlementProviderOverride, launch.entitlementProvider)
+                    // Whether CoffeeDB may be asked: a paid person's, except in the locked pick mode (ADR 0093).
+                    .environment(\.coffeeDBProviderOverride, launch.coffeeDBProvider)
                     .environment(\.subscriptionStore, subscriptions)
                     // The welcome only for the UI tests that ask for it (M2-T124).
                     .environment(\.welcomeSetting, welcomeSetting)
@@ -294,6 +296,7 @@ final class UITestHarness {
                     .environment(\.apiClient, client)
                     // The fixed entitlement of the launch, so the private notes row is testable (M4-T20).
                     .environment(\.entitlementProvider, launch.entitlementProvider)
+                    .environment(\.coffeeDBProviderOverride, launch.coffeeDBProvider)
                     // The community loader of the stub client, for the screens shown on their own (M4-T23); a launch
                     // through `RootView` gets the app's own, made above the stack.
                     .environment(\.communityLoader, CommunityLoader(reader: client))

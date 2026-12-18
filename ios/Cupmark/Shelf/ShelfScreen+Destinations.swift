@@ -69,7 +69,9 @@ extension ShelfScreen {
             if let apiClient {
                 RoastersNearMeScreen(
                     context: browsingContext(client: apiClient),
-                    services: nearbyServices
+                    services: nearbyServices,
+                    coffeeDBIsOpen: coffeeDB.isOpen,
+                    showsTeaser: coffeeDB.showsRoasterTeaser
                 )
                 .environment(\.noteStore, store)
             }

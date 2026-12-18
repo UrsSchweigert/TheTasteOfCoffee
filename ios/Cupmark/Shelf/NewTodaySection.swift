@@ -15,13 +15,23 @@ struct NewTodaySection: View {
     var phase: HomeSectionPhase = .shown
     var screenWidth: CGFloat = 0
     var screenHeight: CGFloat = 0
+    /// A free or expired person after a 403 (ADR 0093 point 6): one locked card in place of the coffees, the app's own line
+    /// and stock bag art, opening the paywall. Identifier: `teaser-highlight`.
+    var showsTeaser = false
     @Environment(\.rootNavigationPath) private var rootPath
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         // Every card at once, like any bag; a candidate whose look settled as unusable is left out (M7-T146).
         let cards = looks.visible(model.cards)
-        if phase == .placeholder {
+        if showsTeaser {
+            Section {
+                HomeSectionHead(title: L10n.homeNewTodayHeader, identifier: "home-new-today-header")
+                    .homeRow(above: .block)
+                CoffeeDBHighlightTeaserCard()
+                    .homeRow(above: .item)
+            }
+        } else if phase == .placeholder {
             // The board's exact height, empty (M14-T48): three bags, as the day has.
             Section {
                 HomeSectionHead(title: L10n.homeNewTodayHeader, identifier: "home-new-today-header-held")

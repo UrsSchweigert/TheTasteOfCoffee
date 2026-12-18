@@ -81,6 +81,9 @@ final class NewTodayModel {
     /// list is shown while the next one is fetched.
     private var shownUntil: Date?
     private var hasClient = true
+    /// The person has no paid access (ADR 0093 point 4): no list is shown, kept or asked for. The title screen's teaser
+    /// stands in the place when the server says the path needs a subscription.
+    private(set) var isLocked = false
     private var hasRead = false
     private var triedKept = false
     /// The load under way, shared by every caller.
@@ -126,7 +129,7 @@ final class NewTodayModel {
     #endif
 
     var state: HighlightLoadState {
-        if !hasClient {
+        if !hasClient || isLocked {
             return .unavailable
         }
         if !cards.isEmpty {
@@ -138,7 +141,7 @@ final class NewTodayModel {
     /// The cards to show: up to three, in the server's order, those with a name and a roaster. A list stays until it is
     /// 24 hours old, also past its day, while the next one is fetched.
     var cards: [NewTodayCard] {
-        guard let answer, isShowable else {
+        guard !isLocked, let answer, isShowable else {
             return []
         }
         return NewTodayModel.cards(from: answer)
@@ -150,7 +153,7 @@ final class NewTodayModel {
 
     /// The coffees the phone may test in idle time (M7-T146); none past the held answer or from an older server.
     var lookCandidates: [API.HighlightLookCandidate] {
-        guard let answer, isCurrent else {
+        guard !isLocked, let answer, isCurrent else {
             return []
         }
         return answer.lookCandidates ?? []
@@ -158,7 +161,7 @@ final class NewTodayModel {
 
     /// The pick of a card by its id, for the coffee page.
     func item(coffeeID: String) -> API.CatalogueDailyItem? {
-        guard let answer, isShowable else {
+        guard !isLocked, let answer, isShowable else {
             return nil
         }
         return answer.coffees.first { item in item.coffee.catalogueCoffeeId == coffeeID }
@@ -198,7 +201,7 @@ final class NewTodayModel {
     /// Shows the kept list, once, before anything is asked (no request, no wait). Called by `load`; a view may call it
     /// first so the list is on the first frame.
     func showKept() {
-        guard !triedKept else {
+        guard !triedKept, !isLocked else {
             return
         }
         triedKept = true
@@ -215,6 +218,9 @@ final class NewTodayModel {
     /// for it and makes no request. Returns when the load has an answer or every try failed. Without `read` (no client)
     /// nothing is shown.
     func load(read: Read?, deadline: Duration = NewTodayModel.deadline) async {
+        guard !isLocked else {
+            return
+        }
         guard let read else {
             hasClient = false
             answer = nil
@@ -238,6 +244,25 @@ final class NewTodayModel {
         await task.value
     }
 
+    /// No paid access: the held and the kept list are dropped, a load under way is cancelled and nothing is asked until
+    /// `unlock()`. CoffeeDB's text is not kept for a person who may not see it.
+    func lock() {
+        guard !isLocked else {
+            return
+        }
+        isLocked = true
+        run?.cancel()
+        answer = nil
+        freshUntil = nil
+        shownUntil = nil
+        keeper?.remove()
+    }
+
+    /// Paid access again: the section reads as on any start.
+    func unlock() {
+        isLocked = false
+    }
+
     private func runTries(read: @escaping Read, deadline: Duration) async {
         defer {
             isLoading = false
@@ -251,6 +276,9 @@ final class NewTodayModel {
             let started = now()
             let (result, outcome) = await NewTodayModel.attempt(of: read, within: deadline)
             let milliseconds = Int(now().timeIntervalSince(started) * 1000)
+            if isLocked {
+                return
+            }
             if let result {
                 if NewTodayModel.cards(from: result).isEmpty {
                     Self.log.info("try \(attempt + 1, privacy: .public) empty after \(milliseconds, privacy: .public) ms")

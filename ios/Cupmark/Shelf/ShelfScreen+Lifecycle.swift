@@ -29,14 +29,19 @@ extension ShelfScreen {
             }
         }
         .onAppear {
+            // The bags' looks ask CoffeeDB only while the person has paid access, from the first look on.
+            connectBagLooks()
             // The store is read: the top of the screen may be drawn (M14-T48).
             screen.appeared(reload: { reloadHome() })
             registerUsualBrewShortcut()
             offerWelcomeIfDue()
             askForConfirmationIfDue()
             offerWhatsNewIfDue()
-            startNearby()
-            reportNearbyIfSettled()
+            // The nearby strips know the entitlement before they read the CoffeeDB lists.
+            Task {
+                await startNearby()
+                reportNearbyIfSettled()
+            }
         }
         // The free Explore rows are asked again each time the screen appears (M19-T14: a view modifier, not a loose `Task`).
         .task {
@@ -125,6 +130,8 @@ extension ShelfScreen {
         }
         .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
             Task {
+                // CoffeeDB follows the entitlement: the lists, the highlight and the globe come or go.
+                await coffeeDBAccessChanged()
                 await trialBanner.reload(from: entitlementProvider)
                 await loadShelfCommunity()
                 // A purchase shows the community shelf; an ended entitlement clears it (M7-T127).
@@ -151,8 +158,8 @@ extension ShelfScreen {
                 store.bagLookLibrary.retryFailed()
                 reloadHome()
                 askForConfirmationIfDue()
-                startNearby()
                 Task {
+                    await startNearby()
                     await checkExploreSection(again: true)
                     // Only a day that has passed asks again (the held answer is current until `next_change_at`).
                     await loadHighlight()

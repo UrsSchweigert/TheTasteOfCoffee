@@ -16068,6 +16068,60 @@
         }
       }
     },
+    "teaser.highlight" : {
+      "comment" : "Locked teaser card in place of Highlight of the day, for a person without a subscription; opens the paywall.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeden Tag drei neue Kaffees von deutschen Röstereien, mit einem Abo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Three new coffees from German roasters every day, with a subscription"
+          }
+        }
+      }
+    },
+    "teaser.roasters" : {
+      "comment" : "Locked teaser behind the globe of the roaster row; the line the paywall opens with.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Röstereien aus vielen Ländern, mit einem Abo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roasters from many countries, with a subscription"
+          }
+        }
+      }
+    },
+    "teaser.artisans" : {
+      "comment" : "One line under the Apple Maps results of More Artisans, for a person without a subscription; opens the paywall.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr Specialty-Röstereien mit einem Abo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More specialty roasters with a subscription"
+          }
+        }
+      }
+    },
     "dial_in.next_time.title" : {
       "comment" : "Result card after a saved rating (M12-T22). Heading of the dial-in advice.",
       "extractionState" : "manual",
@@ -24911,6 +24965,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The rankings in Explore are now cards with a picture."
+          }
+        }
+      }
+    },
+    "whats_new.r59.line1" : {
+      "comment" : "What's new, line 1 of release 59.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlight des Tages und die Röstereilisten gehören jetzt zum Abo."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlight of the day and the roaster lists now come with a subscription."
+          }
+        }
+      }
+    },
+    "whats_new.r59.line2" : {
+      "comment" : "What's new, line 2 of release 59.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Abo siehst du dort einen kurzen Hinweis, und Weitere Artisan Röstereien zeigt die Orte aus Apple Karten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without a subscription you see a short note in their place, and More Artisans shows the places from Apple Maps."
+          }
+        }
+      }
+    },
+    "whats_new.r59.line3" : {
+      "comment" : "What's new, line 3 of release 59.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffees, die du schon gespeichert hast, behalten ihren Namen. Mit Abo ändert sich für dich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffees you saved earlier keep their name. With a subscription nothing changes for you."
           }
         }
       }
