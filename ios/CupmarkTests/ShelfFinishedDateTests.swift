@@ -5,8 +5,9 @@ import XCTest
 /// The day a bag was finished (ADR 0086 point 3), kept in the local store as `StoredShelfEntry.finishedDateRaw`.
 ///
 /// Switching a bag to finished (the switch on the bag screen or the swipe on the shelf) records the person's own
-/// calendar day; putting it back clears it; an edit of another value, a change of coffee and a pull keep it. A store of
-/// version 14 migrates with every bag on no date (no backfill). The date is not sent yet: the bodies leave it out.
+/// calendar day; putting it back clears it; an edit of another value, a change of coffee and a pull without a server day
+/// keep it. A store of version 14 migrates with every bag on no date (no backfill). The sync of the day is in
+/// `ShelfFinishedDateSyncTests`.
 @MainActor
 final class ShelfFinishedDateTests: XCTestCase {
     private struct WriteFailed: Error {}
@@ -289,9 +290,9 @@ final class ShelfFinishedDateTests: XCTestCase {
         XCTAssertTrue(try store.outboxOperations().isEmpty)
     }
 
-    // MARK: - Not sent yet
+    // MARK: - Sent
 
-    func testTheBodyOfAFinishedBagLeavesTheDateOut() throws {
+    func testTheBodyOfAFinishedBagCarriesTheDate() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         try store.setFinished(true, for: entry, now: evening, calendar: try berlin())
@@ -299,6 +300,6 @@ final class ShelfFinishedDateTests: XCTestCase {
         let input = try entry.apiInput()
 
         XCTAssertEqual(input.finished, true)
-        XCTAssertNil(input.finishedDate)
+        XCTAssertEqual(input.finishedDate, try StoreFixtures.day("2026-12-17"))
     }
 }
