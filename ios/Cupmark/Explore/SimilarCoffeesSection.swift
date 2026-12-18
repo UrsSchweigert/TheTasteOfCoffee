@@ -61,21 +61,29 @@ struct SimilarCoffeesSection: View {
         case .suggestions(let suggestions):
             Section {
                 ForEach(suggestions) { suggestion in
-                    SimilarCoffeeRow(
-                        suggestion: suggestion,
-                        maker: model.roasterNames[suggestion.candidate.roasterID],
-                        reason: SimilarReason.text(suggestion.shared, vocabulary: vocabulary, language: language)
-                    )
+                    VStack(alignment: .leading, spacing: 0) {
+                        SimilarCoffeeRow(
+                            suggestion: suggestion,
+                            maker: model.roasterNames[suggestion.candidate.roasterID],
+                            reason: SimilarReason.text(suggestion.shared, vocabulary: vocabulary, language: language)
+                        )
+                        // The credit stands next to each record and opens its page only on a tap (a link that is not https on
+                        // coffeedb.pro was dropped, so its credit is plain text).
+                        if let url = suggestion.candidate.creditURL {
+                            CataloguePickCredit(url: url, hint: L10n.catalogueCoffeeCreditHint, identifier: "similar-credit")
+                        } else {
+                            Text(L10n.catalogueCredit)
+                                .font(.footnote)
+                                .secondaryText()
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
+                    }
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L10n.similarNote)
-                    Text(L10n.catalogueCredit)
-                }
+                Text(L10n.similarNote)
                 .font(.footnote)
                 .secondaryText()
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
             } header: {
                 header
             }

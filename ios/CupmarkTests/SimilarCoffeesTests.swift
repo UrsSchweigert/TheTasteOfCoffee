@@ -17,11 +17,11 @@ final class SimilarCoffeesTests: XCTestCase {
 
     nonisolated private static func candidate(
         _ id: Int, roaster: String? = nil, origin: Vocabulary.Origin? = nil, process: Vocabulary.Process? = nil,
-        roast: Vocabulary.RoastLevel? = nil, categories: [Vocabulary.FlavourCategory]? = nil
+        roast: Vocabulary.RoastLevel? = nil, categories: [Vocabulary.FlavourCategory]? = nil, creditURL: URL? = nil
     ) -> SimilarCandidate {
         SimilarCandidate(
             catalogueCoffeeID: String(format: "C%02d", id), name: "Coffee \(id)", roasterID: roaster ?? Self.roasterA,
-            origin: origin, process: process, roastLevel: roast, flavourCategories: categories
+            origin: origin, process: process, roastLevel: roast, flavourCategories: categories, creditURL: creditURL
         )
     }
 
@@ -190,7 +190,10 @@ final class SimilarCoffeesTests: XCTestCase {
         }
         let model = SimilarCoffeesModel()
         await model.load(entitlement: entitled, bags: bags, read: mixed, session: CatalogueSession())
-        XCTAssertEqual(model.state, .suggestions(SimilarCoffees.suggestions(bags: bags, candidates: [Self.candidate(7, roaster: Self.roasterB, origin: .ethiopia)])))
+        guard case .suggestions(let list) = model.state else {
+            return XCTFail("the second roaster still counts")
+        }
+        XCTAssertEqual(list.map(\.id), ["C07"])
         let limited = Recorder()
         let capped = read(limited) { _ in throw APIError.tooManyRequests }
         await SimilarCoffeesModel().load(entitlement: entitled, bags: bags, read: capped, session: CatalogueSession())
@@ -198,8 +201,22 @@ final class SimilarCoffeesTests: XCTestCase {
         XCTAssertEqual(seen.count, 1, "a 429 stops the remaining roasters")
     }
 
-    func testNoPictureLinkOrRoasterTextIsKeptOfACandidate() {
+    func testNoPictureIsKeptOfACandidate() {
         let labels = Mirror(reflecting: Self.candidate(1)).children.compactMap(\.label)
-        XCTAssertFalse(labels.contains { $0.lowercased().contains("image") || $0.lowercased().contains("url") || $0.lowercased().contains("picture") })
+        XCTAssertFalse(labels.contains { $0.lowercased().contains("image") || $0.lowercased().contains("picture") })
+    }
+
+    func testOnlyAnHttpsCoffeeDBLinkIsKeptForTheCredit() {
+        func credit(_ url: String) -> URL? {
+            let coffee = API.CatalogueCoffee(
+                catalogueCoffeeId: "C01", name: "Coffee", available: true, vocabularyVersion: Vocabulary.version,
+                prefillAttributes: API.BeanAttributes(), coffeedbUrl: url
+            )
+            return SimilarCoffeesModel.candidates(of: API.CatalogueCoffeePage(items: [coffee]), roaster: Self.roasterA).first?.creditURL
+        }
+        XCTAssertEqual(credit("https://coffeedb.pro/coffees/x")?.host, "coffeedb.pro")
+        XCTAssertNil(credit("http://coffeedb.pro/coffees/x"), "not https")
+        XCTAssertNil(credit("https://example.com/coffees/x"), "not on coffeedb.pro")
+        XCTAssertNil(credit("javascript:alert(1)"))
     }
 }

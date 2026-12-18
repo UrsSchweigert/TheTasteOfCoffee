@@ -31,6 +31,8 @@ struct SimilarCandidate: Equatable, Sendable, Identifiable {
     let roastLevel: Vocabulary.RoastLevel?
     /// The categories the roaster declares; nil means not known, which is not the same as none.
     let flavourCategories: [Vocabulary.FlavourCategory]?
+    /// The coffee's page on coffeedb.pro, the target of its credit; nil unless it is https on coffeedb.pro.
+    var creditURL: URL?
 
     var id: String { catalogueCoffeeID }
 }

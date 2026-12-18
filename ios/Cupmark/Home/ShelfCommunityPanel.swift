@@ -22,11 +22,15 @@ struct ShelfCommunityPanel: View {
     @State private var isDetailsOpen = false
     @AccessibilityFocusState private var headFocused: Bool
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 8) {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+            layout {
                 head
                 closeButton
             }

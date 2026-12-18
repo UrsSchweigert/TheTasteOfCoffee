@@ -82,7 +82,7 @@ final class SimilarCoffeesModel {
         state = suggestions.isEmpty ? .hidden : .suggestions(suggestions)
     }
 
-    /// The offered coffees of a page as candidates. The picture, the link and the roaster's texts are left behind.
+    /// The offered coffees of a page as candidates. The picture and the roaster's texts are left behind.
     static func candidates(of page: API.CatalogueCoffeePage, roaster roasterID: String) -> [SimilarCandidate] {
         page.items.filter(\.available).map { coffee in
             SimilarCandidate(
@@ -92,7 +92,8 @@ final class SimilarCoffeesModel {
                 origin: coffee.prefillAttributes.origin,
                 process: coffee.prefillAttributes.process,
                 roastLevel: coffee.prefillAttributes.roastLevel,
-                flavourCategories: coffee.flavourCategories
+                flavourCategories: coffee.flavourCategories,
+                creditURL: CatalogueRecord.creditURL(coffee.coffeedbUrl)
             )
         }
     }

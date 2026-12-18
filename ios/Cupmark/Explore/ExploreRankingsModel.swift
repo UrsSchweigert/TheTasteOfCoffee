@@ -206,7 +206,8 @@ final class ExploreRankingsModel {
         rows += added
         placesSeen = first - 1 + page.items.count
         nextCursor = page.nextCursor
-        state = rows.isEmpty ? .empty : .loaded
+        // Pages of places that are all under the minimum leave no rows: more pages may follow, so it is not empty yet.
+        state = rows.isEmpty && nextCursor == nil ? .empty : .loaded
     }
 
     /// Reads the names the rows still need (ids only are sent): at most two at a time, never one the shelf has or this

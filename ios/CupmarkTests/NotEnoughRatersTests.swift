@@ -71,6 +71,15 @@ final class NotEnoughRatersTests: XCTestCase {
         XCTAssertEqual(model.rows.map(\.rank), [2], "the server's rank is kept")
     }
 
+    func testAPageOfPlacesAllUnderTheThresholdIsNotEmptyWhileACursorRemains() async throws {
+        let page = API.RankingPage(status: .ok, items: [API.RankingItem(beanId: beanID, overall: 4.5, raters: 2)], nextCursor: "next")
+        let model = ExploreRankingsModel(reader: StubRankings(page: page), names: ExploreNames())
+        await model.load(entitlement: entitled)
+        XCTAssertTrue(model.rows.isEmpty)
+        XCTAssertEqual(model.state, .loaded)
+        XCTAssertNotNil(model.nextCursor)
+    }
+
     func testTheEmptyStatesHaveNoFieldForACount() {
         for state in [CommunityState.notEnoughRatings, .locked, .hidden] {
             XCTAssertTrue(Mirror(reflecting: state).children.isEmpty, "\(state)")
