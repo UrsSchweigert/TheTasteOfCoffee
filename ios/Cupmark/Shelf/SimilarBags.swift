@@ -37,7 +37,7 @@ extension SimilarBag {
                 names[roaster.roasterId] = roaster.name
             }
             bags.append(SimilarBag(
-                meanScore: mean,
+                ownMean: mean,
                 roasterID: roaster?.roasterId,
                 catalogueCoffeeID: entry.bean?.catalogueCoffeeID,
                 origin: value(.origin).flatMap { Vocabulary.Origin(rawValue: $0) },

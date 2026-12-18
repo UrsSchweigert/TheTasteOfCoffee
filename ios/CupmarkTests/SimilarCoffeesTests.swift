@@ -12,7 +12,7 @@ final class SimilarCoffeesTests: XCTestCase {
         _ rating: Double, roaster: String? = nil, coffee: String? = nil, origin: Vocabulary.Origin? = nil,
         process: Vocabulary.Process? = nil, roast: Vocabulary.RoastLevel? = nil, notes: [Vocabulary.FlavourNote] = []
     ) -> SimilarBag {
-        SimilarBag(meanScore: rating, roasterID: roaster, catalogueCoffeeID: coffee, origin: origin, process: process, roastLevel: roast, flavourNotes: notes)
+        SimilarBag(ownMean: rating, roasterID: roaster, catalogueCoffeeID: coffee, origin: origin, process: process, roastLevel: roast, flavourNotes: notes)
     }
 
     nonisolated private static func candidate(
