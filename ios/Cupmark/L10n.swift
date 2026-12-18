@@ -1003,7 +1003,10 @@ enum L10n {
     static var sourcesLinkAttributionShareAlike: LocalizedStringKey { "sources.link.cc_by_sa" }
     static var sourcesLinkCoffeeDB: LocalizedStringKey { "sources.link.coffeedb" }
     static var sourcesLinkGeoNames: LocalizedStringKey { "sources.link.geonames" }
+    static var sourcesLinkNaturalEarth: LocalizedStringKey { "sources.link.natural_earth" }
     static var sourcesLinkOpenDatabase: LocalizedStringKey { "sources.link.odbl" }
+    static var sourcesNaturalEarthData: LocalizedStringKey { "sources.natural_earth.data" }
+    static var sourcesNaturalEarthName: LocalizedStringKey { "sources.natural_earth.name" }
     static var sourcesOpenFoodFactsData: LocalizedStringKey { "sources.open_food_facts.data" }
     static var sourcesOpenFoodFactsName: LocalizedStringKey { "sources.open_food_facts.name" }
     static var sourcesOpenFoodFactsPictures: LocalizedStringKey { "sources.open_food_facts.pictures" }
@@ -1309,6 +1312,8 @@ enum L10n {
     static var whatsNewR6Line2: LocalizedStringKey { "whats_new.r6.line2" }
     static var whatsNewR60Line1: LocalizedStringKey { "whats_new.r60.line1" }
     static var whatsNewR60Line2: LocalizedStringKey { "whats_new.r60.line2" }
+    static var whatsNewR61Line1: LocalizedStringKey { "whats_new.r61.line1" }
+    static var whatsNewR61Line2: LocalizedStringKey { "whats_new.r61.line2" }
     static var whatsNewR7Line1: LocalizedStringKey { "whats_new.r7.line1" }
     static var whatsNewR7Line2: LocalizedStringKey { "whats_new.r7.line2" }
     static var whatsNewR8Line1: LocalizedStringKey { "whats_new.r8.line1" }
