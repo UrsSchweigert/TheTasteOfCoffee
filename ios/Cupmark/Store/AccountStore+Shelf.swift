@@ -57,10 +57,18 @@ extension AccountStore {
     /// leaves it (its position is removed), a bag put back joins it at the end (`placeAtEnd`, which
     /// may renumber the other current bags and queue them too).
     ///
+    /// Finishing the bag records the day `now` falls on in `calendar`'s time zone as its finished date (ADR 0086
+    /// point 3); putting it back clears the date (`StoredShelfEntry.markFinished`).
+    ///
     /// Returns false and writes nothing when the entry already has the value or is removed on the
     /// device (`pendingDelete`). On failure nothing is changed: the write runs apart (`writeApart`).
     @discardableResult
-    func setFinished(_ finished: Bool, for entry: StoredShelfEntry) throws -> Bool {
+    func setFinished(
+        _ finished: Bool,
+        for entry: StoredShelfEntry,
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) throws -> Bool {
         guard entry.syncState != .pendingDelete, entry.finished != finished else {
             return false
         }
@@ -69,7 +77,7 @@ extension AccountStore {
             guard let entry = try shelfEntry(localID: localID) else {
                 throw WriteApartError.modelNotFound
             }
-            entry.finished = finished
+            entry.markFinished(finished, now: now, calendar: calendar)
             if finished {
                 entry.position = nil
             } else {
@@ -84,8 +92,9 @@ extension AccountStore {
 
     /// Puts `entry` on `bean`, also while it has brews (ADR 0064): one local write of the bag and one queued update,
     /// offline too. The brews do not change and queue nothing: a brew's coffee is its bag's, so its rating, photos
-    /// and notes follow, and the personal statistics with them. The bag keeps its dates, size, price, finished state,
-    /// order, own characteristics, own name and own maker; its own package photo goes after the save (M2-T129).
+    /// and notes follow, and the personal statistics with them. The bag keeps its dates (its finished date too), size,
+    /// price, finished state, order, own characteristics, own name and own maker; its own package photo goes after the
+    /// save (M2-T129).
     /// A pending scan the bag was the last live bag of is dropped with its operations. Returns false and writes
     /// nothing when the bag already has that coffee or is removed on the device. On failure nothing is changed: the
     /// write runs apart (`writeApart`), on the bag and the bean of its own context.

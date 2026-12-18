@@ -118,15 +118,16 @@ final class StoreBaselineTests: XCTestCase {
 
     // MARK: - The baseline
 
-    func testAStoreOfVersion13IsMigratedToVersion14AndKeepsEveryItem() throws {
+    func testAStoreOfVersion13IsMigratedToTheCurrentVersionAndKeepsEveryItem() throws {
         let (folder, file) = try copyFixture("schema13-build.store")
         XCTAssertFalse(StoreOpening.isOfAnotherSchema(file), "version 13 is a known schema: never a reason to reset")
 
         let store = try AccountStore.open(for: account, in: folder)
 
-        XCTAssertEqual(store.openOutcome, .opened, "taken to version 14 by the plan, not reset")
+        XCTAssertEqual(store.openOutcome, .opened, "taken to the current version by the plan, not reset")
         try assertEveryFixtureItem(store)
         XCTAssertNil(try store.profile()?.sharingOptOut)
+        XCTAssertNil(try store.shelfEntry(localID: try id(entryID))?.finishedDateRaw, "no finished day is made up")
         XCTAssertEqual(try store.outboxOperations().first?.idempotencyKey, "00000000-0000-4000-8000-0000000000a9")
         XCTAssertEqual(try store.syncCursor(for: .shelf)?.cursor, "c7xshelf")
         XCTAssertEqual(try store.syncCursor(for: .shelf)?.fullPullAt, Date(timeIntervalSince1970: 1_800_000_000))

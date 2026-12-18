@@ -3811,16 +3811,6 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 | alone (admin page) | M16-T13 | view |
 | alone (human) | M16-T14, T15 | wording; lawyer and go |
 
-### M16-T2 iOS: store the finished date
-- status: todo
-- owner: ios-engineer
-- batch: alone (store)
-- depends: M16-T1
-- implements: ADR 0086 point 3
-- acceptance:
-  - A new optional attribute (local schema version step, lightweight migration; old bags keep none, no backfill). Switching a bag to finished (switch or swipe) sets it to today's local calendar date; putting it back clears it; editing the bag, changing its bean or a sync pull keeps it. No new control, no typed text.
-  - Tests: migration; flip, unflip and flip again; changing the bean resets nothing; an edit of another field keeps the date.
-
 ### M16-T3 iOS: sync the finished date
 - status: todo
 - owner: ios-engineer

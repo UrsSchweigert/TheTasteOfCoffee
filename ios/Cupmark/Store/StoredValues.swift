@@ -327,7 +327,8 @@ extension StoredShelfEntry {
 
     /// Takes every value of `input` but `bean_id`: the caller links the matching bean. An absent
     /// `finished` is false (ADR 0038); an absent `position` is none (ADR 0041), taken as it is, so
-    /// a duplicate or a gap from another device is left to the reading order to repair.
+    /// a duplicate or a gap from another device is left to the reading order to repair. The day the bag was finished
+    /// is not taken from it and stays as the device has it, except that a bag the server holds on the shelf has none.
     func apply(_ input: API.ShelfEntryInput) {
         vocabularyVersion = input.vocabularyVersion
         purchaseDateRaw = input.purchaseDate.description
@@ -335,6 +336,9 @@ extension StoredShelfEntry {
         bagSizeID = input.bagSize?.rawValue
         priceBandID = input.priceBand?.rawValue
         finished = input.isFinished
+        if !input.isFinished {
+            finishedDateRaw = nil
+        }
         position = input.position
         attributeOverrideIDs = BeanAttributeIDs(override: input.attributeOverrides)
     }
@@ -370,6 +374,23 @@ extension StoredShelfEntry {
     var roastDate: API.CalendarDate? {
         get { roastDateRaw.flatMap { raw in API.CalendarDate(raw) } }
         set { roastDateRaw = newValue?.description }
+    }
+
+    /// The day the bag was switched to finished (ADR 0086 point 3), nil while it has none. Written only by
+    /// `markFinished`.
+    var finishedDate: API.CalendarDate? {
+        finishedDateRaw.flatMap { raw in API.CalendarDate(raw) }
+    }
+
+    /// Sets `finished`. A change to finished records the day `now` falls on in `calendar`'s time zone (the person's own
+    /// calendar day); a change back to the shelf clears it. When the value does not change, the recorded day stays as
+    /// it is, so an edit of another value of the bag never moves or clears it.
+    func markFinished(_ isFinished: Bool, now: Date = Date(), calendar: Calendar = .current) {
+        guard finished != isFinished else {
+            return
+        }
+        finished = isFinished
+        finishedDateRaw = isFinished ? ShelfDates.day(of: now, calendar: calendar)?.description : nil
     }
 
     var bagSize: Vocabulary.BagSize? {
