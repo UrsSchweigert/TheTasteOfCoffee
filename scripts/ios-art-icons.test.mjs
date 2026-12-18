@@ -232,7 +232,7 @@ test('the bag screen sets the bag as primary through the move path of the scene 
   assert.match(carousel, /\.clipShape\(BagGlowReachClip\(\)\)/, 'the tiles are a row clipped to the scene (and its glow reach)');
   assert.match(carousel, /\.accessibilityHidden\(!isActive\)/, 'tiles of another page are hidden from VoiceOver');
   assert.match(carousel, /\.opacity\(isBuilt \? 1 : 0\)\s*\.allowsHitTesting\(isActive\)/, 'at rest tiles of another page are invisible and take no touch (M2-T107)');
-  assert.match(carousel, /if isBuilt \{\s*tile\(item\)/, 'only the pages of the slide are built (M2-T131)');
+  assert.match(carousel, /if isBuilt \{\s*tileColumn\(item\)/, 'only the pages of the slide are built (M2-T131)');
   assert.match(carousel, /\.offset\(x: direction \* CGFloat\(slide\.offsetPage\) \* layout\.pageStride/, 'the row moves by pages a scene width apart (M2-T131)');
   assert.match(carousel, /isEnabled: model\.canGoPrevious/);
   assert.match(carousel, /isEnabled: model\.canGoNext/);

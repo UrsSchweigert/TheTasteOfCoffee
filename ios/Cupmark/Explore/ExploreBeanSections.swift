@@ -173,6 +173,7 @@ struct ExploreBeanSections {
                     Text(L10n.lookupRetry)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
+                .buttonStyle(.borderless)
                 .tint(Theme.accent)
                 .accessibilityIdentifier("explore-recipes-retry")
             }

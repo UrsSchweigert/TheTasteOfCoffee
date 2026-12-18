@@ -122,6 +122,12 @@ final class ShelfCommunityModel {
             return
         }
         isPaid = paid
+        if !paid {
+            // The numbers shown while access was paid go with it; the next read brings the free ones.
+            tags = [:]
+            loadedKey = nil
+            closePanel()
+        }
     }
 
     /// The tag of a bag, nil for an empty slot.

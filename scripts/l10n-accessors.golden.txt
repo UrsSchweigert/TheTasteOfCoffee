@@ -419,8 +419,6 @@ var exploreBeanLocked: LocalizedStringKey
 var exploreBeanOverallOnly: LocalizedStringKey
 var exploreBuyAgain: LocalizedStringKey
 var exploreCoffeeFallback: String
-var exploreCoffeesEmpty: LocalizedStringKey
-var exploreCoffeesHeader: LocalizedStringKey
 var exploreCriteriaHeader: LocalizedStringKey
 var exploreFacet: LocalizedStringKey
 var exploreFacetAll: LocalizedStringKey
