@@ -25292,6 +25292,42 @@
           }
         }
       }
+    },
+    "whats_new.r63.line1" : {
+      "comment" : "What's new, line 1 of release 63.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund kann dein Profil jetzt eine eigene Wahl zur Regalstatistik speichern. Sie ist zu Beginn ausgeschaltet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, your profile can now hold a separate choice about shelf statistics. It starts switched off."
+          }
+        }
+      }
+    },
+    "whats_new.r63.line2" : {
+      "comment" : "What's new, line 2 of release 63.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Wahl bleibt vorerst auf deinem Telefon. Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The choice stays on your phone for now. Nothing changes for you."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

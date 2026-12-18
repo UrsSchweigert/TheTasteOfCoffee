@@ -264,19 +264,3 @@ enum CupmarkSchemaV15: VersionedSchema {
         }
     }
 }
-
-/// Migrations between local schema versions. A new version adds its schema to `schemas` and a `MigrationStage` here.
-enum CupmarkMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] {
-        [CupmarkSchemaV13.self, CupmarkSchemaV14.self, CupmarkSchemaV15.self]
-    }
-
-    /// Version 13 to 14 adds one optional attribute (`StoredProfile.sharingOptOut`, nil), and version 14 to 15 one more
-    /// (`StoredShelfEntry.finishedDateRaw`, nil): both lightweight.
-    static var stages: [MigrationStage] {
-        [
-            MigrationStage.lightweight(fromVersion: CupmarkSchemaV13.self, toVersion: CupmarkSchemaV14.self),
-            MigrationStage.lightweight(fromVersion: CupmarkSchemaV14.self, toVersion: CupmarkSchemaV15.self),
-        ]
-    }
-}

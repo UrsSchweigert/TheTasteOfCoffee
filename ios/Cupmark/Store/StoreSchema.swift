@@ -26,8 +26,9 @@ import SwiftData
 // `StoreOpening` (the local copy only; the next pull fetches the server's data again).
 //
 // Version 14 (`StoreSchemaV14.swift`, ADR 0102) changes `StoredProfile` only, and version 15 (`StoreSchemaV15.swift`,
-// ADR 0086) `StoredShelfEntry` only (with copies of the bean and brew that point to it); this file keeps the baseline's
-// copies, which the migrations need.
+// ADR 0086) `StoredShelfEntry` only (with copies of the bean and brew that point to it), and version 16
+// (`StoreSchemaV16.swift`, ADR 0086) `StoredProfile` again; this file keeps the baseline's copies, which the migrations
+// need.
 
 /// The baseline of the local schema (version 13, M19-T83). The models of `Store/PrivateNoteModel.swift`,
 /// `Store/BagTextModel.swift`, `Store/LocalOnlyMarkModel.swift` and `Store/SyncCursorModel.swift` belong to it too.
@@ -487,7 +488,7 @@ typealias StoredBean = CupmarkSchemaV15.StoredBean
 typealias StoredShelfEntry = CupmarkSchemaV15.StoredShelfEntry
 typealias StoredBrew = CupmarkSchemaV15.StoredBrew
 typealias StoredRecipe = CupmarkSchemaV13.StoredRecipe
-typealias StoredProfile = CupmarkSchemaV14.StoredProfile
+typealias StoredProfile = CupmarkSchemaV16.StoredProfile
 typealias OutboxOperation = CupmarkSchemaV13.OutboxOperation
 typealias QueuedLabelPhoto = CupmarkSchemaV13.QueuedLabelPhoto
 typealias StoredBrewPhoto = CupmarkSchemaV13.StoredBrewPhoto

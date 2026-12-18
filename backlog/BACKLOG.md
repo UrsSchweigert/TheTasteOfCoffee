@@ -3820,15 +3820,6 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - acceptance:
   - `finished_date` travels in the outbox create and replace and is read back from the pull; absent stays absent; conflict and replay tests; a bag finished on one device shows its date on another; `scripts/check-no-free-text.sh` passes.
 
-### M16-T8 iOS: store the shelf-statistics consent
-- status: todo
-- owner: ios-engineer
-- batch: alone (store)
-- depends: M16-T5
-- implements: ADR 0086 point 4
-- acceptance:
-  - The local consent record gains the flag (default false, migration keeps false for everyone, never pre-set, never derived from the aggregates consent); the unit tests prove a migrated store has false and nothing else changes.
-
 ### M16-T9 iOS: sync the shelf-statistics consent
 - status: todo
 - owner: ios-engineer
