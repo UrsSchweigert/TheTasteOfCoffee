@@ -476,6 +476,8 @@ final class FakeSyncBackend: @unchecked Sendable {
                 if values.consent.sharingOptOut == nil {
                     values.consent.sharingOptOut = profile?.consent.sharingOptOut
                 }
+                // Like the real server: a write that leaves `contribute_shelf_statistics` out stores false.
+                values.consent.contributeShelfStatistics = values.consent.contributeShelfStatistics ?? false
                 profile = values
                 // Like the real server: the answer is the stored profile plus `sharing`, never the entitlement.
                 var answer = values

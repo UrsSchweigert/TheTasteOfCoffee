@@ -652,6 +652,11 @@ actor Puller {
                     if changed {
                         local.apply(server)
                     }
+                    // The shelf-statistics consent: the server's true or false both ways; none keeps ours. A waiting
+                    // edit (above) keeps the local value, which its write sends.
+                    if local.adoptShelfStatistics(from: server.consent) {
+                        changed = true
+                    }
                     if sharing.isActive {
                         if sharing.isLapse(localOptOut: local.isSharingOptedOut) {
                             // The subscription ended: the opt-out is gone here and the next write says so.

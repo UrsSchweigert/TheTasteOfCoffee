@@ -7008,3 +7008,12 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - implements: ADR 0086 point 4
 - acceptance:
   - The local consent record gains the flag (default false, migration keeps false for everyone, never pre-set, never derived from the aggregates consent); the unit tests prove a migrated store has false and nothing else changes.
+
+### M16-T9 iOS: sync the shelf-statistics consent
+- status: done
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M16-T7, M16-T8
+- implements: ADR 0086 point 4
+- acceptance:
+  - The profile PUT carries the flag with the current value; the pull and a second device show the same value; a failed PUT is retried like the aggregates consent; tests for replay and for a device that has never seen the flag.
