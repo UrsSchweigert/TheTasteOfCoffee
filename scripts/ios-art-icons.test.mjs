@@ -358,6 +358,7 @@ test('only the known writes set a stored vocabularyVersion (M2-T137)', () => {
     'ios/Cupmark/Store/AccountStore+Recipes.swift',
     'ios/Cupmark/Store/StoreSchemaV14.swift',
     'ios/Cupmark/Store/StoreSchemaV15.swift',
+    'ios/Cupmark/Store/StoreSchemaV16.swift',
     'ios/Cupmark/Store/StoredValues.swift',
   ]);
   // No scale number is typed in the app: the scales are the generated ones.
