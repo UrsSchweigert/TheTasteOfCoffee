@@ -93,7 +93,10 @@ final class HomeLoadUITests: XCTestCase {
     func testTheHighlightDoesNotChangeWhenTheAppComesBackTheSameDay() throws {
         let app = launch()
         let header = element("home-new-today-header", in: app)
-        XCTAssertTrue(header.waitForExistence(timeout: 30), "Highlight of the day")
+        // The header can start below the rows the list has built (the community tags under the shelf make the top taller):
+        // scroll until it is there, then to the middle.
+        XCTAssertTrue(element("home-your-week", in: app).waitForExistence(timeout: 30), "the title screen")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(header, in: app), "Highlight of the day")
         XCTAssertTrue(UITestKit.scrollToMiddle(header, in: app), "Highlight of the day in reach")
         let cards = app.buttons.matching(identifier: "home-new-today-card")
         XCTAssertEqual(cards.count, 3)
