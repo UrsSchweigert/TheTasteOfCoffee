@@ -109,7 +109,8 @@ extension ShelfScreen {
             looks: store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision)),
             phase: screen.gate.phase(of: .highlight),
             screenWidth: screenWidth,
-            screenHeight: screenHeight
+            screenHeight: screenHeight,
+            showsTeaser: coffeeDB.showsHighlightTeaser
         )
         .environment(\.homeRevealed, isRevealed(.highlight))
         // "Community" (M7-T124): under "New today", above the rows to the Brew Shots and all bags.

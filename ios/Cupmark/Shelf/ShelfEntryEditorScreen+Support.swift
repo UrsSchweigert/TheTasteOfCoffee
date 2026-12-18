@@ -123,6 +123,19 @@ extension ShelfEntryEditorScreen {
         model.catalogue.answeredRoaster ?? roasterReader.roaster
     }
 
+    /// Reads the roaster of the screen's bean when CoffeeDB may be asked for this person; without paid access the screen
+    /// keeps the bean's kept name and credit and shows no roaster.
+    func showRoaster() async {
+        let isOpen = CoffeeDBAccess.level(of: await coffeeDBProvider?.current()) == .open
+        await roasterReader.show(
+            beanServerID: model.catalogue.readBeanID,
+            isFromCatalogueCoffee: model.catalogue.isFromCatalogueCoffee,
+            isOpen: isOpen,
+            store: model.store,
+            read: beanRead
+        )
+    }
+
     /// The CoffeeDB parts of the screen's bean (M7-T16), in the app's language for the country's name.
     var catalogueRecord: CatalogueRecord {
         model.catalogue.record(sessionRoaster: roasterReader.roaster, locale: BeanEntryScreen.locale(for: language))

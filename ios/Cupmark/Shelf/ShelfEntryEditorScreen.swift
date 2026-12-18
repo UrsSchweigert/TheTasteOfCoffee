@@ -80,6 +80,7 @@ struct ShelfEntryEditorScreen: View {
     @State var roasterReader = CatalogueRoasterReader()
     @Environment(\.communityLoader) var communityLoader
     @Environment(\.entitlementProvider) var entitlementProvider
+    @Environment(\.coffeeDBProvider) var coffeeDBProvider
 
     init(
         store: AccountStore,
@@ -236,16 +237,13 @@ struct ShelfEntryEditorScreen: View {
         // The roaster of a bean from a catalogue coffee, read when shown (M7-T16): once per showing at most, only this
         // bean, never in a loop; nothing without a catalogue coffee.
         .task(id: model.catalogue.readBeanID) {
-            await roasterReader.show(
-                beanServerID: model.catalogue.readBeanID,
-                isFromCatalogueCoffee: model.catalogue.isFromCatalogueCoffee,
-                store: model.store,
-                read: beanRead
-            )
+            await showRoaster()
         }
         .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification)) { _ in
             Task {
                 await loadCommunity()
+                // A purchase brings the roaster back, an ended subscription takes it away.
+                await showRoaster()
             }
         }
     }

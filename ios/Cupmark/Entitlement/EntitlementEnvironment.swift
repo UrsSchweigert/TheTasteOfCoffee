@@ -17,6 +17,13 @@ private struct EntitlementProviderOverrideKey: EnvironmentKey {
     static var defaultValue: (any EntitlementProvider)? { nil }
 }
 
+/// The entitlement that decides whether CoffeeDB may be asked at all (a UI-test launch gives it apart from the
+/// entitlement the other screens read, so a catalogue test can run as a paid person without every other paid screen
+/// changing). Nil in the app: `coffeeDBProvider` then reads the account's own.
+private struct CoffeeDBProviderOverrideKey: EnvironmentKey {
+    static var defaultValue: (any EntitlementProvider)? { nil }
+}
+
 /// The signed-in account's store, for a screen that has no store of its own but shows a private note
 /// (the place sheet of a nearby tile, M4-T20). Nil outside the signed-in shelf.
 private struct NoteStoreKey: EnvironmentKey {
@@ -32,6 +39,17 @@ extension EnvironmentValues {
     var entitlementProviderOverride: (any EntitlementProvider)? {
         get { self[EntitlementProviderOverrideKey.self] }
         set { self[EntitlementProviderOverrideKey.self] = newValue }
+    }
+
+    var coffeeDBProviderOverride: (any EntitlementProvider)? {
+        get { self[CoffeeDBProviderOverrideKey.self] }
+        set { self[CoffeeDBProviderOverrideKey.self] = newValue }
+    }
+
+    /// Where a screen reads whether CoffeeDB may be asked: the launch's own when it has one, else the account's
+    /// entitlement. Nil means no provider, and the screen treats the person as free.
+    var coffeeDBProvider: (any EntitlementProvider)? {
+        coffeeDBProviderOverride ?? entitlementProvider
     }
 
     var noteStore: AccountStore? {

@@ -302,6 +302,7 @@ struct ScanFlowView: View {
     @State private var isPicking = false
     /// The signed-in account, whose folder holds the entry's label photos (M2-T24).
     @Environment(AuthModel.self) private var auth: AuthModel?
+    @Environment(\.coffeeDBProvider) private var coffeeDBProvider
 
     var body: some View {
         flow
@@ -341,7 +342,10 @@ struct ScanFlowView: View {
         let read: CataloguePickEntry.Read = {
             try await client.listRoasterCountries()
         }
-        await pickEntry.checkOnce(read: read, session: shelf.store.catalogueSession)
+        // "No barcode? Pick the roaster" reads CoffeeDB, so it is for paid access only: without it the entry is hidden, with
+        // no teaser and no request (ADR 0093 point 4; docs/08: no paid door in the logging flow).
+        let isOpen = CoffeeDBAccess.level(of: await coffeeDBProvider?.current()) == .open
+        await pickEntry.checkOnce(read: read, session: shelf.store.catalogueSession, isOpen: isOpen)
     }
 
     /// The pick flow's entry beside "Describe the coffee instead", once the server offers it.

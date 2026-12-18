@@ -69,6 +69,10 @@ final class BagLookLibrary {
     @ObservationIgnored private var paused = false
     @ObservationIgnored private var client: APIClient?
     @ObservationIgnored private var isStopped = false
+    /// Asks whether CoffeeDB may be asked for this person (paid access, ADR 0093 point 4); set by the title screen. Nil asks
+    /// nothing and counts as open (tests and screens without the rule). While it answers no, a bag of a catalogue coffee
+    /// keeps its stock bag: no read of the coffee, no picture, no kept look.
+    @ObservationIgnored var coffeeDBIsOpen: (@MainActor () async -> Bool)?
     /// The kept looks of catalogue pictures, nil when the switch is off (the App Store build) or for a store
     /// without one. Read before any network read; written only for a finished look.
     @ObservationIgnored private let catalogueCache: CatalogueBagLookCache?
@@ -471,6 +475,11 @@ final class BagLookLibrary {
     /// picture in this session is taken over first, with no read.
     private func settleCatalogueCoffee(_ entry: UUID, in store: AccountStore) async {
         guard let coffeeID = BagLookLibrary.catalogueCoffeeID(of: entry, in: store) else {
+            forget(entry)
+            return
+        }
+        if let isOpen = coffeeDBIsOpen, await !isOpen() {
+            // No paid access: the stock bag, with nothing of CoffeeDB on it. A later refresh asks again.
             forget(entry)
             return
         }

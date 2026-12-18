@@ -312,6 +312,8 @@ final class RoastersNearMeModel {
     private let makeLocation: @MainActor () -> NearbyLocationProviding
     private var location: NearbyLocationProviding?
     private let directory: NearbyRoasterDirectory
+    /// False without paid access: CoffeeDB is not asked and the list says nothing about it (ADR 0093 point 4).
+    private let coffeeDBIsOpen: Bool
     private let search: NearbyPlaceSearching?
     private var isResolving = false
     private var task: Task<Void, Never>?
@@ -346,7 +348,8 @@ final class RoastersNearMeModel {
         readCountries: @escaping CountryRead,
         readRoasters: @escaping RoasterRead,
         townLocator: TownLocating? = nil,
-        search: NearbyPlaceSearching? = nil
+        search: NearbyPlaceSearching? = nil,
+        coffeeDBIsOpen: Bool = true
     ) {
         self.directory = NearbyRoasterDirectory(
             session: session,
@@ -354,9 +357,11 @@ final class RoastersNearMeModel {
             readCountries: readCountries,
             readRoasters: readRoasters,
             tables: tables,
-            townLocator: townLocator
+            townLocator: townLocator,
+            isOpen: coffeeDBIsOpen
         )
         self.search = search
+        self.coffeeDBIsOpen = coffeeDBIsOpen
         self.distance = distance
         self.makeLocation = makeLocation
     }
@@ -623,7 +628,7 @@ final class RoastersNearMeModel {
                 phase = search == nil ? .unavailable : .failed(.search)
                 return
             }
-            content = NearMeContent(within: NearbyRules.arranged(places, radiusMeters: shown.meters, limit: Int.max).map(NearbyRoasterEntry.apple), unrecognised: [], isIncomplete: false, note: .catalogueOff).adding(cafeEntries)
+            content = NearMeContent(within: NearbyRules.arranged(places, radiusMeters: shown.meters, limit: Int.max).map(NearbyRoasterEntry.apple), unrecognised: [], isIncomplete: false, note: coffeeDBIsOpen ? .catalogueOff : nil).adding(cafeEntries)
         case .failed(let problem):
             guard appleOK else {
                 phase = .failed(.lists(problem))
