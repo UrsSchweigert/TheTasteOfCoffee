@@ -22,7 +22,7 @@ A tag is a small `Cream` label with `Espresso` text (13.5:1, the same pair as cr
 | --- | --- | --- |
 | `ok` (paid access, 3 or more raters) | `[group] 4.2 (23)`: the community overall, one decimal in the locale's format, and the number of raters in brackets | yes: unfolds the panel (below) |
 | `overall_only` (free, a bean the person rated, 3 or more raters: give-to-get, ADR 0046 point 4) | the same `[group] 4.2 (23)` | yes: unfolds the short panel with the upgrade entry |
-| `not_enough_ratings` (fewer than 3 raters, paid, or free and rated) | "Not enough raters yet" (two lines), no number, no count, no bar (ADR 0083 a) | no |
+| `not_enough_ratings` (fewer than 3 raters, paid, or free and rated) | nothing: an empty slot, no sentence, no number, no count, no bar; decided by the owner 2026-12-18 (changes ADR 0083 a for this tag only) | no |
 | `locked` (free or expired, a bean the person has not rated) | "Rate it to see" | no |
 | `not_available` (numbers too old), offline, a failed read, a bag not synced yet (no server bean id), a local-only test bag (ADR 0091), a bean beyond the 50 of the answer | an empty slot, no error | no |
 
@@ -142,7 +142,7 @@ API version 0.37.0 (additive). `infra/test/api.test.ts` lists `GET /shelf_commun
 
 - **VoiceOver, one element per tag.** Reading order: each bag, then its tag (the tag follows its bag), then the next bag.
   - `ok` / `overall_only`: a button. Label "Community for <coffee>: 4.2 of 5, from 23 raters" (de: "Community für <Kaffee>: 4,2 von 5, bei 23 Bewertenden"); value "Collapsed" or "Expanded" (the system's expanded state); hint "Shows the community numbers here." (de: "Zeigt die Community-Werte hier an.").
-  - `not_enough_ratings`: static text, "Community for <coffee>: not enough raters yet".
+  - `not_enough_ratings`: nothing (an empty slot, hidden from VoiceOver; owner, 2026-12-18).
   - `locked`: static text, "Community for <coffee>: rate it to see what the community thinks".
   - Empty slot: hidden from VoiceOver.
 - The panel is a container named "Community for <coffee>"; when it opens, VoiceOver focus moves to its head; when it closes, focus returns to the tag. The display chips are text, not buttons.
@@ -156,7 +156,6 @@ API version 0.37.0 (additive). `infra/test/api.test.ts` lists `GET /shelf_commun
 | Key (proposed) | English | German |
 | --- | --- | --- |
 | `home.community_tag.value %@ %@` | `%1$@ (%2$@)` (score, raters) | `%1$@ (%2$@)` |
-| `home.community_tag.not_enough` | Not enough raters yet | Noch zu wenige Bewertende |
 | `home.community_tag.locked` | Rate it to see | Bewerte ihn zuerst |
 | `home.community_tag.spoken %@ %@ %@` | Community for %1$@: %2$@, from %3$@ raters | Community für %1$@: %2$@, bei %3$@ Bewertenden |
 | `home.community_tag.spoken_not_enough %@` | Community for %@: not enough raters yet | Community für %@: noch zu wenige Bewertende |
@@ -203,3 +202,5 @@ Reused: `explore.raters %@` ("from %@ raters" / "von %@ Bewertenden"), `explore.
 - `ShelfCommunityModel` holds the answer and the open panel in memory (`Community/ShelfCommunity.swift`); `ShelfCommunityTag` turns each server status into a tag and refuses a body under 3 raters or off the scale. The panel is `Home/ShelfCommunityPanel.swift`; its "Details" group reuses `ExploreBeanSections`, the parts of the bean page.
 - Explore: `ExploreRankCard`; the picture is read through the existing catalogue picture loader (none in Low Data Mode).
 - Not as drafted: the card's spoken label is "Rank, coffee and maker, community score, from N raters" (four parts); the focus goes into the panel after a short pause when it opens, and stays on the tag when it closes (the tag is what was tapped).
+- Owner decision 2026-12-18 (phone check): on the title screen the tag of a bag with too few raters (the server says `not_enough_ratings`, or a body names fewer than 3) is hidden: no sentence, no number, nothing spoken. The tag row keeps its reserved height, so nothing jumps. "Rate it to see" for an unrated bag is unchanged. The sentence "Not enough raters yet" with the person's own rating beside it still shows on the bag screen, the rating screen, the confirm screen and the bean page of Explore (M12-T18); the strings `home.community_tag.not_enough` and its spoken form were removed.
+- Owner finding 2026-12-18 (phone check): the open panel had no visible way to close. The panel now has a "Close" text button in its head (`home-community-close`, at least 44 by 44 pt, spoken "Close"), which makes the same toggle as a second tap on the tag; the tag toggle and the close on a page turn stay. VoiceOver focus is not moved back to the tag yet. UI test: `CommunityTagUITests.testTheCloseButtonFoldsThePanel`.

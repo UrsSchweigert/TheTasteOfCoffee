@@ -265,11 +265,7 @@ struct RatingScreen: View {
     var communityLine: some View {
         switch community.state {
         case .notEnoughRatings:
-            Text(L10n.coffeeAveragesCommunityNotEnough)
-                .font(.footnote)
-                .secondaryText()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("rating-community-not-enough")
+            NotEnoughRatersLine(ownRating: model.draft.score(for: .overall), identifier: "rating-community-not-enough")
         case .locked:
             // Straight after a brew (the logging flow) nothing is shown: no purchase prompt, not even plain text.
             if mode.paywallAccess == .allowed {

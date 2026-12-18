@@ -379,7 +379,6 @@ var catalogueRoasterCreditHint: LocalizedStringKey
 var catalogueRoasterHeader: LocalizedStringKey
 var catalogueWebsite: LocalizedStringKey
 var catalogueWebsiteHint: LocalizedStringKey
-var coffeeAveragesCommunityNotEnough: LocalizedStringKey
 var coffeeAveragesCommunityUpgrade: LocalizedStringKey
 var coffeeAveragesEmpty: LocalizedStringKey
 var coffeeAveragesEmptyShort: LocalizedStringKey

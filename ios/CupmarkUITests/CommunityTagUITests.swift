@@ -35,10 +35,12 @@ final class CommunityTagUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(tag.frame.height, 44, "a tappable tag is at least 44 points high")
         XCTAssertGreaterThanOrEqual(tag.frame.width, 44)
 
-        let notEnough = element("home-community-tag-not-enough", in: app)
-        XCTAssertTrue(notEnough.waitForExistence(timeout: 10), "no 'Not enough raters yet' under the second bag")
-        XCTAssertTrue(notEnough.label.hasSuffix("not enough raters yet"), notEnough.label)
-        XCTAssertFalse(app.buttons["home-community-tag-not-enough"].exists, "a tag without numbers is no button")
+        // The second bag has too few raters: its slot stays empty, nothing visible and nothing spoken (owner, 2026-12-18).
+        let anyTag = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "home-community-tag"))
+        XCTAssertEqual(anyTag.count, 1, "only the bag with numbers has a tag")
+        XCTAssertFalse(element("home-community-tag-not-enough", in: app).exists)
+        let spoken = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "not enough raters"))
+        XCTAssertEqual(spoken.count, 0, "nothing says 'not enough raters' on the title screen")
 
         XCTAssertFalse(element("home-community-panel", in: app).exists)
         tag.tap()
@@ -52,6 +54,26 @@ final class CommunityTagUITests: XCTestCase {
 
         tag.tap()
         XCTAssertTrue(UITestKit.waitUntilClosed(panel, behind: tag, timeout: 10), "a second tap did not fold the panel")
+    }
+
+    /// The open panel has its own Close button, at least 44 points, which folds it like a second tap on the tag.
+    @MainActor
+    func testTheCloseButtonFoldsThePanel() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "subscribed", shelfCommunityArgument, "paid", communityArgument, "full"])
+        let tag = tags(app).firstMatch
+        XCTAssertTrue(tag.waitForExistence(timeout: 30), "no community tag")
+        tag.tap()
+        let panel = element("home-community-panel", in: app)
+        XCTAssertTrue(panel.waitForExistence(timeout: 10), "the panel did not unfold")
+        let close = app.buttons["home-community-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10), "no Close button in the panel")
+        XCTAssertEqual(close.label, "Close")
+        XCTAssertGreaterThanOrEqual(close.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(close.frame.width, 44)
+        close.tap()
+        XCTAssertTrue(UITestKit.waitUntilClosed(panel, behind: tag, timeout: 10), "Close did not fold the panel")
+        XCTAssertEqual(tag.value as? String, "Collapsed")
+        XCTAssertTrue(element("shelf-scan", in: app).exists, "the title screen is still there")
     }
 
     /// "Details" is a closed group inside the panel; opened, it shows the criteria of the bean page.

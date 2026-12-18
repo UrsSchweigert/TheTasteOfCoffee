@@ -89,6 +89,10 @@ final class RoastersNearMeUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollUntilHittable(link, in: app), "the website link is in reach")
         XCTAssertEqual(link.label, "Website")
         XCTAssertEqual(link.value as? String, "pick-roasters.example")
+        // The globe starts where the name's text column starts, not at the icon's edge.
+        let row = app.buttons["near-me-roaster-\(berlinRoaster)"]
+        XCTAssertGreaterThan(link.frame.minX, row.frame.minX + 20, "the website line is indented past the icon")
+        XCTAssertGreaterThanOrEqual(link.frame.height, 44)
         XCTAssertFalse(app.links["near-me-roaster-website-01JD00000000000000000000R7"].exists, "a roaster without a website has no link")
     }
 

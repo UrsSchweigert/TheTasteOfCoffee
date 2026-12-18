@@ -243,7 +243,6 @@ enum L10n {
     static var cataloguePickNoRoasters: LocalizedStringKey { "catalogue_pick.no_roasters" }
     static var cataloguePickRecent: LocalizedStringKey { "catalogue_pick.recent" }
     static func coffeeAveragesCommunity(mean: String, raters: String) -> String { String(localized: "coffee_averages.community \(mean) \(raters)") }
-    static var coffeeAveragesCommunityNotEnough: LocalizedStringKey { "coffee_averages.community.not_enough" }
     static var coffeeAveragesCommunityUpgrade: LocalizedStringKey { "coffee_averages.community.upgrade" }
     static var coffeeAveragesEmpty: LocalizedStringKey { "coffee_averages.empty" }
     static var coffeeAveragesEmptyShort: LocalizedStringKey { "coffee_averages.empty_short" }
@@ -283,8 +282,11 @@ enum L10n {
     static var coffeeYearTitle: LocalizedStringKey { "coffee_year.title" }
     static var commonCancel: LocalizedStringKey { "common.cancel" }
     static var communityHeading: LocalizedStringKey { "community.heading" }
+    static var communityNotEnough: LocalizedStringKey { "community.not_enough" }
     static var communityNotVerified: LocalizedStringKey { "community.not_verified" }
     static func communityNotVerifiedSpoken(_ text: String, bundle: Bundle = .main) -> String { String(localized: "community.not_verified_spoken \(text)", bundle: bundle) }
+    static func communityOwnRating(_ value: String) -> String { String(localized: "community.own_rating \(value)") }
+    static func communityOwnRatingSpoken(_ value: String, bundle: Bundle = .main) -> String { String(localized: "community.own_rating_spoken \(value)", bundle: bundle) }
     static func communityRowsCaption(_ raters: String) -> String { String(localized: "community.rows_caption \(raters)") }
     static var dialInNextTimeLocked: LocalizedStringKey { "dial_in.next_time.locked" }
     static var dialInNextTimeNote: LocalizedStringKey { "dial_in.next_time.note" }
@@ -411,15 +413,14 @@ enum L10n {
     static var homeCollectionHeader: LocalizedStringKey { "home.collection.header" }
     static var homeCommunityHeader: LocalizedStringKey { "home.community.header" }
     static func homeCommunityPanelBuyAgain(_ share: String, bundle: Bundle = .main) -> String { String(localized: "home.community_panel.buy_again \(share)", bundle: bundle) }
+    static var homeCommunityPanelClose: LocalizedStringKey { "home.community_panel.close" }
     static var homeCommunityPanelDetails: LocalizedStringKey { "home.community_panel.details" }
     static func homeCommunityPanelSpoken(_ coffee: String, bundle: Bundle = .main) -> String { String(localized: "home.community_panel.spoken \(coffee)", bundle: bundle) }
     static var homeCommunityPanelTitle: LocalizedStringKey { "home.community_panel.title" }
     static var homeCommunityTagHint: LocalizedStringKey { "home.community_tag.hint" }
     static var homeCommunityTagLocked: LocalizedStringKey { "home.community_tag.locked" }
-    static var homeCommunityTagNotEnough: LocalizedStringKey { "home.community_tag.not_enough" }
     static func homeCommunityTagSpoken(_ coffee: String, _ score: String, _ raters: String, bundle: Bundle = .main) -> String { String(localized: "home.community_tag.spoken \(coffee) \(score) \(raters)", bundle: bundle) }
     static func homeCommunityTagSpokenLocked(_ coffee: String, bundle: Bundle = .main) -> String { String(localized: "home.community_tag.spoken_locked \(coffee)", bundle: bundle) }
-    static func homeCommunityTagSpokenNotEnough(_ coffee: String, bundle: Bundle = .main) -> String { String(localized: "home.community_tag.spoken_not_enough \(coffee)", bundle: bundle) }
     static func homeCommunityTagValue(_ score: String, _ raters: String, bundle: Bundle = .main) -> String { String(localized: "home.community_tag.value \(score) \(raters)", bundle: bundle) }
     static var homeCupShot: LocalizedStringKey { "home.cup_shot" }
     static var homeCupShotHint: LocalizedStringKey { "home.cup_shot.hint" }
@@ -989,6 +990,10 @@ enum L10n {
     static var signInAgainButton: LocalizedStringKey { "sign_in_again.button" }
     static var signInAgainMessage: LocalizedStringKey { "sign_in_again.message" }
     static var signInAgainTitle: LocalizedStringKey { "sign_in_again.title" }
+    static var similarNote: LocalizedStringKey { "similar.note" }
+    static func similarRowSpoken(_ coffee: String, _ maker: String, _ reason: String, bundle: Bundle = .main) -> String { String(localized: "similar.row_spoken \(coffee) \(maker) \(reason)", bundle: bundle) }
+    static func similarRowSpokenNoMaker(_ coffee: String, _ reason: String, bundle: Bundle = .main) -> String { String(localized: "similar.row_spoken_no_maker \(coffee) \(reason)", bundle: bundle) }
+    static var similarTitle: LocalizedStringKey { "similar.title" }
     static var sourcesCoffeeDBData: LocalizedStringKey { "sources.coffeedb.data" }
     static var sourcesCoffeeDBName: LocalizedStringKey { "sources.coffeedb.name" }
     static var sourcesCoffeeDBPictures: LocalizedStringKey { "sources.coffeedb.pictures" }
@@ -1086,6 +1091,7 @@ enum L10n {
     static var teaserArtisans: String { String(localized: "teaser.artisans") }
     static var teaserHighlight: String { String(localized: "teaser.highlight") }
     static var teaserRoasters: String { String(localized: "teaser.roasters") }
+    static var teaserSimilar: String { String(localized: "teaser.similar") }
     static var testDataAdd: LocalizedStringKey { "test_data.add" }
     static var testDataAdded: LocalizedStringKey { "test_data.added" }
     static var testDataAlreadyThere: LocalizedStringKey { "test_data.already_there" }
@@ -1301,6 +1307,8 @@ enum L10n {
     static var whatsNewR59Line3: LocalizedStringKey { "whats_new.r59.line3" }
     static var whatsNewR6Line1: LocalizedStringKey { "whats_new.r6.line1" }
     static var whatsNewR6Line2: LocalizedStringKey { "whats_new.r6.line2" }
+    static var whatsNewR60Line1: LocalizedStringKey { "whats_new.r60.line1" }
+    static var whatsNewR60Line2: LocalizedStringKey { "whats_new.r60.line2" }
     static var whatsNewR7Line1: LocalizedStringKey { "whats_new.r7.line1" }
     static var whatsNewR7Line2: LocalizedStringKey { "whats_new.r7.line2" }
     static var whatsNewR8Line1: LocalizedStringKey { "whats_new.r8.line1" }

@@ -136,7 +136,10 @@ final class CommunityNumbersUITests: XCTestCase {
     func testABeanUnderThreeRatersSaysNotEnoughRatingsYet() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "subscribed", communityArgument, "not-enough"])
         XCTAssertTrue(openBagWithAverages(app), "the bag with averages did not open")
-        XCTAssertTrue(element("coffee-averages-community-not-enough", in: app).waitForExistence(timeout: 15), "no 'not enough ratings' line")
+        let sentence = element("coffee-averages-community-not-enough", in: app)
+        XCTAssertTrue(sentence.waitForExistence(timeout: 15), "no 'not enough ratings' line")
+        XCTAssertEqual(sentence.label, "Not enough raters yet")
+        XCTAssertFalse(sentence.label.contains(where: \.isNumber), "a count in the sentence")
         let withCommunity = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND value CONTAINS %@", "coffee-average-row", "Community"))
         XCTAssertEqual(withCommunity.count, 0, "a number is shown for a bean under 3 raters")
     }

@@ -5,6 +5,22 @@ import SwiftUI
 struct NearbyWebsiteLink: View {
     let url: URL
     let identifier: String
+    /// The row's source tile is to the left of the texts: the link starts where the text column starts.
+    var alignsWithText = true
+    @ScaledMetric(relativeTo: .footnote) private var tileSide = CatalogueRowSource.tileSide
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// The space between a row's tile and its texts (`CataloguePickRecordRow` and the Apple Maps row use it).
+    static let tileGap: CGFloat = 8
+
+    /// The leading space: the tile's width (as `ThemeIcon` scales it, at most 1.6 times) and the gap. None at the
+    /// accessibility sizes, where the link may use the full width.
+    private var leadingInset: CGFloat {
+        guard alignsWithText, !dynamicTypeSize.isAccessibilitySize else {
+            return 0
+        }
+        return min(tileSide, CatalogueRowSource.tileSide * 1.6) + Self.tileGap
+    }
 
     var body: some View {
         let host = NearbyRules.websiteHost(url) ?? url.absoluteString
@@ -26,6 +42,7 @@ struct NearbyWebsiteLink: View {
         .accessibilityValue(Text(verbatim: host))
         .accessibilityHint(Text(L10n.nearbyWebsiteHint))
         .accessibilityIdentifier(identifier)
+        .padding(.leading, leadingInset)
     }
 }
 

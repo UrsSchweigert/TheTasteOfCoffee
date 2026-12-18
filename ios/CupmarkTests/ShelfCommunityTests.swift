@@ -51,14 +51,16 @@ final class ShelfCommunityTests: XCTestCase {
         XCTAssertNil(narrow.buyAgainShare)
         XCTAssertTrue(narrow.flavourNotes.isEmpty)
 
-        XCTAssertEqual(ShelfCommunityTag.tag(from: item(first, .notEnoughRatings), paid: true), .notEnough)
         XCTAssertEqual(ShelfCommunityTag.tag(from: item(first, .locked), paid: false), .locked)
+        XCTAssertNil(ShelfCommunityTag.tag(from: item(first, .notEnoughRatings), paid: true), "not enough raters shows no tag")
         XCTAssertNil(ShelfCommunityTag.tag(from: item(first, .notAvailable), paid: true), "numbers too old are an empty slot")
     }
 
-    func testRatersBelowThreeShowNothing() {
-        for raters in [0, 2] {
-            XCTAssertNil(ShelfCommunityTag.tag(from: item(first, .ok, overall: 4.0, raters: raters), paid: true), "\(raters) raters")
+    func testRatersBelowThreeShowNoTag() {
+        for raters in [0, 1, 2] {
+            for status in [API.ShelfCommunityStatus.ok, .overallOnly] {
+                XCTAssertNil(ShelfCommunityTag.tag(from: item(first, status, overall: 4.0, raters: raters), paid: true), "\(raters) raters, \(status): an empty slot, nothing to show or speak")
+            }
         }
         guard case .numbers(let numbers)? = ShelfCommunityTag.tag(from: item(first, .ok, overall: 4.0, raters: 3), paid: true) else {
             return XCTFail("3 raters show the numbers")
@@ -83,7 +85,6 @@ final class ShelfCommunityTests: XCTestCase {
 
     func testOnlyNumbersUnfold() {
         XCTAssertTrue(ShelfCommunityTag.numbers(.init(overall: 4, raters: 3, verified: true, isFull: true, buyAgainShare: nil, flavourNotes: [])).unfolds)
-        XCTAssertFalse(ShelfCommunityTag.notEnough.unfolds)
         XCTAssertFalse(ShelfCommunityTag.locked.unfolds)
     }
 
@@ -100,7 +101,7 @@ final class ShelfCommunityTests: XCTestCase {
         await model.load(beanIDs: [first, second, first], reader: reader)
         let calls = await reader.calls
         XCTAssertEqual(calls, 1, "one request for the shelf, not one per bag, and none for the same beans")
-        XCTAssertEqual(model.tag(forBean: second), .notEnough)
+        XCTAssertNil(model.tag(forBean: second), "too few raters is an empty slot (owner, 2026-12-18)")
         XCTAssertNotNil(model.tag(forBean: first))
         XCTAssertNil(model.tag(forBean: third))
         XCTAssertNil(model.tag(forBean: nil))
@@ -227,7 +228,7 @@ final class ShelfCommunityTests: XCTestCase {
 
     // MARK: - Rankings carry the raters, never the person's own score
 
-    func testARankingRowKeepsTheServersRatersAndDropsACountBelowThree() async {
+    func testARankingRowKeepsTheServersRatersAndDropsAPlaceBelowThree() async {
         let reader = FakeRankingReader(page: API.RankingPage(status: .ok, items: [
             API.RankingItem(beanId: first, overall: 4.2, raters: 23),
             API.RankingItem(beanId: second, overall: 3.9, raters: 2),
@@ -235,7 +236,8 @@ final class ShelfCommunityTests: XCTestCase {
         ]))
         let model = ExploreRankingsModel(reader: reader, names: ExploreNames())
         await model.load(entitlement: Entitlement(state: .subscribed))
-        XCTAssertEqual(model.rows.map(\.raters), [23, nil, nil])
+        XCTAssertEqual(model.rows.map(\.raters), [23, nil])
+        XCTAssertEqual(model.rows.map(\.rank), [1, 3], "the place under three raters is not shown and the others keep their ranks")
     }
 
     private struct FakeRankingReader: ExploreReading {
