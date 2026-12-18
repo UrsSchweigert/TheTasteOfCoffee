@@ -114,7 +114,8 @@ final class CoffeeDBProbeLedger {
 ///
 /// - Paid access (trial or subscribed) asks every CoffeeDB route as before.
 /// - Free and expired people ask none, except the two probes of `CoffeeDBProbeLedger`, at most once a day each.
-/// - Before the entitlement is read the level is `unknown` and nothing is asked.
+/// - Until the first read of the entitlement the level is `unknown` and nothing is asked; with no kept entitlement
+///   a person counts as free until the server answers, and a paid person is put right by the change notice.
 /// - A teaser shows only after a probe answered 403, and never a CoffeeDB value: it is the app's own line.
 @MainActor
 @Observable

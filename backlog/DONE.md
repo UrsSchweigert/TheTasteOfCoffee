@@ -5272,6 +5272,31 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - The stage configuration holds the hourly CoffeeDB budget (dev and prod 800) passed to the API function; template test.
   - No new resource; `cupmark-` names and tags; no other project's resource referenced; `cdk synth` and `npm test` in `infra/` pass. Not deployed.
 
+### M12-T61 iOS: CoffeeDB only with paid access
+- status: done
+- owner: ios-engineer
+- batch: ios-coffeedb-paid
+- depends: M12-T50, M4-T18 (done)
+- implements: ADR 0093 points 4 and 5; ADR 0046 point 4; docs/08 (no paid door in the logging flow)
+- acceptance:
+  - The catalogue client maps a 403 on a CoffeeDB route to "subscription needed" (a typed result, not an error); the app asks no CoffeeDB route while the entitlement it holds is `free` or `expired`, except `GET /roaster_countries` and `GET /catalogue_daily` at most once a day each, to learn whether each path exists (a 403 means it does, an off answer that it does not); a fake client test counts the requests per state.
+  - "Roasters near you" and "More Artisans" use Apple Maps only for free and expired people: no roaster list request, no CoffeeDB tile (model test).
+  - The pick entry "No barcode? Pick the roaster" is hidden in the add flow for free and expired people, with no teaser; "Describe the coffee instead" is unchanged (model and UI test).
+  - A bag of a CoffeeDB coffee shows its kept name and credit without roaster or picture after a 403 (the stock bag art), and everything again with paid access (model test).
+  - Tests: unit tests with fake entitlement and fake client; the existing catalogue UI tests pass for a paid launch state.
+
+### M12-T62 iOS: the locked teasers
+- status: done
+- owner: ios-engineer
+- batch: ios-coffeedb-paid
+- depends: M12-T61, M4-T22 (done)
+- implements: ADR 0093 points 4 and 6
+- acceptance:
+  - "Highlight of the day" for free and expired people after a 403: one card with stock bag art and the line "Three new coffees from German roasters every day, with a subscription" (en, de), opening the paywall; no card after a 503 or with the switch off.
+  - The globe opens the paywall with one teaser line after a 403; "More Artisans" shows one line "More specialty roasters with a subscription" under the Apple results, opening the paywall.
+  - A teaser view takes no CoffeeDB value: its model has no name, picture, count or country field (test); no teaser appears in onboarding or the add flow (test over the hosting views).
+  - VoiceOver reads each teaser as one button; Dynamic Type; strings en and de through the catalogue. UI tests with the launch argument that fakes a free entitlement and a 403.
+
 ## M13 Roaster outreach research
 
 ### M7-T108 iOS: a bag with a coffee picture looks like that bag everywhere, "New today" included
