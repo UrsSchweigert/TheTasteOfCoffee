@@ -5297,6 +5297,37 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - A teaser view takes no CoffeeDB value: its model has no name, picture, count or country field (test); no teaser appears in onboarding or the add flow (test over the hosting views).
   - VoiceOver reads each teaser as one button; Dynamic Type; strings en and de through the catalogue. UI tests with the launch argument that fakes a free entitlement and a 403.
 
+### M12-T18 iOS: the honest empty state for community data
+- status: done
+- owner: ios-engineer
+- batch: ios-appeal-1
+- depends: M12-T17, M4-T23, M4-T24, M4-T48
+- implements: ADR from M12-T17 point (a); ADR 0057; CLAUDE.md invariant 4
+- acceptance:
+  - Wherever a community number would show and the server answers "not enough raters" (the community tag under a bag of the title shelf, built with the sentence by M4-T48 and only checked here; the bag screen, the bean page, rankings), the screen shows "Not enough raters yet" in plain words with the person's own rating beside it; no count, no "x of 3", no bar that fills, in any language; the server answer is never asked for a count (test: the model has no field for one).
+  - Strings en and de; VoiceOver reads the sentence; a test with a fake aggregate client for 0, 1, 2 raters (all show the sentence only) and for the community threshold (ADR of M2-T184, currently 3 raters; the number shows).
+  - Existing community UI tests follow the new wording without weakening what they prove.
+
+### M12-T23a Contract and server: flavour notes on catalogue coffees and a bounded candidate read
+- status: done
+- owner: contract-keeper, then backend-engineer
+- batch: alone (contract)
+- depends: M12-T17, M7-T86 (the blocker of M12-T23)
+- acceptance:
+  - (a) An optional `flavour_categories` array of the 13 flavour category ids (named so because `flavour_notes` already means the 81 note ids; ADR 0053 point 5; confirmed by the lead 2026-12-14) on `CatalogueCoffee` and `CatalogueCoffeeDetail`, mapped by the server through `contracts/mappings/coffeedb/v1/flavour_keywords.json`, left out when nothing maps.
+  - (b) A capped, offered-only read of candidate coffees across roasters with vocabulary-id query parameters only (origin, process, roast_level) and no score field; or, the planner's choice, the candidates are limited to the roasters of the person's best bags through the existing per-roaster route (then no new route).
+  - Contract tests, server tests; no free text, no community score.
+
+### M12-T23 iOS: "Beans like yours" (paid)
+- status: done
+- owner: ios-engineer
+- batch: ios-appeal-2
+- depends: M12-T17, M7-T80 (done or planned), M7-T86, M12-T19, M12-T23a
+- implements: ADR from M12-T17 point (f)
+- acceptance:
+  - A pure `SimilarCoffees` model: from the person's best-rated bags (4 or 5 beans) it scores the offered coffees of the catalogue by shared origin, process, roast and note ids and returns at most five, with the shared attributes as the reason ("Washed, Ethiopia, floral"); no community score, aggregate or ranking field is read (test: the model's input type has none). If the offered-coffees answer lacks an attribute the model needs, this task stops and the planner adds a contract task first (the app reads only what ADR 0070's routes already return).
+  - A section "Beans like yours" in Explore for subscribers and trial users; free people see the title and one locked line that opens the paywall; the section is absent when the person has no rated bag. It is not a placement and carries no offer. Tests: fixed shelves and a fixed catalogue give a fixed list; no rated bag gives none; strings en and de.
+
 ## M13 Roaster outreach research
 
 ### M7-T108 iOS: a bag with a coffee picture looks like that bag everywhere, "New today" included

@@ -48,6 +48,7 @@ extension ShelfScreen {
                 reader: apiClient,
                 names: exploreNames,
                 pictures: apiClient.map { client in store.catalogueSession.pictures(reading: client) },
+                similar: .live(store: store, client: apiClient),
                 vocabulary: vocabulary,
                 language: language
             )

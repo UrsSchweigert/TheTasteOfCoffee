@@ -9,7 +9,7 @@ import SwiftUI
 /// - Free with a rated coffee (give-to-get): the head, the overall and the locked outline with "View plans".
 ///
 /// Every number is the server's. The panel is one container for VoiceOver named "Community for <coffee>"; when it opens,
-/// VoiceOver's focus moves to its head. Identifiers: `home-community-panel`, `home-community-details`.
+/// VoiceOver's focus moves to its head. Identifiers: `home-community-panel`, `home-community-details`, `home-community-close` (folds the panel).
 struct ShelfCommunityPanel: View {
     let title: String
     let numbers: ShelfCommunityTag.Numbers
@@ -17,14 +17,23 @@ struct ShelfCommunityPanel: View {
     let details: ExploreBeanModel?
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
+    /// Folds the panel: the same toggle as a second tap on the tag.
+    let onClose: () -> Void
     @State private var isDetailsOpen = false
     @AccessibilityFocusState private var headFocused: Bool
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            head
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+            layout {
+                head
+                closeButton
+            }
             overall
             if numbers.isFull {
                 taste
@@ -48,6 +57,18 @@ struct ShelfCommunityPanel: View {
             try? await Task.sleep(for: .milliseconds(300))
             headFocused = true
         }
+    }
+
+    private var closeButton: some View {
+        Button(action: onClose) {
+            Text(L10n.homeCommunityPanelClose)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.accent)
+                .minimumTapTarget()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(L10n.homeCommunityPanelClose))
+        .accessibilityIdentifier("home-community-close")
     }
 
     private var head: some View {

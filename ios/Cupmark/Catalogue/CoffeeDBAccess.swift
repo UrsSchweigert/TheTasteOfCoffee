@@ -241,6 +241,8 @@ struct CoffeeDBTeaserModel: Equatable, Sendable {
         case roasters
         /// The line under the Apple results of "More Artisans".
         case artisans
+        /// The line of "Beans like yours" on Explore.
+        case similar
     }
 
     let kind: Kind
@@ -250,6 +252,7 @@ struct CoffeeDBTeaserModel: Equatable, Sendable {
         case .highlight: return "teaser-highlight"
         case .roasters: return "teaser-roasters"
         case .artisans: return "teaser-artisans"
+        case .similar: return "teaser-similar"
         }
     }
 
@@ -259,6 +262,7 @@ struct CoffeeDBTeaserModel: Equatable, Sendable {
         case .highlight: return L10n.teaserHighlight
         case .roasters: return L10n.teaserRoasters
         case .artisans: return L10n.teaserArtisans
+        case .similar: return L10n.teaserSimilar
         }
     }
 }

@@ -91,7 +91,10 @@ struct ExploreBeanScreen: View {
                 sections.recipesSection
             }
         case .notEnoughRatings:
-            messageSection(L10n.coffeeAveragesCommunityNotEnough, identifier: "explore-bean-not-enough")
+            Section {
+                NotEnoughRatersLine(ownRating: model.names.ownRating(of: model.beanID), identifier: "explore-bean-not-enough")
+            }
+            .cardRow()
         case .notAvailable:
             messageSection(L10n.exploreNotAvailable, identifier: "explore-bean-not-available")
         case .locked:

@@ -148,11 +148,7 @@ struct CoffeeAveragesSection: View {
     private var communityLine: some View {
         switch community {
         case .notEnoughRatings:
-            Text(L10n.coffeeAveragesCommunityNotEnough)
-                .font(.footnote)
-                .secondaryText()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("coffee-averages-community-not-enough")
+            NotEnoughRatersLine(ownRating: averages.summaryOverall, identifier: "coffee-averages-community-not-enough")
         case .locked:
             UpgradeEntry(text: L10n.coffeeAveragesCommunityUpgrade, access: .allowed, identifier: "coffee-averages-community-upgrade")
         case .hidden, .numbers:

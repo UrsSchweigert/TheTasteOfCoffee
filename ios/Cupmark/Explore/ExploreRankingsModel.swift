@@ -84,6 +84,8 @@ final class ExploreRankingsModel {
     private(set) var rows: [RankingRow] = []
     private(set) var nextCursor: API.Cursor?
     private(set) var isLoadingMore = false
+    /// How many places the server's pages held so far, shown or not: the next page's first rank follows it.
+    private var placesSeen = 0
     /// The names of the rows' beans: the shelf's titles, and those read in this session (`ExploreNames`).
     let names: ExploreNames
 
@@ -125,6 +127,7 @@ final class ExploreRankingsModel {
     /// the state is `locked`; a 403 from the server says the same.
     func load(entitlement: Entitlement?) async {
         rows = []
+        placesSeen = 0
         nextCursor = nil
         guard entitlement?.canAddOrEditPaidContent() == true else {
             state = .locked
@@ -168,7 +171,7 @@ final class ExploreRankingsModel {
             guard !Task.isCancelled, key == requestKey else {
                 return
             }
-            apply(page, startingAt: rows.count + 1)
+            apply(page, startingAt: placesSeen + 1)
         } catch {
             // The rows already shown stay; the button stays to try again.
             return
@@ -192,12 +195,19 @@ final class ExploreRankingsModel {
             state = .failed
             return
         }
-        let added = page.items.enumerated().map { index, item in
-            RankingRow(rank: first + index, beanID: item.beanId, overall: item.overall, raters: item.raters.flatMap { raters in raters >= CommunityState.minimumRaters ? raters : nil })
+        // A place whose rater count is under the minimum is not shown: the server never sends one, and the card has no
+        // sentence for it. The places keep their server ranks.
+        let added = page.items.enumerated().compactMap { index, item -> RankingRow? in
+            if let raters = item.raters, raters < CommunityState.minimumRaters {
+                return nil
+            }
+            return RankingRow(rank: first + index, beanID: item.beanId, overall: item.overall, raters: item.raters)
         }
         rows += added
+        placesSeen = first - 1 + page.items.count
         nextCursor = page.nextCursor
-        state = rows.isEmpty ? .empty : .loaded
+        // Pages of places that are all under the minimum leave no rows: more pages may follow, so it is not empty yet.
+        state = rows.isEmpty && nextCursor == nil ? .empty : .loaded
     }
 
     /// Reads the names the rows still need (ids only are sent): at most two at a time, never one the shelf has or this

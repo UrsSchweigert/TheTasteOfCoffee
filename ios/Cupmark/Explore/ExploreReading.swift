@@ -27,6 +27,8 @@ struct ExploreCoffee: Hashable, Identifiable, Sendable {
     let beanID: String
     /// The bag's title as the shelf shows it; typed text of this device (the own name) is shown verbatim only.
     let title: String
+    /// The person's own mean overall of the coffee over its rated brews, nil with none. Shown beside "Not enough raters yet".
+    var ownRating: Double?
 
     var id: String { beanID }
 }

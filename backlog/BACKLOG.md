@@ -2491,17 +2491,6 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - acceptance:
   - A GitHub issue with the label `human` holds the checklist; findings become fix tasks.
 
-### M12-T18 iOS: the honest empty state for community data
-- status: todo
-- owner: ios-engineer
-- batch: ios-appeal-1
-- depends: M12-T17, M4-T23, M4-T24, M4-T48
-- implements: ADR from M12-T17 point (a); ADR 0057; CLAUDE.md invariant 4
-- acceptance:
-  - Wherever a community number would show and the server answers "not enough raters" (the community tag under a bag of the title shelf, built with the sentence by M4-T48 and only checked here; the bag screen, the bean page, rankings), the screen shows "Not enough raters yet" in plain words with the person's own rating beside it; no count, no "x of 3", no bar that fills, in any language; the server answer is never asked for a count (test: the model has no field for one).
-  - Strings en and de; VoiceOver reads the sentence; a test with a fake aggregate client for 0, 1, 2 raters (all show the sentence only) and for the community threshold (ADR of M2-T184, currently 3 raters; the number shows).
-  - Existing community UI tests follow the new wording without weakening what they prove.
-
 ### M12-T19 iOS: the trial month and the paywall lead with personal features
 - status: needs-mac-verification (`PaywallFeatures.swift`, `PaywallFeaturesTests`; the paywall lists only the features the app has, see the PR)
 - owner: ios-engineer
@@ -2529,26 +2518,6 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - implements: ADR from M12-T17 points (b), (c), (e)
 - acceptance:
   - After a brew is rated, a card "Next time" shows the advisor's changes in plain words (strings en and de) for a subscriber or a person in the trial; a free person sees one line that names the feature and opens the paywall (never in the middle of logging; shown after saving only). The card never changes the saved brew and never blocks the next step. The existing brew UI tests pass unchanged; a new UI test covers a trial user and a free user. Mac: the `ios` job and the touched UI tests.
-
-### M12-T23 iOS: "Beans like yours" (paid)
-- status: todo (unblocked by M12-T23a, contract 0.36.0, once that branch is merged. What the app reads: the roaster's declared flavour categories are `CatalogueCoffee.flavour_categories`, `FlavourCategory` ids (13), not note ids; the model compares a bag's picked `FlavourNote` ids through their category in the vocabulary (`Vocabulary.FlavourNote.flavourCategory`), and an absent field means not known, not none. Candidates come from the existing `GET /roasters/{roaster_id}/coffees`, no new route: one request per roaster of the person's best-rated bags (the `roaster.roaster_id` of their bean reads; a bag without a roaster adds none), at most 3 roasters, the first page only (`limit` 100), at most once a day or per opening of Explore and cached on the phone for that day; a free or expired person makes no request (the locked line only); the subscription gate of ADR 0093, the caller's CoffeeDB day cap (429) and the shared hour budget apply, and any answer but 200 drops that roaster's candidates or hides the section; the coffees of the person's own bags are left out of the five.)
-- owner: ios-engineer
-- batch: ios-appeal-2
-- depends: M12-T17, M7-T80 (done or planned), M7-T86, M12-T19, M12-T23a
-- implements: ADR from M12-T17 point (f)
-- acceptance:
-  - A pure `SimilarCoffees` model: from the person's best-rated bags (4 or 5 beans) it scores the offered coffees of the catalogue by shared origin, process, roast and note ids and returns at most five, with the shared attributes as the reason ("Washed, Ethiopia, floral"); no community score, aggregate or ranking field is read (test: the model's input type has none). If the offered-coffees answer lacks an attribute the model needs, this task stops and the planner adds a contract task first (the app reads only what ADR 0070's routes already return).
-  - A section "Beans like yours" in Explore for subscribers and trial users; free people see the title and one locked line that opens the paywall; the section is absent when the person has no rated bag. It is not a placement and carries no offer. Tests: fixed shelves and a fixed catalogue give a fixed list; no rated bag gives none; strings en and de.
-
-### M12-T23a Contract and server: flavour notes on catalogue coffees and a bounded candidate read
-- status: in-review (built on branch task/m12-t23a-flavour-notes, contract-keeper then backend-engineer, 2026-12-14. (a) contract 0.36.0: the optional array is named `flavour_categories` with `FlavourCategory` items (`x-vocabulary: flavour_categories`, 1 to 13, unique, the vocabulary's order), not `flavour_notes`: the keyword mapping points at the 13 flavour categories (ADR 0053 point 5) and `flavour_notes` already means the 81 note ids a person picks; the list left `UNBOUND_LISTS`. The server asks CoffeeDB for `tasting_notes` with the coffee fields and maps them at once (`backend/src/coffeedb/flavour.ts`; longest phrase of up to three words, at most 30 notes of at most 100 characters); only ids reach the cache and the answers of the coffee list, the coffee page and the coffees of the day; left out when nothing maps. (b) the second option, no new route and no new cost: candidates through the existing per-roaster route, the app's rules are in M12-T23's status. Tests: `contracts/test/catalogue-flavour.test.mjs`, `backend/test/coffeedb/flavour.test.ts`, the store, client, lookup and API tests. Open: ADR 0093 question 2 (whether CoffeeDB's Pro plan includes tasting notes) also decides whether this field stays filled; cached coffees from before the deploy carry no categories for up to 24 hours.)
-- owner: contract-keeper, then backend-engineer
-- batch: alone (contract)
-- depends: M12-T17, M7-T86 (the blocker of M12-T23)
-- acceptance:
-  - (a) An optional `flavour_categories` array of the 13 flavour category ids (named so because `flavour_notes` already means the 81 note ids; ADR 0053 point 5; confirmed by the lead 2026-12-14) on `CatalogueCoffee` and `CatalogueCoffeeDetail`, mapped by the server through `contracts/mappings/coffeedb/v1/flavour_keywords.json`, left out when nothing maps.
-  - (b) A capped, offered-only read of candidate coffees across roasters with vocabulary-id query parameters only (origin, process, roast_level) and no score field; or, the planner's choice, the candidates are limited to the roasters of the person's best bags through the existing per-roaster route (then no new route).
-  - Contract tests, server tests; no free text, no community score.
 
 ### M12-T24 iOS: coffee year and trends (paid)
 - status: needs-mac-verification (`CoffeeYear.swift` pure model, `CoffeeYearModel.swift`, `CoffeeYearScreen.swift` with Swift Charts and VoiceOver summaries, the entry at the foot of Statistics: a NavigationLink for the trial and subscribers, one locked line that opens the paywall for a free person; the cost per cup is a range from the price band and the dose; `PaywallFeature.coffeeYear` is named now; `CoffeeYearTests`, `CoffeeYearUITests` passed on the Mac simulator; the phone check is the owner's)

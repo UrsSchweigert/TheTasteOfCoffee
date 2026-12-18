@@ -4339,24 +4339,6 @@
         }
       }
     },
-    "coffee_averages.community.not_enough" : {
-      "comment" : "Line under the averages of a bean with fewer than the minimum of raters (M4-T23); the server sent no number.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noch nicht genug Bewertungen für Community-Werte zu diesem Kaffee."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not enough ratings yet for community numbers on this coffee."
-          }
-        }
-      }
-    },
     "coffee_averages.community.upgrade" : {
       "comment" : "Locked state of the community numbers on the shelf entry screen and the rating opened from the brew list: a give-to-get line that is a button opening the paywall (M4-T23). Never shown straight after a brew.",
       "extractionState" : "manual",
@@ -16104,6 +16086,96 @@
         }
       }
     },
+    "similar.title" : {
+      "comment" : "Title of the \"Beans like yours\" section of Explore.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bohnen wie deine"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beans like yours"
+          }
+        }
+      }
+    },
+    "similar.note" : {
+      "comment" : "Footnote of \"Beans like yours\": what it compares.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach deinen bestbewerteten Packungen. Bewertungen anderer spielen keine Rolle."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Based on your best-rated bags. Other people's ratings play no part."
+          }
+        }
+      }
+    },
+    "similar.row_spoken %@ %@ %@" : {
+      "comment" : "VoiceOver label of one suggested coffee: coffee, maker, what it shares with the person's best-rated bags.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@. Wie deine: %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@. Like yours: %3$@"
+          }
+        }
+      }
+    },
+    "similar.row_spoken_no_maker %@ %@" : {
+      "comment" : "VoiceOver label of one suggested coffee without a maker: coffee, what it shares.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Wie deine: %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Like yours: %2$@"
+          }
+        }
+      }
+    },
+    "teaser.similar" : {
+      "comment" : "Locked line of \"Beans like yours\" for a person without a subscription; opens the paywall.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bohnen wie die, die du am besten bewertet hast, mit einem Abo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beans like the ones you rated best, with a subscription"
+          }
+        }
+      }
+    },
     "teaser.artisans" : {
       "comment" : "One line under the Apple Maps results of More Artisans, for a person without a subscription; opens the paywall.",
       "extractionState" : "manual",
@@ -17450,6 +17522,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not verified"
+          }
+        }
+      }
+    },
+    "community.not_enough" : {
+      "comment" : "The one honest empty state of community numbers: fewer people rated than the minimum. Never a count, never x of 3.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch zu wenige Bewertende"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough raters yet"
+          }
+        }
+      }
+    },
+    "community.own_rating %@" : {
+      "comment" : "The person's own rating, beside the empty state of the community numbers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Bewertung: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your rating: %@"
+          }
+        }
+      }
+    },
+    "community.own_rating_spoken %@" : {
+      "comment" : "VoiceOver value of the empty state: the person's own rating, e.g. \"3.5 of 5\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Bewertung, %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your rating, %@"
           }
         }
       }
@@ -24735,24 +24861,6 @@
         }
       }
     },
-    "home.community_tag.not_enough" : {
-      "comment" : "Title screen, the community tag under a bag: fewer than 3 raters, no number.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noch zu wenige Bewertende"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not enough raters yet"
-          }
-        }
-      }
-    },
     "home.community_tag.locked" : {
       "comment" : "Title screen, the community tag under a bag a free person has not rated.",
       "extractionState" : "manual",
@@ -24785,24 +24893,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Community for %1$@: %2$@, from %3$@ raters"
-          }
-        }
-      }
-    },
-    "home.community_tag.spoken_not_enough %@" : {
-      "comment" : "VoiceOver label of the community tag without enough raters.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Community für %@: noch zu wenige Bewertende"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Community for %@: not enough raters yet"
           }
         }
       }
@@ -24875,6 +24965,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Would buy again: %@"
+          }
+        }
+      }
+    },
+    "home.community_panel.close" : {
+      "comment" : "Button in the unfolded community panel under a bag; folds the panel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
           }
         }
       }
@@ -25019,6 +25127,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Coffees you saved earlier keep their name. With a subscription nothing changes for you."
+          }
+        }
+      }
+    },
+    "whats_new.r60.line1" : {
+      "comment" : "What's new, release 60, line 1.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wo zu wenige Leute einen Kaffee bewertet haben, steht jetzt \"Noch zu wenige Bewertende\", mit deiner eigenen Bewertung daneben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where too few people rated a coffee, you now read \"Not enough raters yet\" with your own rating beside it."
+          }
+        }
+      }
+    },
+    "whats_new.r60.line2" : {
+      "comment" : "What's new, release 60, line 2.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Entdecken gibt es einen neuen Bereich, \"Bohnen wie deine\", mit Kaffees, die zu deinen besten passen. Er gehört zum Abo."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explore has a new section, \"Beans like yours\", with coffees that match the ones you rated best. It comes with a subscription."
           }
         }
       }

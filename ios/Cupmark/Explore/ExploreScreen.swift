@@ -9,6 +9,9 @@ struct ExploreScreen: View {
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
     @State private var rankings: ExploreRankingsModel
+    /// "Beans like yours": the model, and where its bags and roaster reads come from (nil: the section is absent).
+    @State private var similar = SimilarCoffeesModel()
+    let similarSource: SimilarCoffeesSource?
     /// The pictures of the cards (curated, else the stored Open Food Facts one); nil draws the stock bag.
     let pictures: CataloguePictureLoader?
     /// Counts the reasons to read again besides a new choice (an entitlement change, Try Again): part of the task's
@@ -17,8 +20,9 @@ struct ExploreScreen: View {
     @Environment(\.entitlementProvider) private var entitlementProvider
     @Environment(\.locale) private var locale
 
-    init(reader: (any ExploreReading)?, names: ExploreNames, pictures: CataloguePictureLoader? = nil, vocabulary: VocabularyStore, language: VocabularyLanguage) {
+    init(reader: (any ExploreReading)?, names: ExploreNames, pictures: CataloguePictureLoader? = nil, similar: SimilarCoffeesSource? = nil, vocabulary: VocabularyStore, language: VocabularyLanguage) {
         self.pictures = pictures
+        similarSource = similar
         self.vocabulary = vocabulary
         self.language = language
         _rankings = State(initialValue: ExploreRankingsModel(reader: reader, names: names))
@@ -26,6 +30,7 @@ struct ExploreScreen: View {
 
     var body: some View {
         List {
+            SimilarCoffeesSection(model: similar, vocabulary: vocabulary, language: language)
             if isLocked {
                 lockedSection
             }
@@ -42,9 +47,25 @@ struct ExploreScreen: View {
         .task(id: rankings.requestKey + "#" + String(reloads)) {
             await reload()
         }
+        .task(id: reloads) {
+            await loadSimilar()
+        }
         .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification)) { _ in
             reloads += 1
         }
+    }
+
+    /// "Beans like yours": the person's bags are read from the store now; a person without paid access asks nothing.
+    private func loadSimilar() async {
+        guard let similarSource else {
+            return
+        }
+        let known = await entitlementProvider?.current()
+        guard !Task.isCancelled else {
+            return
+        }
+        let shelf = similarSource.bags()
+        await similar.load(entitlement: known, bags: shelf.bags, roasterNames: shelf.roasterNames, read: similarSource.read, session: similarSource.session)
     }
 
     private func reload() async {

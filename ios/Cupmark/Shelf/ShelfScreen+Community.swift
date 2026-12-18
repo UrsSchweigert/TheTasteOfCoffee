@@ -91,7 +91,8 @@ extension ShelfScreen {
                     numbers: numbers,
                     details: numbers.isFull ? shelfCommunity.details(forBean: beanID, reader: apiClient, names: exploreNames) : nil,
                     vocabulary: vocabulary,
-                    language: language
+                    language: language,
+                    onClose: { toggleCommunityPanel(beanID) }
                 )
                 .id(beanID)
                 .homeColumnMarker("home-community-panel-column")

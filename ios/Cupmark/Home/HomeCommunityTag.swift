@@ -36,7 +36,7 @@ enum HomeCommunityTagMetrics {
 }
 
 /// The small label under a bag: a cream label with espresso text and the group glyph, like a price label on a shop
-/// shelf. With numbers it is a button that unfolds the panel; "Not enough raters yet" and "Rate it to see" are plain text.
+/// shelf. With numbers it is a button that unfolds the panel; "Rate it to see" is plain text, and too few raters show no tag at all.
 /// The label is as wide as the bag; its touch area reaches over the reserved height of the row (at least 44 points).
 struct HomeCommunityTagView: View {
     let item: HomeBagTag
@@ -60,11 +60,6 @@ struct HomeCommunityTagView: View {
             .accessibilityHint(Text(L10n.homeCommunityTagHint))
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("home-community-tag")
-        case .notEnough:
-            label(text: L10n.homeCommunityTagNotEnough)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: L10n.homeCommunityTagSpokenNotEnough(item.title)))
-                .accessibilityIdentifier("home-community-tag-not-enough")
         case .locked:
             label(text: L10n.homeCommunityTagLocked)
                 .accessibilityElement(children: .ignore)

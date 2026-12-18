@@ -19,6 +19,8 @@ final class ExploreNames {
 
     /// The shelf's titles by server bean id.
     private(set) var owned: [String: String] = [:]
+    /// The own mean overall by server bean id, for the coffees that have rated brews.
+    private(set) var ownRatings: [String: Double] = [:]
     /// The beans read from the server, by id.
     private(set) var beans: [String: ShelfBeanSummary] = [:]
     /// What a ranking card adds to the name, by id: the curated name and maker and the picture's id (the curated one, else the
@@ -34,10 +36,18 @@ final class ExploreNames {
     /// The shelf's coffees, which need no read.
     func setOwned(_ coffees: [ExploreCoffee]) {
         var titles: [String: String] = [:]
+        var ratings: [String: Double] = [:]
         for coffee in coffees {
             titles[coffee.beanID] = coffee.title
+            ratings[coffee.beanID] = coffee.ownRating
         }
         owned = titles
+        ownRatings = ratings
+    }
+
+    /// The person's own mean overall of the coffee, nil when it is not on the shelf or has no rated brew.
+    func ownRating(of beanID: String) -> Double? {
+        ownRatings[beanID]
     }
 
     /// The name of `beanID` if known: the shelf's title, else the read bean's in words, else nil.

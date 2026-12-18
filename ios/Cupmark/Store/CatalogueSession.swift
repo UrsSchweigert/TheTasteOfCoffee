@@ -42,6 +42,9 @@ final class CatalogueSession {
     /// By country id: a country's whole roaster list, as the home strip and "More Artisans" read it (M7-T122).
     private var wholeRoasterLists: [String: Held<(items: [API.RoasterSummary], isCut: Bool)>] = [:]
 
+    /// By roaster id: the candidates "Beans like yours" made of the roaster's first page, for the day.
+    private var similarCandidatePages: [String: Held<[SimilarCandidate]>] = [:]
+
     /// The session's picture loader (M7-T94): memory only, so it ends with the session like every other answer here.
     @MainActor private var pictureLoader: CataloguePictureLoader?
 
@@ -165,6 +168,15 @@ final class CatalogueSession {
         coffeePages[PageKey(owner: roasterID, cursor: cursor)] = Held(value: page, heldAt: now())
     }
 
+    /// The candidates of "Beans like yours" for one roaster, held for at most `maximumAge`; nil without them.
+    func similarCandidates(roaster roasterID: String) -> [SimilarCandidate]? {
+        fresh(similarCandidatePages[roasterID])?.value
+    }
+
+    func hold(similarCandidates: [SimilarCandidate], roaster roasterID: String) {
+        similarCandidatePages[roasterID] = Held(value: similarCandidates, heldAt: now())
+    }
+
     /// `GET /catalogue_coffees/{catalogue_coffee_id}`, as last answered.
     func coffee(_ catalogueCoffeeID: String) -> API.CatalogueCoffeeDetail? {
         fresh(coffees[catalogueCoffeeID])?.value
@@ -194,6 +206,7 @@ final class CatalogueSession {
         countries = nil
         roasterPages = [:]
         coffeePages = [:]
+        similarCandidatePages = [:]
         coffees = [:]
         wholeRoasterLists = [:]
     }

@@ -16,8 +16,6 @@ extension APIClient: ShelfCommunityReading {}
 enum ShelfCommunityTag: Equatable, Sendable {
     /// The numbers: the tag reads `4.2 (23)` and unfolds the panel.
     case numbers(Numbers)
-    /// Fewer than 3 raters: the sentence, no number, no count.
-    case notEnough
     /// A free person who has not rated the coffee: "Rate it to see".
     case locked
 
@@ -32,16 +30,15 @@ enum ShelfCommunityTag: Equatable, Sendable {
         let flavourNotes: [Vocabulary.FlavourNote]
     }
 
-    /// The tag for one item of the server's answer, nil for an empty slot (`not_available`, and a body that breaks the
-    /// contract: raters under 3, a mean off the scale). `paid` is what the device knows; the device never widens what
-    /// the server sent.
+    /// The tag for one item of the server's answer, nil for an empty slot: `not_enough_ratings`, a body that names fewer
+    /// than 3 raters (owner, 2026-12-18: under the bags nothing shows for too few raters, no sentence and no number, and
+    /// the row keeps its place), `not_available`, and a body that breaks the contract (a mean off the scale, no overall).
+    /// `paid` is what the device knows; the device never widens what the server sent.
     static func tag(from item: API.ShelfCommunityItem, paid: Bool) -> ShelfCommunityTag? {
         switch item.status {
-        case .notEnoughRatings:
-            return .notEnough
         case .locked:
             return .locked
-        case .notAvailable:
+        case .notEnoughRatings, .notAvailable:
             return nil
         case .ok, .overallOnly:
             break
