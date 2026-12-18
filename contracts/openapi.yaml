@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.43.1
+  version: 0.44.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -80,7 +80,10 @@ info:
     (no body) for a caller without paid access, after the switch and before any lookup: listRoasterCountries,
     listRoasters, listRoasterCoffees, getCatalogueCoffee, getCataloguePicture, createBean with catalogue_coffee_id
     (getCatalogueDaily had it); getBean leaves out the roaster of a CoffeeDB bean for such a caller; no field
-    changed. Rules
+    changed. Since 0.44.0 (M16-T1, M16-T5, ADR 0086) a shelf entry has an optional finished_date (CalendarDate,
+    only with finished true, the device's local date, can be faked) and the export has the column finished_date;
+    Consent has an optional contribute_shelf_statistics (default false, separate from contribute_to_aggregates,
+    a PUT /profile without it stores false) and the export has that column. Rules
     for this file, including the x-vocabulary extensions and the exceptions, are in contracts/README.md.
 
 security:
@@ -2000,7 +2003,7 @@ paths:
 
         item_types: profile,shelf_entry,brew,recipe,label_photo,feedback,contributor,contribution,contribution_photo
 
-        columns: item_type,locale,contribute_to_aggregates,ai_coach,coach_review,sharing_opt_out,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,position,attribute_overrides_process,attribute_overrides_roast_level,attribute_overrides_origin,attribute_overrides_species,attribute_overrides_variety,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,machine_strength,machine_amount,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id,created_at,topic,satisfaction,message,contributor_code,contributor,publication_consent,role_granted_at,consent_given_at,contribution_id,state,barcode,name,maker,maker_id,attributes_process,attributes_roast_level,attributes_origin,attributes_species,attributes_variety
+        columns: item_type,locale,contribute_to_aggregates,ai_coach,coach_review,sharing_opt_out,contribute_shelf_statistics,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,finished_date,position,attribute_overrides_process,attribute_overrides_roast_level,attribute_overrides_origin,attribute_overrides_species,attribute_overrides_variety,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,machine_strength,machine_amount,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id,created_at,topic,satisfaction,message,contributor_code,contributor,publication_consent,role_granted_at,consent_given_at,contribution_id,state,barcode,name,maker,maker_id,attributes_process,attributes_roast_level,attributes_origin,attributes_species,attributes_variety
 
         Item types:
 
@@ -2043,6 +2046,7 @@ paths:
         | `ai_coach` | profile | boolean (since 0.35.0; empty when the profile has no value, which means false) |
         | `coach_review` | profile | boolean (since 0.35.0; empty when the profile has no value, which means false) |
         | `sharing_opt_out` | profile | boolean (since 0.42.0; empty when the profile has no value, which means false) |
+        | `contribute_shelf_statistics` | profile | boolean (since 0.44.0, ADR 0086; empty when the profile has no value, which means false) |
         | `shelf_entry_id` | shelf_entry, brew | Id. For a brew, its shelf entry. |
         | `vocabulary_version` | shelf_entry, brew, recipe, contribution | VocabularyVersion of the item |
         | `bean_id` | shelf_entry, label_photo, contribution | Id |
@@ -2051,6 +2055,7 @@ paths:
         | `bag_size` | shelf_entry | BagSize |
         | `price_band` | shelf_entry | PriceBand |
         | `finished` | shelf_entry | boolean (true when the bag is finished, ADR 0038; an entry without the field is exported as false) |
+        | `finished_date` | shelf_entry | CalendarDate (since 0.44.0, ADR 0086; the device's local calendar date on which the person marked the bag finished; empty when the bag is not finished or has no date) |
         | `position` | shelf_entry | integer (the place in the user's order, ADR 0041; an entry without the field is exported as an empty cell) |
         | `attribute_overrides_process` | shelf_entry | Process (the user's own value for this bag, ADR 0052; empty when not overridden) |
         | `attribute_overrides_roast_level` | shelf_entry | RoastLevel (as above) |
@@ -2133,6 +2138,7 @@ paths:
                 - ai_coach
                 - coach_review
                 - sharing_opt_out
+                - contribute_shelf_statistics
                 - shelf_entry_id
                 - vocabulary_version
                 - bean_id
@@ -2141,6 +2147,7 @@ paths:
                 - bag_size
                 - price_band
                 - finished
+                - finished_date
                 - position
                 - attribute_overrides_process
                 - attribute_overrides_roast_level
@@ -3965,6 +3972,8 @@ components:
       type: object
       additionalProperties: false
       required: [vocabulary_version, bean_id, purchase_date]
+      dependentRequired:
+        finished_date: [finished]
       properties:
         vocabulary_version:
           $ref: '#/components/schemas/VocabularyVersion'
@@ -3987,6 +3996,21 @@ components:
             a client must always send the current `finished`.
           type: boolean
           default: false
+        finished_date:
+          description: >-
+            Since 0.44.0 (ADR 0086 point 3, ADR 0038). The calendar date on
+            which the person switched the bag to finished, set by the app to
+            the device's local calendar date and cleared when the bag is put
+            back on the shelf. Optional. Only valid when `finished` is true and
+            absent otherwise (the server answers 400 for a date on a bag that
+            is not finished; the schema can only say that a finished_date needs
+            `finished`, the server checks that it is true). The date comes from
+            the device and can be faked by changing the phone's date; the
+            server never sets or corrects it. A PUT is a full replace, so a client must always send the
+            current `finished_date`; a body that omits it stores none. The day
+            the bag was added is not a field: the server's own creation time
+            is used and stays out of the API.
+          $ref: '#/components/schemas/CalendarDate'
         position:
           description: >-
             Place of a current (not finished) bag in the user's order on the shelf
@@ -4378,6 +4402,19 @@ components:
             always accepted. A value that is not a boolean is 400. The trial counts as free. After a lapse all
             ratings count again.
           type: boolean
+        contribute_shelf_statistics:
+          description: >-
+            Since 0.44.0 (ADR 0086 point 4). "My shelf contents feed combined
+            statistics per coffee that only the operator sees, without a
+            name." Default false; absent means false. Set only by the person
+            on a separate switch, never pre-set and never derived from
+            `contribute_to_aggregates`; the two flags are independent. Unlike
+            `ai_coach`, a `PUT /profile` that omits the field sets it to false
+            (a full replace, the safe direction for an older app build);
+            a client must always send the current value. Withdrawing it is a
+            plain PUT with false. A value that is not a boolean is 400.
+          type: boolean
+          default: false
 
     ProfileInput:
       description: >-

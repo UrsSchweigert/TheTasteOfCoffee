@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.12.0
+  version: 0.13.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -35,6 +35,7 @@ info:
     pair under /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal), so GET
     /tutorial_pictures/{picture_id} answers 404 for it; audit/v7 adds its decision id. Since 0.12.0
     (M19-T96) each item of GET /admin/highlight_pool that has a country_id also carries country_code, so the page can show the country's name in the page's language. Every other string is an id
+    Since 0.13.0 (M16-T4, ADR 0086) GET /admin/shelf_stats gives the operator, per coffee, how many people have it on a shelf and a boxplot of the days bags stayed on the shelf: counts and numbers only, no name, no user id, no shelf entry id, no mean.
     from contracts/audit/v7/audit.json (or an API enum of contracts/openapi.yaml,
     or a vocabulary id bound by x-vocabulary),
     a server-generated id or other value with an anchored pattern, or a
@@ -1004,6 +1005,52 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminHighlightPoolPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/shelf_stats:
+    get:
+      operationId: adminListShelfStats
+      summary: Per coffee, how many people have it on a shelf and how long bags lasted (ADR 0086).
+      description: >-
+        Since 0.13.0 (M16-T4, ADR 0086). Operator only; there is no route of
+        the app API for it and no field of the app contract carries it. One
+        page of coffees, in bean id order (paging by bean id). Only people who
+        switched on contribute_shelf_statistics are counted. The numbers are
+        exact, also below 3 people (the one exception to the minimum of 3
+        raters, ADR 0086), and carry no name, user id or shelf entry id.
+        people is the number of different people with at least one bag of the
+        coffee, bags the number of their bags, finished_bags the bags marked
+        finished, finished_with_date those with a finished date. A
+        finished_with_date bag whose finished date is before the day it was
+        added is not used in the days and is counted in left_out.
+        days_until_finished is a boxplot of the whole days between the day a
+        bag was added to the shelf (the server's creation day, UTC) and its
+        finished date, over the finished_with_date bags that are not left
+        out: n is their count. The percentile method is linear interpolation
+        between the closest ranks: on the sorted days, rank = 1 + p / 100 x
+        (n - 1) for p = 5, 25, 50, 75 and 95, the same as the spreadsheet
+        function PERCENTILE.INC; with n = 1 all five equal that day, with
+        n = 2 they lie between the two. With n = 0 the five are absent. There
+        is no mean field; p50 is the median. The numbers are computed by the
+        nightly run; computed_at is the time of the last successful run. While
+        the stage switch is off, enabled is false and items is empty.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of coffees with their shelf statistics.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminShelfStatsPage'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3755,6 +3802,93 @@ components:
           maxLength: 150
           readOnly: true
           x-free-text-from: coffeedb
+
+    AdminShelfStatsPage:
+      description: >-
+        One page of per-coffee shelf statistics (ADR 0086). enabled is false
+        while the stage switch is off; then items is empty and computed_at is
+        absent. computed_at is the time of the last successful nightly run.
+      type: object
+      additionalProperties: false
+      required: [enabled, items]
+      properties:
+        enabled:
+          type: boolean
+        computed_at:
+          $ref: '#/components/schemas/Timestamp'
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AdminShelfStatsItem'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    AdminShelfStatsItem:
+      description: >-
+        The shelf statistics of one coffee (ADR 0086). Counts and numbers
+        only: no mean, no name, no user id, no shelf entry id.
+      type: object
+      additionalProperties: false
+      required: [bean_id, people, bags, finished_bags, finished_with_date, left_out, days_until_finished]
+      properties:
+        bean_id:
+          $ref: '#/components/schemas/Id'
+        people:
+          description: Different people with at least one bag of this coffee.
+          $ref: '#/components/schemas/Counter'
+        bags:
+          description: Their bags of this coffee.
+          $ref: '#/components/schemas/Counter'
+        finished_bags:
+          description: Bags marked finished.
+          $ref: '#/components/schemas/Counter'
+        finished_with_date:
+          description: Finished bags that have a finished date.
+          $ref: '#/components/schemas/Counter'
+        left_out:
+          description: Finished bags whose finished date is before the day they were added; not used in the days.
+          $ref: '#/components/schemas/Counter'
+        days_until_finished:
+          $ref: '#/components/schemas/ShelfDaysBoxplot'
+
+    ShelfDaysBoxplot:
+      description: >-
+        Whole days from the day a bag was added to the shelf to its finished
+        date, as five percentiles and the count n. Method: linear
+        interpolation between the closest ranks (rank = 1 + p / 100 x (n - 1)
+        on the sorted days, as PERCENTILE.INC). The five percentiles are
+        absent when n is 0 and present together otherwise. There is no mean.
+      type: object
+      additionalProperties: false
+      required: [n]
+      dependentRequired:
+        p5: [p25, p50, p75, p95]
+        p25: [p5, p50, p75, p95]
+        p50: [p5, p25, p75, p95]
+        p75: [p5, p25, p50, p95]
+        p95: [p5, p25, p50, p75]
+      properties:
+        p5:
+          $ref: '#/components/schemas/ShelfDays'
+        p25:
+          $ref: '#/components/schemas/ShelfDays'
+        p50:
+          description: The median.
+          $ref: '#/components/schemas/ShelfDays'
+        p75:
+          $ref: '#/components/schemas/ShelfDays'
+        p95:
+          $ref: '#/components/schemas/ShelfDays'
+        n:
+          description: Finished bags with a finished date that are used in the days.
+          $ref: '#/components/schemas/Counter'
+
+    ShelfDays:
+      description: A number of days, possibly with a fraction from the interpolation.
+      type: number
+      minimum: 0
+      maximum: 100000
 
     AdminHighlightPoolPage:
       type: object

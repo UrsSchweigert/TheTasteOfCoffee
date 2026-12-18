@@ -3674,6 +3674,9 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
         "ref": "PriceBand"
       },
       "finished": {},
+      "finished_date": {
+        "ref": "CalendarDate"
+      },
       "position": {},
       "attribute_overrides": {
         "ref": "BeanAttributes"
@@ -3913,7 +3916,8 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       "contribute_to_aggregates": {},
       "ai_coach": {},
       "coach_review": {},
-      "sharing_opt_out": {}
+      "sharing_opt_out": {},
+      "contribute_shelf_statistics": {}
     }
   },
   "ProfileInput": {

@@ -586,6 +586,99 @@ export const AdminHighlightPoolItemSchema = z.strictObject({
 });
 export type AdminHighlightPoolItem = z.infer<typeof AdminHighlightPoolItemSchema>;
 
+export const ShelfDaysSchema = z.number().min(0).max(100000);
+export type ShelfDays = z.infer<typeof ShelfDaysSchema>;
+
+export const ShelfDaysBoxplotSchema = z.strictObject({
+  p5: ShelfDaysSchema.optional(),
+  p25: ShelfDaysSchema.optional(),
+  p50: ShelfDaysSchema.optional(),
+  p75: ShelfDaysSchema.optional(),
+  p95: ShelfDaysSchema.optional(),
+  n: CounterSchema,
+}).superRefine((value, ctx) => {
+  if (isPresent(value, 'p5') && !isPresent(value, 'p25')) {
+    ctx.addIssue({ code: 'custom', message: 'p5 requires p25', path: ['p25'] });
+  }
+  if (isPresent(value, 'p5') && !isPresent(value, 'p50')) {
+    ctx.addIssue({ code: 'custom', message: 'p5 requires p50', path: ['p50'] });
+  }
+  if (isPresent(value, 'p5') && !isPresent(value, 'p75')) {
+    ctx.addIssue({ code: 'custom', message: 'p5 requires p75', path: ['p75'] });
+  }
+  if (isPresent(value, 'p5') && !isPresent(value, 'p95')) {
+    ctx.addIssue({ code: 'custom', message: 'p5 requires p95', path: ['p95'] });
+  }
+  if (isPresent(value, 'p25') && !isPresent(value, 'p5')) {
+    ctx.addIssue({ code: 'custom', message: 'p25 requires p5', path: ['p5'] });
+  }
+  if (isPresent(value, 'p25') && !isPresent(value, 'p50')) {
+    ctx.addIssue({ code: 'custom', message: 'p25 requires p50', path: ['p50'] });
+  }
+  if (isPresent(value, 'p25') && !isPresent(value, 'p75')) {
+    ctx.addIssue({ code: 'custom', message: 'p25 requires p75', path: ['p75'] });
+  }
+  if (isPresent(value, 'p25') && !isPresent(value, 'p95')) {
+    ctx.addIssue({ code: 'custom', message: 'p25 requires p95', path: ['p95'] });
+  }
+  if (isPresent(value, 'p50') && !isPresent(value, 'p5')) {
+    ctx.addIssue({ code: 'custom', message: 'p50 requires p5', path: ['p5'] });
+  }
+  if (isPresent(value, 'p50') && !isPresent(value, 'p25')) {
+    ctx.addIssue({ code: 'custom', message: 'p50 requires p25', path: ['p25'] });
+  }
+  if (isPresent(value, 'p50') && !isPresent(value, 'p75')) {
+    ctx.addIssue({ code: 'custom', message: 'p50 requires p75', path: ['p75'] });
+  }
+  if (isPresent(value, 'p50') && !isPresent(value, 'p95')) {
+    ctx.addIssue({ code: 'custom', message: 'p50 requires p95', path: ['p95'] });
+  }
+  if (isPresent(value, 'p75') && !isPresent(value, 'p5')) {
+    ctx.addIssue({ code: 'custom', message: 'p75 requires p5', path: ['p5'] });
+  }
+  if (isPresent(value, 'p75') && !isPresent(value, 'p25')) {
+    ctx.addIssue({ code: 'custom', message: 'p75 requires p25', path: ['p25'] });
+  }
+  if (isPresent(value, 'p75') && !isPresent(value, 'p50')) {
+    ctx.addIssue({ code: 'custom', message: 'p75 requires p50', path: ['p50'] });
+  }
+  if (isPresent(value, 'p75') && !isPresent(value, 'p95')) {
+    ctx.addIssue({ code: 'custom', message: 'p75 requires p95', path: ['p95'] });
+  }
+  if (isPresent(value, 'p95') && !isPresent(value, 'p5')) {
+    ctx.addIssue({ code: 'custom', message: 'p95 requires p5', path: ['p5'] });
+  }
+  if (isPresent(value, 'p95') && !isPresent(value, 'p25')) {
+    ctx.addIssue({ code: 'custom', message: 'p95 requires p25', path: ['p25'] });
+  }
+  if (isPresent(value, 'p95') && !isPresent(value, 'p50')) {
+    ctx.addIssue({ code: 'custom', message: 'p95 requires p50', path: ['p50'] });
+  }
+  if (isPresent(value, 'p95') && !isPresent(value, 'p75')) {
+    ctx.addIssue({ code: 'custom', message: 'p95 requires p75', path: ['p75'] });
+  }
+});
+export type ShelfDaysBoxplot = z.infer<typeof ShelfDaysBoxplotSchema>;
+
+export const AdminShelfStatsItemSchema = z.strictObject({
+  bean_id: IdSchema,
+  people: CounterSchema,
+  bags: CounterSchema,
+  finished_bags: CounterSchema,
+  finished_with_date: CounterSchema,
+  left_out: CounterSchema,
+  days_until_finished: ShelfDaysBoxplotSchema,
+});
+export type AdminShelfStatsItem = z.infer<typeof AdminShelfStatsItemSchema>;
+
+export const AdminShelfStatsPageSchema = z.strictObject({
+  enabled: z.boolean(),
+  computed_at: TimestampSchema.optional(),
+  items: z.array(AdminShelfStatsItemSchema).max(100),
+  next_cursor: CursorSchema.optional(),
+});
+export type AdminShelfStatsPage = z.infer<typeof AdminShelfStatsPageSchema>;
+
 export const AdminHighlightPoolPageSchema = z.strictObject({
   items: z.array(AdminHighlightPoolItemSchema).max(100),
   next_cursor: CursorSchema.optional(),
@@ -1466,6 +1559,10 @@ export const componentSchemas = {
   HighlightQualitySource: HighlightQualitySourceSchema,
   HighlightQualityChange: HighlightQualityChangeSchema,
   AdminHighlightPoolItem: AdminHighlightPoolItemSchema,
+  AdminShelfStatsPage: AdminShelfStatsPageSchema,
+  AdminShelfStatsItem: AdminShelfStatsItemSchema,
+  ShelfDaysBoxplot: ShelfDaysBoxplotSchema,
+  ShelfDays: ShelfDaysSchema,
   AdminHighlightPoolPage: AdminHighlightPoolPageSchema,
   AdminRoasterCountryPage: AdminRoasterCountryPageSchema,
   BrandLink: BrandLinkSchema,

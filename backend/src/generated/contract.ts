@@ -700,8 +700,13 @@ export const ShelfEntryInputSchema = z.strictObject({
   bag_size: BagSizeSchema.optional(),
   price_band: PriceBandSchema.optional(),
   finished: z.boolean().optional(),
+  finished_date: CalendarDateSchema.optional(),
   position: z.int().min(0).max(9999).optional(),
   attribute_overrides: BeanAttributesSchema.optional(),
+}).superRefine((value, ctx) => {
+  if (isPresent(value, 'finished_date') && !isPresent(value, 'finished')) {
+    ctx.addIssue({ code: 'custom', message: 'finished_date requires finished', path: ['finished'] });
+  }
 });
 export type ShelfEntryInput = z.infer<typeof ShelfEntryInputSchema>;
 
@@ -822,6 +827,7 @@ export const ConsentSchema = z.strictObject({
   ai_coach: z.boolean().optional(),
   coach_review: z.boolean().optional(),
   sharing_opt_out: z.boolean().optional(),
+  contribute_shelf_statistics: z.boolean().optional(),
 });
 export type Consent = z.infer<typeof ConsentSchema>;
 
