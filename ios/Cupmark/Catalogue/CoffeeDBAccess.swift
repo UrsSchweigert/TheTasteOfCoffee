@@ -191,7 +191,7 @@ final class CoffeeDBAccess {
     /// For a locked person: finds out once a day whether `route` exists. `read` is the route's request as a typed result.
     /// A held finding of today is used and nothing is asked. A request that did not run to an answer (no network, cancelled)
     /// is not recorded, so a later opening asks again.
-    func probe<Value>(_ route: CoffeeDBProbeLedger.Route, read: () async throws -> CatalogueResult<Value>) async {
+    func probe<Value: Sendable>(_ route: CoffeeDBProbeLedger.Route, read: () async throws -> CatalogueResult<Value>) async {
         guard isLocked else {
             return
         }
