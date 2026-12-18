@@ -138,7 +138,8 @@ struct ShelfEntryDraft: Equatable, Sendable {
 
     /// Writes the values into `entry`, which the caller then saves through `AccountStore`
     /// in the same step. Does nothing without a purchase date. An unknown stored id is kept
-    /// when the user left its list on "not set", and so is the stored version with it.
+    /// when the user left its list on "not set", and so is the stored version with it. The finished date changes only
+    /// with `finished` (`StoredShelfEntry.markFinished`), so an edit of the other values keeps it.
     func apply(to entry: StoredShelfEntry) {
         guard let purchaseDate else {
             return
@@ -147,7 +148,7 @@ struct ShelfEntryDraft: Equatable, Sendable {
         entry.roastDate = roastDate
         entry.bagSizeID = bagSize?.rawValue ?? unknownBagSizeID
         entry.priceBandID = priceBand?.rawValue ?? unknownPriceBandID
-        entry.finished = finished
+        entry.markFinished(finished)
         entry.attributeOverrideIDs = attributeOverrides
         if keepsUnknownIDs, let storedVocabularyVersion {
             entry.vocabularyVersion = max(storedVocabularyVersion, Vocabulary.version)

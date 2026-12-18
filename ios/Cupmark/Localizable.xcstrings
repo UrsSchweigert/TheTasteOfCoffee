@@ -25256,6 +25256,42 @@
           }
         }
       }
+    },
+    "whats_new.r62.line1" : {
+      "comment" : "What's new, line 1 of release 62.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund merkt sich die App jetzt den Tag, an dem du eine Packung als leer markierst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the app now notes the day you mark a bag as finished."
+          }
+        }
+      }
+    },
+    "whats_new.r62.line2" : {
+      "comment" : "What's new, line 2 of release 62.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Tag bleibt vorerst auf deinem Telefon. Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The day stays on your phone for now. Nothing changes for you."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -27,7 +27,7 @@ enum StoreSnapshot {
         ],
         "StoredShelfEntry": [
             "localID", "serverID", "vocabularyVersion", "syncStateRaw", "syncIssueRaw", "createdAt", "bean",
-            "purchaseDateRaw", "roastDateRaw", "bagSizeID", "priceBandID", "finished", "position",
+            "purchaseDateRaw", "roastDateRaw", "bagSizeID", "priceBandID", "finished", "finishedDateRaw", "position",
             "attributeOverridesData", "brews",
         ],
         "StoredBrew": [
@@ -108,6 +108,7 @@ enum StoreSnapshot {
                 "bagSizeID": text(entry.bagSizeID),
                 "priceBandID": text(entry.priceBandID),
                 "finished": text(entry.finished),
+                "finishedDateRaw": text(entry.finishedDateRaw),
                 "position": text(entry.position),
                 "attributeOverridesData": text(entry.attributeOverridesData),
                 "brews": ids(entry.brews.map(\.localID)),

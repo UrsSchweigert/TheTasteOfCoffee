@@ -5,15 +5,15 @@ import SwiftData
 // Opening an account's store file (M19-T83, ADR 0025 addendum 2026-12-15 and 2026-12-17).
 //
 // The schema versions 1 to 13 were squashed into one baseline before the public launch. A store written by version 13
-// is taken to version 14 by the migration plan (`StoreSchemaV14.swift`), and one of version 14 opens as it is. A store of
-// an older version (only on development and TestFlight devices) is not in the plan: when the open with the plan fails it
-// is opened again without the plan, and SwiftData migrates it on its own when it can infer the change from the model the
-// store file keeps. When both opens fail and the file's model fits none of the known schemas (version 13 and version
-// 14), the file is of an old version the app can no longer read: its local copy is reset, nothing else. The store files
-// are removed and a new, empty store is made; the server is never asked to change or delete anything, and the next pull
-// fetches the account's data again.
+// or version 14 is taken to version 15 by the migration plan (`StoreSchemaV15.swift`), and one of version 15 opens as it
+// is. A store of an older version (only on development and TestFlight devices) is not in the plan: when the open with the
+// plan fails it is opened again without the plan, and SwiftData migrates it on its own when it can infer the change from
+// the model the store file keeps. When both opens fail and the file's model fits none of the known schemas (versions 13,
+// 14 and 15), the file is of an old version the app can no longer read: its local copy is reset, nothing else. The
+// store files are removed and a new, empty store is made; the server is never asked to change or delete anything, and
+// the next pull fetches the account's data again.
 //
-// A failure of a file whose model IS version 13's or version 14's (a locked device, a full disk, an I/O error during the
+// A failure of a file whose model IS version 13's, 14's or 15's (a locked device, a full disk, an I/O error during the
 // migration) never resets: it is thrown, as before, and the screens show the store error (M2-T18).
 //
 // What a reset loses is what only the device had (docs/04, ADR 0025 addendum): writes still in the outbox, private
@@ -44,7 +44,7 @@ enum StoreOpening {
         do {
             return (try open(schema, configuration, migrationPlan), .opened)
         } catch {
-            // A store of version 13 is taken to version 14 by the plan. A file of an older version the plan does not list
+            // A store of version 13 or 14 is taken to version 15 by the plan. A file of an older version the plan does not list
             // (versions 1 to 12) is migrated by SwiftData from the model the file keeps, as before the plan existed.
             if migrationPlan != nil, let migrated = try? open(schema, configuration, nil) {
                 return (migrated, .opened)
@@ -57,11 +57,13 @@ enum StoreOpening {
         }
     }
 
-    /// The models of every schema the app can open as it is: version 13 (taken to 14 by the plan) and version 14.
-    static var knownSchemas: [[any PersistentModel.Type]] { [CupmarkSchemaV13.models, CupmarkSchemaV14.models] }
+    /// The models of every schema the app can open as it is: versions 13 and 14 (taken to 15 by the plan) and version 15.
+    static var knownSchemas: [[any PersistentModel.Type]] {
+        [CupmarkSchemaV13.models, CupmarkSchemaV14.models, CupmarkSchemaV15.models]
+    }
 
     /// True only when the file at `url` exists, its metadata can be read, and that metadata fits none of `knownModels`.
-    /// False for a missing or unreadable file (a locked device), and for a file of version 13 or 14.
+    /// False for a missing or unreadable file (a locked device), and for a file of version 13, 14 or 15.
     static func isOfAnotherSchema(_ url: URL, knownModels: [[any PersistentModel.Type]] = StoreOpening.knownSchemas) -> Bool {
         guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
             return false

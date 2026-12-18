@@ -285,7 +285,7 @@ final class ShelfModel {
             guard let entry = try store.shelfEntry(localID: rowID) else {
                 return false
             }
-            return try store.setFinished(finished, for: entry)
+            return try store.setFinished(finished, for: entry, now: now(), calendar: calendar)
         } catch {
             return false
         }

@@ -791,7 +791,7 @@ final class ShelfEntryEditorModel {
                 failure = .notFound
                 return
             }
-            try store.setFinished(finished, for: entry)
+            try store.setFinished(finished, for: entry, now: now(), calendar: calendar)
             take(entry)
             if failure == .saveFailed {
                 failure = nil
