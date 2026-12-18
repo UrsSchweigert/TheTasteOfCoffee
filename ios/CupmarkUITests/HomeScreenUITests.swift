@@ -450,7 +450,10 @@ final class HomeScreenUITests: XCTestCase {
         let sceneBottom = bag.frame.minY + sceneHeight
         let pages = UITestKit.element("home-carousel-pages", in: app)
         XCTAssertTrue(pages.waitForExistence(timeout: 10), "the seeded shelf shows the page dots")
-        XCTAssertEqual(pages.frame.minY, sceneBottom + 8, accuracy: 2, "the controls follow the scene directly: the bags start at its top")
+        // The fixture's first bag has rated brews, so the row of community tags (a 4 pt gap and 44 pt at the default text
+        // size) is reserved between the shelf board and the controls.
+        let tagRow = 4.0 + 44.0
+        XCTAssertEqual(pages.frame.minY, sceneBottom + tagRow + 8, accuracy: 2, "the controls follow the scene and its tag row directly: the bags start at its top")
     }
 
     /// M14-T20: "Your Brew Shots" is one row (no photo grid) that opens the gallery; it is a 44-point link.

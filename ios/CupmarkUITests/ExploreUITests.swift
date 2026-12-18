@@ -46,12 +46,14 @@ final class ExploreUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollUntilHittable(rows.element(boundBy: 0), in: app))
         let first = rows.element(boundBy: 0)
         // The names arrive after the ranking; wait for the first one.
-        let named = NSPredicate(format: "label == %@", "Rank 1, Cupmark Test Blend, overall 4.2 of 5")
+        let named = NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", "Rank 1, Cupmark Test Blend", "community 4.2 of 5, from 23 raters")
         expectation(for: named, evaluatedWith: first)
         waitForExpectations(timeout: 15)
         XCTAssertEqual(rows.count, 3)
         XCTAssertTrue(rows.element(boundBy: 1).label.hasPrefix("Rank 2, "), "the second place reads '\(rows.element(boundBy: 1).label)'")
         XCTAssertEqual(rows.element(boundBy: 2).label, "Rank 3, Coffee, overall 3.6 of 5", "a bean that could not be read has a plain name")
+        XCTAssertFalse(rows.element(boundBy: 0).label.contains("You rated"), "a ranking never shows the person's own score")
+        XCTAssertFalse(element("explore-coffee", in: app).exists, "Your coffees left Explore")
         XCTAssertFalse(element("explore-upgrade", in: app).exists, "an entitled user sees no locked state")
         XCTAssertTrue(UITestKit.scrollToMiddle(element("explore-min-raters", in: app), in: app), "no line about 3 raters")
         XCTAssertTrue(element("explore-min-raters", in: app).label.contains("Shown when at least 3 people rated."))
@@ -80,8 +82,8 @@ final class ExploreUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollToMiddle(element("explore-min-raters", in: app), in: app), "no line about 3 raters on the bean page")
     }
 
-    /// A free user sees the locked state with the paywall entry and no ranking, and can open a coffee they rated for
-    /// its give-to-get overall, with the paywall entry under it.
+    /// A free user sees the locked state with the paywall entry and no ranking. The give-to-get overall of a coffee they
+    /// rated is on the title screen's tag (`CommunityTagUITests`).
     @MainActor
     func testAFreeUserSeesTheLockedStateAndTheGiveToGetOverall() throws {
         let app = UITestKit.launch(screen: "explore", extraArguments: [entitlementArgument, "free", rankingsArgument, "ok", communityArgument, "overall-only"])
@@ -93,29 +95,7 @@ final class ExploreUITests: XCTestCase {
         XCTAssertEqual(rankRows(app).count, 0, "a free user sees a ranking")
         XCTAssertFalse(element("explore-facet", in: app).exists, "a free user sees the facet picker")
 
-        let coffee = app.buttons.matching(identifier: "explore-coffee").firstMatch
-        XCTAssertTrue(coffee.waitForExistence(timeout: 10), "no coffee of the shelf")
-        XCTAssertTrue(UITestKit.scrollUntilHittable(coffee, in: app))
-        coffee.tap()
-        let overall = element("explore-bean-overall", in: app)
-        XCTAssertTrue(overall.waitForExistence(timeout: 15), "no give-to-get overall")
-        XCTAssertTrue(overall.label.hasPrefix("Community average 3.7 of 5, from 12 raters"), "the overall reads '\(overall.label)'")
-        XCTAssertTrue(app.buttons["explore-bean-upgrade"].waitForExistence(timeout: 10), "no paywall entry under the overall")
-        XCTAssertFalse(element("explore-bean-criterion", in: app).exists, "a free user sees a criterion")
-        XCTAssertFalse(element("explore-recipes-method", in: app).exists, "a free user sees the recipe section")
-        XCTAssertFalse(element("explore-recipe-reference-ratio", in: app).exists, "a free user sees a reference range")
-    }
-
-    /// A free user who has not rated the coffee (403) sees the locked bean page, no number.
-    @MainActor
-    func testAFreeUserWhoDidNotRateTheCoffeeSeesTheLockedBeanPage() throws {
-        let app = UITestKit.launch(screen: "explore", extraArguments: [entitlementArgument, "free", communityArgument, "forbidden"])
-        let coffee = app.buttons.matching(identifier: "explore-coffee").firstMatch
-        XCTAssertTrue(coffee.waitForExistence(timeout: 30), "no coffee of the shelf")
-        XCTAssertTrue(UITestKit.scrollUntilHittable(coffee, in: app))
-        coffee.tap()
-        XCTAssertTrue(app.buttons["explore-bean-locked"].waitForExistence(timeout: 15), "no locked bean page")
-        XCTAssertFalse(element("explore-bean-overall", in: app).exists)
+        XCTAssertFalse(app.buttons.matching(identifier: "explore-coffee").firstMatch.exists, "Explore lists no coffees of the shelf")
     }
 
     /// A facet waits for its value, then the ranking for that value shows; the values are the vocabulary's.
@@ -157,11 +137,11 @@ final class ExploreUITests: XCTestCase {
     /// leaves the reference rows only. A free user's page has no recipe section.
     @MainActor
     func testTheRecipeSectionShowsCommunityAndReferenceApart() throws {
-        let app = UITestKit.launch(screen: "explore", extraArguments: [entitlementArgument, "subscribed", communityArgument, "full"])
-        let coffee = app.buttons.matching(identifier: "explore-coffee").firstMatch
-        XCTAssertTrue(coffee.waitForExistence(timeout: 30), "no coffee of the shelf")
-        XCTAssertTrue(UITestKit.scrollUntilHittable(coffee, in: app))
-        coffee.tap()
+        let app = UITestKit.launch(screen: "explore", extraArguments: [entitlementArgument, "subscribed", rankingsArgument, "ok", communityArgument, "full"])
+        let place = rankRows(app).firstMatch
+        XCTAssertTrue(place.waitForExistence(timeout: 30), "no ranking")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(place, in: app))
+        place.tap()
         XCTAssertTrue(element("explore-bean-overall", in: app).waitForExistence(timeout: 15), "the bean page did not open")
 
         let community = element("explore-recipe-community-ratio", in: app)

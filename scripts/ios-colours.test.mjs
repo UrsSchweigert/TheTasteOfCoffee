@@ -140,7 +140,7 @@ test('colour sets: the values of ADR 0032 and every pairing at 4.5:1 in both app
     assert.equal(hexOf(sets[name].dark), dark, `${name} dark`);
   }
   assert.deepEqual(colours.contrastProblems(sets), []);
-  assert.equal(colours.PAIRINGS.length, 22);
+  assert.equal(colours.PAIRINGS.length, 23);
   for (const [fg, bg, ratios] of colours.PAIRINGS) {
     for (const mode of colours.APPEARANCES) {
       const ratio = colours.contrastRatio(sets[fg][mode], sets[bg][mode]);

@@ -18,13 +18,13 @@ extension HomeCarouselView {
         let perPage = model.tilesPerPage
         let direction: CGFloat = layoutDirection == .rightToLeft ? 1 : -1
         let slide = slide
-        return HStack(alignment: .bottom, spacing: layout.tileGap) {
+        return HStack(alignment: .top, spacing: layout.tileGap) {
             ForEach(Array(model.items.enumerated()), id: \.element) { index, item in
                 let isBuilt = slide.isBuilt(index: index, perPage: perPage)
                 let isActive = HomeSceneLayout.isOnPage(index: index, selectedIndex: model.selectedIndex, perPage: perPage)
                 Group {
                     if isBuilt {
-                        tile(item)
+                        tileColumn(item)
                             .transition(.opacity)
                     } else {
                         // Keeps the tile's place in the row; no button, so there is nothing to touch, read or
@@ -56,13 +56,43 @@ extension HomeCarouselView {
         // Pinned to the top of the scene (`HomeSceneLayout.tilesTop`, 0), so no bag sinks behind the
         // front lip of the shelf.
         .padding(.leading, layout.leadingMargin)
-        .frame(width: layout.width, height: layout.height, alignment: .topLeading)
+        .frame(width: layout.width, height: sceneHeight, alignment: .topLeading)
         .offset(x: direction * CGFloat(slide.offsetPage) * layout.pageStride(perPage: perPage) + slide.dragOffset)
-        .frame(width: layout.width, height: layout.height, alignment: .topLeading)
+        .frame(width: layout.width, height: sceneHeight, alignment: .topLeading)
         // Clipped to the row's width (the paging) and a little above and below it, so the glow of a bag while its look is
         // made is not cut at the row's edge (M14-T63).
         .clipShape(BagGlowReachClip())
         .contentShape(Rectangle())
+    }
+
+    /// A tile and, for a bag of a shelf that shows tags, its community tag under the shelf board: the tag pages with its
+    /// bag and VoiceOver reads it right after the bag.
+    @ViewBuilder
+    func tileColumn(_ item: HomeCarouselItem) -> some View {
+        if showsTags, case .bag(let id) = item {
+            VStack(spacing: 0) {
+                tile(item)
+                tagSlot(for: id)
+            }
+        } else {
+            tile(item)
+        }
+    }
+
+    /// The reserved place of a bag's tag: empty without one, the tag fading in when the answer arrives.
+    func tagSlot(for id: UUID) -> some View {
+        let item = tagOf(id)
+        return ZStack(alignment: .top) {
+            if let item {
+                HomeCommunityTagView(item: item, height: tagHeight) { beanID in
+                    tap { onTag(beanID) }
+                }
+                .transition(.opacity)
+            }
+        }
+        .frame(width: layout.bagWidth, height: tagHeight, alignment: .top)
+        .padding(.top, layout.height - layout.bagHeight + HomeCommunityTagMetrics.gap)
+        .animation(reduceMotion ? nil : .easeIn(duration: 0.25), value: item)
     }
 
     @ViewBuilder

@@ -48,6 +48,12 @@ extension ShelfScreen {
         }
         // The idle tests run only while the Home is the visible screen; back on it they go on (M7-T146).
         .onChange(of: screen.isOnScreen) { _, onScreen in
+            if onScreen {
+                // Back on the title screen: a failed read is tried again, at most once a minute.
+                Task {
+                    await loadShelfCommunity()
+                }
+            }
             if onScreen, !newToday.lookCandidates.isEmpty {
                 startHighlightTests()
             }
@@ -80,7 +86,17 @@ extension ShelfScreen {
         // It is the cached answer (no request), so the top of the screen waits for it (M14-T48).
         .task {
             await trialBanner.reload(from: entitlementProvider)
+            // The tag row's place is fixed from the first draw: the cached entitlement is known before the top is drawn.
+            shelfCommunity.setPaid(await entitlementProvider?.current().canAddOrEditPaidContent() == true)
             screen.gate.report(.entitlement, .ready)
+        }
+        // One read of the shelf's community numbers per session; again only when the bags' beans or the paid flag change.
+        .task(id: communityReadID) {
+            await loadShelfCommunity()
+        }
+        // The panel of an open tag reads the bean's full page once and keeps it for the session.
+        .task(id: shelfCommunity.openBeanID) {
+            await loadCommunityPanel()
         }
         // The loading gate's time limit (M14-T48): what is not in by then appears in its own placeholder later.
         .task {
@@ -110,6 +126,7 @@ extension ShelfScreen {
         .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
             Task {
                 await trialBanner.reload(from: entitlementProvider)
+                await loadShelfCommunity()
                 // A purchase shows the community shelf; an ended entitlement clears it (M7-T127).
                 await loadCommunity()
                 // The welcome's first month follows the server's answer, also while it is open.
@@ -122,6 +139,8 @@ extension ShelfScreen {
             }
         }
         .onChange(of: carousel.selectedPage) { _, _ in
+            // A page turn closes the community panel.
+            closeCommunityPanel()
             // Paging to another page makes the looks of its bags next (M14-T59).
             store.bagLookLibrary.prioritize(carousel.selectedPageBagIDs)
         }

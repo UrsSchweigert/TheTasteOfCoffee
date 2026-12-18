@@ -407,20 +407,6 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - **Family Sharing, lifetime purchase and a tip jar** are deferred by docs/08; not planned.
 - **Per-user placement counts** need an opt-in and new privacy answers (ADR 0043); not planned.
 
-### M4-T48 iOS: the community strip on the title screen's bag cards, and ranking cards
-- status: todo
-- owner: ios-engineer
-- batch: ios-community
-- depends: M4-T47, M7-T94
-- implements: ADR 0098; `docs/design/community-on-your-bags.md` sections 2, 3, 6, 7 and 8
-- acceptance:
-  - (Adjusted by M4-T45, 2026-12-14: the title screen has no bag cards since ADR 0089, so the strip is a tag under each bag of the shelf scene; 3 raters, ADR 0079; the tag is itself the unfold button.)
-  - Under the shelf scene's bags one row of tags (one per bag of the visible page, paging with it; none under the scan tile; two lines high, reserved) shows the states of the design note: `4.2 (23)` for `ok` and `overall_only`, "Not enough raters yet", "Rate it to see", or an empty slot (offline, failed, `not_available`, no server bean id, local-only test bag). The row is drawn only for paid access or a rated current bag. A tap on an `ok` or `overall_only` tag unfolds the panel in place under the page controls (one open at a time, a second tap or a page turn closes it, no screen pushed); paid: head, overall, raters, buy-again and notes chips, a closed "Details" group with `ExploreBeanScreen`'s sections; free: overall and the locked outline with "View plans". The bag's own tap, its actions and Add Brew are unchanged (tests); give-to-get and the paid gate are unchanged.
-  - One `GET /shelf_community` per title screen opening, kept in memory for the session, read again only when the set of current server bean ids or the paid flag changes, a failed read at most once a minute; nothing stored or queued (tests: no request per bag; a `getBeanCommunity` read when a paid panel unfolds, kept for the session).
-  - The Explore screen drops "Your coffees" and shows the rankings as cards with the picture, rank, name, roaster and `overall (raters)`; never the person's own score; a tap opens the existing bean page. Pictures: curated, else the stored Open Food Facts picture, else the stock bag; none in Low Data Mode; no CoffeeDB picture; nothing stored.
-  - VoiceOver: each tag one element after its bag ("Community for <coffee>: 4.2 of 5, from 23 raters", a button with expanded or collapsed state where it unfolds; static text otherwise; empty slots hidden); focus moves into the panel and back. Dynamic Type at the largest sizes (tags grow, ranking picture shrinks first); a tappable tag at least 44 by 44 pt; the tag's colour pair in `scripts/check-ios-colours.mjs`; strings en and de with "du".
-  - Tests over the tag model (which state for each status; 0, 2 and 3 raters; a body with raters under 3 shows nothing), UI tests with fixtures: a tag unfolds and folds the panel on the title screen with no screen pushed; the rankings card opens the bean page; the existing Explore and shelf UI tests follow the new layout without weakening what they prove. docs/04 F4, `title-screen-look.md` and the design note's "as built" line updated.
-
 ### M4-T49 Human: check the community strip and the rankings on the phone
 - status: blocked (owner action; waits for M4-T47 deployed to dev and the ios-community batch)
 - owner: human
