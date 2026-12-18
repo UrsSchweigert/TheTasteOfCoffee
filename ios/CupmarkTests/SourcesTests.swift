@@ -44,4 +44,17 @@ final class SourcesTests: XCTestCase {
             XCTAssertFalse(data.contains("only when you pick") || data.contains("dort nur, wenn"), language)
         }
     }
+
+    func testNaturalEarthIsCreditedOnceAsPublicDomain() throws {
+        XCTAssertEqual(SourceLicence.allCases.filter { source in source == .naturalEarth }.count, 1)
+        XCTAssertEqual(try XCTUnwrap(SourceLicence.naturalEarth.url).host(), "www.naturalearthdata.com")
+        XCTAssertEqual(SourceLicence.naturalEarth.identifier, "sources-link-natural-earth")
+        let expected = ["en": "Map outlines: Natural Earth, public domain", "de": "Kartenumrisse: Natural Earth, gemeinfrei"]
+        for (language, credit) in expected {
+            let path = try XCTUnwrap(appBundle.path(forResource: language, ofType: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(path: path))
+            XCTAssertEqual(bundle.localizedString(forKey: "sources.link.natural_earth", value: nil, table: nil), credit)
+            XCTAssertNotEqual(bundle.localizedString(forKey: "sources.natural_earth.data", value: nil, table: nil), "sources.natural_earth.data", language)
+        }
+    }
 }

@@ -285,6 +285,17 @@ test('the delete icons keep the system red: a documented 3:1 lower bound for gra
   assert.ok(!colours.imagePairings(sets).some(({ label }) => label.includes('System red')), 'not counted as a 4.5 pairing');
 });
 
+test('the country map: listed and on-screen land hold 3:1 on the Espresso plate in the dark colours; the view uses the same muted opacity', () => {
+  const sets = colours.readColourSets();
+  const graphics = colours.mapGraphics(sets);
+  assert.equal(graphics.length, 3);
+  for (const { label, ratio } of graphics) assert.ok(ratio >= colours.NON_TEXT_MIN_CONTRAST, `${label}: ${ratio}`);
+  const view = readFileSync(join(colours.APP_DIR, 'Catalogue', 'CountryMap', 'CountryMapView.swift'), 'utf8');
+  assert.match(view, /\.environment\(\\\.colorScheme, \.dark\)/, 'the map draws in the dark colours');
+  assert.ok(view.includes(`Theme.textSecondary.opacity(${colours.MAP_MUTED_OPACITY})`), 'the muted land is TextSecondary at the checked opacity');
+  assert.ok(!colours.imagePairings(sets).some(({ label }) => label.startsWith('Map:')), 'not counted as a 4.5 pairing');
+});
+
 test('the icon families: every family of ThemeIcon.swift has an entry at 4.5:1 in both appearances (M14-T42)', () => {
   const sets = colours.readColourSets();
   const opacities = colours.readOpacities();

@@ -428,7 +428,9 @@ test('the CoffeeDB views load nothing by themselves: no remote image URL, pictur
     // No remote picture and no request of their own. Since M7-T94 (ADR 0072, option A2) a picture is shown, but only the
     // server's copy by `image_id` through `CataloguePictureLoader` and `APIClient`; `imageId` appears only in the files that
     // hand it to the loader.
-    assert.doesNotMatch(code, /AsyncImage|CatalogueImageView|image_url|logo|URLSession|URLRequest|Data\(contentsOf|WKWebView|SFSafariViewController/, `${rel} loads nothing`);
+    // The country map's loader reads the outline file inside the app bundle (a local file, no request): the one place that may read a file.
+    const reads = rel === 'Catalogue/CountryMap/WorldOutline.swift' ? /AsyncImage|CatalogueImageView|image_url|logo|URLSession|URLRequest|WKWebView|SFSafariViewController/ : /AsyncImage|CatalogueImageView|image_url|logo|URLSession|URLRequest|Data\(contentsOf|WKWebView|SFSafariViewController/;
+    assert.doesNotMatch(code, reads, `${rel} loads nothing`);
     const pictureFiles = ['Catalogue/CatalogueBrowse.swift', 'Catalogue/CatalogueCoffeePageScreen.swift', 'Catalogue/CataloguePictureView.swift', 'Catalogue/CataloguePickScreens.swift', 'Catalogue/CatalogueCoffeeConfirmScreen.swift'];
     if (!pictureFiles.includes(rel)) {
       assert.doesNotMatch(code, /imageId/, `${rel} shows no picture`);

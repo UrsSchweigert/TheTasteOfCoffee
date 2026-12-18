@@ -1,0 +1,135 @@
+import CoreGraphics
+import Foundation
+import SwiftUI
+
+/// The outline as drawable paths, built once when the file has been read and scaled to the view by a transform, never rebuilt.
+/// All coordinates are the outline's own (its `size` box); `CountryMapView` maps them to points.
+struct CountryMapShapes {
+    let size: CGSize
+    /// One path per country, keyed by its lower-case code.
+    let paths: [String: Path]
+    /// The middle of each country's largest outline, and the place of each dot: where a tap that misses the land is
+    /// matched to the nearest country.
+    let anchors: [String: CGPoint]
+    /// The countries that are drawn as a dot as well as land (or only as a dot).
+    let dots: [String: CGPoint]
+
+    init(outline: WorldOutline) {
+        var paths: [String: Path] = [:]
+        var anchors: [String: CGPoint] = [:]
+        for country in outline.countries {
+            var path = Path()
+            for ring in country.rings {
+                path.addLines(ring)
+                path.closeSubpath()
+            }
+            paths[country.code] = path
+            if let largest = country.rings.max(by: { lhs, rhs in Self.extent(lhs) < Self.extent(rhs) }) {
+                anchors[country.code] = Self.middle(of: largest)
+            }
+        }
+        var dots: [String: CGPoint] = [:]
+        for dot in outline.dots {
+            dots[dot.code] = dot.point
+            anchors[dot.code] = dot.point
+        }
+        self.size = outline.size
+        self.paths = paths
+        self.anchors = anchors
+        self.dots = dots
+    }
+
+    private static func extent(_ ring: [CGPoint]) -> CGFloat {
+        let box = bounds(ring)
+        return box.width * box.height
+    }
+
+    private static func middle(of ring: [CGPoint]) -> CGPoint {
+        let box = bounds(ring)
+        return CGPoint(x: box.midX, y: box.midY)
+    }
+
+    private static func bounds(_ ring: [CGPoint]) -> CGRect {
+        guard let first = ring.first else {
+            return .zero
+        }
+        var minX = first.x
+        var maxX = first.x
+        var minY = first.y
+        var maxY = first.y
+        for point in ring {
+            minX = min(minX, point.x)
+            maxX = max(maxX, point.x)
+            minY = min(minY, point.y)
+            maxY = max(maxY, point.y)
+        }
+        return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+    }
+}
+
+/// Which country a tap on the map means. Pure, so a test calls it with any point.
+enum CountryMapHit {
+    /// The smallest radius, in points, around a country's middle (or dot) in which a tap counts for it when it hit no land.
+    static let minimumRadius: CGFloat = 22
+
+    /// The code of the listed country at `point` (in the outline's own coordinates): the one whose land holds the point, else the
+    /// nearest listed country whose middle is within `radius` (also in outline units). Land that is not in `listed` is not
+    /// tappable. nil for the sea and for unlisted land.
+    static func country(at point: CGPoint, in shapes: CountryMapShapes, listed: Set<String>, radius: CGFloat) -> String? {
+        let candidates = listed.sorted()
+        for code in candidates {
+            if shapes.paths[code]?.contains(point, eoFill: true) == true {
+                return code
+            }
+        }
+        var nearest: (code: String, distance: CGFloat)?
+        for code in candidates {
+            guard let anchor = shapes.anchors[code] else {
+                continue
+            }
+            let distance = hypot(anchor.x - point.x, anchor.y - point.y)
+            if distance <= radius, distance < (nearest?.distance ?? .infinity) {
+                nearest = (code, distance)
+            }
+        }
+        return nearest?.code
+    }
+}
+
+/// Which countries of the list the map colours, and which brightly.
+enum CountryMapHighlight {
+    /// The codes of the rows (the countries of the list), lower case.
+    static func listedCodes(_ rows: [RoasterCountryRow]) -> Set<String> {
+        Set(rows.map { row in row.countryCode.lowercased() })
+    }
+
+    /// The codes of the rows whose ids are on the screen now.
+    static func onScreenCodes(visibleIDs: Set<String>, rows: [RoasterCountryRow]) -> Set<String> {
+        Set(rows.filter { row in visibleIDs.contains(row.countryID) }.map { row in row.countryCode.lowercased() })
+    }
+
+    /// The row a tap on the map opens: the first row of the country with this code.
+    static func row(forCode code: String, in rows: [RoasterCountryRow]) -> RoasterCountryRow? {
+        rows.first { row in row.countryCode.lowercased() == code }
+    }
+}
+
+/// The map's paths, read once per run: the file is read in the background the first time a country list opens, and the paths
+/// are kept for the next time.
+@MainActor
+enum CountryMapStore {
+    private static var held: CountryMapShapes?
+
+    /// The shapes of the bundled outline; nil when the file is missing or unreadable.
+    static func shapes(bundle: Bundle = .main) async -> CountryMapShapes? {
+        if let held {
+            return held
+        }
+        guard let outline = await WorldOutlineFile.load(bundle: bundle) else {
+            return nil
+        }
+        let shapes = CountryMapShapes(outline: outline)
+        held = shapes
+        return shapes
+    }
+}

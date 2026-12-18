@@ -25166,6 +25166,96 @@
           }
         }
       }
+    },
+    "sources.link.natural_earth" : {
+      "comment" : "Sources page: the credit of the map outlines, linked to the terms of use of Natural Earth and opened only on a tap (country map).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kartenumrisse: Natural Earth, gemeinfrei"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map outlines: Natural Earth, public domain"
+          }
+        }
+      }
+    },
+    "sources.natural_earth.name" : {
+      "comment" : "Sources page: heading of the Natural Earth part (country map).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natural Earth"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natural Earth"
+          }
+        }
+      }
+    },
+    "sources.natural_earth.data" : {
+      "comment" : "Sources page: what the Natural Earth outlines are used for (country map).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Weltkarte über der Länderliste nutzt die Umrisse von Natural Earth. Sie liegen in der App; dafür wird nichts geladen oder gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The world map above the country list uses outlines from Natural Earth. They are kept in the app; nothing is loaded or sent for them."
+          }
+        }
+      }
+    },
+    "whats_new.r61.line1" : {
+      "comment" : "What's new, line 1 of release 60.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Länderliste hat jetzt oben eine Weltkarte. Länder mit Röstereien sind gefärbt, die auf dem Bildschirm leuchten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The country list now has a world map on top. Countries with roasters are coloured, and the ones on the screen glow."
+          }
+        }
+      }
+    },
+    "whats_new.r61.line2" : {
+      "comment" : "What's new, line 2 of release 60.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe ein Land auf der Karte an, um seine Röstereien zu öffnen. Vor jedem Land steht jetzt seine Flagge."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap a country on the map to open its roasters. Every country now has its flag in front."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

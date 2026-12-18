@@ -1,6 +1,6 @@
 # Country map and flags (M7-T133)
 
-Status: proposal for the owner. No code yet. Mock-up: `country-map-mockup.html` (open in a browser; light and dark side by side).
+Status: built (M7-T133); see "As built" at the end. Mock-up: `country-map-mockup.html` (open in a browser; light and dark side by side).
 
 Today the screen is `RoasterCountryListScreen` (`ios/Cupmark/Catalogue/CataloguePickScreens.swift`): a `List` in letter sections with an A to Z index on the marble background, one `Button` per country (`catalogue-country-<countryID>`). Rows come from `GET /roaster_countries` (`RoasterCountry`: `country_id`, `label`, `country_code` = ISO 3166-1 alpha-2, lower case). No new data, no new endpoint, no contract change.
 
@@ -58,3 +58,11 @@ All three can share one batch and one macOS run; the data file makes 1 large in 
 
 - No ADR needed: Natural Earth is public domain, no SDK, no cost, no new data, no change to the paid gate. If the owner prefers our own hand-drawn outline instead of Natural Earth, that is a look decision, not a licence one.
 - Decided by the owner, 2026-12-18: the 50m outline (finer, about 500 KB), system emoji flags, the listed countries coloured and the ones on screen bright.
+
+## As built
+
+- Outline: equirectangular, latitude 84 to -57 (no Antarctica), a 2000 by 783 integer box, Douglas-Peucker tolerance 0.2 units, about 390 KB, 227 countries and 117 dots (Natural Earth's tiny-countries file gives the dots of countries that have no land at this scale). Each country is a list of rings filled with the even-odd rule. Source files are pinned by tag `v5.1.2` and SHA-256 in `scripts/world-outline/build.mjs`.
+- The map keeps the outline's own shape (about 2.5 to 1), so it is about 140 pt high on a phone, at most 200 pt (140 pt at accessibility sizes), not a fixed 200 pt.
+- It draws in the dark colour scheme in both appearances, so the accent and amber are their light-on-dark values on the espresso plate (`scripts/check-ios-colours.mjs`, `mapGraphics`).
+- The colour change of the countries on the screen is immediate: a `Canvas` cannot fade one country, so there is no 0.2 s ease (which also satisfies Reduce Motion).
+- UI tests cannot see a view hidden from VoiceOver, so a Debug UI-test launch adds marker elements `catalogue-country-map` and `catalogue-country-flag-<countryID>`; a Release build has none.
