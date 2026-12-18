@@ -34,8 +34,8 @@ info:
     (M10-T26a) the operator can withdraw one published tutorial picture at once (a dry-run
     pair under /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal), so GET
     /tutorial_pictures/{picture_id} answers 404 for it; audit/v7 adds its decision id. Since 0.12.0
-    (M19-T96) each item of GET /admin/highlight_pool that has a country_id also carries country_code, so the page can show the country's name in the page's language. Every other string is an id
-    Since 0.13.0 (M16-T4, ADR 0086) GET /admin/shelf_stats gives the operator, per coffee, how many people have it on a shelf and a boxplot of the days bags stayed on the shelf: counts and numbers only, no name, no user id, no shelf entry id, no mean.
+    (M19-T96) each item of GET /admin/highlight_pool that has a country_id also carries country_code, so the page can show the country's name in the page's language.
+    Since 0.13.0 (M16-T4, ADR 0086) GET /admin/shelf_stats gives the operator, per coffee, how many people have it on a shelf and a boxplot of the days bags stayed on the shelf: counts and numbers only, no name, no user id, no shelf entry id, no mean. Every other string is an id
     from contracts/audit/v7/audit.json (or an API enum of contracts/openapi.yaml,
     or a vocabulary id bound by x-vocabulary),
     a server-generated id or other value with an anchored pattern, or a

@@ -6920,3 +6920,34 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - acceptance:
   - The entitlement is learned only from an answer that carries one (GET /profile); a PUT answer updates the `sharing` state only. A subscriber with a stored opt-out keeps sending `true` on later profile writes; a replay test (pull, PUT, second PUT) proves it and fails on the old code.
   - The wrong comment about the PUT answer carrying the entitlement is corrected; docs 05 ("The sharing opt-out in sync") says where each value comes from. Dark: no visible change. After this, M19-T98 changes the contract sentence (the response is the stored profile plus `sharing`, no entitlement).
+
+
+## M16 Operator shelf statistics
+
+### M16-T1 Contract: `finished_date` on a shelf entry
+- status: done
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: none
+- implements: ADR 0086 point 3; ADR 0038
+- acceptance:
+  - `ShelfEntryInput` gets an optional `finished_date` (`CalendarDate`): only valid when `finished` is true, absent otherwise; the description says it is the device's local calendar date and can be faked; a PUT is a full replace, so a client sends the current value; the API minor version rises; the export gets a column `finished_date`; generated schemas and `ios/Cupmark/Generated/API.swift` follow. The added day is not a field: the server's `createdAt` is used and stays out of the API.
+  - Contract tests and `scripts/check-no-free-text.sh` pass.
+
+### M16-T4 Contract: the admin read route for shelf statistics
+- status: done
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: ADR 0086
+- implements: ADR 0086 points 1, 2
+- acceptance:
+  - `contracts/admin.openapi.yaml` gets `GET /admin/shelf_stats` (operator only, paging by bean id) returning per bean id: `people`, `bags`, `finished_bags`, `finished_with_date`, `left_out` (integers) and `days_until_finished` as `p5`, `p25`, `p50`, `p75`, `p95` (numbers, linear interpolation, absent when n = 0) and `n`; plus `computed_at` and `enabled`. No mean or median field; the percentile method is written in the schema description. `additionalProperties: false`; no user id, shelf entry id, name or string other than the bean id and the timestamp; the lint proves the route is not in `openapi.yaml`. Generated types follow.
+
+### M16-T5 Contract: the consent flag for shelf statistics
+- status: done
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: ADR 0086
+- implements: ADR 0086 point 4
+- acceptance:
+  - `Consent` gets an optional boolean `contribute_shelf_statistics`: default false, absent means false, set only by the person, described as "my shelf contents feed combined statistics per coffee that only the operator sees, without a name"; `contribute_to_aggregates` stays as it is and the two are independent. A `PUT /profile` that omits the field sets it to false (full replace; the description says so). The profile export gets a column. Minor version rise, generated types follow; tests and `scripts/check-no-free-text.sh` pass.

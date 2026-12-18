@@ -47,7 +47,7 @@ test('finished_date says: device date, can be faked, full replace; the added day
 
 test('the shelf entry answer carries finished_date and the export has the column after finished', () => {
   const values = app.components.schemas.ShelfEntry;
-  assert.ok(JSON.stringify(values).includes('ShelfEntryInput') || JSON.stringify(values).includes('finished_date'));
+  assert.ok(JSON.stringify(values).includes('#/components/schemas/ShelfEntryInput'), 'ShelfEntry takes its values from ShelfEntryInput');
   const csv = app.paths['/export'].get.responses['200'].content['text/csv'];
   const cols = csv['x-csv-columns'];
   assert.equal(cols[cols.indexOf('finished') + 1], 'finished_date');
