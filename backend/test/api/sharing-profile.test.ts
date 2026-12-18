@@ -158,7 +158,7 @@ describe('switch off (or absent): as before', () => {
     await w.call('PUT', '/profile', { json: plain });
     const put = await w.call('PUT', '/profile', { json: optOut });
     expect(put.status).toBe(200);
-    expect(put.body).toEqual(optOut);
+    expect(put.body).toEqual({ ...optOut, consent: { ...optOut.consent, contribute_shelf_statistics: false } });
     const got = (await w.call('GET', '/profile')).body as Record<string, unknown>;
     expect(got).not.toHaveProperty('sharing');
     expect(got).toMatchObject({ consent: { sharing_opt_out: true } });

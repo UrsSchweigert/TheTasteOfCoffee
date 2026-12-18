@@ -6962,3 +6962,21 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - implements: ADR 0086 point 4
 - acceptance:
   - `Consent` gets an optional boolean `contribute_shelf_statistics`: default false, absent means false, set only by the person, described as "my shelf contents feed combined statistics per coffee that only the operator sees, without a name"; `contribute_to_aggregates` stays as it is and the two are independent. A `PUT /profile` that omits the field sets it to false (full replace; the description says so). The profile export gets a column. Minor version rise, generated types follow; tests and `scripts/check-no-free-text.sh` pass.
+
+### M16-T6 Backend: accept and store the finished date
+- status: done
+- owner: backend-engineer
+- batch: shelf-stats-backend
+- depends: M16-T1
+- implements: ADR 0086 point 3
+- acceptance:
+  - `POST /shelf` and `PUT /shelf/{id}` store `finished_date`, reject it when `finished` is not true or when it is more than one day in the future (400); returned as stored; the export column is filled; existing entries are untouched; an older app build that omits it simply stores none (a full replace may clear it: the person put the bag back or the build is old, both safe). Tests for create, replace, clear and the export.
+
+### M16-T7 Backend: store and return the consent flag
+- status: done
+- owner: backend-engineer
+- batch: shelf-stats-backend
+- depends: M16-T5
+- implements: ADR 0086 point 4
+- acceptance:
+  - `PUT /profile` stores `contribute_shelf_statistics` as given (absent stored as false), `GET /profile` and the export return it; withdrawing it is a plain PUT. Tests, including that an old body without the field gives false and that the aggregates flag is untouched by it.

@@ -6,7 +6,7 @@ import { idempotencyKeyOf, idempotently } from '../idempotency.ts';
 import { pageInner, readPageInner, readSyncTime, timeToken } from '../sync-cursor.ts';
 import type { ApiEvent } from '../http.ts';
 import type { Resource } from '../resources.ts';
-import { BAD_REQUEST, attempt, jitteredDelay, outcomeOf, run } from './kit.ts';
+import { BAD_REQUEST, attempt, defaultNow, jitteredDelay, outcomeOf, run } from './kit.ts';
 import type { Call, RouteDef } from './kit.ts';
 
 export function routesOf<I extends { vocabulary_version: number }, O>(resource: Resource<I, O>): RouteDef[] {
@@ -16,8 +16,8 @@ export function routesOf<I extends { vocabulary_version: number }, O>(resource: 
   const none = {};
   const id = { [resource.idParam]: IdSchema };
   const idOf = (call: Call): string => call.params[resource.idParam] ?? '';
-  const body = (event: ApiEvent): I | undefined =>
-    parseBody(event, resource.inputSchema, resource.inputSchemaName, resource.accepts);
+  const body = (event: ApiEvent, now: Date): I | undefined =>
+    parseBody(event, resource.inputSchema, resource.inputSchemaName, (value) => resource.accepts(value, now));
 
   return [
     {
@@ -70,7 +70,7 @@ export function routesOf<I extends { vocabulary_version: number }, O>(resource: 
       guard: 'no_query',
       rateLimited: true,
       handle: async ({ event, user, deps }) => {
-        const input = body(event);
+        const input = body(event, (deps.now ?? defaultNow)());
         if (input === undefined) return BAD_REQUEST;
         const given = idempotencyKeyOf(event);
         if (given === undefined) return BAD_REQUEST;
@@ -114,7 +114,7 @@ export function routesOf<I extends { vocabulary_version: number }, O>(resource: 
       guard: 'no_query',
       rateLimited: true,
       handle: async (call) => {
-        const input = body(call.event);
+        const input = body(call.event, (call.deps.now ?? defaultNow)());
         if (input === undefined) return BAD_REQUEST;
         return run(async () => json(200, await attempt(() => resource.replace(call.deps.store, call.user, idOf(call), input), call.deps.retryDelayMs ?? jitteredDelay)));
       },
