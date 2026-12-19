@@ -161,3 +161,6 @@ textarea[aria-invalid="true"] { border-color: var(--warn); }
 .tutorial-totals, .step-status { margin: 0 0 1rem; padding-left: 1.25rem; }
 .publish-problems { color: var(--warn); }
 figure { margin: 0 0 0.5rem; }
+.boxplot { display: block; width: 100%; max-width: 320px; height: auto; margin: 0.5rem 0 0; color: var(--text); }
+.boxplot-text { margin: 0.25rem 0 0; overflow-wrap: anywhere; }
+.privacy { font-weight: 600; }

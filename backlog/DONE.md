@@ -7052,3 +7052,13 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - The admin handler serves the route behind the operator authorizer; a non-operator gets 403; switch off answers `enabled: false` and no numbers. Every admin of the operator group can read it (ADR 0086).
   - Remove the temporary exemptions M16-T21 left: the `SHELF_STATS_ROUTE` filter in `infra/test/admin.test.ts` and the `NOT_FROM_A_COMMAND` entry for `admin-read` `ssm:GetParameter` in `infra/test/iam-from-code.test.ts`; decide whether the new key builder joins `ADMIN_READ_LEADING_KEYS` (`infra/test/admin-leading-keys.test.ts` compares the list with the read modules) or stays beside it. Key layout: partition `ADMIN#SHELFSTATS`, sort key `BEAN#<bean_id>`, meta item `META`; switch parameter name in the env var `SHELF_STATS_SWITCH_PARAMETER`.
   - Structural test: no file under the app API handlers, the export, `readAggregate` or the paid routes imports the statistics module or its key prefix, and no app response schema contains the statistics item's shape (its field set, not bare words such as `n` or `bags`). `npm test` in `backend/` passes.
+
+### M16-T13 Admin page: the shelf statistics view
+- status: done
+- owner: backend-engineer
+- batch: alone (admin page)
+- depends: M16-T12
+- implements: ADR 0086 point 1
+- note: shipped with the coffee's bean id instead of its catalogue name, because the admin contract has no name on the statistics item and the page has no bean lookup; the name is M16-T22. The view is a list of cards with sort buttons, not an HTML table.
+- acceptance:
+  - A table per coffee (bean id resolved to the bean's catalogue name by the page's existing lookup, sortable): a boxplot per coffee (whiskers p5 and p95, box p25 to p75, line p50, drawn as SVG without a third-party script), the five numbers and n under it and on hover, a dashed box with the words "few bags" when n is below 5, nothing drawn when n = 0, the people and finished counts, the time of the last computation, a plain line that below 3 people the numbers describe real people; hidden while `enabled` is false. No per-person view, no export of the table, no new typed input. Rendered as text; tests like the other admin views.
