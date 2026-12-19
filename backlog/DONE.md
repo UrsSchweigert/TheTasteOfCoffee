@@ -7074,6 +7074,66 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - The admin read (`backend/src/shelf-stats/read.ts` and `admin/read-api.ts`) resolves the name with one GetItem per listed bean inside the existing admin-read key prefixes (`BEAN#*` is already in `ADMIN_READ_LEADING_KEYS`; no new permission, no Scan); a missing bean item gives no name. The numbers are unchanged.
   - The admin page shows the name (text only) with the id under it and sorts by name; tests; the README and docs/05 line about the id-only view is updated.
 
+### M4-T42 Research: engagement channels and roasters (document, no build)
+- status: done (2026-12-19: `docs/09-engagement-research.md`; every outside rule is marked [A] because the session had no web access, so none is verified; three proposals for the owner, none in the queue)
+- owner: planner
+- depends: M4-T1
+- implements: the note of 2026-11-27 ("agent-driven ways to engage"); docs/08 section on roaster-driven onboarding
+- acceptance:
+  - A short document (`docs/09-engagement-research.md`) lists, for communities and for roasters, what agents could do, which channels exist, what each platform's rules allow, how each fits the invariants (no SDK, data stays in the EU, nothing posted or sent in the owner's name without the owner's approval), and the cost; each claim is marked as docs/08 marks them (V, R, E, A). No account is touched and nothing is posted.
+  - If a build is worthwhile it is proposed as tasks for the owner to approve, not added to the queue.
+
+### M12-T2 Docs: lawyer questions, App Privacy re-check and wording drafts
+- status: done (2026-12-19: section "Offers" of `docs/design/privacy-lawyer-checklist.md`: ten one-line questions, the App Privacy and manifest re-check list, the public sentences in en and de with du)
+- owner: planner
+- batch: alone (design)
+- depends: M12-T1
+- implements: ADR from M12-T1; the research report section B; `docs/design/privacy-lawyer-checklist.md`; M8-T29; issue #37
+- acceptance:
+  - `docs/design/privacy-lawyer-checklist.md` and the questions of M8-T29 gain one section "Offers" with the report's questions, each one line: the label wording ("Anzeige", "Werbung", "Bezahlter Link") and whether a paid listing is an ad; whether the label on the card itself is enough; whether the DSA ad transparency duty (Art. 26, who paid) applies to us; price statements (PAngV, none shown); joint responsibility for a plain link to a network (UWG and DDG, the publisher terms of Awin and a data annex); the privacy policy text; whether a redirect from our own domain is allowed by the network; Apple 3.2.2(iii) and 2.5.18 (no ads in widgets or notifications; a way to report an ad: the feedback screen); the coupon code deal as a written agreement (one page, M12-T44); and, for M13, whether a first contact with a roaster by email or phone needs prior consent (UWG section 7) or must go by letter or contact form.
+  - A list of the App Privacy answers and privacy manifest lines to re-check before the switch is turned on (no tracking prompt expected: nothing is passed to anyone; no new data type collected; the anonymous counters already named in M4-T29) and the public sentences to change (companion page, privacy policy, App Store description), in en and de, for the owner's offline stream.
+  - No code changes.
+
+### M12-T39 ADR: the roaster QR code, the link and the share card
+- status: done (ADR 0105, decided by the lead; the backlog number 0079 was taken)
+- owner: planner (ADR 0079 at planning time)
+- batch: alone (design)
+- depends: M12-T1
+- implements: the research report (seeding first raters); ADR 0043; CLAUDE.md invariants 1, 3, 7
+- acceptance:
+  - The ADR records: a QR code on a roaster's bag or flyer that holds one https link of the companion site, `https://<site>/c/<coffee id>` (a server catalogue id; no user, no campaign or tracking parameter), which opens the coffee page in the app through a universal link and, when the app is not installed, shows the App Store page; the same QR may carry the roaster's offer code on a card printed by the roaster (the code is shown in the app's offer card, not in the link); no analytics on the site beyond what the owner's host already logs (the privacy text says so); the QR images are made by an operator script (M12-T42); the share card of M12-T25 carries no link. The ADR names what the owner's offline stream must host (the apple-app-site-association file) and the Associated Domains capability (human, M12-T40). Import from other apps is excluded (it would need typed text).
+
+### M13-T1 ADR: the roaster outreach research mechanism
+- status: done (ADR 0106, decided by the lead; the backlog number 0080 was taken; the owner's points M13-T2, M13-T7 and the do-not-contact list are in the ADR)
+- owner: planner (ADR 0080 at planning time)
+- batch: alone (design)
+- depends: M12-T1
+- implements: owner request of 2026-12-07; ADR 0067 (CoffeeDB terms), ADR 0061; CLAUDE.md invariants 6, 7, 8
+- acceptance:
+  - The ADR records: the purpose (find German roasters for the coupon-code deal of M12 and the first-raters idea); the data (business data only; the columns of M13-T3; no personal data; a status column); where it lives (a private folder outside the repo, default `~/Documents/cupmark-outreach/`, never committed, never in an issue, a chat or a pull request; the repo check of M13-T4); the sources in order: (1) the CoffeeDB roasters API if CoffeeDB's written answer allows a one-off business use, (2) our own catalogue's roaster list (M8, curated entries), (3) the owner's own list, (4) public pages found by an agent with web search under the playbook; what the agent may do (read public pages, fill columns, never send, never sign up, never fill a contact form, never create an account); what is never done (scraping behind a login, buying lists, emailing, phoning); retention (the file is kept while outreach runs and deleted when it ends; a roaster who says no is marked and not contacted again); and that GDPR applies to any personal data that slips in, so the check rejects it.
+  - It lists the owner's open points (M13-T2, M13-T7) with the lead's recommendation.
+
+### M14-T24 ADR: trends and charts, what stays free
+- status: done (ADR 0107, decided by the lead on the owner's split of 2026-12-07)
+- owner: planner (the lead writes it under ADR 0014)
+- batch: alone (design)
+- depends: M12-T17 (the ADR that splits free and paid personal features)
+- implements: review B6; M12-T24 (paid coffee year and trends); docs/03 tiers
+- decided (owner, 2026-12-07): the weekly brews chart and the per-bag chart (days since roast against overall) are FREE; the full coffee-year overview is PAID. The ADR still records it, and says where method comparison sits (inside the paid coffee year, as the lead proposed, unless the ADR finds a reason otherwise).
+- acceptance:
+  - The ADR records the split above, uses Apple's Swift Charts (a system framework, not a third-party SDK), keeps "statistics, export and sync stay free" as M12-T17 states it, and says that nothing free today moves behind the paywall.
+
+### M14-T27 ADR: a bottom bar with Shelf, Explore and Me
+- status: done (ADR 0108, decided by the lead on the owner's yes of 2026-12-07; two readings the owner may change are listed in the ADR)
+- owner: planner (the lead writes it under ADR 0014)
+- batch: alone (design); written only after M14-T20 (the shorter home) has been seen on the phone, because both restructure navigation
+- depends: M14-T20, M14-T22
+- implements: review B2; ADR 0070 (replaced in part), the no-tab-bar choice of the shelf design
+- decided (owner, 2026-12-07): yes, the owner wants a bottom bar with Shelf, Explore and Me (statistics, year and export), the shelf staying the first and branded screen. The lead's plan: build it after M14-T20 has been seen on the phone.
+- acceptance:
+  - The ADR records the yes, what lives in each place, how Add Brew and the scanner stay one tap from the shelf, the deep links and widget entries, and the tap counts.
+  - The ADR settles how the bar interacts with the new home of M14-T19 and M14-T20: what the home screen keeps once the bar exists (for example whether the Explore card and "Your week" stay on the shelf or move to Explore and Me), so no destination is lost and nothing is shown twice without reason.
+
 ### M15-T20 Admin contract and page: the coach session review list
 - status: done
 - owner: backend-engineer (contract-keeper first for `contracts/admin.openapi.yaml`)
