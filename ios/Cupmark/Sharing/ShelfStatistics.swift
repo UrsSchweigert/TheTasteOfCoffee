@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The separate choice of ADR 0086 point 4, `contribute_shelf_statistics`: whether the person's shelf is counted in the
 /// operator's combined statistics. It is off until the person switches it on, it is never set from another choice, and
-/// this code sends no shelf data: the flag rides in the profile (`PUT /profile`, M16-T9) and the server reads the
+/// this code sends no shelf data: the flag rides in the profile (`PUT /profile`) and the server reads the
 /// stored shelf.
 
 /// Whether the person was shown the choice once on this phone, kept per account: one flag in the app's defaults (privacy

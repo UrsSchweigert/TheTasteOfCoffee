@@ -1,7 +1,7 @@
 import XCTest
 @testable import Cupmark
 
-/// The shelf statistics choice (M16-T10, ADR 0086 point 4): off by default, a switch of its own, written only into the
+/// The shelf statistics choice (ADR 0086 point 4): off by default, a switch of its own, written only into the
 /// profile's flag, and offered once to people who used the app before. Nothing here sends shelf data.
 @MainActor
 final class ShelfStatisticsChoiceTests: XCTestCase {

@@ -1,6 +1,6 @@
 import XCTest
 
-/// The shelf statistics choice (M16-T10, ADR 0086 point 4): a separate switch, off by default, on the second onboarding
+/// The shelf statistics choice (ADR 0086 point 4): a separate switch, off by default, on the second onboarding
 /// screen and in Settings, and offered once to a person who used the app before. The stub answers `PUT /profile` as the
 /// server does: it stores the flag it was sent and stores off when a write omits it. Nothing is typed (invariant 1).
 final class ShelfStatisticsChoiceUITests: XCTestCase {
