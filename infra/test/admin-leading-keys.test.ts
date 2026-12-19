@@ -57,6 +57,8 @@ describe('the admin read role and the key prefixes of its code', () => {
       'src/repository/curated-store.ts',
       'src/repository/tutorial-photo-read.ts',
       'src/repository/unverified-beans-read.ts',
+      // Reads each listed coffee's catalogue name from its BEAN#<id> / META item (BEAN#* is already a prefix of the list).
+      'src/shelf-stats/read.ts',
     ]);
     expect(other.sort()).toEqual(Object.keys(NOT_READ).sort());
     for (const reason of Object.values(NOT_READ)) expect(reason.length).toBeGreaterThan(20);

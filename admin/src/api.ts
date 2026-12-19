@@ -209,6 +209,8 @@ export interface ShelfDaysBoxplot {
 
 export interface ShelfStatsItem {
   readonly bean_id: string;
+  /** The coffee's catalogue name (plain text, 1 to 150 characters); absent when the bean has none. */
+  readonly name?: string;
   readonly people: number;
   readonly bags: number;
   readonly finished_bags: number;
@@ -231,6 +233,7 @@ export function parseShelfStatsItem(value: unknown): ShelfStatsItem | undefined 
   if (!isObj(value)) return undefined;
   const v = value;
   if (typeof v.bean_id !== 'string' || !ULID.test(v.bean_id)) return undefined;
+  if (v.name !== undefined && (typeof v.name !== 'string' || Array.from(v.name).length < 1 || Array.from(v.name).length > 150)) return undefined;
   if (!isCount(v.people) || !isCount(v.bags) || !isCount(v.finished_bags) || !isCount(v.finished_with_date) || !isCount(v.left_out)) return undefined;
   const box = v.days_until_finished;
   if (!isObj(box) || !isCount(box.n)) return undefined;
@@ -244,6 +247,7 @@ export function parseShelfStatsItem(value: unknown): ShelfStatsItem | undefined 
       : { n: box.n, p5: box.p5 as number, p25: box.p25 as number, p50: box.p50 as number, p75: box.p75 as number, p95: box.p95 as number };
   return {
     bean_id: v.bean_id,
+    ...(typeof v.name === 'string' ? { name: v.name } : {}),
     people: v.people,
     bags: v.bags,
     finished_bags: v.finished_bags,

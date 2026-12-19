@@ -32,7 +32,13 @@ function build(): typeof api {
   if (tableName === '') return undefined;
   const client = DynamoDBDocumentClient.from(new DynamoDBClient({}));
   const curated = new CuratedStore({ client, tableName });
-  const shelfStats = new ShelfStatsReader({ client, tableName });
+  const shelfStats = new ShelfStatsReader({
+    client,
+    tableName,
+    log: (entry) => {
+      console.log(JSON.stringify(entry));
+    },
+  });
   return createAdminReadApi({
     store: new AdminRepository({ client, tableName }),
     curated: {

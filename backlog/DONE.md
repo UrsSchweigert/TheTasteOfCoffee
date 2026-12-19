@@ -7062,3 +7062,14 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - note: shipped with the coffee's bean id instead of its catalogue name, because the admin contract has no name on the statistics item and the page has no bean lookup; the name is M16-T22. The view is a list of cards with sort buttons, not an HTML table.
 - acceptance:
   - A table per coffee (bean id resolved to the bean's catalogue name by the page's existing lookup, sortable): a boxplot per coffee (whiskers p5 and p95, box p25 to p75, line p50, drawn as SVG without a third-party script), the five numbers and n under it and on hover, a dashed box with the words "few bags" when n is below 5, nothing drawn when n = 0, the people and finished counts, the time of the last computation, a plain line that below 3 people the numbers describe real people; hidden while `enabled` is false. No per-person view, no export of the table, no new typed input. Rendered as text; tests like the other admin views.
+
+### M16-T22 Contract, backend and admin page: the coffee's name on the shelf statistics
+- status: done
+- owner: contract-keeper, then backend-engineer
+- batch: alone (contract), then shelf-stats-name
+- depends: M16-T13
+- implements: ADR 0086 point 1 (the bean's catalogue name next to its numbers)
+- acceptance:
+  - `contracts/admin.openapi.yaml` (new admin version): `AdminShelfStatsItem` gets an optional `name` (the bean's catalogue text, response only, operator only, never from a client, marked like the other catalogue text; absent when the bean has no name). No free-text input anywhere; the lint stays green; generated types follow.
+  - The admin read (`backend/src/shelf-stats/read.ts` and `admin/read-api.ts`) resolves the name with one GetItem per listed bean inside the existing admin-read key prefixes (`BEAN#*` is already in `ADMIN_READ_LEADING_KEYS`; no new permission, no Scan); a missing bean item gives no name. The numbers are unchanged.
+  - The admin page shows the name (text only) with the id under it and sorts by name; tests; the README and docs/05 line about the id-only view is updated.

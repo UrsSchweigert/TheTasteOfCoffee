@@ -5,8 +5,8 @@ import { AdminShelfStatsItemSchema, TimestampSchema } from '../generated/admin.t
 import type { AdminShelfStatsItem } from '../generated/admin.ts';
 import { SHELF_STATS_META_SORT_KEY, SHELF_STATS_PARTITION, parseShelfStatsBeanSortKey } from './layout.ts';
 
-/** A coffee's item: the contract's item and its key. No other attribute (no user id, no shelf entry id). */
-export const StoredBeanItem = AdminShelfStatsItemSchema.extend({ pk: z.literal(SHELF_STATS_PARTITION), sk: z.string() }).refine((item) => parseShelfStatsBeanSortKey(item.sk) === item.bean_id);
+/** A coffee's item: the contract's item and its key. No other attribute (no user id, no shelf entry id) and no name: the name is joined at read time from the bean, never stored here. */
+export const StoredBeanItem = AdminShelfStatsItemSchema.omit({ name: true }).extend({ pk: z.literal(SHELF_STATS_PARTITION), sk: z.string() }).refine((item) => parseShelfStatsBeanSortKey(item.sk) === item.bean_id);
 /** The run's meta item: the time of the last successful run. */
 export const StoredMetaItem = z.object({ pk: z.literal(SHELF_STATS_PARTITION), sk: z.literal(SHELF_STATS_META_SORT_KEY), computed_at: TimestampSchema });
 

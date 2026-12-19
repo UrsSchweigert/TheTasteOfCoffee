@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { setLanguage } from '../src/labels.ts';
 import { sortRows } from '../src/views/shelf-stats.ts';
+import { parseShelfStatsItem } from '../src/api.ts';
 import type { ShelfStatsItem } from '../src/api.ts';
 import { signedIn, settle } from './helpers.ts';
 import type { Handler } from './helpers.ts';
@@ -124,13 +125,38 @@ describe('the shelf statistics view', () => {
   });
 
   it('renders a name with markup as text', async () => {
-    // The page shows ids only, but whatever text arrives is set as text, never parsed.
+    // Whatever text arrives is set as text, never parsed: the name and the id alike.
     const { root } = await open(routes(() => page));
     expect(root.querySelector('ul.cards')?.querySelector('script, img, b')).toBeNull();
     const { renderStatsRow } = await import('../src/views/shelf-stats.ts');
-    const row = renderStatsRow({ ...itemC, bean_id: '<img src=x onerror=alert(1)>' }, 40);
-    expect(row.querySelector('img')).toBeNull();
-    expect(row.querySelector('h3')?.textContent).toBe('<img src=x onerror=alert(1)>');
+    const row = renderStatsRow({ ...itemC, name: '<img src=x onerror=alert(1)><b>Blend</b>', bean_id: '<i>id</i>' }, 40);
+    expect(row.querySelector('img, b, i, script')).toBeNull();
+    expect(row.querySelector('h3')?.textContent).toBe('<img src=x onerror=alert(1)><b>Blend</b>');
+    expect(row.querySelector('.bean-id')?.textContent).toBe('<i>id</i>');
+    const plain = renderStatsRow({ ...itemC, bean_id: '<img src=x onerror=alert(1)>' }, 40);
+    expect(plain.querySelector('img')).toBeNull();
+    expect(plain.querySelector('h3')?.textContent).toBe('<img src=x onerror=alert(1)>');
+  });
+
+  it('shows the name with the id under it, and the id alone for a coffee without a name', async () => {
+    const named = { ...page, items: [{ ...itemA, name: 'Kuchen Blend' }, itemB] };
+    const { root } = await open(routes(() => named));
+    const first = root.querySelector('li[data-bean="' + A + '"]');
+    expect(first?.querySelector('h3')?.textContent).toBe('Kuchen Blend');
+    expect(first?.querySelector('.bean-id')?.textContent).toBe(A);
+    const second = root.querySelector('li[data-bean="' + B + '"]');
+    expect(second?.querySelector('h3')?.textContent).toBe(B);
+    expect(second?.querySelector('.bean-id')).toBeNull();
+  });
+
+  it('sorts by name with the Coffee button: nameless coffees last, then by id, in both directions', async () => {
+    const named = { ...page, items: [itemA, { ...itemB, name: 'zebra' }, { ...itemC, name: 'Apple' }] };
+    const { root } = await open(routes(() => named));
+    const order = (): string[] => [...root.querySelectorAll('ul.cards > li')].map((li) => li.getAttribute('data-bean') ?? '');
+    expect(order()).toEqual([C, B, A]);
+    const coffee = [...root.querySelectorAll<HTMLButtonElement>('[aria-label="Sort by"] button')].find((b) => b.textContent.startsWith('Coffee'));
+    coffee?.click();
+    expect(order()).toEqual([B, C, A]);
   });
 
   it('pages with the cursor and adds the rows to the table', async () => {
@@ -157,6 +183,27 @@ describe('the shelf statistics view', () => {
     const { root } = await open(routes(() => bad));
     expect(root.querySelector('[role="alert"]')?.textContent).toContain('could not be read');
     expect(root.querySelectorAll('ul.cards > li')).toHaveLength(0);
+  });
+});
+
+describe('sortRows by coffee', () => {
+  it('orders by name ignoring case, then rows without a name by id', () => {
+    const rows = [itemC, { ...itemB, name: 'banana' }, itemA, { ...itemC, bean_id: ID(4), name: 'Apple' }] as unknown as ShelfStatsItem[];
+    expect(sortRows(rows, 'bean', false).map((r) => r.bean_id)).toEqual([ID(4), B, A, C]);
+    expect(sortRows(rows, 'bean', true).map((r) => r.bean_id)).toEqual([B, ID(4), A, C]);
+  });
+});
+
+describe('parseShelfStatsItem name', () => {
+  it('accepts an optional string of 1 to 150 characters and keeps it', () => {
+    expect(parseShelfStatsItem({ ...itemA, name: 'x' })?.name).toBe('x');
+    expect(parseShelfStatsItem({ ...itemA, name: 'é'.repeat(150) })?.name).toHaveLength(150);
+    expect(parseShelfStatsItem(itemA)).toBeDefined();
+    expect('name' in (parseShelfStatsItem(itemA) ?? {})).toBe(false);
+  });
+
+  it('rejects an empty name, one over 150 characters and any other type', () => {
+    for (const name of ['', 'x'.repeat(151), 1, null, true, ['a'], { a: 1 }]) expect(parseShelfStatsItem({ ...itemA, name }), JSON.stringify(name)).toBeUndefined();
   });
 });
 

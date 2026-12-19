@@ -1,8 +1,8 @@
 // Shelf statistics per coffee (GET /admin/shelf_stats, ADR 0086): counts and a boxplot of the
 // days bags stayed on the shelf. Read-only, no typed input; sorting is done with buttons on the
 // rows already loaded, and more rows come with the server's cursor. The page shows nothing
-// while the stage switch is off (the menu entry stays hidden). The coffee is shown by its id:
-// the admin contract has no read that turns a bean id into a name, and none is invented here.
+// while the stage switch is off (the menu entry stays hidden). The coffee is shown by its
+// catalogue name when the answer has one (set as text, never parsed), with its id under it.
 import type { AdminApi, ReadResult, ShelfDaysBoxplot, ShelfStatsItem, ShelfStatsPage } from '../api.ts';
 import { el } from '../dom.ts';
 import { formatTime } from '../labels.ts';
@@ -96,7 +96,7 @@ export function renderStatsRow(item: ShelfStatsItem, max: number): HTMLElement {
   const card = el(
     'article',
     { class: 'card', 'data-few-people': String(item.people < FEW_PEOPLE) },
-    el('h3', {}, item.bean_id),
+    ...(item.name === undefined ? [el('h3', {}, item.bean_id)] : [el('h3', {}, item.name), el('p', { class: 'note bean-id' }, item.bean_id)]),
     facts,
   );
   const plot = renderBoxplot(box, max);
@@ -109,7 +109,8 @@ export function renderStatsRow(item: ShelfStatsItem, max: number): HTMLElement {
 function sortValue(item: ShelfStatsItem, key: SortKey): number | string | undefined {
   switch (key) {
     case 'bean':
-      return item.bean_id;
+      // By name; a coffee without one goes last in both directions, then by id.
+      return item.name?.toLowerCase();
     case 'people':
       return item.people;
     case 'bags':
@@ -123,7 +124,7 @@ function sortValue(item: ShelfStatsItem, key: SortKey): number | string | undefi
   }
 }
 
-/** Rows ordered by one column; a missing value (no median at n = 0) goes last in both directions; ties keep the id order. */
+/** Rows ordered by one column; a missing value (no median at n = 0, no name) goes last in both directions; ties keep the id order. */
 export function sortRows(items: readonly ShelfStatsItem[], key: SortKey, descending: boolean): ShelfStatsItem[] {
   const direction = descending ? -1 : 1;
   return [...items].sort((a, b) => {
