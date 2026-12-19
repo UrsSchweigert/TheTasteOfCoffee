@@ -109,10 +109,17 @@ final class StoredValuesTests: XCTestCase {
         XCTAssertEqual(try StoredRecipe(recipeInput, serverID: StoreFixtures.recipeID).apiInput(), recipeInput)
 
         let language = try XCTUnwrap(VocabularyLanguage.allCases.last)
-        let profile = API.Profile(locale: language, consent: API.Consent(contributeToAggregates: true, contributeShelfStatistics: true))
+        let profile = API.Profile(
+            locale: language,
+            consent: API.Consent(contributeToAggregates: true, aiCoach: true, coachReview: false, contributeShelfStatistics: true)
+        )
         let stored = StoredProfile(profile)
         XCTAssertEqual(stored.locale, language)
         XCTAssertEqual(try stored.apiProfile(), profile)
+
+        // Coach consents the server never had stay left out on the way back.
+        let unset = API.Profile(locale: language, consent: API.Consent(contributeToAggregates: false, contributeShelfStatistics: false))
+        XCTAssertEqual(try StoredProfile(unset).apiProfile(), unset)
     }
 
     // MARK: - Unknown ids

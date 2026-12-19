@@ -20811,6 +20811,42 @@
         }
       }
     },
+    "whats_new.r67.line1" : {
+      "comment" : "What's new, line 1 of release 67.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund kann dein Profil jetzt weitere Einstellungen speichern, damit alle deine Geräte sie kennen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, your profile can now keep a few more settings, so all your devices know them."
+          }
+        }
+      }
+    },
+    "whats_new.r67.line2" : {
+      "comment" : "What's new, line 2 of release 67.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you."
+          }
+        }
+      }
+    },
     "whats_new.r7.line1" : {
       "comment" : "What's new, line 1 of release 7 (M7-T149): a Highlight coffee whose package photo gives a poor bag is left off the Highlight on this phone.",
       "extractionState" : "manual",

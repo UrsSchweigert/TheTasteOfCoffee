@@ -25,7 +25,7 @@ final class OnboardingTests: XCTestCase {
     }
 
     /// The values a profile write sends and the server then holds: the shelf-statistics consent goes with every
-    /// write, false here because nothing set it.
+    /// write, false here because nothing set it; the coach consents are left out while never set.
     private func writtenValues(consent: Bool, locale: VocabularyLanguage = .en) -> API.Profile {
         API.Profile(locale: locale, consent: API.Consent(contributeToAggregates: consent, contributeShelfStatistics: false))
     }

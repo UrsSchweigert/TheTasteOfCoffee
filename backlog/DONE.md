@@ -7219,3 +7219,14 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - acceptance:
   - A separate control, off by default, with the approved wording en and de (including the reason line about deals and discounts with roasters, and no wording that calls sharing required or necessary), in onboarding screen two (layered like the other consent) and as a Settings row; people who already used the app see it once as a choice and nothing is pre-set; no shelf data is sent for statistics by this control (the server reads the stored shelf). Strings through the catalogue, VoiceOver and 44 pt, UI test for on, off and withdraw; `scripts/check-no-free-text.sh` passes; the smoke set passes.
   - Know before building: every profile write now carries the flag (M16-T9), and a profile the server never confirmed meets the server's with "on only if both sides say on", so a yes given on a new or offline device can be dropped when the server already holds an explicit off. Decide whether onboarding tells the person or asks again after the first profile answer. The Debug UI stub for `PUT /profile` (UITestSharing) answers without the flag; align it with the real server (an omitted flag answers off) when adding the UI tests.
+
+### M15-T25 iOS: the coach consent flags in the stored profile and sync
+- status: done
+- owner: ios-engineer
+- batch: alone (ios, store and sync)
+- depends: M15-T4, M16-T10
+- implements: ADR 0078 addendum of 2026-12-09 sections 1 and 7; the same shape as M16-T8 and M16-T9 (shelf statistics flag)
+- acceptance:
+  - The server refuses every coach request without `consent.ai_coach` and records sessions only with `consent.coach_review`, and `PUT /profile` leaves a flag unchanged when it is omitted. So the stored profile gets both flags: a new store schema version with `aiCoach` and `coachReview` as optional attributes that read nil as off, with a lightweight migration and migration tests; the profile from the server is adopted into them; every profile write sends each flag the person has set.
+  - The sync merge of a profile the server never confirmed takes the server's value for each flag the person never set, and keeps a local "no" (like the shelf statistics merge). Withdrawing is a plain write of false that is queued like any other profile write. Unit tests in the style of the shelf statistics store and sync tests; the Debug UI profile stub keeps the flags it is sent and answers off when they are omitted, like the real server.
+  - No screen and no coach request in this task; no contract change. Smoke set passes.

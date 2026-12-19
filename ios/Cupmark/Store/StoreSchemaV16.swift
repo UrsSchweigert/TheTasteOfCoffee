@@ -40,8 +40,7 @@ enum CupmarkSchemaV16: VersionedSchema {
         /// or written by any screen or by sync while the build switch is off.
         var sharingOptOut: Bool?
         /// `consent.contribute_shelf_statistics` (ADR 0086 point 4): nil on every profile that never had it, which reads
-        /// as false. Set only by the person's own choice; never set from, or setting, `contributeToAggregates`. Kept on
-        /// the device only for now: the profile body and the pull do not carry it yet.
+        /// as false. Set only by the person's own choice; never set from, or setting, `contributeToAggregates`.
         var contributeShelfStatistics: Bool?
 
         init(
@@ -71,23 +70,5 @@ enum CupmarkSchemaV16: VersionedSchema {
             get { contributeShelfStatistics ?? false }
             set { contributeShelfStatistics = newValue }
         }
-    }
-}
-
-/// Migrations between local schema versions. A new version adds its schema to `schemas` and a `MigrationStage` here.
-enum CupmarkMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] {
-        [CupmarkSchemaV13.self, CupmarkSchemaV14.self, CupmarkSchemaV15.self, CupmarkSchemaV16.self]
-    }
-
-    /// Version 13 to 14 adds one optional attribute (`StoredProfile.sharingOptOut`, nil), version 14 to 15 one more
-    /// (`StoredShelfEntry.finishedDateRaw`, nil), and version 15 to 16 one more (`StoredProfile.contributeShelfStatistics`,
-    /// nil): all lightweight.
-    static var stages: [MigrationStage] {
-        [
-            MigrationStage.lightweight(fromVersion: CupmarkSchemaV13.self, toVersion: CupmarkSchemaV14.self),
-            MigrationStage.lightweight(fromVersion: CupmarkSchemaV14.self, toVersion: CupmarkSchemaV15.self),
-            MigrationStage.lightweight(fromVersion: CupmarkSchemaV15.self, toVersion: CupmarkSchemaV16.self),
-        ]
     }
 }

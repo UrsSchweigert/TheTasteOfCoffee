@@ -3646,7 +3646,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
 - status: todo
 - owner: ios-engineer
 - batch: ios-coach
-- depends: M15-T7, M12-T22 (M15-T11 dropped 2026-12-19, ADR 0078 addendum)
+- depends: M15-T7, M12-T22, M15-T25 (M15-T11 dropped 2026-12-19, ADR 0078 addendum)
 - implements: ADR 0078 points 1, 3, 6, 10; addendum of 2026-12-09 sections 1, 3, 5, 6
 - acceptance:
   - The "Next time" card gains one button "Explain this", shown only for paid or trial access when the status says available; first tap shows the consent sheet (no request before a yes, none after a no). The button is disabled while a request is in flight (one at a time) and shows the credits left this month under it ("N coaching credits left this month", en and de, plural rules in the catalogue).

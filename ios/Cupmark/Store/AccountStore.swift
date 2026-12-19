@@ -137,9 +137,9 @@ final class AccountStore {
 
     // MARK: - Containers
 
-    /// The current schema (`StoreSchemaV16.swift`); `CupmarkMigrationPlan` takes a store of the baseline or of versions 14
-    /// and 15 to it.
-    static var schema: Schema { Schema(versionedSchema: CupmarkSchemaV16.self) }
+    /// The current schema (`StoreSchemaV17.swift`); `CupmarkMigrationPlan` takes a store of the baseline or of versions 14
+    /// to 16 to it.
+    static var schema: Schema { Schema(versionedSchema: CupmarkSchemaV17.self) }
 
     /// The store of `account`: its own file in `directory` (`StoreLocation`). No other
     /// account's file is ever opened. CloudKit is off: data leaves the device only through
