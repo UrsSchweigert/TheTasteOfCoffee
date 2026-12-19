@@ -363,15 +363,6 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Rules-only validation of unverified beans (catalogue plausibility: ids valid, attribute combinations possible, duplicate barcode) produces decisions with reason ids and a rule version, written as audit records and listed on the admin page; the owner starts a run from the admin page (one button, a dry-run count first); nothing runs on a schedule.
   - If approved: the model step only proposes (a decision id plus reason id), never writes a catalogue change itself; the input is the bean's ids and catalogue strings from Open Food Facts that are not user text; the call goes to the EU region with the AWS SDK (no third-party SDK that sends data), a per-run cap and a stage-configured monthly ceiling that stops runs; a test with a fake model client for cap, ceiling and proposal-only behaviour.
 
-### M4-T42 Research: engagement channels and roasters (document, no build)
-- status: todo
-- owner: planner
-- depends: M4-T1
-- implements: the note of 2026-11-27 ("agent-driven ways to engage"); docs/08 section on roaster-driven onboarding
-- acceptance:
-  - A short document (`docs/09-engagement-research.md`) lists, for communities and for roasters, what agents could do, which channels exist, what each platform's rules allow, how each fits the invariants (no SDK, data stays in the EU, nothing posted or sent in the owner's name without the owner's approval), and the cost; each claim is marked as docs/08 marks them (V, R, E, A). No account is touched and nothing is posted.
-  - If a build is worthwhile it is proposed as tasks for the owner to approve, not added to the queue.
-
 ### M4-T50 Infra: the admin write Lambda and its ten POST routes
 - status: todo
 - owner: infra-engineer
@@ -1766,6 +1757,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - batch: alone (human)
 - needs: human. The owner asks the lawyer (the lawyer item #37 gets the lines; docs/07 D5): entries typed from the package beside Open Food Facts data (ODbL share-alike), own photos of packs whose design belongs to the brand, contributor text and photos published to other users, the App Store rules for user-submitted content as ADR 0069 point 9 records them, and whether consent (Art. 6(1)(a) GDPR) is the right legal basis for contributions when published content stays after the consent is withdrawn (ADR 0069 points 4 and 8). From the proposal, "What the owner can do now".
 - depends: M8-T1
+- note (2026-12-19, M12-T2): the section "Offers" of `docs/design/privacy-lawyer-checklist.md` holds ten more questions for the same letter (labels, DSA, Awin, the redirect, Apple's ad rules, first contact with a roaster).
 - implements: ADR 0060; proposal, Licences; docs/07 D5
 - acceptance:
   - The answers are recorded in docs/07 (D5) and M8-T1's ADR; each change they ask for becomes a task. Blocks no dev work; it is needed before any production release of M8, which is not planned here.
@@ -2319,17 +2311,6 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 | alone (human) | M12-T43 to T48 | Awin, roaster talks, tax, App Privacy, switch-on gate, phone check |
 | see its own table | M12-T49 to T75 | CoffeeDB behind the subscription, curated deals (owner, 2026-12-10; ADR 0093) |
 
-### M12-T2 Docs: lawyer questions, App Privacy re-check and wording drafts
-- status: todo
-- owner: planner
-- batch: alone (design)
-- depends: M12-T1
-- implements: ADR from M12-T1; the research report section B; `docs/design/privacy-lawyer-checklist.md`; M8-T29; issue #37
-- acceptance:
-  - `docs/design/privacy-lawyer-checklist.md` and the questions of M8-T29 gain one section "Offers" with the report's questions, each one line: the label wording ("Anzeige", "Werbung", "Bezahlter Link") and whether a paid listing is an ad; whether the label on the card itself is enough; whether the DSA ad transparency duty (Art. 26, who paid) applies to us; price statements (PAngV, none shown); joint responsibility for a plain link to a network (UWG and DDG, the publisher terms of Awin and a data annex); the privacy policy text; whether a redirect from our own domain is allowed by the network; Apple 3.2.2(iii) and 2.5.18 (no ads in widgets or notifications; a way to report an ad: the feedback screen); the coupon code deal as a written agreement (one page, M12-T44); and, for M13, whether a first contact with a roaster by email or phone needs prior consent (UWG section 7) or must go by letter or contact form.
-  - A list of the App Privacy answers and privacy manifest lines to re-check before the switch is turned on (no tracking prompt expected: nothing is passed to anyone; no new data type collected; the anonymous counters already named in M4-T29) and the public sentences to change (companion page, privacy policy, App Store description), in en and de, for the owner's offline stream.
-  - No code changes.
-
 ### M12-T3 Human: may the operator-entered coupon code and list titles stay inside invariant 1?
 - status: blocked (owner action; stops M12-T5 from returning the code and M12-T30 from returning list titles)
 - owner: human
@@ -2644,21 +2625,12 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - acceptance:
   - A short ADR and tasks for the entitlement change (a non-consumable product, the backend entitlement that never expires, refunds and revocation, the paywall, the privacy answers), each task with an owner agent and acceptance criteria. Closed as not needed if M12-T36 says no.
 
-### M12-T39 ADR: the roaster QR code, the link and the share card
-- status: todo
-- owner: planner (ADR 0079 at planning time)
-- batch: alone (design)
-- depends: M12-T1
-- implements: the research report (seeding first raters); ADR 0043; CLAUDE.md invariants 1, 3, 7
-- acceptance:
-  - The ADR records: a QR code on a roaster's bag or flyer that holds one https link of the companion site, `https://<site>/c/<coffee id>` (a server catalogue id; no user, no campaign or tracking parameter), which opens the coffee page in the app through a universal link and, when the app is not installed, shows the App Store page; the same QR may carry the roaster's offer code on a card printed by the roaster (the code is shown in the app's offer card, not in the link); no analytics on the site beyond what the owner's host already logs (the privacy text says so); the QR images are made by an operator script (M12-T42); the share card of M12-T25 carries no link. The ADR names what the owner's offline stream must host (the apple-app-site-association file) and the Associated Domains capability (human, M12-T40). Import from other apps is excluded (it would need typed text).
-
 ### M12-T40 Human: the link domain for coffee QR codes
-- status: blocked (owner action; waits for M12-T39)
+- status: blocked (owner action; the ADR is done as ADR 0105; the file's upload waits for M12-T76)
 - owner: human
 - batch: alone (human)
-- depends: M12-T39
-- needs: human. The owner hosts the apple-app-site-association file on the companion site's domain and adds the Associated Domains capability to the app's identifier in the Apple Developer account; the lead adds the entitlement. The file's content is prepared by the lead in the issue.
+- depends: M12-T39 (done), M12-T76 (the upload of the file)
+- needs: human. The owner hosts the apple-app-site-association file on the companion site's domain and adds the Associated Domains capability to the app's identifier in the Apple Developer account; the lead adds the entitlement. The file's content is prepared by the lead in the issue. The link shape is `https://<site>/c/<id>/` (trailing slash, ADR 0105).
 - acceptance:
   - A GitHub issue with the label `human`; a test link opens the app on the phone.
 
@@ -2669,7 +2641,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - depends: M12-T40, M7-T91 (done)
 - implements: ADR from M12-T39
 - acceptance:
-  - A universal link with a catalogue coffee id opens the coffee page (signed-in people; others go to onboarding first and then the page); an unknown or malformed id shows the app's normal not-found state; the link is read for its id only, nothing is stored or sent because of it, no parameter other than the id is read (test with fixed URLs, including extra parameters and a foreign host). Mac: the `ios` job and a UI test with the launch URL.
+  - A universal link `https://<site>/c/<id>/` (trailing slash; the path with and without it is read) with a catalogue coffee id opens the coffee page (signed-in people; others go to onboarding first and then the page); an unknown or malformed id shows the app's normal not-found state; the link is read for its id only, nothing is stored or sent because of it, no parameter other than the id is read (test with fixed URLs, including extra parameters and a foreign host). Mac: the `ios` job and a UI test with the launch URL.
 
 ### M12-T42 Tool: the QR code maker for roasters
 - status: todo
@@ -2677,8 +2649,18 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - batch: alone (tooling)
 - depends: M12-T39
 - implements: ADR from M12-T39
+- note (2026-12-19, ADR 0105 point 4): the site has no function to map `/c/<any id>/` to one page, and the prod upload runs only from the tracked `site/` and deletes what is not there, so the script also writes the small static page `site/c/<id>/index.html` (app name, one sentence, the App Store button, no coffee data, no script), which is committed. `site/c/` is a tracked, generated folder and the one tracked path the script may write to. A test pins that the page holds no script, no external host other than the store address placeholder and no coffee name.
 - acceptance:
-  - `scripts/qr/make-qr.mjs <coffee id> --out <dir>` writes an SVG and a PNG of the link of the ADR (a small MIT-licensed QR library or a self-written encoder, no network call, no SDK; the licence is checked and noted), refuses an id that does not match the id pattern and an output directory inside the repo's tracked paths other than an ignored one; Node tests for the pattern, the output names and that the encoded text equals the link exactly (a decoder in the test or a fixed module matrix). No secret, no network.
+  - `scripts/qr/make-qr.mjs <coffee id> --out <dir>` writes an SVG and a PNG of the link of the ADR, `https://<site>/c/<id>/` with the trailing slash (a small MIT-licensed QR library or a self-written encoder, no network call, no SDK; the licence is checked and noted), refuses an id that does not match the id pattern and an output directory inside the repo's tracked paths other than an ignored one; the page goes to `site/c/<id>/index.html` and to no other tracked path. Node tests for the pattern, the output names, the page path, and that the encoded text equals the link exactly, with its trailing slash (a decoder in the test or a fixed module matrix). No secret, no network.
+
+### M12-T76 Infra: serve the apple-app-site-association file from the site
+- status: todo (added 2026-12-19, ADR 0105 point 10)
+- owner: infra-engineer
+- batch: alone (tooling)
+- depends: M12-T39 (done)
+- implements: ADR 0105 point 10; ADR 0094
+- acceptance:
+  - `scripts/deploy/site-sync.sh` uploads `site/.well-known/apple-app-site-association` (a dotfile folder, a file with no extension) with `Content-Type: application/json`, no redirect; today step 5 skips dotfiles and sets the type by extension. A test pins the type and that no other dotfile is uploaded. The file in `site/` holds a placeholder until the owner's identifiers come (M12-T40). No new resource.
 
 ### M12-T43 Human: the Awin publisher account (only after the lawyer check)
 - status: blocked (waits for M12-T4)
@@ -2980,16 +2962,6 @@ Owner request (2026-12-07, verbatim): "can you prepare a mechanism that will res
 | docs | M13-T5, T6 | the playbook and the proposal template |
 | alone (human) | M13-T7 | the owner triggers the research run and reviews the list |
 
-### M13-T1 ADR: the roaster outreach research mechanism
-- status: todo
-- owner: planner (ADR 0080 at planning time)
-- batch: alone (design)
-- depends: M12-T1
-- implements: owner request of 2026-12-07; ADR 0067 (CoffeeDB terms), ADR 0061; CLAUDE.md invariants 6, 7, 8
-- acceptance:
-  - The ADR records: the purpose (find German roasters for the coupon-code deal of M12 and the first-raters idea); the data (business data only; the columns of M13-T3; no personal data; a status column); where it lives (a private folder outside the repo, default `~/Documents/cupmark-outreach/`, never committed, never in an issue, a chat or a pull request; the repo check of M13-T4); the sources in order: (1) the CoffeeDB roasters API if CoffeeDB's written answer allows a one-off business use, (2) our own catalogue's roaster list (M8, curated entries), (3) the owner's own list, (4) public pages found by an agent with web search under the playbook; what the agent may do (read public pages, fill columns, never send, never sign up, never fill a contact form, never create an account); what is never done (scraping behind a login, buying lists, emailing, phoning); retention (the file is kept while outreach runs and deleted when it ends; a roaster who says no is marked and not contacted again); and that GDPR applies to any personal data that slips in, so the check rejects it.
-  - It lists the owner's open points (M13-T2, M13-T7) with the lead's recommendation.
-
 ### M13-T2 Human: CoffeeDB permission for a one-off research read, or the fallback
 - status: blocked (owner action; may be answered in issue #242)
 - owner: human
@@ -3019,7 +2991,7 @@ Owner request (2026-12-07, verbatim): "can you prepare a mechanism that will res
 - implements: ADR from M13-T1
 - acceptance:
   - `scripts/outreach/check-list.mjs <file>` validates a private list: the column names are exactly those of M13-T3, `status` is one of the allowed ids, urls are `https`, and no cell holds an email address, a phone number or a name-like personal field (a `mailto:` or `@` fails); it prints the first failing row number only, never the cell content. Node tests with fixtures.
-  - `scripts/check-no-outreach-data.sh` fails if a tracked file under the repository matches `*roasters-de*.csv` or `*outreach*.csv`/`.xlsx`, or if `docs/outreach/` holds any file other than the playbook, the proposal template and a README; `.gitignore` lists the private folder name; the script is called from `scripts/local-check.sh` and CI, with a test that a planted file makes it fail.
+  - `scripts/check-no-outreach-data.sh` fails if a tracked file under the repository matches `*roasters-de*.csv` or `*outreach*.csv`/`.xlsx`, or if `docs/outreach/` holds any file other than the playbook, the proposal template, the community playbook (`community-playbook.md`, only if the owner approves it, docs/09) and a README; `.gitignore` lists the private folder name; the script is called from `scripts/local-check.sh` and CI, with a test that a planted file makes it fail.
 
 ### M13-T5 Docs: the research playbook
 - status: todo
@@ -3148,22 +3120,13 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 
 ## Bigger bets
 
-### M14-T24 ADR: trends and charts, what stays free
-- status: todo
-- owner: planner (the lead writes it under ADR 0014)
-- batch: alone (design)
-- depends: M12-T17 (the ADR that splits free and paid personal features)
-- implements: review B6; M12-T24 (paid coffee year and trends); docs/03 tiers
-- decided (owner, 2026-12-07): the weekly brews chart and the per-bag chart (days since roast against overall) are FREE; the full coffee-year overview is PAID. The ADR still records it, and says where method comparison sits (inside the paid coffee year, as the lead proposed, unless the ADR finds a reason otherwise).
-- acceptance:
-  - The ADR records the split above, uses Apple's Swift Charts (a system framework, not a third-party SDK), keeps "statistics, export and sync stay free" as M12-T17 states it, and says that nothing free today moves behind the paywall.
-
 ### M14-T25 iOS: charts for the personal log
-- status: blocked (waits for M14-T24, which is todo; the split is decided: weekly brews and bag chart free, coffee-year overview paid)
+- status: todo (the split is decided: weekly brews and bag chart free, coffee-year overview paid)
 - owner: ios-engineer
 - batch: alone
 - depends: M14-T24, M14-T20, M2-T182
 - implements: review B6; the ADR of M14-T24; the geometry and constant style of M2-T181
+- note (2026-12-19, ADR 0107): the charts follow the ADR: the weekly brews chart on Statistics and the per-bag chart in the bag screen's "My brews of this coffee" section are free; the per-method comparison chart sits inside the paid coffee year, not on Statistics.
 - taps: Statistics stays 1 tap from the home screen (M14-T20).
 - acceptance:
   - The charts the ADR lists, in the Statistics screen, built from the local store only (pure series models: weekly brews, overall against days since roast for one bag, per-method averages); a locked chart shows the existing paywall entry only where the ADR says paid; every chart has an accessibility chart description and a data table fallback; Reduce Motion respected; no community number appears.
@@ -3180,23 +3143,13 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - The running brew timer shows on the Lock Screen and in the Dynamic Island with the elapsed time and the method name; started and ended by the app (ActivityKit, local updates only, no push tokens, no server); no bag name or own name on it (a lock screen is visible to others, ADR of M12-T17 (h)); it ends when the timer stops, the app is killed or after the maximum timer length; with Live Activities switched off in the system the timer works as today.
   - Tests: the activity content model, start and end on timer events with a fake activity client, no own-name field in the model; Mac: the `ios` job; the device look is part of the owner's phone check. needs: human only if M12-T27 is not done (the extension target and its identifier are the owner's).
 
-### M14-T27 ADR: a bottom bar with Shelf, Explore and Me
-- status: todo
-- owner: planner (the lead writes it under ADR 0014)
-- batch: alone (design); written only after M14-T20 (the shorter home) has been seen on the phone, because both restructure navigation
-- depends: M14-T20, M14-T22
-- implements: review B2; ADR 0070 (replaced in part), the no-tab-bar choice of the shelf design
-- decided (owner, 2026-12-07): yes, the owner wants a bottom bar with Shelf, Explore and Me (statistics, year and export), the shelf staying the first and branded screen. The lead's plan: build it after M14-T20 has been seen on the phone.
-- acceptance:
-  - The ADR records the yes, what lives in each place, how Add Brew and the scanner stay one tap from the shelf, the deep links and widget entries, and the tap counts.
-  - The ADR settles how the bar interacts with the new home of M14-T19 and M14-T20: what the home screen keeps once the bar exists (for example whether the Explore card and "Your week" stay on the shelf or move to Explore and Me), so no destination is lost and nothing is shown twice without reason.
-
 ### M14-T28 iOS: bottom bar with three places
-- status: blocked (waits for M14-T27, which is todo; becomes todo when that ADR is merged)
+- status: todo
 - owner: ios-engineer
 - batch: alone (a navigation change touching every screen's tests)
 - depends: M14-T27
 - implements: review B2; the ADR of M14-T27
+- note (2026-12-19, ADR 0108): the ADR's points 3 to 8 are the spec (what lives in each place, Me opens on Statistics, the bar hidden in the logging flow, the routing value, the tap table). The full rankings screen is 2 taps (Explore, the row) with the top five visible after 1: read "rankings 1" below that way.
 - taps: statistics 1, rankings 1, repeat brew 4: all unchanged.
 - acceptance:
   - The bar and the three places as the ADR says; the shelf stays first and branded; every screen reachable before is reachable after (a test walks the old destinations); the repeat path is not longer; Reduce Motion, large text and small phone tests pass; UI tests follow, not weakened; one UI run (smoke set, ADR 0075).
