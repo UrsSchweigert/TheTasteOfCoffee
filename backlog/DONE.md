@@ -7188,3 +7188,13 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - depends: M15-T17
 - acceptance:
   - `POST /coach/shop_explanations` is routed to the coach function behind the app authorizer with the same route throttle as the other coach routes; the entry `'POST /coach/shop_explanations'` is removed from CONTRACT_ONLY in `infra/test/api.test.ts`; the coach function's description in `infra/src/coach.ts` and the route counts in the infra tests are updated; `npm test` and `cdk synth` in `infra/` pass. Nothing is deployed.
+
+### M16-T14 Docs: invariant 4 exception, wording and consent text
+- status: done
+- owner: planner (the lead, after the owner approves)
+- batch: alone (human)
+- depends: ADR 0086
+- needs: human. The owner approves the wording of the exception for `CLAUDE.md` invariant 4; the lead then edits `CLAUDE.md` and `.claude/` in their own pull request.
+- acceptance:
+  - `CLAUDE.md` names ADR 0086 next to invariant 4; the consent text in en and de (the new separate choice in onboarding screen two, the full text behind the info icon, the Settings row, the privacy page) says that shelf contents feed combined statistics per coffee that only the operator sees, without a name, and gives the reason in plain words: combined numbers help us evaluate coffees and negotiate deals and discounts with roasters (ADR 0087 text proposals, en and de). It never says sharing is mandatory or necessary ("helps us", not "required"), names the commercial purpose, and says no personal or per-person data goes to roasters. The app change is M16-T10.
+- note (2026-12-19): the owner approved the wording; it is in the ADR 0086 addendum of 2026-12-19 and the lawyer questions are in docs/design/privacy-lawyer-checklist.md. M16-T10 uses it as written; the lawyer check M16-T15 can still change it.
