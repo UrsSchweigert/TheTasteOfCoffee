@@ -263,6 +263,51 @@ describe('(b) region', () => {
   });
 });
 
+describe('(b) region: the coach model ARNs', () => {
+  const probe = (stack: Stack, actions: string[], resources: string[], roleName = 'cupmark-dev-coach'): void => {
+    new iam.Role(stack, 'Probe', {
+      roleName,
+      assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+      inlinePolicies: { probe: new iam.PolicyDocument({ statements: [new iam.PolicyStatement({ actions, resources })] }) },
+    });
+  };
+  const model = 'arn:aws:bedrock:eu-north-1::foundation-model/anthropic.claude-haiku-5-5';
+
+  it('accepts the exact foundation-model ARN in the coach role', () => {
+    const violations = violationsAfter((stack) => { probe(stack, ['bedrock:InvokeModel'], [model]); });
+    expect(violations.filter((v) => v.guard === 'iam' || v.guard === 'region')).toEqual([]);
+  });
+
+  it('fails on a bedrock action in another role', () => {
+    const violations = violationsAfter((stack) => { probe(stack, ['bedrock:InvokeModel'], [model], 'cupmark-dev-api'); });
+    expectViolation(violations, 'iam', /a bedrock action is only for the role cupmark-<stage>-coach/);
+  });
+
+  it('fails on a bedrock action in a separate policy', () => {
+    const violations = violationsAfter((stack) => {
+      const role = new iam.Role(stack, 'Other', { roleName: 'cupmark-dev-coach', assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') });
+      new iam.Policy(stack, 'Extra', { roles: [role], statements: [new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [model] })] });
+    });
+    expectViolation(violations, 'iam', /only for the inline policy of the role cupmark-<stage>-coach/);
+  });
+
+  it.each([
+    ['another model', 'arn:aws:bedrock:eu-north-1::foundation-model/anthropic.claude-sonnet-4'],
+    ['a longer id of the same model', 'arn:aws:bedrock:eu-north-1::foundation-model/anthropic.claude-haiku-5-5-evil'],
+    ['the global profile', `arn:aws:bedrock:eu-central-1:${Aws.ACCOUNT_ID}:inference-profile/global.anthropic.claude-haiku-5-5`],
+  ])('fails on %s', (_name, arn) => {
+    const violations = violationsAfter((stack) => { probe(stack, ['bedrock:InvokeModel'], [arn]); });
+    expectViolation(violations, 'iam', /not one of the exact Bedrock ARNs|another account/);
+  });
+
+  it('fails on another EU region outside the exact foundation-model ARN text', () => {
+    const violations = violationsAfter((stack) => {
+      inlineFunction(stack, 'Fn', { functionName: 'cupmark-dev-fn', environment: { TARGET: 'eu-north-1', ARN: model } });
+    });
+    expectViolation(violations, 'region', /template mentions region eu-north-1/);
+  });
+});
+
 describe('(c) names', () => {
   it('fails on a bucket name without the cupmark-<stage>- prefix', () => {
     const violations = violationsAfter((stack) => {

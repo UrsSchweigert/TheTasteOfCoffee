@@ -17,6 +17,7 @@ import {
 } from '../src/api.ts';
 import { ADMIN_READ_ROUTES } from '../src/admin.ts';
 import { HIGHLIGHT_ADMIN_ROUTES } from '../src/admin-highlight.ts';
+import { COACH_LIMITS } from '../src/coach.ts';
 import { TUTORIALS_ADMIN_ROUTES } from '../src/tutorials.ts';
 import { CAPTURE_ROUTES } from '../src/admin-capture.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, UPLOAD_PHOTO_PREFIX } from '../src/data.ts';
@@ -53,9 +54,7 @@ const CONTRACT_ONLY: string[] = [
   'POST /contributions',
   'DELETE /contributions/{contribution_id}',
   'POST /contributions/{contribution_id}/photos',
-  // M15-T4 (ADR 0078): the coach routes wait for M15-T7 and the coach Lambda of M15-T8.
-  'POST /coach/explanations',
-  'GET /coach/status',
+  // The shop explanation route of the coach is served by a later task.
   'POST /coach/shop_explanations',
 ];
 
@@ -120,7 +119,7 @@ describe('the route list', () => {
     expect(UNAUTHENTICATED_ROUTES).toEqual(['GET /health', 'POST /apple/notifications']);
   });
 
-  it('sends GET /health to the health function, GET /catalogue_pictures/{image_id} to the picture function and everything else to the API function', () => {
+  it('sends GET /health to the health function, GET /catalogue_pictures/{image_id} to the picture function and the two coach routes to the coach function and everything else to the API function', () => {
     for (const r of API_ROUTES) expect(r.target, routeKey(r)).toBe(
         r.path === '/health'
           ? 'health'
@@ -128,7 +127,9 @@ describe('the route list', () => {
             ? 'pictures'
             : r.path === '/tutorials' || r.path === '/tutorial_pictures/{picture_id}'
               ? 'tutorials'
-              : 'api',
+              : r.path === '/coach/explanations' || r.path === '/coach/status'
+                ? 'coach'
+                : 'api',
       );
   });
 });
@@ -147,6 +148,7 @@ describe.each(STAGES)('stage %s', (stage) => {
   const [authorizerId, authorizer] = only(template, 'AWS::ApiGatewayV2::Authorizer');
   const [apiFnId, apiFn] = byName(template, 'AWS::Lambda::Function', 'FunctionName', `cupmark-${stage}-api`);
   const [tutorialsFnId, tutorialsFn] = byName(template, 'AWS::Lambda::Function', 'FunctionName', `cupmark-${stage}-tutorials-read`);
+  const [coachFnId] = byName(template, 'AWS::Lambda::Function', 'FunctionName', `cupmark-${stage}-coach`);
   const [healthFnId, healthFn] = byName(template, 'AWS::Lambda::Function', 'FunctionName', `cupmark-${stage}-health`);
   const [picturesFnId, picturesFn] = byName(template, 'AWS::Lambda::Function', 'FunctionName', `cupmark-${stage}-pictures`);
   const [tableId] = only(template, 'AWS::DynamoDB::Table');
@@ -205,6 +207,9 @@ describe.each(STAGES)('stage %s', (stage) => {
           ThrottlingRateLimit: NOTIFICATION_THROTTLE[stage].rate,
           ThrottlingBurstLimit: NOTIFICATION_THROTTLE[stage].burst,
         },
+        // The two coach routes have a low throttle of their own (coach.test.ts).
+        'POST /coach/explanations': { ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst },
+        'GET /coach/status': { ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst },
       });
       expect(NOTIFICATION_THROTTLE[stage].rate).toBeLessThan(STAGE_LIMITS[stage].throttleRate);
       // No override for the transactions route: the stage default (above) applies to it.
@@ -270,7 +275,9 @@ describe.each(STAGES)('stage %s', (stage) => {
                   ? picturesFnId
                   : key === 'GET /tutorials' || key === 'GET /tutorial_pictures/{picture_id}'
                     ? tutorialsFnId
-                    : apiFnId,
+                    : key === 'POST /coach/explanations' || key === 'GET /coach/status'
+                      ? coachFnId
+                      : apiFnId,
               'Arn',
             ],
           },
@@ -444,6 +451,8 @@ describe.each(STAGES)('stage %s', (stage) => {
       [`cupmark-${stage}-highlight-daily`]: stage === 'dev' ? ['dynamodb:DeleteItem'] : [],
       [`cupmark-${stage}-highlight-scheduler`]: [],
       [`cupmark-${stage}-admin-highlight`]: [],
+      // ADR 0078: the coach puts and updates items; it deletes nothing (records are deleted by the API function).
+      [`cupmark-${stage}-coach`]: [],
     };
     for (const [, r] of resources(template, 'AWS::IAM::Role')) {
       const deletes = statementsOf(r).flatMap(actionsOf).filter((a) => /delete/i.test(a));
@@ -656,7 +665,7 @@ describe.each(STAGES)('stage %s', (stage) => {
     });
 
     it('creates neither CoffeeDB parameter, so a deploy never turns the switch on or off (the one parameter is the tutorials switch, M10-T18)', () => {
-      expect(resources(template, 'AWS::SSM::Parameter').map(([, r]) => r.Properties.Name)).toEqual([`/cupmark/${stage}/tutorials-enabled`, `/cupmark/${stage}/sharing-enabled`, `/cupmark/${stage}/shelf-stats-enabled`]);
+      expect(resources(template, 'AWS::SSM::Parameter').map(([, r]) => r.Properties.Name)).toEqual([`/cupmark/${stage}/tutorials-enabled`, `/cupmark/${stage}/sharing-enabled`, `/cupmark/${stage}/shelf-stats-enabled`, `/cupmark/${stage}/coach-enabled`, `/cupmark/${stage}/coach-review-enabled`]);
       const parameters = (template.toJSON() as { Parameters?: Record<string, unknown> }).Parameters ?? {};
       expect(JSON.stringify(parameters)).not.toContain('coffeedb');
       // Not created, not resolved at deploy: the names appear only in the API function's
@@ -686,17 +695,17 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::Cognito::UserPoolDomain': 2,
         'AWS::Cognito::UserPoolClient': 2,
         'AWS::Cognito::UserPoolGroup': 1,
-        'AWS::Logs::LogGroup': 12,
-        'AWS::IAM::Role': 15,
-        'AWS::Lambda::Function': 12,
-        // The tutorials switch and the sharing switch, created off (M10-T18, ADR 0102).
-        'AWS::SSM::Parameter': 3,
+        'AWS::Logs::LogGroup': 13,
+        'AWS::IAM::Role': 16,
+        'AWS::Lambda::Function': 13,
+        // The tutorials, sharing, shelf statistics, coach and coach review switches, created off (M10-T18, ADR 0102, ADR 0086, ADR 0078).
+        'AWS::SSM::Parameter': 5,
         'Custom::CupmarkAppleIdentityProvider': 1,
         'AWS::ApiGatewayV2::Api': 2,
         'AWS::ApiGatewayV2::Authorizer': 2,
         'AWS::ApiGatewayV2::Stage': 2,
         // The pick-flow routes use the existing API integration; the capture function adds one (M11-T10).
-        'AWS::ApiGatewayV2::Integration': 8,
+        'AWS::ApiGatewayV2::Integration': 9,
         'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length,
         'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length,
         'AWS::Scheduler::ScheduleGroup': 1,
@@ -707,7 +716,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::SQS::QueuePolicy': 2,
         'AWS::Lambda::EventSourceMapping': 1,
       });
-      expect(API_ROUTES).toHaveLength(44);
+      expect(API_ROUTES).toHaveLength(46);
     });
 
     it('runs the lookup outside any VPC (no NAT gateway; the outbound host is documented only)', () => {

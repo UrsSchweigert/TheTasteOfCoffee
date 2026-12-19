@@ -4,13 +4,17 @@
 //     throttling (429) shows because an HTTP API has no 429 metric of its own;
 //   - every Lambda function of the stage: `Errors` and `Throttles`, one alarm per function and metric,
 //     found by walking the stack (a function added later is covered without editing this file);
-//   - the capture analysis dead-letter queue: any message waiting.
-// A standard alarm is about 0.10 USD a month beyond the free 10 (ESTIMATE, docs/06). Nothing here
+//   - the capture analysis dead-letter queue: any message waiting;
+//   - the coach's spend: the coach logs `spend_warning: true` once the month's spend reaches 80 percent of the global cap
+//     (20 USD prod, 2 USD dev; backend/src/coach/limits.ts), a metric filter counts those lines and one alarm tells the topic.
+// A standard alarm is about 0.10 USD a month beyond the free 10 (ESTIMATE, docs/06); the coach's filter metric is a custom metric,
+// billed (about 0.30 USD a month, ESTIMATE) only in the months it receives a data point, that is once the warning point is reached. Nothing here
 // subscribes anyone: the owner does that by hand (invariant 8).
 
 import { Token } from 'aws-cdk-lib';
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
 import type * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
+import * as logs from 'aws-cdk-lib/aws-logs';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import type * as sns from 'aws-cdk-lib/aws-sns';
 import type * as sqs from 'aws-cdk-lib/aws-sqs';
@@ -40,7 +44,24 @@ export interface CupmarkOperationalAlarmsProps {
   readonly functionsScope: Construct;
   readonly apis: readonly CupmarkApiAlarmTarget[];
   readonly deadLetterQueue: sqs.IQueue;
+  /** The coach function's log group: its `spend_warning` lines are counted. */
+  readonly coachLogGroup: logs.ILogGroup;
 }
+
+/**
+ * The metric of the coach's spend warning. A namespace of its own per stage: dev and prod share one AWS account and a custom
+ * metric without a dimension would otherwise be counted from both (AWS/ is reserved).
+ */
+export function coachSpendMetric(stage: StageName): { readonly namespace: string; readonly name: string } {
+  return { namespace: `Cupmark/${stage}/Coach`, name: 'SpendWarning' };
+}
+/**
+ * A plain-text filter term, not a JSON selector: Lambda puts a timestamp, request id and level before the line, so a JSON
+ * pattern may not match; the term is the exact text JSON.stringify makes of `spend_warning: true`.
+ */
+export const COACH_SPEND_FILTER_PATTERN = '"\\"spend_warning\\":true"';
+/** One day: the alarm stays raised while the warning keeps coming and tells the topic once, not every 5 minutes. */
+export const COACH_SPEND_ALARM_PERIOD_SECONDS = 86_400;
 
 /** The functions of the Cupmark stage: the literal name of every `lambda.Function` under the scope that has a `cupmark-<stage>-` name. CDK's own helper functions have none. */
 export function stageFunctionNames(scope: Construct, stage: StageName): string[] {
@@ -110,13 +131,30 @@ export class CupmarkOperationalAlarms extends Construct {
       statistic: 'Maximum',
       threshold: DEAD_LETTER_ALARM_THRESHOLD + 1,
     });
+
+    const metric = coachSpendMetric(stage);
+    new logs.CfnMetricFilter(this, 'CoachSpendFilter', {
+      filterName: `${prefix}coach-spend-warning`,
+      logGroupName: props.coachLogGroup.logGroupName,
+      // The request's log line carries spend_warning: true from 80 percent of the cap; it holds no user, prompt or answer.
+      filterPattern: COACH_SPEND_FILTER_PATTERN,
+      metricTransformations: [{ metricNamespace: metric.namespace, metricName: metric.name, metricValue: '1' }],
+    });
+    this.add(topic, 'coach-spend', `${prefix}coach-spend-80-percent`, {
+      description: 'The coach spend of the month reached 80 percent of its global cap (ADR 0078 addendum section 2)',
+      namespace: metric.namespace,
+      metricName: metric.name,
+      dimensions: [],
+      threshold: 1,
+      period: COACH_SPEND_ALARM_PERIOD_SECONDS,
+    });
   }
 
   private add(
     topic: sns.ITopic,
     id: string,
     alarmName: string,
-    spec: { description: string; namespace: string; metricName: string; dimensions: { name: string; value: string }[]; threshold: number; statistic?: string },
+    spec: { description: string; namespace: string; metricName: string; dimensions: { name: string; value: string }[]; threshold: number; statistic?: string; period?: number },
   ): void {
     this.alarms.push(
       new cloudwatch.CfnAlarm(this, `Alarm-${id}`, {
@@ -126,7 +164,7 @@ export class CupmarkOperationalAlarms extends Construct {
         metricName: spec.metricName,
         dimensions: spec.dimensions,
         statistic: spec.statistic ?? 'Sum',
-        period: OPS_ALARM_PERIOD_SECONDS,
+        period: spec.period ?? OPS_ALARM_PERIOD_SECONDS,
         evaluationPeriods: 1,
         threshold: spec.threshold,
         comparisonOperator: 'GreaterThanOrEqualToThreshold',

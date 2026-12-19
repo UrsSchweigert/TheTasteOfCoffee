@@ -96,8 +96,8 @@ describe.each(STAGES)('stage %s, failure alarms flag on', (stage) => {
     expect(dlq[0]).toMatchObject({ MetricName: 'ApproximateNumberOfMessagesVisible', Statistic: 'Maximum', Threshold: 1, ComparisonOperator: 'GreaterThanOrEqualToThreshold' });
   });
 
-  it('names every alarm cupmark-<stage>-, sends it to the one topic only, and counts 2 per function + 4 + 1', () => {
-    expect(alarms).toHaveLength(names.length * 2 + 4 + 1);
+  it('names every alarm cupmark-<stage>-, sends it to the one topic only, and counts 2 per function + 4 + 1 + 1 (the coach spend)', () => {
+    expect(alarms).toHaveLength(names.length * 2 + 4 + 1 + 1);
     for (const a of alarms) {
       expect(a.AlarmName).toMatch(new RegExp(`^cupmark-${stage}-`));
       expect(a.AlarmActions).toEqual([{ Ref: topicId }]);

@@ -21,12 +21,16 @@ import { NAME_PREFIX, STAGE_SETTINGS, WRITE_RATE_LIMIT } from './config.ts';
 import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, OPERATOR_UPLOAD_PREFIX, REVIEW_QUEUE_INDEX, UPLOAD_PHOTO_PREFIX } from './data.ts';
+import { COACH_LIMITS, coachFunction, createCoachSwitches } from './coach.ts';
 import { cupmarkFunction } from './functions.ts';
 import { createShelfStatsSwitch } from './shelf-stats.ts';
 import { SHARING_SWITCH_ENV, createSharingSwitch, sharingSwitchParameter, sharingSwitchReadStatement } from './sharing.ts';
 import { createTutorialsSwitch, tutorialsReadFunction } from './tutorials.ts';
 import { API_ROUTES, NOTIFICATIONS_ROUTE, routeKey } from './routes.ts';
 import type { RouteTarget } from './routes.ts';
+
+const COACH_EXPLANATIONS_ROUTE = 'POST /coach/explanations';
+const COACH_STATUS_ROUTE = 'GET /coach/status';
 
 /** Prefix of every object the API may read and write in the photo bucket (ADR 0011). */
 export const CATALOGUE_IMAGE_PREFIX = 'catalogue/';
@@ -216,6 +220,8 @@ export class CupmarkApi extends Construct {
   public readonly picturesFunction: lambda.Function;
   /** The tutorials read function: GET /tutorials and GET /tutorial_pictures/{picture_id} only (M10-T18, ADR 0092). */
   public readonly tutorialsFunction: lambda.Function;
+  /** The AI coach: POST /coach/explanations and GET /coach/status only; the one function with the model permission (ADR 0078). */
+  public readonly coachFunction: lambda.Function;
 
   public constructor(scope: Construct, id: string, props: CupmarkApiProps) {
     super(scope, id);
@@ -445,6 +451,9 @@ export class CupmarkApi extends Construct {
     createSharingSwitch(this, stage);
     // The shelf statistics switch (ADR 0086): created off in every stage; the nightly job and the admin read function read it (shelf-stats.ts).
     createShelfStatsSwitch(this, stage);
+    // The coach switch and the session review switch (ADR 0078): created off in every stage; the coach function reads both, the admin read function the review switch (coach.ts).
+    createCoachSwitches(this, stage);
+    this.coachFunction = coachFunction(this, { stage, data });
 
     this.healthFunction = cupmarkFunction(this, {
       stage,
@@ -485,6 +494,9 @@ export class CupmarkApi extends Construct {
         ThrottlingRateLimit: NOTIFICATION_THROTTLE[stage].rate,
         ThrottlingBurstLimit: NOTIFICATION_THROTTLE[stage].burst,
       },
+      // The coach routes: a low throttle of their own (each answer costs money; a person is held to one request in 10 seconds anyway).
+      [COACH_EXPLANATIONS_ROUTE]: { ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst },
+      [COACH_STATUS_ROUTE]: { ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst },
     };
 
     const integrations: Record<RouteTarget, HttpLambdaIntegration> = {
@@ -497,11 +509,15 @@ export class CupmarkApi extends Construct {
       tutorials: new HttpLambdaIntegration('TutorialsIntegration', this.tutorialsFunction, {
         payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,
       }),
+      coach: new HttpLambdaIntegration('CoachIntegration', this.coachFunction, {
+        payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,
+      }),
       health: new HttpLambdaIntegration('HealthIntegration', this.healthFunction, {
         payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,
       }),
     };
 
+    const routeResources: apigwv2.HttpRoute[] = [];
     let notificationsRoute: apigwv2.HttpRoute | undefined;
     for (const route of API_ROUTES) {
       const created = new apigwv2.HttpRoute(this, `Route ${routeKey(route)}`, {
@@ -511,10 +527,12 @@ export class CupmarkApi extends Construct {
         authorizer: route.auth === 'jwt' ? authorizer : new apigwv2.HttpNoneAuthorizer(),
       });
       if (routeKey(route) === NOTIFICATIONS_ROUTE) notificationsRoute = created;
+      if (route.target === 'coach') routeResources.push(created);
     }
     // RouteSettings name a route by key: the route must exist before the stage settings.
     if (notificationsRoute === undefined) throw new Error(`${NOTIFICATIONS_ROUTE} must be a route`);
     cfnStage.addResourceDependency(notificationsRoute.node.defaultChild as apigwv2.CfnRoute);
+    for (const created of routeResources) cfnStage.addResourceDependency(created.node.defaultChild as apigwv2.CfnRoute);
 
     const apiUrl = new CfnOutput(this, 'ApiUrl', { value: this.httpApi.apiEndpoint, description: 'HTTP API base URL ($default stage)' });
     apiUrl.overrideLogicalId(API_URL_OUTPUT);

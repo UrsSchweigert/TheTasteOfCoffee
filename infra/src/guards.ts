@@ -46,6 +46,7 @@ import {
   GITHUB_SITE_OBJECTS_ARN,
   GITHUB_SUBJECT_PREFIX,
 } from './github-oidc.ts';
+import { COACH_DESTINATION_REGIONS, COACH_FOUNDATION_MODEL_ID, COACH_INFERENCE_PROFILE_ID } from './coach.ts';
 import { CupmarkStack } from './stage.ts';
 import {
   SITE_CUSTOM_DOMAIN_STAGE,
@@ -206,8 +207,21 @@ export const ALLOWED_RESOURCE_TYPES: Readonly<Record<string, ResourceRule>> = {
     names: [requiredName('QueueName')],
   },
   'AWS::SSM::Parameter': {
-    why: 'the tutorials switch (ADR 0092 point 9, M10-T18), the sharing switch (ADR 0102 point 8) and the shelf statistics switch (ADR 0086 point 6), created off; standard parameters, never secrets',
-    names: [{ path: ['Name'], prefixes: ['/cupmark/{stage}/tutorials-enabled', '/cupmark/{stage}/sharing-enabled', '/cupmark/{stage}/shelf-stats-enabled'], required: true, exact: true }],
+    why: 'the tutorials switch (ADR 0092 point 9, M10-T18), the sharing switch (ADR 0102 point 8) and the shelf statistics switch (ADR 0086 point 6), the coach switch and the coach session review switch (ADR 0078), created off; standard parameters, never secrets',
+    names: [
+      {
+        path: ['Name'],
+        prefixes: [
+          '/cupmark/{stage}/tutorials-enabled',
+          '/cupmark/{stage}/sharing-enabled',
+          '/cupmark/{stage}/shelf-stats-enabled',
+          '/cupmark/{stage}/coach-enabled',
+          '/cupmark/{stage}/coach-review-enabled',
+        ],
+        required: true,
+        exact: true,
+      },
+    ],
   },
   'AWS::SQS::QueuePolicy': { why: 'TLS-only queue policy', names: [] },
   'AWS::Lambda::Permission': { why: 'API Gateway and Scheduler invoke', names: [] },
@@ -242,6 +256,7 @@ export const ALLOWED_RESOURCE_TYPES: Readonly<Record<string, ResourceRule>> = {
     // The policy allows schedule/cupmark-*/*: the default group would be denied.
     names: [requiredName('GroupName'), optionalName('Name')],
   },
+  'AWS::Logs::MetricFilter': { why: 'counts the coach\'s spend warning lines for its 80 percent alarm (ADR 0078 addendum section 2, flag-gated with the alarms)', names: [requiredName('FilterName')] },
   'AWS::CloudWatch::Alarm': { why: 'job failure and operational alarms (ADR 0035, M19-T10, flag-gated)', names: [optionalName('AlarmName')] },
   'AWS::SNS::Topic': { why: 'alarm notifications', names: [optionalName('TopicName')] },
   // No AWS::SNS::Subscription: the owner subscribes by hand (invariant 8, ADR 0035).
@@ -492,7 +507,21 @@ export const OWNED_ARN_PREFIXES: Readonly<Record<string, readonly string[]>> = {
   ssm: ['parameter/cupmark/'],
   logs: ['log-group:/aws/lambda/cupmark-', 'log-group:/cupmark/'],
   iam: ['role/cupmark-', 'role/Cupmark', 'policy/Cupmark'],
+  // The AI coach's model permission (ADR 0078): the EU inference profile and its foundation model, exactly (no wildcard passes
+  // wildcardProblem). Only the coach role may name them (iamProblems).
+  bedrock: [`inference-profile/${COACH_INFERENCE_PROFILE_ID}`, `foundation-model/${COACH_FOUNDATION_MODEL_ID}`],
 };
+
+/** The one role that may have a `bedrock:` action: `cupmark-<stage>-coach` (ADR 0078; invariant 5 and 6). */
+const COACH_ROLE_NAME = /^cupmark-(?:dev|prod)-coach$/;
+
+/**
+ * The EU regions other than eu-central-1 that the template may name, and only inside the coach's foundation-model ARNs (ADR 0078
+ * addendum of 2026-12-08, CLAUDE.md invariant 6): the model call may be processed there; nothing is created there.
+ */
+const COACH_MODEL_ARN_FRAGMENTS: readonly string[] = COACH_DESTINATION_REGIONS.filter((r) => r !== REGION).map(
+  (r) => `:bedrock:${r}::foundation-model/${COACH_FOUNDATION_MODEL_ID}`,
+);
 
 /**
  * GitHub OIDC stack only, on top of OWNED_ARN_PREFIXES: the roles of the `cupmark`
@@ -569,6 +598,10 @@ function iamResourceProblem(
   if (resource.startsWith(OWNED)) return wildcardProblem(text);
   const prefixes = prefixesFor[service];
   if (prefixes === undefined) return `resource "${text}": service ${service} is not on OWNED_ARN_PREFIXES; name a resource of this template instead`;
+  // Bedrock: the exact ARNs of the coach's model permission, not a prefix of them.
+  if (service === 'bedrock' && !prefixes.includes(resource)) {
+    return `resource "${text}" is not one of the exact Bedrock ARNs of the coach: ${prefixes.map((p) => `bedrock:...:${p}`).join(' or ')}`;
+  }
   if (!prefixes.some((p) => resource.startsWith(p))) {
     return `resource "${text}" is not a Cupmark resource: it must start with ${prefixes.map((p) => `${service}:${p}`).join(' or ')}`;
   }
@@ -742,11 +775,25 @@ function iamProblems(type: string, props: Json, resources: Json, ownAccount: str
   const exactWildcards = githubOidc ? GITHUB_OIDC_WILDCARD_RESOURCES : [];
   if (type === 'AWS::IAM::Policy') {
     found.push(...policyDocumentProblems(props.PolicyDocument, resources, ownAccount, prefixesFor, exactWildcards));
+    // The coach's permission is an inline policy of its own role; a separate policy (whoever it is attached to) may not hold a bedrock action.
+    for (const statement of asList(get(props.PolicyDocument, ['Statement']))) {
+      if (asList(get(statement, ['Action'])).some((a) => typeof a === 'string' && a.startsWith('bedrock:'))) {
+        found.push('a bedrock action is only for the inline policy of the role cupmark-<stage>-coach (ADR 0078)');
+      }
+    }
   }
   if (type === 'AWS::S3::BucketPolicy') found.push(...bucketPolicyProblems(props, resources));
   if (type === 'AWS::IAM::Role') {
+    const isCoachRole = typeof props.RoleName === 'string' && COACH_ROLE_NAME.test(props.RoleName);
     for (const [i, policy] of asList(props.Policies).entries()) {
       const name = get(policy, ['PolicyName']);
+      if (!isCoachRole) {
+        for (const statement of asList(get(policy, ['PolicyDocument', 'Statement']))) {
+          if (asList(get(statement, ['Action'])).some((a) => typeof a === 'string' && a.startsWith('bedrock:'))) {
+            found.push(`Policies[${String(i)}] (${typeof name === 'string' ? name : '?'}) a bedrock action is only for the role cupmark-<stage>-coach (ADR 0078)`);
+          }
+        }
+      }
       for (const p of policyDocumentProblems(get(policy, ['PolicyDocument']), resources, ownAccount, prefixesFor, exactWildcards)) {
         found.push(`Policies[${String(i)}] (${typeof name === 'string' ? name : '?'}) ${p}`);
       }
@@ -1029,7 +1076,9 @@ function checkRegion(ctx: StackCtx): Violation[] {
   if (artifact.environment.region !== REGION) {
     out.push(finding(ctx, 'region', 'manifest', `manifest region is ${artifact.environment.region}, must be ${REGION}`));
   }
-  const regionText = siteDomain === undefined ? ctx.templateText : ctx.templateText.split(siteDomain.certificateArn).join('');
+  let regionText = siteDomain === undefined ? ctx.templateText : ctx.templateText.split(siteDomain.certificateArn).join('');
+  // The coach's model permission names the EU regions of its inference profile (the one exception, ADR 0078); the exact ARN text only.
+  for (const fragment of COACH_MODEL_ARN_FRAGMENTS) regionText = regionText.split(fragment).join('');
   for (const r of foreignRegions(regionText)) out.push(finding(ctx, 'region', 'template', `template mentions region ${r}`));
   for (const r of foreignRegions(JSON.stringify(artifact.manifest))) out.push(finding(ctx, 'region', 'manifest', `manifest mentions region ${r}`));
   return out;
