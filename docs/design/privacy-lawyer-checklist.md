@@ -102,3 +102,46 @@ For the one letter to the lawyer (#37). Planned, built dark: prod stays opt-in a
 ## The public name Mokiva (M7-T129, ADR 0096, 2026-12-11)
 
 - The app's name in the consent text, the location texts and the camera text changes from Cupmark to Mokiva. The operator (the controller) is the same, so no new consent is asked. Please confirm that a name change alone needs no new notice to people who already use the app (assumption in the design note `docs/design/brand-rename-and-signature.md`).
+
+## Offers (M12-T2, ADR 0081, ADR 0093; for the one letter, #37, and the questions of M8-T29)
+
+Added 2026-12-19. Nothing is switched on before the answers (M12-T4); the offers switch stays off in prod until the owner's go (M12-T47). Apple guideline numbers are as the research report cites them; check the current text before relying on them.
+
+### A. Questions for the lawyer (one line each)
+
+1. Label: is "Anzeige", "Werbung" or "Bezahlter Link" the right word for a card that links to a shop, and is a listing that a roaster pays for an ad under German law?
+2. Is the label on the card itself ("Ad" / "Anzeige", visible in the teaser, not only after a tap) enough, and is the tag on the "Deals" row enough for the list that the person opens on purpose (section 4)?
+3. Does the DSA duty for ad transparency (Art. 26: that it is an ad, who paid, the main parameters) apply to us, and is the shop's name on the card enough for "who paid"?
+4. Price statements (PAngV): the app shows no price, only a percentage and a code; confirm that no price duty follows.
+5. Joint responsibility for a plain link to an affiliate network (UWG, DDG section 25, GDPR Art. 26): do the publisher terms of Awin and its data annex make us jointly responsible for its cookies?
+6. The privacy policy text for offers, in particular how Awin is named (a recipient, or a third party the person visits by their own tap) and the sentence on the anonymous counters.
+7. Is a redirect from our own domain (`GET /go/{placement_id}`, no cookie, nothing stored about the person) allowed by the network's terms and acceptable to the lawyer?
+8. Apple 3.2.2(iii) and 2.5.18 (no ads in widgets or notifications): is "never in a widget, a notification or a Live Activity" enough, and is the feedback screen enough as the way to report an ad?
+9. The coupon-code deal as a written agreement (one page, the owner's M12-T44): may the lawyer look at one before the first deal?
+10. For M13: does a first contact with a roaster by email or phone need prior consent (UWG section 7), or must it go by letter, a contact form the owner fills in, or a personal introduction? (The outreach file holds business data only, ADR 0106.)
+
+### B. App Privacy answers and privacy manifest: re-check before the switch is turned on
+
+The current manifest (`ios/Cupmark/PrivacyInfo.xcprivacy`) declares tracking off, no tracking domains and three collected types (User ID, Other User Content, Photos or Videos, each linked, app functionality only). Re-check each line against the build that ships the offers.
+
+- **Tracking: expected "No".** Nothing is passed to anyone: the app opens the redirect in Safari, and Awin or the shop see the person's browser, not our app or our data. No tracking prompt is expected. `NSPrivacyTracking` stays false; `NSPrivacyTrackingDomains` stays empty (the app itself does not contact the network's host; the browser does).
+- **No new data type collected: expected.** No new field about the person is sent. Check where the "Show offers" switch is kept: on the phone only means nothing to declare; if it goes to the server it is a setting linked to the account and the answer must say so.
+- **The anonymous counters** (`shown`, `tapped`, `opened_in_store`, per placement and day, ADR 0043, M4-T29): check that the answer given then (product interaction, not linked, not used for tracking) still says exactly what the counters do, and that the app's `shown` and `tapped` events still need the consent of the batcher.
+- **Purchase history** (StoreKit): unchanged. **Location:** unchanged ("not collected", used on the device).
+- **Required-reason APIs:** no new category expected; the `UserDefaults` reason (CA92.1) covers a switch kept in defaults.
+- **Deals and the redirect:** the server logs no IP address or user agent for `/go` (ADR 0081 point g); say so in the answers' notes for the owner, not as a data type.
+- **App Review notes and the age rating:** say that offers are links to physical goods opened in Safari, no digital goods and no payment other than In-App Purchase; check whether the age-rating or content questions ask about ads or links to outside shops and answer them truthfully.
+- **Done together with the sharing change** (section 5, ADR 0102): the answers for sharing always on are re-done in the same pass, so App Store Connect is changed once.
+
+### C. Public sentences to change (draft, for the owner's offline stream, M12-T46; the lawyer's wording wins)
+
+The companion page (`site/index.html`, `site/de/index.html`), the privacy policy and the App Store description take exactly these sentences unless the lawyer changes them.
+
+1. **The promise.** en: "No ads, no tracking. Clearly labelled offers only if you switch them on." de: "Keine Werbung, kein Tracking. Klar gekennzeichnete Angebote nur, wenn du sie einschaltest." With the "Deals" list (ADR 0093 point 8) the lawyer may prefer: en "... only if you switch them on or open the Deals list." de "... nur, wenn du sie einschaltest oder die Liste „Angebote“ öffnest."
+2. **Under every card** (the app strings; the lawyer confirms the label and the sentence). en: "Ad. Mokiva may earn a commission. It never changes a rating or a ranking." de: "Anzeige. Mokiva kann eine Provision erhalten. Sie ändert nie eine Bewertung oder ein Ranking."
+3. **Companion page, offers paragraph.** en: "Mokiva can show offers from roasters and shops, each marked as an ad. An offer never changes a rating, a number or a ranking, and a roaster's coffees are rated like every other. When you open an offer, your browser goes to the shop. We pass nothing about you on." de: "Mokiva kann Angebote von Röstereien und Shops zeigen, jedes als Anzeige gekennzeichnet. Ein Angebot ändert nie eine Bewertung, eine Zahl oder ein Ranking, und die Kaffees einer Rösterei werden wie alle anderen bewertet. Wenn du ein Angebot öffnest, geht dein Browser zum Shop. Wir geben nichts über dich weiter."
+4. **Privacy policy, offers.** en: "If you switch offers on or open the Deals list, we count anonymously, per offer and day, how often an offer was shown, tapped and opened. The count has no link to you. An offer opens through our server, which does not read your sign-in, does not store your IP address and sets no cookie. After that the shop, or its partner network (for example Awin), sees your browser like any website, and its own privacy policy applies." de: "Wenn du Angebote einschaltest oder die Liste „Angebote“ öffnest, zählen wir anonym, pro Angebot und Tag, wie oft ein Angebot gezeigt, angetippt und geöffnet wurde. Die Zahl hat keinen Bezug zu dir. Ein Angebot öffnet sich über unseren Server; er liest deine Anmeldung nicht, speichert deine IP-Adresse nicht und setzt kein Cookie. Danach sieht der Shop oder sein Partnernetzwerk (zum Beispiel Awin) deinen Browser wie jede Website, und dessen eigene Datenschutzerklärung gilt."
+5. **App Store description.** en: "No ads, no tracking. Clearly marked offers only if you switch them on." de: "Keine Werbung, kein Tracking. Klar gekennzeichnete Angebote nur, wenn du sie einschaltest."
+6. **Terms.** No price is stated anywhere (item A4); the terms need no new sentence about offers unless the lawyer asks for one.
+7. **The roaster QR link** (ADR 0105): the privacy page says the coffee link opens a static page of the site that keeps no access logs and has no script or counter.
+8. **Coupon codes.** A short line under the offer card, if the lawyer wants it: en "The code is the roaster's. We do not sell the coffee." de: "Der Code stammt von der Rösterei. Wir verkaufen den Kaffee nicht."
