@@ -206,8 +206,8 @@ export const ALLOWED_RESOURCE_TYPES: Readonly<Record<string, ResourceRule>> = {
     names: [requiredName('QueueName')],
   },
   'AWS::SSM::Parameter': {
-    why: 'the tutorials switch (ADR 0092 point 9, M10-T18) and the sharing switch (ADR 0102 point 8), created off; standard parameters, never secrets',
-    names: [{ path: ['Name'], prefixes: ['/cupmark/{stage}/tutorials-enabled', '/cupmark/{stage}/sharing-enabled'], required: true, exact: true }],
+    why: 'the tutorials switch (ADR 0092 point 9, M10-T18), the sharing switch (ADR 0102 point 8) and the shelf statistics switch (ADR 0086 point 6), created off; standard parameters, never secrets',
+    names: [{ path: ['Name'], prefixes: ['/cupmark/{stage}/tutorials-enabled', '/cupmark/{stage}/sharing-enabled', '/cupmark/{stage}/shelf-stats-enabled'], required: true, exact: true }],
   },
   'AWS::SQS::QueuePolicy': { why: 'TLS-only queue policy', names: [] },
   'AWS::Lambda::Permission': { why: 'API Gateway and Scheduler invoke', names: [] },

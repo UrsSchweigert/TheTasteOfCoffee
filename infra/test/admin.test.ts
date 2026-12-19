@@ -45,17 +45,20 @@ function templateJson(stage: StageName): { Resources: Record<string, Resource>; 
 
 const list = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
 
+const SHELF_STATS_ROUTE = '/admin/shelf_stats';
+
 describe('the admin routes and the contract', () => {
-  it('are exactly the eleven GET routes (the ten of admin API 0.4.0 and the draft photo preview of 0.9.0) that backend/src/admin/read-api.ts serves', () => {
+  it('are exactly the twelve GET routes (the ten of admin API 0.4.0, the draft photo preview of 0.9.0 and the shelf statistics of 0.13.0); the handler serves all but the last until it is built', () => {
     const file = fileURLToPath(new URL('../../contracts/admin.openapi.yaml', import.meta.url));
     const doc = yaml.parse(readFileSync(file, 'utf8')) as { paths: Record<string, Record<string, unknown>> };
-    expect(ADMIN_READ_ROUTES).toHaveLength(11);
+    expect(ADMIN_READ_ROUTES).toHaveLength(12);
     expect(ADMIN_READ_ROUTES).toContain('/admin/photos/{photo_id}');
+    expect(ADMIN_READ_ROUTES).toContain(SHELF_STATS_ROUTE);
     for (const path of ADMIN_READ_ROUTES) expect(doc.paths[path]?.get, `GET ${path}`).toBeDefined();
-    expect(new Set(ADMIN_READ_ROUTES).size).toBe(11);
-    // The routing table of the Lambda names the same eleven paths.
+    expect(new Set(ADMIN_READ_ROUTES).size).toBe(12);
+    // The routing table of the Lambda names the same paths; the shelf statistics route is not served yet (the handler follows).
     const source = readFileSync(fileURLToPath(new URL('../../backend/src/admin/read-api.ts', import.meta.url)), 'utf8');
-    for (const path of ADMIN_READ_ROUTES) {
+    for (const path of ADMIN_READ_ROUTES.filter((x) => x !== SHELF_STATS_ROUTE)) {
       expect(source, path).toContain(path.replace(/\{(lookup|photo)_id\}/, '').replace(/\/$/, ''));
     }
   });
@@ -236,7 +239,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(fn.Properties.Architectures).toEqual(['arm64']);
       expect(fn.Properties.ReservedConcurrentExecutions).toBe(ADMIN_LIMITS[stage].concurrency);
       const env = (fn.Properties.Environment as { Variables: Json }).Variables;
-      expect(Object.keys(env).sort()).toEqual(['NODE_OPTIONS', 'OPERATOR_CLIENT_ID', 'PHOTO_BUCKET', 'TABLE_NAME']);
+      expect(Object.keys(env).sort()).toEqual(['NODE_OPTIONS', 'OPERATOR_CLIENT_ID', 'PHOTO_BUCKET', 'SHELF_STATS_SWITCH_PARAMETER', 'TABLE_NAME']);
       expect(env.OPERATOR_CLIENT_ID).toEqual({ Ref: clientId });
       const group = ofType('AWS::Logs::LogGroup').find(([, g]) => g.Properties.LogGroupName === `/aws/lambda/cupmark-${stage}-admin-read`);
       expect(group?.[1].Properties.RetentionInDays).toBe(14);
@@ -253,14 +256,14 @@ describe.each(STAGES)('stage %s', (stage) => {
       const policies = role?.Properties.Policies as { PolicyDocument: { Statement: Statement[] } }[];
       const statements = policies.flatMap((p) => p.PolicyDocument.Statement);
       const byId = Object.fromEntries(statements.map((s) => [s.Sid ?? '', s]));
-      expect(Object.keys(byId).sort()).toEqual(['FeedbackIndex', 'Logs', 'Table', 'TutorialPhotos']);
+      expect(Object.keys(byId).sort()).toEqual(['FeedbackIndex', 'Logs', 'ShelfStatsRead', 'ShelfStatsSwitch', 'Table', 'TutorialPhotos']);
       expect(list(byId.Table?.Action).sort()).toEqual(['dynamodb:GetItem', 'dynamodb:Query']);
       expect(list(byId.FeedbackIndex?.Action)).toEqual(['dynamodb:Query']);
       expect(JSON.stringify(byId.FeedbackIndex?.Resource)).toMatch(/\/index\/gsi1"/);
       expect(JSON.stringify(byId.Table?.Resource)).not.toContain('/index/');
       for (const s of statements) {
         expect(s.Effect).toBe('Allow');
-        for (const action of list(s.Action)) expect(action, action).toMatch(/^(dynamodb:(GetItem|Query)|s3:GetObject|logs:(CreateLogStream|PutLogEvents))$/);
+        for (const action of list(s.Action)) expect(action, action).toMatch(/^(dynamodb:(GetItem|Query)|s3:GetObject|ssm:GetParameter|logs:(CreateLogStream|PutLogEvents))$/);
         for (const resource of list(s.Resource)) expect(JSON.stringify(resource)).not.toBe('"*"');
       }
       expect(role?.Properties.PermissionsBoundary).toBeDefined();
@@ -281,11 +284,40 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(JSON.stringify(variables.PHOTO_BUCKET)).toMatch(/PhotoBucket/);
     });
 
+    it('has the shelf statistics route behind the operator authorizer only, with the app API and the notifications route unaffected (ADR 0086 point 2)', () => {
+      const hit = routes.filter(([, r]) => r.Properties.RouteKey === `GET ${SHELF_STATS_ROUTE}`);
+      expect(hit).toHaveLength(1);
+      const route = hit[0]?.[1];
+      expect(route?.Properties.AuthorizationType).toBe('JWT');
+      expect((route?.Properties.AuthorizerId as Json).Ref).toBe(authorizers[0]?.[0]);
+      const appRoutes = ofType('AWS::ApiGatewayV2::Route').filter(([, r]) => (r.Properties.ApiId as Json).Ref === appApiId);
+      expect(appRoutes.filter(([, r]) => String(r.Properties.RouteKey).includes('shelf_stats'))).toEqual([]);
+    });
+
+    it('reads the shelf statistics switch and its items by the narrowest statements (ADR 0086 points 2 and 6): one parameter, Query and GetItem in one partition, no Scan', () => {
+      const role = ofType('AWS::IAM::Role').find(([, r]) => r.Properties.RoleName === `cupmark-${stage}-admin-read`)?.[1];
+      const statements = (role?.Properties.Policies as { PolicyDocument: { Statement: Statement[] } }[]).flatMap((p) => p.PolicyDocument.Statement);
+      const ssm = statements.filter((x) => list(x.Action).some((a) => a.startsWith('ssm:')));
+      expect(ssm).toHaveLength(1);
+      expect(ssm[0]?.Sid).toBe('ShelfStatsSwitch');
+      expect(ssm[0]?.Action).toBe('ssm:GetParameter');
+      expect(JSON.stringify(ssm[0]?.Resource)).toContain(`parameter/cupmark/${stage}/shelf-stats-enabled`);
+      expect(JSON.stringify(ssm[0]?.Resource)).not.toContain('*');
+      const items = statements.find<Statement & { Condition?: unknown }>((x): x is Statement & { Condition?: unknown } => x.Sid === 'ShelfStatsRead');
+      expect(list(items?.Action).sort()).toEqual(['dynamodb:GetItem', 'dynamodb:Query']);
+      expect(items?.Condition).toEqual({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['ADMIN#SHELFSTATS*'] } });
+      expect(JSON.stringify(statements)).not.toContain('dynamodb:Scan');
+      expect(JSON.stringify(statements)).not.toMatch(/dynamodb:(Put|Update|Delete|BatchWrite)/);
+      const variables = (fn.Properties.Environment as { Variables: Json }).Variables;
+      expect(variables.SHELF_STATS_SWITCH_PARAMETER).toBe(`/cupmark/${stage}/shelf-stats-enabled`);
+    });
+
     it('gets no write, scan, SSM, Cognito or Apple permission anywhere in the template, and no S3 beyond the tutorial read', () => {
       const text = JSON.stringify(
         ofType('AWS::IAM::Role')
           .filter(([, r]) => r.Properties.RoleName === `cupmark-${stage}-admin-read`)
-          .map(([, r]) => r.Properties.Policies),
+          // The one SSM exception (ADR 0086 point 6) is pinned by its own test above; nothing else in SSM may appear.
+          .map(([, r]) => (r.Properties.Policies as { PolicyDocument: { Statement: Statement[] } }[]).map((p) => p.PolicyDocument.Statement.filter((x) => x.Sid !== 'ShelfStatsSwitch'))),
       );
       for (const bad of FORBIDDEN_FOR_TEST.filter((x) => x !== 's3:')) expect(text, bad).not.toContain(bad);
       for (const bad of ['s3:PutObject', 's3:DeleteObject', 's3:DeleteObjectVersion', 's3:ListBucket', 's3:ListBucketVersions', 's3:*', 's3:Get*']) expect(text, bad).not.toContain(bad);

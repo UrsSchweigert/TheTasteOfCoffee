@@ -655,7 +655,7 @@ describe.each(STAGES)('stage %s', (stage) => {
     });
 
     it('creates neither CoffeeDB parameter, so a deploy never turns the switch on or off (the one parameter is the tutorials switch, M10-T18)', () => {
-      expect(resources(template, 'AWS::SSM::Parameter').map(([, r]) => r.Properties.Name)).toEqual([`/cupmark/${stage}/tutorials-enabled`, `/cupmark/${stage}/sharing-enabled`]);
+      expect(resources(template, 'AWS::SSM::Parameter').map(([, r]) => r.Properties.Name)).toEqual([`/cupmark/${stage}/tutorials-enabled`, `/cupmark/${stage}/sharing-enabled`, `/cupmark/${stage}/shelf-stats-enabled`]);
       const parameters = (template.toJSON() as { Parameters?: Record<string, unknown> }).Parameters ?? {};
       expect(JSON.stringify(parameters)).not.toContain('coffeedb');
       // Not created, not resolved at deploy: the names appear only in the API function's
@@ -689,7 +689,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::IAM::Role': 15,
         'AWS::Lambda::Function': 12,
         // The tutorials switch and the sharing switch, created off (M10-T18, ADR 0102).
-        'AWS::SSM::Parameter': 2,
+        'AWS::SSM::Parameter': 3,
         'Custom::CupmarkAppleIdentityProvider': 1,
         'AWS::ApiGatewayV2::Api': 2,
         'AWS::ApiGatewayV2::Authorizer': 2,
