@@ -7209,3 +7209,13 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - The coach's model is one setting per stage in code (profile id, foundation-model id, the regions of the EU profile, and the price in nano-USD per token), set to Claude Haiku 4.5 now ($1.10 in and $5.50 out per 1M tokens) and switchable back to Haiku 5.5 by editing that one place. Never a global, non-EU profile (invariant 6). The backend's approved-model pattern, the infra role's `bedrock:InvokeModel` ARNs (exact, no wildcard, coach role only), the guards, the permissions boundary file and their tests all follow the setting. The boundary file lists the ARNs of both Haiku 4.5 and Haiku 5.5, so switching back later needs no second guardrail run; the coach role itself gets only the active model's ARNs.
   - The limits stay as they are (per-person windows, day and month limits, credits, brake, the global caps of 2 USD dev and 20 USD prod); only the price constant changes, so the global cap now stops the coach after fewer answers. docs/06 says what that means (about 5,000 answers a month in prod at the cap) and docs/05 and an ADR 0078 addendum record the owner's decision. The capture analysis (ADR 0088) keeps its own model setting and is not changed.
   - Tests; `npm test` in backend/ and infra/ and `cdk synth` pass. Nothing is deployed or applied.
+
+### M16-T10 iOS: the choice in onboarding and Settings
+- status: done
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: M16-T9, M16-T14
+- implements: ADR 0086 point 4; the consent wording of M16-T14
+- acceptance:
+  - A separate control, off by default, with the approved wording en and de (including the reason line about deals and discounts with roasters, and no wording that calls sharing required or necessary), in onboarding screen two (layered like the other consent) and as a Settings row; people who already used the app see it once as a choice and nothing is pre-set; no shelf data is sent for statistics by this control (the server reads the stored shelf). Strings through the catalogue, VoiceOver and 44 pt, UI test for on, off and withdraw; `scripts/check-no-free-text.sh` passes; the smoke set passes.
+  - Know before building: every profile write now carries the flag (M16-T9), and a profile the server never confirmed meets the server's with "on only if both sides say on", so a yes given on a new or offline device can be dropped when the server already holds an explicit off. Decide whether onboarding tells the person or asks again after the first profile answer. The Debug UI stub for `PUT /profile` (UITestSharing) answers without the flag; align it with the real server (an omitted flag answers off) when adding the UI tests.

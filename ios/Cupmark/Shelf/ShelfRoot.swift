@@ -80,6 +80,8 @@ struct ShelfRoot: View {
                             .freshnessReminderUpkeep(store: store)
                             // The one-time sharing notice (ADR 0102); nothing while a switch is off.
                             .sharingNotice(store: store)
+                            // The one-time shelf statistics choice for people who used the app before (ADR 0086).
+                            .shelfStatisticsChoice(store: store)
                     }
                     .id(ObjectIdentifier(store))
                 } else {

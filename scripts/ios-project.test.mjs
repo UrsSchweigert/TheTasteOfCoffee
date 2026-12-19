@@ -407,6 +407,8 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     join('Freshness', 'FreshnessReminders.swift'),
     // The version of the sharing notice the person has seen, on this phone only, never sent (reason CA92.1).
     join('Sharing', 'SharingNoticeMarker.swift'),
+    // M16-T10: whether the shelf statistics choice was shown once, per account, on this phone only, never sent (reason CA92.1).
+    join('Sharing', 'ShelfStatistics.swift'),
     // The finding of the day for each of the two CoffeeDB paths a free person may ask once a day (a word and a UTC day), on this phone only (reason CA92.1).
     join('Catalogue', 'CoffeeDBAccess.swift'),
   ]);

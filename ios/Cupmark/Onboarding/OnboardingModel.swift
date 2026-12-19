@@ -21,6 +21,9 @@ final class OnboardingModel {
     private(set) var page: OnboardingPage = .intro
     /// The consent page's agree control. Off until the user turns it on.
     var agrees = false
+    /// The separate shelf statistics switch on the second page (ADR 0086 point 4). Off until the user turns it on; it
+    /// is independent of `agrees`. "Skip" finishes with it off.
+    var countsShelf = false
     /// True once the profile is stored (or one existed already).
     private(set) var finished = false
     /// True when the last attempt to store the choice failed; the screen says so.
@@ -31,17 +34,20 @@ final class OnboardingModel {
 
     @ObservationIgnored private let preferredLanguages: () -> [String]
     @ObservationIgnored private let marker: SharingNoticeMarker
+    @ObservationIgnored private let choiceMarker: ShelfStatisticsChoiceMarker
 
     init(
         store: AccountStore,
         preferredLanguages: @escaping () -> [String] = { Locale.preferredLanguages },
         usesSharingScreen: Bool = false,
-        marker: SharingNoticeMarker = .standard
+        marker: SharingNoticeMarker = .standard,
+        choiceMarker: ShelfStatisticsChoiceMarker = .standard
     ) {
         self.store = store
         self.preferredLanguages = preferredLanguages
         self.usesSharingScreen = usesSharingScreen
         self.marker = marker
+        self.choiceMarker = choiceMarker
     }
 
     /// Whether the page has a "Skip": with the sharing screen only the pages before it.
@@ -58,13 +64,13 @@ final class OnboardingModel {
         if let following = page.next {
             page = following
         } else {
-            finish(agreed: usesSharingScreen ? false : agrees)
+            finish(agreed: usesSharingScreen ? false : agrees, shelfStatistics: countsShelf)
         }
     }
 
     /// Ends onboarding without agreeing: sends false (D1).
     func skip() {
-        finish(agreed: false)
+        finish(agreed: false, shelfStatistics: false)
     }
 
     /// What the "Skip" button does: with the sharing screen, a skip on a page before it goes on to that page, which
@@ -77,7 +83,7 @@ final class OnboardingModel {
         skip()
     }
 
-    private func finish(agreed: Bool) {
+    private func finish(agreed: Bool, shelfStatistics: Bool) {
         saveFailed = false
         do {
             if try store.profile() == nil {
@@ -85,7 +91,10 @@ final class OnboardingModel {
                     // Before the save: the save opens the shelf at once, and its notice must already find the marker set.
                     marker.markSeen(SharingNotice.version, account: store.shared.accountID)
                 }
-                try store.setProfile(OnboardingRules.profile(agreed: agreed, preferredLanguages: preferredLanguages()))
+                // The second page showed the shelf statistics choice, so the one-time sheet is not for this person. Set
+                // before the save, which opens the shelf at once; a failed save leaves onboarding open, which shows it again.
+                choiceMarker.markSeen(account: store.shared.accountID)
+                try store.setProfile(OnboardingRules.profile(agreed: agreed, shelfStatistics: shelfStatistics, preferredLanguages: preferredLanguages()))
             }
             finished = true
         } catch {

@@ -522,7 +522,7 @@ test('onboarding and settings: no typed text, opt-in by default, written through
   // Not agreeing is the default, and skipping sends false (D1).
   const model = masked('ios/Cupmark/Onboarding/OnboardingModel.swift');
   assert.match(model, /var agrees = false/);
-  assert.match(model, /func skip\(\) \{\s*finish\(agreed: false\)/);
+  assert.match(model, /func skip\(\) \{\s*finish\(agreed: false, shelfStatistics: false\)/);
   assert.match(model, /store\.setProfile\(/);
   assert.match(masked('ios/Cupmark/Settings/SettingsModel.swift'), /store\.setProfile\(/);
   // The locale comes from the preferred languages, never a list typed here.

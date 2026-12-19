@@ -9487,6 +9487,150 @@
         }
       }
     },
+    "shelf_stats.choice.done" : {
+      "comment" : "Button that closes the one-time shelf statistics sheet, with the switch as it is.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "shelf_stats.choice.title" : {
+      "comment" : "Title of the one-time sheet that asks people who used the app before about the shelf statistics.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Wahl zur Regalstatistik"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your choice about shelf statistics"
+          }
+        }
+      }
+    },
+    "shelf_stats.full" : {
+      "comment" : "Full text behind the info icon of the shelf statistics switch. Approved wording, ADR 0086 addendum.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du das einschaltest, zählen wir, welche Kaffees in deinem Regal sind, ob eine Packung leer ist und wie viele Tage sie gehalten hat. Nur wir sehen diese Statistiken, pro Kaffee, ohne deinen Namen und dein Konto. Sie helfen uns, Angebote und Rabatte mit Röstereien auszuhandeln. Röstereien bekommen nichts über dich persönlich. Bei einem Kaffee, den nur wenige Menschen haben, sind die Zahlen genau und beschreiben genau diese wenigen Menschen. Es ist aus, bis du es einschaltest, und du kannst es jederzeit in den Einstellungen ausschalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you switch this on, we count which coffees are on your shelf, whether a bag is finished and how many days it lasted. Only we see these statistics, per coffee, without your name or account. They help us negotiate deals and discounts with roasters. Roasters get nothing about you personally. For a coffee that only a few people have, the numbers are exact and describe those few people. It is off until you switch it on, and you can switch it off any time in Settings."
+          }
+        }
+      }
+    },
+    "shelf_stats.settings.hint" : {
+      "comment" : "VoiceOver hint of the shelf statistics switch in Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zählt dein Regal in gemeinsamen Statistiken, die nur der Betreiber sieht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Counts your shelf in combined statistics that only the operator sees."
+          }
+        }
+      }
+    },
+    "shelf_stats.settings.subtitle" : {
+      "comment" : "Settings row subtitle of the shelf statistics switch. Approved wording.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur wir sehen sie, ohne deinen Namen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only we see them, without your name."
+          }
+        }
+      }
+    },
+    "shelf_stats.settings.title" : {
+      "comment" : "Settings row title of the shelf statistics switch. Approved wording.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mein Regal in Statistiken mitzählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Count my shelf in statistics"
+          }
+        }
+      }
+    },
+    "shelf_stats.short" : {
+      "comment" : "Short line next to the shelf statistics switch (onboarding screen two and the one-time choice). Approved wording, ADR 0086 addendum 2026-12-19.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mein Regal in gemeinsamen Statistiken mitzählen. Nur wir sehen sie, ohne deinen Namen. Sie helfen uns, Angebote und Rabatte mit Röstereien auszuhandeln."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Count my shelf in combined statistics. Only we see them, without your name. They help us negotiate deals and discounts with roasters."
+          }
+        }
+      }
+    },
+    "shelf_stats.under_switch" : {
+      "comment" : "Line under the shelf statistics switch. Approved wording, ADR 0086 addendum.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles funktioniert auch ohne. Du kannst das jederzeit in den Einstellungen ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything works with this off. You can change it any time in Settings."
+          }
+        }
+      }
+    },
     "sign_in.account_deleted" : {
       "comment" : "Shown on the sign-in screen after this device deleted the account.",
       "extractionState" : "manual",
@@ -20627,6 +20771,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This needs the trial or a subscription."
+          }
+        }
+      }
+    },
+    "whats_new.r66.line1" : {
+      "comment" : "What's new, line 1 of release 66.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Wahl: Du kannst dein Regal in gemeinsamen Statistiken mitzählen lassen. Es ist aus, bis du es einschaltest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New choice: you can let us count your shelf in combined statistics. It is off until you switch it on."
+          }
+        }
+      }
+    },
+    "whats_new.r66.line2" : {
+      "comment" : "What's new, line 2 of release 66.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du findest sie auf dem zweiten Willkommensbildschirm und in den Einstellungen und kannst sie jederzeit ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You find it on the second welcome screen and in Settings, and you can change it any time."
           }
         }
       }

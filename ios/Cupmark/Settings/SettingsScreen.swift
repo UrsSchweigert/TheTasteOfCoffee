@@ -21,6 +21,8 @@ struct SettingsScreen: View {
     /// The sharing row (ADR 0102): the opt-in switch, the subscriber's switch or the explanation.
     @State private var sharingRow: SharingRowModel
     @State private var isShowingSharingPaywall = false
+    /// The shelf statistics switch (ADR 0086 point 4).
+    @State private var shelfStatistics: ShelfStatisticsModel
     @State private var localData: LocalDataModel?
     /// The nearby section's choices (M2-T73b); nil in previews, which show no section.
     private let nearby: NearbySettingsModel?
@@ -64,6 +66,7 @@ struct SettingsScreen: View {
         self.testDataGate = testDataGate
         _model = State(initialValue: SettingsModel(store: store, backup: backup, folders: folders))
         _sharingRow = State(initialValue: SharingRowModel(store: store))
+        _shelfStatistics = State(initialValue: ShelfStatisticsModel(store: store))
         _localData = State(initialValue: account.map { LocalDataModel(account: $0) })
     }
 
@@ -105,12 +108,14 @@ struct SettingsScreen: View {
         .onAppear {
             model.reload()
             sharingRow.reload()
+            shelfStatistics.reload()
             localData?.reload()
         }
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: store)) { _ in
             // A pull may bring the consent chosen on another device.
             model.reload()
             sharingRow.reload()
+            shelfStatistics.reload()
         }
         .onReceive(NotificationCenter.default.publisher(for: SharingSyncState.didChangeNotification, object: store.shared.sharing).receive(on: DispatchQueue.main)) { _ in
             sharingRow.reload()
@@ -146,6 +151,7 @@ struct SettingsScreen: View {
         case .localData: localDataRows
         case .testData: testDataRows
         case .consent: consentRows
+        case .shelfStatistics: shelfStatisticsRows
         case .notes: notesRows
         case .signOut: signOutRows
         case .deleteAccount: deleteAccountRows
@@ -167,6 +173,47 @@ struct SettingsScreen: View {
         case .optIn: optInRows
         case .subscriberSwitch: subscriberSharingRows(preview: preview)
         case .explanation: sharingExplanationRows
+        }
+    }
+
+    /// The shelf statistics switch (ADR 0086 point 4): off by default, a choice of its own, with the approved wording.
+    private var shelfStatisticsRows: some View {
+        Group {
+            RowWithInfo(InfoSpec(L10n.shelfStatsFull, identifier: "info-settings-shelf-statistics"), subject: L10n.shelfStatsSettingsTitle) {
+                Toggle(isOn: Binding(
+                    get: { shelfStatistics.isOn },
+                    set: { value in shelfStatistics.set(value) }
+                )) {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L10n.shelfStatsSettingsTitle)
+                            Text(L10n.shelfStatsSettingsSubtitle)
+                                .font(.footnote)
+                                .secondaryText()
+                        }
+                    } icon: {
+                        ThemeIcon(.art(.group), family: .row)
+                    }
+                }
+                .tint(Theme.accent)
+                .minimumTapTarget()
+                .disabled(shelfStatistics.loadFailed)
+                .accessibilityHint(Text(L10n.shelfStatsSettingsHint))
+                .accessibilityIdentifier("settings-shelf-statistics")
+            }
+            Text(L10n.shelfStatsUnderSwitch)
+                .font(.footnote)
+                .secondaryText()
+                .fixedSize(horizontal: false, vertical: true)
+            if shelfStatistics.saveFailed {
+                Label {
+                    Text(L10n.settingsConsentSaveFailed)
+                } icon: {
+                    ThemeGlyph(Theme.Icon.warning)
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(Theme.errorText)
+            }
         }
     }
 

@@ -59,6 +59,9 @@ final class SharingNoticeModel {
     /// The notice on screen, nil for none. Once set it stays until `confirm()`, whatever the state does meanwhile.
     private(set) var current: SharingNotice?
 
+    /// Posted when the notice sheet has finished closing, so the one-time shelf statistics choice, which waits for it, can come.
+    static let didConfirmNotification = Notification.Name("CupmarkSharingNoticeConfirmed")
+
     @ObservationIgnored private let marker: SharingNoticeMarker
 
     init(store: AccountStore, marker: SharingNoticeMarker = .standard) {
@@ -180,7 +183,10 @@ private struct SharingNoticeModifier: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: model.store)) { _ in
                 model.refresh()
             }
-            .sheet(item: Binding(get: { model.current.map(SharingNoticeItem.init) }, set: { _ in })) { item in
+            .sheet(item: Binding(get: { model.current.map(SharingNoticeItem.init) }, set: { _ in }), onDismiss: {
+                // After the dismissal finished, so a second sheet (the shelf statistics choice) is not dropped.
+                NotificationCenter.default.post(name: SharingNoticeModel.didConfirmNotification, object: nil)
+            }) { item in
                 SharingNoticeSheet(notice: item.notice) {
                     model.confirm()
                 }

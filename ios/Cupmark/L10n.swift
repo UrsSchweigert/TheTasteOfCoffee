@@ -977,6 +977,14 @@ enum L10n {
     static var shelfSectionHint: LocalizedStringKey { "shelf.section.hint" }
     static var shelfStoreErrorMessage: LocalizedStringKey { "shelf.store_error.message" }
     static var shelfStoreErrorTitle: LocalizedStringKey { "shelf.store_error.title" }
+    static var shelfStatsChoiceDone: LocalizedStringKey { "shelf_stats.choice.done" }
+    static var shelfStatsChoiceTitle: LocalizedStringKey { "shelf_stats.choice.title" }
+    static var shelfStatsFull: LocalizedStringKey { "shelf_stats.full" }
+    static var shelfStatsSettingsHint: LocalizedStringKey { "shelf_stats.settings.hint" }
+    static var shelfStatsSettingsSubtitle: LocalizedStringKey { "shelf_stats.settings.subtitle" }
+    static var shelfStatsSettingsTitle: LocalizedStringKey { "shelf_stats.settings.title" }
+    static var shelfStatsShort: LocalizedStringKey { "shelf_stats.short" }
+    static var shelfStatsUnderSwitch: LocalizedStringKey { "shelf_stats.under_switch" }
     static var signInAccountDeleted: LocalizedStringKey { "sign_in.account_deleted" }
     static var signInWithApple: LocalizedStringKey { "sign_in.apple_button" }
     static var signInFailed: LocalizedStringKey { "sign_in.failed" }
@@ -1322,6 +1330,8 @@ enum L10n {
     static var whatsNewR64Line2: LocalizedStringKey { "whats_new.r64.line2" }
     static var whatsNewR65Line1: LocalizedStringKey { "whats_new.r65.line1" }
     static var whatsNewR65Line2: LocalizedStringKey { "whats_new.r65.line2" }
+    static var whatsNewR66Line1: LocalizedStringKey { "whats_new.r66.line1" }
+    static var whatsNewR66Line2: LocalizedStringKey { "whats_new.r66.line2" }
     static var whatsNewR7Line1: LocalizedStringKey { "whats_new.r7.line1" }
     static var whatsNewR7Line2: LocalizedStringKey { "whats_new.r7.line2" }
     static var whatsNewR8Line1: LocalizedStringKey { "whats_new.r8.line1" }

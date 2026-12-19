@@ -84,3 +84,5 @@ The owner approved this wording for the separate choice `contribute_shelf_statis
 
 The wording never calls the choice required or necessary, names the commercial purpose, says roasters get nothing personal, and says plainly that for a coffee few people have the numbers describe those few people (the point of the lawyer question below). The privacy paragraph does not say what happens to numbers already counted; that is a lawyer question (checklist, section "Shelf statistics").
 
+## Addendum: the app's choice and a yes that the server drops (M16-T10, 2026-12-19)
+Onboarding does not ask again and does not warn when a profile the server never confirmed meets an explicit off on the server and the merge ("on only if both say on") drops a yes given offline or on a new device. Settings shows what the profile holds after the first server answer, so the switch is seen off there; the simplest honest option, with nothing new to say about a rare case. People who used the app before see the choice once as a sheet (a phone-only "shown" marker, nothing pre-set); new people see it on onboarding screen two.
