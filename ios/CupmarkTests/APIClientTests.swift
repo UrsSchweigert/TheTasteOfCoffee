@@ -329,6 +329,7 @@ final class APIClientTests: XCTestCase {
         .getTutorialPicture,
         // Contract 0.35.0 (M15-T4): the coach routes, used by the app from M15-T12 on.
         .postCoachExplanation,
+        .postCoachShopExplanation,
         .getCoachStatus,
         // Contract 0.37.0 (M4-T46): the shelf's community numbers, used by the app from M4-T48 on.
         .getShelfCommunity,

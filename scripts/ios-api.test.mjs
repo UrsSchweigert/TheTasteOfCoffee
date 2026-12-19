@@ -238,7 +238,7 @@ test('generate-ios-api: every user-facing route is covered, the health route is 
   assert.deepEqual(Object.keys(EXCLUDED_OPERATIONS), ['getHealth', 'postAppleNotification']);
   const structs = api.structs.map((s) => s.name).sort();
   assert.deepEqual(structs, [
-    'Bean', 'BeanAttributes', 'BeanCatalogueCoffee', 'BeanCreate', 'BeanCurated', 'Brew', 'BrewInput', 'BrewPage', 'BrewParameters', 'BrewTimeRange', 'CatalogueCoffee', 'CatalogueCoffeeDetail', 'CatalogueCoffeePage', 'CatalogueDaily', 'CatalogueDailyItem', 'CoachCriterionReading', 'CoachError', 'CoachExplanation', 'CoachExplanationRequest', 'CoachIntensityReading', 'CoachStatus', 'Community',
+    'Bean', 'BeanAttributes', 'BeanCatalogueCoffee', 'BeanCreate', 'BeanCurated', 'Brew', 'BrewInput', 'BrewPage', 'BrewParameters', 'BrewTimeRange', 'CatalogueCoffee', 'CatalogueCoffeeDetail', 'CatalogueCoffeePage', 'CatalogueDaily', 'CatalogueDailyItem', 'CoachCriterionReading', 'CoachError', 'CoachExplanation', 'CoachExplanationRequest', 'CoachIntensityReading', 'CoachShopCandidate', 'CoachShopExplanation', 'CoachShopRequest', 'CoachShopTaste', 'CoachStatus', 'Community',
     'CommunityCriteria', 'CommunityIntensities', 'Consent', 'Contribution', 'ContributionInput', 'ContributionPage', 'ContributorConsent', 'ContributorStatus', 'CriterionStats',
     'CuratedCoffeePage', 'CuratedMaker', 'CuratedMakerPage',
     'Entitlement', 'FeedbackRequest', 'GrindRange', 'HighlightLookCandidate', 'Intensities', 'IntensityShares', 'LabelPhotoUpload', 'LabelPhotoUploadFields', 'LabelPhotoUploadForm', 'LookResultReport', 'MethodOverall', 'OpenFoodFactsProduct',

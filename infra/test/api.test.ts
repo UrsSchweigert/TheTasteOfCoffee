@@ -56,6 +56,7 @@ const CONTRACT_ONLY: string[] = [
   // M15-T4 (ADR 0078): the coach routes wait for M15-T7 and the coach Lambda of M15-T8.
   'POST /coach/explanations',
   'GET /coach/status',
+  'POST /coach/shop_explanations',
 ];
 
 function contractOperations(): ContractOperation[] {

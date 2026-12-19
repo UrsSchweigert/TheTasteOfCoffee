@@ -1159,6 +1159,54 @@ export const CoachExplanationSchema = z.strictObject({
 });
 export type CoachExplanation = z.infer<typeof CoachExplanationSchema>;
 
+export const CoachShopPositionSchema = z.int().min(1).max(5);
+export type CoachShopPosition = z.infer<typeof CoachShopPositionSchema>;
+
+export const CoachShopFitPercentSchema = z.int().min(0).max(100);
+export type CoachShopFitPercent = z.infer<typeof CoachShopFitPercentSchema>;
+
+export const CoachShopCandidateSchema = z.strictObject({
+  position: CoachShopPositionSchema,
+  rank: CoachShopPositionSchema,
+  fit_percent: CoachShopFitPercentSchema,
+  roast_level: RoastLevelSchema.optional(),
+  process: ProcessSchema.optional(),
+  origin: OriginSchema.optional(),
+  species: SpeciesSchema.optional(),
+  variety: VarietySchema.optional(),
+  flavour_categories: z.array(FlavourCategorySchema).max(13).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+});
+export type CoachShopCandidate = z.infer<typeof CoachShopCandidateSchema>;
+
+export const CoachShopTasteSchema = z.strictObject({
+  rated_brews: z.int().min(1).max(100000),
+  well_rated_brews: z.int().min(1).max(100000),
+  roast_levels: z.array(RoastLevelSchema).max(5).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+  processes: z.array(ProcessSchema).max(5).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+  origins: z.array(OriginSchema).max(5).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+  flavour_categories: z.array(FlavourCategorySchema).max(5).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+});
+export type CoachShopTaste = z.infer<typeof CoachShopTasteSchema>;
+
+export const CoachShopRequestSchema = z.strictObject({
+  vocabulary_version: VocabularyVersionSchema,
+  language: LocaleSchema,
+  candidates: z.array(CoachShopCandidateSchema).min(2).max(5),
+  unknown_bags: z.int().min(0).max(3).optional(),
+  taste: CoachShopTasteSchema,
+});
+export type CoachShopRequest = z.infer<typeof CoachShopRequestSchema>;
+
+export const CoachShopExplanationSchema = z.strictObject({
+  topic: CoachTopicSchema,
+  candidate_positions: z.array(CoachShopPositionSchema).max(5).refine(hasUniqueItems, { error: 'Items must be unique' }),
+  text: CoachAnswerTextSchema.optional(),
+  language: LocaleSchema,
+  credits_left_this_month: CoachCreditsLeftSchema,
+  credits_allowance_this_month: CoachCreditsAllowanceSchema,
+});
+export type CoachShopExplanation = z.infer<typeof CoachShopExplanationSchema>;
+
 export const CoachStatusSchema = z.strictObject({
   available: z.boolean(),
   credits_left_this_month: CoachCreditsLeftSchema,
@@ -1331,6 +1379,12 @@ export const componentSchemas = {
   CoachCreditsLeft: CoachCreditsLeftSchema,
   CoachCreditsAllowance: CoachCreditsAllowanceSchema,
   CoachExplanation: CoachExplanationSchema,
+  CoachShopPosition: CoachShopPositionSchema,
+  CoachShopFitPercent: CoachShopFitPercentSchema,
+  CoachShopCandidate: CoachShopCandidateSchema,
+  CoachShopTaste: CoachShopTasteSchema,
+  CoachShopRequest: CoachShopRequestSchema,
+  CoachShopExplanation: CoachShopExplanationSchema,
   CoachStatus: CoachStatusSchema,
   CoachRetryAfterSeconds: CoachRetryAfterSecondsSchema,
   CoachError: CoachErrorSchema,

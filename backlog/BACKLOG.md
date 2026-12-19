@@ -3694,16 +3694,6 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
 - acceptance:
   - A `human` issue holds the ticked checklist and the decision.
 
-### M15-T16 Docs and contract: the coach helps choose a coffee in a shop
-- status: todo
-- owner: contract-keeper
-- batch: alone (contract)
-- depends: M15-T4
-- implements: owner request of 2026-12-08 ("help the user in a supermarket choose a coffee"); owner choice of 2026-12-08: by scanning barcodes, not a shelf photo; extends ADR 0078 (point 3 allowed one button on the dial-in card only)
-- acceptance:
-  - An addendum to ADR 0078 and docs/04 describe it: the person scans 2 to 5 bags; fixed rules on the phone rank them against the coffees the person rated well; the model only explains the ranking and never changes it. An unknown barcode is shown as unknown and never guessed. No photo is sent. Paid and trial, same consent, same switch, same coaching credits and the same protection set (ADR 0078 addendum of 2026-12-09); no picture.
-  - The contract gets a request of ids and numbers only: candidates by position (no bean id, name or roaster), their vocabulary attributes, the rule result and a taste summary; `additionalProperties: false`; `scripts/check-no-free-text.sh` passes. Response in the fixed answer form of the ADR 0078 addendum of 2026-12-09 section 6 (topic id, ids, text of at most 600 characters).
-
 ### M15-T17 Backend: the shop explanation
 - status: todo
 - owner: backend-engineer
@@ -3711,6 +3701,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
 - depends: M15-T7, M15-T16
 - acceptance:
   - Same check order, prompt rules and topic limit, answer form check, credits, windows, lock, brake, global cap, session record rule (M15-T19) and no-logging rule as M15-T5 to T7 and T19, with tests using the fake model client; the quality set of M15-T10 gains shop cases in en and de before it is switched on.
+- note (from the contract review of M15-T16): the server also refuses `taste.well_rated_brews` larger than `rated_brews` (400), and docs/05 (coach Lambda serves "exactly two routes of contract 0.35.0") and contracts/README.md (route table row) are updated when the route is served; remove the three test exemptions for `postCoachShopExplanation`.
 
 ### M15-T18 iOS: "Help me choose" with barcode scanning
 - status: todo
@@ -3721,6 +3712,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - A pure ranking rule over the person's own ratings, with tests; with too few rated brews it says so and ranks nothing.
   - Scan 2 to 5 barcodes, see the ranked list at once, then the AI explanation with its label; offline, switched off or at any credit limit the ranked list still works; the credits left are shown as on the card. Scanning here adds nothing to the shelf.
   - Strings en and de; no text field; 44 pt targets; unit and UI tests; `scripts/check-no-free-text.sh` passes.
+- note (from the contract review of M15-T16): say whether the barcode-to-attributes lookup runs on the phone or through the server's existing lookup. If through the server, the server sees those lookups just before the shop request from the same user; M15-T14 (lawyer) must be told, as a candidate's attribute set can often match one catalogue coffee.
 
 ### M15-T21 iOS: the coach review switch in onboarding and Settings
 - status: todo
