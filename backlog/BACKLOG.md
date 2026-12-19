@@ -3822,14 +3822,16 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - A separate control, off by default, with the approved wording en and de (including the reason line about deals and discounts with roasters, and no wording that calls sharing required or necessary), in onboarding screen two (layered like the other consent) and as a Settings row; people who already used the app see it once as a choice and nothing is pre-set; no shelf data is sent for statistics by this control (the server reads the stored shelf). Strings through the catalogue, VoiceOver and 44 pt, UI test for on, off and withdraw; `scripts/check-no-free-text.sh` passes; the smoke set passes.
   - Know before building: every profile write now carries the flag (M16-T9), and a profile the server never confirmed meets the server's with "on only if both sides say on", so a yes given on a new or offline device can be dropped when the server already holds an explicit off. Decide whether onboarding tells the person or asks again after the first profile answer. The Debug UI stub for `PUT /profile` (UITestSharing) answers without the flag; align it with the real server (an omitted flag answers off) when adding the UI tests.
 
-### M16-T13 Admin page: the shelf statistics view
+### M16-T22 Contract, backend and admin page: the coffee's name on the shelf statistics
 - status: todo
-- owner: backend-engineer
-- batch: alone (admin page)
-- depends: M16-T12
-- implements: ADR 0086 point 1
+- owner: contract-keeper, then backend-engineer
+- batch: alone (contract), then shelf-stats-name
+- depends: M16-T13
+- implements: ADR 0086 point 1 (the bean's catalogue name next to its numbers)
 - acceptance:
-  - A table per coffee (bean id resolved to the bean's catalogue name by the page's existing lookup, sortable): a boxplot per coffee (whiskers p5 and p95, box p25 to p75, line p50, drawn as SVG without a third-party script), the five numbers and n under it and on hover, a dashed box with the words "few bags" when n is below 5, nothing drawn when n = 0, the people and finished counts, the time of the last computation, a plain line that below 3 people the numbers describe real people; hidden while `enabled` is false. No per-person view, no export of the table, no new typed input. Rendered as text; tests like the other admin views.
+  - `contracts/admin.openapi.yaml` (new admin version): `AdminShelfStatsItem` gets an optional `name` (the bean's catalogue text, response only, operator only, never from a client, marked like the other catalogue text; absent when the bean has no name). No free-text input anywhere; the lint stays green; generated types follow.
+  - The admin read (`backend/src/shelf-stats/read.ts` and `admin/read-api.ts`) resolves the name with one GetItem per listed bean inside the existing admin-read key prefixes (`BEAN#*` is already in `ADMIN_READ_LEADING_KEYS`; no new permission, no Scan); a missing bean item gives no name. The numbers are unchanged.
+  - The admin page shows the name (text only) with the id under it and sorts by name; tests; the README and docs/05 line about the id-only view is updated.
 
 ### M16-T14 Docs: invariant 4 exception, wording and consent text
 - status: blocked (waits for the owner's approval of the wording; the `CLAUDE.md` part is already merged in PR #464, so do not do it twice; what is left is the consent text)

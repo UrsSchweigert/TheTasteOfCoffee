@@ -196,6 +196,81 @@ export function parseHighlightPage(value: unknown): HighlightPage | undefined {
   return { items, next_cursor: value.next_cursor };
 }
 
+// ---- Shelf statistics (GET /admin/shelf_stats, ADR 0086) ----
+
+export interface ShelfDaysBoxplot {
+  readonly n: number;
+  readonly p5?: number;
+  readonly p25?: number;
+  readonly p50?: number;
+  readonly p75?: number;
+  readonly p95?: number;
+}
+
+export interface ShelfStatsItem {
+  readonly bean_id: string;
+  readonly people: number;
+  readonly bags: number;
+  readonly finished_bags: number;
+  readonly finished_with_date: number;
+  readonly left_out: number;
+  readonly days_until_finished: ShelfDaysBoxplot;
+}
+
+export interface ShelfStatsPage {
+  readonly enabled: boolean;
+  readonly computed_at?: string;
+  readonly items: readonly ShelfStatsItem[];
+  readonly next_cursor?: string;
+}
+
+const isDays = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100000;
+const PERCENTILES = ['p5', 'p25', 'p50', 'p75', 'p95'] as const;
+
+export function parseShelfStatsItem(value: unknown): ShelfStatsItem | undefined {
+  if (!isObj(value)) return undefined;
+  const v = value;
+  if (typeof v.bean_id !== 'string' || !ULID.test(v.bean_id)) return undefined;
+  if (!isCount(v.people) || !isCount(v.bags) || !isCount(v.finished_bags) || !isCount(v.finished_with_date) || !isCount(v.left_out)) return undefined;
+  const box = v.days_until_finished;
+  if (!isObj(box) || !isCount(box.n)) return undefined;
+  const present = PERCENTILES.filter((key) => box[key] !== undefined);
+  if (present.length !== 0 && present.length !== PERCENTILES.length) return undefined;
+  if (present.some((key) => !isDays(box[key]))) return undefined;
+  if (present.length === 0 && box.n !== 0) return undefined;
+  const days: ShelfDaysBoxplot =
+    present.length === 0
+      ? { n: box.n }
+      : { n: box.n, p5: box.p5 as number, p25: box.p25 as number, p50: box.p50 as number, p75: box.p75 as number, p95: box.p95 as number };
+  return {
+    bean_id: v.bean_id,
+    people: v.people,
+    bags: v.bags,
+    finished_bags: v.finished_bags,
+    finished_with_date: v.finished_with_date,
+    left_out: v.left_out,
+    days_until_finished: days,
+  };
+}
+
+export function parseShelfStatsPage(value: unknown): ShelfStatsPage | undefined {
+  if (!isObj(value) || typeof value.enabled !== 'boolean' || !Array.isArray(value.items) || value.items.length > 100) return undefined;
+  const items: ShelfStatsItem[] = [];
+  for (const raw of value.items as unknown[]) {
+    const item = parseShelfStatsItem(raw);
+    if (item === undefined) return undefined;
+    items.push(item);
+  }
+  if (value.computed_at !== undefined && !isTime(value.computed_at)) return undefined;
+  if (value.next_cursor !== undefined && (typeof value.next_cursor !== 'string' || !CURSOR.test(value.next_cursor))) return undefined;
+  return {
+    enabled: value.enabled,
+    items,
+    ...(typeof value.computed_at === 'string' ? { computed_at: value.computed_at } : {}),
+    ...(typeof value.next_cursor === 'string' ? { next_cursor: value.next_cursor } : {}),
+  };
+}
+
 // ---- Capture writes (ADR 0088, contracts/admin.openapi.yaml 0.5.0) ----
 
 export type WriteResult<T> =
@@ -568,6 +643,10 @@ export class AdminApi {
     if (filter.country_id !== undefined) query.country_id = filter.country_id;
     if (cursor !== undefined) query.cursor = cursor;
     return this.get('/admin/highlight_pool', query, parseHighlightPage);
+  }
+
+  public shelfStats(cursor?: string): Promise<ReadResult<ShelfStatsPage>> {
+    return this.get('/admin/shelf_stats', cursor === undefined ? {} : { cursor }, parseShelfStatsPage);
   }
 
   /** The operator's override: the answer is the stored item, whose source is operator. */
