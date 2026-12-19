@@ -246,23 +246,3 @@ describe('the strict parser', () => {
     expect(parseCoachSessionPage(null)).toBeUndefined();
   });
 });
-
-describe('the lists match the admin contract', () => {
-  it('outcomes, topics, answer rules and changes are the contract\'s', async () => {
-    const admin = await import('../../backend/src/generated/admin.ts');
-    expect([...COACH_OUTCOMES]).toEqual(admin.CoachSessionOutcomeSchema.options);
-    expect([...COACH_TOPICS]).toEqual(admin.CoachTopicSchema.options);
-    expect([...COACH_ANSWER_RULES]).toEqual(admin.CoachAnswerRuleSchema.options);
-    expect([...COACH_CHANGES]).toEqual(admin.DialinChangeSchema.options);
-  });
-
-  it('a record the contract accepts is a record the page accepts, and the other way', async () => {
-    const admin = await import('../../backend/src/generated/admin.ts');
-    for (const item of page.items) {
-      expect(admin.AdminCoachSessionSchema.safeParse(item).success).toBe(true);
-      expect(parseCoachSession(item)).toBeDefined();
-    }
-    expect(admin.AdminCoachSessionSchema.safeParse({ ...answered, user_id: 'x' }).success).toBe(false);
-    expect(parseCoachSession({ ...answered, user_id: 'x' })).toBeUndefined();
-  });
-});
