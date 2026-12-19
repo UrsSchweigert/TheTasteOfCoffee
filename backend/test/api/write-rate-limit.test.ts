@@ -181,7 +181,7 @@ describe('the route table', () => {
 
   it('marks every write route except DELETE /account, the feedback and the coach, and no read route', () => {
     // postFeedback: its own daily limit; its 429 means only that (ADR 0101).
-    const exempt = new Set(['deleteAccount', 'postCoachExplanation', 'postFeedback']);
+    const exempt = new Set(['deleteAccount', 'postCoachExplanation', 'postCoachShopExplanation', 'postFeedback']);
     for (const route of ROUTES) {
       const expected = route.method !== 'GET' && !exempt.has(route.operation);
       expect({ operation: route.operation, marked: route.rateLimited === true }).toEqual({ operation: route.operation, marked: expected });

@@ -7171,3 +7171,12 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - note (2026-12-14, from M15-T19): the session records need exactly this; "delete access to those items only" is not enough.
   - Coach function: environment `COACH_REVIEW_SWITCH_PARAMETER` = `/cupmark/<stage>/coach-review-enabled` (`ssm:GetParameter` on that one parameter); `dynamodb:TransactWriteItems` with a Put on `COACH_REVIEW#*` items and ConditionChecks on the profile item `USER#<sub>` / `PROFILE` and on the tombstone `DELETED#<sub>` / `META`; `dynamodb:UpdateItem` and strongly consistent `dynamodb:GetItem` on the profile item (the review key `coachReviewKey`).
   - API function: strongly consistent `dynamodb:Query` on `COACH_REVIEW#*` partitions (projection `pk, sk`), `dynamodb:BatchWriteItem` deletes on `COACH_REVIEW#*` items, and `dynamodb:UpdateItem` on the profile item (it replaces the review key), for PUT /profile and DELETE /account.
+
+### M15-T17 Backend: the shop explanation
+- status: done
+- owner: backend-engineer
+- batch: alone
+- depends: M15-T7, M15-T16
+- acceptance:
+  - Same check order, prompt rules and topic limit, answer form check, credits, windows, lock, brake, global cap, session record rule (M15-T19) and no-logging rule as M15-T5 to T7 and T19, with tests using the fake model client; the quality set of M15-T10 gains shop cases in en and de before it is switched on.
+- note (from the contract review of M15-T16): the server also refuses `taste.well_rated_brews` larger than `rated_brews` (400), and docs/05 (coach Lambda serves "exactly two routes of contract 0.35.0") and contracts/README.md (route table row) are updated when the route is served; remove the three test exemptions for `postCoachShopExplanation`.

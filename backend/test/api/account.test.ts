@@ -408,14 +408,15 @@ describe('the tombstone guard: every write of a deleted account is 401, and noth
     // putCatalogueCoffeeLookResult counts through the CoffeeDB store with the same tombstone check; test/api/look-result.test.ts pins its 401.
     // postSubscriptionTransaction writes through SubscriptionRepository, with the same tombstone check as its last
     // transaction item; test/api/subscription.test.ts pins its 401.
-    // postCoachExplanation writes through CoachRepository, with the same tombstone check in its reservation; test/coach/routes.test.ts
-    // and test/coach/coach-repository.test.ts pin its 401 and that nothing is written.
+    // postCoachExplanation and postCoachShopExplanation write through CoachRepository, with the same tombstone check in its reservation; test/coach/routes.test.ts,
+    // test/coach/shop.test.ts and test/coach/coach-repository.test.ts pin its 401 and that nothing is written.
     const writes = ROUTES.filter(
       (route) =>
         (route.method !== 'GET' || route.operation === 'lookupOpenFoodFacts') &&
         route.operation !== 'postSubscriptionTransaction' &&
         route.operation !== 'putCatalogueCoffeeLookResult' &&
-        route.operation !== 'postCoachExplanation',
+        route.operation !== 'postCoachExplanation' &&
+        route.operation !== 'postCoachShopExplanation',
     ).map((route) => route.operation);
     expect([...writes, 'putProfile'].filter((op, i, all) => all.indexOf(op) === i).sort()).toEqual([...WRITE_CASES.map((c) => c.operation), 'deleteAccount'].sort());
   });
