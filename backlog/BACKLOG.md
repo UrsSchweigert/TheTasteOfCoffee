@@ -3743,15 +3743,6 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - A separate control, off by default, with the approved wording en and de (including the reason line about deals and discounts with roasters, and no wording that calls sharing required or necessary), in onboarding screen two (layered like the other consent) and as a Settings row; people who already used the app see it once as a choice and nothing is pre-set; no shelf data is sent for statistics by this control (the server reads the stored shelf). Strings through the catalogue, VoiceOver and 44 pt, UI test for on, off and withdraw; `scripts/check-no-free-text.sh` passes; the smoke set passes.
   - Know before building: every profile write now carries the flag (M16-T9), and a profile the server never confirmed meets the server's with "on only if both sides say on", so a yes given on a new or offline device can be dropped when the server already holds an explicit off. Decide whether onboarding tells the person or asks again after the first profile answer. The Debug UI stub for `PUT /profile` (UITestSharing) answers without the flag; align it with the real server (an omitted flag answers off) when adding the UI tests.
 
-### M16-T14 Docs: invariant 4 exception, wording and consent text
-- status: blocked (waits for the owner's approval of the wording; the `CLAUDE.md` part is already merged in PR #464, so do not do it twice; what is left is the consent text)
-- owner: planner (the lead, after the owner approves)
-- batch: alone (human)
-- depends: ADR 0086
-- needs: human. The owner approves the wording of the exception for `CLAUDE.md` invariant 4; the lead then edits `CLAUDE.md` and `.claude/` in their own pull request.
-- acceptance:
-  - `CLAUDE.md` names ADR 0086 next to invariant 4; the consent text in en and de (the new separate choice in onboarding screen two, the full text behind the info icon, the Settings row, the privacy page) says that shelf contents feed combined statistics per coffee that only the operator sees, without a name, and gives the reason in plain words: combined numbers help us evaluate coffees and negotiate deals and discounts with roasters (ADR 0087 text proposals, en and de). It never says sharing is mandatory or necessary ("helps us", not "required"), names the commercial purpose, and says no personal or per-person data goes to roasters. The app change is M16-T10.
-
 ### M16-T15 Human: lawyer check and the owner's go
 - status: blocked (owner action)
 - owner: human
