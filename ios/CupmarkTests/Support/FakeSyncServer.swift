@@ -476,6 +476,13 @@ final class FakeSyncBackend: @unchecked Sendable {
                 if values.consent.sharingOptOut == nil {
                     values.consent.sharingOptOut = profile?.consent.sharingOptOut
                 }
+                // Like the real server: a write that leaves `ai_coach` or `coach_review` out keeps the stored value.
+                if values.consent.aiCoach == nil {
+                    values.consent.aiCoach = profile?.consent.aiCoach
+                }
+                if values.consent.coachReview == nil {
+                    values.consent.coachReview = profile?.consent.coachReview
+                }
                 // Like the real server: a write that leaves `contribute_shelf_statistics` out stores false.
                 values.consent.contributeShelfStatistics = values.consent.contributeShelfStatistics ?? false
                 profile = values

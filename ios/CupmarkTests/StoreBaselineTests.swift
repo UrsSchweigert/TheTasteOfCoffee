@@ -128,6 +128,8 @@ final class StoreBaselineTests: XCTestCase {
         try assertEveryFixtureItem(store)
         XCTAssertNil(try store.profile()?.sharingOptOut)
         XCTAssertNil(try store.profile()?.contributeShelfStatistics, "the shelf-statistics consent is never pre-set")
+        XCTAssertNil(try store.profile()?.aiCoach, "the coach consent is never pre-set")
+        XCTAssertNil(try store.profile()?.coachReview, "the session-review consent is never pre-set")
         XCTAssertNil(try store.shelfEntry(localID: try id(entryID))?.finishedDateRaw, "no finished day is made up")
         XCTAssertEqual(try store.outboxOperations().first?.idempotencyKey, "00000000-0000-4000-8000-0000000000a9")
         XCTAssertEqual(try store.syncCursor(for: .shelf)?.cursor, "c7xshelf")

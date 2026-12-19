@@ -848,15 +848,18 @@ extension StoredRecipe {
 // MARK: - Profile
 
 extension StoredProfile {
-    /// A profile from the server's values: the shelf-statistics consent as the server holds it, none when the
-    /// answer has none (read as false).
+    /// A profile from the server's values: the shelf-statistics and the two coach consents as the server holds them,
+    /// none when the answer has none (read as false).
     convenience init(_ profile: API.Profile) {
         self.init(localeID: profile.locale.rawValue, contributeToAggregates: profile.consent.contributeToAggregates)
         contributeShelfStatistics = profile.consent.contributeShelfStatistics
+        aiCoach = profile.consent.aiCoach
+        coachReview = profile.consent.coachReview
     }
 
-    /// Locale and the aggregates consent. The shelf-statistics consent is left as it is: a screen's write of the
-    /// other values carries none, and the server's word goes through `adoptShelfStatistics(from:)`.
+    /// Locale and the aggregates consent. The shelf-statistics and coach consents are left as they are: a screen's
+    /// write of the other values carries none, and the server's word goes through `adoptShelfStatistics(from:)` and
+    /// `adoptCoachConsent(from:)`.
     func apply(_ profile: API.Profile) {
         localeID = profile.locale.rawValue
         contributeToAggregates = profile.consent.contributeToAggregates
@@ -874,11 +877,31 @@ extension StoredProfile {
         return true
     }
 
+    /// Takes the server's coach consent and session-review consent, each when the answer says true or false; a flag
+    /// the answer leaves out keeps the local value. True when a value as read changed. A local nil that the server
+    /// confirms as false stays nil: both read as false.
+    @discardableResult
+    func adoptCoachConsent(from consent: API.Consent) -> Bool {
+        var changed = false
+        if let server = consent.aiCoach, server != isUsingAICoach {
+            aiCoach = server
+            changed = true
+        }
+        if let server = consent.coachReview, server != isAllowingCoachReview {
+            coachReview = server
+            changed = true
+        }
+        return changed
+    }
+
     /// The locale, nil for a language the app has no labels for.
     var locale: VocabularyLanguage? { VocabularyLanguage(rawValue: localeID) }
 
     /// The `PUT /profile` body. It always carries the shelf-statistics consent, false when none was ever set: the
-    /// server stores a write without it as false (ADR 0086 point 4), so leaving it out would withdraw it.
+    /// server stores a write without it as false (ADR 0086 point 4), so leaving it out would withdraw it. Each coach
+    /// consent goes only once the person has set it, true or false, and is left out while it was never set (ADR 0078):
+    /// the server keeps a flag a write leaves out, so a device that never had the choice cannot turn another device's
+    /// "yes" off (a false `coach_review` deletes the review records), and a withdrawal is one plain write of false.
     func apiProfile() throws -> API.Profile {
         guard let locale else {
             throw LocalStoreError.unknownLanguage(localeID)
@@ -887,6 +910,8 @@ extension StoredProfile {
             locale: locale,
             consent: API.Consent(
                 contributeToAggregates: contributeToAggregates,
+                aiCoach: aiCoach,
+                coachReview: coachReview,
                 contributeShelfStatistics: isContributingShelfStatistics
             )
         )

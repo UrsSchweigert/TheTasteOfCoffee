@@ -76,8 +76,9 @@ enum UITestSharing {
 /// The entitlement of the answers is the launch's (`-CupmarkUITestEntitlement`). A person who is subscribed has the
 /// opt-out available; whoever is not does not. Every `PUT` is noted in the traffic marker as
 /// `/profile#put-opt-out-true`, `#put-opt-out-false` or `#put-opt-out-none`, so a test can say what the write carried, and
-/// the same for the shelf statistics flag (`#put-shelf-stats-true`, `-false`, `-none`). The answers carry the flag as the server
-/// holds it; a write without the flag answers off.
+/// the same for the shelf statistics flag (`#put-shelf-stats-true`, `-false`, `-none`) and the two coach consents
+/// (`#put-ai-coach-…`, `#put-coach-review-…`). The answers carry the flags as the server holds them; a write without the
+/// shelf statistics flag answers off, and a write without a coach flag keeps the one held (left out until one was sent).
 /// After the first `PUT` that carried an opt-out of `true`, the stub is "lapsed": every later answer says the person is
 /// free, counts in the combined numbers and has no opt-out, which is what the server says after a subscription ended.
 enum UITestSharingNetwork {
@@ -89,6 +90,11 @@ enum UITestSharingNetwork {
         var isLapsed = false
         /// What the server holds for `contribute_shelf_statistics`: a write without it stores false, as the real server does.
         var shelfStatistics = false
+        /// What the server holds for `ai_coach`, nil until a write carried it: a write without it keeps the value, as the
+        /// real server does.
+        var aiCoach: Bool?
+        /// What the server holds for `coach_review`, nil until a write carried it, kept the same way.
+        var coachReview: Bool?
     }
 
     private static let lock = NSLock()
@@ -127,6 +133,8 @@ enum UITestSharingNetwork {
             locale: VocabularyLanguage.current,
             consent: API.Consent(
                 contributeToAggregates: false,
+                aiCoach: state.aiCoach,
+                coachReview: state.coachReview,
                 sharingOptOut: subscribed ? state.optOut : nil,
                 contributeShelfStatistics: state.shelfStatistics
             ),
@@ -169,6 +177,13 @@ enum UITestSharingNetwork {
             UITestTraffic.note("/profile#put-shelf-stats-\(shelfStatistics.map { $0 ? "true" : "false" } ?? "none")")
             // As the server does (ADR 0086 point 4): an omitted flag is stored as off.
             current.shelfStatistics = shelfStatistics ?? false
+            let aiCoach = sent?.consent.aiCoach
+            let coachReview = sent?.consent.coachReview
+            UITestTraffic.note("/profile#put-ai-coach-\(aiCoach.map { $0 ? "true" : "false" } ?? "none")")
+            UITestTraffic.note("/profile#put-coach-review-\(coachReview.map { $0 ? "true" : "false" } ?? "none")")
+            // As the server does (ADR 0078 point 10): an omitted coach flag keeps the value held.
+            current.aiCoach = aiCoach ?? current.aiCoach
+            current.coachReview = coachReview ?? current.coachReview
             current.hasProfile = true
             current.optOut = optOut ?? current.optOut
             let answer = (status: 200, body: profileBody(current, arguments: arguments))

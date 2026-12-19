@@ -19,7 +19,8 @@ extension SyncEngine {
     /// flag stays until the screen's "OK" clears it (ADR 0025 addenda M2-T18 and M2-T37).
     ///
     /// The shelf-statistics consent (ADR 0086 point 4) goes out in every write with its current value, false when
-    /// none was set, and is taken from the answer like the other values.
+    /// none was set, and is taken from the answer like the other values. The coach consent and the session-review
+    /// consent (ADR 0078) are merged and taken from the answer the same way, each on its own, but go out only once set.
     ///
     /// The sharing opt-out (ADR 0102) is read and written only while `SharingSyncState.isActive`; otherwise the body is
     /// as before. A write of `true` is refused with 403 `entitlement_required` for a person who is no longer
@@ -61,6 +62,15 @@ extension SyncEngine {
                 )
                 current.contributeShelfStatistics = shelfStatistics
                 sameAsServer = sameAsServer && (shelfStatistics ?? false) == (server.consent.contributeShelfStatistics ?? false)
+                // The two coach consents the same way, each on its own: a local "no" stays, a side that never set one
+                // takes the other's word.
+                let aiCoach = SyncEngine.mergedOptIn(local: current.aiCoach, server: server.consent.aiCoach)
+                let coachReview = SyncEngine.mergedOptIn(local: current.coachReview, server: server.consent.coachReview)
+                current.aiCoach = aiCoach
+                current.coachReview = coachReview
+                sameAsServer = sameAsServer
+                    && (aiCoach ?? false) == (server.consent.aiCoach ?? false)
+                    && (coachReview ?? false) == (server.consent.coachReview ?? false)
                 if sharing.isActive {
                     // An opt-out stays true if either side says true, and only while it is available.
                     let optOut = sharing.mergedOptOut(localOptOut: current.isSharingOptedOut, server: server.consent)
@@ -127,6 +137,7 @@ extension SyncEngine {
             if isLast {
                 current.apply(server)
                 current.adoptShelfStatistics(from: server.consent)
+                current.adoptCoachConsent(from: server.consent)
             }
             settle(current, isLast: isLast)
             try await store.saveFollowed()
@@ -166,6 +177,13 @@ extension SyncEngine {
     /// ADR 0025 addendum 2026-12-18): true only if both say true, false if either says false, and the other side's
     /// value when one side has none. Never taken from the aggregates consent.
     nonisolated static func mergedShelfStatistics(local: Bool?, server: Bool?) -> Bool? {
+        mergedOptIn(local: local, server: server)
+    }
+
+    /// An opt-in consent when a profile the server never confirmed meets the server's: true only if both say true,
+    /// false if either says false, and the other side's value when one side has none. The shelf-statistics consent and
+    /// each coach consent are merged with it, each on its own.
+    nonisolated static func mergedOptIn(local: Bool?, server: Bool?) -> Bool? {
         switch (local, server) {
         case (nil, let server): return server
         case (let local, nil): return local

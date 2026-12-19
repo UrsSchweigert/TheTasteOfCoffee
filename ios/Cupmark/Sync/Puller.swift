@@ -657,6 +657,10 @@ actor Puller {
                     if local.adoptShelfStatistics(from: server.consent) {
                         changed = true
                     }
+                    // The coach consents the same way, each on its own.
+                    if local.adoptCoachConsent(from: server.consent) {
+                        changed = true
+                    }
                     if sharing.isActive {
                         if sharing.isLapse(localOptOut: local.isSharingOptedOut) {
                             // The subscription ended: the opt-out is gone here and the next write says so.

@@ -7,9 +7,11 @@ import XCTest
 final class AccountStoreTests: XCTestCase {
     // MARK: - Schema
 
-    /// Version 16 (ADR 0086): the twelve models of the app, with the profile's optional `sharingOptOut` (ADR 0102) and
-    /// `contributeShelfStatistics`, and the shelf entry's optional `finishedDateRaw`.
-    func testTheSchemaIsVersion16() {
+    /// Version 17 (ADR 0078): the twelve models of the app, with the profile's optional `sharingOptOut` (ADR 0102),
+    /// `contributeShelfStatistics` (ADR 0086), `aiCoach` and `coachReview`, and the shelf entry's optional
+    /// `finishedDateRaw`.
+    func testTheSchemaIsVersion17() {
+        XCTAssertEqual(CupmarkSchemaV17.versionIdentifier, Schema.Version(17, 0, 0))
         XCTAssertEqual(CupmarkSchemaV16.versionIdentifier, Schema.Version(16, 0, 0))
         XCTAssertEqual(CupmarkSchemaV15.versionIdentifier, Schema.Version(15, 0, 0))
         let profile = AccountStore.schema.entities.first { entity in entity.name == "StoredProfile" }
@@ -17,26 +19,33 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertTrue(opt?.isOptional ?? false)
         let shelfStatistics = profile?.attributes.first { attribute in attribute.name == "contributeShelfStatistics" }
         XCTAssertTrue(shelfStatistics?.isOptional ?? false)
+        for name in ["aiCoach", "coachReview"] {
+            let flag = profile?.attributes.first { attribute in attribute.name == name }
+            XCTAssertTrue(flag?.isOptional ?? false, name)
+        }
         XCTAssertEqual(
             CupmarkMigrationPlan.schemas.map { schema in schema.versionIdentifier },
-            [Schema.Version(13, 0, 0), Schema.Version(14, 0, 0), Schema.Version(15, 0, 0), Schema.Version(16, 0, 0)]
+            [
+                Schema.Version(13, 0, 0), Schema.Version(14, 0, 0), Schema.Version(15, 0, 0), Schema.Version(16, 0, 0),
+                Schema.Version(17, 0, 0),
+            ]
         )
-        XCTAssertEqual(CupmarkMigrationPlan.stages.count, 3)
+        XCTAssertEqual(CupmarkMigrationPlan.stages.count, 4)
         let bag = AccountStore.schema.entities.first { entity in entity.name == "StoredShelfEntry" }
         let finishedDate = bag?.attributes.first { attribute in attribute.name == "finishedDateRaw" }
         XCTAssertTrue(finishedDate?.isOptional ?? false)
         XCTAssertEqual(
             Set(AccountStore.schema.entities.map(\.name)),
-            Set(CupmarkSchemaV16.models.map { model in String(describing: model) })
+            Set(CupmarkSchemaV17.models.map { model in String(describing: model) })
         )
         XCTAssertEqual(
-            Set(CupmarkSchemaV16.models.map { model in String(describing: model) }),
+            Set(CupmarkSchemaV17.models.map { model in String(describing: model) }),
             [
                 "StoredBean", "StoredShelfEntry", "StoredBrew", "StoredRecipe", "StoredProfile", "OutboxOperation",
                 "QueuedLabelPhoto", "StoredBrewPhoto", "PrivateNote", "OwnBagText", "LocalOnlyMark", "StoredSyncCursor",
             ]
         )
-        XCTAssertEqual(CupmarkSchemaV16.models.count, 12)
+        XCTAssertEqual(CupmarkSchemaV17.models.count, 12)
         let outbox = AccountStore.schema.entities.first { entity in entity.name == "OutboxOperation" }
         XCTAssertTrue(outbox?.attributes.contains { attribute in attribute.name == "idempotencyKey" } ?? false)
         let bean = AccountStore.schema.entities.first { entity in entity.name == "StoredBean" }
@@ -217,7 +226,7 @@ final class AccountStoreTests: XCTestCase {
     func testOnlyBeansShelfEntriesBrewsAndRecipesCanBeDeleted() {
         // `markDeleted` takes `LocalDeletable` models only, so the profile does not compile
         // as an argument. This pins the list of conforming models.
-        let deletable = CupmarkSchemaV16.models
+        let deletable = CupmarkSchemaV17.models
             .filter { model in model is any LocalDeletable.Type }
             .map { model in String(describing: model) }
         XCTAssertEqual(Set(deletable), ["StoredBean", "StoredShelfEntry", "StoredBrew", "StoredRecipe"])
