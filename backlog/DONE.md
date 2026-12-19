@@ -7230,3 +7230,54 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - The server refuses every coach request without `consent.ai_coach` and records sessions only with `consent.coach_review`, and `PUT /profile` leaves a flag unchanged when it is omitted. So the stored profile gets both flags: a new store schema version with `aiCoach` and `coachReview` as optional attributes that read nil as off, with a lightweight migration and migration tests; the profile from the server is adopted into them; every profile write sends each flag the person has set.
   - The sync merge of a profile the server never confirmed takes the server's value for each flag the person never set, and keeps a local "no" (like the shelf statistics merge). Withdrawing is a plain write of false that is queued like any other profile write. Unit tests in the style of the shelf statistics store and sync tests; the Debug UI profile stub keeps the flags it is sent and answers off when they are omitted, like the real server.
   - No screen and no coach request in this task; no contract change. Smoke set passes.
+
+### M15-T12 iOS: consent, the button, the credits and the AI-written answer
+- status: done
+- owner: ios-engineer
+- batch: ios-coach
+- depends: M15-T7, M12-T22, M15-T25 (M15-T11 dropped 2026-12-19, ADR 0078 addendum)
+- implements: ADR 0078 points 1, 3, 6, 10; addendum of 2026-12-09 sections 1, 3, 5, 6
+- acceptance:
+  - The "Next time" card gains one button "Explain this", shown only for paid or trial access when the status says available; first tap shows the consent sheet (no request before a yes, none after a no). The button is disabled while a request is in flight (one at a time) and shows the credits left this month under it ("N coaching credits left this month", en and de, plural rules in the catalogue).
+  - The answer shows under the rules with the visible label "Written by AI. It can be wrong." (en, de), read by VoiceOver with the label first; plain text, held in memory only (a test: nothing in the store, outbox, export or logs). `not_coffee` shows the fixed catalogue line "I can only help with coffee." (de "Ich kann nur bei Kaffee helfen."). Offline, busy (wait a few seconds), short-window or day limit (try again later), month allowance used up, not available right now and unusable answer each show one plain sentence and the rules stay.
+  - No text field or follow-up. The repeat-brew tap count is unchanged. Unit tests with a fake client; UI tests for consent, answer, credits shown and each limit; the smoke set passes.
+
+### M15-T13 iOS: Settings coach row, paywall line and audits
+- status: done
+- owner: ios-engineer
+- batch: ios-coach
+- depends: M15-T12, M12-T19
+- implements: ADR 0078 points 2, 10; addendum of 2026-12-09 section 1
+- acceptance:
+  - A Settings row withdraws or gives the coach consent and shows the coaching credits left this month out of the allowance (500, or 150 in the trial). The paywall names the coach (with "500 coaching credits a month") only while the status says available; a free person gets no coach request.
+  - Dynamic Type and VoiceOver audits of the card, sheet and row; `scripts/check-no-free-text.sh` passes; docs/04 follows.
+
+### M15-T21 iOS: the coach review switch in onboarding and Settings
+- status: done
+- owner: ios-engineer
+- batch: ios-coach
+- depends: M15-T4, M15-T13 (M15-T11 dropped 2026-12-19, ADR 0078 addendum)
+- implements: ADR 0078 addendum of 2026-12-09 section 7
+- acceptance:
+  - Onboarding gains one switch on its own row (after the sharing consent): "Help improve the coach by letting us review your coaching sessions" with the short text of M15-T11 and the full text behind the info icon; off by default, skipping leaves it off. Settings has the same switch next to the coach row. The value goes to `consent.coach_review` with the profile; an older stored profile without it reads as off.
+  - Turning it off says in one sentence that the reviewed sessions are deleted. No typed text; 44 pt targets; en and de; Dynamic Type and VoiceOver audit; unit tests and UI tests (default off in onboarding, switch on and off in Settings); the smoke set passes; `scripts/check-no-free-text.sh` passes.
+
+## M16 Operator shelf statistics
+
+Owner request, 2026-12-09, decided by the owner: the operator (admin page only, never the app, never a user-facing endpoint) sees for every coffee how many different people have it on a shelf, how many of those bags are finished, and how long bags stayed on the shelf until used up (a boxplot of the days with P5, P25, P50, P75, P95 and the count of finished bags; no mean, owner rule of 2026-12-09 for the admin panel; the app keeps its averages). Exact numbers, also below 3 people; no names, no user ids, no per-person view. This is an exception to invariant 4, recorded in ADR 0086; `CLAUDE.md` is changed by the lead after the owner approves the wording. Built dark, switch off by default per stage. Today the server stores `createdAt` for every shelf entry (the day the bag was added, offline bags stamped at sync, accepted) but no finished date, so the contract adds `finished_date` first. Only people with a new separate opt-in `contribute_shelf_statistics` are counted (not the aggregates consent). Contract, store, sync and the consent screen each stand alone. Task ids assume no other M16 section appears in parallel.
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| alone (contract) | M16-T1 | `finished_date` |
+| alone (store) | M16-T2 | local store |
+| alone (sync) | M16-T3 | outbox and pull |
+| alone (contract) | M16-T4 | admin read route |
+| alone (contract) | M16-T5 | consent flag |
+| shelf-stats-backend | M16-T6, T7 | server fields |
+| alone (store) | M16-T8 | local flag |
+| alone (sync) | M16-T9 | profile PUT |
+| alone (ios) | M16-T10 | consent screen and Settings |
+| alone (infra) | M16-T21 | route, switch parameter, narrow IAM |
+| shelf-stats-backend-2 | M16-T11, T12 | nightly pass, route and structural test |
+| alone (admin page) | M16-T13 | view |
+| alone (human) | M16-T14, T15 | wording; lawyer and go |

@@ -513,6 +513,34 @@ final class APIClient: Sendable {
         _ = try await send(.postPlacementEvents, body: encode(request))
     }
 
+    // MARK: - Coach
+
+    /// `GET /coach/status` (ADR 0078 addendum section 1). A person without paid access gets `entitlementRequired`. The
+    /// credits are whole coaching credits.
+    func coachStatus() async throws -> API.CoachStatus {
+        let data = try await send(.getCoachStatus)
+        return try decode(API.CoachStatus.self, from: data)
+    }
+
+    /// `POST /coach/explanations`: the ids and numbers of one dial-in, one answer. A refusal of the coach is an answer,
+    /// not an error: the `CoachError` body (a code of a fixed list and the seconds to wait) is read for this route alone,
+    /// and no text of the server reaches a log. A success body that does not decode is an unusable answer. Only a failed
+    /// connection or an expired sign-in throws.
+    func explainDialIn(_ request: API.CoachExplanationRequest) async throws -> CoachOutcome {
+        let response = try await exchange(.postCoachExplanation, body: encode(request))
+        if response.status == API.Endpoint.postCoachExplanation.successStatus {
+            guard let explanation = try? JSONDecoder().decode(API.CoachExplanation.self, from: response.data) else {
+                return .refused(.unusableAnswer)
+            }
+            return .explanation(explanation)
+        }
+        if response.status == 401 {
+            throw APIError.unauthorized
+        }
+        let error = try? JSONDecoder().decode(API.CoachError.self, from: response.data)
+        return .refused(CoachRefusal(status: response.status, error: error, retryAfterHeader: response.retryAfterSeconds))
+    }
+
     /// `GET /export`: the CSV file, as received.
     func exportData() async throws -> Data {
         try await send(.exportData)

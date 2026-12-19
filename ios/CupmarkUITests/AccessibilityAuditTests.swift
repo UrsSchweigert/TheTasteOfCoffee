@@ -204,6 +204,59 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
         try auditAtBothSizes(.settings) { app in app.switches["settings-consent"] }
     }
 
+    /// Settings with the coach row, its credits and the review switch (the stub says the coach is available).
+    @MainActor
+    func testSettingsWithTheCoachRowsPassTheAudit() throws {
+        try auditAtBothSizes(
+            .settings,
+            extraArguments: ["-CupmarkUITestEntitlement", "trial", "-CupmarkUITestCoach", "available", "-CupmarkUITestCoachConsent", "on"],
+            prepare: { app in
+                let review = app.switches["settings-coach-review"]
+                try scrollUntilHittable(review, in: app, attempts: 25)
+            }
+        ) { app in app.switches["settings-consent"] }
+    }
+
+    /// The "Next time" card with the coach button and its credits, at both sizes.
+    @MainActor
+    func testTheCoachCardPassesTheAudit() throws {
+        try auditAtBothSizes(
+            .shelf,
+            extraArguments: ["-CupmarkUITestEntitlement", "trial", "-CupmarkUITestCoach", "available"],
+            prepare: { app in try openTheCoachCard(in: app) }
+        ) { app in app.buttons["shelf-scan"] }
+    }
+
+    /// The coach's consent sheet, opened by the first tap on the button, at both sizes.
+    @MainActor
+    func testTheCoachConsentSheetPassesTheAudit() throws {
+        try auditAtBothSizes(
+            .shelf,
+            extraArguments: ["-CupmarkUITestEntitlement", "trial", "-CupmarkUITestCoach", "available"],
+            prepare: { app in
+                try openTheCoachCard(in: app)
+                app.buttons["coach-explain"].tap()
+                _ = app.buttons["coach-consent-agree"].waitForExistence(timeout: 10)
+            }
+        ) { app in app.buttons["shelf-scan"] }
+    }
+
+    /// Rates a repeat brew as too sour and waits for the coach button on the result card.
+    @MainActor
+    private func openTheCoachCard(in app: XCUIApplication) throws {
+        let addBrew = app.buttons["home-add-brew"]
+        try scrollUntilHittable(addBrew, in: app, attempts: 40)
+        addBrew.tap()
+        app.buttons["brew-save"].tap()
+        _ = app.buttons["rating-fold"].waitForExistence(timeout: 15)
+        UITestKit.scoreOverall(in: app)
+        let acidity = app.segmentedControls["Acidity"].firstMatch
+        try scrollUntilHittable(acidity, in: app)
+        acidity.buttons["High"].tap()
+        app.buttons["rating-save-pill"].tap()
+        _ = app.buttons["coach-explain"].waitForExistence(timeout: 15)
+    }
+
     /// The bean rating control (M2-T139) on its own screen: its hit regions and clipping at both sizes.
     @MainActor
     func testTheBeanRatingControlPassesTheAudit() throws {

@@ -613,6 +613,510 @@
         }
       }
     },
+    "coach.answer.label" : {
+      "comment" : "Coach card. The label above every answer; VoiceOver reads it before the answer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von KI geschrieben. Kann falsch sein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Written by AI. It can be wrong."
+          }
+        }
+      }
+    },
+    "coach.answer.not_coffee" : {
+      "comment" : "Coach card. The fixed line for the topic not_coffee; never model text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich kann nur bei Kaffee helfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I can only help with coffee."
+          }
+        }
+      }
+    },
+    "coach.consent.agree" : {
+      "comment" : "Consent sheet of the coach. Gives the consent and asks once.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zustimmen und erklären"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agree and explain"
+          }
+        }
+      }
+    },
+    "coach.consent.decline" : {
+      "comment" : "Consent sheet of the coach. Closes it; nothing is sent or stored.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt nicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        }
+      }
+    },
+    "coach.consent.message" : {
+      "comment" : "Consent sheet of the coach: what is sent, to whom, and how to withdraw.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um diese Änderungen zu erklären, sendet die App nur Kennungen und Zahlen dieses Brews an Amazon Bedrock in der EU: die Methode, deine Bewertungen, die vorgeschlagenen Änderungen, die Brew-Werte und, wenn bekannt, Röstgrad, Aufbereitung, Herkunft und Tage seit der Röstung. Nie dein Name, deine Notizen, Fotos oder dein Ort. Die Antwort gibt keinen Rat zur Gesundheit. Sie wird von einer KI geschrieben und kann falsch sein. Du kannst deine Zustimmung jederzeit in den Einstellungen zurücknehmen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To explain these changes, the app sends only ids and numbers of this brew to Amazon Bedrock in the EU: the method, your scores, the suggested changes, the brew numbers and, if known, roast level, process, origin and days since roast. It never sends your name, notes, photos or place. The answer gives no advice on health. It is written by AI and can be wrong. You can withdraw your agreement at any time in Settings."
+          }
+        }
+      }
+    },
+    "coach.consent.title" : {
+      "comment" : "Consent sheet of the coach, title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soll der KI-Coach es erklären?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let the AI coach explain?"
+          }
+        }
+      }
+    },
+    "coach.credits_left.one" : {
+      "comment" : "Coach card, under the button. Exactly one credit left (the plural form is chosen in code: one here, other below).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Coaching-Punkt diesen Monat übrig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 coaching credit left this month"
+          }
+        }
+      }
+    },
+    "coach.credits_left.other %@" : {
+      "comment" : "Coach card, under the button. Zero or more than one credit left; %@ is the whole number of credits.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Coaching-Punkte diesen Monat übrig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ coaching credits left this month"
+          }
+        }
+      }
+    },
+    "coach.explain.button" : {
+      "comment" : "Coach card (Next time). The one button that asks the AI coach to explain the suggested changes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erkläre das"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explain this"
+          }
+        }
+      }
+    },
+    "coach.explain.hint" : {
+      "comment" : "Coach card. VoiceOver hint of the Explain this button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bittet den KI-Coach, diese Änderungen in einfachen Worten zu erklären."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asks the AI coach to explain these changes in plain words."
+          }
+        }
+      }
+    },
+    "coach.loading" : {
+      "comment" : "Coach card. Shown while one request is on its way.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Coach überlegt …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asking the coach…"
+          }
+        }
+      }
+    },
+    "coach.notice.allowance_used_up" : {
+      "comment" : "Coach card. The month allowance is used up.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Coaching-Punkte für diesen Monat sind verbraucht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coaching credits for this month are used up."
+          }
+        }
+      }
+    },
+    "coach.notice.busy" : {
+      "comment" : "Coach card. A request is in flight or came too soon.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Coach ist beschäftigt. Warte ein paar Sekunden und versuche es dann noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The coach is busy. Wait a few seconds and try again."
+          }
+        }
+      }
+    },
+    "coach.notice.not_available" : {
+      "comment" : "Coach card. Switched off, cap reached or paused; the server never says which.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Coach ist gerade nicht verfügbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The coach is not available right now."
+          }
+        }
+      }
+    },
+    "coach.notice.offline" : {
+      "comment" : "Coach card. No network.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Coach braucht eine Internetverbindung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The coach needs an internet connection."
+          }
+        }
+      }
+    },
+    "coach.notice.try_later" : {
+      "comment" : "Coach card. The short-window or day limit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast gerade viel gefragt. Versuche es später noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have asked a lot just now. Try again later."
+          }
+        }
+      }
+    },
+    "coach.notice.unusable" : {
+      "comment" : "Coach card. The answer was unusable or the model failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesmal gibt es keine Erklärung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No explanation is available this time."
+          }
+        }
+      }
+    },
+    "coach.review.deleted" : {
+      "comment" : "Settings, under the coach review switch right after it was turned off: one sentence that the sessions are deleted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgeschaltet. Deine angesehenen Coaching-Sitzungen werden gelöscht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switched off. Your reviewed coaching sessions are deleted."
+          }
+        }
+      }
+    },
+    "coach.review.full" : {
+      "comment" : "The coach review switch: the full text behind the info icon.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du das einschaltest, darf der Betreiber deine Coaching-Sitzungen ansehen, um den Coach zu verbessern. Zu jeder Antwort speichern wir die gesendeten Kennungen und Zahlen und den Text der Antwort, höchstens 30 Tage lang. Der Eintrag enthält keine Nutzer-ID und keinen Namen, und nur der Betreiber kann ihn lesen. Wenn du es ausschaltest oder dein Konto löschst, werden deine Einträge sofort gelöscht. Es ist aus, solange du es nicht einschaltest, und es ist unabhängig von deiner Zustimmung zur Nutzung des Coaches."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you switch this on, the operator can review your coaching sessions to improve the coach. For each answer we keep the ids and numbers that were sent and the text of the answer, for at most 30 days. The record has no user id and no name, and only the operator can read it. If you switch this off or delete your account, your records are deleted at once. It is off unless you switch it on, and it is separate from your agreement to use the coach."
+          }
+        }
+      }
+    },
+    "coach.review.hint" : {
+      "comment" : "The coach review switch: VoiceOver hint.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaubt dem Betreiber, deine Coaching-Sitzungen anzusehen, um den Coach zu verbessern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lets the operator review your coaching sessions to improve the coach."
+          }
+        }
+      }
+    },
+    "coach.review.short" : {
+      "comment" : "The coach review switch: the short text under the title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir speichern die Kennungen und Zahlen jeder Antwort und die Antwort selbst bis zu 30 Tage lang, ohne dein Konto, um den Coach zu prüfen. Aus, solange du es nicht einschaltest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We keep the ids and numbers of each answer and the answer itself for up to 30 days, without your account, to check the coach. Off unless you switch it on."
+          }
+        }
+      }
+    },
+    "coach.review.title" : {
+      "comment" : "The coach review switch (onboarding and Settings): title, and the name the info icon explains.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilf mit, den Coach zu verbessern, indem wir deine Coaching-Sitzungen ansehen dürfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help improve the coach by letting us review your coaching sessions"
+          }
+        }
+      }
+    },
+    "coach.settings.credits %@ %@" : {
+      "comment" : "Settings, the coach row: credits left out of the monthly allowance (500, or 150 in the trial).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ von %@ Coaching-Punkten diesen Monat übrig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of %@ coaching credits left this month"
+          }
+        }
+      }
+    },
+    "coach.settings.full" : {
+      "comment" : "Settings, the coach row: the full text behind the info icon.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der KI-Coach erklärt die Änderungen, die die App nach einem bewerteten Brew vorschlägt. Wenn du fragst, sendet die App nur Kennungen und Zahlen dieses Brews an Amazon Bedrock in der EU: die Methode, deine Bewertungen, die vorgeschlagenen Änderungen, die Brew-Werte und, wenn bekannt, Röstgrad, Aufbereitung, Herkunft und Tage seit der Röstung. Nie dein Name, deine Notizen, Fotos oder dein Ort. Antworten schreibt eine KI und sie können falsch sein. Schalte es aus, um deine Zustimmung zurückzunehmen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The AI coach explains the changes the app suggests after a rated brew. When you ask, the app sends only ids and numbers of that brew to Amazon Bedrock in the EU: the method, your scores, the suggested changes, the brew numbers and, if known, roast level, process, origin and days since roast. It never sends your name, notes, photos or place. Answers are written by AI and can be wrong. Switch this off to withdraw your agreement."
+          }
+        }
+      }
+    },
+    "coach.settings.hint" : {
+      "comment" : "Settings, the coach row: VoiceOver hint of the switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gibt deine Zustimmung, die Kennungen und Zahlen eines Brews an den KI-Coach zu senden, oder nimmt sie zurück."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gives or withdraws your agreement to send a brew's ids and numbers to the AI coach."
+          }
+        }
+      }
+    },
+    "coach.settings.summary" : {
+      "comment" : "Settings, the coach row: one line under the switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendet nur Kennungen und Zahlen eines Brews, um seine Änderungen zu erklären. Antworten schreibt eine KI."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sends only ids and numbers of a brew to explain its changes. Answers are written by AI."
+          }
+        }
+      }
+    },
+    "coach.settings.title" : {
+      "comment" : "Settings, the coach row: title, and the name the info icon explains.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Coach"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI coach"
+          }
+        }
+      }
+    },
+    "coach.settings.toggle" : {
+      "comment" : "Settings, the coach row: the switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Coach erlauben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow the AI coach"
+          }
+        }
+      }
+    },
     "move_brews.title" : {
       "comment" : "Title of the move-brews screen and the row that opens it on the bag screen.",
       "extractionState" : "manual",
@@ -1203,6 +1707,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This brew was saved with a newer version of Mokiva, so it cannot be moved. Update the app to move it."
+          }
+        }
+      }
+    },
+    "paywall.feature.coach" : {
+      "comment" : "Paywall (coach). Names the AI coach and its monthly credits; shown only while the coach status says available.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Coach mit 500 Coaching-Punkten im Monat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI coach, 500 coaching credits a month"
+          }
+        }
+      }
+    },
+    "paywall.feature.coach.sentence" : {
+      "comment" : "Trial banner (coach). Feature name inside a sentence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Coach"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI coach"
           }
         }
       }
@@ -20843,6 +21383,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nothing changes for you."
+          }
+        }
+      }
+    },
+    "whats_new.r68.line1" : {
+      "comment" : "What's new, line 1 of release 68.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorbereitung auf den Kaffee-Coach: neue Auswahl beim Einrichten und in den Einstellungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing the coffee coach: new choices in setup and in Settings."
+          }
+        }
+      }
+    },
+    "whats_new.r68.line2" : {
+      "comment" : "What's new, line 2 of release 68.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles bleibt aus, bis du es selbst wählst. Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything stays off until you choose it yourself. Nothing changes for you."
           }
         }
       }

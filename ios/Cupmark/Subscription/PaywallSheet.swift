@@ -24,6 +24,11 @@ struct PaywallSheet: View {
     @Environment(\.entitlementProvider) private var provider
     @Environment(\.legalLinks) private var links
     @Environment(\.locale) private var locale
+    @Environment(\.apiClient) private var apiClient
+    @Environment(\.coachService) private var coachService
+    /// Whether the coach is named: only while its status says available (a paid person's phone reads it; a free person
+    /// has none to read, so the coach is named only when an earlier read of this run said available).
+    @State private var coachIsAvailable = CoachAvailability.shared.isAvailable
 
     init(store: (any SubscriptionStore)?, teaser: String? = nil) {
         self.teaser = teaser
@@ -64,11 +69,26 @@ struct PaywallSheet: View {
         .task {
             await model.load(using: provider)
         }
+        .task {
+            await refreshCoachAvailability()
+        }
         .onChange(of: model.isDone) { _, done in
             if done {
                 dismiss()
             }
         }
+    }
+
+    /// A person with paid access asks the coach's status once; a free person asks nothing (the route is paid), and a
+    /// failed read changes nothing.
+    private func refreshCoachAvailability() async {
+        guard let provider, await provider.current().canAddOrEditPaidContent(),
+              let service = coachService ?? apiClient,
+              let status = try? await service.coachStatus() else {
+            return
+        }
+        CoachAvailability.shared.set(status.available)
+        coachIsAvailable = status.available
     }
 
     // MARK: - Cards
@@ -103,8 +123,8 @@ struct PaywallSheet: View {
     /// UI test finds the two groups by theirs.
     private var featuresCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            featureGroup(title: L10n.paywallFeaturesPersonal, features: PaywallFeatureList.shown(in: .personal), identifier: "paywall-features-personal")
-            featureGroup(title: L10n.paywallFeaturesCommunity, features: PaywallFeatureList.shown(in: .community), identifier: "paywall-features-community")
+            featureGroup(title: L10n.paywallFeaturesPersonal, features: PaywallFeatureList.shown(in: .personal, coachIsAvailable: coachIsAvailable), identifier: "paywall-features-personal")
+            featureGroup(title: L10n.paywallFeaturesCommunity, features: PaywallFeatureList.shown(in: .community, coachIsAvailable: coachIsAvailable), identifier: "paywall-features-community")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .themeCardPanel()

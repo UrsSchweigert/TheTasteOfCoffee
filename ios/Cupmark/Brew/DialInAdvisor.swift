@@ -77,6 +77,14 @@ extension DialInBrew {
     }
 }
 
+/// One rated criterion or intensity dimension the advisor acted on, and the way it was rated off.
+struct DialInReading: Equatable, Sendable {
+    let id: String
+    let direction: DialInDirection
+    /// True for an intensity dimension (acidity, body, bitterness), false for a plain criterion.
+    let isIntensity: Bool
+}
+
 struct DialInAdvisor: Sendable {
     /// The card shows at most this many changes.
     static let maximumChanges = 2
@@ -121,6 +129,25 @@ struct DialInAdvisor: Sendable {
             }
         }
         return chosen.prefix(Self.maximumChanges).map(\.id)
+    }
+
+    /// What the brew was rated off on, for the changes the advisor chose: each rule of the method that the brew shows and
+    /// that lists at least one of `changes`, in the order of the reference rules. Read only; the coach request carries it
+    /// so the server can check the changes against the same file.
+    func readings(for brew: DialInBrew, changes: [String]) -> [DialInReading] {
+        guard let methodRules = rules.rules[brew.methodID] else {
+            return []
+        }
+        return methodRules.compactMap { rule in
+            guard isRated(brew, rule: rule), rule.changes.contains(where: changes.contains) else {
+                return nil
+            }
+            return DialInReading(
+                id: rule.criterion,
+                direction: rule.direction,
+                isIntensity: Vocabulary.IntensityDimension(rawValue: rule.criterion) != nil
+            )
+        }
     }
 
     /// Whether `brew` shows the problem of `rule`.

@@ -19,6 +19,9 @@ struct RatingResult: Equatable, Sendable {
     /// The dial-in changes for next time (M12-T22), change ids in order, at most two; empty when the rating shows no
     /// problem to fix. Whether the person may see them is the card's decision (the entitlement).
     var nextTime: [String] = []
+    /// What "Explain this" would send for the changes above (ids and numbers only); nil when there is nothing to explain
+    /// or the brew cannot be described to the coach. Nothing is sent until the person asks and has agreed.
+    var coachRequest: API.CoachExplanationRequest?
 
     /// The two numbers are compared as they are shown, with one decimal.
     static func comparison(overall: Double, average: Double?) -> Comparison {
@@ -46,11 +49,13 @@ struct RatingResult: Equatable, Sendable {
                 other.brewedAtMilliseconds <= brew.brewedAtMilliseconds
             }.count
         }
+        let changes = nextTimeChanges(for: brew, store: store)
         return RatingResult(
             overall: overall,
             comparison: comparison(overall: overall, average: average),
             brewNumber: number,
-            nextTime: nextTimeChanges(for: brew, store: store)
+            nextTime: changes,
+            coachRequest: CoachRequestBuilder.request(for: brew, changes: changes)
         )
     }
 
@@ -147,6 +152,9 @@ struct RatingResultCard: View {
     let result: RatingResult
     let community: CommunityState
     let overallLabel: String
+    /// The account's store, for the coach's consent ("Explain this" writes the person's own yes to the profile); nil
+    /// where there is none, which leaves the coach out.
+    var store: AccountStore?
     let close: @MainActor () -> Void
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
@@ -156,6 +164,10 @@ struct RatingResultCard: View {
     @State private var isShowingPaywall = false
     @Environment(\.entitlementProvider) private var entitlementProvider
     @Environment(\.subscriptionStore) private var subscriptionStore
+    @Environment(\.apiClient) private var apiClient
+    @Environment(\.coachService) private var coachService
+    /// "Explain this" (ADR 0078): made once the entitlement is known, so a free person's card never asks anything.
+    @State private var coach: CoachCardModel?
 
     private var nextTime: NextTimeState {
         NextTimeState.state(changes: result.nextTime, entitlement: entitlement)
@@ -176,8 +188,8 @@ struct RatingResultCard: View {
             .defaultScrollAnchor(.center)
         }
         .background(.ultraThinMaterial)
-        .onTapGesture { finish() }
-        .gesture(DragGesture(minimumDistance: 24).onEnded { _ in finish() })
+        .onTapGesture { finish(unlessCoachIsInUse: true) }
+        .gesture(DragGesture(minimumDistance: 24).onEnded { _ in finish(unlessCoachIsInUse: true) })
         .accessibilityAddTraits(.isModal)
         // Not while the paywall is open: it was opened from this card, and leaving would close the screen under it. The
         // wait starts only once the entitlement is known, so it knows whether advice shows.
@@ -186,10 +198,11 @@ struct RatingResultCard: View {
             await RatingResultClosing.runCard(
                 changes: result.nextTime,
                 loadEntitlement: { await entitlementProvider?.current() ?? .free },
-                onEntitlement: { entitlement = $0 },
+                onEntitlement: { entitlement = $0; startCoach(for: $0) },
                 voiceOver: voiceOver
-            ) { finish() }
+            ) { finish(unlessCoachIsInUse: true) }
         }
+        .onDisappear { coach?.stop() }
         .sheet(isPresented: $isShowingPaywall) {
             PaywallSheet(store: subscriptionStore)
         }
@@ -222,6 +235,9 @@ struct RatingResultCard: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("rating-result")
             NextTimeView(state: nextTime, openPaywall: { isShowingPaywall = true })
+            if case .changes = nextTime, let coach {
+                CoachCardView(model: coach)
+            }
             Button {
                 finish()
             } label: {
@@ -233,7 +249,22 @@ struct RatingResultCard: View {
         .themeCardPanel()
     }
 
-    private func finish() {
+    /// Makes the coach part for a person with paid access and asks for its status; a free person gets nothing.
+    private func startCoach(for entitlement: Entitlement) {
+        guard coach == nil, let store, result.coachRequest != nil, entitlement.canAddOrEditPaidContent() else {
+            return
+        }
+        let model = CoachCardModel(service: coachService ?? apiClient, store: store, request: result.coachRequest)
+        coach = model
+        Task { await model.loadStatus(hasPaidAccess: true) }
+    }
+
+    /// Closes the card. The timer, a tap on the background and a swipe leave it open once the person uses the coach (the
+    /// consent, a request, an answer or a sentence): Done closes it then.
+    private func finish(unlessCoachIsInUse: Bool = false) {
+        if unlessCoachIsInUse, coach?.isEngaged == true {
+            return
+        }
         guard !isClosed else {
             return
         }

@@ -242,6 +242,34 @@ enum L10n {
     static var cataloguePickNoCoffees: LocalizedStringKey { "catalogue_pick.no_coffees" }
     static var cataloguePickNoRoasters: LocalizedStringKey { "catalogue_pick.no_roasters" }
     static var cataloguePickRecent: LocalizedStringKey { "catalogue_pick.recent" }
+    static var coachAnswerLabel: LocalizedStringKey { "coach.answer.label" }
+    static var coachAnswerNotCoffee: LocalizedStringKey { "coach.answer.not_coffee" }
+    static var coachConsentAgree: LocalizedStringKey { "coach.consent.agree" }
+    static var coachConsentDecline: LocalizedStringKey { "coach.consent.decline" }
+    static var coachConsentMessage: LocalizedStringKey { "coach.consent.message" }
+    static var coachConsentTitle: LocalizedStringKey { "coach.consent.title" }
+    static var coachCreditsLeftOne: String { String(localized: "coach.credits_left.one") }
+    static func coachCreditsLeftOther(_ count: String, bundle: Bundle = .main) -> String { String(localized: "coach.credits_left.other \(count)", bundle: bundle) }
+    static var coachExplainButton: LocalizedStringKey { "coach.explain.button" }
+    static var coachExplainHint: LocalizedStringKey { "coach.explain.hint" }
+    static var coachLoading: LocalizedStringKey { "coach.loading" }
+    static var coachNoticeAllowanceUsedUp: LocalizedStringKey { "coach.notice.allowance_used_up" }
+    static var coachNoticeBusy: LocalizedStringKey { "coach.notice.busy" }
+    static var coachNoticeNotAvailable: LocalizedStringKey { "coach.notice.not_available" }
+    static var coachNoticeOffline: LocalizedStringKey { "coach.notice.offline" }
+    static var coachNoticeTryLater: LocalizedStringKey { "coach.notice.try_later" }
+    static var coachNoticeUnusable: LocalizedStringKey { "coach.notice.unusable" }
+    static var coachReviewDeleted: LocalizedStringKey { "coach.review.deleted" }
+    static var coachReviewFull: LocalizedStringKey { "coach.review.full" }
+    static var coachReviewHint: LocalizedStringKey { "coach.review.hint" }
+    static var coachReviewShort: LocalizedStringKey { "coach.review.short" }
+    static var coachReviewTitle: LocalizedStringKey { "coach.review.title" }
+    static func coachSettingsCredits(_ left: String, of allowance: String, bundle: Bundle = .main) -> String { String(localized: "coach.settings.credits \(left) \(allowance)", bundle: bundle) }
+    static var coachSettingsFull: LocalizedStringKey { "coach.settings.full" }
+    static var coachSettingsHint: LocalizedStringKey { "coach.settings.hint" }
+    static var coachSettingsSummary: LocalizedStringKey { "coach.settings.summary" }
+    static var coachSettingsTitle: LocalizedStringKey { "coach.settings.title" }
+    static var coachSettingsToggle: LocalizedStringKey { "coach.settings.toggle" }
     static func coffeeAveragesCommunity(mean: String, raters: String) -> String { String(localized: "coffee_averages.community \(mean) \(raters)") }
     static var coffeeAveragesCommunityUpgrade: LocalizedStringKey { "coffee_averages.community.upgrade" }
     static var coffeeAveragesEmpty: LocalizedStringKey { "coffee_averages.empty" }
@@ -682,6 +710,8 @@ enum L10n {
     static var packagePhotoNoLabelReadable: String { String(localized: "package_photo.no_label.readable") }
     static var packagePhotoNoLabelSpaceAround: String { String(localized: "package_photo.no_label.space_around") }
     static var paywallCoverage: LocalizedStringKey { "paywall.coverage" }
+    static var paywallFeatureCoach: String { String(localized: "paywall.feature.coach") }
+    static var paywallFeatureCoachSentence: String { String(localized: "paywall.feature.coach.sentence") }
     static var paywallFeatureCoffeeYear: String { String(localized: "paywall.feature.coffee_year") }
     static var paywallFeatureCoffeeYearSentence: String { String(localized: "paywall.feature.coffee_year.sentence") }
     static var paywallFeatureCommunityAverages: String { String(localized: "paywall.feature.community_averages") }
@@ -1334,6 +1364,8 @@ enum L10n {
     static var whatsNewR66Line2: LocalizedStringKey { "whats_new.r66.line2" }
     static var whatsNewR67Line1: LocalizedStringKey { "whats_new.r67.line1" }
     static var whatsNewR67Line2: LocalizedStringKey { "whats_new.r67.line2" }
+    static var whatsNewR68Line1: LocalizedStringKey { "whats_new.r68.line1" }
+    static var whatsNewR68Line2: LocalizedStringKey { "whats_new.r68.line2" }
     static var whatsNewR7Line1: LocalizedStringKey { "whats_new.r7.line1" }
     static var whatsNewR7Line2: LocalizedStringKey { "whats_new.r7.line2" }
     static var whatsNewR8Line1: LocalizedStringKey { "whats_new.r8.line1" }
