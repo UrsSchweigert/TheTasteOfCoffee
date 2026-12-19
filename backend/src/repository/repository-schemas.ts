@@ -31,6 +31,8 @@ export const ShelfItem = KeyAttributes.extend({
   shelfEntryId: IdSchema,
   beanId: IdSchema,
   values: ShelfEntryInputSchema,
+  /** The server time the entry was created, written once (an old item may lack it). */
+  createdAt: z.string().optional(),
 }).refine((item) => item.beanId === item.values.bean_id);
 /** What give-to-get reads of a shelf entry (its own id) and of a brew (its entry's id). */
 export const ShelfReference = KeyAttributes.extend({ shelfEntryId: IdSchema });
