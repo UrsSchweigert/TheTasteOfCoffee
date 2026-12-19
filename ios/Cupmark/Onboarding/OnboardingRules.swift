@@ -72,10 +72,16 @@ enum OnboardingRules {
     /// after the user turned the agree control on and finished.
     /// `shelfStatistics` is the separate shelf statistics switch (ADR 0086 point 4), nil when it was not shown;
     /// it is never taken from `agreed`.
-    static func profile(agreed: Bool, shelfStatistics: Bool? = nil, preferredLanguages: [String]) -> API.Profile {
+    /// `coachReview` is the coach review switch (ADR 0078 addendum, section 7): only a yes is sent; off leaves the value out,
+    /// which reads as off and never overwrites what the server holds. It is never taken from another choice.
+    static func profile(agreed: Bool, shelfStatistics: Bool? = nil, coachReview: Bool = false, preferredLanguages: [String]) -> API.Profile {
         API.Profile(
             locale: profileLocale(preferredLanguages: preferredLanguages),
-            consent: API.Consent(contributeToAggregates: agreed, contributeShelfStatistics: shelfStatistics)
+            consent: API.Consent(
+                contributeToAggregates: agreed,
+                coachReview: coachReview ? true : nil,
+                contributeShelfStatistics: shelfStatistics
+            )
         )
     }
 }

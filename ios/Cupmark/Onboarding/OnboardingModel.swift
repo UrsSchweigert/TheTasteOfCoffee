@@ -24,6 +24,10 @@ final class OnboardingModel {
     /// The separate shelf statistics switch on the second page (ADR 0086 point 4). Off until the user turns it on; it
     /// is independent of `agrees`. "Skip" finishes with it off.
     var countsShelf = false
+    /// The coach review switch on the second page (ADR 0078 addendum, section 7). Off until the user turns it on; it is
+    /// independent of every other choice. "Skip" finishes with it off. Off sends no value (the server keeps what it
+    /// holds, and a person who never chose reads as off); on sends `consent.coach_review` true.
+    var reviewsCoach = false
     /// True once the profile is stored (or one existed already).
     private(set) var finished = false
     /// True when the last attempt to store the choice failed; the screen says so.
@@ -64,7 +68,7 @@ final class OnboardingModel {
         if let following = page.next {
             page = following
         } else {
-            finish(agreed: usesSharingScreen ? false : agrees, shelfStatistics: countsShelf)
+            finish(agreed: usesSharingScreen ? false : agrees, shelfStatistics: countsShelf, coachReview: reviewsCoach)
         }
     }
 
@@ -83,7 +87,7 @@ final class OnboardingModel {
         skip()
     }
 
-    private func finish(agreed: Bool, shelfStatistics: Bool) {
+    private func finish(agreed: Bool, shelfStatistics: Bool, coachReview: Bool = false) {
         saveFailed = false
         do {
             if try store.profile() == nil {
@@ -94,7 +98,7 @@ final class OnboardingModel {
                 // The second page showed the shelf statistics choice, so the one-time sheet is not for this person. Set
                 // before the save, which opens the shelf at once; a failed save leaves onboarding open, which shows it again.
                 choiceMarker.markSeen(account: store.shared.accountID)
-                try store.setProfile(OnboardingRules.profile(agreed: agreed, shelfStatistics: shelfStatistics, preferredLanguages: preferredLanguages()))
+                try store.setProfile(OnboardingRules.profile(agreed: agreed, shelfStatistics: shelfStatistics, coachReview: coachReview, preferredLanguages: preferredLanguages()))
             }
             finished = true
         } catch {

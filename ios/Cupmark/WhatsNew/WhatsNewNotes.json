@@ -402,6 +402,12 @@
       "date": "2026-12-19",
       "tasks": ["M15-T25"],
       "lines": ["whats_new.r67.line1", "whats_new.r67.line2"]
+    },
+    {
+      "release": 68,
+      "date": "2026-12-19",
+      "tasks": ["M15-T12", "M15-T13", "M15-T21"],
+      "lines": ["whats_new.r68.line1", "whats_new.r68.line2"]
     }
   ]
 }

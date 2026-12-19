@@ -272,7 +272,7 @@ enum UITestFixtures {
         )
         store.packageVision = packageVision
         if withProfile {
-            try store.addSyncedProfile(API.Profile(locale: VocabularyLanguage.current, consent: API.Consent(contributeToAggregates: false)))
+            try store.addSyncedProfile(API.Profile(locale: VocabularyLanguage.current, consent: API.Consent(contributeToAggregates: false, aiCoach: UITestCoach.seededConsent())))
         }
         return store
     }
@@ -301,7 +301,7 @@ enum UITestFixtures {
         )
         store.packageVision = packageVision
         if withProfile {
-            try store.addSyncedProfile(API.Profile(locale: VocabularyLanguage.current, consent: API.Consent(contributeToAggregates: false)))
+            try store.addSyncedProfile(API.Profile(locale: VocabularyLanguage.current, consent: API.Consent(contributeToAggregates: false, aiCoach: UITestCoach.seededConsent())))
         }
         // Every add is a write apart that returns the new model's local id; the model is read again
         // from the store afterwards.

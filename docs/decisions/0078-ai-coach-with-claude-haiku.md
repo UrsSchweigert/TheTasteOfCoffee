@@ -199,3 +199,15 @@ The owner decided to work as if the privacy policy and terms texts (M15-T11, M4-
 ## Implementation note: the coach consents on the phone (2026-12-19, lead per ADR 0014)
 
 The app's stored profile holds `aiCoach` and `coachReview` (local schema version 17, a lightweight migration from 16; nil on every older profile, read as off, never pre-set or taken from another consent). Every `PUT /profile` sends each flag the person has set, true or false, and omits one never set, because the server keeps an omitted flag and a stale `coach_review` false would delete review records; a pull with no waiting edit takes each flag the server states and keeps the local one it leaves out; a profile the server never confirmed merges each flag as the shelf-statistics consent (on only if both say so, the other side's word when one side never set it, a local "no" kept). Giving, withdrawing and a first "no" are a plain queued profile write; the same value queues nothing. No screen, no request, no contract change, no cost.
+
+## Implementation note: the coach screens in the app (2026-12-19, lead per ADR 0014)
+
+Taken while building the card, the consent, the Settings row, the paywall line and the review switch; none adds a cost.
+
+1. **Wording.** The consent sheet, the review switch's short and full text and the six sentences were written with the screens, in English and German (du), because the planned wording task (M15-T11) was dropped. They stay open to the lawyer's check (M15-T14).
+2. **The consent travels first.** A yes is written to the stored profile; the request then waits at most 4 seconds until the profile write has been sent, because the server refuses a request without the consent. A refusal for a missing consent reads as "busy" on the card.
+3. **"Not now" writes nothing.** The sheet shows again at the next tap until there is a yes.
+4. **Withdrawal is always possible.** The Settings coach row shows while the coach is available and for anyone who has agreed, also while the status says not available. The review switch shows for everyone in Settings.
+5. **Onboarding sends a review yes only.** Off, and "Skip", send no `coach_review`, so a person who never chose reads as off and a value the server holds is never overwritten by a device that did not ask.
+6. **Paywall line.** The coach is named on the paywall and in the trial banner only while the last status read of this run said available. The status is a paid route, so a free phone that never read it names nothing.
+7. **Memory only.** The answer is held in the card's state and nowhere else. The card does not close by itself once the coach is used.

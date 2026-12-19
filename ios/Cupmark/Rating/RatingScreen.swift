@@ -178,6 +178,7 @@ struct RatingScreen: View {
                     result: result,
                     community: community.state,
                     overallLabel: VocabularyLabels.label(for: Vocabulary.Criterion.overall, in: vocabulary, language: language),
+                    store: noteStore,
                     close: { dismiss() }
                 )
                 .transition(RatingResultClosing.slides(reduceMotion: reduceMotion) ? .move(edge: .bottom).combined(with: .opacity) : .opacity)

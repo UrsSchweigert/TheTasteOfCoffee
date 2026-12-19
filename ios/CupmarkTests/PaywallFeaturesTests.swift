@@ -6,7 +6,7 @@ final class PaywallFeaturesTests: XCTestCase {
     func testTheOrderIsFixedWithThePersonalFeaturesFirst() {
         XCTAssertEqual(
             PaywallFeatureList.order,
-            [.dialIn, .beansLikeYours, .coffeeYear, .freshnessReminders, .privateNotes, .communityAverages, .rankings]
+            [.dialIn, .coach, .beansLikeYours, .coffeeYear, .freshnessReminders, .privateNotes, .communityAverages, .rankings]
         )
     }
 
@@ -20,14 +20,14 @@ final class PaywallFeaturesTests: XCTestCase {
     }
 
     func testOnlyFeaturesTheAppHasAreShownAndEachHasAName() {
-        let shown = PaywallFeatureList.shown()
+        let shown = PaywallFeatureList.shown(coachIsAvailable: false)
         XCTAssertEqual(shown.first, .dialIn, "the dial-in help leads")
         XCTAssertTrue(shown.contains(.communityAverages))
         for feature in shown {
-            XCTAssertTrue(feature.isAvailable)
+            XCTAssertTrue(feature.isAvailable(coachIsAvailable: false))
             XCTAssertNotNil(feature.name, "\(feature) is shown without a name")
         }
-        for feature in PaywallFeature.allCases where !feature.isAvailable {
+        for feature in PaywallFeature.allCases where !feature.isAvailable(coachIsAvailable: true) {
             XCTAssertNil(feature.name, "\(feature) is not built yet, so it must not be named")
             XCTAssertFalse(shown.contains(feature))
         }

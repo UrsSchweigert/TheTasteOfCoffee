@@ -23,6 +23,9 @@ struct SettingsScreen: View {
     @State private var isShowingSharingPaywall = false
     /// The shelf statistics switch (ADR 0086 point 4).
     @State private var shelfStatistics: ShelfStatisticsModel
+    /// The coach consent, its credits and the review switch (ADR 0078).
+    @State private var coach: CoachSettingsModel
+    @Environment(\.resolvedCoachService) private var coachService
     @State private var localData: LocalDataModel?
     /// The nearby section's choices (M2-T73b); nil in previews, which show no section.
     private let nearby: NearbySettingsModel?
@@ -67,6 +70,7 @@ struct SettingsScreen: View {
         _model = State(initialValue: SettingsModel(store: store, backup: backup, folders: folders))
         _sharingRow = State(initialValue: SharingRowModel(store: store))
         _shelfStatistics = State(initialValue: ShelfStatisticsModel(store: store))
+        _coach = State(initialValue: CoachSettingsModel(store: store))
         _localData = State(initialValue: account.map { LocalDataModel(account: $0) })
     }
 
@@ -109,6 +113,7 @@ struct SettingsScreen: View {
             model.reload()
             sharingRow.reload()
             shelfStatistics.reload()
+            coach.reload()
             localData?.reload()
         }
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: store)) { _ in
@@ -116,6 +121,7 @@ struct SettingsScreen: View {
             model.reload()
             sharingRow.reload()
             shelfStatistics.reload()
+            coach.reload()
         }
         .onReceive(NotificationCenter.default.publisher(for: SharingSyncState.didChangeNotification, object: store.shared.sharing).receive(on: DispatchQueue.main)) { _ in
             sharingRow.reload()
@@ -125,6 +131,11 @@ struct SettingsScreen: View {
         }
         .task {
             await pullIfSharingIsBehind()
+        }
+        .task {
+            // A person with paid access asks the coach's status once; a free person asks nothing.
+            let paid = await entitlementProvider?.current().canAddOrEditPaidContent() ?? false
+            await coach.loadStatus(hasPaidAccess: paid, service: coachService)
         }
     }
 
@@ -152,6 +163,8 @@ struct SettingsScreen: View {
         case .testData: testDataRows
         case .consent: consentRows
         case .shelfStatistics: shelfStatisticsRows
+        case .coach: CoachSettingsRows(model: coach, part: .coach)
+        case .coachReview: CoachSettingsRows(model: coach, part: .review)
         case .notes: notesRows
         case .signOut: signOutRows
         case .deleteAccount: deleteAccountRows
