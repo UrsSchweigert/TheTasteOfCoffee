@@ -3694,16 +3694,6 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
 - acceptance:
   - A `human` issue holds the ticked checklist and the decision.
 
-### M15-T16 Docs and contract: the coach helps choose a coffee in a shop
-- status: in-progress
-- owner: contract-keeper
-- batch: alone (contract)
-- depends: M15-T4
-- implements: owner request of 2026-12-08 ("help the user in a supermarket choose a coffee"); owner choice of 2026-12-08: by scanning barcodes, not a shelf photo; extends ADR 0078 (point 3 allowed one button on the dial-in card only)
-- acceptance:
-  - An addendum to ADR 0078 and docs/04 describe it: the person scans 2 to 5 bags; fixed rules on the phone rank them against the coffees the person rated well; the model only explains the ranking and never changes it. An unknown barcode is shown as unknown and never guessed. No photo is sent. Paid and trial, same consent, same switch, same coaching credits and the same protection set (ADR 0078 addendum of 2026-12-09); no picture.
-  - The contract gets a request of ids and numbers only: candidates by position (no bean id, name or roaster), their vocabulary attributes, the rule result and a taste summary; `additionalProperties: false`; `scripts/check-no-free-text.sh` passes. Response in the fixed answer form of the ADR 0078 addendum of 2026-12-09 section 6 (topic id, ids, text of at most 600 characters).
-
 ### M15-T17 Backend: the shop explanation
 - status: todo
 - owner: backend-engineer
