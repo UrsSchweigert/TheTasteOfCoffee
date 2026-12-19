@@ -3691,14 +3691,6 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - The admin contract's `AdminCoachSession` item and the stored session record can hold a shop request (candidates by position, rank and fit, taste summary, unknown bags), its answer (topic, candidate positions, text) and outcome, with no user id, name or picture; contract-keeper changes `contracts/admin.openapi.yaml` and the free-text register first.
   - The shop route writes a record under the same rule as the dial-in route (only with `consent.coach_review` and the review switch on, 30 days, no user id, deleted with the flag and the account); the admin list and page show it read-only. Tests with the fake model client. Supersedes decision 1 of the M15-T17 implementation decisions in ADR 0078.
 
-### M15-T23 Infra: serve the shop route on the coach function
-- status: todo
-- owner: infra-engineer
-- batch: alone
-- depends: M15-T17
-- acceptance:
-  - `POST /coach/shop_explanations` is routed to the coach function behind the app authorizer with the same route throttle as the other coach routes; the entry `'POST /coach/shop_explanations'` is removed from CONTRACT_ONLY in `infra/test/api.test.ts`; the coach function's description in `infra/src/coach.ts` and the route counts in the infra tests are updated; `npm test` and `cdk synth` in `infra/` pass. Nothing is deployed.
-
 ### M15-T18 iOS: "Help me choose" with barcode scanning
 - status: todo
 - owner: ios-engineer

@@ -1,6 +1,6 @@
 // The AI coach of a stage (ADR 0078 and its addenda of 2026-12-08 and 2026-12-09; docs/05, "The coach
 // function"): one function, `cupmark-<stage>-coach`, with its own role, behind the app's API and authorizer,
-// serving POST /coach/explanations and GET /coach/status (routes.ts).
+// serving POST /coach/explanations, GET /coach/status and POST /coach/shop_explanations (routes.ts).
 //
 // Pay per use only (invariant 5): Bedrock is on demand, the function has a reserved concurrency cap and no
 // provisioned concurrency, the two switches are standard parameters. No agent, knowledge base, guardrail,
@@ -58,7 +58,7 @@ export const COACH_CHECK_LEADING_KEYS = ['USER#*', 'DELETED#*'] as const;
 export interface CoachLimits {
   /** Reserved concurrency cap (free; bounds a flood and with it the spend rate). No provisioned concurrency. */
   readonly concurrency: number;
-  /** Route-level throttle of the two coach routes (a person is held to one request per 10 seconds anyway). */
+  /** Route-level throttle of each of the three coach routes (a person is held to one request per 10 seconds anyway). */
   readonly routeRate: number;
   readonly routeBurst: number;
   /** The global monthly cap in US cents (owner, 2026-12-09: 20 USD prod, 2 USD dev). */
@@ -164,7 +164,7 @@ export function coachFunction(scope: Construct, props: CoachFunctionProps): lamb
     stage,
     part: 'coach',
     id: 'Coach',
-    description: 'Cupmark AI coach (ADR 0078): POST /coach/explanations and GET /coach/status',
+    description: 'Cupmark AI coach (ADR 0078): POST /coach/explanations, GET /coach/status and POST /coach/shop_explanations',
     memorySize: COACH_MEMORY_MB,
     timeout: Duration.seconds(COACH_FUNCTION_TIMEOUT_S),
     concurrency: limits.concurrency,
