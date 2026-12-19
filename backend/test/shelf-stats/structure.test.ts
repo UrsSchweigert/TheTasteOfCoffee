@@ -109,14 +109,14 @@ describe('no app response schema has the shape of the statistics item', () => {
   const BOX_FIELDS = Object.keys(admin.components.schemas.ShelfDaysBoxplot?.properties ?? {});
 
   it('reads the field sets from the contract', () => {
-    expect(ITEM_FIELDS.sort()).toEqual(['bags', 'bean_id', 'days_until_finished', 'finished_bags', 'finished_with_date', 'left_out', 'people']);
+    expect(ITEM_FIELDS.sort()).toEqual(['bags', 'bean_id', 'days_until_finished', 'finished_bags', 'finished_with_date', 'left_out', 'name', 'people']);
     expect(BOX_FIELDS.sort()).toEqual(['n', 'p25', 'p5', 'p50', 'p75', 'p95']);
   });
 
   it('no schema of the app contract holds the distinctive fields of the item, or the five percentiles together', () => {
     const app = schemaProperties(join(REPO, 'contracts', 'openapi.yaml'));
     expect(app.size).toBeGreaterThan(100);
-    const distinctive = ITEM_FIELDS.filter((field) => field !== 'bean_id' && field !== 'people' && field !== 'bags');
+    const distinctive = ITEM_FIELDS.filter((field) => field !== 'bean_id' && field !== 'name' && field !== 'people' && field !== 'bags');
     for (const [name, properties] of app) {
       // Any two of the distinctive fields together is the item's shape; so is the whole boxplot.
       expect(distinctive.filter((field) => properties.has(field)).length, `${name} has fields of the statistics item`).toBeLessThan(2);

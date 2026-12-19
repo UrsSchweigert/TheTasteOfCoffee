@@ -59,3 +59,6 @@ No new resource. One extra in-memory pass in the nightly job and at most a few t
 
 ## Consequences
 Tasks M16-T1 to M16-T15 in `backlog/BACKLOG.md`. `docs/04-specification.md` and `docs/05-system-design.md` get a short entry now; the lead changes invariant 4 in `CLAUDE.md` after the owner approves the wording (proposed: "...One exception, ADR 0086, owner 2026-12-09: the operator-only per-coffee shelf statistics, exact numbers, no ids").
+
+## Addendum (2026-12-19)
+Point 1 means no names of people. The coffee's own catalogue name (read-only catalogue or published curated text) may be shown next to its numbers on the admin page, response only. A person's name, or a person's own bag name, never is. Beans made from a CoffeeDB coffee hold no name on the bean item and show none.

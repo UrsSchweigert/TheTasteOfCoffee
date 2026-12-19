@@ -17,9 +17,9 @@ const flat = (text) => text.replace(/\s+/g, ' ');
 
 const entry = (extra) => ({ vocabulary_version: 7, bean_id: ID, purchase_date: '2026-12-01', ...extra });
 
-test('the versions are at least 0.44.0 (app) and 0.13.0 (admin)', () => {
+test('the versions are at least 0.44.0 (app) and 0.14.0 (admin)', () => {
   assert.ok(atLeast(app.info.version, [0, 44]), app.info.version);
-  assert.ok(atLeast(admin.info.version, [0, 13]), admin.info.version);
+  assert.ok(atLeast(admin.info.version, [0, 14]), admin.info.version);
 });
 
 test('ShelfEntryInput.finished_date is an optional CalendarDate that needs finished', () => {
@@ -115,7 +115,9 @@ test('the shelf statistics schemas refuse a mean, a median, a person, an entry i
   bad(stats({ median: 12 }));
   bad(stats({ user_id: '3f2b8c1e-5d7a-4e9b-8c3d-2a1b4c5d6e7f' }));
   bad(stats({ shelf_entry_id: ID }));
-  bad(stats({ name: 'Ethiopia Guji' }));
+  bad(stats({ name: '' }));
+  bad(stats({ name: 'x'.repeat(151) }));
+  bad(stats({ name: 42 }));
   bad(stats({ days_until_finished: { p5: 1, p25: 2, p50: 3, p75: 4, p95: 5, n: 2, mean: 3 } }));
   bad(stats({ days_until_finished: { p5: 1, p25: 2, p50: 3, p75: 4, n: 2 } }));
   bad(stats({ days_until_finished: { p5: -1, p25: 2, p50: 3, p75: 4, p95: 5, n: 2 } }));
@@ -129,7 +131,17 @@ test('the shelf statistics schemas refuse a mean, a median, a person, an entry i
   assert.notDeepEqual(adminValidate('AdminShelfStatsPage', { items: [] }), [], 'enabled is required');
 });
 
-test('no field of the statistics is a string except the bean id, the timestamp and the cursor, and every number is bounded', () => {
+test('an item may carry the catalogue name, optional, response only and marked as catalogue text', () => {
+  assert.deepEqual(adminValidate('AdminShelfStatsPage', page([stats({ name: 'Ethiopia Guji' })])), []);
+  assert.deepEqual(adminValidate('AdminShelfStatsPage', page([stats()])), []);
+  const item = admin.components.schemas.AdminShelfStatsItem;
+  assert.ok(!item.required.includes('name'));
+  assert.equal(item.properties.name['x-free-text-from'], 'open_food_facts');
+  assert.equal(item.properties.name.readOnly, true);
+  assert.equal(item.properties.name.maxLength, 150);
+});
+
+test('no field of the statistics is a string except the bean id, the name, the timestamp and the cursor, and every number is bounded', () => {
   const names = ['AdminShelfStatsPage', 'AdminShelfStatsItem', 'ShelfDaysBoxplot', 'ShelfDays'];
   const walk = (node, path, seen = new Set()) => {
     if (node?.$ref) {
@@ -148,8 +160,8 @@ test('no field of the statistics is a string except the bean id, the timestamp a
     return out;
   };
   const strings = walk({ $ref: '#/components/schemas/AdminShelfStatsPage' }, 'page');
-  const names2 = strings.map((s) => s.match(/(computed_at|next_cursor|bean_id)/)?.[1]);
-  assert.deepEqual(names2.sort(), ['bean_id', 'computed_at', 'next_cursor']);
+  const names2 = strings.map((s) => s.match(/(computed_at|next_cursor|bean_id|name)/)?.[1]);
+  assert.deepEqual(names2.sort(), ['bean_id', 'computed_at', 'name', 'next_cursor']);
   for (const name of names) assert.ok(admin.components.schemas[name].additionalProperties === false || name === 'ShelfDays', name);
   const keys = JSON.stringify(Object.keys(admin.components.schemas.ShelfDaysBoxplot.properties));
   assert.equal(keys, JSON.stringify(['p5', 'p25', 'p50', 'p75', 'p95', 'n']));

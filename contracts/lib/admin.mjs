@@ -122,6 +122,9 @@ export const ADMIN_CATALOGUE_TEXT = [
   // Since admin 0.5.0 (ADR 0088 addendum 3): the name of the coffee a scanned barcode resolves to, from the
   // catalogue or the Open Food Facts cache, on the operator's barcode lookup only.
   { schema: 'AdminBarcodeLookup', property: 'name', source: 'open_food_facts', operations: ['adminGetBarcode'] },
+  // Since admin 0.14.0 (ADR 0086 point 1): the bean's catalogue name next to its shelf numbers, on the operator's
+  // shelf statistics only.
+  { schema: 'AdminShelfStatsItem', property: 'name', source: 'open_food_facts', operations: ['adminListShelfStats'] },
   // Since admin 0.6.0 (ADR 0088 point 12, owner answer 6): the name and maker the model read off a pack, on the
   // operator's review card only. Its source is pack_reading, admin only.
   { schema: 'AdminCaptureProposal', property: 'name', source: ADMIN_PACK_READING_SOURCE, operations: ['adminListCaptureProposals'] },

@@ -390,6 +390,11 @@
           "contract": "admin",
           "pointer": "#/components/schemas/AdminBarcodeLookup/properties/name",
           "max_length": 150
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/AdminShelfStatsItem/properties/name",
+          "max_length": 150
         }
       ],
       "files": [],
