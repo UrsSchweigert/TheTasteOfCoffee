@@ -8,7 +8,7 @@ import {
   API_ENUMS, COACH_TEXT, COACH_TEXT_MAX_LENGTH, FREE_TEXT_SOURCES, checkCoachText, checkOpenApi, compileComponentSchemas, findRequestFreeText,
   lintSchemas, loadOpenApi, loadVocabularyContext,
 } from '../lib/openapi.mjs';
-import { lintAdminSchemas, loadAdminOpenApi } from '../lib/admin.mjs';
+import { checkAdminCoachText, lintAdminSchemas, loadAdminOpenApi } from '../lib/admin.mjs';
 import { CONTRACTS_DIR } from '../lib/vocabulary.mjs';
 
 const app = loadOpenApi();
@@ -213,12 +213,11 @@ test('the model-generated marker exists only in the coach text: no other schema,
   assert.equal(app.components.schemas.TutorialText['x-free-text-from'], 'tutorial');
 });
 
-test('the admin contract does not accept the model-generated marker by accident', () => {
+test('the admin contract takes the model-generated marker on the session text only', () => {
   const admin = loadAdminOpenApi();
-  assert.deepEqual(lintAdminSchemas(admin).filter((p) => p.includes('model_generated')), []);
+  assert.deepEqual(lintAdminSchemas(admin), []);
+  assert.deepEqual(checkAdminCoachText(admin), []);
   const copy = structuredClone(admin);
-  const first = Object.keys(copy.components.schemas)[0];
   copy.components.schemas.CoachText = { type: 'string', minLength: 1, maxLength: 150, readOnly: true, 'x-free-text-from': 'model_generated' };
-  assert.ok(first);
-  assertProblem(lintAdminSchemas(copy), 'model_generated is not allowed in the admin contract yet');
+  assertProblem(checkAdminCoachText(copy), 'is only allowed on');
 });

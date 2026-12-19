@@ -7,12 +7,14 @@
 // TABLE_NAME names the table, OPERATOR_CLIENT_ID is the operator app client;
 // without either, every request fails closed (500 and 403). SHELF_STATS_SWITCH_PARAMETER names the one SSM parameter
 // it reads (the shelf statistics switch, ADR 0086); without it the statistics route answers `enabled: false`.
+// COACH_REVIEW_SWITCH_PARAMETER names the other one (the coach review switch, ADR 0078 addendum section 7); without it the coach
+// session route answers `enabled: false`.
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { SSMClient } from '@aws-sdk/client-ssm';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { empty } from '../api/http.ts';
-import { SHELF_STATS_SWITCH_PARAMETER_ENV, shelfStatsSwitch } from '../coffeedb/switch.ts';
+import { COACH_REVIEW_SWITCH_PARAMETER_ENV, SHELF_STATS_SWITCH_PARAMETER_ENV, coachReviewSwitch, shelfStatsSwitch } from '../coffeedb/switch.ts';
 import { OPERATOR_CLIENT_ENV } from '../admin/operator.ts';
 import { createAdminReadApi } from '../admin/read-api.ts';
 import { adminPhotoStoreFromEnvironment } from '../images/admin-photo-store.ts';
@@ -20,6 +22,7 @@ import { AdminRepository } from '../repository/admin-repository.ts';
 import { CuratedStore } from '../repository/curated-store.ts';
 import { hasUploadedTutorialPhoto } from '../repository/tutorial-photo-read.ts';
 import { listUnverifiedBeans } from '../repository/unverified-beans-read.ts';
+import { CoachSessionReader } from '../coach/sessions-read.ts';
 import { ShelfStatsReader } from '../shelf-stats/read.ts';
 
 /** The same variable name as the API's (src/api/config.ts, not imported: that file pulls the SSM client into this bundle). */
@@ -39,6 +42,8 @@ function build(): typeof api {
       console.log(JSON.stringify(entry));
     },
   });
+  const coachSessions = new CoachSessionReader({ client, tableName });
+  const ssm = new SSMClient({});
   return createAdminReadApi({
     store: new AdminRepository({ client, tableName }),
     curated: {
@@ -51,10 +56,15 @@ function build(): typeof api {
     photos: adminPhotoStoreFromEnvironment(process.env.PHOTO_BUCKET),
     // Tutorial photos of the operator, draft or published (M10-T16): a read of the upload item only.
     tutorials: { hasUploadedPhoto: (photoId) => hasUploadedTutorialPhoto(client, tableName, photoId) },
-    // The operator shelf statistics (ADR 0086): the one SSM read of this function is that stage switch (GetParameter on one named parameter).
+    // The operator shelf statistics (ADR 0086): one of the two SSM reads of this function (GetParameter on one named parameter).
     shelfStats: {
-      enabled: shelfStatsSwitch({ parameterName: process.env[SHELF_STATS_SWITCH_PARAMETER_ENV], client: new SSMClient({}) }),
+      enabled: shelfStatsSwitch({ parameterName: process.env[SHELF_STATS_SWITCH_PARAMETER_ENV], client: ssm }),
       readPage: (options) => shelfStats.readPage(options),
+    },
+    // The operator's coach session list (ADR 0078 addendum section 7): the review stage switch, the other SSM read of this function.
+    coachSessions: {
+      enabled: coachReviewSwitch({ parameterName: process.env[COACH_REVIEW_SWITCH_PARAMETER_ENV], client: ssm }),
+      readPage: (options) => coachSessions.readPage(options),
     },
     operatorClientId: process.env[OPERATOR_CLIENT_ENV],
     log: (entry) => {

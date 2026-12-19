@@ -3722,18 +3722,6 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - Scan 2 to 5 barcodes, see the ranked list at once, then the AI explanation with its label; offline, switched off or at any credit limit the ranked list still works; the credits left are shown as on the card. Scanning here adds nothing to the shelf.
   - Strings en and de; no text field; 44 pt targets; unit and UI tests; `scripts/check-no-free-text.sh` passes.
 
-### M15-T20 Admin contract and page: the coach session review list
-- status: todo
-- owner: backend-engineer (contract-keeper first for `contracts/admin.openapi.yaml`)
-- batch: alone (admin page)
-- depends: M15-T19
-- implements: ADR 0078 addendum of 2026-12-09 section 7; ADR 0048
-- acceptance:
-  - `contracts/admin.openapi.yaml`: `GET /admin/coach_sessions` (newest first, paged, filter by day, topic and outcome only), each item with the record's fields and its expiry date; no user id or review key in the response; the answer text marked with the model-generated response-only marker of M15-T4; the free-text check passes.
-  - The admin route behind the operator authorizer only (M4-T38); the admin page gains a read-only "Coach sessions" view showing each record with the label "Written by AI" next to the text and the 30-day expiry; nothing on the page can identify or contact the person. Tests for the route (operator token only, app token refused) and the view.
-  - While the review switch is off the route answers "not enabled" and the view is hidden.
-  - The list skips every record whose `expires_at` has passed (DynamoDB deletes expired items late, sometimes days later), so the 30-day promise holds as the operator sees it; a test shows an expired record that is still in the table is not listed.
-
 ### M15-T21 iOS: the coach review switch in onboarding and Settings
 - status: todo
 - owner: ios-engineer
