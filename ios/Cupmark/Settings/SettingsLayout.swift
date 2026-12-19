@@ -46,6 +46,8 @@ enum SettingsRow: CaseIterable, Hashable, Sendable {
     case localData
     /// The consent switch (M2-T29).
     case consent
+    /// The shelf statistics switch (ADR 0086 point 4).
+    case shelfStatistics
     /// Where private notes live (M4-T20).
     case notes
     /// Sign Out (M2-T51).
@@ -77,7 +79,7 @@ enum SettingsLayout {
     static func rows(in group: SettingsGroup) -> [SettingsRow] {
         switch group {
         case .yourData: return [.methods, .nearby, .photoBackup, .freshnessReminders, .export, .localData, .testData]
-        case .privacy: return [.consent, .notes, .signOut, .deleteAccount]
+        case .privacy: return [.consent, .shelfStatistics, .notes, .signOut, .deleteAccount]
         case .subscription: return [.subscription]
         case .about: return [.whatsNew, .explainerVideo, .sources, .feedback, .rateApp]
         }

@@ -30,7 +30,7 @@ final class SharingScreensUITests: XCTestCase {
         XCTAssertTrue(UITestKit.element("onboarding-line-seen", in: app).exists)
         XCTAssertTrue(UITestKit.element("onboarding-line-never", in: app).exists)
         XCTAssertTrue(UITestKit.element("onboarding-sharing-subscribers-off", in: app).exists, "the line about subscribers")
-        XCTAssertEqual(app.switches.count, 0, "no switch and no tick box for the ratings")
+        XCTAssertFalse(app.switches["onboarding-consent-agree"].exists, "no switch and no tick box for the ratings (the shelf statistics switch is a separate choice)")
         XCTAssertFalse(app.buttons["onboarding-skip"].exists, "the sharing screen has no Skip")
         XCTAssertTrue(app.buttons["info-onboarding-sharing"].exists, "the full text is one tap away")
         XCTAssertGreaterThanOrEqual(app.buttons["onboarding-finish"].frame.height, 44, "a 44 point button")

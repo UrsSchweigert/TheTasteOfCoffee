@@ -75,7 +75,9 @@ enum UITestSharing {
 ///
 /// The entitlement of the answers is the launch's (`-CupmarkUITestEntitlement`). A person who is subscribed has the
 /// opt-out available; whoever is not does not. Every `PUT` is noted in the traffic marker as
-/// `/profile#put-opt-out-true`, `#put-opt-out-false` or `#put-opt-out-none`, so a test can say what the write carried.
+/// `/profile#put-opt-out-true`, `#put-opt-out-false` or `#put-opt-out-none`, so a test can say what the write carried, and
+/// the same for the shelf statistics flag (`#put-shelf-stats-true`, `-false`, `-none`). The answers carry the flag as the server
+/// holds it; a write without the flag answers off.
 /// After the first `PUT` that carried an opt-out of `true`, the stub is "lapsed": every later answer says the person is
 /// free, counts in the combined numbers and has no opt-out, which is what the server says after a subscription ended.
 enum UITestSharingNetwork {
@@ -85,6 +87,8 @@ enum UITestSharingNetwork {
         var hasProfile = false
         var optOut = false
         var isLapsed = false
+        /// What the server holds for `contribute_shelf_statistics`: a write without it stores false, as the real server does.
+        var shelfStatistics = false
     }
 
     private static let lock = NSLock()
@@ -121,7 +125,11 @@ enum UITestSharingNetwork {
         let subscribed = !state.isLapsed && entitlement(arguments: arguments) == .subscribed
         let profile = API.Profile(
             locale: VocabularyLanguage.current,
-            consent: API.Consent(contributeToAggregates: false, sharingOptOut: subscribed ? state.optOut : nil),
+            consent: API.Consent(
+                contributeToAggregates: false,
+                sharingOptOut: subscribed ? state.optOut : nil,
+                contributeShelfStatistics: state.shelfStatistics
+            ),
             entitlement: API.Entitlement(state: state.isLapsed ? .free : entitlement(arguments: arguments)),
             sharing: API.Sharing(countsInAggregates: !(subscribed && state.optOut), optOutAvailable: subscribed)
         )
@@ -157,6 +165,10 @@ enum UITestSharingNetwork {
             let sent = body().flatMap { try? JSONDecoder().decode(API.ProfileInput.self, from: $0) }
             let optOut = sent?.consent.sharingOptOut
             UITestTraffic.note("/profile#put-opt-out-\(optOut.map { $0 ? "true" : "false" } ?? "none")")
+            let shelfStatistics = sent?.consent.contributeShelfStatistics
+            UITestTraffic.note("/profile#put-shelf-stats-\(shelfStatistics.map { $0 ? "true" : "false" } ?? "none")")
+            // As the server does (ADR 0086 point 4): an omitted flag is stored as off.
+            current.shelfStatistics = shelfStatistics ?? false
             current.hasProfile = true
             current.optOut = optOut ?? current.optOut
             let answer = (status: 200, body: profileBody(current, arguments: arguments))

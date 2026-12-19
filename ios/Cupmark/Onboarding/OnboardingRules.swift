@@ -70,10 +70,12 @@ enum OnboardingRules {
 
     /// The profile onboarding sends. Not agreeing is the default (D1): `agreed` is true only
     /// after the user turned the agree control on and finished.
-    static func profile(agreed: Bool, preferredLanguages: [String]) -> API.Profile {
+    /// `shelfStatistics` is the separate shelf statistics switch (ADR 0086 point 4), nil when it was not shown;
+    /// it is never taken from `agreed`.
+    static func profile(agreed: Bool, shelfStatistics: Bool? = nil, preferredLanguages: [String]) -> API.Profile {
         API.Profile(
             locale: profileLocale(preferredLanguages: preferredLanguages),
-            consent: API.Consent(contributeToAggregates: agreed)
+            consent: API.Consent(contributeToAggregates: agreed, contributeShelfStatistics: shelfStatistics)
         )
     }
 }

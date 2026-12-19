@@ -45,6 +45,7 @@ struct SharingNoticeMarker: @unchecked Sendable {
             defaults.removeObject(forKey: name)
         }
         SharingLapseFlag.forgetAll(in: defaults)
+        ShelfStatisticsChoiceMarker(defaults: defaults).forget()
     }
 
     /// Forgets the device's markers (the deletion paths, where no instance is at hand).
