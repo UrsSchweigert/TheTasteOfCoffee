@@ -637,3 +637,7 @@ The `PUT /profile` answer is the stored profile plus `sharing` while the switch 
 ### Highlight pool country code: admin 0.12.0 (M19-T96, ADR 0053 point 3)
 
 `AdminHighlightPoolItem` carries `country_code` (`CountryCode`, response only, server generated) together with `country_id`, so the admin page shows the country's name in the page's language (`Intl.DisplayNames`) instead of the opaque id. The country filter still sends only `country_id`. No new free text and no register entry; the app contract is unchanged.
+
+### Shelf statistics: the coffee's name, admin 0.14.0 (M16-T22, ADR 0086 point 1)
+
+`AdminShelfStatsItem` gains an optional `name` (string, 1 to 150, `readOnly`, `x-free-text-from: open_food_facts`): the bean's catalogue name, so the operator sees which coffee a bean id is. Response only, operator only, never accepted from a client; absent when the bean has no catalogue name; a person's own bag name never reaches the server. The numbers are unchanged. No new exception: it is the existing catalogue text (register entry `catalogue_text_open_food_facts`, path added). The app contract is unchanged.

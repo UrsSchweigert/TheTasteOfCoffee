@@ -3823,7 +3823,7 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - Know before building: every profile write now carries the flag (M16-T9), and a profile the server never confirmed meets the server's with "on only if both sides say on", so a yes given on a new or offline device can be dropped when the server already holds an explicit off. Decide whether onboarding tells the person or asks again after the first profile answer. The Debug UI stub for `PUT /profile` (UITestSharing) answers without the flag; align it with the real server (an omitted flag answers off) when adding the UI tests.
 
 ### M16-T22 Contract, backend and admin page: the coffee's name on the shelf statistics
-- status: todo
+- status: in-progress
 - owner: contract-keeper, then backend-engineer
 - batch: alone (contract), then shelf-stats-name
 - depends: M16-T13

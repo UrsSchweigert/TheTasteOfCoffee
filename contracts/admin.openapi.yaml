@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.13.0
+  version: 0.14.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -35,7 +35,7 @@ info:
     pair under /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal), so GET
     /tutorial_pictures/{picture_id} answers 404 for it; audit/v7 adds its decision id. Since 0.12.0
     (M19-T96) each item of GET /admin/highlight_pool that has a country_id also carries country_code, so the page can show the country's name in the page's language.
-    Since 0.13.0 (M16-T4, ADR 0086) GET /admin/shelf_stats gives the operator, per coffee, how many people have it on a shelf and a boxplot of the days bags stayed on the shelf: counts and numbers only, no name, no user id, no shelf entry id, no mean. Every other string is an id
+    Since 0.13.0 (M16-T4, ADR 0086) GET /admin/shelf_stats gives the operator, per coffee, how many people have it on a shelf and a boxplot of the days bags stayed on the shelf: counts and numbers only, no name, no user id, no shelf entry id, no mean. Since 0.14.0 (M16-T22) each item may also carry the coffee's catalogue name (response only, operator only, marked x-free-text-from, absent when the bean has none). Every other string is an id
     from contracts/audit/v7/audit.json (or an API enum of contracts/openapi.yaml,
     or a vocabulary id bound by x-vocabulary),
     a server-generated id or other value with an anchored pattern, or a
@@ -3827,13 +3827,29 @@ components:
     AdminShelfStatsItem:
       description: >-
         The shelf statistics of one coffee (ADR 0086). Counts and numbers
-        only: no mean, no name, no user id, no shelf entry id.
+        only: no mean, no user id, no shelf entry id. Since 0.14.0 the item
+        may carry the coffee's catalogue name, so the operator sees which
+        coffee a bean id is; it is the catalogue's text and never a person's.
       type: object
       additionalProperties: false
       required: [bean_id, people, bags, finished_bags, finished_with_date, left_out, days_until_finished]
       properties:
         bean_id:
           $ref: '#/components/schemas/Id'
+        name:
+          description: >-
+            The bean's catalogue name (the product name from Open Food Facts
+            or a published curated entry). Catalogue text, response only,
+            shown to the operator as plain text, never accepted from a client.
+            Absent when the bean has no catalogue name. A person's own bag
+            name never reaches the server and is never shown here. One marker
+            covers both sources, a known simplification (as for
+            AdminBarcodeLookup.name).
+          type: string
+          minLength: 1
+          maxLength: 150
+          readOnly: true
+          x-free-text-from: open_food_facts
         people:
           description: Different people with at least one bag of this coffee.
           $ref: '#/components/schemas/Counter'

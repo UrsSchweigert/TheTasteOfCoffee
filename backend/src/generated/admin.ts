@@ -662,6 +662,7 @@ export type ShelfDaysBoxplot = z.infer<typeof ShelfDaysBoxplotSchema>;
 
 export const AdminShelfStatsItemSchema = z.strictObject({
   bean_id: IdSchema,
+  name: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 150, { error: 'Too long' }).optional(),
   people: CounterSchema,
   bags: CounterSchema,
   finished_bags: CounterSchema,
