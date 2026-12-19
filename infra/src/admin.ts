@@ -31,6 +31,13 @@ import { CupmarkAdminCapture } from './admin-capture.ts';
 import { CupmarkAdminTutorials, TUTORIAL_PHOTO_PREFIX } from './tutorials.ts';
 import { CupmarkAdminHighlight } from './admin-highlight.ts';
 import { CupmarkAdminSite } from './admin-site.ts';
+import {
+  SHELF_STATS_LEADING_KEYS,
+  SHELF_STATS_READ_ACTIONS,
+  SHELF_STATS_SWITCH_ENV,
+  shelfStatsSwitchParameter,
+  shelfStatsSwitchReadStatement,
+} from './shelf-stats.ts';
 import { ACCESS_TOKEN_VALIDITY, ID_TOKEN_VALIDITY } from './identity.ts';
 
 /** Physical name of the admin pool: `cupmark-<stage>-operator` (ADR 0048). */
@@ -91,6 +98,8 @@ export const ADMIN_READ_ROUTES: readonly string[] = [
   '/admin/thresholds',
   // The draft picture preview of the Tutorials page (ADR 0092 point 5, M10-T20): the function reads `tutorial/*` only.
   '/admin/photos/{photo_id}',
+  // The operator-only shelf statistics (ADR 0086 point 2): read behind the stage switch, off by default.
+  '/admin/shelf_stats',
 ];
 
 export interface AdminLimits {
@@ -214,6 +223,7 @@ export class CupmarkAdmin extends Construct {
         TABLE_NAME: data.table.tableName,
         OPERATOR_CLIENT_ID: this.client.userPoolClientId,
         PHOTO_BUCKET: data.photoBucket.bucketName,
+        [SHELF_STATS_SWITCH_ENV]: shelfStatsSwitchParameter(stage),
       },
       statements: [
         new iam.PolicyStatement({
@@ -230,6 +240,15 @@ export class CupmarkAdmin extends Construct {
           actions: [...ADMIN_READ_PHOTO_ACTIONS],
           resources: [data.photoBucket.arnForObjects(`${TUTORIAL_PHOTO_PREFIX}*`)],
         }),
+        // ADR 0086: the statistics items of the one admin-only partition, read only (Query and GetItem, no Scan).
+        new iam.PolicyStatement({
+          sid: 'ShelfStatsRead',
+          actions: [...SHELF_STATS_READ_ACTIONS],
+          resources: [tableArn],
+          conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...SHELF_STATS_LEADING_KEYS] } },
+        }),
+        // The one SSM exception of this role: a read of the shelf statistics switch, by its exact ARN.
+        shelfStatsSwitchReadStatement(this, stage),
         new iam.PolicyStatement({
           sid: 'FeedbackIndex',
           actions: [...ADMIN_READ_INDEX_ACTIONS],

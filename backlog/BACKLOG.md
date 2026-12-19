@@ -3831,6 +3831,7 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - acceptance:
   - `ShelfItem` (or a scan-only schema) must read `createdAt`: today it does not list it and zod strips unknown keys, so the pass would see no start day.
   - In the existing nightly job, behind the stage switch (off by default): per bean, from the shelf entries of people whose profile has `contribute_shelf_statistics` true: distinct people, bags, finished bags, finished with a finished date, left out (finished date before the `createdAt` day), and the five percentiles of the days (`createdAt` UTC day to `finished_date`, linear interpolation) plus n; no mean. Written as one item per bean under an admin-only prefix that carries no user id or shelf entry id and a `computed_at`; the set is replaced each night.
+  - Key layout and IAM from M16-T21: partition `ADMIN#SHELFSTATS`, sort keys `BEAN#<bean_id>` and `META` (the run's `computed_at`); the switch is the SSM parameter named in the env var `SHELF_STATS_SWITCH_PARAMETER`; the role's `LeadingKeys` condition means the statistics items go in their own `BatchWriteItem` calls, never mixed with aggregate items.
   - Switch off: the stored set is deleted and nothing is computed. A failed or partial scan writes no statistics items.
   - Tests: one person (exact, not suppressed); a person who consented only to aggregates is not counted; a person with only the new flag is counted; withdrawn flag and deleted account vanish at the next run; one person with two bags of a bean counts one person; percentiles for n = 1, 2, 5 and an even and odd n against hand-computed values, no mean in the item; a finished bag without a date or an old bag has no duration; switch off removes the items; a failed scan leaves no new items.
 
@@ -3842,6 +3843,7 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - implements: ADR 0086 point 2
 - acceptance:
   - The admin handler serves the route behind the operator authorizer; a non-operator gets 403; switch off answers `enabled: false` and no numbers. Every admin of the operator group can read it (ADR 0086).
+  - Remove the temporary exemptions M16-T21 left: the `SHELF_STATS_ROUTE` filter in `infra/test/admin.test.ts` and the `NOT_FROM_A_COMMAND` entry for `admin-read` `ssm:GetParameter` in `infra/test/iam-from-code.test.ts`; decide whether the new key builder joins `ADMIN_READ_LEADING_KEYS` (`infra/test/admin-leading-keys.test.ts` compares the list with the read modules) or stays beside it. Key layout: partition `ADMIN#SHELFSTATS`, sort key `BEAN#<bean_id>`, meta item `META`; switch parameter name in the env var `SHELF_STATS_SWITCH_PARAMETER`.
   - Structural test: no file under the app API handlers, the export, `readAggregate` or the paid routes imports the statistics module or its key prefix, and no app response schema contains the statistics item's shape (its field set, not bare words such as `n` or `bags`). `npm test` in `backend/` passes.
 
 ### M16-T13 Admin page: the shelf statistics view
@@ -3915,18 +3917,6 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - needs: human. A `human` issue for the owner with this text: "The owner wants data sharing on by default, with a way for anyone to turn it off. A pre-ticked box is generally not valid consent under the GDPR (CJEU Planet49). Ask the lawyer: (a) can a pre-set switch work as consent in any wording, (b) can the sharing rest on another legal basis such as legitimate interest, with a notice and an easy objection, or (c) must it stay an active tick; (d) the exact screen wording in en and de and the privacy page; (e) whether people who joined before the change must be asked again; (f) whether the shelf statistics flag of ADR 0086 may share the default; (g) the App Privacy answers; (h) that the commercial purpose (negotiating deals and discounts with roasters using combined data) is named in the consent text and the privacy page, that the text says "helps us" and never that sharing is required, and that no personal or per-person data is passed to roasters (only combined numbers with at least 3 people leave the operator; the exact admin-only numbers never do). Until the answer the default stays off and nothing ships." The owner also decides after the answer; if the answer is (c) the ADR is withdrawn and T16 to T19 are closed unbuilt.
 - acceptance:
   - The answer and the owner's go are recorded in the issue; each required change is a task; the build switch is turned on only after both.
-
-### M16-T21 Infra: the route, the switch parameter and the narrowest IAM for the shelf statistics
-- status: todo
-- owner: infra-engineer
-- batch: alone (infra)
-- depends: M16-T4
-- implements: ADR 0086 points 2, 6; ADR 0054 guardrails for any dev deploy
-- acceptance:
-  - `GET /admin/shelf_stats` is added to the fixed admin route list in `infra/src/admin.ts` behind the operator authorizer, and the route-count test in `infra/test/admin.test.ts` (today exactly 10 routes) is updated to 11 with a test that the route is operator-only.
-  - A stage switch for the feature is an SSM parameter created in infra like the existing switches (`infra/src/api.ts`), value off by default in every stage. The admin-read role may read only that one parameter (docs/05 says the role has no write, Scan, S3 or SSM today: this is the one narrow exception, written there); the nightly role may read it and may delete only the statistics items (the admin-only key prefix) when the switch is off, and write them when on; no new Scan permission for the admin-read role, no new resource with a fixed fee.
-  - docs/05 is updated (route list, the exception, the roles); `npm test` in `infra/` and `cdk synth` pass. No deploy by this task.
-
 
 ## M17 Deploy role hardening (follow-up of issue #475, ADR 0054 addendum 2026-12-09)
 

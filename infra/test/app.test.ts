@@ -109,7 +109,7 @@ describe('the Cupmark app', () => {
         'AWS::Lambda::EventSourceMapping': 1,
         'AWS::IAM::Role': 15,
         // The tutorials switch and the sharing switch, created off (M10-T18, ADR 0102).
-        'AWS::SSM::Parameter': 2,
+        'AWS::SSM::Parameter': 3,
         // M3-T11 and M3-T9: one jobs group, the weekly export schedule (no Lambda) and the nightly one.
         'AWS::Scheduler::ScheduleGroup': 1,
         'AWS::Scheduler::Schedule': 3,

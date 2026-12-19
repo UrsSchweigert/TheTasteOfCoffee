@@ -47,7 +47,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   it('adds no other parameter than the tutorials switch and this one', () => {
     expect(ofType('AWS::SSM::Parameter').map(([, r]) => r.Properties.Name).sort()).toEqual(
-      [`/cupmark/${stage}/sharing-enabled`, `/cupmark/${stage}/tutorials-enabled`].sort(),
+      [`/cupmark/${stage}/sharing-enabled`, `/cupmark/${stage}/shelf-stats-enabled`, `/cupmark/${stage}/tutorials-enabled`].sort(),
     );
   });
 
@@ -79,8 +79,8 @@ describe.each(STAGES)('stage %s', (stage) => {
   it('gives the nightly role no wider SSM access, no Scan change and no write beyond the existing ones', () => {
     const role = ofType('AWS::IAM::Role').find(([, r]) => r.Properties.RoleName === `cupmark-${stage}-nightly-aggregates`)?.[1];
     if (role === undefined) throw new Error('nightly role missing');
-    expect(ssmStatements(role).map((s) => s.Sid)).toEqual(['SharingSwitch']);
-    expect(statementsOf(role).map((s) => s.Sid)).toEqual(['Logs', 'ScanTable', 'WriteAggregates', 'WriteAudit', 'SharingSwitch']);
+    expect(ssmStatements(role).map((s) => s.Sid)).toEqual(['SharingSwitch', 'ShelfStatsSwitch']);
+    expect(statementsOf(role).map((s) => s.Sid)).toEqual(['Logs', 'ScanTable', 'WriteAggregates', 'WriteAudit', 'SharingSwitch', 'WriteShelfStats', 'ShelfStatsSwitch']);
     const scan = statementsOf(role).find((s) => s.Sid === 'ScanTable');
     expect(scan).toMatchObject({ Action: 'dynamodb:Scan' });
     expect(JSON.stringify(scan?.Resource)).not.toContain('index');
