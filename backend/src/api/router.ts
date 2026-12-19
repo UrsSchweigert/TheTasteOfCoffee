@@ -73,7 +73,7 @@
 // GET /catalogue_daily, "New today" (catalogue-daily.ts, ADR 0073): paid, the
 // same up to three coffees for every caller on a UTC day; the caller is not read.
 //
-// The AI coach: POST /coach/explanations and GET /coach/status (coach/api.ts, ADR 0078), paid and
+// The AI coach: POST /coach/explanations, POST /coach/shop_explanations and GET /coach/status (coach/api.ts, ADR 0078), paid and
 // trial, with consent; refusals carry a CoachError body. Their log line adds the outcome code, the token counts
 // and the duration, never a prompt or an answer. A PUT /profile that sets `consent.coach_review` to false
 // deletes the session records and replaces the review key (through `coachReview`); DELETE /account

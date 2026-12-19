@@ -592,7 +592,7 @@ The set is exactly the handlers that check the tier today (a grep of `backend/sr
 | `putCatalogueCoffeeLookResult` | `PUT /catalogue_coffees/{catalogue_coffee_id}/look_result` | `api/look-result.ts` |
 | `getCatalogueDaily` | `GET /catalogue_daily` | `api/router.ts` (ADR 0093) |
 | `postCoachExplanation` | `POST /coach/explanations` | `coach/api.ts` (`isPaid`) |
-| `postCoachShopExplanation` | `POST /coach/shop_explanations` | `coach/api.ts` (`isPaid`; backend task M15-T17) |
+| `postCoachShopExplanation` | `POST /coach/shop_explanations` | `coach/api.ts` (`isPaid`) |
 | `getCoachStatus` | `GET /coach/status` | `coach/api.ts` (`isPaid`) |
 
 Not marked: `GET /shelf_community` (never 403; a locked part is a `locked` status).

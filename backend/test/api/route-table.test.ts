@@ -96,8 +96,7 @@ const NOT_SERVED_HERE = (path: string): boolean =>
   path === '/health' ||
   path.startsWith('/curated_makers') ||
   path.startsWith('/contributor') ||
-  path.startsWith('/contributions') ||
-  path === '/coach/shop_explanations'; // in the contract since 0.45.0, served by the backend task that follows
+  path.startsWith('/contributions');
 
 describe('the app route table against contracts/openapi.yaml', () => {
   const served = new Map<string, PathRoute & { readonly operation: string; readonly guard?: InputGuard | undefined; readonly paid?: true }>();
@@ -127,7 +126,7 @@ describe('the app route table against contracts/openapi.yaml', () => {
   it('a route declares its input guard from the contract: bare where the operation has neither query parameters nor a body, no_query where it has a body and no query parameters', () => {
     // The routes that check their own input: the lists and filters (query parameters), the coach routes
     // (their own order of checks, ADR 0078) and the routes whose contract takes a body of their own kind.
-    const OWN_INPUT = new Set(['postCoachExplanation', 'getCoachStatus']);
+    const OWN_INPUT = new Set(['postCoachExplanation', 'postCoachShopExplanation', 'getCoachStatus']);
     for (const [key, route] of served) {
       const operation = declared.get(key);
       if (operation === undefined) throw new Error(key);

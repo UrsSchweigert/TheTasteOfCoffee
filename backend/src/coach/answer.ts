@@ -8,8 +8,8 @@
 // ever returned (the app shows its own fixed line).
 //
 // Pure, and nothing here logs: the rule that failed is a fixed id, never the text.
-import { CoachAnswerTextSchema, CoachTopicSchema, DialinChangeSchema } from '../generated/contract.ts';
-import type { CoachTopic, DialinChange, Locale } from '../generated/contract.ts';
+import { CoachAnswerTextSchema, CoachShopPositionSchema, CoachTopicSchema, DialinChangeSchema } from '../generated/contract.ts';
+import type { CoachShopPosition, CoachTopic, DialinChange, Locale } from '../generated/contract.ts';
 
 /** Why an answer was dropped: one fixed id per rule. */
 export const ANSWER_RULES = [
@@ -40,8 +40,6 @@ export type AnswerCheck = { readonly ok: true; readonly answer: CheckedAnswer } 
 
 /** The one stop reason of a complete answer (Bedrock Converse). */
 export const COMPLETE_STOP_REASON = 'end_turn';
-
-const KEYS = new Set(['topic', 'change_ids', 'text']);
 
 const LINK = /(?:[a-z][a-z0-9+.-]*:\/\/|\bhttps?:|\bmailto:|\bwww\.|[^\s@]+@[^\s@]+\.[a-z]{2,}|\b[a-z0-9-]+\.(?:com|net|org|de|eu|at|ch|uk|io|co|info|shop|store|app|coffee|biz|me|ly)\b)/iu;
 /** Markdown, HTML and template characters. A plain explanation needs none of them; `_` also catches an id copied into the text. */
@@ -88,11 +86,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** What differs between the two answer forms: the key of the list that names what the text talks about, and how one item of it is read. */
+interface ListForm<T> {
+  readonly key: string;
+  readonly maxItems: number;
+  readonly parse: (value: unknown) => T | undefined;
+  /** The items the request has; an answer may name only these. */
+  readonly allowed: readonly T[];
+}
+
+type FormCheck<T> = { readonly ok: true; readonly topic: CoachTopic; readonly items: readonly T[]; readonly text?: string } | { readonly ok: false; readonly rule: AnswerRule };
+
 /**
- * Checks the model's raw output against the fixed form, for the request's change ids and
- * language. Never throws.
+ * The one check of the fixed form: one JSON object with exactly the keys `topic`, the list and `text`
+ * (the text may be left out only with the topic not_coffee). The list rules keep the ids
+ * `bad_change_ids` and `change_not_in_request` for both forms (they are the admin contract's closed list).
  */
-export function checkAnswer(output: { readonly text: string; readonly stopReason: string }, request: { readonly change_ids: readonly DialinChange[]; readonly language: Locale }): AnswerCheck {
+function checkForm<T>(output: { readonly text: string; readonly stopReason: string }, language: Locale, form: ListForm<T>): FormCheck<T> {
   if (output.stopReason !== COMPLETE_STOP_REASON) return { ok: false, rule: 'incomplete' };
   const raw = output.text.trim();
   if (!raw.startsWith('{') || !raw.endsWith('}')) return { ok: false, rule: 'not_json' };
@@ -104,27 +114,72 @@ export function checkAnswer(output: { readonly text: string; readonly stopReason
   }
   if (!isRecord(value)) return { ok: false, rule: 'not_json' };
   const keys = Object.keys(value);
-  if (keys.some((key) => !KEYS.has(key)) || !keys.includes('topic') || !keys.includes('change_ids')) return { ok: false, rule: 'other_keys' };
+  if (keys.some((key) => !(key === 'topic' || key === 'text' || key === form.key)) || !keys.includes('topic') || !keys.includes(form.key)) return { ok: false, rule: 'other_keys' };
 
   const topic = CoachTopicSchema.safeParse(value.topic);
   if (!topic.success) return { ok: false, rule: 'unknown_topic' };
 
-  const ids = value.change_ids;
-  if (!Array.isArray(ids) || ids.length > request.change_ids.length) return { ok: false, rule: 'bad_change_ids' };
-  const changes: DialinChange[] = [];
-  for (const id of ids) {
-    const parsed = DialinChangeSchema.safeParse(id);
-    if (!parsed.success || changes.includes(parsed.data)) return { ok: false, rule: 'bad_change_ids' };
-    if (!request.change_ids.includes(parsed.data)) return { ok: false, rule: 'change_not_in_request' };
-    changes.push(parsed.data);
+  const ids = value[form.key];
+  if (!Array.isArray(ids) || ids.length > form.maxItems) return { ok: false, rule: 'bad_change_ids' };
+  const items: T[] = [];
+  for (const id of ids as unknown[]) {
+    const parsed = form.parse(id);
+    if (parsed === undefined || items.includes(parsed)) return { ok: false, rule: 'bad_change_ids' };
+    if (!form.allowed.includes(parsed)) return { ok: false, rule: 'change_not_in_request' };
+    items.push(parsed);
   }
 
   // not_coffee: the model's text, if any, is dropped and never returned.
-  if (topic.data === 'not_coffee') return { ok: true, answer: { topic: 'not_coffee', change_ids: changes } };
+  if (topic.data === 'not_coffee') return { ok: true, topic: 'not_coffee', items };
 
   const text = value.text;
   if (typeof text !== 'string') return { ok: false, rule: 'text_missing' };
-  const rule = textRule(text, request.language);
+  const rule = textRule(text, language);
   if (rule !== undefined) return { ok: false, rule };
-  return { ok: true, answer: { topic: topic.data, change_ids: changes, text } };
+  return { ok: true, topic: topic.data, items, text };
+}
+
+/**
+ * Checks the model's raw output against the fixed form, for the request's change ids and
+ * language. Never throws.
+ */
+export function checkAnswer(output: { readonly text: string; readonly stopReason: string }, request: { readonly change_ids: readonly DialinChange[]; readonly language: Locale }): AnswerCheck {
+  const checked = checkForm(output, request.language, {
+    key: 'change_ids',
+    maxItems: request.change_ids.length,
+    parse: (id) => {
+      const parsed = DialinChangeSchema.safeParse(id);
+      return parsed.success ? parsed.data : undefined;
+    },
+    allowed: request.change_ids,
+  });
+  if (!checked.ok) return checked;
+  return { ok: true, answer: { topic: checked.topic, change_ids: checked.items, ...(checked.text === undefined ? {} : { text: checked.text }) } };
+}
+
+export interface CheckedShopAnswer {
+  readonly topic: CoachTopic;
+  readonly candidate_positions: readonly CoachShopPosition[];
+  /** Absent when the topic is `not_coffee`. */
+  readonly text?: string;
+}
+
+export type ShopAnswerCheck = { readonly ok: true; readonly answer: CheckedShopAnswer } | { readonly ok: false; readonly rule: AnswerRule };
+
+/**
+ * The same check for the shop answer (`topic`, `candidate_positions`, `text`): every position must be
+ * a position of the request, none twice. Never throws.
+ */
+export function checkShopAnswer(output: { readonly text: string; readonly stopReason: string }, request: { readonly candidates: readonly { readonly position: CoachShopPosition }[]; readonly language: Locale }): ShopAnswerCheck {
+  const checked = checkForm(output, request.language, {
+    key: 'candidate_positions',
+    maxItems: request.candidates.length,
+    parse: (position) => {
+      const parsed = CoachShopPositionSchema.safeParse(position);
+      return parsed.success ? parsed.data : undefined;
+    },
+    allowed: request.candidates.map((candidate) => candidate.position),
+  });
+  if (!checked.ok) return checked;
+  return { ok: true, answer: { topic: checked.topic, candidate_positions: checked.items, ...(checked.text === undefined ? {} : { text: checked.text }) } };
 }

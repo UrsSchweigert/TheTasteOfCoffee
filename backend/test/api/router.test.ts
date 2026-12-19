@@ -36,9 +36,7 @@ async function newShelf(h: Harness, sub = ALICE_SUB): Promise<string> {
 // Empty again since M7-T22 served the pick-flow reads; the curated and contributor routes of
 // M8-T1 (ADR 0069) wait for their tasks: /contributor and /contributor/consent for M8-T12, the
 // /contributions routes for M8-T13, the /curated_makers browse routes for M8-T14.
-// /coach/shop_explanations is in the contract since 0.45.0 and waits for the backend task that serves it.
 const CONTRACT_ONLY_PATHS: string[] = [
-  '/coach/shop_explanations',
   '/curated_makers',
   '/curated_makers/{maker_id}/coffees',
   '/contributor',
@@ -87,6 +85,7 @@ describe('routes', () => {
       '/tutorials',
       '/tutorial_pictures/{picture_id}',
       '/coach/explanations',
+      '/coach/shop_explanations',
       '/coach/status',
     ]) {
       for (const [method, operation] of Object.entries(contract.paths[path] ?? {})) {
@@ -94,7 +93,7 @@ describe('routes', () => {
       }
     }
     expect(served).toEqual(expected.sort());
-    expect(served).toHaveLength(45);
+    expect(served).toHaveLength(46);
     for (const path of CONTRACT_ONLY_PATHS) expect(contract.paths).toHaveProperty([path]);
     expect(Object.keys(contract.paths).filter((path) => path !== '/health' && !CONTRACT_ONLY_PATHS.includes(path)).sort()).toEqual(
       [...new Set([...ROUTES, ...PUBLIC_ROUTES].map((route) => route.segments.join('/')))].sort(),
