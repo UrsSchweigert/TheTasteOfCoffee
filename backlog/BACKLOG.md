@@ -3611,24 +3611,8 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
 | ios-coach | M15-T12, T13, T21 | consent and card; credits, settings, paywall, audits; review switch in onboarding and Settings |
 | alone (human) | M15-T14, T15 | lawyer and App Privacy; sign-off and switch-on |
 
-### M15-T8 Infra: the coach function, model permission, alarm and the review store's access
-- status: in-progress
-- owner: infra-engineer
-- batch: alone (infra)
-- depends: M15-T7, M15-T19, M15-T20
-- implements: ADR 0078 points 7, 12; addendum of 2026-12-09 sections 2, 5, 7; CLAUDE.md invariants 5, 6, 9
-- acceptance:
-  - A `cupmark-<stage>-coach` function with its own role, tagged `project=cupmark`, on the existing API with the same authorizer and a low route throttle; reserved concurrency capped (no provisioned concurrency); 14-day logs; the stage configuration of M15-T6 (allowances, windows, output cap 400, global cap 20 USD prod and 2 USD dev, price) set per stage in code, not in a secret.
-  - Template tests: `bedrock:InvokeModel` only on the exact ARNs M15-T1 names (no wildcard, no `bedrock:*`), no other function has it; table access limited to the items needed (profile, coach counters, lock, brake, review records); the function reads exactly two parameters (`coach-enabled` and the review switch `/cupmark/<stage>/coach-review-enabled`, off unless exactly `on`); no provisioned throughput, agent, knowledge base, guardrail, secret or KMS key.
-  - The admin API's read route of M15-T20 is wired to the operator authorizer only, with read-only access to the review record items; deleting them belongs to the profile-update and account-deletion functions (M15-T19), which get delete access to those items only; no app route reads them.
-  - An alarm to the existing alerts topic at 80 percent of the global cap (its cost noted). `cdk synth` succeeds. The permissions boundary and execution policy in `scripts/aws/` allow exactly this, with their tests; applying them is M15-T9.
-- note (2026-12-14, from M15-T5 to T7; ADR 0078 implementation decisions): the function is `backend/dist/coach` (handler `src/handlers/coach.ts`). Its environment: `TABLE_NAME`, `COACH_SWITCH_PARAMETER` and `COACH_CONFIG`, the JSON of `backend/src/coach/config.ts`, set per stage in code and always set (without it `GET /coach/status` answers 500; the coach is turned off with the switch, never by leaving the setting out), with `api_timeout_ms` at most 30,000 and the Lambda timeout above `model_timeout_ms`. Table access: read the profile item, the tombstone `DELETED#<sub>` as a ConditionCheck, and read and write `USER#<sub>` / `COACH#STATE`, `COACH_SPEND#<yyyy-mm>` / `META` and `COACH_BRAKE` / `META`. docs/05 (M15-T2) lands before the dev deploy of M15-T9.
-- note (2026-12-14, from M15-T19): the session records need exactly this; "delete access to those items only" is not enough.
-  - Coach function: environment `COACH_REVIEW_SWITCH_PARAMETER` = `/cupmark/<stage>/coach-review-enabled` (`ssm:GetParameter` on that one parameter); `dynamodb:TransactWriteItems` with a Put on `COACH_REVIEW#*` items and ConditionChecks on the profile item `USER#<sub>` / `PROFILE` and on the tombstone `DELETED#<sub>` / `META`; `dynamodb:UpdateItem` and strongly consistent `dynamodb:GetItem` on the profile item (the review key `coachReviewKey`).
-  - API function: strongly consistent `dynamodb:Query` on `COACH_REVIEW#*` partitions (projection `pk, sk`), `dynamodb:BatchWriteItem` deletes on `COACH_REVIEW#*` items, and `dynamodb:UpdateItem` on the profile item (it replaces the review key), for PUT /profile and DELETE /account.
-
 ### M15-T9 Human: model access, guardrails and the dev deploy
-- status: blocked (owner action; waits for M15-T8)
+- status: blocked (owner action; M15-T8 is done, so this is ready for the owner)
 - owner: human
 - batch: alone (human)
 - depends: M15-T8
