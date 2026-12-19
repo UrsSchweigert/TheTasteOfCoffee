@@ -96,7 +96,8 @@ const NOT_SERVED_HERE = (path: string): boolean =>
   path === '/health' ||
   path.startsWith('/curated_makers') ||
   path.startsWith('/contributor') ||
-  path.startsWith('/contributions');
+  path.startsWith('/contributions') ||
+  path === '/coach/shop_explanations'; // in the contract since 0.45.0, served by the backend task that follows
 
 describe('the app route table against contracts/openapi.yaml', () => {
   const served = new Map<string, PathRoute & { readonly operation: string; readonly guard?: InputGuard | undefined; readonly paid?: true }>();

@@ -2120,8 +2120,8 @@ export function checkTutorialTexts(doc, maxLength = loadTutorialMaxLength()) {
  * 6. The AI coach's answer text (ADR 0078 and its addendum of 2026-12-09, section 4; M15-T4, since 0.35.0):
  *    written by the model on the server from ids and numbers, response only. It is the string schema
  *    CoachAnswerText, marked `x-free-text-from: model_generated`, readOnly, at most COACH_TEXT_MAX_LENGTH
- *    characters. It is referenced only by CoachExplanation.text, and only the answer of POST /coach/explanations
- *    reaches it (no request, no other response, no component response). The marker value and a property
+ *    characters. It is referenced only by CoachExplanation.text and, since 0.45.0, CoachShopExplanation.text, and only the
+ *    answers of POST /coach/explanations and POST /coach/shop_explanations reach it (no request, no other response, no component response). The marker value and a property
  *    called `text` on CoachExplanation only exist there. checkCoachText fails on a copy where any of this is
  *    different. The generic rules of lintSchemas (readOnly, bounded maxLength) and findRequestFreeText
  *    (nothing a request reaches) apply as well.
@@ -2134,37 +2134,44 @@ export const COACH_TEXT = {
   route: '/coach/explanations',
   method: 'post',
   operationId: 'postCoachExplanation',
+  // Since 0.45.0 (the coach in a shop): the same text schema in a second answer, on a second route.
+  more: [{ holder: 'CoachShopExplanation', route: '/coach/shop_explanations', method: 'post', operationId: 'postCoachShopExplanation' }],
 };
 
 export function checkCoachText(doc) {
   const problems = [];
-  const { schema: name, source, holder, property, route, method: routeMethod, operationId } = COACH_TEXT;
+  const { schema: name, source, property } = COACH_TEXT;
+  const holders = [COACH_TEXT, ...COACH_TEXT.more];
   const own = `#/components/schemas/${name}`;
-  const holderPath = `#/components/schemas/${holder}`;
   const node = doc?.components?.schemas?.[name];
   const expected = { type: 'string', minLength: 1, maxLength: COACH_TEXT_MAX_LENGTH, readOnly: true, [FREE_TEXT_KEYWORD]: source };
   if (!isMap(node) || Object.entries(expected).some(([key, value]) => node[key] !== value) ||
       Object.keys(node).some((key) => key !== 'description' && !(key in expected))) {
     problems.push(`${own}: must be a string with ${JSON.stringify(expected)}`);
   }
-  const holderSchema = doc?.components?.schemas?.[holder];
-  const child = holderSchema?.properties?.[property];
-  if (!isMap(child) || child.$ref !== SCHEMAS_PREFIX + name || Object.keys(child).some((key) => !['$ref', 'description'].includes(key))) {
-    problems.push(`${holderPath}/properties/${property}: must be exactly a $ref to ${own}`);
+  const holderPaths = new Set();
+  for (const { holder } of holders) {
+    const holderPath = `#/components/schemas/${holder}`;
+    holderPaths.add(`${holderPath}/properties/${property}`);
+    const holderSchema = doc?.components?.schemas?.[holder];
+    const child = holderSchema?.properties?.[property];
+    if (!isMap(child) || child.$ref !== SCHEMAS_PREFIX + name || Object.keys(child).some((key) => !['$ref', 'description'].includes(key))) {
+      problems.push(`${holderPath}/properties/${property}: must be exactly a $ref to ${own}`);
+    }
+    if ((holderSchema?.required ?? []).includes(property)) problems.push(`${holderPath}: ${property} must stay optional (absent when the topic is not_coffee)`);
   }
-  if ((holderSchema?.required ?? []).includes(property)) problems.push(`${holderPath}: ${property} must stay optional (absent when the topic is not_coffee)`);
   const walk = (value, path) => {
     if (Array.isArray(value)) value.forEach((item, i) => walk(item, [...path, i]));
     if (!isMap(value)) return;
     const at = pointerOf(path);
     if (value[FREE_TEXT_KEYWORD] === source && at !== own) problems.push(`${at}: ${FREE_TEXT_KEYWORD}: ${source} is only allowed on ${own}`);
-    if (value.$ref === SCHEMAS_PREFIX + name && at !== `${holderPath}/properties/${property}`) {
-      problems.push(`${at}: ${name} is referenced only by ${holder}.${property}`);
+    if (value.$ref === SCHEMAS_PREFIX + name && !holderPaths.has(at)) {
+      problems.push(`${at}: ${name} is referenced only by ${holders.map((h) => `${h.holder}.${property}`).join(' and ')}`);
     }
     for (const [key, item] of Object.entries(value)) walk(item, [...path, key]);
   };
   walk(doc, []);
-  // Only the answer of POST /coach/explanations reaches the text.
+  // Only the answers of the coach routes reach the text.
   const reaches = (start) => {
     const seen = new Set();
     let found = false;
@@ -2189,8 +2196,10 @@ export function checkCoachText(doc) {
     for (const method of HTTP_METHODS) {
       const op = item?.[method];
       if (!isMap(op)) continue;
-      const allowed = path === route && method === routeMethod && op.operationId === operationId;
-      if (!allowed && reaches(op)) problems.push(`${method.toUpperCase()} ${path}: reaches ${name}; only ${routeMethod.toUpperCase()} ${route} (${operationId}) may return it`);
+      const allowed = holders.some((h) => path === h.route && method === h.method && op.operationId === h.operationId);
+      if (!allowed && reaches(op)) {
+        problems.push(`${method.toUpperCase()} ${path}: reaches ${name}; only ${holders.map((h) => `${h.method.toUpperCase()} ${h.route} (${h.operationId})`).join(', ')} may return it`);
+      }
       if (allowed) {
         if (reaches(op.requestBody) || reaches(op.parameters)) problems.push(`${method.toUpperCase()} ${path}: a request reaches ${name}`);
       }

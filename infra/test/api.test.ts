@@ -54,6 +54,8 @@ const CONTRACT_ONLY: string[] = [
   'POST /contributions',
   'DELETE /contributions/{contribution_id}',
   'POST /contributions/{contribution_id}/photos',
+  // The shop explanation route of the coach is served by a later task.
+  'POST /coach/shop_explanations',
 ];
 
 function contractOperations(): ContractOperation[] {

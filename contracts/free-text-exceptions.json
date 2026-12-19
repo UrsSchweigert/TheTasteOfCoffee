@@ -126,7 +126,7 @@
       "exception_number": 5,
       "direction": "response",
       "status": "in_contract",
-      "subject": "The AI coach's generated answer text (CoachExplanation.text), written by the model from a request of ids and numbers",
+      "subject": "The AI coach's generated answer text (CoachExplanation.text and CoachShopExplanation.text), written by the model from a request of ids and numbers",
       "limit": {
         "max_characters": 600,
         "note": "Fixed answer form, marked model_generated in the contract. Kept on the server only for people who switched on the coach session review (off by default), at most 30 days, without a user id, readable only on the admin panel."
