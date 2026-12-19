@@ -53,6 +53,8 @@ describe('the admin read role and the key prefixes of its code', () => {
   it('has a read module for the table, and every other reachable key user is listed with a reason', async () => {
     const { read, other } = await classify();
     expect(read.sort()).toEqual([
+      // Queries only the gsi1 partition COACH_REVIEW#ALL (an index key, not a table key), so it adds no prefix to the list below.
+      'src/coach/sessions-read.ts',
       'src/repository/admin-repository.ts',
       'src/repository/curated-store.ts',
       'src/repository/tutorial-photo-read.ts',

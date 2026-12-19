@@ -10,7 +10,8 @@
 //   /admin/moderated_beans, /admin/thresholds,
 //   /admin/contributions, /admin/unverified_beans, /admin/photos/{photo_id},
 //   /admin/curated_makers, /admin/curated_entries (ADR 0069 point 5),
-//   /admin/shelf_stats (ADR 0086: exact per-coffee numbers, operator only, off by a stage switch).
+//   /admin/shelf_stats (ADR 0086: exact per-coffee numbers, operator only, off by a stage switch),
+//   /admin/coach_sessions (ADR 0078 addendum section 7: the session records of people who switched the review on, operator only, off by a stage switch).
 // The brand, roaster and contributor reads of the same contract are not served here; an unrouted path is 404, and so are the curated routes when the
 // store behind them is not configured. The two review reads show typed text (a
 // contributor's name and maker) and the cached Open Food Facts text apart, as data;
@@ -38,10 +39,13 @@ import {
   AuditPageSchema,
   AdminContributionPageSchema,
   AdminCuratedEntryPageSchema,
+  AdminCoachSessionPageSchema,
   AdminCuratedMakerPageSchema,
   AdminShelfStatsPageSchema,
   AdminUnverifiedBeanPageSchema,
   BeanStateSchema,
+  CoachSessionOutcomeSchema,
+  CoachTopicSchema,
   ContributionStateSchema,
   CursorSchema,
   IdSchema,
@@ -65,6 +69,7 @@ import type { AdminReadStore, AuditFilter } from '../repository/index.ts';
 import type { CuratedPage, CuratedStore } from '../repository/curated-store.ts';
 import type { AdminPhotoReader } from '../images/admin-photo-store.ts';
 import type { UnverifiedBeanPage } from '../repository/unverified-beans-read.ts';
+import type { CoachSessionFilters, CoachSessionPageRead } from '../coach/sessions-read.ts';
 import type { ShelfStatsPageRead } from '../shelf-stats/read.ts';
 import { empty, hasNoBody, json, parseLimit, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
@@ -93,6 +98,16 @@ export interface AdminReadDependencies {
    * route is 404. Behind the operator check like every route here; every admin of the operator group may read it.
    */
   readonly shelfStats?: { readonly enabled: () => Promise<boolean>; readonly readPage: (options: { readonly limit: number; readonly cursor?: string | undefined }) => Promise<ShelfStatsPageRead> } | undefined;
+  /**
+   * The operator's coach session list: the stage switch (true only while exactly `on`; never throws) and the page read. Absent: the
+   * route is 404. Behind the operator check like every route here.
+   */
+  readonly coachSessions?:
+    | {
+        readonly enabled: () => Promise<boolean>;
+        readonly readPage: (options: { readonly limit: number; readonly cursor?: string | undefined; readonly filters: CoachSessionFilters }) => Promise<CoachSessionPageRead>;
+      }
+    | undefined;
   /** The operator app client id (OPERATOR_CLIENT_ID). Absent: every request is refused (403). */
   readonly operatorClientId: string | undefined;
   /** One structured line per request. */
@@ -363,6 +378,25 @@ async function listShelfStats(context: RouteContext): Promise<Outcome> {
   });
 }
 
+async function listCoachSessions(context: RouteContext): Promise<Outcome> {
+  const sessions = context.deps.coachSessions;
+  if (sessions === undefined) return { result: empty(404) };
+  const query = parseQuery(context.event, ['cursor', 'limit', 'day', 'topic', 'outcome']);
+  const paging = query === undefined ? undefined : parseLimitAndCursor(query);
+  if (query === undefined || paging === undefined) return bad();
+  const rawDay = query.get('day');
+  const rawTopic = query.get('topic');
+  const rawOutcome = query.get('outcome');
+  const day = rawDay === undefined ? undefined : parseParam(DaySchema, rawDay);
+  const topic = rawTopic === undefined ? undefined : parseParam(CoachTopicSchema, rawTopic);
+  const outcome = rawOutcome === undefined ? undefined : parseParam(CoachSessionOutcomeSchema, rawOutcome);
+  if ((rawDay !== undefined && day === undefined) || (rawTopic !== undefined && topic === undefined) || (rawOutcome !== undefined && outcome === undefined)) return bad();
+  // Switch off: no read of the table at all, and no records.
+  if (!(await sessions.enabled())) return ok(AdminCoachSessionPageSchema, { enabled: false, items: [] });
+  const page = await sessions.readPage({ ...paging, filters: { day, topic, outcome } });
+  return ok(AdminCoachSessionPageSchema, { enabled: true, items: page.items, ...(page.nextCursor === undefined ? {} : { next_cursor: page.nextCursor }) });
+}
+
 /** The stored, stripped JPEG of a submission's photo, of a label photo of a bean still in review, of a curated picture, or of a tutorial photo (draft or published). */
 async function getPhoto(context: RouteContext): Promise<Outcome> {
   const { curated, photos, tutorials } = context.deps;
@@ -411,6 +445,7 @@ export const READ_ROUTES: readonly Route[] = [
   { operation: 'adminListCuratedMakers', method: 'GET', path: '/admin/curated_makers', handle: listCuratedMakers },
   { operation: 'adminListCuratedEntries', method: 'GET', path: '/admin/curated_entries', handle: listCuratedEntries },
   { operation: 'adminListShelfStats', method: 'GET', path: '/admin/shelf_stats', handle: listShelfStats },
+  { operation: 'adminListCoachSessions', method: 'GET', path: '/admin/coach_sessions', handle: listCoachSessions },
 ];
 
 const matchRoute = routeMatcher(READ_ROUTES, ADMIN_PART);

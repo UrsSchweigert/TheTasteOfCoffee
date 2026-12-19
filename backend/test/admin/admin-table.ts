@@ -146,7 +146,7 @@ export class AdminTable {
     } else if (condition === '#pk = :pk AND #sk > :after') {
       const bound = text(values[':after']);
       inRange = (sort) => sort > bound;
-    } else if (condition === '#pk = :pk AND #sk BETWEEN :from AND :to') {
+    } else if (condition === `${indexed ? '#p = :p' : '#pk = :pk'} AND ${name} BETWEEN :from AND :to`) {
       const [from, to] = [text(values[':from']), text(values[':to'])];
       inRange = (sort) => sort >= from && sort <= to;
     } else if (condition === '#pk = :pk AND begins_with(#sk, :prefix)') {

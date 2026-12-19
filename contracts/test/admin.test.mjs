@@ -121,6 +121,8 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
     'GET /admin/highlight_pool', 'GET /admin/shelf_stats',
     // M10-T12, ADR 0092.
     'GET /admin/tutorials', 'GET /admin/tutorials/{method_id}',
+    // ADR 0078 addendum section 7.
+    'GET /admin/coach_sessions',
   ];
   const writes = [
     '/admin/placements', '/admin/thresholds', '/admin/bean_states', '/admin/proposal_decisions', '/admin/overrides', '/admin/brands/{brand_id}/roaster_link',
@@ -588,7 +590,7 @@ test('the credit link is response-only in the admin contract too, in its roaster
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 
 test('admin 0.11.0: the version is pinned (0.10.0 plus the picture withdrawal pair of M10-T26a and audit/v7)', () => {
-  assert.equal(doc.info.version, '0.14.0');
+  assert.equal(doc.info.version, '0.15.0');
 });
 
 test('curated text: two typed schemas, taken only by the maker and entry writes, returned only by the queue, maker and entry reads', () => {

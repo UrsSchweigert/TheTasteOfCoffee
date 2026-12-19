@@ -7073,3 +7073,15 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - `contracts/admin.openapi.yaml` (new admin version): `AdminShelfStatsItem` gets an optional `name` (the bean's catalogue text, response only, operator only, never from a client, marked like the other catalogue text; absent when the bean has no name). No free-text input anywhere; the lint stays green; generated types follow.
   - The admin read (`backend/src/shelf-stats/read.ts` and `admin/read-api.ts`) resolves the name with one GetItem per listed bean inside the existing admin-read key prefixes (`BEAN#*` is already in `ADMIN_READ_LEADING_KEYS`; no new permission, no Scan); a missing bean item gives no name. The numbers are unchanged.
   - The admin page shows the name (text only) with the id under it and sorts by name; tests; the README and docs/05 line about the id-only view is updated.
+
+### M15-T20 Admin contract and page: the coach session review list
+- status: done
+- owner: backend-engineer (contract-keeper first for `contracts/admin.openapi.yaml`)
+- batch: alone (admin page)
+- depends: M15-T19
+- implements: ADR 0078 addendum of 2026-12-09 section 7; ADR 0048
+- acceptance:
+  - `contracts/admin.openapi.yaml`: `GET /admin/coach_sessions` (newest first, paged, filter by day, topic and outcome only), each item with the record's fields and its expiry date; no user id or review key in the response; the answer text marked with the model-generated response-only marker of M15-T4; the free-text check passes.
+  - The admin route behind the operator authorizer only (M4-T38); the admin page gains a read-only "Coach sessions" view showing each record with the label "Written by AI" next to the text and the 30-day expiry; nothing on the page can identify or contact the person. Tests for the route (operator token only, app token refused) and the view.
+  - While the review switch is off the route answers "not enabled" and the view is hidden.
+  - The list skips every record whose `expires_at` has passed (DynamoDB deletes expired items late, sometimes days later), so the 30-day promise holds as the operator sees it; a test shows an expired record that is still in the table is not listed.
