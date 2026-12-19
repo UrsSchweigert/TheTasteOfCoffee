@@ -67,20 +67,74 @@ final class TutorialUITests: XCTestCase {
         }
     }
 
+    /// The most times the Dynamic Type check looks at one text before its verdict counts.
+    private static let dynamicTypeLooks = 3
+
+    /// Runs the system audit on the tutorial as it is on screen. Returning true from the handler ignores an issue;
+    /// anything else fails the audit. Two things do not fail it:
+    ///
+    /// - Contrast reported on an element without a frame (SwiftUI's own zero-size nodes, seen on the sheet). Contrast on
+    ///   an element that has a frame fails.
+    /// - "Dynamic Type font sizes are partially unsupported" that the audit does not repeat. The check measures: it
+    ///   switches the app through the twelve text sizes, waits a fixed time after each, and reads the font each text
+    ///   is drawn with. When the app has not redrawn a text in that time (a busy Mac, seen in a full run with two
+    ///   simulators and never when the test runs alone), two sizes read the same font and the audit calls the text
+    ///   partly unsupported, although it follows the text size. So a text with this verdict is looked at again, with the
+    ///   Dynamic Type check alone, and fails only when every look reports it: a text that really stops growing at
+    ///   some size is reported every time. "Dynamic Type font sizes are unsupported" fails at once.
     @MainActor
     private func audit(_ app: XCUIApplication, size: String) throws {
+        var doubted = Set<String>()
         try app.performAccessibilityAudit { issue in
-            // Returning true ignores an issue; anything else fails the audit. Only contrast reported on an element
-            // without a frame (SwiftUI's own zero-size nodes, seen on the sheet) is ignored. Every other issue of a
-            // real type fails, including contrast on an element that has a frame.
             let hasNoFrame = issue.element?.frame == .zero
-            let ignored = issue.auditType.contains(.contrast) && hasNoFrame
-            if !ignored {
-                // Printed so a failure names the element in the log.
-                print("AUDIT-FAIL tutorial size=\(size) detail=\(issue.detailedDescription) id=\(issue.element?.identifier ?? "-") label=\(issue.element?.label ?? "-") frame=\(issue.element?.frame ?? .zero)")
+            if issue.auditType.contains(.contrast) && hasNoFrame {
+                return true
             }
-            return ignored
+            if Self.isPartlyUnsupportedDynamicType(issue) {
+                doubted.insert(Self.name(of: issue))
+                print("AUDIT-RECHECK tutorial size=\(size) look=1 \(Self.describe(issue))")
+                return true
+            }
+            // Printed so a failure names the element in the log.
+            print("AUDIT-FAIL tutorial size=\(size) \(Self.describe(issue))")
+            return false
         }
+        var look = 1
+        while !doubted.isEmpty && look < Self.dynamicTypeLooks {
+            look += 1
+            var reportedAgain = Set<String>()
+            try app.performAccessibilityAudit(for: .dynamicType) { issue in
+                if Self.isPartlyUnsupportedDynamicType(issue) {
+                    reportedAgain.insert(Self.name(of: issue))
+                    print("AUDIT-RECHECK tutorial size=\(size) look=\(look) \(Self.describe(issue))")
+                    return true
+                }
+                print("AUDIT-FAIL tutorial size=\(size) \(Self.describe(issue))")
+                return false
+            }
+            doubted.formIntersection(reportedAgain)
+        }
+        XCTAssertTrue(
+            doubted.isEmpty,
+            "Dynamic Type font sizes are partially unsupported in each of \(Self.dynamicTypeLooks) looks at \(size): \(doubted.sorted())"
+        )
+    }
+
+    /// The audit's verdict that depends on how fast the app redraws (see `audit`): only this one, by its type and words.
+    private static func isPartlyUnsupportedDynamicType(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
+        issue.auditType == .dynamicType && issue.compactDescription.localizedCaseInsensitiveContains("partially unsupported")
+    }
+
+    /// What tells one text from another between two looks: its identifier and what it says. Not its frame, which
+    /// moves when the card scrolls.
+    @MainActor
+    private static func name(of issue: XCUIAccessibilityAuditIssue) -> String {
+        "\(issue.element?.identifier ?? "-")|\(issue.element?.label ?? "-")"
+    }
+
+    @MainActor
+    private static func describe(_ issue: XCUIAccessibilityAuditIssue) -> String {
+        "verdict=\(issue.compactDescription) detail=\(issue.detailedDescription) id=\(issue.element?.identifier ?? "-") label=\(issue.element?.label ?? "-") frame=\(issue.element?.frame ?? .zero)"
     }
 
     /// Every card shows a picture above its text (M10-T82): the picture is decorative for VoiceOver, so it is not in the
