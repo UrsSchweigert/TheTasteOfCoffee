@@ -7,7 +7,8 @@
 // provisioned throughput, secret or KMS key. There is no API key: the role signs the model call.
 //
 // The model permission is the one Bedrock permission of the whole stack, on this role only, on the exact ARNs
-// of the EU inference profile `eu.anthropic.claude-haiku-5-5` (ADR 0078 addendum of 2026-12-08) and of the
+// of the active model's EU inference profile (coach-model.ts; ADR 0078 addendum of 2026-12-08, model per the addendum of
+// 2026-12-19) and of the
 // foundation model in the six EU regions the profile routes to, with no wildcard and no `bedrock:*`. The global
 // profile is never named. Resources and stored data stay in eu-central-1 (invariant 6).
 //
@@ -24,14 +25,15 @@ import type { Construct } from 'constructs';
 import { REGION } from './config.ts';
 import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
+import { COACH_MODEL } from './coach-model.ts';
 import { cupmarkFunction } from './functions.ts';
 
-/** The EU inference profile of Claude Haiku 5.5 (ADR 0078 addendum of 2026-12-08). The global profile is never used. */
-export const COACH_INFERENCE_PROFILE_ID = 'eu.anthropic.claude-haiku-5-5';
+/** The EU inference profile of the active model (coach-model.ts). The global profile is never used. */
+export const COACH_INFERENCE_PROFILE_ID = COACH_MODEL.profileId;
 /** The foundation model behind the profile. */
-export const COACH_FOUNDATION_MODEL_ID = 'anthropic.claude-haiku-5-5';
-/** The regions the EU profile routes to: Frankfurt, Stockholm, Milan, Spain, Ireland, Paris (ADR 0078 addendum; the owner's model access step confirms them with GetInferenceProfile). */
-export const COACH_DESTINATION_REGIONS = ['eu-central-1', 'eu-north-1', 'eu-south-1', 'eu-south-2', 'eu-west-1', 'eu-west-3'] as const;
+export const COACH_FOUNDATION_MODEL_ID = COACH_MODEL.foundationModelId;
+/** The regions the EU profile routes to: Frankfurt, Stockholm, Milan, Spain, Ireland, Paris (the owner's model access step confirms them with GetInferenceProfile). */
+export const COACH_DESTINATION_REGIONS: readonly string[] = COACH_MODEL.destinationRegions;
 
 /** The one Bedrock action of the coach (the Converse call is authorised as InvokeModel). */
 export const COACH_MODEL_ACTIONS = ['bedrock:InvokeModel'] as const;
@@ -80,7 +82,7 @@ export const COACH_MEMORY_MB = 256;
 /**
  * The stage configuration of the coach as the JSON of COACH_CONFIG (backend/src/coach/config.ts), snake_case.
  * Every number is the owner's decision in ADR 0078 (addendum of 2026-12-09) or an implementation decision there;
- * the Bedrock price (110 and 550 nano-USD a token) is the list price ADR 0078 recorded, to be confirmed at the dev deploy.
+ * the Bedrock price per token is the active model's list price (coach-model.ts), to be confirmed at the dev deploy.
  */
 export function coachConfig(stage: StageName): Readonly<Record<string, string | number>> {
   return {
@@ -97,8 +99,8 @@ export function coachConfig(stage: StageName): Readonly<Record<string, string | 
     spacing_seconds: 10,
     global_cap_usd_cents: COACH_LIMITS[stage].globalCapUsdCents,
     warn_percent: 80,
-    input_nano_usd_per_token: 110,
-    output_nano_usd_per_token: 550,
+    input_nano_usd_per_token: COACH_MODEL.inputNanoUsdPerToken,
+    output_nano_usd_per_token: COACH_MODEL.outputNanoUsdPerToken,
     api_timeout_ms: COACH_API_TIMEOUT_MS,
     model_timeout_ms: COACH_MODEL_TIMEOUT_MS,
     brake_failures: 5,

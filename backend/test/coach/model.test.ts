@@ -18,6 +18,7 @@ import {
   worstCaseNano,
   worstCaseUnits,
 } from '../../src/coach/config.ts';
+import { ACTIVE_COACH_PROFILE_ID } from '../../src/coach/model-setting.ts';
 import { CoachModelError } from '../../src/coach/model-client.ts';
 import { CONFIG_JSON, testConfig } from './support.ts';
 
@@ -33,8 +34,8 @@ describe('the stage configuration', () => {
     const config = testConfig();
     expect(unitsOf(config, 1500, 300)).toBe(3000);
     expect(worstCaseUnits(config)).toBe(3500);
-    expect(nanoOf(config, 1500, 300)).toBe(1500 * 110 + 300 * 550);
-    expect(worstCaseNano(config)).toBe(1500 * 110 + 400 * 550);
+    expect(nanoOf(config, 1500, 300)).toBe(1500 * 1100 + 300 * 5500);
+    expect(worstCaseNano(config)).toBe(1500 * 1100 + 400 * 5500);
     expect(wholeCredits(499_999)).toBe(499);
     expect(wholeCredits(-5)).toBe(0);
   });
@@ -42,11 +43,14 @@ describe('the stage configuration', () => {
   it.each([
     ['another region', { region: 'eu-west-1' }],
     ['a US region', { region: 'us-east-1' }],
-    ['the global profile', { model_id: 'global.anthropic.claude-haiku-5-5' }],
-    ['a US profile', { model_id: 'us.anthropic.claude-haiku-5-5' }],
-    ['the plain model id (not in eu-central-1 itself)', { model_id: 'anthropic.claude-haiku-5-5' }],
+    ['the global profile', { model_id: 'global.anthropic.claude-haiku-4-5-20251001-v1:0' }],
+    ['a US profile', { model_id: 'us.anthropic.claude-haiku-4-5-20251001-v1:0' }],
+    ['the plain model id (not in eu-central-1 itself)', { model_id: 'anthropic.claude-haiku-4-5-20251001-v1:0' }],
     ['another model', { model_id: 'eu.anthropic.claude-sonnet-5-5' }],
-    ['an ARN', { model_id: 'arn:aws:bedrock:eu-central-1::inference-profile/eu.anthropic.claude-haiku-5-5' }],
+    ['the inactive model (Haiku 5.5)', { model_id: 'eu.anthropic.claude-haiku-5-5' }],
+    ['an ARN', { model_id: 'arn:aws:bedrock:eu-central-1::inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0' }],
+    ['a longer id of the approved profile', { model_id: 'eu.anthropic.claude-haiku-4-5-20251001-v1:0-evil' }],
+    ['a suffix added to the approved profile', { model_id: 'eu.anthropic.claude-haiku-4-5-20251001-v1:0-20261001-v1:0' }],
     ['an output cap above 400', { max_output_tokens: 401 }],
     ['a model deadline not below the API timeout', { model_timeout_ms: 28_500 }],
     ['an API timeout above the HTTP API limit', { api_timeout_ms: 31_000 }],
@@ -57,8 +61,9 @@ describe('the stage configuration', () => {
     expect(() => coachConfigOf({ ...CONFIG_JSON, ...change })).toThrow(CoachConfigError);
   });
 
-  it('accepts a dated version of the approved profile', () => {
-    expect(coachConfigOf({ ...CONFIG_JSON, model_id: 'eu.anthropic.claude-haiku-5-5-20261001-v1:0' }).modelId).toBe('eu.anthropic.claude-haiku-5-5-20261001-v1:0');
+  it('accepts exactly the active profile (Claude Haiku 4.5, EU)', () => {
+    expect(coachConfigOf(CONFIG_JSON).modelId).toBe('eu.anthropic.claude-haiku-4-5-20251001-v1:0');
+    expect(ACTIVE_COACH_PROFILE_ID).toBe('eu.anthropic.claude-haiku-4-5-20251001-v1:0');
   });
 
   it('is off (undefined) when the variable is missing, not JSON or not valid', () => {
@@ -105,7 +110,7 @@ describe('the Bedrock adapter', () => {
     expect(answer).toEqual({ text: '{"topic":"preparation","change_ids":[],"text":"x"}', stopReason: 'end_turn', usage: { inputTokens: 900, outputTokens: 120 } });
     expect(sender.commands).toHaveLength(1);
     const input = sender.commands[0]?.input;
-    expect(input?.modelId).toBe('eu.anthropic.claude-haiku-5-5');
+    expect(input?.modelId).toBe('eu.anthropic.claude-haiku-4-5-20251001-v1:0');
     expect(input?.inferenceConfig?.maxTokens).toBe(400);
     expect(input?.system).toEqual([{ text: 'SYSTEM PROMPT' }]);
     expect(input?.messages).toEqual([{ role: 'user', content: [{ text: 'USER PROMPT' }] }]);
@@ -116,7 +121,7 @@ describe('the Bedrock adapter', () => {
     const sender = recordingSender(() => Promise.resolve(output()));
     const config = testConfig();
     expect(() => createCoachBedrockModelClient(sender, { ...config, region: 'eu-west-1' })).toThrow(CoachConfigError);
-    expect(() => createCoachBedrockModelClient(sender, { ...config, modelId: 'global.anthropic.claude-haiku-5-5' })).toThrow(CoachConfigError);
+    expect(() => createCoachBedrockModelClient(sender, { ...config, modelId: 'global.anthropic.claude-haiku-4-5-20251001-v1:0' })).toThrow(CoachConfigError);
     expect(() => createCoachBedrockModelClient(sender, { ...config, maxOutputTokens: 401 })).toThrow(RangeError);
     expect(() => newCoachBedrockClient({ ...config, region: 'us-east-1' })).toThrow(CoachConfigError);
     expect(() => newCoachBedrockClient({ ...config, maxOutputTokens: 4096 })).toThrow(RangeError);

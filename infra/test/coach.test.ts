@@ -23,6 +23,7 @@ import {
   coachReviewSwitchParameter,
   coachSwitchParameter,
 } from '../src/coach.ts';
+import { ACTIVE_COACH_MODEL, COACH_MODELS } from '../src/coach-model.ts';
 import { REGION, STAGES, STAGE_SETTINGS } from '../src/config.ts';
 import type { StageName } from '../src/config.ts';
 import { checkApp, formatViolations } from '../src/guards.ts';
@@ -49,16 +50,46 @@ function arnText(value: unknown): string {
   throw new Error(`cannot render ${JSON.stringify(value)}`);
 }
 
-const EXPECTED_PROFILE = (account: string): string => `arn:aws:bedrock:${REGION}:${account}:inference-profile/eu.anthropic.claude-haiku-5-5`;
-const EXPECTED_FOUNDATION: string[] = ['eu-central-1', 'eu-north-1', 'eu-south-1', 'eu-south-2', 'eu-west-1', 'eu-west-3'].map(
-  (r) => `arn:aws:bedrock:${r}::foundation-model/anthropic.claude-haiku-5-5`,
-);
+const REGIONS = ['eu-central-1', 'eu-north-1', 'eu-south-1', 'eu-south-2', 'eu-west-1', 'eu-west-3'];
+const PROFILE_OF = (profileId: string) => (account: string): string => `arn:aws:bedrock:${REGION}:${account}:inference-profile/${profileId}`;
+const FOUNDATION_OF = (modelId: string): string[] => REGIONS.map((r) => `arn:aws:bedrock:${r}::foundation-model/${modelId}`);
+// The active model (Claude Haiku 4.5) and the inactive one (Claude Haiku 5.5), spelled out so a wrong edit of the setting shows.
+const EXPECTED_PROFILE = PROFILE_OF('eu.anthropic.claude-haiku-4-5-20251001-v1:0');
+const EXPECTED_FOUNDATION = FOUNDATION_OF('anthropic.claude-haiku-4-5-20251001-v1:0');
+const INACTIVE_PROFILE = PROFILE_OF('eu.anthropic.claude-haiku-5-5');
+const INACTIVE_FOUNDATION = FOUNDATION_OF('anthropic.claude-haiku-5-5');
+
+describe('the model setting (ADR 0078 addendum of 2026-12-19)', () => {
+  it('lists Claude Haiku 4.5 and 5.5 with their list prices in nano-USD per token, both on EU profiles only', () => {
+    expect(COACH_MODELS['haiku-4-5']).toMatchObject({ inputNanoUsdPerToken: 1100, outputNanoUsdPerToken: 5500 });
+    expect(COACH_MODELS['haiku-5-5']).toMatchObject({ profileId: 'eu.anthropic.claude-haiku-5-5', foundationModelId: 'anthropic.claude-haiku-5-5', inputNanoUsdPerToken: 110, outputNanoUsdPerToken: 550 });
+    for (const m of Object.values(COACH_MODELS)) {
+      expect(m.profileId).toMatch(/^eu\.anthropic\./);
+      expect([...m.destinationRegions]).toEqual(REGIONS);
+    }
+  });
+
+  it('is the same in the backend: the active name and the profile ids (one constant in each package, pinned equal)', async () => {
+    const backend = await import('../../backend/src/coach/model-setting.ts');
+    expect(backend.ACTIVE_COACH_MODEL).toBe(ACTIVE_COACH_MODEL);
+    expect(Object.keys(backend.COACH_MODEL_PROFILE_IDS).sort()).toEqual(Object.keys(COACH_MODELS).sort());
+    for (const [name, model] of Object.entries(COACH_MODELS)) expect(backend.COACH_MODEL_PROFILE_IDS[name as keyof typeof backend.COACH_MODEL_PROFILE_IDS]).toBe(model.profileId);
+    expect(backend.ACTIVE_COACH_PROFILE_ID).toBe(COACH_INFERENCE_PROFILE_ID);
+  });
+
+  it('is a COACH_CONFIG whose model and prices are the active setting', () => {
+    for (const stage of STAGES) {
+      expect(coachConfig(stage)).toMatchObject({ model_id: COACH_MODELS[ACTIVE_COACH_MODEL].profileId, input_nano_usd_per_token: 1100, output_nano_usd_per_token: 5500 });
+    }
+  });
+});
 
 describe('the names and the numbers', () => {
   it('are fixed', () => {
-    expect(COACH_INFERENCE_PROFILE_ID).toBe('eu.anthropic.claude-haiku-5-5');
-    expect(COACH_FOUNDATION_MODEL_ID).toBe('anthropic.claude-haiku-5-5');
-    expect([...COACH_DESTINATION_REGIONS]).toEqual(['eu-central-1', 'eu-north-1', 'eu-south-1', 'eu-south-2', 'eu-west-1', 'eu-west-3']);
+    expect(ACTIVE_COACH_MODEL).toBe('haiku-4-5');
+    expect(COACH_INFERENCE_PROFILE_ID).toBe('eu.anthropic.claude-haiku-4-5-20251001-v1:0');
+    expect(COACH_FOUNDATION_MODEL_ID).toBe('anthropic.claude-haiku-4-5-20251001-v1:0');
+    expect([...COACH_DESTINATION_REGIONS]).toEqual(REGIONS);
     expect([COACH_CONFIG_ENV, COACH_SWITCH_ENV, COACH_REVIEW_SWITCH_ENV]).toEqual(['COACH_CONFIG', 'COACH_SWITCH_PARAMETER', 'COACH_REVIEW_SWITCH_PARAMETER']);
     expect(coachSwitchParameter('dev')).toBe('/cupmark/dev/coach-enabled');
     expect(coachReviewSwitchParameter('prod')).toBe('/cupmark/prod/coach-review-enabled');
@@ -76,7 +107,9 @@ describe('the names and the numbers', () => {
     const config = coachConfigOf(coachConfig(stage));
     expect(config).toMatchObject({
       region: 'eu-central-1',
-      modelId: 'eu.anthropic.claude-haiku-5-5',
+      modelId: 'eu.anthropic.claude-haiku-4-5-20251001-v1:0',
+      inputNanoPerToken: 1100,
+      outputNanoPerToken: 5500,
       maxOutputTokens: 400,
       allowancePaidCredits: 500,
       allowanceTrialCredits: 150,
@@ -194,6 +227,10 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(text).not.toMatch(/\*/);
       expect(text).not.toContain('bedrock:*');
       expect(text).not.toMatch(/global\.|us\.anthropic|apac\./);
+      // The inactive model (Claude Haiku 5.5) is refused: none of its ARNs is on the role, and no id of it appears in the role.
+      const named = [...list<unknown>(byId.ModelProfile?.Resource), ...list<unknown>(byId.ModelFoundation?.Resource)].map(arnText);
+      for (const arn of [INACTIVE_PROFILE(FAKE_ACCOUNT), ...INACTIVE_FOUNDATION]) expect(named).not.toContain(arn);
+      expect(text).not.toContain('claude-haiku-5-5');
       // Only InvokeModel: no provisioned throughput, no agent, no guardrail, no knowledge base, no model management.
       const bedrockActions = coachStatements.flatMap((s) => list(s.Action)).filter((a: string) => a.startsWith('bedrock:'));
       expect(bedrockActions).toEqual(['bedrock:InvokeModel', 'bedrock:InvokeModel']);
@@ -378,12 +415,15 @@ describe('the guardrail policy files of scripts/aws (applied by the owner before
     expect(statements).toHaveLength(1);
     expect(statements[0]).toMatchObject({ Sid: 'CoachModelInvoke', Effect: 'Allow', Action: 'bedrock:InvokeModel' });
     const resources = (statements[0]?.Resource as string[]).map((r) => r.replace('${ACCOUNT}', FAKE_ACCOUNT).replace('${REGION}', REGION));
-    expect(resources).toEqual([EXPECTED_PROFILE(FAKE_ACCOUNT), ...EXPECTED_FOUNDATION]);
+    // Both known models: the active one (Claude Haiku 4.5) and the one to switch back to (Claude Haiku 5.5), so a switch needs no second guardrail run.
+    expect(resources).toEqual([EXPECTED_PROFILE(FAKE_ACCOUNT), ...EXPECTED_FOUNDATION, INACTIVE_PROFILE(FAKE_ACCOUNT), ...INACTIVE_FOUNDATION]);
     expect(JSON.stringify(statements[0])).not.toMatch(/\*/);
-    // The role's own resources are exactly the boundary's.
+    expect(JSON.stringify(statements[0])).not.toMatch(/global\.|us\.anthropic|apac\./);
+    // The role's own resources are the boundary's active-model part, exactly (the boundary is the upper limit, not the grant).
     const role = Object.values(templateOf('dev').Resources as Record<string, Json>).find((r) => r.Type === 'AWS::IAM::Role' && r.Properties.RoleName === 'cupmark-dev-coach') as Json;
     const named = (role.Properties.Policies as Json[]).flatMap((p) => p.PolicyDocument.Statement as Json[]).filter((s) => String(s.Sid).startsWith('Model')).flatMap((s) => list(s.Resource).map(arnText));
-    expect(named.sort()).toEqual(resources.sort());
+    expect(named.sort()).toEqual([EXPECTED_PROFILE(FAKE_ACCOUNT), ...EXPECTED_FOUNDATION].sort());
+    for (const arn of named) expect(resources).toContain(arn);
   });
 
   it('keeps the Deny of IAM and foreign services and has no other bedrock text, and the execution policies never grant bedrock', () => {
