@@ -1,0 +1,202 @@
+// The AI coach of a stage (ADR 0078 and its addenda of 2026-12-08 and 2026-12-09; docs/05, "The coach
+// function"): one function, `cupmark-<stage>-coach`, with its own role, behind the app's API and authorizer,
+// serving POST /coach/explanations and GET /coach/status (routes.ts).
+//
+// Pay per use only (invariant 5): Bedrock is on demand, the function has a reserved concurrency cap and no
+// provisioned concurrency, the two switches are standard parameters. No agent, knowledge base, guardrail,
+// provisioned throughput, secret or KMS key. There is no API key: the role signs the model call.
+//
+// The model permission is the one Bedrock permission of the whole stack, on this role only, on the exact ARNs
+// of the EU inference profile `eu.anthropic.claude-haiku-5-5` (ADR 0078 addendum of 2026-12-08) and of the
+// foundation model in the six EU regions the profile routes to, with no wildcard and no `bedrock:*`. The global
+// profile is never named. Resources and stored data stay in eu-central-1 (invariant 6).
+//
+// The role's table access is by partition (`dynamodb:LeadingKeys`), the nearest IAM can come to "the items it
+// needs": the profile item and the coach counters of the caller's partition (`USER#`), the stage's spend
+// (`COACH_SPEND#`) and brake (`COACH_BRAKE`) items, the tombstone check (`DELETED#`) and the session records
+// (`COACH_REVIEW#`, put only).
+
+import { Duration, Stack } from 'aws-cdk-lib';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import type * as lambda from 'aws-cdk-lib/aws-lambda';
+import * as ssm from 'aws-cdk-lib/aws-ssm';
+import type { Construct } from 'constructs';
+import { REGION } from './config.ts';
+import type { StageName } from './config.ts';
+import type { CupmarkData } from './data.ts';
+import { cupmarkFunction } from './functions.ts';
+
+/** The EU inference profile of Claude Haiku 5.5 (ADR 0078 addendum of 2026-12-08). The global profile is never used. */
+export const COACH_INFERENCE_PROFILE_ID = 'eu.anthropic.claude-haiku-5-5';
+/** The foundation model behind the profile. */
+export const COACH_FOUNDATION_MODEL_ID = 'anthropic.claude-haiku-5-5';
+/** The regions the EU profile routes to: Frankfurt, Stockholm, Milan, Spain, Ireland, Paris (ADR 0078 addendum; the owner's model access step confirms them with GetInferenceProfile). */
+export const COACH_DESTINATION_REGIONS = ['eu-central-1', 'eu-north-1', 'eu-south-1', 'eu-south-2', 'eu-west-1', 'eu-west-3'] as const;
+
+/** The one Bedrock action of the coach (the Converse call is authorised as InvokeModel). */
+export const COACH_MODEL_ACTIONS = ['bedrock:InvokeModel'] as const;
+
+export const COACH_CONFIG_ENV = 'COACH_CONFIG';
+export const COACH_SWITCH_ENV = 'COACH_SWITCH_PARAMETER';
+export const COACH_REVIEW_SWITCH_ENV = 'COACH_REVIEW_SWITCH_PARAMETER';
+/** Both switches are created with this value; the coach and the review are on only for exactly `on`. */
+export const COACH_SWITCH_OFF_VALUE = 'off';
+
+export function coachSwitchParameter(stage: StageName): string {
+  return `/cupmark/${stage}/coach-enabled`;
+}
+export function coachReviewSwitchParameter(stage: StageName): string {
+  return `/cupmark/${stage}/coach-review-enabled`;
+}
+
+/** The partitions the coach role may touch, by action (`dynamodb:LeadingKeys`). */
+export const COACH_READ_LEADING_KEYS = ['USER#*', 'COACH_SPEND#*', 'COACH_BRAKE'] as const;
+export const COACH_PUT_LEADING_KEYS = ['USER#*', 'COACH_BRAKE', 'COACH_REVIEW#*'] as const;
+export const COACH_UPDATE_LEADING_KEYS = ['USER#*', 'COACH_SPEND#*'] as const;
+export const COACH_CHECK_LEADING_KEYS = ['USER#*', 'DELETED#*'] as const;
+
+export interface CoachLimits {
+  /** Reserved concurrency cap (free; bounds a flood and with it the spend rate). No provisioned concurrency. */
+  readonly concurrency: number;
+  /** Route-level throttle of the two coach routes (a person is held to one request per 10 seconds anyway). */
+  readonly routeRate: number;
+  readonly routeBurst: number;
+  /** The global monthly cap in US cents (owner, 2026-12-09: 20 USD prod, 2 USD dev). */
+  readonly globalCapUsdCents: number;
+}
+
+export const COACH_LIMITS: Readonly<Record<StageName, CoachLimits>> = {
+  dev: { concurrency: 2, routeRate: 2, routeBurst: 5, globalCapUsdCents: 200 },
+  prod: { concurrency: 5, routeRate: 5, routeBurst: 10, globalCapUsdCents: 2000 },
+};
+
+/** The API's integration timeout and the model call's deadline, 1 second below it (backend/src/coach/config.ts). */
+export const COACH_API_TIMEOUT_MS = 30_000;
+export const COACH_MODEL_TIMEOUT_MS = 25_000;
+/** The Lambda's own timeout: above the model's deadline, below the API's. */
+export const COACH_FUNCTION_TIMEOUT_S = 28;
+export const COACH_MEMORY_MB = 256;
+
+/**
+ * The stage configuration of the coach as the JSON of COACH_CONFIG (backend/src/coach/config.ts), snake_case.
+ * Every number is the owner's decision in ADR 0078 (addendum of 2026-12-09) or an implementation decision there;
+ * the Bedrock price (110 and 550 nano-USD a token) is the list price ADR 0078 recorded, to be confirmed at the dev deploy.
+ */
+export function coachConfig(stage: StageName): Readonly<Record<string, string | number>> {
+  return {
+    region: REGION,
+    model_id: COACH_INFERENCE_PROFILE_ID,
+    max_output_tokens: 400,
+    input_token_bound: 1500,
+    output_weight: 5,
+    allowance_paid_credits: 500,
+    allowance_trial_credits: 150,
+    window_credits: 6,
+    window_seconds: 180,
+    day_credits: 60,
+    spacing_seconds: 10,
+    global_cap_usd_cents: COACH_LIMITS[stage].globalCapUsdCents,
+    warn_percent: 80,
+    input_nano_usd_per_token: 110,
+    output_nano_usd_per_token: 550,
+    api_timeout_ms: COACH_API_TIMEOUT_MS,
+    model_timeout_ms: COACH_MODEL_TIMEOUT_MS,
+    brake_failures: 5,
+    brake_window_seconds: 60,
+    brake_seconds: 300,
+  };
+}
+
+/** Both switches: standard tier, created off in every stage (never a SecureString: not secrets); a deploy never rewrites a value a human changed. */
+export function createCoachSwitches(scope: Construct, stage: StageName): void {
+  new ssm.StringParameter(scope, 'CoachSwitch', {
+    parameterName: coachSwitchParameter(stage),
+    stringValue: COACH_SWITCH_OFF_VALUE,
+    tier: ssm.ParameterTier.STANDARD,
+    description: 'Cupmark AI coach switch (ADR 0078): the coach answers only while the value is exactly "on"',
+  });
+  new ssm.StringParameter(scope, 'CoachReviewSwitch', {
+    parameterName: coachReviewSwitchParameter(stage),
+    stringValue: COACH_SWITCH_OFF_VALUE,
+    tier: ssm.ParameterTier.STANDARD,
+    description: 'Cupmark coach session review switch (ADR 0078 addendum section 7): session records are written and listed only while the value is exactly "on"',
+  });
+}
+
+function parameterArn(scope: Construct, name: string): string {
+  // formatArn adds the slash; the parameter name starts with one.
+  return Stack.of(scope).formatArn({ service: 'ssm', resource: 'parameter', resourceName: name.slice(1) });
+}
+
+/** One read of the review switch, no other SSM action (the admin read role). */
+export function coachReviewSwitchReadStatement(scope: Construct, stage: StageName): iam.PolicyStatement {
+  return new iam.PolicyStatement({
+    sid: 'CoachReviewSwitch',
+    actions: ['ssm:GetParameter'],
+    resources: [parameterArn(scope, coachReviewSwitchParameter(stage))],
+  });
+}
+
+/** The exact ARNs of the model permission: the profile in this account and region, and the foundation model in each destination region (no account). */
+export function coachModelArns(scope: Construct): { readonly profile: string; readonly foundationModels: string[] } {
+  const stack = Stack.of(scope);
+  return {
+    profile: stack.formatArn({ service: 'bedrock', region: REGION, resource: 'inference-profile', resourceName: COACH_INFERENCE_PROFILE_ID }),
+    foundationModels: COACH_DESTINATION_REGIONS.map((region) =>
+      stack.formatArn({ service: 'bedrock', region, account: '', resource: 'foundation-model', resourceName: COACH_FOUNDATION_MODEL_ID }),
+    ),
+  };
+}
+
+export interface CoachFunctionProps {
+  readonly stage: StageName;
+  readonly data: CupmarkData;
+}
+
+export function coachFunction(scope: Construct, props: CoachFunctionProps): lambda.Function {
+  const { stage, data } = props;
+  const limits = COACH_LIMITS[stage];
+  const tableArn = data.table.tableArn;
+  const models = coachModelArns(scope);
+  const leading = (keys: readonly string[]): Record<string, unknown> => ({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...keys] } });
+
+  return cupmarkFunction(scope, {
+    stage,
+    part: 'coach',
+    id: 'Coach',
+    description: 'Cupmark AI coach (ADR 0078): POST /coach/explanations and GET /coach/status',
+    memorySize: COACH_MEMORY_MB,
+    timeout: Duration.seconds(COACH_FUNCTION_TIMEOUT_S),
+    concurrency: limits.concurrency,
+    environment: {
+      TABLE_NAME: data.table.tableName,
+      [COACH_CONFIG_ENV]: JSON.stringify(coachConfig(stage)),
+      [COACH_SWITCH_ENV]: coachSwitchParameter(stage),
+      [COACH_REVIEW_SWITCH_ENV]: coachReviewSwitchParameter(stage),
+    },
+    statements: [
+      // The profile (entitlement, consent, review key) and the coach counters of the caller's partition.
+      new iam.PolicyStatement({ sid: 'TableRead', actions: ['dynamodb:GetItem'], resources: [tableArn], conditions: leading(COACH_READ_LEADING_KEYS) }),
+      // The account counters, the brake and the session records are put; nothing is deleted.
+      new iam.PolicyStatement({ sid: 'TablePut', actions: ['dynamodb:PutItem'], resources: [tableArn], conditions: leading(COACH_PUT_LEADING_KEYS) }),
+      // The month's spend (a conditional ADD) and the review key of the profile.
+      new iam.PolicyStatement({ sid: 'TableUpdate', actions: ['dynamodb:UpdateItem'], resources: [tableArn], conditions: leading(COACH_UPDATE_LEADING_KEYS) }),
+      // The profile's review flag and the tombstone, as conditions of the reservation and of a record.
+      new iam.PolicyStatement({ sid: 'TableCheck', actions: ['dynamodb:ConditionCheckItem'], resources: [tableArn], conditions: leading(COACH_CHECK_LEADING_KEYS) }),
+      // Exactly the two switches, by their ARNs.
+      new iam.PolicyStatement({
+        sid: 'CoachSwitches',
+        actions: ['ssm:GetParameter'],
+        resources: [parameterArn(scope, coachSwitchParameter(stage)), parameterArn(scope, coachReviewSwitchParameter(stage))],
+      }),
+      // The model: the profile, and the foundation model only when reached through that profile.
+      new iam.PolicyStatement({ sid: 'ModelProfile', actions: [...COACH_MODEL_ACTIONS], resources: [models.profile] }),
+      new iam.PolicyStatement({
+        sid: 'ModelFoundation',
+        actions: [...COACH_MODEL_ACTIONS],
+        resources: models.foundationModels,
+        conditions: { StringEquals: { 'bedrock:InferenceProfileArn': models.profile } },
+      }),
+    ],
+  });
+}

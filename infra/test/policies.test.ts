@@ -168,7 +168,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   it('has roles to check', () => {
     expect(roles.map((r) => r.Properties.RoleName).sort()).toEqual(
-      [`cupmark-${stage}-admin-capture`, `cupmark-${stage}-admin-capture-worker`, `cupmark-${stage}-admin-highlight`, `cupmark-${stage}-admin-read`, `cupmark-${stage}-admin-tutorials`, `cupmark-${stage}-api`, `cupmark-${stage}-apple-idp`, `cupmark-${stage}-export-scheduler`, `cupmark-${stage}-health`, `cupmark-${stage}-highlight-daily`, `cupmark-${stage}-highlight-scheduler`, `cupmark-${stage}-nightly-aggregates`, `cupmark-${stage}-nightly-scheduler`, `cupmark-${stage}-pictures`, `cupmark-${stage}-tutorials-read`].sort(),
+      [`cupmark-${stage}-admin-capture`, `cupmark-${stage}-admin-capture-worker`, `cupmark-${stage}-admin-highlight`, `cupmark-${stage}-admin-read`, `cupmark-${stage}-admin-tutorials`, `cupmark-${stage}-api`, `cupmark-${stage}-apple-idp`, `cupmark-${stage}-coach`, `cupmark-${stage}-export-scheduler`, `cupmark-${stage}-health`, `cupmark-${stage}-highlight-daily`, `cupmark-${stage}-highlight-scheduler`, `cupmark-${stage}-nightly-aggregates`, `cupmark-${stage}-nightly-scheduler`, `cupmark-${stage}-pictures`, `cupmark-${stage}-tutorials-read`].sort(),
     );
   });
 
@@ -211,7 +211,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   it('CupmarkCfnExecution lets CloudFormation read the Lambda code from the Cupmark asset bucket', () => {
     const functions = Object.values(template.Resources).filter((r) => r.Type === 'AWS::Lambda::Function');
-    expect(functions).toHaveLength(12);
+    expect(functions).toHaveLength(13);
     for (const fn of functions) {
       const code = fn.Properties.Code as { S3Bucket: { 'Fn::Sub': string }; S3Key: string };
       const bucket = code.S3Bucket['Fn::Sub'].replace('${AWS::AccountId}', FAKE_ACCOUNT);

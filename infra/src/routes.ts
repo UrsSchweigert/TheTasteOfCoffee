@@ -5,7 +5,7 @@
 export type RouteMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 /** Which Lambda serves a route. */
-export type RouteTarget = 'api' | 'health' | 'pictures' | 'tutorials';
+export type RouteTarget = 'api' | 'health' | 'pictures' | 'tutorials' | 'coach';
 
 export interface ApiRoute {
   readonly method: RouteMethod;
@@ -51,6 +51,9 @@ export const API_ROUTES: readonly ApiRoute[] = [
   // ADR 0092 (M10-T18): the published brew tutorials and their pictures, a read-only function, dark behind a switch.
   { method: 'GET', path: '/tutorials', target: 'tutorials', auth: 'jwt' },
   { method: 'GET', path: '/tutorial_pictures/{picture_id}', target: 'tutorials', auth: 'jwt' },
+  // ADR 0078: the AI coach, a function of its own (the only one that may call the model), dark behind its switch.
+  { method: 'POST', path: '/coach/explanations', target: 'coach', auth: 'jwt' },
+  { method: 'GET', path: '/coach/status', target: 'coach', auth: 'jwt' },
   api('GET', '/shelf'),
   api('POST', '/shelf'),
   api('GET', '/shelf/{shelf_entry_id}'),

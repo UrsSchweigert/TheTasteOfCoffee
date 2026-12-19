@@ -67,12 +67,12 @@ const PARTS: readonly BackendHandler[] = [
   'admin-highlight',
   'admin-tutorials',
   'tutorials-read',
+  'coach',
 ];
 
 /** Handler files that no function deploys yet. A handler that is in neither list fails the test. */
 const NOT_DEPLOYED: Readonly<Record<string, string>> = {
   'admin-write': 'M4-T37 wrote the handler; no admin write route is wired in infra yet',
-  coach: 'M15-T8 wires the coach function and its routes (CONTRACT_ONLY in api.test.ts)',
 };
 
 const SHARED = 'reachable through a shared repository or store file, but not called by this handler; not granted on purpose';
@@ -113,6 +113,9 @@ const NOT_CALLED: Readonly<Partial<Record<BackendHandler, Readonly<Record<string
   'admin-highlight': { DeleteCommand: SHARED },
   'admin-tutorials': { DeleteObjectCommand: SHARED, ListObjectVersionsCommand: SHARED },
   'tutorials-read': { PutCommand: SHARED, PutObjectCommand: SHARED, TransactWriteCommand: SHARED },
+  // The coach's role has no read of a list, no batch and no delete: the session record deletion (CoachReviewRepository.deleteAllOf, Query and
+  // BatchWrite) and the generic repository are reachable through the barrel, but only the API function (PUT /profile, DELETE /account) calls them.
+  coach: { BatchGetCommand: SHARED, BatchWriteCommand: SHARED, DeleteCommand: SHARED, QueryCommand: SHARED },
 };
 
 /** NOT_CALLED entries that hold in prod only: in dev the role has the action (the dev wipe), so the entry would be stale. */

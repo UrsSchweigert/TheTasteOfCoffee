@@ -139,6 +139,7 @@ export class CupmarkStage extends Stage {
           { part: 'admin-api', httpApi: this.admin.httpApi, stage: this.admin.stage },
         ],
         deadLetterQueue: this.admin.capture.analysis.deadLetterQueue,
+        coachLogGroup: this.api.coachFunction.logGroup,
       });
       this.budget = new CupmarkBudget(this.core, 'Budget', { stage: props.stage, topic: alertsTopic });
     }

@@ -111,6 +111,20 @@
       "Resource": "arn:aws:cognito-idp:${REGION}:${ACCOUNT}:userpool/*"
     },
     {
+      "Sid": "CoachModelInvoke",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": [
+        "arn:aws:bedrock:${REGION}:${ACCOUNT}:inference-profile/eu.anthropic.claude-haiku-5-5",
+        "arn:aws:bedrock:eu-central-1::foundation-model/anthropic.claude-haiku-5-5",
+        "arn:aws:bedrock:eu-north-1::foundation-model/anthropic.claude-haiku-5-5",
+        "arn:aws:bedrock:eu-south-1::foundation-model/anthropic.claude-haiku-5-5",
+        "arn:aws:bedrock:eu-south-2::foundation-model/anthropic.claude-haiku-5-5",
+        "arn:aws:bedrock:eu-west-1::foundation-model/anthropic.claude-haiku-5-5",
+        "arn:aws:bedrock:eu-west-3::foundation-model/anthropic.claude-haiku-5-5"
+      ]
+    },
+    {
       "Sid": "DenyIamAndForeignServices",
       "Effect": "Deny",
       "Action": [
