@@ -7180,3 +7180,11 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - acceptance:
   - Same check order, prompt rules and topic limit, answer form check, credits, windows, lock, brake, global cap, session record rule (M15-T19) and no-logging rule as M15-T5 to T7 and T19, with tests using the fake model client; the quality set of M15-T10 gains shop cases in en and de before it is switched on.
 - note (from the contract review of M15-T16): the server also refuses `taste.well_rated_brews` larger than `rated_brews` (400), and docs/05 (coach Lambda serves "exactly two routes of contract 0.35.0") and contracts/README.md (route table row) are updated when the route is served; remove the three test exemptions for `postCoachShopExplanation`.
+
+### M15-T23 Infra: serve the shop route on the coach function
+- status: done
+- owner: infra-engineer
+- batch: alone
+- depends: M15-T17
+- acceptance:
+  - `POST /coach/shop_explanations` is routed to the coach function behind the app authorizer with the same route throttle as the other coach routes; the entry `'POST /coach/shop_explanations'` is removed from CONTRACT_ONLY in `infra/test/api.test.ts`; the coach function's description in `infra/src/coach.ts` and the route counts in the infra tests are updated; `npm test` and `cdk synth` in `infra/` pass. Nothing is deployed.

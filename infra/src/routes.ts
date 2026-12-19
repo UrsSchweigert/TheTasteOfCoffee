@@ -54,6 +54,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
   // ADR 0078: the AI coach, a function of its own (the only one that may call the model), dark behind its switch.
   { method: 'POST', path: '/coach/explanations', target: 'coach', auth: 'jwt' },
   { method: 'GET', path: '/coach/status', target: 'coach', auth: 'jwt' },
+  { method: 'POST', path: '/coach/shop_explanations', target: 'coach', auth: 'jwt' },
   api('GET', '/shelf'),
   api('POST', '/shelf'),
   api('GET', '/shelf/{shelf_entry_id}'),
