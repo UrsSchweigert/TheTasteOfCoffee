@@ -98,10 +98,14 @@ export class FakeTable {
     }
     if (command instanceof QueryCommand) {
       this.queryCalls += 1;
-      const { ExpressionAttributeValues, ScanIndexForward, Limit } = command.input;
+      const { ExpressionAttributeValues, ScanIndexForward, Limit, ExclusiveStartKey } = command.input;
       const pk = String(ExpressionAttributeValues?.[':pk']);
       const inPartition = this.#inKeyOrder().filter((i) => i.pk === pk);
       const ordered = ScanIndexForward === false ? inPartition.reverse() : inPartition;
+      if (ExclusiveStartKey !== undefined) {
+        const at = ordered.findIndex((i) => order(i) === order(ExclusiveStartKey));
+        ordered.splice(0, at + 1);
+      }
       return { Items: ordered.slice(0, Limit ?? ordered.length).map((i) => structuredClone(i)) };
     }
     if (command instanceof GetCommand) {

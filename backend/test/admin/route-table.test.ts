@@ -43,7 +43,6 @@ const NOT_YET_SERVED = [
   'GET /admin/contributors/{contributor_code} adminGetContributor',
   'GET /admin/roaster_countries adminListRoasterCountries',
   'GET /admin/roasters adminListRoasters',
-  'GET /admin/shelf_stats adminListShelfStats',
   'POST /admin/brands/{brand_id}/roaster_link adminSetBrandRoasterLink',
   'POST /admin/brands/{brand_id}/roaster_link/dry_run adminSetBrandRoasterLinkDryRun',
   'POST /admin/capture_proposals/{proposal_id}/decision adminDecideCaptureProposal',

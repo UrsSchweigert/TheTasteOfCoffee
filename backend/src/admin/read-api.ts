@@ -9,7 +9,8 @@
 //   /admin/rebuild_status, /admin/audit, /admin/proposals,
 //   /admin/moderated_beans, /admin/thresholds,
 //   /admin/contributions, /admin/unverified_beans, /admin/photos/{photo_id},
-//   /admin/curated_makers, /admin/curated_entries (ADR 0069 point 5).
+//   /admin/curated_makers, /admin/curated_entries (ADR 0069 point 5),
+//   /admin/shelf_stats (ADR 0086: exact per-coffee numbers, operator only, off by a stage switch).
 // The brand, roaster and contributor reads of the same contract are not served here; an unrouted path is 404, and so are the curated routes when the
 // store behind them is not configured. The two review reads show typed text (a
 // contributor's name and maker) and the cached Open Food Facts text apart, as data;
@@ -38,6 +39,7 @@ import {
   AdminContributionPageSchema,
   AdminCuratedEntryPageSchema,
   AdminCuratedMakerPageSchema,
+  AdminShelfStatsPageSchema,
   AdminUnverifiedBeanPageSchema,
   BeanStateSchema,
   ContributionStateSchema,
@@ -63,6 +65,7 @@ import type { AdminReadStore, AuditFilter } from '../repository/index.ts';
 import type { CuratedPage, CuratedStore } from '../repository/curated-store.ts';
 import type { AdminPhotoReader } from '../images/admin-photo-store.ts';
 import type { UnverifiedBeanPage } from '../repository/unverified-beans-read.ts';
+import type { ShelfStatsPageRead } from '../shelf-stats/read.ts';
 import { empty, hasNoBody, json, parseLimit, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
 import { ADMIN_PART, routeMatcher } from '../api/route-table.ts';
@@ -85,6 +88,11 @@ export interface AdminReadDependencies {
   readonly photos?: AdminPhotoReader | undefined;
   /** Whether a tutorial photo exists, so `GET /admin/photos/{photo_id}` also reads `tutorial/` (ADR 0092 point 5). Absent: tutorial photos are not served. */
   readonly tutorials?: { readonly hasUploadedPhoto: (photoId: string) => Promise<boolean> } | undefined;
+  /**
+   * The operator shelf statistics (ADR 0086): the stage switch (true only while exactly `on`; never throws) and the page read. Absent: the
+   * route is 404. Behind the operator check like every route here; every admin of the operator group may read it.
+   */
+  readonly shelfStats?: { readonly enabled: () => Promise<boolean>; readonly readPage: (options: { readonly limit: number; readonly cursor?: string | undefined }) => Promise<ShelfStatsPageRead> } | undefined;
   /** The operator app client id (OPERATOR_CLIENT_ID). Absent: every request is refused (403). */
   readonly operatorClientId: string | undefined;
   /** One structured line per request. */
@@ -338,6 +346,23 @@ async function listCuratedEntries(context: RouteContext): Promise<Outcome> {
   return ok(AdminCuratedEntryPageSchema, pageBody(await curated.listEntries({ ...paging, makerId })));
 }
 
+async function listShelfStats(context: RouteContext): Promise<Outcome> {
+  const stats = context.deps.shelfStats;
+  if (stats === undefined) return { result: empty(404) };
+  const query = parseQuery(context.event, ['cursor', 'limit']);
+  const paging = query === undefined ? undefined : parseLimitAndCursor(query);
+  if (paging === undefined) return bad();
+  // Switch off: no read of the table at all, and no numbers.
+  if (!(await stats.enabled())) return ok(AdminShelfStatsPageSchema, { enabled: false, items: [] });
+  const page = await stats.readPage(paging);
+  return ok(AdminShelfStatsPageSchema, {
+    enabled: true,
+    ...(page.computedAt === undefined ? {} : { computed_at: page.computedAt }),
+    items: page.items,
+    ...(page.nextCursor === undefined ? {} : { next_cursor: page.nextCursor }),
+  });
+}
+
 /** The stored, stripped JPEG of a submission's photo, of a label photo of a bean still in review, of a curated picture, or of a tutorial photo (draft or published). */
 async function getPhoto(context: RouteContext): Promise<Outcome> {
   const { curated, photos, tutorials } = context.deps;
@@ -385,6 +410,7 @@ export const READ_ROUTES: readonly Route[] = [
   { operation: 'adminGetPhoto', method: 'GET', path: '/admin/photos/{photo_id}', handle: getPhoto },
   { operation: 'adminListCuratedMakers', method: 'GET', path: '/admin/curated_makers', handle: listCuratedMakers },
   { operation: 'adminListCuratedEntries', method: 'GET', path: '/admin/curated_entries', handle: listCuratedEntries },
+  { operation: 'adminListShelfStats', method: 'GET', path: '/admin/shelf_stats', handle: listShelfStats },
 ];
 
 const matchRoute = routeMatcher(READ_ROUTES, ADMIN_PART);

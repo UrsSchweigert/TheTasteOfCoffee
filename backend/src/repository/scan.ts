@@ -81,8 +81,8 @@ function decode<T extends { pk: string }>(schema: { safeParse(input: unknown): {
 }
 
 type Scanned =
-  | { readonly kind: 'profile'; readonly pk: string; readonly userId: string; readonly consent: boolean }
-  | { readonly kind: 'shelf'; readonly pk: string; readonly row: RebuildShelfEntry }
+  | { readonly kind: 'profile'; readonly pk: string; readonly userId: string; readonly consent: boolean; readonly shelfStats: boolean }
+  | { readonly kind: 'shelf'; readonly pk: string; readonly row: RebuildShelfEntry; readonly createdAt: string | undefined }
   | { readonly kind: 'brew'; readonly pk: string; readonly row: RebuildBrew; readonly copy: BrewCopy }
   | { readonly kind: 'bean'; readonly bean: Bean }
   | { readonly kind: 'top'; readonly key: Key; readonly body: TopBodyValue | undefined }
@@ -160,14 +160,15 @@ function classify(raw: unknown, rule: SharingRule | undefined): Scanned {
   if (pk.startsWith(PREFIX.user)) {
     if (sk === SORT_KEY.profile) {
       const profile = decode(ProfileItem, item, pk, 'profile');
-      if (rule === undefined) return { kind: 'profile', pk, userId: userOf(pk), consent: profile.values.consent.contribute_to_aggregates };
+      const shelfStats = profile.values.consent.contribute_shelf_statistics === true;
+      if (rule === undefined) return { kind: 'profile', pk, userId: userOf(pk), consent: profile.values.consent.contribute_to_aggregates, shelfStats };
       const record = decode(ProfileRecordItem, item, pk, 'profile');
-      return { kind: 'profile', pk, userId: userOf(pk), consent: sharingOf(record, new Date(rule.runTimeMs)).counts_in_aggregates };
+      return { kind: 'profile', pk, userId: userOf(pk), consent: sharingOf(record, new Date(rule.runTimeMs)).counts_in_aggregates, shelfStats };
     }
     if (sk.startsWith(PREFIX.shelf)) {
       const stored = decode(ShelfItem, item, pk, 'shelf entry');
       if (parseShelfSortKey(sk) !== stored.shelfEntryId) throw new CorruptItemError('a scanned shelf entry does not match its key');
-      return { kind: 'shelf', pk, row: { userId: userOf(pk), entry: { shelf_entry_id: stored.shelfEntryId, values: stored.values } } };
+      return { kind: 'shelf', pk, row: { userId: userOf(pk), entry: { shelf_entry_id: stored.shelfEntryId, values: stored.values } }, createdAt: stored.createdAt };
     }
     if (sk.startsWith(PREFIX.brew)) {
       const stored = decode(BrewItem, item, pk, 'brew');
@@ -291,6 +292,27 @@ export const DEFAULT_SCAN_SEGMENTS = 4;
 /** The most segments a run may use (the handler accepts the same range). */
 export const MAX_SCAN_SEGMENTS = 32;
 
+/** One bag of a person, as a pass over the shelf entries reads it: the coffee, whether it is finished, its finished date and the server time it was added. */
+export interface ShelfPassBag {
+  readonly beanId: string;
+  readonly finished: boolean;
+  readonly finishedDate?: string | undefined;
+  readonly createdAt?: string | undefined;
+}
+
+/**
+ * An extra pass over what the nightly Scan already reads (the operator shelf statistics). It is handed one person at a
+ * time, when that person's partition is complete, and the items of the one partition it claims. It reads nothing more
+ * from the table. The scan holds no knowledge of what the pass does with it.
+ */
+export interface ShelfPass {
+  /** True for the partition key of the items this pass owns; the scan hands those items to `foundItem` instead of skipping them. */
+  claims(pk: string): boolean;
+  foundItem(item: Record<string, unknown>): void;
+  /** A person's bags and whether they switched on `contribute_shelf_statistics`. Called once per user partition. */
+  addUser(user: { readonly consent: boolean; readonly bags: readonly ShelfPassBag[] }): void;
+}
+
 export interface ScanAndRebuildOptions {
   readonly pageSize?: number;
   readonly segments?: number;
@@ -298,6 +320,8 @@ export interface ScanAndRebuildOptions {
   readonly runTimeMs: number;
   /** The sharing rule (the switch is on); absent: the opt-in rule of before. */
   readonly sharing?: boolean;
+  /** An extra pass over the shelf entries and profiles (not for a dry run). */
+  readonly shelfPass?: ShelfPass;
 }
 
 export interface ScanAndRebuild {
@@ -317,6 +341,10 @@ interface Partition {
   readonly brews: BrewPairing;
   shelfEntries: ShelfEntry[];
   consent: boolean | undefined;
+  /** `contribute_shelf_statistics` of the profile (absent profile: false). */
+  shelfStats: boolean;
+  /** Filled only when a shelf pass is given. */
+  readonly bags: ShelfPassBag[];
 }
 
 /**
@@ -350,6 +378,7 @@ export async function scanAndRebuild(client: DynamoDBDocumentClient, tableName: 
   const finish = (partition: Partition): void => {
     const held = partition.brews.held;
     rebuilder.addUser({ userId: partition.userId, brews: partition.brews.resolve(), shelfEntries: partition.shelfEntries, consent: partition.consent });
+    options.shelfPass?.addUser({ consent: partition.shelfStats, bags: partition.bags });
     retained -= held;
   };
 
@@ -367,6 +396,11 @@ export async function scanAndRebuild(client: DynamoDBDocumentClient, tableName: 
       const page = await client.send(new ScanCommand(input));
       for (const raw of page.Items ?? []) {
         itemsScanned += 1;
+        const rawPk = (raw as Record<string, unknown>).pk;
+        if (options.shelfPass !== undefined && typeof rawPk === 'string' && options.shelfPass.claims(rawPk)) {
+          options.shelfPass.foundItem(raw as Record<string, unknown>);
+          continue;
+        }
         const scanned = classify(raw, rule);
         if (scanned.kind !== 'profile' && scanned.kind !== 'shelf' && scanned.kind !== 'brew') {
           found.add(scanned);
@@ -378,12 +412,19 @@ export async function scanAndRebuild(client: DynamoDBDocumentClient, tableName: 
           if (partition !== undefined) finish(partition);
           if (claimed.has(scanned.pk)) throw new CorruptItemError('a scanned partition was read in two parts');
           claimed.add(scanned.pk);
-          partition = { pk: scanned.pk, userId: userOf(scanned.pk), brews: new BrewPairing(), shelfEntries: [], consent: undefined };
+          partition = { pk: scanned.pk, userId: userOf(scanned.pk), brews: new BrewPairing(), shelfEntries: [], consent: undefined, shelfStats: false, bags: [] };
           current = partition;
         }
-        if (scanned.kind === 'profile') partition.consent = scanned.consent;
-        else if (scanned.kind === 'shelf') partition.shelfEntries.push(scanned.row.entry);
-        else {
+        if (scanned.kind === 'profile') {
+          partition.consent = scanned.consent;
+          partition.shelfStats = scanned.shelfStats;
+        } else if (scanned.kind === 'shelf') {
+          partition.shelfEntries.push(scanned.row.entry);
+          if (options.shelfPass !== undefined) {
+            const { values } = scanned.row.entry;
+            partition.bags.push({ beanId: values.bean_id, finished: values.finished === true, finishedDate: values.finished_date, createdAt: scanned.createdAt });
+          }
+        } else {
           partition.brews.add(scanned.row.brew, scanned.copy);
           retained += 1;
           peak = Math.max(peak, retained);

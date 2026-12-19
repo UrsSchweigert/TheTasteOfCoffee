@@ -7,58 +7,18 @@
 // delete), the old and the new set side by side, and `readAggregate` applies
 // the threshold to each item by itself. Withdrawn contributions are gone at the
 // next successful run, or by the age limit if runs keep failing.
-import { BatchWriteCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import type { AggregateItem, RankingItem, TopItem } from '../aggregation/rebuild/types.ts';
-import { AggregateWriteIncompleteError } from './errors.ts';
-import type { ExistingAggregates, PutItem, WritePlan } from './existing-aggregates.ts';
-import type { Key } from './keys.ts';
+import { sendAll } from './batch-write.ts';
+import type { ExistingAggregates, WritePlan } from './existing-aggregates.ts';
 
-/** BatchWriteItem takes at most 25 requests. */
-export const AGGREGATE_BATCH_SIZE = 25;
-/** Batches in flight at once. */
-export const AGGREGATE_BATCH_CONCURRENCY = 8;
-/** Attempts of one batch, the first included, before unprocessed requests fail the run. */
-export const AGGREGATE_BATCH_ATTEMPTS = 8;
+export { AGGREGATE_BATCH_ATTEMPTS, AGGREGATE_BATCH_CONCURRENCY, AGGREGATE_BATCH_SIZE } from './batch-write.ts';
 
 export interface WriteReport {
   readonly written: number;
   readonly deleted: number;
   readonly unchangedAggregates: number;
   readonly unchangedRankings: number;
-}
-
-type WriteRequest = { PutRequest: { Item: PutItem } } | { DeleteRequest: { Key: Key } };
-
-async function sendBatch(client: DynamoDBDocumentClient, table: string, sleep: (ms: number) => Promise<void>, batch: readonly WriteRequest[]): Promise<void> {
-  let requests = batch;
-  for (let attempt = 1; requests.length > 0; attempt += 1) {
-    if (attempt > AGGREGATE_BATCH_ATTEMPTS) throw new AggregateWriteIncompleteError('aggregate writes are left after retries');
-    if (attempt > 1) await sleep(Math.min(1000, 25 * 2 ** (attempt - 1)) * (0.5 + Math.random() / 2));
-    const result = await client.send(new BatchWriteCommand({ RequestItems: { [table]: [...requests] } }));
-    requests = (result.UnprocessedItems?.[table] ?? []) as WriteRequest[];
-  }
-}
-
-/** Runs the batches with a bounded number in flight; the first failure stops new ones and is thrown. */
-async function sendAll(client: DynamoDBDocumentClient, table: string, sleep: (ms: number) => Promise<void>, requests: readonly WriteRequest[]): Promise<void> {
-  const batches: WriteRequest[][] = [];
-  for (let index = 0; index < requests.length; index += AGGREGATE_BATCH_SIZE) batches.push(requests.slice(index, index + AGGREGATE_BATCH_SIZE));
-  let next = 0;
-  let failed = false;
-  const worker = async (): Promise<void> => {
-    while (!failed && next < batches.length) {
-      const batch = batches[next] ?? [];
-      next += 1;
-      try {
-        await sendBatch(client, table, sleep, batch);
-      } catch (error) {
-        failed = true;
-        throw error;
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(AGGREGATE_BATCH_CONCURRENCY, batches.length) }, worker));
 }
 
 export async function replaceAggregates(

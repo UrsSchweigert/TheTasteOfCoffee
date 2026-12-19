@@ -47,6 +47,8 @@ async function classify(): Promise<{ read: string[]; other: string[] }> {
   return { read: users.filter((f) => imported.has(f)), other: users.filter((f) => !imported.has(f)) };
 }
 
+// The shelf statistics partition is deliberately not in this list: the separate ShelfStatsRead statement covers it, and the
+// structural test of the statistics module (backend/test/shelf-stats/structure.test.ts) compares the partition constant.
 describe('the admin read role and the key prefixes of its code', () => {
   it('has a read module for the table, and every other reachable key user is listed with a reason', async () => {
     const { read, other } = await classify();
