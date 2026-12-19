@@ -592,6 +592,7 @@ The set is exactly the handlers that check the tier today (a grep of `backend/sr
 | `putCatalogueCoffeeLookResult` | `PUT /catalogue_coffees/{catalogue_coffee_id}/look_result` | `api/look-result.ts` |
 | `getCatalogueDaily` | `GET /catalogue_daily` | `api/router.ts` (ADR 0093) |
 | `postCoachExplanation` | `POST /coach/explanations` | `coach/api.ts` (`isPaid`) |
+| `postCoachShopExplanation` | `POST /coach/shop_explanations` | `coach/api.ts` (`isPaid`; backend task M15-T17) |
 | `getCoachStatus` | `GET /coach/status` | `coach/api.ts` (`isPaid`) |
 
 Not marked: `GET /shelf_community` (never 403; a locked part is a `locked` status).
@@ -623,6 +624,10 @@ The `PUT /profile` answer is the stored profile plus `sharing` while the switch 
 ### The paid marker on the CoffeeDB read routes (M12-T53; API 0.43.1; no field changed, nothing removed)
 
 `x-cupmark-entitlement: paid` is set on `listRoasterCountries`, `listRoasters`, `listRoasterCoffees`, `getCatalogueCoffee` and `getCataloguePicture` (`getCatalogueDaily` had it). `createBean` and `getBean` carry no marker: `createBean` answers 403 only for a body with `catalogue_coffee_id`, `getBean` never does. The header sentence of `openapi.yaml` names the five operations. The 403 answers themselves are those of 0.43.0.
+
+### The coach in a shop (M15-T16; API 0.45.0, ADR 0078 addendum of 2026-12-19; additive, nothing removed)
+
+`openapi.yaml` 0.45.0 adds `POST /coach/shop_explanations` (`postCoachShopExplanation`, paid, behind the token, same `CoachError` responses and `Cache-Control: no-store` as `postCoachExplanation`). The request `CoachShopRequest` is closed and holds ids and bounded numbers only: `vocabulary_version`, `language`, 2 to 5 `candidates` (`CoachShopCandidate`: `position` 1 to 5, `rank` 1 to 5, `fit_percent` 0 to 100, optional `roast_level`, `process`, `origin`, `species`, `variety`, `flavour_categories`; no bean id, name, maker, roaster, barcode or price), optional `unknown_bags` 0 to 3 (barcodes the catalogue did not know: counted, never sent) and `taste` (`CoachShopTaste`: `rated_brews`, `well_rated_brews`, up to five favourite `roast_levels`, `processes`, `origins`, `flavour_categories`). Rules a schema cannot say (positions and ranks unique, rank at most the number of candidates, candidates plus `unknown_bags` at most 5) are checked by the server and answered 400. There is no picture field. The answer `CoachShopExplanation` is the fixed form: `topic` (`CoachTopic`), `candidate_positions` (each one of the request), `text` (the same `CoachAnswerText`, optional, absent for `not_coffee`), `language` and the two credit numbers. `checkCoachText` now allows the text schema in exactly `CoachExplanation.text` and `CoachShopExplanation.text` and the two routes; `COACH_TEXT.more` lists the second one. The count-like name `unknown_count` is refused by the aggregate-counter lint, hence `unknown_bags`. The free-text register entry `coach_answer_text` names both fields. No vocabulary list changes.
 
 ### Operator shelf statistics (M16-T1, T4, T5; API 0.44.0, admin 0.13.0, ADR 0086; nothing removed)
 

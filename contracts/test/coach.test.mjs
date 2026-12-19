@@ -222,3 +222,84 @@ test('the admin contract does not accept the model-generated marker by accident'
   assert.ok(first);
   assertProblem(lintAdminSchemas(copy), 'model_generated is not allowed in the admin contract yet');
 });
+
+// ---- The coach in a shop (openapi.yaml 0.45.0, ADR 0078 addendum of 2026-12-19) ----
+
+const shopRequest = {
+  vocabulary_version: 7,
+  language: 'de',
+  candidates: [
+    { position: 2, rank: 1, fit_percent: 82, roast_level: 'light', process: 'washed', origin: 'ethiopia', species: 'arabica', variety: 'heirloom', flavour_categories: ['floral', 'citrus'] },
+    { position: 1, rank: 2, fit_percent: 40, roast_level: 'dark' },
+  ],
+  unknown_bags: 1,
+  taste: { rated_brews: 12, well_rated_brews: 5, roast_levels: ['light'], processes: ['washed'], origins: ['ethiopia', 'kenya'], flavour_categories: ['floral'] },
+};
+const shopAnswer = { topic: 'tasting', candidate_positions: [2], text: 'Bag 2 is lighter and floral.', language: 'en', credits_left_this_month: 400, credits_allowance_this_month: 500 };
+
+test('POST /coach/shop_explanations: a paid token route with the coach error codes and the same text schema', () => {
+  const op = app.paths['/coach/shop_explanations'].post;
+  assert.equal(op.operationId, 'postCoachShopExplanation');
+  assert.equal(op['x-cupmark-entitlement'], 'paid');
+  assert.equal(op.security, undefined);
+  assert.equal(op.parameters, undefined);
+  assert.deepEqual(Object.keys(op.responses).sort(), ['200', '400', '401', '403', '409', '429', '502', '503']);
+  for (const code of ['400', '401', '403', '409', '429', '502', '503']) assert.deepEqual(op.responses[code], app.paths['/coach/explanations'].post.responses[code], code);
+  assert.equal(op.requestBody.content['application/json'].schema.$ref, '#/components/schemas/CoachShopRequest');
+  assert.equal(op.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/CoachShopExplanation');
+  assert.deepEqual(op.responses['200'].headers, { 'Cache-Control': { $ref: '#/components/headers/NoStore' } });
+  assert.equal(app.components.schemas.CoachShopExplanation.properties.text.$ref, '#/components/schemas/CoachAnswerText');
+  assert.ok(!app.components.schemas.CoachShopExplanation.required.includes('text'));
+  assert.deepEqual(findRequestFreeText(app), []);
+  assert.deepEqual(checkCoachText(app), []);
+});
+
+test('the shop request: ids and bounded numbers only, 2 to 5 candidates by position, nothing that names a bag, a person or a picture', () => {
+  assert.deepEqual(validate('CoachShopRequest', shopRequest), []);
+  for (const name of ['CoachShopRequest', 'CoachShopCandidate', 'CoachShopTaste', 'CoachShopExplanation']) {
+    assert.equal(app.components.schemas[name].additionalProperties, false, name);
+  }
+  const names = JSON.stringify([app.components.schemas.CoachShopRequest, app.components.schemas.CoachShopCandidate.properties, app.components.schemas.CoachShopTaste.properties]);
+  assert.doesNotMatch(names, /"(user|brew_id|bean_id|shelf_entry_id|photo|picture|image|name|maker|roaster|barcode|note|price|date)[a-z_]*":/);
+  for (const extra of [{ user_id: 'u' }, { bean_id: '01HZX3Q5N7M2K8R4T6V9W0ABCD' }, { picture: 'abc' }, { barcode: '4006381333931' }, { note: 'hi' }]) {
+    assert.notDeepEqual(validate('CoachShopRequest', { ...shopRequest, ...extra }), [], JSON.stringify(extra));
+    const candidate = { ...shopRequest.candidates[0], ...extra };
+    assert.notDeepEqual(validate('CoachShopRequest', { ...shopRequest, candidates: [candidate, shopRequest.candidates[1]] }), [], JSON.stringify(extra));
+  }
+  const one = shopRequest.candidates[0];
+  const bad = [
+    { candidates: [one] }, { candidates: [one, one, one, one, one, one] }, { language: 'fr' }, { unknown_bags: 4 }, { unknown_bags: -1 },
+    { taste: undefined }, { taste: { rated_brews: 0, well_rated_brews: 1 } }, { taste: { ...shopRequest.taste, origins: ['narnia'] } },
+    { taste: { ...shopRequest.taste, roast_levels: ['light', 'light'] } }, { taste: { ...shopRequest.taste, flavour_categories: ['fruity', 'citrus', 'tropical', 'floral', 'sweet', 'nutty'] } },
+    { candidates: [{ ...one, position: 6 }, shopRequest.candidates[1]] }, { candidates: [{ ...one, rank: 0 }, shopRequest.candidates[1]] },
+    { candidates: [{ ...one, fit_percent: 101 }, shopRequest.candidates[1]] }, { candidates: [{ ...one, fit_percent: 50.5 }, shopRequest.candidates[1]] },
+    { candidates: [{ ...one, roast_level: 'burnt' }, shopRequest.candidates[1]] }, { candidates: [{ position: 1, rank: 1 }, shopRequest.candidates[1]] },
+  ];
+  for (const change of bad) assert.notDeepEqual(validate('CoachShopRequest', { ...shopRequest, ...change }), [], JSON.stringify(change));
+  assert.deepEqual(validate('CoachShopRequest', { ...shopRequest, unknown_bags: undefined }), []);
+});
+
+test('the shop answer: the fixed form, text read only and at most 600 characters, absent for not_coffee', () => {
+  assert.deepEqual(validate('CoachShopExplanation', shopAnswer), []);
+  assert.deepEqual(validate('CoachShopExplanation', { ...shopAnswer, topic: 'not_coffee', candidate_positions: [], text: undefined }), []);
+  assert.deepEqual(validate('CoachShopExplanation', { ...shopAnswer, text: 'x'.repeat(600) }), []);
+  for (const bad of [
+    { text: 'x'.repeat(601) }, { text: '' }, { topic: 'health' }, { candidate_positions: [0] }, { candidate_positions: [6] }, { candidate_positions: [1, 1] },
+    { language: 'fr' }, { credits_left_this_month: 501 }, { credits_allowance_this_month: 100 }, { extra: 1 }, { change_ids: ['grind_finer'] },
+  ]) {
+    assert.notDeepEqual(validate('CoachShopExplanation', { ...shopAnswer, ...bad }), [], JSON.stringify(bad));
+  }
+  assert.match(app.paths['/coach/shop_explanations'].post.description, /written by AI|labelled as written by AI/);
+});
+
+test('the marker lint also holds for the shop answer: a third reference, a request that reaches the text, another route', () => {
+  assertProblem(checkCoachText(broken((d) => { d.components.schemas.CoachShopRequest.properties.question = { $ref: '#/components/schemas/CoachAnswerText' }; })), 'is referenced only by');
+  assertProblem(checkCoachText(broken((d) => {
+    d.paths['/coach/shop_explanations'].post.requestBody.content['application/json'].schema = { $ref: '#/components/schemas/CoachShopExplanation' };
+  })), 'a request reaches CoachAnswerText');
+  assertProblem(checkCoachText(broken((d) => {
+    d.paths['/shelf'].get.responses['200'].content['application/json'].schema = { $ref: '#/components/schemas/CoachShopExplanation' };
+  })), 'only POST /coach/explanations');
+  assertProblem(checkCoachText(broken((d) => { d.components.schemas.CoachShopExplanation.required.push('text'); })), 'must stay optional');
+  assertProblem(checkOpenApi(broken((d) => { d.components.schemas.CoachShopRequest.properties.question = { type: 'string', maxLength: 600 }; }), context), 'string');
+});

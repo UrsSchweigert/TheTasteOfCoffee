@@ -225,6 +225,40 @@ final class APITypesTests: XCTestCase {
             creditsLeftThisMonth: 497,
             creditsAllowanceThisMonth: 500
         )
+        let coachShopCandidate = API.CoachShopCandidate(
+            position: 1,
+            rank: 1,
+            fitPercent: 80,
+            roastLevel: try first(Vocabulary.RoastLevel.self),
+            process: try first(Vocabulary.Process.self),
+            origin: try first(Vocabulary.Origin.self),
+            species: try first(Vocabulary.Species.self),
+            variety: try first(Vocabulary.Variety.self),
+            flavourCategories: [.fruity]
+        )
+        let coachShopTaste = API.CoachShopTaste(
+            ratedBrews: 12,
+            wellRatedBrews: 7,
+            roastLevels: [try first(Vocabulary.RoastLevel.self)],
+            processes: [try first(Vocabulary.Process.self)],
+            origins: [try first(Vocabulary.Origin.self)],
+            flavourCategories: [.fruity]
+        )
+        let coachShopRequest = API.CoachShopRequest(
+            vocabularyVersion: Vocabulary.version,
+            language: .en,
+            candidates: [coachShopCandidate],
+            unknownBags: 1,
+            taste: coachShopTaste
+        )
+        let coachShopAnswer = API.CoachShopExplanation(
+            topic: try XCTUnwrap(API.CoachTopic.allCases.first),
+            candidatePositions: [1],
+            text: "The first bag matches the fruity coffees you rate well.",
+            language: .en,
+            creditsLeftThisMonth: 497,
+            creditsAllowanceThisMonth: 500
+        )
         let coachStatus = API.CoachStatus(available: true, creditsLeftThisMonth: 150, creditsAllowanceThisMonth: 150)
         let coachError = API.CoachError(code: try XCTUnwrap(API.CoachErrorCode.allCases.first), retryAfterSeconds: 10)
         let coffeeUrl = "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
@@ -463,6 +497,10 @@ final class APITypesTests: XCTestCase {
         all.append(coachIntensity)
         all.append(coachRequest)
         all.append(coachAnswer)
+        all.append(coachShopCandidate)
+        all.append(coachShopTaste)
+        all.append(coachShopRequest)
+        all.append(coachShopAnswer)
         all.append(coachStatus)
         all.append(coachError)
         all.append(coffee)
@@ -566,7 +604,8 @@ final class APITypesTests: XCTestCase {
             API.RoasterCountry.self, API.RoasterCountryList.self, API.RoasterSummary.self, API.RoasterPage.self,
             API.TutorialStep.self, API.TutorialMethod.self, API.Tutorials.self,
             API.CoachCriterionReading.self, API.CoachIntensityReading.self, API.CoachExplanationRequest.self,
-            API.CoachExplanation.self, API.CoachStatus.self, API.CoachError.self,
+            API.CoachExplanation.self, API.CoachShopCandidate.self, API.CoachShopTaste.self,
+            API.CoachShopRequest.self, API.CoachShopExplanation.self, API.CoachStatus.self, API.CoachError.self,
             API.CatalogueCoffee.self, API.CatalogueCoffeePage.self, API.CatalogueCoffeeDetail.self,
             API.CatalogueDailyItem.self, API.CatalogueDaily.self, API.HighlightLookCandidate.self, API.LookResultReport.self,
             API.BeanCurated.self, API.CuratedMaker.self, API.CuratedMakerPage.self, API.CuratedCoffeePage.self,
@@ -811,6 +850,10 @@ final class APITypesTests: XCTestCase {
         XCTAssertEqual(API.Endpoint.postCoachExplanation.path, "/coach/explanations")
         XCTAssertEqual(API.Endpoint.postCoachExplanation.requestSchema, "CoachExplanationRequest")
         XCTAssertEqual(API.Endpoint.postCoachExplanation.responseSchema, "CoachExplanation")
+        XCTAssertEqual(API.Endpoint.postCoachShopExplanation.path, "/coach/shop_explanations")
+        XCTAssertEqual(API.Endpoint.postCoachShopExplanation.requestSchema, "CoachShopRequest")
+        XCTAssertEqual(API.Endpoint.postCoachShopExplanation.responseSchema, "CoachShopExplanation")
+        XCTAssertNil(API.Schemas.properties["CoachShopRequest"]?.first { ["user_id", "bean_id", "brew_id", "picture", "name", "barcode"].contains($0) })
         XCTAssertEqual(API.Endpoint.getCoachStatus.responseSchema, "CoachStatus")
         XCTAssertEqual(API.Schemas.properties["Consent"], ["ai_coach", "coach_review", "contribute_shelf_statistics", "contribute_to_aggregates", "sharing_opt_out"])
         XCTAssertNil(API.Schemas.properties["CoachExplanationRequest"]?.first { ["user_id", "brew_id", "bean_id", "picture"].contains($0) })

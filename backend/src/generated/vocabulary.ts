@@ -4390,6 +4390,110 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       }
     }
   },
+  "CoachShopPosition": {},
+  "CoachShopFitPercent": {},
+  "CoachShopCandidate": {
+    "properties": {
+      "position": {
+        "ref": "CoachShopPosition"
+      },
+      "rank": {
+        "ref": "CoachShopPosition"
+      },
+      "fit_percent": {
+        "ref": "CoachShopFitPercent"
+      },
+      "roast_level": {
+        "ref": "RoastLevel"
+      },
+      "process": {
+        "ref": "Process"
+      },
+      "origin": {
+        "ref": "Origin"
+      },
+      "species": {
+        "ref": "Species"
+      },
+      "variety": {
+        "ref": "Variety"
+      },
+      "flavour_categories": {
+        "items": {
+          "ref": "FlavourCategory"
+        }
+      }
+    }
+  },
+  "CoachShopTaste": {
+    "properties": {
+      "rated_brews": {},
+      "well_rated_brews": {},
+      "roast_levels": {
+        "items": {
+          "ref": "RoastLevel"
+        }
+      },
+      "processes": {
+        "items": {
+          "ref": "Process"
+        }
+      },
+      "origins": {
+        "items": {
+          "ref": "Origin"
+        }
+      },
+      "flavour_categories": {
+        "items": {
+          "ref": "FlavourCategory"
+        }
+      }
+    }
+  },
+  "CoachShopRequest": {
+    "properties": {
+      "vocabulary_version": {
+        "ref": "VocabularyVersion"
+      },
+      "language": {
+        "ref": "Locale"
+      },
+      "candidates": {
+        "items": {
+          "ref": "CoachShopCandidate"
+        }
+      },
+      "unknown_bags": {},
+      "taste": {
+        "ref": "CoachShopTaste"
+      }
+    }
+  },
+  "CoachShopExplanation": {
+    "properties": {
+      "topic": {
+        "ref": "CoachTopic"
+      },
+      "candidate_positions": {
+        "items": {
+          "ref": "CoachShopPosition"
+        }
+      },
+      "text": {
+        "ref": "CoachAnswerText"
+      },
+      "language": {
+        "ref": "Locale"
+      },
+      "credits_left_this_month": {
+        "ref": "CoachCreditsLeft"
+      },
+      "credits_allowance_this_month": {
+        "ref": "CoachCreditsAllowance"
+      }
+    }
+  },
   "CoachStatus": {
     "properties": {
       "available": {},

@@ -3742,7 +3742,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - A `human` issue holds the ticked checklist and the decision.
 
 ### M15-T16 Docs and contract: the coach helps choose a coffee in a shop
-- status: todo
+- status: in-progress
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M15-T4
@@ -3758,6 +3758,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
 - depends: M15-T7, M15-T16
 - acceptance:
   - Same check order, prompt rules and topic limit, answer form check, credits, windows, lock, brake, global cap, session record rule (M15-T19) and no-logging rule as M15-T5 to T7 and T19, with tests using the fake model client; the quality set of M15-T10 gains shop cases in en and de before it is switched on.
+- note (from the contract review of M15-T16): the server also refuses `taste.well_rated_brews` larger than `rated_brews` (400), and docs/05 (coach Lambda serves "exactly two routes of contract 0.35.0") and contracts/README.md (route table row) are updated when the route is served; remove the three test exemptions for `postCoachShopExplanation`.
 
 ### M15-T18 iOS: "Help me choose" with barcode scanning
 - status: todo
@@ -3768,6 +3769,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - A pure ranking rule over the person's own ratings, with tests; with too few rated brews it says so and ranks nothing.
   - Scan 2 to 5 barcodes, see the ranked list at once, then the AI explanation with its label; offline, switched off or at any credit limit the ranked list still works; the credits left are shown as on the card. Scanning here adds nothing to the shelf.
   - Strings en and de; no text field; 44 pt targets; unit and UI tests; `scripts/check-no-free-text.sh` passes.
+- note (from the contract review of M15-T16): say whether the barcode-to-attributes lookup runs on the phone or through the server's existing lookup. If through the server, the server sees those lookups just before the shop request from the same user; M15-T14 (lawyer) must be told, as a candidate's attribute set can often match one catalogue coffee.
 
 ### M15-T20 Admin contract and page: the coach session review list
 - status: todo

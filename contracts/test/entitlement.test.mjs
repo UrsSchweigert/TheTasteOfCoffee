@@ -25,6 +25,7 @@ const PAID = {
   getCatalogueCoffee: 'api/router.ts (after the CoffeeDB switch)',
   getCataloguePicture: 'api/router.ts (after the pictures switch)',
   postCoachExplanation: 'coach/api.ts',
+  postCoachShopExplanation: 'coach/api.ts',
   getCoachStatus: 'coach/api.ts',
 };
 

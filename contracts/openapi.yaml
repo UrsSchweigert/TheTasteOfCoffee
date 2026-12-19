@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.44.0
+  version: 0.45.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -57,7 +57,7 @@ info:
     entitlement_required (the coach routes answer a CoachError with not_entitled). The marker changes no field.
     It is set on getBeanCommunity (one exception: a free user who has rated a brew of that bean is let through
     and gets the overall_only answer), getBeanTopRecipes, listRankings, getCatalogueDaily,
-    putCatalogueCoffeeLookResult, postCoachExplanation and getCoachStatus; since 0.43.1 also on the five other
+    putCatalogueCoffeeLookResult, postCoachExplanation, postCoachShopExplanation and getCoachStatus; since 0.43.1 also on the five other
     CoffeeDB read routes (listRoasterCountries, listRoasters, listRoasterCoffees, getCatalogueCoffee and
     getCataloguePicture; ADR 0093). createBean and getBean carry no marker: createBean answers 403 only for a body
     with catalogue_coffee_id, and getBean never does. Since 0.39.0 (M19-T19) every
@@ -83,7 +83,9 @@ info:
     changed. Since 0.44.0 (M16-T1, M16-T5, ADR 0086) a shelf entry has an optional finished_date (CalendarDate,
     only with finished true, the device's local date, can be faked) and the export has the column finished_date;
     Consent has an optional contribute_shelf_statistics (default false, separate from contribute_to_aggregates,
-    a PUT /profile without it stores false) and the export has that column. Rules
+    a PUT /profile without it stores false) and the export has that column. Since 0.45.0 (ADR 0078 addendum of
+    2026-12-19) POST /coach/shop_explanations (paid) explains the order the phone's rules gave to 2 to 5 scanned bags,
+    with a request of ids and numbers only and the same fixed answer form and text marker. Rules
     for this file, including the x-vocabulary extensions and the exceptions, are in contracts/README.md.
 
 security:
@@ -1210,6 +1212,76 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CoachExplanation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CoachForbidden'
+        '409':
+          $ref: '#/components/responses/CoachBusy'
+        '429':
+          $ref: '#/components/responses/CoachLimited'
+        '502':
+          $ref: '#/components/responses/CoachUnusableAnswer'
+        '503':
+          $ref: '#/components/responses/CoachNotAvailable'
+
+  /coach/shop_explanations:
+    post:
+      operationId: postCoachShopExplanation
+      x-cupmark-entitlement: paid
+      summary: Explain, in plain words, the order the phone's rules gave to 2 to 5 scanned bags (ADR 0078 addendum of 2026-12-19). Paid tier, with consent.
+      description: >-
+        Since 0.45.0. The person scans 2 to 5 bags in a shop. Fixed rules on
+        the phone rank the bags known to the catalogue against the coffees the
+        person rated well; this route only asks a model to explain that order
+        in plain words. The model never changes, adds or reorders it. One
+        request, one answer: no chat, no follow-up, no history.
+
+        The request carries ids and bounded numbers only: the bags by their
+        position in the scan (1 to 5), never a bean id, a name, a maker or a
+        roaster; each bag's vocabulary attributes, the rule result (its rank and
+        fit in percent) and a summary of the person's taste as vocabulary ids
+        and counts. A barcode the app could not match is not sent and never
+        guessed: it only raises unknown_bags, and the app shows that bag as
+        unknown. The server refuses unknown fields, unknown ids, numbers out
+        of range, duplicate positions or ranks, and a total of candidates and
+        unknown_bags above 5 (400). No request carries a picture: this
+        contract has no picture field, and the picture rule of
+        POST /coach/explanations applies to any future one.
+
+        The same consent (consent.ai_coach), the same paid-or-trial check, the
+        same stage switch, coaching credits, windows, one-at-a-time lock,
+        error brake, global cap and session record rule (consent.coach_review)
+        as POST /coach/explanations apply, in the same order, with the same
+        CoachError codes.
+
+        The answer is the fixed form of the addendum section 6: a topic
+        (preparation, process, tasting, or not_coffee), the candidate
+        positions it talks about (each one of the request) and one text of at
+        most 600 characters in the asked language. The text is written by a
+        model: it is the same CoachAnswerText, marked x-free-text-from:
+        model_generated, readOnly, never accepted from a client, and the app
+        always shows it labelled as written by AI. With the topic not_coffee
+        there is no text. The answer carries Cache-Control no-store and is in
+        no aggregate.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoachShopRequest'
+      responses:
+        '200':
+          description: The explanation, or the topic not_coffee without text.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoachShopExplanation'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -5220,6 +5292,149 @@ components:
           uniqueItems: true
           items:
             $ref: '#/components/schemas/DialinChange'
+        text:
+          $ref: '#/components/schemas/CoachAnswerText'
+        language:
+          $ref: '#/components/schemas/Locale'
+        credits_left_this_month:
+          $ref: '#/components/schemas/CoachCreditsLeft'
+        credits_allowance_this_month:
+          $ref: '#/components/schemas/CoachCreditsAllowance'
+
+    # ---- The coach in a shop (API 0.45.0, ADR 0078 addendum of 2026-12-19) ----
+
+    CoachShopPosition:
+      description: The place of a bag in the order it was scanned, 1 to 5. Never a bean id.
+      type: integer
+      minimum: 1
+      maximum: 5
+
+    CoachShopFitPercent:
+      description: How well the phone's rules found a bag to fit the coffees the person rated well, in whole percent.
+      type: integer
+      minimum: 0
+      maximum: 100
+
+    CoachShopCandidate:
+      description: >-
+        One scanned bag the catalogue knows, by position. Its attributes are
+        vocabulary ids (any may be absent). rank is the place the phone's rules
+        gave it, 1 the best; fit_percent is the rule result. No bean id, name,
+        maker, roaster, barcode or price.
+      type: object
+      additionalProperties: false
+      required: [position, rank, fit_percent]
+      properties:
+        position:
+          $ref: '#/components/schemas/CoachShopPosition'
+        rank:
+          $ref: '#/components/schemas/CoachShopPosition'
+        fit_percent:
+          $ref: '#/components/schemas/CoachShopFitPercent'
+        roast_level:
+          $ref: '#/components/schemas/RoastLevel'
+        process:
+          $ref: '#/components/schemas/Process'
+        origin:
+          $ref: '#/components/schemas/Origin'
+        species:
+          $ref: '#/components/schemas/Species'
+        variety:
+          $ref: '#/components/schemas/Variety'
+        flavour_categories:
+          type: array
+          maxItems: 13
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/FlavourCategory'
+
+    CoachShopTaste:
+      description: >-
+        A summary of the person's taste made on the phone from the coffees they
+        rated well: counts and the vocabulary ids they favour, at most five of
+        each. No brew id, date or name.
+      type: object
+      additionalProperties: false
+      required: [rated_brews, well_rated_brews]
+      properties:
+        rated_brews:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        well_rated_brews:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        roast_levels:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/RoastLevel'
+        processes:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Process'
+        origins:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Origin'
+        flavour_categories:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/FlavourCategory'
+
+    CoachShopRequest:
+      description: >-
+        Ids and bounded numbers only: no bean id, name, maker, roaster, barcode,
+        user id, date or picture, and no free string. candidates are the 2 to 5
+        scanned bags the catalogue knows; unknown_bags is how many scanned
+        barcodes it did not know (not sent, never guessed). The server also
+        refuses repeated positions or ranks, a rank above the number of
+        candidates, and candidates plus unknown_bags above 5.
+      type: object
+      additionalProperties: false
+      required: [vocabulary_version, language, candidates, taste]
+      properties:
+        vocabulary_version:
+          $ref: '#/components/schemas/VocabularyVersion'
+        language:
+          $ref: '#/components/schemas/Locale'
+        candidates:
+          type: array
+          minItems: 2
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/CoachShopCandidate'
+        unknown_bags:
+          type: integer
+          minimum: 0
+          maximum: 3
+        taste:
+          $ref: '#/components/schemas/CoachShopTaste'
+
+    CoachShopExplanation:
+      description: >-
+        The answer in the fixed form. text is absent when topic is not_coffee.
+        candidate_positions are positions of the request only.
+      type: object
+      additionalProperties: false
+      required: [topic, candidate_positions, language, credits_left_this_month, credits_allowance_this_month]
+      properties:
+        topic:
+          $ref: '#/components/schemas/CoachTopic'
+        candidate_positions:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/CoachShopPosition'
         text:
           $ref: '#/components/schemas/CoachAnswerText'
         language:
