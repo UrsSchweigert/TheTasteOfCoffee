@@ -3646,7 +3646,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
 - status: todo
 - owner: ios-engineer
 - batch: ios-coach
-- depends: M15-T7, M15-T11, M12-T22
+- depends: M15-T7, M12-T22 (M15-T11 dropped 2026-12-19, ADR 0078 addendum)
 - implements: ADR 0078 points 1, 3, 6, 10; addendum of 2026-12-09 sections 1, 3, 5, 6
 - acceptance:
   - The "Next time" card gains one button "Explain this", shown only for paid or trial access when the status says available; first tap shows the consent sheet (no request before a yes, none after a no). The button is disabled while a request is in flight (one at a time) and shows the credits left this month under it ("N coaching credits left this month", en and de, plural rules in the catalogue).
@@ -3706,7 +3706,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
 - status: todo
 - owner: ios-engineer
 - batch: ios-coach
-- depends: M15-T4, M15-T11, M15-T13
+- depends: M15-T4, M15-T13 (M15-T11 dropped 2026-12-19, ADR 0078 addendum)
 - implements: ADR 0078 addendum of 2026-12-09 section 7
 - acceptance:
   - Onboarding gains one switch on its own row (after the sharing consent): "Help improve the coach by letting us review your coaching sessions" with the short text of M15-T11 and the full text behind the info icon; off by default, skipping leaves it off. Settings has the same switch next to the coach row. The value goes to `consent.coach_review` with the profile; an older stored profile without it reads as off.
