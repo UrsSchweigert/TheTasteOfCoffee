@@ -7133,3 +7133,15 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - acceptance:
   - The ADR records the yes, what lives in each place, how Add Brew and the scanner stay one tap from the shelf, the deep links and widget entries, and the tap counts.
   - The ADR settles how the bar interacts with the new home of M14-T19 and M14-T20: what the home screen keeps once the bar exists (for example whether the Explore card and "Your week" stay on the shelf or move to Explore and Me), so no destination is lost and nothing is shown twice without reason.
+
+### M15-T20 Admin contract and page: the coach session review list
+- status: done
+- owner: backend-engineer (contract-keeper first for `contracts/admin.openapi.yaml`)
+- batch: alone (admin page)
+- depends: M15-T19
+- implements: ADR 0078 addendum of 2026-12-09 section 7; ADR 0048
+- acceptance:
+  - `contracts/admin.openapi.yaml`: `GET /admin/coach_sessions` (newest first, paged, filter by day, topic and outcome only), each item with the record's fields and its expiry date; no user id or review key in the response; the answer text marked with the model-generated response-only marker of M15-T4; the free-text check passes.
+  - The admin route behind the operator authorizer only (M4-T38); the admin page gains a read-only "Coach sessions" view showing each record with the label "Written by AI" next to the text and the 30-day expiry; nothing on the page can identify or contact the person. Tests for the route (operator token only, app token refused) and the view.
+  - While the review switch is off the route answers "not enabled" and the view is hidden.
+  - The list skips every record whose `expires_at` has passed (DynamoDB deletes expired items late, sometimes days later), so the 30-day promise holds as the operator sees it; a test shows an expired record that is still in the table is not listed.

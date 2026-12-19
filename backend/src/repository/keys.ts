@@ -1229,3 +1229,23 @@ export const COACH_REVIEW_INDEX_PK = 'COACH_REVIEW#ALL';
 export function coachReviewIndexKey(utcDay: string, recordId: string): ReviewQueueKey {
   return { gsi1pk: COACH_REVIEW_INDEX_PK, gsi1sk: `${calendarDate(utcDay, 'review day')}#${reviewKeyPart(recordId, 'record id')}` };
 }
+
+/** The day and record id of a session record's `gsi1sk` (`<YYYY-MM-DD>#<recordId>`), or undefined. A paging cursor of the operator's list is one. */
+export function parseCoachReviewIndexSortKey(gsi1sk: string): { readonly day: string; readonly recordId: string } | undefined {
+  const match = /^(\d{4}-\d{2}-\d{2})#([0-9a-f-]{36})$/.exec(gsi1sk);
+  const day = match?.[1];
+  const recordId = match?.[2];
+  if (day === undefined || recordId === undefined || !isCoachReviewKey(recordId)) return undefined;
+  try {
+    calendarDate(day, 'review day');
+  } catch {
+    return undefined;
+  }
+  return { day, recordId };
+}
+
+/** The first and last `gsi1sk` of one UTC day of session records (every record id is lower-case hex, so `g` is above all of them). */
+export function coachReviewDayRange(utcDay: string): { readonly from: string; readonly to: string } {
+  const day = calendarDate(utcDay, 'review day');
+  return { from: `${day}#`, to: `${day}#g` };
+}

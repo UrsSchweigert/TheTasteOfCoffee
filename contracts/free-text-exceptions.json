@@ -136,10 +136,15 @@
           "contract": "openapi",
           "pointer": "#/components/schemas/CoachAnswerText",
           "max_length": 600
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/AdminCoachSession/properties/text",
+          "max_length": 600
         }
       ],
       "files": [],
-      "visible_to": "The person who asked, labelled as written by AI; the operator on the admin page for opted-in session reviews (from ADR 0078; the admin contract has no coach schema yet, so no contract path); never in an aggregate; never typed by a user and never accepted from the app"
+      "visible_to": "The person who asked, labelled as written by AI; the operator on the admin page for opted-in session reviews (GET /admin/coach_sessions, no user id, at most 30 days); never in an aggregate; never typed by a user and never accepted from the app"
     },
     {
       "id": "capture_pack_reading",
