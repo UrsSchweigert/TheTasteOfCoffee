@@ -7180,3 +7180,14 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - acceptance:
   - Same check order, prompt rules and topic limit, answer form check, credits, windows, lock, brake, global cap, session record rule (M15-T19) and no-logging rule as M15-T5 to T7 and T19, with tests using the fake model client; the quality set of M15-T10 gains shop cases in en and de before it is switched on.
 - note (from the contract review of M15-T16): the server also refuses `taste.well_rated_brews` larger than `rated_brews` (400), and docs/05 (coach Lambda serves "exactly two routes of contract 0.35.0") and contracts/README.md (route table row) are updated when the route is served; remove the three test exemptions for `postCoachShopExplanation`.
+
+### M15-T24 Coach: Claude Haiku 4.5 for now, and the model as a setting
+- status: done
+- owner: infra-engineer (touches `backend/src/coach/config.ts` and the model constants only)
+- batch: alone
+- depends: M15-T8, M15-T17
+- implements: owner decision of 2026-12-19 (Claude Haiku 5.5 is not available to the account, 403; the owner accepts the ten-times higher price of Haiku 4.5 and keeps the same limits; ADR 0078 addendum)
+- acceptance:
+  - The coach's model is one setting per stage in code (profile id, foundation-model id, the regions of the EU profile, and the price in nano-USD per token), set to Claude Haiku 4.5 now ($1.10 in and $5.50 out per 1M tokens) and switchable back to Haiku 5.5 by editing that one place. Never a global, non-EU profile (invariant 6). The backend's approved-model pattern, the infra role's `bedrock:InvokeModel` ARNs (exact, no wildcard, coach role only), the guards, the permissions boundary file and their tests all follow the setting. The boundary file lists the ARNs of both Haiku 4.5 and Haiku 5.5, so switching back later needs no second guardrail run; the coach role itself gets only the active model's ARNs.
+  - The limits stay as they are (per-person windows, day and month limits, credits, brake, the global caps of 2 USD dev and 20 USD prod); only the price constant changes, so the global cap now stops the coach after fewer answers. docs/06 says what that means (about 5,000 answers a month in prod at the cap) and docs/05 and an ADR 0078 addendum record the owner's decision. The capture analysis (ADR 0088) keeps its own model setting and is not changed.
+  - Tests; `npm test` in backend/ and infra/ and `cdk synth` pass. Nothing is deployed or applied.

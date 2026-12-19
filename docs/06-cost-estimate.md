@@ -43,39 +43,43 @@ The AI coach is not in this table; it has its own estimate below, because its co
 
 ## AI coach (ESTIMATE)
 
-Everything in this section is an ESTIMATE, not measured. The inputs come from ADR 0078 (its cost section, the addendum of 2026-12-09 and the implementation decisions of M15-T5 to T7) and from the code (`backend/src/coach/config.ts`). The Bedrock price is checked again at the dev deploy (M15-T9). The owner accepted the added cost when deciding on the coach (ADR 0078).
+Everything in this section is an ESTIMATE, not measured. The inputs come from ADR 0078 (its cost section, the addendum of 2026-12-09 and the implementation decisions of M15-T5 to T7) and from the code (`backend/src/coach/config.ts`). The Bedrock price is checked again at the dev deploy (M15-T9). The owner accepted the added cost when deciding on the coach (ADR 0078) and, on 2026-12-19, the ten times higher price of Claude Haiku 4.5 (ADR 0078 addendum of that date).
 
-**Price.** Claude Haiku 5.5 through Bedrock's EU inference profile, about 0.11 USD per million input tokens and 0.55 USD per million output tokens (read by M15-T1). The list price the planning started from was 0.10 and 0.50 USD. The code counts money in whole nano-USD per token: 110 for input and 550 for output, the same in dev and prod. At both prices output costs 5 times input, which is why a token unit is input + 5 x output. The 1,500 input tokens of a typical answer are on the safe side: the largest prompt the code can build is about 860 tokens (implementation decision 6).
+**Price.** Since 2026-12-19 the coach uses Claude Haiku 4.5 through Bedrock's EU inference profile (`eu.anthropic.claude-haiku-4-5-20251001-v1:0`), at the Bedrock list price of 1.10 USD per million input tokens and 5.50 USD per million output tokens (given by the owner; ten times the 0.11 / 0.55 USD of Claude Haiku 5.5, which the account cannot use yet: access returns 403). The code counts money in whole nano-USD per token: 1,100 for input and 5,500 for output, the same in dev and prod. Output still costs 5 times input, so a token unit is still input + 5 x output and the credit weight (1:5) is unchanged. The 1,500 input tokens of a typical answer are on the safe side: the largest prompt the code can build is about 860 tokens (implementation decision 6). Switching back to Haiku 5.5 is one edit (`infra/src/coach-model.ts` and `backend/src/coach/model-setting.ts`); at that price every money figure below is divided by ten.
+
+UNVERIFIED: the profile id, the foundation-model id and the six destination regions of Haiku 4.5 were read from the public AWS model page (not from the account), and the price is the owner's figure. The owner checks the ids and regions with `GetInferenceProfile` or the console, and the price on the Bedrock pricing page, before the coach is switched on (human issue #798).
 
 **Per credit and per answer.**
 
-| | At the M15-T1 price (0.11 / 0.55) | At the list price (0.10 / 0.50) |
+| | At 1.10 / 5.50 USD (Haiku 4.5, now) | For comparison: 0.11 / 0.55 USD (Haiku 5.5) |
 | --- | --- | --- |
-| 1 credit (1,000 token units) | 0.00011 USD | 0.00010 USD |
-| Typical answer: 1,500 input + 300 output tokens = 3,000 units, about 3 credits | 0.00033 USD | 0.00030 USD |
-| Worst case reserved per answer: 1,500 + 5 x 400 = 3,500 units = 3.5 credits | 0.000385 USD | 0.00035 USD |
-| Most one paying person can use: 500 credits a month | 0.055 USD | 0.050 USD |
-| Most one trial person can use: 150 credits a month | 0.0165 USD | 0.015 USD |
-| Typical paying person: 10 answers, 30 credits a month | 0.0033 USD | 0.0030 USD |
+| 1 credit (1,000 token units) | 0.0011 USD | 0.00011 USD |
+| Typical answer: 1,500 input + 300 output tokens = 3,000 units, about 3 credits | 0.0033 USD (0.33 cents; with 350 output tokens 0.0036, about 0.4 cents) | 0.00033 USD |
+| Worst case reserved per answer: 1,500 + 5 x 400 = 3,500 units = 3.5 credits | 0.00385 USD | 0.000385 USD |
+| Most one paying person can use: 500 credits a month | 0.55 USD | 0.055 USD |
+| Most one trial person can use: 150 credits a month | 0.165 USD | 0.0165 USD |
+| Typical paying person: 10 answers, 30 credits a month | 0.033 USD | 0.0033 USD |
 
-A failed, timed-out or dropped call is not charged to the person, but Bedrock may still bill it. Such calls are bounded by the day limit of 60 credits. Only if every call of an account failed or was dropped for a whole month would that account cause up to about 31 x 60 = 1,860 credits, about 0.20 USD. The global cap bounds that too.
+The limits are unchanged (owner, 2026-12-19): credits, the 3-minute and day windows, the month allowances (500 and 150), the brake and the global caps are all counted in token units or in US dollars, not in answers, and only the price per token changed. The credits and per-person limits come from the token units (input + 5 x output) and the 1:5 weight, which the new price keeps, so "same limits" holds; what changes is how many answers a dollar buys, and with it how soon the global cap is reached.
 
-**Monthly model cost by number of users.** Subscribers are 3 percent of monthly active users (the conversion goal of docs/03). Prices at the M15-T1 price. People in their trial month come on top (at most 0.0165 USD each); their number is not estimated here, and the global cap bounds them.
+A failed, timed-out or dropped call is not charged to the person, but Bedrock may still bill it. Such calls are bounded by the day limit of 60 credits. Only if every call of an account failed or was dropped for a whole month would that account cause up to about 31 x 60 = 1,860 credits, about 2.05 USD. The global cap bounds that too.
+
+**Monthly model cost by number of users.** Subscribers are 3 percent of monthly active users (the conversion goal of docs/03). Prices at 1.10 / 5.50 USD. People in their trial month come on top (at most 0.165 USD each); their number is not estimated here, and the global cap bounds them.
 
 | | 1,000 users (30 subscribers) | 10,000 users (300) | 50,000 users (1,500) |
 | --- | --- | --- | --- |
-| Typical use, 30 credits per subscriber | about 0.10 | about 1 | about 5 |
-| Full allowance, 500 credits per subscriber | about 1.65 | about 16.50 | 20 (the cap; full use would be 82.50, so the coach stops for everyone until the next month) |
+| Typical use, 30 credits per subscriber | about 1 | about 10 | 20 (the cap; typical use would be about 50, so the coach stops for everyone until the next month) |
+| Full allowance, 500 credits per subscriber | about 16.50 | 20 (the cap; full use would be 165) | 20 (the cap; full use would be 825) |
 
-**The global cap.** 20 USD a month in prod and 2 USD in dev, per UTC month. The counter is never below what was really spent (docs/05, "The coach function"), so the most the coach's model calls can cost in a month is 22 USD for both stages together, as long as the configured price matches Bedrock's. In prod, 20 USD cover about 360 people who use all 500 credits (20 / 0.055), or about 6,000 people at the typical 30 credits (20 / 0.0033). In dev, 2 USD cover about 36 and about 600. A warning comes at 80 percent of the cap (16 USD in prod, 1.60 USD in dev).
+**The global cap.** 20 USD a month in prod and 2 USD in dev, per UTC month (unchanged). The counter is never below what was really spent (docs/05, "The coach function"), so the most the coach's model calls can cost in a month is 22 USD for both stages together, as long as the configured price matches Bedrock's. At the new price the cap is reached ten times sooner. In prod, 20 USD cover about 5,000 to 6,000 answers a month (20 / 0.0033 = about 6,000 at 300 output tokens; about 5,500 at 350; about 5,200 at the 400-token cap; plan with about 5,000), or about 36 people who use all 500 credits (20 / 0.55), or about 600 people at the typical 30 credits (20 / 0.033). In dev, 2 USD cover about 500 to 600 answers, about 3 people at full use and about 60 at typical use. A warning comes at 80 percent of the cap (16 USD in prod, 1.60 USD in dev). When the cap is reached the coach stops for everyone until the next UTC month (`not_available`); the owner may raise the cap or switch back to Haiku 5.5, which are separate decisions.
 
-**Around the model.** The function is billed per request and per GB-second; a call waits seconds for the model. At the most answers the prod cap allows (about 60,000 typical answers, 20 / 0.00033) the requests, the function time and the table writes (a reservation transaction, a settlement and a spend change, roughly ten write units an answer) stay under about 1 USD; at typical use at 10,000 users, cents. The function is set to 256 MB (M15-T8), which the figure above assumes. The three coach items in the table are a few hundred bytes per person and per month.
+**Around the model.** The function is billed per request and per GB-second; a call waits seconds for the model. At the most answers the prod cap allows (about 6,000 typical answers, 20 / 0.0033) the requests, the function time and the table writes (a reservation transaction, a settlement and a spend change, roughly ten write units an answer) stay well under 1 USD; at typical use at 10,000 users, cents. The function is set to 256 MB (M15-T8), which the figure above assumes. The three coach items in the table are a few hundred bytes per person and per month.
 
 **The alarm.** One alarm per stage at 80 percent of the cap (M15-T8), built from a metric filter on the coach's log lines with `spend_warning: true`. A standard CloudWatch alarm is about 0.10 USD a month (as for the capture analysis above; the first 10 alarms of the account are free). The filter's custom metric is billed at about 0.30 USD a month, but only in a month in which it receives a data point, which happens only once a stage's spend reaches 80 percent of its cap (ESTIMATE, CloudWatch list prices from memory). Both exist only while the stage flag `failureAlarms.enabled` is on. The function is 256 MB with a reserved concurrency cap (2 in dev, 5 in prod, free); the two switches are standard parameters (free).
 
-**The session review records (M15-T19, built dark).** Only for people who switched the review on. One record per answer, under about 2 KB (ids, numbers and at most 600 characters of text), kept at most 30 days. Even if every answer the prod cap allows were recorded (about 60,000 a month), that is about 120 MB kept at a time and about 120,000 write units a month: a few cents of storage and well under 0.50 USD of writes (DynamoDB list prices from memory, not re-checked). No new table.
+**The session review records (M15-T19, built dark).** Only for people who switched the review on. One record per answer, under about 2 KB (ids, numbers and at most 600 characters of text), kept at most 30 days. Even if every answer the prod cap allows were recorded (about 6,000 a month), that is about 12 MB kept at a time and about 12,000 write units a month: cents of storage and of writes (DynamoDB list prices from memory, not re-checked). No new table.
 
-**Effect on the 5 USD goal (docs/03).** At 10,000 users and typical use the coach adds about 1 USD, so the total of about 3 to 6 USD becomes about 4 to 7 USD; the goal of under 5 USD is then met only at the low end. At full use the coach alone adds up to about 16.50 USD at 10,000 users, so the goal is not met. The hard ceiling is the global cap: at most 20 USD a month in prod plus about 2 USD in dev and the alarm. Revisit the caps after the first real bills (ADR 0078, Consequences).
+**Effect on the 5 USD goal (docs/03).** At 1,000 users and typical use the coach adds about 1 USD. At 10,000 users and typical use it adds about 10 USD, so the total of about 3 to 6 USD becomes about 13 to 16 USD and the goal of under 5 USD is not met; at full use the cap of 20 USD stops it. The hard ceiling is the global cap: at most 20 USD a month in prod plus about 2 USD in dev and the alarm. The owner accepted this on 2026-12-19. Revisit the caps, and the model, after the first real bills and after AWS answers about Haiku 5.5 (ADR 0078, Consequences).
 
 ## How the figures were derived
 

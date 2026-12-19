@@ -6,19 +6,19 @@
 // A missing, unreadable or invalid configuration means the coach is off (not_available), never a
 // default that could work by accident. The checks refuse a model or region other than the one
 // M15-T1 approved (CLAUDE.md invariant 6 and its ADR 0078 exception: the EU inference profile of
-// Claude Haiku 5.5, called from eu-central-1; the global profile is never used), an output cap
+// the active Claude Haiku model, set in model-setting.ts, called from eu-central-1; the global profile is never used), an output cap
 // above 400 tokens, and a model deadline that is not below the API's.
 import { z } from 'zod';
 import { CoachCreditsAllowanceSchema } from '../generated/contract.ts';
+import { ACTIVE_COACH_PROFILE_ID } from './model-setting.ts';
 
 /** The one region the coach's Bedrock client is pinned to (ADR 0078 addendum of 2026-12-08). */
 export const APPROVED_COACH_REGION = 'eu-central-1';
 /**
- * The one model M15-T1 approved: the EU cross-region inference profile of Claude Haiku 5.5. A dated
- * version suffix (`-YYYYMMDD-vN:M`) of that same profile is accepted, nothing else: no global or other
- * geography's profile, no other model, no ARN.
+ * The one model approved: the EU cross-region inference profile named by the active setting
+ * (model-setting.ts). Its exact id only: no global or other geography's profile, no other model, no ARN.
  */
-export const APPROVED_COACH_MODEL = /^eu\.anthropic\.claude-haiku-5-5(?:-\d{8}-v\d{1,2}:\d{1,2})?$/;
+export const APPROVED_COACH_MODEL = new RegExp(`^${ACTIVE_COACH_PROFILE_ID.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
 /** The output cap may never be higher than this (addendum section 5). */
 export const MAX_OUTPUT_TOKENS_LIMIT = 400;
 /** 1 coaching credit = 1,000 token units (addendum section 1). A definition, not a setting. */

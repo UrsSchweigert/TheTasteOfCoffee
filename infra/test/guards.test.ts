@@ -271,7 +271,7 @@ describe('(b) region: the coach model ARNs', () => {
       inlinePolicies: { probe: new iam.PolicyDocument({ statements: [new iam.PolicyStatement({ actions, resources })] }) },
     });
   };
-  const model = 'arn:aws:bedrock:eu-north-1::foundation-model/anthropic.claude-haiku-5-5';
+  const model = 'arn:aws:bedrock:eu-north-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0';
 
   it('accepts the exact foundation-model ARN in the coach role', () => {
     const violations = violationsAfter((stack) => { probe(stack, ['bedrock:InvokeModel'], [model]); });
@@ -293,8 +293,11 @@ describe('(b) region: the coach model ARNs', () => {
 
   it.each([
     ['another model', 'arn:aws:bedrock:eu-north-1::foundation-model/anthropic.claude-sonnet-4'],
-    ['a longer id of the same model', 'arn:aws:bedrock:eu-north-1::foundation-model/anthropic.claude-haiku-5-5-evil'],
-    ['the global profile', `arn:aws:bedrock:eu-central-1:${Aws.ACCOUNT_ID}:inference-profile/global.anthropic.claude-haiku-5-5`],
+    ['a longer id of the same model', 'arn:aws:bedrock:eu-north-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0-evil'],
+    ['the inactive model (Haiku 5.5), foundation model', 'arn:aws:bedrock:eu-north-1::foundation-model/anthropic.claude-haiku-5-5'],
+    ['the inactive model (Haiku 5.5), EU profile', `arn:aws:bedrock:eu-central-1:${Aws.ACCOUNT_ID}:inference-profile/eu.anthropic.claude-haiku-5-5`],
+    ['the global profile', `arn:aws:bedrock:eu-central-1:${Aws.ACCOUNT_ID}:inference-profile/global.anthropic.claude-haiku-4-5-20251001-v1:0`],
+    ['a US profile', `arn:aws:bedrock:eu-central-1:${Aws.ACCOUNT_ID}:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0`],
   ])('fails on %s', (_name, arn) => {
     const violations = violationsAfter((stack) => { probe(stack, ['bedrock:InvokeModel'], [arn]); });
     expectViolation(violations, 'iam', /not one of the exact Bedrock ARNs|another account/);
