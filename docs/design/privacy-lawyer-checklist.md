@@ -145,3 +145,13 @@ The companion page (`site/index.html`, `site/de/index.html`), the privacy policy
 6. **Terms.** No price is stated anywhere (item A4); the terms need no new sentence about offers unless the lawyer asks for one.
 7. **The roaster QR link** (ADR 0105): the privacy page says the coffee link opens a static page of the site that keeps no access logs and has no script or counter.
 8. **Coupon codes.** A short line under the offer card, if the lawyer wants it: en "The code is the roaster's. We do not sell the coffee." de: "Der Code stammt von der Rösterei. Wir verkaufen den Kaffee nicht."
+
+## Shelf statistics (M16-T14, ADR 0086; wording approved by the owner 2026-12-19; for the one letter, #466 and M16-T15)
+Questions for the lawyer, one line each. The approved wording is in the ADR 0086 addendum of 2026-12-19.
+1. Is a separate opt-in, off by default, the right basis for counting a person's shelf (which coffees, finished or not, days a bag lasted) in per-coffee statistics that only the operator sees?
+2. The numbers are exact also for a coffee that only one or two people have, so an operator who knows a person may infer who it is. Is the plain sentence in the full text enough, or must it be stronger, or the statistics held back below a number of people?
+3. Every admin of the operator group sees the numbers. May the group stay, or must the route be limited to the owner?
+4. After a person withdraws, their shelf is no longer counted from then on. Numbers already counted stay in combined form. May they stay, or must they be recomputed without that person? Which sentence belongs in the privacy text?
+5. Is naming the commercial purpose ("negotiate deals and discounts with roasters") enough, and is "roasters get nothing about you personally" a promise we may make?
+6. Does the shelf statistics choice need its own record of consent (date, text version) beyond the stored flag?
+

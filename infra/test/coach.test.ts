@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument, @typescript-eslint/non-nullable-type-assertion-style, @typescript-eslint/restrict-template-expressions */
-// ADR 0078 (the AI coach) and its addenda: the coach function, its role and the model permission, its two routes, its two
+// ADR 0078 (the AI coach) and its addenda: the coach function, its role and the model permission, its three routes, its two
 // switches, the alarm at 80 percent of the global cap, and the admin read of the session records. Pay per use only: no
 // provisioned concurrency or throughput, no agent, knowledge base, guardrail, secret or KMS key.
 import { readFileSync } from 'node:fs';
@@ -253,8 +253,8 @@ describe.each(STAGES)('stage %s', (stage) => {
     const authorizers = ofType('AWS::ApiGatewayV2::Authorizer');
     const appAuthorizerId = authorizers.find(([, a]) => a.Properties.Name === `cupmark-${stage}-cognito`)?.[0];
 
-    it('are POST /coach/explanations and GET /coach/status, on the app API only, behind the app authorizer', () => {
-      expect(routes.map(([, r]) => r.Properties.RouteKey).sort()).toEqual(['GET /coach/status', 'POST /coach/explanations']);
+    it('are POST /coach/explanations, GET /coach/status and POST /coach/shop_explanations, on the app API only, behind the app authorizer', () => {
+      expect(routes.map(([, r]) => r.Properties.RouteKey).sort()).toEqual(['GET /coach/status', 'POST /coach/explanations', 'POST /coach/shop_explanations']);
       for (const [, r] of routes) {
         expect(r.Properties.AuthorizationType).toBe('JWT');
         expect(r.Properties.AuthorizerId).toEqual({ Ref: appAuthorizerId });
@@ -269,13 +269,13 @@ describe.each(STAGES)('stage %s', (stage) => {
       const coachIntegrations = Object.entries(integrations).filter(([, i]) => JSON.stringify(i.Properties.IntegrationUri).includes(fnId));
       expect(coachIntegrations).toHaveLength(1);
       const serving = ofType('AWS::ApiGatewayV2::Route').filter(([, r]) => JSON.stringify(r.Properties.Target).includes(`"${coachIntegrations[0]?.[0]}"`));
-      expect(serving.map(([, r]) => r.Properties.RouteKey).sort()).toEqual(['GET /coach/status', 'POST /coach/explanations']);
+      expect(serving.map(([, r]) => r.Properties.RouteKey).sort()).toEqual(['GET /coach/status', 'POST /coach/explanations', 'POST /coach/shop_explanations']);
       expect(coachIntegrations[0]?.[1].Properties.PayloadFormatVersion).toBe('2.0');
     });
 
     it('have a low route throttle of their own, below the stage default', () => {
       const [, s] = ofType('AWS::ApiGatewayV2::Stage').find(([, r]) => r.Properties.RouteSettings !== undefined && JSON.stringify(r.Properties.RouteSettings).includes('coach')) as [string, Json];
-      for (const key of ['POST /coach/explanations', 'GET /coach/status']) {
+      for (const key of ['POST /coach/explanations', 'GET /coach/status', 'POST /coach/shop_explanations']) {
         expect(s.Properties.RouteSettings[key]).toEqual({ ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst });
       }
       expect(COACH_LIMITS[stage].routeRate).toBeLessThanOrEqual(5);

@@ -3691,14 +3691,6 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - The admin contract's `AdminCoachSession` item and the stored session record can hold a shop request (candidates by position, rank and fit, taste summary, unknown bags), its answer (topic, candidate positions, text) and outcome, with no user id, name or picture; contract-keeper changes `contracts/admin.openapi.yaml` and the free-text register first.
   - The shop route writes a record under the same rule as the dial-in route (only with `consent.coach_review` and the review switch on, 30 days, no user id, deleted with the flag and the account); the admin list and page show it read-only. Tests with the fake model client. Supersedes decision 1 of the M15-T17 implementation decisions in ADR 0078.
 
-### M15-T23 Infra: serve the shop route on the coach function
-- status: todo
-- owner: infra-engineer
-- batch: alone
-- depends: M15-T17
-- acceptance:
-  - `POST /coach/shop_explanations` is routed to the coach function behind the app authorizer with the same route throttle as the other coach routes; the entry `'POST /coach/shop_explanations'` is removed from CONTRACT_ONLY in `infra/test/api.test.ts`; the coach function's description in `infra/src/coach.ts` and the route counts in the infra tests are updated; `npm test` and `cdk synth` in `infra/` pass. Nothing is deployed.
-
 ### M15-T18 iOS: "Help me choose" with barcode scanning
 - status: todo
 - owner: ios-engineer
@@ -3750,15 +3742,6 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - acceptance:
   - A separate control, off by default, with the approved wording en and de (including the reason line about deals and discounts with roasters, and no wording that calls sharing required or necessary), in onboarding screen two (layered like the other consent) and as a Settings row; people who already used the app see it once as a choice and nothing is pre-set; no shelf data is sent for statistics by this control (the server reads the stored shelf). Strings through the catalogue, VoiceOver and 44 pt, UI test for on, off and withdraw; `scripts/check-no-free-text.sh` passes; the smoke set passes.
   - Know before building: every profile write now carries the flag (M16-T9), and a profile the server never confirmed meets the server's with "on only if both sides say on", so a yes given on a new or offline device can be dropped when the server already holds an explicit off. Decide whether onboarding tells the person or asks again after the first profile answer. The Debug UI stub for `PUT /profile` (UITestSharing) answers without the flag; align it with the real server (an omitted flag answers off) when adding the UI tests.
-
-### M16-T14 Docs: invariant 4 exception, wording and consent text
-- status: blocked (waits for the owner's approval of the wording; the `CLAUDE.md` part is already merged in PR #464, so do not do it twice; what is left is the consent text)
-- owner: planner (the lead, after the owner approves)
-- batch: alone (human)
-- depends: ADR 0086
-- needs: human. The owner approves the wording of the exception for `CLAUDE.md` invariant 4; the lead then edits `CLAUDE.md` and `.claude/` in their own pull request.
-- acceptance:
-  - `CLAUDE.md` names ADR 0086 next to invariant 4; the consent text in en and de (the new separate choice in onboarding screen two, the full text behind the info icon, the Settings row, the privacy page) says that shelf contents feed combined statistics per coffee that only the operator sees, without a name, and gives the reason in plain words: combined numbers help us evaluate coffees and negotiate deals and discounts with roasters (ADR 0087 text proposals, en and de). It never says sharing is mandatory or necessary ("helps us", not "required"), names the commercial purpose, and says no personal or per-person data goes to roasters. The app change is M16-T10.
 
 ### M16-T15 Human: lawyer check and the owner's go
 - status: blocked (owner action)

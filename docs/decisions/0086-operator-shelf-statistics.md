@@ -62,3 +62,25 @@ Tasks M16-T1 to M16-T15 in `backlog/BACKLOG.md`. `docs/04-specification.md` and 
 
 ## Addendum (2026-12-19)
 Point 1 means no names of people. The coffee's own catalogue name (read-only catalogue or published curated text) may be shown next to its numbers on the admin page, response only. A person's name, or a person's own bag name, never is. Beans made from a CoffeeDB coffee hold no name on the bean item and show none.
+
+## Addendum: the approved consent wording (owner, 2026-12-19)
+The owner approved this wording for the separate choice `contribute_shelf_statistics` (off by default; the lawyer check M16-T15 can still change it). The app task M16-T10 uses it as written; the strings go through the catalogue, German uses "du".
+
+1. **Short line** (onboarding screen two, next to the switch).
+   - en: "Count my shelf in combined statistics. Only we see them, without your name. They help us negotiate deals and discounts with roasters."
+   - de: "Mein Regal in gemeinsamen Statistiken mitzählen. Nur wir sehen sie, ohne deinen Namen. Sie helfen uns, Angebote und Rabatte mit Röstereien auszuhandeln."
+2. **Line under the switch** (shared with the other sharing choice).
+   - en: "Everything works with this off. You can change it any time in Settings."
+   - de: "Alles funktioniert auch ohne. Du kannst das jederzeit in den Einstellungen ändern."
+3. **Full text** (behind the info icon).
+   - en: "If you switch this on, we count which coffees are on your shelf, whether a bag is finished and how many days it lasted. Only we see these statistics, per coffee, without your name or account. They help us negotiate deals and discounts with roasters. Roasters get nothing about you personally. For a coffee that only a few people have, the numbers are exact and describe those few people. It is off until you switch it on, and you can switch it off any time in Settings."
+   - de: "Wenn du das einschaltest, zählen wir, welche Kaffees in deinem Regal sind, ob eine Packung leer ist und wie viele Tage sie gehalten hat. Nur wir sehen diese Statistiken, pro Kaffee, ohne deinen Namen und dein Konto. Sie helfen uns, Angebote und Rabatte mit Röstereien auszuhandeln. Röstereien bekommen nichts über dich persönlich. Bei einem Kaffee, den nur wenige Menschen haben, sind die Zahlen genau und beschreiben genau diese wenigen Menschen. Es ist aus, bis du es einschaltest, und du kannst es jederzeit in den Einstellungen ausschalten."
+4. **Settings row.**
+   - en: title "Count my shelf in statistics", subtitle "Only we see them, without your name."
+   - de: title "Mein Regal in Statistiken mitzählen", subtitle "Nur wir sehen sie, ohne deinen Namen."
+5. **Privacy page paragraph.**
+   - en: "Shelf statistics (only if you switch them on). We count which coffees are on your shelf, whether a bag is finished and for how many days, per coffee, without name or account number. Only the operator sees them. Purpose: to evaluate coffees and negotiate deals and discounts with roasters. Basis: your consent, which you can withdraw any time in Settings. After that your shelf is no longer counted."
+   - de: "Regal-Statistiken (nur wenn du sie einschaltest). Wir zählen pro Kaffee, welche Kaffees in deinem Regal sind, ob eine Packung leer ist und wie viele Tage sie gehalten hat, ohne Namen und ohne Kontonummer. Nur der Betreiber sieht sie. Zweck: Kaffees zu bewerten und Angebote und Rabatte mit Röstereien auszuhandeln. Grundlage: deine Einwilligung, die du jederzeit in den Einstellungen widerrufen kannst. Danach wird dein Regal nicht mehr mitgezählt."
+
+The wording never calls the choice required or necessary, names the commercial purpose, says roasters get nothing personal, and says plainly that for a coffee few people have the numbers describe those few people (the point of the lawyer question below). The privacy paragraph does not say what happens to numbers already counted; that is a lawyer question (checklist, section "Shelf statistics").
+
