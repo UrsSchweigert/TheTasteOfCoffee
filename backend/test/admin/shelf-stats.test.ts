@@ -177,11 +177,76 @@ describe('GET /admin/shelf_stats', () => {
     expect((await call()).status).toBe(500);
   });
 
-  it('reads with GetItem and Query on the one partition: no Scan', async () => {
+  it('reads with GetItem and Query: one Query, the meta item and one bean item per listed coffee, no Scan', async () => {
     const { call, table } = setup();
     await call();
     expect(table.scanCalls).toBe(0);
     expect(table.queryCalls).toBe(1);
-    expect(table.getCalls).toBe(1);
+    expect(table.getCalls).toBe(1 + 3);
+    expect(table.batchGets).toEqual([]);
+  });
+});
+
+describe('the coffee name on GET /admin/shelf_stats', () => {
+  const bean = (n: number, over: Record<string, unknown> = {}): Record<string, unknown> => ({ pk: `BEAN#${ulid(n)}`, sk: 'META', type: 'bean', beanId: ulid(n), status: 'verified', ...over });
+  const names = (body: Record<string, unknown> | undefined): (string | undefined)[] => ((body?.items ?? []) as { name?: string }[]).map((item) => item.name);
+
+  it('carries the curated name, else the Open Food Facts name, and leaves the numbers as they were', async () => {
+    const { call, table } = setup();
+    table.put(bean(1, { curated: { name: 'Kuchen Blend', makerId: ulid(50), maker: 'Rösterei', revision: 1 }, openFoodFacts: { name: 'Other' } }));
+    table.put(bean(2, { openFoodFacts: { name: 'Espresso Classico' } }));
+    const { status, body } = await call();
+    expect(status).toBe(200);
+    expect(AdminShelfStatsPageSchema.safeParse(body).success).toBe(true);
+    expect(names(body)).toEqual(['Kuchen Blend', 'Espresso Classico', undefined]);
+    const plain = ((body?.items ?? []) as Record<string, unknown>[]).map(({ name: _name, ...item }) => item);
+    expect(plain).toEqual([statsItem(1), statsItem(2), statsItem(3)].map(({ pk: _pk, sk: _sk, ...item }) => item));
+  });
+
+  it('has no name key for a missing bean item, a bean without a name, a CoffeeDB catalogue bean and a name outside the contract', async () => {
+    const { call, table } = setup({ items: 5 });
+    // bean 1: no item at all.
+    table.put(bean(2)); // no name
+    table.put(bean(3, { catalogue_coffee_id: ulid(60) })); // the name is joined at read time, not held here
+    table.put(bean(4, { openFoodFacts: { name: 'x'.repeat(151) } }));
+    table.put(bean(5, { openFoodFacts: { brand: 'Only a brand' } }));
+    const { status, body, raw } = await call();
+    expect(status).toBe(200);
+    for (const item of (body?.items ?? []) as Record<string, unknown>[]) expect('name' in item).toBe(false);
+    expect(raw).not.toContain('"name"');
+  });
+
+  it('reads one GetItem per listed coffee of the page only, on the bean key, and never the shelf or a person', async () => {
+    const { table } = setup({ items: 5 });
+    const keys: string[] = [];
+    const send = table.client.send.bind(table.client) as (command: { constructor: { name: string }; input: { Key?: { pk: string; sk: string } } }) => Promise<unknown>;
+    const spy = { send: (command: Parameters<typeof send>[0]) => { if (command.constructor.name === 'GetCommand' && command.input.Key !== undefined) keys.push(`${command.input.Key.pk} ${command.input.Key.sk}`); return send(command); } };
+    const reader = new ShelfStatsReader({ client: spy as never, tableName: TABLE });
+    const page = await reader.readPage({ limit: 2 });
+    expect(page.items.length).toBe(2);
+    expect(keys.sort()).toEqual([`ADMIN#SHELFSTATS META`, `BEAN#${ulid(1)} META`, `BEAN#${ulid(2)} META`].sort());
+    expect(table.scanCalls).toBe(0);
+  });
+
+  it('gives no name for a bean whose read fails, keeps the page and the other names, and logs the bean id only', async () => {
+    const table = new FakeTable();
+    for (let n = 1; n <= 3; n += 1) table.put(statsItem(n));
+    table.put(bean(1, { openFoodFacts: { name: 'One' } }));
+    table.put(bean(2, { openFoodFacts: { name: 'Two' } }));
+    table.put(bean(3, { openFoodFacts: { name: 'Three' } }));
+    const real = table.client.send.bind(table.client) as (command: { input: { Key?: { pk: string } } }) => Promise<unknown>;
+    const failing = { send: (command: { input: { Key?: { pk: string } } }) => (command.input.Key?.pk === `BEAN#${ulid(2)}` ? Promise.reject(new Error('throttled secret detail')) : real(command)) };
+    const logged: unknown[] = [];
+    const reader = new ShelfStatsReader({ client: failing as never, tableName: TABLE, log: (entry) => logged.push(entry) });
+    const page = await reader.readPage({ limit: 10 });
+    expect(page.items.map((item) => item.name)).toEqual(['One', undefined, 'Three']);
+    expect(page.items[1]?.people).toBe(1);
+    expect(logged).toEqual([{ operation: 'adminListShelfStats', error: 'ShelfStatsNameUnread', bean_id: ulid(2) }]);
+  });
+
+  it('is still 500 for a statistics item that holds a name itself: the name is never stored with the numbers', async () => {
+    const { call, table } = setup();
+    table.put(statsItem(9, { name: 'Stored name' }));
+    expect((await call()).status).toBe(500);
   });
 });
