@@ -6,6 +6,12 @@ protocol APIPage: Decodable, Sendable {
     var items: [Item] { get }
     var nextCursor: API.Cursor? { get }
     var undecodableItems: [API.UndecodableItem] { get }
+    /// The change cursor (ADR 0101); nil from an older server.
+    var syncCursor: API.SyncCursor? { get }
+    /// The ids deleted since `updated_since`; only when it was sent.
+    var deletedIds: [API.Id]? { get }
+    /// True when `updated_since` is older than the server's deletion log reaches.
+    var fullResync: Bool? { get }
 }
 
 extension API.ShelfEntryPage: APIPage {}
@@ -20,9 +26,16 @@ struct AllPages<Item: Sendable>: Sendable {
     var undecodableItems: [API.UndecodableItem]
     /// The number of pages fetched.
     var pageCount: Int
+    /// The `sync_cursor` of the last page (ADR 0101), nil when the server sent none (an older server) or one that breaks
+    /// the contract's pattern.
+    var syncCursor: API.SyncCursor?
+    /// The `deleted_ids` of every page, in order; empty without `updated_since`.
+    var deletedIDs: [API.Id] = []
+    /// True when a page said `full_resync`: the cursor is too old, the list must be pulled without it. Paging stops there.
+    var fullResync = false
 }
 
-/// How `POST /feedback` ended when the server answered with a status of its own contract (M4-T27).
+/// How `POST /feedback` ended when the server answered with a status of its own contract.
 enum FeedbackDelivery: Equatable, Sendable {
     /// 204: the message is stored.
     case sent
@@ -35,16 +48,17 @@ enum FeedbackDelivery: Equatable, Sendable {
 
 /// The Cupmark API (contracts/openapi.yaml), one method per operation the app calls.
 ///
-/// - The base URL is injected (M2-T9 reads it from the stage configuration).
+/// - The base URL is injected (read from the stage configuration).
 /// - Methods, paths and success statuses come from the generated `API.Endpoint` table. Path
 ///   parameters are `ResourceID` or `LookupBarcode` values only.
 /// - Every request carries the bearer token of `tokenProvider`. The user is the token's
 ///   subject; no path, query or body names a user (invariant 3).
 /// - On a 401 the client asks the provider to refresh once and retries once.
-/// - Any status other than the route's success status throws an `APIError`. Error bodies are
+/// - Any status other than the route's success status (and 200 on the four creates, a repeat with the same
+///   `Idempotency-Key`, ADR 0101) throws an `APIError`. Error bodies are
 ///   not read. Nothing is logged, so no body, token or Open Food Facts text reaches a log
 ///   (docs/05, Security).
-/// - Label photo bytes go to S3 with the presigned POST of `createLabelPhotoUpload` (M2-T24),
+/// - Label photo bytes go to S3 with the presigned POST of `createLabelPhotoUpload`,
 ///   not through this client.
 final class APIClient: Sendable {
     /// `limit` of every page that `allShelfEntries()`, `allBrews()` and `allRecipes()` fetch,
@@ -55,7 +69,7 @@ final class APIClient: Sendable {
     /// The `limit` range of `GET /roasters` alone: pages of up to 200, one CoffeeDB source page (contract 0.24.0, ADR 0070
     /// point 3.4). Every other list keeps `limitRange`.
     static let roasterLimitRange = 1...200
-    /// The `look_limit` range of `GET /catalogue_daily` (contract 0.32.0, M7-T162; 1 to 100 before). Only the Test data row asks.
+    /// The `look_limit` range of `GET /catalogue_daily` (contract 0.32.0). Only the Test data row asks.
     static let lookLimitRange = 1...300
     /// `allPages` gives up with `invalidResponse` after this many pages, 100,000 items at
     /// `pageLimit`, so a faulty server cannot keep it paging.
@@ -114,9 +128,9 @@ final class APIClient: Sendable {
         return try decode(API.OpenFoodFactsProduct.self, from: data)
     }
 
-    /// `POST /beans`.
-    func createBean(_ bean: API.BeanCreate) async throws -> API.Bean {
-        let data = try await send(.createBean, body: encode(bean))
+    /// `POST /beans`. `idempotencyKey` is the `Idempotency-Key` header (ADR 0101), the same on every repeat of one create.
+    func createBean(_ bean: API.BeanCreate, idempotencyKey: API.IdempotencyKey? = nil) async throws -> API.Bean {
+        let data = try await send(.createBean, body: encode(bean), headers: idempotencyHeaders(idempotencyKey))
         return try decode(API.Bean.self, from: data)
     }
 
@@ -158,7 +172,7 @@ final class APIClient: Sendable {
         case 429:
             return .throttled(retryAfterSeconds: response.retryAfterSeconds)
         case 500...599:
-            // Any 5xx is this one picture only (M7-T157): the server could not make it now (a write that kept racing, a
+            // Any 5xx is this one picture only: the server could not make it now (a write that kept racing, a
             // fetch that failed). It never pauses the other pictures.
             return .unavailable
         default:
@@ -209,6 +223,14 @@ final class APIClient: Sendable {
     func getBeanCommunity(_ beanID: ResourceID) async throws -> API.Community {
         let data = try await send(.getBeanCommunity, path: ["bean_id": beanID])
         return try decode(API.Community.self, from: data)
+    }
+
+    /// `GET /shelf_community`: the headline community numbers of the beans on the caller's own shelf. No parameters and no
+    /// body; the server takes the beans from the caller's shelf. Never 403: a free caller gets `locked` for a bean they did
+    /// not rate.
+    func getShelfCommunity() async throws -> API.ShelfCommunity {
+        let data = try await send(.getShelfCommunity)
+        return try decode(API.ShelfCommunity.self, from: data)
     }
 
     /// `GET /beans/{bean_id}/recipes/top?method=<id>`. `notFound` when the bean is not in the
@@ -295,9 +317,9 @@ final class APIClient: Sendable {
         return try decode(API.CatalogueCoffeePage.self, from: data)
     }
 
-    /// `GET /catalogue_daily` (M7-T102, ADR 0073): up to three coffees of the day. No body.
+    /// `GET /catalogue_daily` (ADR 0073): up to three coffees of the day. No body.
     /// `countryID` is the optional `country_id` query (since 0.29.0); the app sends none where it has no country signal.
-    /// `lookLimit` is the optional `look_limit` query (since 0.31.0, M7-T150; 1 to 300 since 0.32.0, M7-T162): only the Test
+    /// `lookLimit` is the optional `look_limit` query (1 to 300 since contract 0.32.0): only the Test
     /// data row asks for it (100, then up to 300 with "Next 100"); every other caller sends none and gets the default of 30.
     func getCatalogueDaily(countryID: ResourceID? = nil, lookLimit: Int? = nil) async throws -> API.CatalogueDaily {
         var query: [URLQueryItem] = []
@@ -314,7 +336,7 @@ final class APIClient: Sendable {
         return try decode(API.CatalogueDaily.self, from: data)
     }
 
-    /// `PUT /catalogue_coffees/{catalogue_coffee_id}/look_result` (M7-T146, ADR 0095 addendum, paid): one closed fact, good or
+    /// `PUT /catalogue_coffees/{catalogue_coffee_id}/look_result` (ADR 0095 addendum, paid): one closed fact, good or
     /// poor. Answers 204; 403, 404 and 429 throw the `APIError` of the status.
     func putCatalogueCoffeeLookResult(_ catalogueCoffeeID: ResourceID, result: API.HighlightQuality) async throws {
         _ = try await send(.putCatalogueCoffeeLookResult, path: ["catalogue_coffee_id": catalogueCoffeeID], body: encode(API.LookResultReport(result: result)))
@@ -328,22 +350,22 @@ final class APIClient: Sendable {
 
     // MARK: - Shelf
 
-    /// `GET /shelf`, one page.
-    func listShelfEntries(cursor: API.Cursor? = nil, limit: Int? = nil) async throws -> API.ShelfEntryPage {
-        let data = try await send(.listShelfEntries, query: pageQuery(cursor: cursor, limit: limit))
+    /// `GET /shelf`, one page. `updatedSince` is the change cursor (ADR 0101): only what changed since.
+    func listShelfEntries(cursor: API.Cursor? = nil, limit: Int? = nil, updatedSince: API.SyncCursor? = nil) async throws -> API.ShelfEntryPage {
+        let data = try await send(.listShelfEntries, query: pageQuery(cursor: cursor, limit: limit, updatedSince: updatedSince))
         return try decode(API.ShelfEntryPage.self, from: data)
     }
 
-    /// `GET /shelf`, every page.
-    func allShelfEntries() async throws -> AllPages<API.ShelfEntry> {
+    /// `GET /shelf`, every page; with `updatedSince`, every page of the changes since (sent with each page).
+    func allShelfEntries(updatedSince: API.SyncCursor? = nil) async throws -> AllPages<API.ShelfEntry> {
         try await allPages { cursor in
-            try await self.listShelfEntries(cursor: cursor, limit: APIClient.pageLimit)
+            try await self.listShelfEntries(cursor: cursor, limit: APIClient.pageLimit, updatedSince: updatedSince)
         }
     }
 
-    /// `POST /shelf`.
-    func createShelfEntry(_ entry: API.ShelfEntryInput) async throws -> API.ShelfEntry {
-        let data = try await send(.createShelfEntry, body: encode(entry))
+    /// `POST /shelf`. `idempotencyKey` as in `createBean`.
+    func createShelfEntry(_ entry: API.ShelfEntryInput, idempotencyKey: API.IdempotencyKey? = nil) async throws -> API.ShelfEntry {
+        let data = try await send(.createShelfEntry, body: encode(entry), headers: idempotencyHeaders(idempotencyKey))
         return try decode(API.ShelfEntry.self, from: data)
     }
 
@@ -366,22 +388,22 @@ final class APIClient: Sendable {
 
     // MARK: - Brews
 
-    /// `GET /brews`, one page, newest first.
-    func listBrews(cursor: API.Cursor? = nil, limit: Int? = nil) async throws -> API.BrewPage {
-        let data = try await send(.listBrews, query: pageQuery(cursor: cursor, limit: limit))
+    /// `GET /brews`, one page, newest first. `updatedSince` as in `listShelfEntries`.
+    func listBrews(cursor: API.Cursor? = nil, limit: Int? = nil, updatedSince: API.SyncCursor? = nil) async throws -> API.BrewPage {
+        let data = try await send(.listBrews, query: pageQuery(cursor: cursor, limit: limit, updatedSince: updatedSince))
         return try decode(API.BrewPage.self, from: data)
     }
 
-    /// `GET /brews`, every page.
-    func allBrews() async throws -> AllPages<API.Brew> {
+    /// `GET /brews`, every page; `updatedSince` as in `allShelfEntries`.
+    func allBrews(updatedSince: API.SyncCursor? = nil) async throws -> AllPages<API.Brew> {
         try await allPages { cursor in
-            try await self.listBrews(cursor: cursor, limit: APIClient.pageLimit)
+            try await self.listBrews(cursor: cursor, limit: APIClient.pageLimit, updatedSince: updatedSince)
         }
     }
 
-    /// `POST /brews`.
-    func createBrew(_ brew: API.BrewInput) async throws -> API.Brew {
-        let data = try await send(.createBrew, body: encode(brew))
+    /// `POST /brews`. `idempotencyKey` as in `createBean`.
+    func createBrew(_ brew: API.BrewInput, idempotencyKey: API.IdempotencyKey? = nil) async throws -> API.Brew {
+        let data = try await send(.createBrew, body: encode(brew), headers: idempotencyHeaders(idempotencyKey))
         return try decode(API.Brew.self, from: data)
     }
 
@@ -404,22 +426,22 @@ final class APIClient: Sendable {
 
     // MARK: - Recipes
 
-    /// `GET /recipes`, one page.
-    func listRecipes(cursor: API.Cursor? = nil, limit: Int? = nil) async throws -> API.RecipePage {
-        let data = try await send(.listRecipes, query: pageQuery(cursor: cursor, limit: limit))
+    /// `GET /recipes`, one page. `updatedSince` as in `listShelfEntries`.
+    func listRecipes(cursor: API.Cursor? = nil, limit: Int? = nil, updatedSince: API.SyncCursor? = nil) async throws -> API.RecipePage {
+        let data = try await send(.listRecipes, query: pageQuery(cursor: cursor, limit: limit, updatedSince: updatedSince))
         return try decode(API.RecipePage.self, from: data)
     }
 
-    /// `GET /recipes`, every page.
-    func allRecipes() async throws -> AllPages<API.Recipe> {
+    /// `GET /recipes`, every page; `updatedSince` as in `allShelfEntries`.
+    func allRecipes(updatedSince: API.SyncCursor? = nil) async throws -> AllPages<API.Recipe> {
         try await allPages { cursor in
-            try await self.listRecipes(cursor: cursor, limit: APIClient.pageLimit)
+            try await self.listRecipes(cursor: cursor, limit: APIClient.pageLimit, updatedSince: updatedSince)
         }
     }
 
-    /// `POST /recipes`.
-    func createRecipe(_ recipe: API.RecipeInput) async throws -> API.Recipe {
-        let data = try await send(.createRecipe, body: encode(recipe))
+    /// `POST /recipes`. `idempotencyKey` as in `createBean`.
+    func createRecipe(_ recipe: API.RecipeInput, idempotencyKey: API.IdempotencyKey? = nil) async throws -> API.Recipe {
+        let data = try await send(.createRecipe, body: encode(recipe), headers: idempotencyHeaders(idempotencyKey))
         return try decode(API.Recipe.self, from: data)
     }
 
@@ -442,7 +464,7 @@ final class APIClient: Sendable {
 
     // MARK: - Profile, export and account
 
-    /// `GET /profile`. `notFound` while there is no profile yet (onboarding, M2-T29).
+    /// `GET /profile`. `notFound` while there is no profile yet (onboarding).
     func getProfile() async throws -> API.Profile {
         let data = try await send(.getProfile)
         return try decode(API.Profile.self, from: data)
@@ -471,7 +493,7 @@ final class APIClient: Sendable {
         _ = try await send(.postFeedback, body: encode(request))
     }
 
-    /// `POST /feedback`, with the daily limit as an answer instead of an error (M4-T27). 204 is
+    /// `POST /feedback`, with the daily limit as an answer instead of an error. 204 is
     /// `sent`; 429 is `dailyLimit` with the optional `Retry-After` seconds of the contract; every
     /// other status throws the `APIError` of `postFeedback`. The message is never logged.
     func sendFeedback(_ request: API.FeedbackRequest) async throws -> FeedbackDelivery {
@@ -491,6 +513,34 @@ final class APIClient: Sendable {
         _ = try await send(.postPlacementEvents, body: encode(request))
     }
 
+    // MARK: - Coach
+
+    /// `GET /coach/status` (ADR 0078 addendum section 1). A person without paid access gets `entitlementRequired`. The
+    /// credits are whole coaching credits.
+    func coachStatus() async throws -> API.CoachStatus {
+        let data = try await send(.getCoachStatus)
+        return try decode(API.CoachStatus.self, from: data)
+    }
+
+    /// `POST /coach/explanations`: the ids and numbers of one dial-in, one answer. A refusal of the coach is an answer,
+    /// not an error: the `CoachError` body (a code of a fixed list and the seconds to wait) is read for this route alone,
+    /// and no text of the server reaches a log. A success body that does not decode is an unusable answer. Only a failed
+    /// connection or an expired sign-in throws.
+    func explainDialIn(_ request: API.CoachExplanationRequest) async throws -> CoachOutcome {
+        let response = try await exchange(.postCoachExplanation, body: encode(request))
+        if response.status == API.Endpoint.postCoachExplanation.successStatus {
+            guard let explanation = try? JSONDecoder().decode(API.CoachExplanation.self, from: response.data) else {
+                return .refused(.unusableAnswer)
+            }
+            return .explanation(explanation)
+        }
+        if response.status == 401 {
+            throw APIError.unauthorized
+        }
+        let error = try? JSONDecoder().decode(API.CoachError.self, from: response.data)
+        return .refused(CoachRefusal(status: response.status, error: error, retryAfterHeader: response.retryAfterSeconds))
+    }
+
     /// `GET /export`: the CSV file, as received.
     func exportData() async throws -> Data {
         try await send(.exportData)
@@ -498,7 +548,7 @@ final class APIClient: Sendable {
 
     /// `DELETE /account`. Safe to repeat until it answers 204 (ADR 0017). `tokens` replaces the
     /// client's token provider for this request; account deletion passes an
-    /// `AccountTokenProvider`, so the request never carries another account's token (M2-T31).
+    /// `AccountTokenProvider`, so the request never carries another account's token.
     func deleteAccount(tokens: (any TokenProvider)? = nil) async throws {
         _ = try await send(.deleteAccount, tokens: tokens)
     }
@@ -507,7 +557,8 @@ final class APIClient: Sendable {
 
     /// Fetches pages with `fetch`, following `next_cursor` until a page has none. A cursor
     /// that repeats or breaks the contract's pattern, or more than `maxPages` pages, throws
-    /// `invalidResponse`, so a faulty server cannot keep the loop going.
+    /// `invalidResponse`, so a faulty server cannot keep the loop going. The change cursor
+    /// (ADR 0101) is the last page's; a page with `full_resync` ends the paging.
     func allPages<Page: APIPage>(_ fetch: (API.Cursor?) async throws -> Page) async throws -> AllPages<Page.Item> {
         var result = AllPages<Page.Item>(items: [], undecodableItems: [], pageCount: 0)
         var cursor: API.Cursor?
@@ -517,6 +568,13 @@ final class APIClient: Sendable {
             result.items += page.items
             result.undecodableItems += page.undecodableItems
             result.pageCount += 1
+            result.deletedIDs += page.deletedIds ?? []
+            result.syncCursor = page.syncCursor.flatMap { value in APIClient.isValidCursor(value) ? value : nil }
+            if page.fullResync == true {
+                result.fullResync = true
+                result.syncCursor = nil
+                return result
+            }
             cursor = page.nextCursor
             if let next = cursor {
                 guard result.pageCount < APIClient.maxPages,
@@ -547,8 +605,45 @@ final class APIClient: Sendable {
 
     // MARK: - Requests
 
-    /// The `cursor` and `limit` query of a list route. Both are optional.
-    private func pageQuery(cursor: API.Cursor?, limit: Int?, range: ClosedRange<Int> = APIClient.limitRange) throws -> [URLQueryItem] {
+    /// True if `key` is the contract's `IdempotencyKey`: a UUID in its 8-4-4-4-12 text form.
+    static func isValidIdempotencyKey(_ key: API.IdempotencyKey) -> Bool {
+        key.utf8.count == 36 && UUID(uuidString: key) != nil
+    }
+
+    /// The `Idempotency-Key` header of a create (ADR 0101), none without a key. A key that breaks the pattern is a
+    /// programming error: `invalidRequest`, nothing is sent.
+    private func idempotencyHeaders(_ key: API.IdempotencyKey?) throws -> [String: String] {
+        guard let key else {
+            return [:]
+        }
+        guard APIClient.isValidIdempotencyKey(key) else {
+            throw APIError.invalidRequest
+        }
+        return ["Idempotency-Key": key]
+    }
+
+    /// Whether `status` is a success of `endpoint`: its one documented status, and for the four creates also 200, the
+    /// answer to a repeat with the same `Idempotency-Key` (ADR 0101). The contract documents one 2xx per route
+    /// (the generator knows one), so the second one is named here and not in the generated table.
+    static func isSuccess(_ status: Int, for endpoint: API.Endpoint) -> Bool {
+        if status == endpoint.successStatus {
+            return true
+        }
+        switch endpoint {
+        case .createBean, .createShelfEntry, .createBrew, .createRecipe:
+            return status == 200
+        default:
+            return false
+        }
+    }
+
+    /// The `cursor`, `limit` and `updated_since` query of a list route. All are optional.
+    private func pageQuery(
+        cursor: API.Cursor?,
+        limit: Int?,
+        range: ClosedRange<Int> = APIClient.limitRange,
+        updatedSince: API.SyncCursor? = nil
+    ) throws -> [URLQueryItem] {
         var query: [URLQueryItem] = []
         if let cursor {
             guard APIClient.isValidCursor(cursor) else {
@@ -561,6 +656,13 @@ final class APIClient: Sendable {
                 throw APIError.invalidRequest
             }
             query.append(URLQueryItem(name: "limit", value: String(limit)))
+        }
+        if let updatedSince {
+            // `SyncCursor` has the pattern of `Cursor`.
+            guard APIClient.isValidCursor(updatedSince) else {
+                throw APIError.invalidRequest
+            }
+            query.append(URLQueryItem(name: "updated_since", value: updatedSince))
         }
         return query
     }
@@ -595,17 +697,18 @@ final class APIClient: Sendable {
         return url
     }
 
-    /// Sends one request and returns the body of the route's success status. On a 401 it asks
+    /// Sends one request and returns the body of the route's success status (`isSuccess(_:for:)`). On a 401 it asks
     /// the token provider to refresh once and sends the request once more.
     private func send(
         _ endpoint: API.Endpoint,
         path: [String: any APIPathValue] = [:],
         query: [URLQueryItem] = [],
         body: Data? = nil,
-        tokens: (any TokenProvider)? = nil
+        tokens: (any TokenProvider)? = nil,
+        headers: [String: String] = [:]
     ) async throws -> Data {
-        let response = try await exchange(endpoint, path: path, query: query, body: body, tokens: tokens)
-        guard response.status == endpoint.successStatus else {
+        let response = try await exchange(endpoint, path: path, query: query, body: body, tokens: tokens, headers: headers)
+        guard APIClient.isSuccess(response.status, for: endpoint) else {
             throw APIError(status: response.status)
         }
         return response.data
@@ -667,7 +770,7 @@ final class APIClient: Sendable {
         }
     }
 
-    /// What a failure of the token provider becomes (M2-T11). Only a failure that means
+    /// What a failure of the token provider becomes. Only a failure that means
     /// "sign in again" is `unauthorized`; a failure of Cognito itself is retryable, so the
     /// outbox backs off instead of signing the user out:
     /// - a network failure while refreshing stays `transport`;

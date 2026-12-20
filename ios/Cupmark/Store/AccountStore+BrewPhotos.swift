@@ -8,11 +8,12 @@ import SwiftData
 // export.
 //
 // Files and records stay together:
-// - Adding writes the file first, then saves the record in one write (`write { }`); when the
-//   save fails, the file is deleted again.
+// - Adding writes the file first, then saves the record in one write apart (`writeApart`); when
+//   the save fails, the file is deleted again.
 // - Deleting a record (one photo, or every photo of a brew that leaves the device) stages its
 //   file in `brewPhotoFilesToRemove`; `save()` deletes the file once the record is gone from
-//   disk, and a failed write forgets it, since the record comes back (`discardUnsavedChanges()`).
+//   disk, and a failed write forgets it, since the record stays (`writeApart`; a sync store
+//   drops it with its context, `resetContext`).
 // - An app ended between the two steps leaves at most a file without a record, which the sweep
 //   at the next store open deletes (`sweepBrewPhotos()`), with the records whose brew is gone.
 
@@ -63,14 +64,17 @@ extension AccountStore {
             throw BrewPhotoError.limitReached
         }
         var writtenName: String?
+        let photoID: UUID
         do {
-            return try write { () throws -> StoredBrewPhoto in
+            // A write apart (`writeApart`): the body hands back the record's local id, and the
+            // record is read again from the main context below.
+            photoID = try writeApart { () throws -> UUID in
                 let name = try files.write(jpeg)
                 writtenName = name
                 let photo = StoredBrewPhoto(brewLocalID: brewLocalID, fileName: name, createdAt: createdAt)
                 context.insert(photo)
                 try save()
-                return photo
+                return photo.localID
             }
         } catch {
             if let writtenName {
@@ -78,6 +82,11 @@ extension AccountStore {
             }
             throw error
         }
+        // The record is saved: its file stays, whatever this read answers.
+        guard let photo = try brewPhoto(localID: photoID) else {
+            throw WriteApartError.modelNotFound
+        }
+        return photo
     }
 
     /// Adds one picture to several brews (M14-T34: a Brew Shot of the brews on the table): the file is written
@@ -115,24 +124,32 @@ extension AccountStore {
             throw BrewPhotoError.limitReached
         }
         var writtenName: String?
+        let photoIDs: [UUID]
         do {
-            return try write { () throws -> [StoredBrewPhoto] in
+            // A write apart, as above: local ids out, records read again from the main context.
+            photoIDs = try writeApart { () throws -> [UUID] in
                 let name = try files.write(jpeg)
                 writtenName = name
-                var photos: [StoredBrewPhoto] = []
+                var written: [UUID] = []
                 for id in open {
                     let photo = StoredBrewPhoto(brewLocalID: id, fileName: name, createdAt: createdAt)
                     context.insert(photo)
-                    photos.append(photo)
+                    written.append(photo.localID)
                 }
                 try save()
-                return photos
+                return written
             }
         } catch {
             if let writtenName {
                 files.remove(writtenName)
             }
             throw error
+        }
+        return try photoIDs.map { id in
+            guard let photo = try brewPhoto(localID: id) else {
+                throw WriteApartError.modelNotFound
+            }
+            return photo
         }
     }
 
@@ -184,9 +201,9 @@ extension AccountStore {
     }
 
     /// Deletes the photo with this local id, record and file. One that is already gone
-    /// changes nothing.
+    /// changes nothing. A write apart (`writeApart`): on failure the record and its file stay.
     func deleteBrewPhoto(localID: UUID) throws {
-        try write {
+        try writeApart {
             guard let photo = try brewPhoto(localID: localID) else {
                 return
             }
@@ -261,7 +278,8 @@ extension AccountStore {
     func sweepBrewPhotos() -> BrewPhotoSweep {
         var sweep = BrewPhotoSweep()
         do {
-            try write {
+            // A write apart (`writeApart`): a failed save leaves every record and file.
+            try writeApart {
                 let removed = SyncState.pendingDelete.rawValue
                 let liveBrews = try context.fetch(FetchDescriptor<StoredBrew>(
                     predicate: #Predicate<StoredBrew> { brew in brew.syncStateRaw != removed }

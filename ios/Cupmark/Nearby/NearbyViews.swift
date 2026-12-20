@@ -2,20 +2,20 @@ import Combine
 import SwiftUI
 import UIKit
 
-/// The nearby section of the title screen (M2-T73b): two strips of tiles, roasters on top and
+/// The nearby section of the title screen: two strips of tiles, roasters on top and
 /// coffee shops below, each sorted by distance, or one tile with a button while the position is
 /// not allowed, or nothing while Settings has it switched off. A strip whose search found nothing is
-/// not shown (no header, no note), and with both empty the section shows nothing (M2-T89). Rows of the
+/// not shown (no header, no note), and with both empty the section shows nothing. Rows of the
 /// title screen's list, so nothing floats over the cards. Identifiers: `nearby-roasters-header`,
 /// `nearby-coffee-shops-header`, `nearby-tile`, `nearby-searching`, `nearby-error`, `nearby-retry`,
 /// `nearby-permission-button`.
 struct NearbySection: View {
     let model: NearbyModel
-    /// "More Artisans" and the globe (M7-T124): under the roaster strip, or where it would be.
+    /// "More Artisans" and the globe: under the roaster strip, or where it would be.
     let lookup: ExploreSectionModel
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
-    /// The search is not in yet (M14-T48): each strip keeps an empty place of a strip's height, with no spinner.
+    /// The search is not in yet: each strip keeps an empty place of a strip's height, with no spinner.
     var isHeld = false
     /// The roaster row is local; it appears with the title screen's group even when the strips are late.
     var lookupRevealed = true
@@ -84,7 +84,7 @@ struct NearbySection: View {
         }
     }
 
-    /// A strip whose search is not in yet (M14-T48): the head's and a strip's room, empty; nothing to read or touch.
+    /// A strip whose search is not in yet: the head's and a strip's room, empty; nothing to read or touch.
     private func heldStrip(title: LocalizedStringKey, radius: String, identifier: String) -> some View {
         Section {
             head(title: title, radius: radius, identifier: "\(identifier)-held")
@@ -112,7 +112,7 @@ struct NearbySection: View {
 struct NearbyStrip: View {
     let kind: NearbyKind
     let content: NearbyStripContent
-    /// The mixed tiles of the roaster strip (M7-T122); when there are any they are the strip, whatever Apple's state.
+    /// The mixed tiles of the roaster strip; when there are any they are the strip, whatever Apple's state.
     var entries: [NearbyRoasterEntry] = []
     let retry: () -> Void
 
@@ -191,7 +191,7 @@ struct NearbyNote: View {
 }
 
 /// The natural height of a tile (its text and padding, before it is made as tall as the tallest), read by
-/// `NearbyTiles` (M2-T99).
+/// `NearbyTiles`.
 private struct NearbyTileHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
 
@@ -206,10 +206,10 @@ struct NearbyTiles: View {
     let entries: [NearbyRoasterEntry]
     @ScaledMetric(relativeTo: .caption) private var scaledWidth: CGFloat = 150
     @Environment(\.locale) private var locale
-    /// The tallest natural height of the tiles of this strip (M2-T99): every tile is made this tall, so a one-line
+    /// The tallest natural height of the tiles of this strip: every tile is made this tall, so a one-line
     /// name and a two-line name stand level, at any text size.
     @State private var tallest: CGFloat = 0
-    /// The place whose sheet is open (M4-T20): a place with an identifier opens its sheet with the private note
+    /// The place whose sheet is open: a place with an identifier opens its sheet with the private note
     /// row; one without opens Apple Maps as before.
     @State private var selected: NearbyPlace?
     @State private var notes = PlaceNoteStates()
@@ -268,12 +268,12 @@ struct NearbyTiles: View {
     }
 }
 
-/// Pushes the CoffeeDB page of a roaster of the home strip (M7-T122).
+/// Pushes the CoffeeDB page of a roaster of the home strip.
 struct NearbyRoasterRoute: Hashable {
     let row: NearMeRow
 }
 
-/// What the private notes (M4-T20) say about the places on screen.
+/// What the private notes say about the places on screen.
 struct PlaceNoteStates: Equatable {
     /// The ids of the places whose tap opens the sheet, not Apple Maps (`PlaceNoteSubject.opensSheet`).
     var sheetPlaces: Set<String> = []
@@ -344,7 +344,7 @@ extension View {
     }
 }
 
-/// The way to the private notes of the Apple places a CoffeeDB roaster stands for (M7-T122): one note opens its sheet,
+/// The way to the private notes of the Apple places a CoffeeDB roaster stands for: one note opens its sheet,
 /// several open a menu. Nothing when there is none.
 struct PlaceNoteButton: View {
     let noted: [NearbyPlace]
@@ -393,7 +393,7 @@ struct PlaceNoteButton: View {
     }
 }
 
-/// A CoffeeDB roaster as a tile of the strip (M7-T122): the roaster mark, name and town on the same full-colour photo as an
+/// A CoffeeDB roaster as a tile of the strip: the roaster mark, name and town on the same full-colour photo as an
 /// Apple tile, and "Data by coffeeDB" linked to the record, its own target. A tap on the rest opens the roaster's page.
 struct NearbyCatalogueTile: View {
     let row: NearMeRow
@@ -484,18 +484,18 @@ struct NearbyCatalogueTile: View {
     }
 }
 
-/// One place as a card (M2-T89): the source tile (the bean), the name and the city, on one of 50 roast photos chosen from the name,
+/// One place as a card: the source tile (the bean), the name and the city, on one of 50 roast photos chosen from the name,
 /// as cream text under a soft shadow on the full-colour photo; a tap opens it in Apple Maps. The distance and the address are not on the tile; VoiceOver
 /// reads them. The strings are untrusted map text, shown verbatim.
 struct NearbyTile: View {
     let place: NearbyPlace
     let width: CGFloat
     let locale: Locale
-    /// The height of the tallest tile of the strip, 0 until it is measured (M2-T99).
+    /// The height of the tallest tile of the strip, 0 until it is measured.
     var equalHeight: CGFloat = 0
-    /// The tap opens the place sheet (a note to write or read), not Apple Maps (M4-T20): the hint says which.
+    /// The tap opens the place sheet (a note to write or read), not Apple Maps: the hint says which.
     var opensSheet = false
-    /// What a tap does: opens the place's sheet, or Apple Maps (M4-T20).
+    /// What a tap does: opens the place's sheet, or Apple Maps.
     let open: @MainActor () -> Void
 
     var body: some View {
@@ -504,7 +504,7 @@ struct NearbyTile: View {
             open()
         } label: {
             HStack(spacing: 8) {
-                // One source tile, opaque espresso whatever the photo is (M14-T42).
+                // One source tile, opaque espresso whatever the photo is.
                 NearbyPlaceMark(kind: place.kind)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: place.name)
@@ -548,8 +548,8 @@ struct NearbyTile: View {
 }
 
 /// The background of a tile: the roast photo of the name (`NearbyRules.backgroundIndex`) filling the tile, at its own
-/// colour, always (M14-T65: no scrim, no plate, and no Reduce Transparency special case). The cream text carries a soft
-/// shadow (`nearbyTextShadow()`, the lead's choice of 2026-12-12); `scripts/check-ios-colours.mjs` does not measure text
+/// colour, always (no scrim, no plate, and no Reduce Transparency special case). The cream text carries a soft
+/// shadow (`nearbyTextShadow()`); `scripts/check-ios-colours.mjs` does not measure text
 /// over a photo. The photo is sized by the tile, never the tile by the photo. Decorative: no touches, hidden from VoiceOver.
 struct NearbyTileBackground: View {
     let name: String
@@ -569,7 +569,7 @@ struct NearbyTileBackground: View {
 }
 
 /// The one tile shown while the position is not allowed: one short sentence, the long explanation behind its
-/// info icon (`info-nearby-permission`), and a button (M14-T8). Not determined: the button shows the system
+/// info icon (`info-nearby-permission`), and a button. Not determined: the button shows the system
 /// prompt, which appears at no other moment. Refused: only the Settings app can change it, so the button opens
 /// it. Shown always and quietly: no prompt is repeated.
 struct NearbyPermissionTile: View {

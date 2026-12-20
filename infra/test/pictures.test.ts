@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { picturesSwitchParameter } from '../src/api.ts';
-import { STAGES } from '../src/config.ts';
+import { STAGES, STAGE_SETTINGS } from '../src/config.ts';
 import type { StageName } from '../src/config.ts';
 import { PICTURES_EXPIRE_AFTER_DAYS, picturesBucketName } from '../src/data.ts';
 import { testApp } from './helpers.ts';
@@ -100,7 +100,7 @@ describe.each(STAGES)('stage %s', (stage) => {
     expect(reads).toHaveLength(1);
     expect(reads[0]).toMatchObject({ Sid: 'PicturesSwitch', Effect: 'Allow', Action: 'ssm:GetParameter' });
     expect(JSON.stringify(reads[0]?.Resource)).not.toContain('*');
-    expect(ofType('AWS::SSM::Parameter').filter(([, r]) => r.Properties.Name !== `/cupmark/${stage}/tutorials-enabled`)).toEqual([]);
+    expect(ofType('AWS::SSM::Parameter').filter(([, r]) => ![`/cupmark/${stage}/tutorials-enabled`, `/cupmark/${stage}/sharing-enabled`, `/cupmark/${stage}/shelf-stats-enabled`, `/cupmark/${stage}/coach-enabled`, `/cupmark/${stage}/coach-review-enabled`].includes(String(r.Properties.Name)))).toEqual([]);
     expect(JSON.stringify(template)).not.toMatch(/resolve:ssm/);
   });
 
@@ -126,8 +126,16 @@ describe.each(STAGES)('stage %s', (stage) => {
     });
 
     it('may only read the way back, count the cap, read the switch and read and write the copies: no put, no delete, no query, no other parameter or bucket', () => {
-      expect(picStatements.map((st) => st.Sid).sort()).toEqual(['CataloguePictures', 'Logs', 'PicturesSwitch', 'Table']);
-      expect(picStatements.find((st) => st.Sid === 'Table')?.Action).toEqual(['dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:UpdateItem']);
+      expect(picStatements.map((st) => st.Sid).sort()).toEqual(['CataloguePictures', 'Logs', 'PicturesSwitch', 'Table', 'TableRead']);
+      expect(picStatements.find((st) => st.Sid === 'Table')?.Action).toEqual(['dynamodb:ConditionCheckItem', 'dynamodb:UpdateItem']);
+      // M12-T58: the profile read (entitlement) is GetItem only, on the main table only, limited to partitions by LeadingKeys.
+      const read = picStatements.find((st) => st.Sid === 'TableRead');
+      expect(read?.Effect).toBe('Allow');
+      expect(read?.Action).toBe('dynamodb:GetItem');
+      expect(JSON.stringify(read?.Resource)).toContain('Table');
+      expect(JSON.stringify(read?.Resource)).not.toContain('index');
+      expect(read?.Condition).toEqual({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['USER#*', 'CDB#PICTURE#*'] } });
+      for (const st of picStatements) expect(JSON.stringify(st.Action)).not.toMatch(/Query|Scan|PutItem|DeleteItem|BatchWrite/);
       expect(picStatements.find((st) => st.Sid === 'CataloguePictures')?.Action).toEqual(['s3:GetObject', 's3:PutObject']);
       expect(picStatements.find((st) => st.Sid === 'PicturesSwitch')?.Action).toBe('ssm:GetParameter');
       expect(JSON.stringify(picStatements)).not.toMatch(/Delete/);
@@ -148,5 +156,21 @@ describe.each(STAGES)('stage %s', (stage) => {
     const forbidden = /^AWS::(EC2::(NatGateway|VPC|VPCEndpoint)|WAFv2::|KMS::|SecretsManager::|RDS::|OpenSearch|Elasticsearch::|ElastiCache::|CloudFront::(?!Distribution$|OriginAccessControl$|ResponseHeadersPolicy$)|Route53::)/;
     expect(resources.filter(([, r]) => forbidden.test(r.Type as string)).map(([, r]) => r.Type)).toEqual([]);
     expect(JSON.stringify(template)).not.toContain('ProvisionedConcurrency');
+  });
+});
+
+describe('the hourly CoffeeDB budget (ADR 0093 point 14, M12-T58)', () => {
+  it.each(STAGES)('is 800 in %s, an integer the backend accepts, and reaches the API function only', (stage) => {
+    expect(STAGE_SETTINGS[stage].coffeeDbHourlyBudget).toBe(800);
+    expect(Number.isInteger(STAGE_SETTINGS[stage].coffeeDbHourlyBudget)).toBe(true);
+    expect(STAGE_SETTINGS[stage].coffeeDbHourlyBudget).toBeGreaterThanOrEqual(1);
+    expect(STAGE_SETTINGS[stage].coffeeDbHourlyBudget).toBeLessThanOrEqual(9000);
+    const t = templateOf(stage);
+    for (const r of Object.values(t.Resources as Record<string, Json>)) {
+      if (r.Type !== 'AWS::Lambda::Function') continue;
+      const v = (r.Properties.Environment?.Variables ?? {}) as Json;
+      if (r.Properties.FunctionName === `cupmark-${stage}-api`) expect(v.COFFEEDB_HOURLY_BUDGET).toBe('800');
+      else expect(v).not.toHaveProperty('COFFEEDB_HOURLY_BUDGET');
+    }
   });
 });

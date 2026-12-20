@@ -106,7 +106,9 @@ final class CommunityBeforeRatingUITests: XCTestCase {
         let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "trial", communityArgument, "not-enough"])
         XCTAssertTrue(openBagWithoutBrews(app), "the bag without brews did not open")
         XCTAssertTrue(UITestKit.expandFormSection("form-averages", in: app), "My brews of this coffee did not open")
-        XCTAssertTrue(element("coffee-averages-community-not-enough", in: app).waitForExistence(timeout: 15), "no 'not enough ratings' line")
+        let sentence = element("coffee-averages-community-not-enough", in: app)
+        XCTAssertTrue(sentence.waitForExistence(timeout: 15), "no 'not enough ratings' line")
+        XCTAssertEqual(sentence.label, "Not enough raters yet")
         XCTAssertFalse(element("bag-community-overall", in: app).exists)
     }
 
@@ -154,9 +156,10 @@ final class CommunityBeforeRatingUITests: XCTestCase {
     /// Offline (the stub's 503): no community section at all, the confirm screen works as before.
     @MainActor
     func testTheConfirmScreenShowsNothingOffline() throws {
-        let app = UITestKit.launch(screen: "lookup-result", extraArguments: [entitlementArgument, "subscribed"])
+        let app = UITestKit.launch(screen: "lookup-result", extraArguments: [entitlementArgument, "subscribed", UITestKit.trafficArgument])
         XCTAssertTrue(app.buttons["shelf-entry-save"].waitForExistence(timeout: 30), "the confirm screen did not appear")
-        Thread.sleep(forTimeInterval: 2)
+        // Positive sign: the community read (503 here) is answered.
+        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["community": 1], in: app), "the community read was not answered")
         UITestKit.scrollToEnd(app)
         for identifier in ["confirm-community-overall", "confirm-community-not-enough", "confirm-community-teaser"] {
             XCTAssertFalse(element(identifier, in: app).exists, "\(identifier) shows offline")

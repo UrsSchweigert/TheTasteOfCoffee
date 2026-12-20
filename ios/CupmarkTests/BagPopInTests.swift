@@ -8,14 +8,16 @@ import XCTest
 final class BagPopInTests: XCTestCase {
     private var ledger: BagPopInLedger!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        // No super call: XCTest\'s own async setUp only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
         ledger = BagPopInLedger()
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         ledger = nil
-        super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     // MARK: - The first frame

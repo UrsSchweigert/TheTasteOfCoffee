@@ -2,6 +2,21 @@
   "Version": "2012-10-17",
   "Statement": [
     {
+      "Sid": "ServicesThatCannotBeNameScoped",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:*",
+        "cognito-idp:*",
+        "cognito-identity:*"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "${REGION}"
+        }
+      }
+    },
+    {
       "Sid": "CupmarkIamRolesWithBoundary",
       "Effect": "Allow",
       "Action": [
@@ -103,6 +118,21 @@
           "aws:RequestedRegion": "us-east-1"
         }
       }
+    },
+    {
+      "Sid": "LambdaCodeFromCupmarkBootstrapAssets",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::cdk-cupmark-assets-${ACCOUNT}-${REGION}/*"
+    },
+    {
+      "Sid": "CupmarkBootstrapVersionParameter",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:GetParameter",
+        "ssm:GetParameters"
+      ],
+      "Resource": "arn:aws:ssm:${REGION}:${ACCOUNT}:parameter/cdk-bootstrap/cupmark/version"
     }
   ]
 }

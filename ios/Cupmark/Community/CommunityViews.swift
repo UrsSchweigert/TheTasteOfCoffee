@@ -96,11 +96,7 @@ struct CommunityConfirmSection: View {
         case .numbers:
             CommunityOverallLine(state: state, identifier: "confirm-community-overall")
         case .notEnoughRatings:
-            Text(L10n.coffeeAveragesCommunityNotEnough)
-                .font(.footnote)
-                .secondaryText()
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("confirm-community-not-enough")
+            NotEnoughRatersLine(ownRating: nil, identifier: "confirm-community-not-enough")
         case .locked:
             UpgradeEntry(text: L10n.coffeeAveragesCommunityUpgrade, access: .notInLoggingFlow, identifier: "confirm-community-teaser")
         case .hidden:

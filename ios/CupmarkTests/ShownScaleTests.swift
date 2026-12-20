@@ -44,8 +44,8 @@ final class ShownScaleTests: XCTestCase {
     /// The same, added to `entry` in `store`.
     @discardableResult
     private func addBrew(_ store: AccountStore, to entry: StoredShelfEntry, version: Int, score: Double?, day: Int) throws -> StoredBrew {
-        let stored = try brew(version: version, score: score, day: day)
-        try store.addBrew(stored, shelfEntry: entry)
+        var stored = try brew(version: version, score: score, day: day)
+        try store.addBrew(&stored, shelfEntry: entry)
         return stored
     }
 
@@ -149,14 +149,14 @@ final class ShownScaleTests: XCTestCase {
     func testTheBestBeanIsRankedOnConvertedScores() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let other = StoredBean(API.Bean(
+        var other = StoredBean(API.Bean(
             beanId: FakeSyncBackend.id(907), vocabularyVersion: tenPointVersion, verified: true, barcode: nil,
             openFoodFactsMatch: false, openFoodFacts: nil,
             pickedAttributes: API.BeanAttributes(), operatorAttributes: API.BeanAttributes()
         ))
-        try store.addBean(other, syncState: .synced)
-        let otherEntry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(908))
-        try store.addShelfEntry(otherEntry, bean: other, syncState: .synced)
+        try store.addBean(&other, syncState: .synced)
+        var otherEntry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(908))
+        try store.addShelfEntry(&otherEntry, bean: other, syncState: .synced)
         // The fixture bean: 9 and 9 of 10 (4.5 and 4.5). The other: 5 and 4 of 5. Unconverted the other would lose.
         try addBrew(store, to: entry, version: tenPointVersion, score: 9, day: 1)
         try addBrew(store, to: entry, version: tenPointVersion, score: 9, day: 2)

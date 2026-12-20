@@ -23,12 +23,13 @@ final class CoffeeChangeSyncTests: XCTestCase {
 
     private var folders: [URL] = []
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         for folder in folders {
             try? FileManager.default.removeItem(at: folder)
         }
         folders = []
-        try super.tearDownWithError()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private func makeHarness(store: AccountStore? = nil, server: FakeSyncServer? = nil) throws -> Harness {
@@ -85,21 +86,21 @@ final class CoffeeChangeSyncTests: XCTestCase {
         values.beanId = id(901)
         harness.server.backend.seed(bean: first)
         harness.server.backend.seed(shelfEntry: id(902), values)
-        let local = StoredBean(first)
-        try harness.store.addBean(local, syncState: .synced)
-        let entry = StoredShelfEntry(values, serverID: id(902))
-        try harness.store.addShelfEntry(entry, bean: local, syncState: .synced)
+        var local = StoredBean(first)
+        try harness.store.addBean(&local, syncState: .synced)
+        var entry = StoredShelfEntry(values, serverID: id(902))
+        try harness.store.addShelfEntry(&entry, bean: local, syncState: .synced)
         var brewValues = try StoreFixtures.brewInput()
         brewValues.shelfEntryId = id(902)
         harness.server.backend.seed(brew: id(950), brewValues)
-        let brew = try StoredBrew(brewValues, serverID: id(950))
-        try harness.store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(brewValues, serverID: id(950))
+        try harness.store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         if otherOnServer {
             harness.server.backend.seed(bean: serverBean(id(903)))
         }
-        let other = StoredBean(serverBean(id(903)))
+        var other = StoredBean(serverBean(id(903)))
         if cacheOther {
-            try harness.store.addBean(other, syncState: .synced)
+            try harness.store.addBean(&other, syncState: .synced)
         }
         return Bag(entry: entry, brew: brew, other: other)
     }
@@ -396,10 +397,10 @@ final class CoffeeChangeSyncTests: XCTestCase {
         let first = serverBean(id(901))
         var values = try StoreFixtures.shelfEntryInput()
         values.beanId = id(901)
-        let local = StoredBean(first)
-        try harness.store.addBean(local, syncState: .synced)
-        let entry = StoredShelfEntry(values, serverID: id(902))
-        try harness.store.addShelfEntry(entry, bean: local, syncState: .synced)
+        var local = StoredBean(first)
+        try harness.store.addBean(&local, syncState: .synced)
+        var entry = StoredShelfEntry(values, serverID: id(902))
+        try harness.store.addShelfEntry(&entry, bean: local, syncState: .synced)
         try harness.store.setFinished(true, for: entry)
 
         let result = await harness.engine.drain()
@@ -485,16 +486,22 @@ final class CoffeeChangeSyncTests: XCTestCase {
         let harness = try makeHarness()
         let bag = try syncedBagWithBrew(harness)
         let barcode = try XCTUnwrap(CanonicalBarcode(CoffeeChangeSyncTests.barcode))
-        let pending = try harness.store.pendingBean(barcode: barcode)
-        XCTAssertTrue(try harness.store.changeCoffee(of: bag.entry, to: pending))
+        // The pending bean is made in the same write as the change, as the scan flow of the bag screen does.
+        var pendingID = UUID()
+        XCTAssertTrue(try harness.store.writeApart { () throws -> Bool in
+            let made = try harness.store.pendingBean(barcode: barcode)
+            pendingID = made.localID
+            return try harness.store.changeCoffee(of: bag.entry, to: made)
+        })
+        let pending = try XCTUnwrap(harness.store.bean(localID: pendingID))
         XCTAssertEqual(bag.entry.bean?.localID, pending.localID)
         XCTAssertNil(pending.serverID)
         XCTAssertEqual(pending.barcode, CoffeeChangeSyncTests.barcode)
         XCTAssertEqual(try harness.store.shelfEntries().count, 1, "the same bag, no second one")
         XCTAssertEqual(try queue(harness.store), ["look_up bean", "change_bean shelf_entry"])
 
-        let later = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-26T08:30:00.000Z"))
-        try harness.store.addBrew(later, shelfEntry: bag.entry)
+        var later = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-26T08:30:00.000Z"))
+        try harness.store.addBrew(&later, shelfEntry: bag.entry)
         let product = API.OpenFoodFactsProduct(name: "Test Roast Espresso", brand: "Test Roastery", imageId: id(990))
         harness.server.backend.seed(openFoodFacts: product, barcode: CoffeeChangeSyncTests.barcode)
 

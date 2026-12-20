@@ -114,7 +114,7 @@ final class AccountDeletionTests: XCTestCase {
     private func seedLocalData(of account: AccountID) throws {
         do {
             let store = try AccountStore.open(for: account, in: stores, brewPhotos: brewPhotos)
-            try store.addRecipe(StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())))
+            try store.addRecipe { StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())) }
             let first = try BrewPhotoFixtures.brew(in: store)
             let second = try BrewPhotoFixtures.brew(in: store, entry: first.shelfEntry, serverID: FakeSyncBackend.id(61), minute: 1)
             let jpeg = try BrewPhotoFixtures.photo()
@@ -449,10 +449,10 @@ final class AccountDeletionTests: XCTestCase {
         try seedLocalData(of: account)
         for owner in [account, bystander] {
             let store = try AccountStore.open(for: owner, in: stores, brewPhotos: brewPhotos)
-            let bean = StoredBean(try StoreFixtures.bean())
-            try store.addBean(bean, syncState: .synced)
-            let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-            try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+            var bean = StoredBean(try StoreFixtures.bean())
+            try store.addBean(&bean, syncState: .synced)
+            var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+            try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
             try store.setOwnTexts(name: "Own bag name", maker: "Own bag maker", for: entry)
         }
         let app = try await launch(server: server, credentials: credentials, records: records)
@@ -482,8 +482,8 @@ final class AccountDeletionTests: XCTestCase {
     private func seedPrivateNotes(of account: AccountID) throws -> Int {
         let paid = Entitlement(state: .subscribed)
         let store = try AccountStore.open(for: account, in: stores, brewPhotos: brewPhotos)
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
-        try store.addRecipe(recipe)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
+        try store.addRecipe(&recipe)
         try store.savePrivateNote("Recipe note", for: .recipe(recipe.localID), entitlement: paid)
         try store.savePrivateNote("Place note", for: .place(try XCTUnwrap(PlaceIdentifier(rawValue: "I6FD7682FD36BB3BE"))), entitlement: paid)
         if let brew = try store.brewsNewestFirst().first {
@@ -1070,7 +1070,7 @@ final class AccountDeletionTests: XCTestCase {
         let otherBrewPhoto = try brewPhotos.files(for: bystander).write(try BrewPhotoFixtures.photo())
         do {
             let other = try AccountStore.open(for: bystander, in: stores)
-            try other.addRecipe(StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())))
+            try other.addRecipe { StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())) }
         }
 
         try localData.remove(account)

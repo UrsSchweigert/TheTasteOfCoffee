@@ -1,9 +1,9 @@
 // The Highlight pool (GET /admin/highlight_pool, PUT /admin/highlight_pool/{coffee_id}, ADR 0095):
-// one card per flagged coffee, filtered with buttons (quality) and a select (country ids taken
-// from the answers), paged with the server's cursor. Good and Poor set the operator's override.
+// one card per flagged coffee, filtered with buttons (quality) and a select (countries taken
+// from the answers, named in the page's language from their codes; the filter sends the id), paged with the server's cursor. Good and Poor set the operator's override.
 import type { AdminApi, HighlightFilter, HighlightItem, HighlightQuality } from '../api.ts';
 import { el } from '../dom.ts';
-import { formatTime, label } from '../labels.ts';
+import { formatTime, label, language } from '../labels.ts';
 import { problemText } from './health.ts';
 
 const QUALITY_FILTERS: readonly { readonly value: HighlightQuality | undefined; readonly name: string }[] = [
@@ -12,6 +12,17 @@ const QUALITY_FILTERS: readonly { readonly value: HighlightQuality | undefined; 
   { value: 'poor', name: 'Poor' },
 ];
 
+/** The country's name in the page's language, from its code; the id only when no name can be built. */
+export function countryName(item: { readonly country_id?: string; readonly country_code?: string }): string | undefined {
+  if (item.country_id === undefined) return undefined;
+  if (item.country_code === undefined) return item.country_id;
+  try {
+    return new Intl.DisplayNames([language()], { type: 'region' }).of(item.country_code.toUpperCase()) ?? item.country_id;
+  } catch {
+    return item.country_id;
+  }
+}
+
 type SetQuality = (coffeeId: string, quality: HighlightQuality) => void;
 
 export function renderHighlight(item: HighlightItem, onSet: SetQuality): HTMLElement {
@@ -19,7 +30,7 @@ export function renderHighlight(item: HighlightItem, onSet: SetQuality): HTMLEle
   const add = (name: string, value: string): void => {
     facts.append(el('div', { class: 'fact' }, el('dt', {}, name), el('dd', {}, value)));
   };
-  add('Country', item.country_id ?? 'Unknown');
+  add('Country', countryName(item) ?? 'Unknown');
   add('Quality', label(item.quality));
   add('Source', label(item.source));
   add('Set', formatTime(item.set_at));
@@ -45,7 +56,9 @@ export function showHighlight(api: AdminApi, into: HTMLElement, onUnauthorized: 
   let countryId: string | undefined;
   let cursor: string | undefined;
   let load = 0;
-  const countries = new Set<string>();
+  let save = 0;
+  let loading = false;
+  const countries = new Map<string, string>();
   const list = el('ul', { class: 'cards' });
   const status = el('p', { class: 'note', role: 'status' });
   const more = el('button', { type: 'button', class: 'button', hidden: '' }, 'Load more');
@@ -57,7 +70,8 @@ export function showHighlight(api: AdminApi, into: HTMLElement, onUnauthorized: 
   const syncCountries = (): void => {
     const chosen = countrySelect.value;
     countrySelect.replaceChildren(el('option', { value: '' }, 'Country: any'));
-    for (const id of [...countries].sort()) countrySelect.append(el('option', { value: id }, id));
+    const byName = [...countries].sort(([idA, a], [idB, b]) => a.localeCompare(b, language()) || (idA < idB ? -1 : idA > idB ? 1 : 0));
+    for (const [id, name] of byName) countrySelect.append(el('option', { value: id }, name));
     countrySelect.value = chosen;
   };
 
@@ -69,13 +83,13 @@ export function showHighlight(api: AdminApi, into: HTMLElement, onUnauthorized: 
     void fetchPage(false);
   };
 
-  const setQuality: SetQuality = (coffeeId, quality) => {
-    const mine = ++load;
+  const setQuality: SetQuality = (coffeeId, wanted) => {
+    const mine = ++save;
     for (const button of list.querySelectorAll('button')) button.disabled = true;
     status.setAttribute('role', 'status');
     status.textContent = 'Saving';
-    void api.setHighlightQuality(coffeeId, quality).then((result) => {
-      if (mine !== load) return;
+    void api.setHighlightQuality(coffeeId, wanted).then((result) => {
+      if (mine !== save) return;
       if (result.kind === 'unauthorized') {
         onUnauthorized();
         return;
@@ -86,14 +100,26 @@ export function showHighlight(api: AdminApi, into: HTMLElement, onUnauthorized: 
         for (const button of list.querySelectorAll('button')) button.disabled = false;
         return;
       }
-      list.querySelector(`li[data-coffee="${coffeeId}"]`)?.replaceWith(renderHighlight(result.value, setQuality));
+      const row = list.querySelector(`li[data-coffee="${coffeeId}"]`);
+      const leaves = quality !== undefined && result.value.quality !== quality;
+      if (leaves) row?.remove();
+      else row?.replaceWith(renderHighlight(result.value, setQuality));
+      for (const button of list.querySelectorAll('button')) button.disabled = false;
       status.setAttribute('role', 'status');
-      status.textContent = 'Saved';
+      if (loading) return;
+      if (leaves) showCount();
+      else status.textContent = 'Saved';
     });
+  };
+
+  const showCount = (): void => {
+    const shown = list.children.length;
+    status.textContent = shown === 0 ? 'No coffees match.' : `${shown} ${shown === 1 ? 'coffee' : 'coffees'} shown${cursor === undefined ? '' : ', more to load'}`;
   };
 
   const fetchPage = async (append: boolean): Promise<void> => {
     const mine = ++load;
+    loading = true;
     status.setAttribute('role', 'status');
     status.textContent = 'Loading';
     more.hidden = true;
@@ -103,28 +129,29 @@ export function showHighlight(api: AdminApi, into: HTMLElement, onUnauthorized: 
     };
     const result = await api.highlightPool(filter, append ? cursor : undefined);
     if (mine !== load) return;
+    loading = false;
     if (result.kind === 'unauthorized') {
       onUnauthorized();
       return;
     }
+    if (!append) list.replaceChildren();
     if (result.kind !== 'ok') {
       status.setAttribute('role', 'alert');
       status.textContent = problemText(result);
       return;
     }
-    if (!append) list.replaceChildren();
     for (const item of result.value.items) {
-      if (item.country_id !== undefined) countries.add(item.country_id);
+      if (item.country_id !== undefined) countries.set(item.country_id, countryName(item) ?? item.country_id);
       list.append(renderHighlight(item, setQuality));
     }
     syncCountries();
     cursor = result.value.next_cursor;
     more.hidden = cursor === undefined;
-    status.textContent = list.children.length === 0 ? 'No coffees match.' : '';
+    showCount();
   };
 
   for (const { value, name } of QUALITY_FILTERS) {
-    const button = el('button', { type: 'button', class: 'button' }, name);
+    const button = el('button', { type: 'button', class: 'button', 'aria-pressed': String(value === quality) }, name);
     qualityButtons.push([value, button]);
     button.addEventListener('click', () => applyFilter({ quality: value, countryId }));
     qualityRow.append(button);

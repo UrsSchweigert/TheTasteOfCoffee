@@ -13,16 +13,18 @@ final class BrewMethodChoicesTests: XCTestCase {
     private let suiteName = "BrewMethodChoicesTests"
     private var defaults: UserDefaults!
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
+    override func setUp() async throws {
+        // No super call: XCTest\'s own async setUp only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
         UserDefaults.standard.removePersistentDomain(forName: suiteName)
         defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         UserDefaults.standard.removePersistentDomain(forName: suiteName)
         defaults = nil
-        try super.tearDownWithError()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private var settings: BrewMethodSettings { BrewMethodSettings(defaults: defaults) }
@@ -51,8 +53,8 @@ final class BrewMethodChoicesTests: XCTestCase {
     private func addBrew(of method: Vocabulary.Method, to entry: StoredShelfEntry, in store: AccountStore) throws -> StoredBrew {
         var input = try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z", rated: false)
         input.parameters = API.BrewParameters(method: method)
-        let brew = try StoredBrew(input)
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(input)
+        try store.addBrew(&brew, shelfEntry: entry)
         return brew
     }
 
@@ -240,10 +242,10 @@ final class BrewMethodChoicesTests: XCTestCase {
         values.beanId = FakeSyncBackend.id(901)
         server.backend.seed(bean: bean)
         server.backend.seed(shelfEntry: FakeSyncBackend.id(902), values)
-        let local = StoredBean(bean)
-        try store.addBean(local, syncState: .synced)
-        let entry = StoredShelfEntry(values, serverID: FakeSyncBackend.id(902))
-        try store.addShelfEntry(entry, bean: local, syncState: .synced)
+        var local = StoredBean(bean)
+        try store.addBean(&local, syncState: .synced)
+        var entry = StoredShelfEntry(values, serverID: FakeSyncBackend.id(902))
+        try store.addShelfEntry(&entry, bean: local, syncState: .synced)
 
         let model = BrewMethodSettingsModel(settings: settings)
         model.setAllAdvanced(true)

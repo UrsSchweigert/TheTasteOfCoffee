@@ -107,6 +107,15 @@ export const NIGHTLY_TIMEOUT_SECONDS = 300;
  */
 export const NIGHTLY_MEMORY_MB = 512;
 
+/**
+ * Parallel Scan segments of the nightly read (M19-T23). Each segment is one sequential Scan
+ * of its own slice of the table, with its pages handled as they arrive. More segments read
+ * faster and cost the same read units; the table is on demand. The job holds one user's
+ * brews per segment at a time, so the brews are never all in memory (it still keeps per-bean
+ * accumulators and one small record per counted cup). ADR 0100.
+ */
+export const NIGHTLY_SCAN_SEGMENTS = 4;
+
 /** Once a day at 02:00 UTC (the weekly export follows at 03:00 on Sundays). */
 export const NIGHTLY_SCHEDULE = 'cron(0 2 * * ? *)';
 export const NIGHTLY_SCHEDULE_TIMEZONE = 'UTC';
@@ -122,6 +131,30 @@ export const NIGHTLY_MAX_RETRY_ATTEMPTS = 1;
 export const MISSING_RUN_ALARM_PERIOD_HOURS = 25;
 /** Period of the errors alarm: one day, so one failed night raises it once. */
 export const ERRORS_ALARM_PERIOD_SECONDS = 86_400;
+
+/**
+ * Operational alarms (M19-T10, M19-T11). They exist only while `failureAlarms.enabled` is on
+ * (nothing is created by default, in either stage; the prod switch-on is M19-T12).
+ * Every alarm looks at 5 minutes; a quiet period is "not breaching".
+ */
+export const OPS_ALARM_PERIOD_SECONDS = 300;
+/** HTTP API 5xx responses within 5 minutes at or above which the API alarm raises (a few failures a day are noise; ten in 5 minutes is an outage). */
+export const API_5XX_ALARM_THRESHOLD = 10;
+/**
+ * HTTP API 4xx responses within 5 minutes at or above which the throttling alarm raises. An HTTP API
+ * publishes no 429 metric of its own: throttled requests count as 4xx. The threshold is high on purpose,
+ * so ordinary 401, 403, 404 and 409 answers do not raise it; a throttling flood would.
+ */
+export const API_4XX_ALARM_THRESHOLD = 200;
+/** Lambda `Errors` and `Throttles` within 5 minutes at or above which a function's alarm raises. */
+export const FUNCTION_ERRORS_ALARM_THRESHOLD = 1;
+export const FUNCTION_THROTTLES_ALARM_THRESHOLD = 1;
+/** Messages waiting in the analysis dead-letter queue above which its alarm raises ("above 0"). */
+export const DEAD_LETTER_ALARM_THRESHOLD = 0;
+
+/** The monthly cost budget (M19-T11): the notification steps in USD of actual cost, the last one is the limit. Pay per use; the first two budgets of an account are free. */
+export const BUDGET_NOTIFICATION_STEPS_USD = [10, 25, 50] as const;
+export const BUDGET_LIMIT_USD = 50;
 
 /**
  * Optional context for the M4 backend settings (all plain configuration, no secrets;
@@ -172,7 +205,39 @@ export interface StageSettings {
    * overpass-api.de is not used: its operator discourages apps and commercial use.
    */
   readonly overpassHost?: string;
+  /**
+   * brewKeyLayout (ADR 0103, M19-T77): where the API function writes a brew, `v1` (`BREW#<brewedAt>#<id>` plus a pointer item) or `v2`
+   * (`BREW#<id>`). `v2` on dev since 2026-12-16 (owner go-ahead), `v1` on prod until the owner approves the prod steps of the ADR; every reader reads both layouts. Turning it on
+   * is a deploy (dev: the lead; prod: a deploy the owner approves). Passed to the API function as BREW_KEY_LAYOUT.
+   */
+  readonly brewKeyLayout?: BrewKeyLayout;
+  /**
+   * COFFEEDB_HOURLY_BUDGET (ADR 0093 point 14, M12-T58): the shared CoffeeDB source calls per UTC hour and stage, an integer
+   * 1 to 9000 (the backend's own range; anything else falls back to 800 there). Passed to the API function, the only one that
+   * runs the lookup. A setting, not a resource: no cost.
+   */
+  readonly coffeeDbHourlyBudget?: number;
 }
+
+/** The range the backend accepts for COFFEEDB_HOURLY_BUDGET (backend/src/coffeedb/lookup.ts). */
+export const MIN_COFFEEDB_HOURLY_BUDGET = 1;
+export const MAX_COFFEEDB_HOURLY_BUDGET = 9000;
+
+export type BrewKeyLayout = 'v1' | 'v2';
+
+/**
+ * The per-user write rate limit of the API function (M19-T28). Off by default in both stages: no
+ * counter write and no cost until a pull request turns `enabled` on for a stage. `perMinute` is the
+ * limit of write requests per user and UTC minute (the backend accepts 1 to 10000).
+ */
+export interface WriteRateLimitSettings {
+  readonly enabled: boolean;
+  readonly perMinute: number;
+}
+export const WRITE_RATE_LIMIT: Readonly<Record<StageName, WriteRateLimitSettings>> = {
+  dev: { enabled: false, perMinute: 120 },
+  prod: { enabled: false, perMinute: 120 },
+};
 
 /** Context key that overrides StageSettings.overpassHost. */
 export const OVERPASS_HOST_CONTEXT_KEY = 'cupmark:overpassHost';
@@ -180,8 +245,8 @@ export const OVERPASS_HOST_CONTEXT_KEY = 'cupmark:overpassHost';
 export const DEFAULT_OVERPASS_HOST = 'overpass.openstreetmap.fr';
 
 export const STAGE_SETTINGS: Readonly<Record<StageName, StageSettings>> = {
-  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', pictureDailyCap: '1000', lookReportDailyCap: '1000', dailyJobCallCap: '40', overpassHost: DEFAULT_OVERPASS_HOST },
-  prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox,Production', overpassHost: DEFAULT_OVERPASS_HOST },
+  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', pictureDailyCap: '1000', lookReportDailyCap: '1000', dailyJobCallCap: '40', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v2', coffeeDbHourlyBudget: 800 },
+  prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox,Production', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v1', coffeeDbHourlyBudget: 800 },
 };
 
 // Daily Highlight list (ADR 0095, M7-T146)

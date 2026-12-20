@@ -8,7 +8,7 @@ import SwiftData
 // MARK: - Sync state
 
 /// What every synced model has: a local id, its vocabulary version, its sync state and,
-/// from M2-T16, its sync issue and the resource its outbox operations name.
+/// its sync issue and the resource its outbox operations name.
 protocol SyncTracked: AnyObject {
     var localID: UUID { get }
     var vocabularyVersion: Int { get set }
@@ -26,7 +26,7 @@ extension SyncTracked {
         set { syncStateRaw = newValue.rawValue }
     }
 
-    /// What went wrong when the item was last sent, nil when nothing did (M2-T16). A raw
+    /// What went wrong when the item was last sent, nil when nothing did. A raw
     /// value that is not a `SyncIssue` reads as `rejected`.
     var syncIssue: SyncIssue? {
         get { syncIssueRaw.map { raw in SyncIssue(rawValue: raw) ?? .rejected } }
@@ -51,7 +51,7 @@ extension StoredRecipe: LocalDeletable {}
 // MARK: - Beans
 
 /// The five bean attributes as contract ids, one group of `StoredBean`, and the bag's own
-/// override of them (`StoredShelfEntry.attributeOverrideIDs`, M2-T104, ADR 0052). Codable for
+/// override of them (`StoredShelfEntry.attributeOverrideIDs`, ADR 0052). Codable for
 /// the entry's stored override only; the bean keeps its groups in columns.
 struct BeanAttributeIDs: Codable, Equatable, Sendable {
     var process: String?
@@ -90,7 +90,7 @@ struct BeanAttributeIDs: Codable, Equatable, Sendable {
     }
 
     /// Whether `field` holds an id the bundled vocabulary does not know (picked with a newer version on another
-    /// device). Its picker shows "Not set" for it; only another pick or "Use the bean's value" replaces it (M2-T168).
+    /// device). Its picker shows "Not set" for it; only another pick or "Use the bean's value" replaces it.
     func holdsUnknownID(of field: BeanAttributeField) -> Bool {
         guard id(of: field) != nil else {
             return false
@@ -177,7 +177,7 @@ extension StoredBean {
     }
 
     /// A bean picked from lists (or confirmed from Open Food Facts) on the device. A body with
-    /// `catalogue_coffee_id` (the pick flow, M7-T26) keeps that id; `catalogueCoffee` gives the
+    /// `catalogue_coffee_id` (the pick flow) keeps that id; `catalogueCoffee` gives the
     /// coffee's name and credit link, as the pick flow read them, for the screens until the server
     /// answers. A catalogue coffee other than the body's is ignored.
     convenience init(_ create: API.BeanCreate, catalogueCoffee: API.BeanCatalogueCoffee? = nil) {
@@ -206,11 +206,11 @@ extension StoredBean {
         openFoodFactsImageID = bean.openFoodFacts?.imageId
         pickedAttributeIDs = BeanAttributeIDs(bean.pickedAttributes)
         operatorAttributeIDs = BeanAttributeIDs(bean.operatorAttributes)
-        // `roaster` is not stored: it is held for the session only (`CatalogueSession`, M7-T26).
+        // `roaster` is not stored: it is held for the session only (`CatalogueSession`).
         catalogueCoffee = bean.catalogueCoffee
     }
 
-    /// The catalogue coffee the bean was created from (`catalogue_coffee`, version 10, M7-T26,
+    /// The catalogue coffee the bean was created from (`catalogue_coffee`, version 10,
     /// ADR 0067 point 3), nil for every other bean. A bean made on the device from a picked coffee
     /// that has only the id (no name or link was given) reads as nil here; `catalogueCoffeeID`
     /// still says what its create sends. Setting nil clears all three columns.
@@ -299,7 +299,7 @@ extension StoredBean {
 
     /// The `POST /beans` body for a bean made on the device. No Open Food Facts text is in it
     /// (ADR 0005), and no CoffeeDB text: a bean from a picked coffee sends only the coffee's id
-    /// (`catalogue_coffee_id`, M7-T26), and never with a barcode or an Open Food Facts
+    /// (`catalogue_coffee_id`), and never with a barcode or an Open Food Facts
     /// confirmation, which the contract does not allow with it (such a bean is never made with
     /// either; should one be, they are left out rather than refused by the server).
     func apiCreate() throws -> API.BeanCreate {
@@ -328,6 +328,11 @@ extension StoredShelfEntry {
     /// Takes every value of `input` but `bean_id`: the caller links the matching bean. An absent
     /// `finished` is false (ADR 0038); an absent `position` is none (ADR 0041), taken as it is, so
     /// a duplicate or a gap from another device is left to the reading order to repair.
+    ///
+    /// The day the bag was finished (`finished_date`, ADR 0086 point 3, ADR 0025 note of 2026-12-18): a finished bag
+    /// takes the server's day when the server has one (finished on another device, or this device's own word coming
+    /// back); a finished bag the server holds without a day (written by an older build, or finished before the day was
+    /// kept) keeps the day this device has, if any, and nothing is made up; a bag the server holds on the shelf has none.
     func apply(_ input: API.ShelfEntryInput) {
         vocabularyVersion = input.vocabularyVersion
         purchaseDateRaw = input.purchaseDate.description
@@ -335,11 +340,16 @@ extension StoredShelfEntry {
         bagSizeID = input.bagSize?.rawValue
         priceBandID = input.priceBand?.rawValue
         finished = input.isFinished
+        if !input.isFinished {
+            finishedDateRaw = nil
+        } else if let serverDay = input.finishedDate {
+            finishedDateRaw = serverDay.description
+        }
         position = input.position
         attributeOverrideIDs = BeanAttributeIDs(override: input.attributeOverrides)
     }
 
-    /// The bag's own bean characteristics (`attribute_overrides`, version 7, M2-T104, ADR 0052):
+    /// The bag's own bean characteristics (`attribute_overrides`, version 7, ADR 0052):
     /// an attribute set here replaces the bean's value for this bag only. Empty when the bag has
     /// none. Stored as JSON in `attributeOverridesData`; an empty override is stored as nil, and
     /// stored bytes that do not decode read as empty (never a crash).
@@ -372,6 +382,23 @@ extension StoredShelfEntry {
         set { roastDateRaw = newValue?.description }
     }
 
+    /// The day the bag was switched to finished (ADR 0086 point 3), nil while it has none. Written by `markFinished`
+    /// on this device and by `apply` with the server's day.
+    var finishedDate: API.CalendarDate? {
+        finishedDateRaw.flatMap { raw in API.CalendarDate(raw) }
+    }
+
+    /// Sets `finished`. A change to finished records the day `now` falls on in `calendar`'s time zone (the person's own
+    /// calendar day); a change back to the shelf clears it. When the value does not change, the recorded day stays as
+    /// it is, so an edit of another value of the bag never moves or clears it.
+    func markFinished(_ isFinished: Bool, now: Date = Date(), calendar: Calendar = .current) {
+        guard finished != isFinished else {
+            return
+        }
+        finished = isFinished
+        finishedDateRaw = isFinished ? ShelfDates.day(of: now, calendar: calendar)?.description : nil
+    }
+
     var bagSize: Vocabulary.BagSize? {
         get { StoredVocabulary.decode(bagSizeID) }
         set { bagSizeID = newValue?.rawValue }
@@ -389,14 +416,28 @@ extension StoredShelfEntry {
             .sorted { lhs, rhs in lhs.brewedAtMilliseconds > rhs.brewedAtMilliseconds }
     }
 
+    /// `day` when the server takes it: not later than the UTC day after `now`, as the server checks.
+    private static func dayTheServerTakes(_ day: API.CalendarDate, now: Date) -> API.CalendarDate? {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        guard let latest = ShelfDates.day(of: now.addingTimeInterval(86_400), calendar: utc) else {
+            return day
+        }
+        return day.description <= latest.description ? day : nil
+    }
+
     /// The `POST /shelf` or `PUT /shelf/{id}` body. Throws while the bean has no server id.
-    /// `finished` is always in it, `true` or `false` (M2-T67): a PUT replaces the whole entry,
+    /// `finished` is always in it, `true` or `false`: a PUT replaces the whole entry,
     /// so an omitted value would clear the flag on the server. `position` is the entry's current
-    /// one (M2-T78, ADR 0041) for the same reason; an entry without one sends none. So is
-    /// `attribute_overrides` (M2-T104, ADR 0052): every PUT carries the entry's current override,
+    /// one (ADR 0041) for the same reason; an entry without one sends none. So is
+    /// `attribute_overrides` (ADR 0052): every PUT carries the entry's current override,
     /// also one that only changes `finished` or `position`, since a PUT without it clears it on the
-    /// server; an entry without an override sends none.
-    func apiInput() throws -> API.ShelfEntryInput {
+    /// server; an entry without an override sends none. So is `finished_date` (ADR 0086 point 3): the day the bag was
+    /// finished, sent only while `finished` is true (the server answers 400 for a day on a bag on the shelf); a
+    /// finished bag without a day (finished before the day was kept) sends none, and a stored day that does not read
+    /// as a date is left out rather than holding up the bag's other values, and so is a day later than tomorrow in UTC
+    /// (a phone whose clock is far ahead): the server would answer 400 and park the whole bag.
+    func apiInput(now: Date = Date()) throws -> API.ShelfEntryInput {
         guard let beanID = bean?.serverID else {
             throw LocalStoreError.missingServerID
         }
@@ -418,6 +459,7 @@ extension StoredShelfEntry {
             bagSize: try StoredVocabulary.require(bagSizeID),
             priceBand: try StoredVocabulary.require(priceBandID),
             finished: finished,
+            finishedDate: finished ? finishedDate.flatMap { Self.dayTheServerTakes($0, now: now) } : nil,
             position: position,
             attributeOverrides: try attributeOverrideIDs.apiOverride()
         )
@@ -430,15 +472,15 @@ extension API.ShelfEntryInput {
     var isFinished: Bool { finished ?? false }
 
     /// Whether `self` and `other` describe the same shelf entry values, with an absent
-    /// `finished` counted as false (M2-T67). The one comparison of shelf entry values: the
+    /// `finished` counted as false. The one comparison of shelf entry values: the
     /// pull uses it to leave an entry that already has the server's values alone, and the
     /// engine to find the entry an unanswered create made (ADR 0025). A plain `==` would see
     /// the app's explicit `false` and the server's absent value as a change, rewrite the entry
-    /// on every pull, and miss the entry the app already created. `position` needs no such rule
-    /// (M2-T78): absent means none on both sides, the app never sends a value for none, so it is
+    /// on every pull, and miss the entry the app already created. `position` needs no such rule:
+    /// absent means none on both sides, the app never sends a value for none, so it is
     /// compared as it is, and a position changed on another device is taken like any other value.
     ///
-    /// `attribute_overrides` (M2-T104, ADR 0052) is compared with an empty object counted as
+    /// `attribute_overrides` (ADR 0052) is compared with an empty object counted as
     /// absent: the app never sends an empty one, but the contract allows it and both mean no
     /// override, so such an entry is neither rewritten on every pull nor missed after a create.
     func hasSameValues(as other: API.ShelfEntryInput) -> Bool {
@@ -457,7 +499,7 @@ extension API.ShelfEntryInput {
 /// The `BrewParameters` columns, which brews and recipes share.
 protocol BrewParameterColumns: AnyObject {
     /// The vocabulary version the values were picked from; its method rules are the ones the
-    /// values keep (M9-T4, ADR 0071 point 5).
+    /// values keep (ADR 0071 point 5).
     var vocabularyVersion: Int { get set }
     var methodID: String { get set }
     var doseDg: Int? { get set }
@@ -468,10 +510,10 @@ protocol BrewParameterColumns: AnyObject {
     var grindNormalised: Double? { get set }
     var waterTypeID: String? { get set }
     var milkID: String? { get set }
-    /// `grinder` and `grind_setting` (vocabulary v3 on, M2-T26).
+    /// `grinder` and `grind_setting` (vocabulary v3 on).
     var grinderID: String? { get set }
     var grindSetting: Double? { get set }
-    /// `machine_strength` and `machine_amount` (vocabulary v7 on, M9-T4, ADR 0071), as contract ids.
+    /// `machine_strength` and `machine_amount` (vocabulary v7 on, ADR 0071), as contract ids.
     var machineStrengthID: String? { get set }
     var machineAmountID: String? { get set }
 }
@@ -583,7 +625,7 @@ extension BrewParameterColumns {
 
 extension StoredVocabulary {
     /// The step of a machine wheel for `id`, nil when `id` is nil; throws `unknownMachineStep` for
-    /// an id this build does not know, so nothing unknown is sent (M9-T4). The step type is the
+    /// an id this build does not know, so nothing unknown is sent. The step type is the
     /// one `API.BrewParameters` holds for `field`: the contract's own list while the bundled
     /// vocabulary is older than v7, the bundled vocabulary's from v7 on. Both have the contract
     /// ids as raw values, so this code is the same for either.
@@ -655,7 +697,7 @@ struct RatingValues: Codable, Equatable, Sendable {
     /// The rating to send with `vocabularyVersion`. Throws for an unknown id,
     /// `incompleteRating` when a criterion of the bundled vocabulary has no score, and
     /// `scoreOffScale` or `unknownScoreScale` unless every score lies on the scale of
-    /// `vocabularyVersion` (`RatingScale.validate`, M2-T137): the scores are sent as they are,
+    /// `vocabularyVersion` (`RatingScale.validate`): the scores are sent as they are,
     /// never converted, so they must already be on the scale of the version they go with.
     /// `checksScale` false skips that last check; only the pull's comparison uses it.
     func apiRating(vocabularyVersion: Int, checksScale: Bool = true) throws -> API.Rating {
@@ -762,7 +804,7 @@ extension StoredBrew {
     }
 
     /// The `POST /brews` or `PUT /brews/{id}` body: the stored values with the stored
-    /// `vocabulary_version`, the rating's scores as stored (never converted, M2-T137). Throws
+    /// `vocabulary_version`, the rating's scores as stored (never converted). Throws
     /// while the shelf entry has no server id, and for a rating that is not on the scale of the
     /// brew's version (`RatingValues.apiRating(vocabularyVersion:)`), so the engine parks it
     /// instead of sending it. `checksScale` false skips that check; only the pull's comparison
@@ -806,23 +848,72 @@ extension StoredRecipe {
 // MARK: - Profile
 
 extension StoredProfile {
+    /// A profile from the server's values: the shelf-statistics and the two coach consents as the server holds them,
+    /// none when the answer has none (read as false).
     convenience init(_ profile: API.Profile) {
         self.init(localeID: profile.locale.rawValue, contributeToAggregates: profile.consent.contributeToAggregates)
+        contributeShelfStatistics = profile.consent.contributeShelfStatistics
+        aiCoach = profile.consent.aiCoach
+        coachReview = profile.consent.coachReview
     }
 
+    /// Locale and the aggregates consent. The shelf-statistics and coach consents are left as they are: a screen's
+    /// write of the other values carries none, and the server's word goes through `adoptShelfStatistics(from:)` and
+    /// `adoptCoachConsent(from:)`.
     func apply(_ profile: API.Profile) {
         localeID = profile.locale.rawValue
         contributeToAggregates = profile.consent.contributeToAggregates
     }
 
+    /// Takes the server's shelf-statistics consent when the answer says true or false; an answer without it (an
+    /// older server) keeps the local value. True when the value as read changed. A local nil that the server
+    /// confirms as false stays nil: both read as false.
+    @discardableResult
+    func adoptShelfStatistics(from consent: API.Consent) -> Bool {
+        guard let server = consent.contributeShelfStatistics, server != isContributingShelfStatistics else {
+            return false
+        }
+        contributeShelfStatistics = server
+        return true
+    }
+
+    /// Takes the server's coach consent and session-review consent, each when the answer says true or false; a flag
+    /// the answer leaves out keeps the local value. True when a value as read changed. A local nil that the server
+    /// confirms as false stays nil: both read as false.
+    @discardableResult
+    func adoptCoachConsent(from consent: API.Consent) -> Bool {
+        var changed = false
+        if let server = consent.aiCoach, server != isUsingAICoach {
+            aiCoach = server
+            changed = true
+        }
+        if let server = consent.coachReview, server != isAllowingCoachReview {
+            coachReview = server
+            changed = true
+        }
+        return changed
+    }
+
     /// The locale, nil for a language the app has no labels for.
     var locale: VocabularyLanguage? { VocabularyLanguage(rawValue: localeID) }
 
-    /// The `PUT /profile` body.
+    /// The `PUT /profile` body. It always carries the shelf-statistics consent, false when none was ever set: the
+    /// server stores a write without it as false (ADR 0086 point 4), so leaving it out would withdraw it. Each coach
+    /// consent goes only once the person has set it, true or false, and is left out while it was never set (ADR 0078):
+    /// the server keeps a flag a write leaves out, so a device that never had the choice cannot turn another device's
+    /// "yes" off (a false `coach_review` deletes the review records), and a withdrawal is one plain write of false.
     func apiProfile() throws -> API.Profile {
         guard let locale else {
             throw LocalStoreError.unknownLanguage(localeID)
         }
-        return API.Profile(locale: locale, consent: API.Consent(contributeToAggregates: contributeToAggregates))
+        return API.Profile(
+            locale: locale,
+            consent: API.Consent(
+                contributeToAggregates: contributeToAggregates,
+                aiCoach: aiCoach,
+                coachReview: coachReview,
+                contributeShelfStatistics: isContributingShelfStatistics
+            )
+        )
     }
 }

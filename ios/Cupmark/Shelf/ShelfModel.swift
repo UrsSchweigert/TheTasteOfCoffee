@@ -148,6 +148,9 @@ struct ShelfRow: Identifiable, Equatable, Sendable {
     /// The bag is finished (M2-T68, ADR 0038): not on the title screen's shelf scene, listed in the
     /// group "Finished".
     let isFinished: Bool
+    /// The server's id of the bag's bean, nil while the bean is not synced yet or for a bag of this device only: the key of
+    /// the community numbers under the bag.
+    let beanServerID: String?
 
     init(_ entry: StoredShelfEntry, now: Date, calendar: Calendar, pendingBean: PendingBeanState? = nil, averages: ShelfAverages = .none) {
         id = entry.localID
@@ -160,6 +163,7 @@ struct ShelfRow: Identifiable, Equatable, Sendable {
         self.pendingBean = pendingBean
         self.averages = averages
         isFinished = entry.finished
+        beanServerID = entry.bean?.serverID
     }
 }
 
@@ -229,7 +233,7 @@ final class ShelfModel {
         case moved
         /// The bag is at that place already, at an end, or not a current bag: nothing written.
         case nothingToMove
-        /// The write failed and was undone (`AccountStore.write`): the store and the scene keep
+        /// The write failed and left nothing (`AccountStore.writeApart`): the store and the scene keep
         /// the order they had, nothing else changes on screen.
         case failed
     }
@@ -281,7 +285,7 @@ final class ShelfModel {
             guard let entry = try store.shelfEntry(localID: rowID) else {
                 return false
             }
-            return try store.setFinished(finished, for: entry)
+            return try store.setFinished(finished, for: entry, now: now(), calendar: calendar)
         } catch {
             return false
         }

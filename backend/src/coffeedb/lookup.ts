@@ -1,7 +1,7 @@
-// The CoffeeDB lookup service (M7-T74; ADR 0067 points 2, 4 and 6 and its
+// The CoffeeDB lookup service (ADR 0067 points 2, 4 and 6 and its
 // addendum of 2026-12-06; ADR 0053 point 4; ADR 0013). The only caller of the
-// client (client.ts); the pick-flow routes (M7-T22), the bean create (M7-T23)
-// and the bean reads (M7-T13) use this and nothing below it.
+// client (client.ts); the pick-flow routes, the bean create
+// and the bean reads use this and nothing below it.
 //
 // Every lookup answers one of five results, never throws for CoffeeDB:
 // - ok: the record or page, from the 24-hour cache or a live call;
@@ -37,10 +37,10 @@
 // not_reachable, so neither parallel callers nor retries can spend more than
 // one build's calls (ADR bound: a quarter of one hour's budget).
 //
-// The roaster's description (M7-T116; ADR 0076) is asked for and handed out
+// The roaster's description (ADR 0076) is asked for and handed out
 // only by `coffee(user, id, { description: true })`, while the descriptions
 // switch is on; it is kept in that coffee's cache item and nowhere else. A live
-// item written without it (before this change, while the switch was off, or by
+// item written without it (written while the switch was off, or by
 // another reader of the coffee) is read once more from the source, counted like
 // any lookup; if that cannot be done, the cached coffee is answered without it.
 //
@@ -69,6 +69,25 @@ export const SOURCE_PAGE = PAGE_LIMIT;
 export const MAX_LIST_POSITION = LIST_RESULT_LIMIT;
 /** The limits of the addendum: 800 source calls per UTC clock hour per stage, 100 lookups per caller and UTC day. */
 export const DEFAULT_LIMITS: CoffeeDbLimits = { hourlyBudget: 800, userDailyCap: 100 };
+/** The env name of the shared hourly budget (ADR 0093 point 14): a stage setting, set by the infrastructure. */
+export const COFFEEDB_HOURLY_BUDGET_ENV = 'COFFEEDB_HOURLY_BUDGET';
+/** The bounds of the setting: 1 to 9,000 source calls per UTC hour. */
+export const MIN_HOURLY_BUDGET = 1;
+export const MAX_HOURLY_BUDGET = 9000;
+
+/**
+ * COFFEEDB_HOURLY_BUDGET: a plain decimal integer MIN_HOURLY_BUDGET..MAX_HOURLY_BUDGET. Unset, or anything else (empty, a
+ * sign, a fraction, an exponent, spaces inside, out of range), is DEFAULT_LIMITS.hourlyBudget (800): a bad value never
+ * widens the budget and never stops the lookups.
+ */
+export function hourlyBudgetFromEnv(value: string | undefined): number {
+  if (value === undefined) return DEFAULT_LIMITS.hourlyBudget;
+  const trimmed = value.trim();
+  if (!/^[1-9][0-9]{0,3}$/.test(trimmed)) return DEFAULT_LIMITS.hourlyBudget;
+  const budget = Number(trimmed);
+  return budget >= MIN_HOURLY_BUDGET && budget <= MAX_HOURLY_BUDGET ? budget : DEFAULT_LIMITS.hourlyBudget;
+}
+
 /** A failed key read is remembered this long before the key is read again (as ADR 0013). */
 export const KEY_RETRY_MS = 60_000;
 /** The pause after a 429 without a usable `Retry-After`, and its bounds. */
@@ -111,7 +130,7 @@ export interface LookupRoasterSummary {
   readonly name: string;
   readonly city: string | undefined;
   readonly coffeedbUrl: string;
-  /** The stored record's website, untrusted text (never logged); the API keeps it only if it is https (M14-T77). */
+  /** The stored record's website, untrusted text (never logged); the API keeps it only if it is https. */
   readonly website?: string | undefined;
 }
 
@@ -129,12 +148,12 @@ export interface LookupCoffee {
   readonly name: string;
   readonly available: boolean;
   readonly archived: boolean;
-  /** The source's values for the mappings of contracts/mappings/coffeedb (M7-T22), unmapped. */
+  /** The source's values for the mappings of contracts/mappings/coffeedb, unmapped. */
   readonly originCountryCode: string | undefined;
   readonly varietyId: string | undefined;
   readonly processId: string | undefined;
   readonly roastLevel: string | undefined;
-  /** The roaster's declared flavour categories (M12-T23a): ids only, absent when none maps. */
+  /** The roaster's declared flavour categories: ids only, absent when none maps. */
   readonly flavourCategories?: readonly FlavourCategory[];
   readonly coffeedbUrl: string;
   /** Our id of the coffee's picture (contract `image_id`), derived from its checked address; undefined without a usable address. The address is not part of this value. */
@@ -143,7 +162,7 @@ export interface LookupCoffee {
   readonly roasterId: string | undefined;
   /** The roaster's description as plain text; present only on `coffee` asked with `description` while its switch is on. Untrusted, never logged, never stored by a caller. */
   readonly description?: string;
-  /** CoffeeDB's identifiers, for the kept record of M7-T23 only. Never part of a response or a log. */
+  /** CoffeeDB's identifiers, for the kept record of a saved coffee only. Never part of a response or a log. */
   readonly source: { readonly coffeeId: string; readonly roasterSlug: string | undefined };
 }
 
@@ -151,7 +170,7 @@ export interface LookupCoffee {
  * The user is taken from the token by the caller and used for the day cap
  * only; it is never sent to CoffeeDB. The two lists are read in fixed source
  * pages of SOURCE_PAGE (200) at offsets 0 to 800 (anything else is RangeError);
- * the caller cuts its own pages of any limit from them (M7-T81, M7-T82).
+ * the caller cuts its own pages of any limit from them.
  */
 export interface CoffeeDbLookup {
   /** The countries that have roasters (cached 24 h; built on a cold cache). */
@@ -197,7 +216,7 @@ export type LookupStore = Pick<
 >;
 
 /**
- * The part of the store the "New today" job uses (M7-T100; ADR 0073). Kept
+ * The part of the store the "New today" job uses (ADR 0073). Kept
  * apart from LookupStore: the pick-flow routes do not need it.
  */
 export type DailyStore = Pick<
@@ -216,7 +235,7 @@ export type DailyStore = Pick<
 
 /** The "New today" job's own source calls per UTC day (ADR 0073 point 3.6): not a caller's 100, and on top of the shared hourly budget. */
 export const DAILY_JOB_CALL_CAP = 10;
-/** The env name of the job's cap (M7-T156, ADR 0095 addendum): dev only sets it (40); unset or invalid is DAILY_JOB_CALL_CAP. */
+/** The env name of the job's cap (ADR 0095 addendum): dev only sets it (40); unset or invalid is DAILY_JOB_CALL_CAP. */
 export const DAILY_JOB_CALL_CAP_ENV = 'DAILY_JOB_CALL_CAP';
 /** The largest cap accepted: the shared hourly budget (DEFAULT_LIMITS.hourlyBudget), above which a cap means nothing. */
 export const MAX_DAILY_JOB_CALL_CAP = 800;
@@ -264,7 +283,7 @@ export interface DailySource {
   available(): Promise<boolean>;
   /** One source page of 200 of the newest offered lots (`offset` 0, 200 or 400); cached 24 h per day and page. */
   newestOfferedLots(date: string, offset: number): Promise<JobResult<LookupPage<DailyLot>>>;
-  /** Writes the picked coffees' ways back and 24-hour cache items from the lots that were just read, so showing them costs no call. Returns the lots it wrote (a lot whose page has run out is not written, and is not returned); a lot already cached and live is not written again and is returned (M7-T164). */
+  /** Writes the picked coffees' ways back and 24-hour cache items from the lots that were just read, so showing them costs no call. Returns the lots it wrote (a lot whose page has run out is not written, and is not returned); a lot already cached and live is not written again and is returned. */
   seed(lots: readonly DailyLot[]): Promise<readonly DailyLot[]>;
   /** A picked coffee: from the 24-hour cache, else one `GET coffee-lot` by its UUID. not_found when CoffeeDB no longer has it. */
   coffee(entry: { readonly catalogueCoffeeId: string; readonly coffeeId: string; readonly roasterSlug: string }): Promise<JobResult<LookupCoffee>>;
@@ -272,7 +291,11 @@ export interface DailySource {
   roaster(roasterSlug: string): Promise<JobResult<LookupRoaster>>;
 }
 
-export type CoffeeDbLookupWithDaily = CoffeeDbLookup & { readonly daily: DailySource };
+export type CoffeeDbLookupWithDaily = CoffeeDbLookup & {
+  readonly daily: DailySource;
+  /** Whether the CoffeeDB switch is on (the same reader the lookups use). Never throws a switch read: unreadable is off. */
+  readonly switchIsOn: () => Promise<boolean>;
+};
 
 /** The source calls, as named in the log. */
 export type SourceCall = 'countries' | 'probe' | 'roasters' | 'coffees' | 'coffee' | 'roaster' | 'lots';
@@ -304,9 +327,9 @@ export interface CoffeeDbLookupOptions {
   readonly limits?: CoffeeDbLimits;
   /** Per source call; default the client's 3 s. */
   readonly timeoutMs?: number;
-  /** The store of the "New today" job (M7-T100); without it that job answers not_available. */
+  /** The store of the "New today" job; without it that job answers not_available. */
   readonly daily?: DailyStore;
-  /** The job's cap of source calls a day (DAILY_JOB_CALL_CAP, M7-T156); absent: DAILY_JOB_CALL_CAP (10). */
+  /** The job's cap of source calls a day (DAILY_JOB_CALL_CAP); absent: DAILY_JOB_CALL_CAP (10). */
   readonly dailyJobCallCap?: number;
 }
 
@@ -371,17 +394,17 @@ function coffeeOf(coffee: CoffeeDbCoffee): LookupCoffee {
 const imageIdOf = (coffee: CoffeeDbCoffee): string | undefined => (coffee.imageUrl === undefined ? undefined : pictureId(coffee.imageUrl));
 
 /**
- * Whether a coffee's picture can still be fetched: it has none, or its record of the 24-hour cache is live (M7-T160). A record that is
+ * Whether a coffee's picture can still be fetched: it has none, or its record of the 24-hour cache is live. A record that is
  * missing or expired makes the picture id of the cached coffee dead (GET /catalogue_pictures answers unknown).
  */
 async function pictureLive(store: Pick<CoffeeDbStore, 'readPicture'>, imageId: string | undefined): Promise<boolean> {
   return imageId === undefined || (await store.readPicture(imageId)) !== undefined;
 }
 
-/** The coffee without its picture: the answer of a cached coffee whose picture cannot be read again now (M7-T160). */
+/** The coffee without its picture: the answer of a cached coffee whose picture cannot be read again now. */
 const withoutPicture = (coffee: CoffeeDbCoffee): CoffeeDbCoffee => ({ ...coffee, imageUrl: undefined });
 
-/** The way back of every picture the coffees name (M7-T93): written with the records, whatever the pictures switch says. */
+/** The way back of every picture the coffees name: written with the records, whatever the pictures switch says. */
 function pictureRefsOf(coffees: readonly CoffeeDbCoffee[]): CoffeeDbRef[] {
   return coffees.flatMap((coffee): CoffeeDbRef[] =>
     coffee.imageUrl === undefined ? [] : [{ kind: 'picture', imageId: pictureId(coffee.imageUrl), imageUrl: coffee.imageUrl }],
@@ -524,10 +547,10 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
     return { kind: 'ok', value: withRoasters };
   }
 
-  // ---- "New today" (M7-T100): the job's calls, counted against the job's cap and the shared hour, never a caller ----
+  // ---- "New today": the job's calls, counted against the job's cap and the shared hour, never a caller ----
 
   const dailyStore = options.daily;
-  /** The job's cap of source calls a day (ADR 0073 point 3.6; M7-T156 makes it configurable: dev 40, prod 10). */
+  /** The job's cap of source calls a day (ADR 0073 point 3.6: configurable, dev 40, prod 10). */
   const jobCap = options.dailyJobCallCap ?? DAILY_JOB_CALL_CAP;
 
   /** One source call for the job: reserved first (a raced counter is "busy"), never throws for CoffeeDB. */
@@ -590,7 +613,7 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
       // give its data a new 24 hours (CoffeeDB's terms). A lot whose page has run out is not seeded.
       for (const lot of lots) {
         if (lot.fetchedAt.getTime() + 24 * 60 * 60 * 1000 <= now()) continue;
-        // A lot seeded already (M7-T164): its coffee is cached and live, its picture record is live, and the coffee's own way back
+        // A lot seeded already: its coffee is cached and live, its picture record is live, and the coffee's own way back
         // (`REF`) is live. A cache written by coffee() has no coffee way back, so that lot is seeded again (the way back is written).
         // Nothing is written when all three are there, and the lot counts as seeded, so a repeated candidates call goes on past the
         // lots of the last one within its time budget.
@@ -619,7 +642,7 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
       if (dailyStore === undefined || !(await available())) return NOT_AVAILABLE;
       const stored = await dailyStore.readCoffee(entry.catalogueCoffeeId);
       const cached = stored.cache;
-      // A cached coffee whose picture record has expired is read again (M7-T160); when that cannot be done it is served without its picture.
+      // A cached coffee whose picture record has expired is read again; when that cannot be done it is served without its picture.
       const pictureGone = cached?.kind === 'ok' && !(await pictureLive(dailyStore, imageIdOf(cached.value)));
       if (cached !== undefined && !pictureGone) return jobFromCache(cached, coffeeOf);
       const fetchedAt = new Date(now());
@@ -656,6 +679,14 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
 
   return {
     daily,
+
+    async switchIsOn() {
+      try {
+        return await options.switchOn();
+      } catch {
+        return false;
+      }
+    },
 
     async roasterCountries(user) {
       const started = now();
@@ -744,7 +775,7 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
       const known = stored.source;
       // A live item that was written without the description is read once more, when the way back is still there.
       const incomplete = description && cached?.kind === 'ok' && cached.value.description === undefined && known !== undefined;
-      // A cached coffee whose picture record is missing or expired is read again too (M7-T160), so its picture id is live again.
+      // A cached coffee whose picture record is missing or expired is read again too, so its picture id is live again.
       const pictureGone = cached?.kind === 'ok' && !(await pictureLive(store, imageIdOf(cached.value)));
       if (cached !== undefined && !incomplete && !pictureGone) return fromCache(cached, answerOf);
       if (known === undefined) return pictureGone ? fromCache(cached, (c) => answerOf(withoutPicture(c))) : NOT_FOUND;
@@ -757,7 +788,7 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
       // The coffee itself is at hand: a limit or an unreachable source costs only the description (and a picture that cannot be read again).
       if (fetched.kind !== 'ok') return cached === undefined ? fetched : fromCache(cached, (c) => coffeeOf(pictureGone ? withoutPicture(c) : c));
       const coffee = { ...fetched.value, roasterSlug: fetched.value.roasterSlug ?? known.roasterSlug };
-      // The coffee's answer names its roaster: the way back to it lets the roaster be read next (M7-T13). Written before the coffee is cached.
+      // The coffee's answer names its roaster: the way back to it lets the roaster be read next. Written before the coffee is cached.
       const slug = coffee.roasterSlug;
       const refs: CoffeeDbRef[] = [...(slug === undefined ? [] : [{ kind: 'roaster' as const, roasterId: roasterId(slug), slug }]), ...pictureRefsOf([coffee])];
       if (refs.length > 0) await store.writeRefs(refs, fetchedAt);
@@ -795,14 +826,15 @@ export interface CoffeeDbLookupEnvironment {
 
 /**
  * The lookup of the API function: the switch named by COFFEEDB_SWITCH_PARAMETER
- * and the key named by COFFEEDB_KEY_PARAMETER (both set by M7-T25). Either
- * missing means off. DESCRIPTIONS_SWITCH_PARAMETER (M7-T117) names the
+ * and the key named by COFFEEDB_KEY_PARAMETER (both set by the infrastructure). Either
+ * missing means off. DESCRIPTIONS_SWITCH_PARAMETER names the
  * descriptions switch; missing means no descriptions.
  */
 export function coffeeDbLookupFromEnvironment(env: Readonly<Record<string, string | undefined>>, deps: CoffeeDbLookupEnvironment): CoffeeDbLookupWithDaily {
   const dailyJobCallCap = dailyJobCallCapFromEnv(env[DAILY_JOB_CALL_CAP_ENV]);
   return createCoffeeDbLookup({
     store: deps.store,
+    limits: { ...DEFAULT_LIMITS, hourlyBudget: hourlyBudgetFromEnv(env[COFFEEDB_HOURLY_BUDGET_ENV]) },
     ...(deps.daily === undefined ? {} : { daily: deps.daily }),
     switchOn: coffeeDbSwitch({ parameterName: env[COFFEEDB_SWITCH_PARAMETER_ENV], client: deps.ssm }),
     descriptionsOn: descriptionsSwitch({ parameterName: env[DESCRIPTIONS_SWITCH_PARAMETER_ENV], client: deps.ssm }),

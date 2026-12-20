@@ -140,7 +140,7 @@ test('colour sets: the values of ADR 0032 and every pairing at 4.5:1 in both app
     assert.equal(hexOf(sets[name].dark), dark, `${name} dark`);
   }
   assert.deepEqual(colours.contrastProblems(sets), []);
-  assert.equal(colours.PAIRINGS.length, 22);
+  assert.equal(colours.PAIRINGS.length, 23);
   for (const [fg, bg, ratios] of colours.PAIRINGS) {
     for (const mode of colours.APPEARANCES) {
       const ratio = colours.contrastRatio(sets[fg][mode], sets[bg][mode]);
@@ -285,6 +285,17 @@ test('the delete icons keep the system red: a documented 3:1 lower bound for gra
   assert.ok(!colours.imagePairings(sets).some(({ label }) => label.includes('System red')), 'not counted as a 4.5 pairing');
 });
 
+test('the country map: listed and on-screen land hold 3:1 on the Espresso plate in the dark colours; the view uses the same muted opacity', () => {
+  const sets = colours.readColourSets();
+  const graphics = colours.mapGraphics(sets);
+  assert.equal(graphics.length, 3);
+  for (const { label, ratio } of graphics) assert.ok(ratio >= colours.NON_TEXT_MIN_CONTRAST, `${label}: ${ratio}`);
+  const view = readFileSync(join(colours.APP_DIR, 'Catalogue', 'CountryMap', 'CountryMapView.swift'), 'utf8');
+  assert.match(view, /\.environment\(\\\.colorScheme, \.dark\)/, 'the map draws in the dark colours');
+  assert.ok(view.includes(`Theme.textSecondary.opacity(${colours.MAP_MUTED_OPACITY})`), 'the muted land is TextSecondary at the checked opacity');
+  assert.ok(!colours.imagePairings(sets).some(({ label }) => label.startsWith('Map:')), 'not counted as a 4.5 pairing');
+});
+
 test('the icon families: every family of ThemeIcon.swift has an entry at 4.5:1 in both appearances (M14-T42)', () => {
   const sets = colours.readColourSets();
   const opacities = colours.readOpacities();
@@ -306,4 +317,18 @@ test('the icon families: every family of ThemeIcon.swift has an entry at 4.5:1 i
   // Amber is the score only: the rating bean's pairings are in the palette.
   assert.ok(colours.PAIRINGS.some(([fg, bg]) => fg === 'Amber' && bg === 'Surface'));
   assert.ok(colours.PAIRINGS.some(([fg, bg]) => fg === 'Amber' && bg === 'FormBackground'));
+});
+
+test('the A to Z letter-row heading is cream on an opaque espresso plate, 4.5:1 in both appearances (M19-T16)', () => {
+  const sets = colours.readColourSets();
+  for (const mode of ['light', 'dark']) {
+    assert.ok(colours.contrastRatio(sets.Cream[mode], sets.Espresso[mode]) >= 4.5, `letter row heading (${mode})`);
+  }
+  // M19-T73: `Theme.swift` is split by topic; `letterRowPlate` is in `ThemeMarble.swift`.
+  const theme = readFileSync(join(colours.THEME_DIR, 'ThemeMarble.swift'), 'utf8');
+  const plate = /func letterRowPlate\(\)[\s\S]*?\n    \}\n/.exec(theme)?.[0] ?? '';
+  assert.match(plate, /foregroundStyle\(Theme\.cream\)/);
+  assert.match(plate, /\.background\(Theme\.espresso, in:/, 'an opaque plate, not the see-through marble plate');
+  const screens = readFileSync(join(colours.APP_DIR, 'Catalogue', 'CataloguePickScreens.swift'), 'utf8');
+  assert.match(screens, /func denseSectionLetter\(\) -> some View \{[\s\S]*?\.letterRowPlate\(\)/);
 });

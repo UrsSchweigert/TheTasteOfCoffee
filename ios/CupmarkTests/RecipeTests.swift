@@ -41,22 +41,22 @@ final class RecipeTests: XCTestCase {
     }
 
     private func syncedRecipe(_ parameters: API.BrewParameters, in store: AccountStore, serverID: String = StoreFixtures.recipeID) throws -> StoredRecipe {
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: parameters), serverID: serverID)
-        try store.addRecipe(recipe, syncState: .synced)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: parameters), serverID: serverID)
+        try store.addRecipe(&recipe, syncState: .synced)
         return recipe
     }
 
     /// A second synced shelf entry, of the same bean as `entry`.
     private func otherEntry(like entry: StoredShelfEntry, in store: AccountStore) throws -> StoredShelfEntry {
         let bean = try XCTUnwrap(entry.bean)
-        let other = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: RecipeTests.otherShelfEntryID)
-        try store.addShelfEntry(other, bean: bean, syncState: .synced)
+        var other = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: RecipeTests.otherShelfEntryID)
+        try store.addShelfEntry(&other, bean: bean, syncState: .synced)
         return other
     }
 
     /// A synced shelf entry of another bean than the fixtures' one.
     private func otherBeanEntry(in store: AccountStore) throws -> StoredShelfEntry {
-        let bean = StoredBean(API.Bean(
+        var bean = StoredBean(API.Bean(
             beanId: RecipeTests.otherBeanID,
             vocabularyVersion: Vocabulary.version,
             verified: false,
@@ -66,11 +66,11 @@ final class RecipeTests: XCTestCase {
             pickedAttributes: API.BeanAttributes(process: try StoreFixtures.last(Vocabulary.Process.self)),
             operatorAttributes: API.BeanAttributes()
         ))
-        try store.addBean(bean, syncState: .synced)
+        try store.addBean(&bean, syncState: .synced)
         var values = try StoreFixtures.shelfEntryInput()
         values.beanId = RecipeTests.otherBeanID
-        let entry = StoredShelfEntry(values, serverID: RecipeTests.otherBeanEntryID)
-        try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        var entry = StoredShelfEntry(values, serverID: RecipeTests.otherBeanEntryID)
+        try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
         return entry
     }
 
@@ -80,8 +80,8 @@ final class RecipeTests: XCTestCase {
     private func ratedBrew(on entry: StoredShelfEntry, at brewedAt: String, buyAgain: Bool, in store: AccountStore) throws -> StoredBrew {
         var values = try StoreFixtures.brewInput(brewedAt: brewedAt, rated: true)
         values.rating?.buyAgain = buyAgain
-        let brew = try StoredBrew(values)
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(values)
+        try store.addBrew(&brew, shelfEntry: entry)
         return brew
     }
 
@@ -137,8 +137,8 @@ final class RecipeTests: XCTestCase {
     func testARepeatOfTheLastBrewCopiesItsParametersButNotItsBrewedAtOrRating() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z", rated: true), serverID: StoreFixtures.brewID)
-        try store.addBrew(earlier, shelfEntry: entry, syncState: .synced)
+        var earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z", rated: true), serverID: StoreFixtures.brewID)
+        try store.addBrew(&earlier, shelfEntry: entry, syncState: .synced)
 
         let flow = try flow(entry, .lastBrew, store)
 
@@ -159,11 +159,11 @@ final class RecipeTests: XCTestCase {
     func testANewBagRepeatsTheNewestBrewOfAnyBag() throws {
         let store = try AccountStore.inMemory()
         let first = try StoreFixtures.syncedShelfEntry(in: store)
-        let older = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-20T08:00:00.000Z", rated: false))
-        try store.addBrew(older, shelfEntry: first)
+        var older = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-20T08:00:00.000Z", rated: false))
+        try store.addBrew(&older, shelfEntry: first)
         var newerValues = try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false)
         newerValues.parameters = try otherParameters()
-        try store.addBrew(try StoredBrew(newerValues), shelfEntry: first)
+        try store.addBrew(shelfEntry: first) { try StoredBrew(newerValues) }
         let newBag = try otherEntry(like: first, in: store)
         XCTAssertTrue(newBag.liveBrewsNewestFirst.isEmpty)
 
@@ -179,10 +179,10 @@ final class RecipeTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let first = try StoreFixtures.syncedShelfEntry(in: store)
         let second = try otherEntry(like: first, in: store)
-        try store.addBrew(try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-20T08:00:00.000Z", rated: false)), shelfEntry: second)
+        try store.addBrew(shelfEntry: second) { try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-20T08:00:00.000Z", rated: false)) }
         var newerValues = try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false)
         newerValues.parameters = try otherParameters()
-        try store.addBrew(try StoredBrew(newerValues), shelfEntry: first)
+        try store.addBrew(shelfEntry: first) { try StoredBrew(newerValues) }
 
         XCTAssertEqual(try flow(second, .lastBrew, store).form.draft.parameters, try StoreFixtures.parameters())
     }
@@ -190,8 +190,8 @@ final class RecipeTests: XCTestCase {
     func testAStartThatIsGoneOpensAnEmptyFormThatCanStillBeSaved() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try parameters()))
-        try store.addRecipe(recipe)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try parameters()))
+        try store.addRecipe(&recipe)
         let recipeID = recipe.localID
         try store.deleteRecipe(recipe)
 
@@ -222,7 +222,7 @@ final class RecipeTests: XCTestCase {
     func testABlankBrewStartsAsBefore() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        try store.addBrew(try StoredBrew(try StoreFixtures.brewInput(rated: false), serverID: StoreFixtures.brewID), shelfEntry: entry, syncState: .synced)
+        try store.addBrew(shelfEntry: entry, syncState: .synced) { try StoredBrew(try StoreFixtures.brewInput(rated: false), serverID: StoreFixtures.brewID) }
 
         let flow = try flow(entry, .blank, store)
 
@@ -284,8 +284,8 @@ final class RecipeTests: XCTestCase {
     func testARecipeOfANewerVocabularyIsNotReplacedButKeptAsANewOne() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let newer = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version + 1, parameters: try parameters()), serverID: StoreFixtures.recipeID)
-        try store.addRecipe(newer, syncState: .synced)
+        var newer = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version + 1, parameters: try parameters()), serverID: StoreFixtures.recipeID)
+        try store.addRecipe(&newer, syncState: .synced)
         let flow = try flow(entry, .recipe(newer.localID), store)
         XCTAssertFalse(flow.form.replacesStartedRecipe)
         flow.form.increment(.dose)
@@ -420,7 +420,7 @@ final class RecipeTests: XCTestCase {
         XCTAssertEqual(try store.recipes().count, 1)
         XCTAssertTrue(try queue(store).isEmpty)
         // The next unrelated save stores none of it.
-        try store.addRecipe(StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try otherParameters())))
+        try store.addRecipe { StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try otherParameters())) }
         let disk = ModelContext(store.container)
         let savedDoses = try withExtendedLifetime(disk) {
             try disk.fetch(FetchDescriptor<StoredRecipe>()).map { stored in (stored.localID, stored.doseDg) }
@@ -493,7 +493,7 @@ final class RecipeTests: XCTestCase {
         XCTAssertNil(model.lastBrew)
         XCTAssertTrue(model.recipes.isEmpty)
 
-        try store.addBrew(try StoredBrew(try StoreFixtures.brewInput(rated: false)), shelfEntry: entry)
+        try store.addBrew(shelfEntry: entry) { try StoredBrew(try StoreFixtures.brewInput(rated: false)) }
         let base = try now()
         var made: [UUID] = []
         for offset in 0..<(BrewStartModel.inlineRecipeLimit + 1) {
@@ -556,8 +556,9 @@ final class RecipeTests: XCTestCase {
     func testARecipeWithAnUnknownMethodIsListedWithoutOne() throws {
         let store = try AccountStore.inMemory()
         let recipe = try syncedRecipe(try parameters(), in: store)
-        recipe.methodID = "method_of_a_newer_vocabulary"
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(recipe).methodID = "method_of_a_newer_vocabulary"
+        }
 
         let row = RecipeRow(recipe)
 
@@ -568,8 +569,8 @@ final class RecipeTests: XCTestCase {
     func testABrewInTheBrewListCanBeKeptAsARecipe() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(rated: true), serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(rated: true), serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         let list = BrewListModel(shelfEntry: entry.localID, store: store)
         list.reload()
         XCTAssertEqual(list.rows.map(\.isRecipe), [false])
@@ -591,8 +592,8 @@ final class RecipeTests: XCTestCase {
         shelf.reload()
         XCTAssertFalse(shelf.canRepeatLastBrew)
 
-        let brew = try StoredBrew(try StoreFixtures.brewInput(rated: false))
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(rated: false))
+        try store.addBrew(&brew, shelfEntry: entry)
         shelf.reload()
         XCTAssertTrue(shelf.canRepeatLastBrew)
 
@@ -644,8 +645,9 @@ final class RecipeTests: XCTestCase {
         let flow = try flow(entry, .recipe(recipe.localID), store)
         XCTAssertTrue(flow.form.replacesStartedRecipe)
         // As if a pull had brought the recipe from a newer app meanwhile.
-        recipe.vocabularyVersion = Vocabulary.version + 1
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(recipe).vocabularyVersion = Vocabulary.version + 1
+        }
         flow.form.increment(.dose)
         flow.form.keepsAsRecipe = true
 
@@ -661,10 +663,11 @@ final class RecipeTests: XCTestCase {
     func testARecipeWhoseCreateIsParkedMatchesNothing() throws {
         let store = try AccountStore.inMemory()
         let refused = try store.saveRecipe(try parameters())
-        let operation = try XCTUnwrap(try store.outboxOperations(for: refused.localID).first)
-        operation.parked = true
-        operation.parkReason = .rejected
-        try store.save()
+        try store.writeAndSave {
+            let operation = try XCTUnwrap(try store.outboxOperations(for: refused.localID).first)
+            operation.parked = true
+            operation.parkReason = .rejected
+        }
 
         XCTAssertNil(try store.recipe(matching: try parameters()))
         let kept = try store.saveRecipe(try parameters())
@@ -700,8 +703,8 @@ final class RecipeTests: XCTestCase {
         let second = try otherEntry(like: first, in: store)
         let ownBag = try ratedBrew(on: second, at: "2026-11-20T08:00:00.000Z", buyAgain: false, in: store)
         try ratedBrew(on: first, at: "2026-11-25T08:00:00.000Z", buyAgain: true, in: store)
-        let current = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-26T08:00:00.000Z", rated: false))
-        try store.addBrew(current, shelfEntry: second)
+        var current = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-26T08:00:00.000Z", rated: false))
+        try store.addBrew(&current, shelfEntry: second)
 
         let model = RatingFormModel(brew: current.localID, store: store)
 
@@ -727,9 +730,9 @@ final class RecipeTests: XCTestCase {
         XCTAssertTrue(model.save(), "the first repeat onto a new coffee is rated with one tap and Save")
 
         // Without the repeat, another bean's rating is not offered.
-        let plain = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-26T09:00:00.000Z", rated: false))
+        var plain = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-26T09:00:00.000Z", rated: false))
         let plainBag = try otherEntry(like: newBean, in: store)
-        try store.addBrew(plain, shelfEntry: plainBag)
+        try store.addBrew(&plain, shelfEntry: plainBag)
         XCTAssertEqual(RatingFormModel(brew: plain.localID, store: store).lastRatingSource, .sameBean, "the new coffee's own rating now")
     }
 
@@ -754,8 +757,8 @@ final class RecipeTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let first = try StoreFixtures.syncedShelfEntry(in: store)
         let second = try otherEntry(like: first, in: store)
-        let current = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-20T08:00:00.000Z", rated: false))
-        try store.addBrew(current, shelfEntry: second)
+        var current = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-20T08:00:00.000Z", rated: false))
+        try store.addBrew(&current, shelfEntry: second)
         // Later ratings: of the same bag, of the same bean, and of another bean's brew named
         // as the repeated one.
         try ratedBrew(on: second, at: "2026-11-21T08:00:00.000Z", buyAgain: true, in: store)

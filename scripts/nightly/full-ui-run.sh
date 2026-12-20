@@ -41,7 +41,7 @@
 #                                  the one this script is in)
 #   CUPMARK_NIGHTLY_REF            what to test (default origin/main)
 #   CUPMARK_NIGHTLY_DEVICE         the simulator model (default "iPhone 18 Pro")
-#   CUPMARK_UI_WORKERS             simulators at once for the UI suite, 1 to 4 (default 1; passed on to local-check.sh)
+#   CUPMARK_UI_WORKERS             simulators at once for the UI suite, 1 to 4 (default 2, the default of local-check.sh; 1 = one simulator; M19-T53)
 #   CUPMARK_NIGHTLY_MIN_FREE_GB    default 30
 #   CUPMARK_NIGHTLY_KEEP_DAYS      logs and summaries older than this are deleted (default 14)
 #   CUPMARK_NIGHTLY_MAX_AGE_HOURS  a finished run older than this is a missed night (default 36)
@@ -225,7 +225,16 @@ mkdir "$dir/lock" 2>/dev/null || skip "another nightly run took the lock $dir/lo
 echo $$ > "$dir/lock/pid"
 echo "$started" > "$dir/lock/started"
 udid=""
+# M19-T53: parallel testing clones the simulator ("Clone N of cupmark-nightly-..."). local-check.sh
+# deletes its clones when it ends; this removes any that a killed run left behind.
+delete_nightly_clones() {
+  xcrun simctl list devices 2>/dev/null | sed -nE 's/^ +Clone [0-9]+ of cupmark-nightly-[0-9_-]+ \(([0-9A-Fa-f-]{36})\).*$/\1/p' | while read -r clone; do
+    xcrun simctl shutdown "$clone" > /dev/null 2>&1 || true
+    xcrun simctl delete "$clone" > /dev/null 2>&1 || true
+  done
+}
 cleanup() {
+  delete_nightly_clones
   if [ -n "$udid" ]; then
     xcrun simctl shutdown "$udid" > /dev/null 2>&1 || true
     xcrun simctl delete "$udid" > /dev/null 2>&1 || true
@@ -238,8 +247,11 @@ trap 'exit 1' INT TERM HUP
 
 # ---- Disk: this job's own files only ----
 find "$dir/logs" "$dir/summaries" -type f -mtime +"$keep_days" -delete 2>/dev/null || true
-# Result bundles of earlier nights (about 400 MB each).
-rm -rf "$checkout"/ios/DerivedData/Logs/Test/*.xcresult 2>/dev/null || true
+# Result bundles (about 400 MB each): the summary reads its counts from the newest one (M19-T99),
+# so the last few nights are kept and older ones go.
+ls -dt "$checkout"/ios/DerivedData/Logs/Test/*.xcresult 2>/dev/null | tail -n +4 | while read -r old_bundle; do
+  rm -rf "$old_bundle"
+done || true
 free="$(free_gb "$dir")"
 if [ "${free:-0}" -lt "$min_free_gb" ]; then
   # The build products can be made again: about 2 GB back.
@@ -262,6 +274,7 @@ check="$checkout/scripts/local-check.sh"
 [ -x "$check" ] || skip "$check is missing"
 
 # ---- A clean simulator of its own (leftovers of a crashed night go first) ----
+delete_nightly_clones
 xcrun simctl list devices 2>/dev/null | sed -nE 's/^ +cupmark-nightly-[0-9_-]+ \(([0-9A-Fa-f-]{36})\).*$/\1/p' | while read -r old; do
   xcrun simctl delete "$old" > /dev/null 2>&1 || true
 done
@@ -281,15 +294,59 @@ CUPMARK_SIM_DESTINATION="platform=iOS Simulator,id=$udid" LOCAL_CHECK_LOG_DIR="$
 duration="$(( ($(date +%s) - run_start + 30) / 60 )) min"
 
 # ---- The summary ----
-ui_log="$(grep -lE "^Test Suite 'CupmarkUITests" "$dir"/steps/*-ios.log 2>/dev/null | tail -1)"
+# Two xcodebuild log formats (M19-T53): serial runs print `Test Case '-[CupmarkUITests.Class method]'
+# passed`, parallel runs print `Test case 'Class.method()' passed on 'Clone N of ...'` and
+# `Test suite 'X' started on 'Clone N of ...'`. Both are read; a test counts once.
+# The counts come from the result bundle (`xcresulttool get test-results summary`, M19-T99): with two
+# parallel workers the log has no `Executed N tests` line and its result lines can be cut by other
+# output. The log still names the failed tests, and gives counts when no bundle can be read.
 tests="the UI tests did not start"
 failed=""
+bundle=""
+newest="$(ls -dt "$checkout"/ios/DerivedData/Logs/Test/*.xcresult 2>/dev/null | head -1 || true)"
+if [ -n "$newest" ] && [ "$(stat -c %Y "$newest" 2>/dev/null || stat -f %m "$newest" 2>/dev/null || echo 0)" -ge "$run_start" ]; then
+  bundle="$newest"  # made by this run, not left from an earlier night
+fi
+bundle_counts=""
+if [ -n "$bundle" ]; then
+  summary_json="$(xcrun xcresulttool get test-results summary --path "$bundle" --compact 2>/dev/null || true)"
+  # Top-level keys only: devicesAndConfigurations holds per-device numbers of the same names.
+  json_num() { printf '%s' "$summary_json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const v=JSON.parse(s)[process.argv[1]];if(Number.isInteger(v))console.log(v)}catch(e){}})' "$1" 2>/dev/null || true; }
+  b_pass="$(json_num passedTests)"
+  b_fail="$(json_num failedTests)"
+  b_skip="$(json_num skippedTests)"
+  if [ -n "$b_pass" ] && [ -n "$b_fail" ] && [ "$((b_pass + b_fail))" -gt 0 ]; then
+    bundle_counts="$((b_pass + b_fail + ${b_skip:-0})) run, $b_pass passed, $b_fail failed"
+    [ "${b_skip:-0}" -eq 0 ] || bundle_counts="$bundle_counts, $b_skip skipped"
+  fi
+fi
+ui_log="$(grep -lE "^(Test Suite 'CupmarkUITests|Test suite '.*' started on 'Clone [0-9]+ of )" "$dir"/steps/*-ios.log 2>/dev/null | tail -1 || true)"
+log_counts=""
 if [ -n "$ui_log" ]; then
-  passed_n="$(grep -cE "^Test Case '-\[CupmarkUITests\..*\]' passed" "$ui_log" || true)"
-  failed="$(sed -nE "s/^Test Case '-\[CupmarkUITests\.([A-Za-z0-9_]+) ([A-Za-z0-9_]+)\]' failed.*$/\1\/\2/p" "$ui_log" | sort -u)"
+  case_ids() { # $1 = passed|failed; prints Class/method, one per distinct test
+    sed -nE \
+      -e "s/^Test Case '-\[CupmarkUITests\.([A-Za-z0-9_]+) ([A-Za-z0-9_]+)\]' $1.*\$/\1\/\2/p" \
+      -e "s/^Test case '([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)\(\)' $1 on .*\$/\1\/\2/p" "$ui_log" | sort -u
+  }
+  failed="$(case_ids failed)"
+  # A test that passed and failed (a retry) counts once, as failed.
+  passed_ids="$(case_ids passed)"
+  if [ -n "$failed" ] && [ -n "$passed_ids" ]; then
+    passed_ids="$(printf '%s\n' "$passed_ids" | grep -vxF -f <(printf '%s\n' "$failed") || true)"
+  fi
+  passed_n=0
+  [ -z "$passed_ids" ] || passed_n="$(printf '%s\n' "$passed_ids" | wc -l | tr -d ' ')"
   failed_n=0
   [ -z "$failed" ] || failed_n="$(printf '%s\n' "$failed" | wc -l | tr -d ' ')"
-  tests="$((passed_n + failed_n)) run, $passed_n passed, $failed_n failed"
+  [ "$((passed_n + failed_n))" -eq 0 ] || log_counts="$((passed_n + failed_n)) run, $passed_n passed, $failed_n failed"
+fi
+if [ -n "$bundle_counts" ]; then
+  tests="$bundle_counts"
+elif [ -n "$log_counts" ]; then
+  tests="$log_counts"
+elif [ -n "$ui_log" ] || [ -n "$bundle" ]; then
+  # The UI step ran but no count can be read.
+  if [ "$code" -eq 0 ]; then tests="passed, count unknown"; else tests="failed, count unknown"; fi
 fi
 note="$fetch_note"
 if [ "$code" -ne 0 ]; then
@@ -300,14 +357,12 @@ fi
 echo "$now $started $commit" > "$dir/last-run"
 echo "$seq" > "$dir/last-run.seq"
 if [ "$code" -eq 0 ]; then
-  # The next summary has nothing to miss, and a pass needs no result bundle.
+  # The next summary has nothing to miss. The result bundle stays (pruned to a few at the next start).
   missed=""
   echo "$now $started $commit" > "$dir/last-success"
-  rm -rf "$checkout"/ios/DerivedData/Logs/Test/*.xcresult 2>/dev/null || true
   write_summary PASS "$commit" "$duration" "$tests" "" "$note"
   exit 0
 fi
-bundle="$(ls -dt "$checkout"/ios/DerivedData/Logs/Test/*.xcresult 2>/dev/null | head -1)"
 write_summary FAIL "$commit" "$duration" "$tests" "$failed" "$note${bundle:+; result bundle: $bundle}"
 exit 1
 }

@@ -1,0 +1,1624 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`planEntrySave, every branch (characterisation) > contribution already decided 1`] = `
+"{
+  "kind": "refused"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing bean, accepting a contribution 1`] = `
+"{
+  "kind": "ok",
+  "items": [
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CURATED_MAKERS",
+          "sk": "01JEM00000000000000000000X"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-12-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "BEAN#01JEA00000000000000000000A",
+          "sk": "META"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-11-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "CURATED_ENTRIES",
+          "sk": "01JEA00000000000000000000A",
+          "type": "CURATED_ENTRY",
+          "beanId": "01JEA00000000000000000000A",
+          "makerId": "01JEM00000000000000000000X",
+          "name": "Ethiopia Guji",
+          "vocabularyVersion": 2,
+          "attributes": {
+            "process": "natural",
+            "roast_level": "light"
+          },
+          "revision": 1,
+          "updatedAt": "2026-12-09T10:00:00.000Z"
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    },
+    {
+      "Update": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CONTRIBUTION#01JEC00000000000000000000A",
+          "sk": "META"
+        },
+        "UpdateExpression": "SET #state = :to, gsi1pk = :queue, decidedAt = :now, expires_at = :expires, photoIds = :none",
+        "ConditionExpression": "attribute_exists(pk) AND #state = :pending AND contains(photoIds, :promoted)",
+        "ExpressionAttributeNames": {
+          "#state": "state"
+        },
+        "ExpressionAttributeValues": {
+          ":to": "accepted",
+          ":queue": "REVIEW#CONTRIBUTION#accepted",
+          ":pending": "pending",
+          ":now": "2026-12-09T10:00:00.000Z",
+          ":expires": 1804586400,
+          ":none": [],
+          ":promoted": "01JEP00000000000000000000A"
+        }
+      }
+    },
+    {
+      "Delete": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CONTRIBUTION#01JEC00000000000000000000A",
+          "sk": "PHOTO#01JEP00000000000000000000A"
+        },
+        "ConditionExpression": "attribute_exists(pk)"
+      }
+    },
+    {
+      "Delete": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CONTRIBUTION#01JEC00000000000000000000A",
+          "sk": "PHOTO#01JEP00000000000000000000B"
+        },
+        "ConditionExpression": "attribute_exists(pk)"
+      }
+    }
+  ],
+  "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:pending|bean:2026-11-01T10:00:00.000Z|entry:0",
+  "effect": {
+    "items_affected": 2,
+    "to_revision": 1
+  },
+  "audit": {
+    "decision": "curated_entry_saved",
+    "subject": {
+      "kind": "bean",
+      "id": "01JEA00000000000000000000A"
+    }
+  },
+  "deletePhotoIds": [
+    "01JEP00000000000000000000A",
+    "01JEP00000000000000000000B"
+  ]
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing bean, barcode of its own, none given 1`] = `
+"{
+  "kind": "ok",
+  "items": [
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CURATED_MAKERS",
+          "sk": "01JEM00000000000000000000X"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-12-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "BEAN#01JEA00000000000000000000A",
+          "sk": "META"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-11-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "CURATED_ENTRIES",
+          "sk": "01JEA00000000000000000000A",
+          "type": "CURATED_ENTRY",
+          "beanId": "01JEA00000000000000000000A",
+          "makerId": "01JEM00000000000000000000X",
+          "name": "Ethiopia Guji",
+          "vocabularyVersion": 2,
+          "attributes": {
+            "process": "natural",
+            "roast_level": "light"
+          },
+          "barcode": "5449000000996",
+          "revision": 1,
+          "updatedAt": "2026-12-09T10:00:00.000Z"
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    }
+  ],
+  "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:2026-11-01T10:00:00.000Z|entry:0",
+  "effect": {
+    "items_affected": 1,
+    "to_revision": 1
+  },
+  "audit": {
+    "decision": "curated_entry_saved",
+    "subject": {
+      "kind": "bean",
+      "id": "01JEA00000000000000000000A"
+    }
+  },
+  "deletePhotoIds": []
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing bean, barcode of its own, other 1`] = `
+"{
+  "kind": "invalid"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing bean, barcode of its own, same 1`] = `
+"{
+  "kind": "ok",
+  "items": [
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CURATED_MAKERS",
+          "sk": "01JEM00000000000000000000X"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-12-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "BEAN#01JEA00000000000000000000A",
+          "sk": "META"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-11-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "CURATED_ENTRIES",
+          "sk": "01JEA00000000000000000000A",
+          "type": "CURATED_ENTRY",
+          "beanId": "01JEA00000000000000000000A",
+          "makerId": "01JEM00000000000000000000X",
+          "name": "Ethiopia Guji",
+          "vocabularyVersion": 2,
+          "attributes": {
+            "process": "natural",
+            "roast_level": "light"
+          },
+          "barcode": "5449000000996",
+          "revision": 1,
+          "updatedAt": "2026-12-09T10:00:00.000Z"
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    }
+  ],
+  "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:2026-11-01T10:00:00.000Z|entry:0",
+  "effect": {
+    "items_affected": 1,
+    "to_revision": 1
+  },
+  "audit": {
+    "decision": "curated_entry_saved",
+    "subject": {
+      "kind": "bean",
+      "id": "01JEA00000000000000000000A"
+    }
+  },
+  "deletePhotoIds": []
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing bean, catalogue coffee 1`] = `
+"{
+  "kind": "refused"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing bean, first draft 1`] = `
+"{
+  "kind": "ok",
+  "items": [
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CURATED_MAKERS",
+          "sk": "01JEM00000000000000000000X"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-12-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "BEAN#01JEA00000000000000000000A",
+          "sk": "META"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-11-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "CURATED_ENTRIES",
+          "sk": "01JEA00000000000000000000A",
+          "type": "CURATED_ENTRY",
+          "beanId": "01JEA00000000000000000000A",
+          "makerId": "01JEM00000000000000000000X",
+          "name": "Ethiopia Guji",
+          "vocabularyVersion": 2,
+          "attributes": {
+            "process": "natural",
+            "roast_level": "light"
+          },
+          "revision": 1,
+          "updatedAt": "2026-12-09T10:00:00.000Z"
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    }
+  ],
+  "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:2026-11-01T10:00:00.000Z|entry:0",
+  "effect": {
+    "items_affected": 1,
+    "to_revision": 1
+  },
+  "audit": {
+    "decision": "curated_entry_saved",
+    "subject": {
+      "kind": "bean",
+      "id": "01JEA00000000000000000000A"
+    }
+  },
+  "deletePhotoIds": []
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing bean, first draft, with an expected revision 1`] = `
+"{
+  "kind": "refused"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing bean, new barcode, free 1`] = `
+"{
+  "kind": "ok",
+  "items": [
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CURATED_MAKERS",
+          "sk": "01JEM00000000000000000000X"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-12-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "BEAN#01JEA00000000000000000000A",
+          "sk": "META"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-11-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "CURATED_ENTRIES",
+          "sk": "01JEA00000000000000000000A",
+          "type": "CURATED_ENTRY",
+          "beanId": "01JEA00000000000000000000A",
+          "makerId": "01JEM00000000000000000000X",
+          "name": "Ethiopia Guji",
+          "vocabularyVersion": 2,
+          "attributes": {
+            "process": "natural",
+            "roast_level": "light"
+          },
+          "barcode": "4006381333931",
+          "revision": 1,
+          "updatedAt": "2026-12-09T10:00:00.000Z"
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    }
+  ],
+  "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:2026-11-01T10:00:00.000Z|entry:0|barcode:free",
+  "effect": {
+    "items_affected": 1,
+    "to_revision": 1
+  },
+  "audit": {
+    "decision": "curated_entry_saved",
+    "subject": {
+      "kind": "bean",
+      "id": "01JEA00000000000000000000A"
+    }
+  },
+  "deletePhotoIds": []
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing bean, new barcode, other draft holds it 1`] = `
+"{
+  "kind": "refused"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing bean, new barcode, pointer taken 1`] = `
+"{
+  "kind": "refused"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing bean, rejected 1`] = `
+"{
+  "kind": "not_found"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing bean, unknown 1`] = `
+"{
+  "kind": "not_found"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing draft keeps its barcode 1`] = `
+"{
+  "kind": "ok",
+  "items": [
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CURATED_MAKERS",
+          "sk": "01JEM00000000000000000000X"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-12-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "BEAN#01JEA00000000000000000000A",
+          "sk": "META"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-11-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "CURATED_ENTRIES",
+          "sk": "01JEA00000000000000000000A",
+          "type": "CURATED_ENTRY",
+          "beanId": "01JEA00000000000000000000A",
+          "makerId": "01JEM00000000000000000000X",
+          "name": "Ethiopia Guji",
+          "vocabularyVersion": 2,
+          "attributes": {
+            "process": "natural",
+            "roast_level": "light"
+          },
+          "barcode": "4006381333931",
+          "revision": 2,
+          "updatedAt": "2026-12-09T10:00:00.000Z"
+        },
+        "ConditionExpression": "#revision = :read",
+        "ExpressionAttributeNames": {
+          "#revision": "revision"
+        },
+        "ExpressionAttributeValues": {
+          ":read": 1
+        }
+      }
+    }
+  ],
+  "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:2026-11-01T10:00:00.000Z|entry:1",
+  "effect": {
+    "items_affected": 1,
+    "to_revision": 2
+  },
+  "audit": {
+    "decision": "curated_entry_saved",
+    "subject": {
+      "kind": "bean",
+      "id": "01JEA00000000000000000000A"
+    }
+  },
+  "deletePhotoIds": []
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing draft keeps its picture 1`] = `
+"{
+  "kind": "ok",
+  "items": [
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CURATED_MAKERS",
+          "sk": "01JEM00000000000000000000X"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-12-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "BEAN#01JEA00000000000000000000A",
+          "sk": "META"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-11-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "CURATED_ENTRIES",
+          "sk": "01JEA00000000000000000000A",
+          "type": "CURATED_ENTRY",
+          "beanId": "01JEA00000000000000000000A",
+          "makerId": "01JEM00000000000000000000X",
+          "name": "Ethiopia Guji",
+          "vocabularyVersion": 2,
+          "attributes": {
+            "process": "natural",
+            "roast_level": "light"
+          },
+          "imageId": "01JEB00000000000000000000M",
+          "revision": 2,
+          "updatedAt": "2026-12-09T10:00:00.000Z"
+        },
+        "ConditionExpression": "#revision = :read",
+        "ExpressionAttributeNames": {
+          "#revision": "revision"
+        },
+        "ExpressionAttributeValues": {
+          ":read": 1
+        }
+      }
+    }
+  ],
+  "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:2026-11-01T10:00:00.000Z|entry:1",
+  "effect": {
+    "items_affected": 1,
+    "to_revision": 2
+  },
+  "audit": {
+    "decision": "curated_entry_saved",
+    "subject": {
+      "kind": "bean",
+      "id": "01JEA00000000000000000000A"
+    }
+  },
+  "deletePhotoIds": []
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing draft, new picture 1`] = `
+"{
+  "kind": "ok",
+  "items": [
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CURATED_MAKERS",
+          "sk": "01JEM00000000000000000000X"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-12-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "BEAN#01JEA00000000000000000000A",
+          "sk": "META"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-11-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "CURATED_ENTRIES",
+          "sk": "01JEA00000000000000000000A",
+          "type": "CURATED_ENTRY",
+          "beanId": "01JEA00000000000000000000A",
+          "makerId": "01JEM00000000000000000000X",
+          "name": "Ethiopia Guji",
+          "vocabularyVersion": 2,
+          "attributes": {
+            "process": "natural",
+            "roast_level": "light"
+          },
+          "imageId": "01JEB00000000000000000000N",
+          "revision": 2,
+          "updatedAt": "2026-12-09T10:00:00.000Z"
+        },
+        "ConditionExpression": "#revision = :read",
+        "ExpressionAttributeNames": {
+          "#revision": "revision"
+        },
+        "ExpressionAttributeValues": {
+          ":read": 1
+        }
+      }
+    }
+  ],
+  "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:2026-11-01T10:00:00.000Z|entry:1",
+  "effect": {
+    "items_affected": 1,
+    "to_revision": 2
+  },
+  "audit": {
+    "decision": "curated_entry_saved",
+    "subject": {
+      "kind": "bean",
+      "id": "01JEA00000000000000000000A"
+    }
+  },
+  "deletePhotoIds": []
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing draft, new picture and remove 1`] = `
+"{
+  "kind": "invalid"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing draft, remove picture 1`] = `
+"{
+  "kind": "ok",
+  "items": [
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CURATED_MAKERS",
+          "sk": "01JEM00000000000000000000X"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-12-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "BEAN#01JEA00000000000000000000A",
+          "sk": "META"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-11-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "CURATED_ENTRIES",
+          "sk": "01JEA00000000000000000000A",
+          "type": "CURATED_ENTRY",
+          "beanId": "01JEA00000000000000000000A",
+          "makerId": "01JEM00000000000000000000X",
+          "name": "Ethiopia Guji",
+          "vocabularyVersion": 2,
+          "attributes": {
+            "process": "natural",
+            "roast_level": "light"
+          },
+          "revision": 2,
+          "updatedAt": "2026-12-09T10:00:00.000Z"
+        },
+        "ConditionExpression": "#revision = :read",
+        "ExpressionAttributeNames": {
+          "#revision": "revision"
+        },
+        "ExpressionAttributeValues": {
+          ":read": 1
+        }
+      }
+    }
+  ],
+  "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:2026-11-01T10:00:00.000Z|entry:1",
+  "effect": {
+    "items_affected": 1,
+    "to_revision": 2
+  },
+  "audit": {
+    "decision": "curated_entry_saved",
+    "subject": {
+      "kind": "bean",
+      "id": "01JEA00000000000000000000A"
+    }
+  },
+  "deletePhotoIds": []
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing draft, resave with right revision 1`] = `
+"{
+  "kind": "ok",
+  "items": [
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CURATED_MAKERS",
+          "sk": "01JEM00000000000000000000X"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-12-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "BEAN#01JEA00000000000000000000A",
+          "sk": "META"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-11-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "CURATED_ENTRIES",
+          "sk": "01JEA00000000000000000000A",
+          "type": "CURATED_ENTRY",
+          "beanId": "01JEA00000000000000000000A",
+          "makerId": "01JEM00000000000000000000X",
+          "name": "Second",
+          "vocabularyVersion": 2,
+          "attributes": {
+            "process": "natural",
+            "roast_level": "light"
+          },
+          "revision": 2,
+          "updatedAt": "2026-12-09T10:00:00.000Z"
+        },
+        "ConditionExpression": "#revision = :read",
+        "ExpressionAttributeNames": {
+          "#revision": "revision"
+        },
+        "ExpressionAttributeValues": {
+          ":read": 1
+        }
+      }
+    }
+  ],
+  "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:2026-11-01T10:00:00.000Z|entry:1",
+  "effect": {
+    "items_affected": 1,
+    "to_revision": 2
+  },
+  "audit": {
+    "decision": "curated_entry_saved",
+    "subject": {
+      "kind": "bean",
+      "id": "01JEA00000000000000000000A"
+    }
+  },
+  "deletePhotoIds": []
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing draft, resave with stale revision 1`] = `
+"{
+  "kind": "refused"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing draft, resave without revision 1`] = `
+"{
+  "kind": "refused"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > existing draft, same picture again 1`] = `
+"{
+  "kind": "invalid"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > invalid attributes 1`] = `
+"{
+  "kind": "invalid"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > invalid barcode 1`] = `
+"{
+  "kind": "invalid"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > invalid name (control character) 1`] = `
+"{
+  "kind": "invalid"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > invalid name (empty) 1`] = `
+"{
+  "kind": "invalid"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > new bean, accepting a contribution with photos 1`] = `
+"{
+  "kind": "ok",
+  "items": [
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CURATED_MAKERS",
+          "sk": "01JEM00000000000000000000X"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-12-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "BEAN#<CREATED>",
+          "sk": "META",
+          "type": "BEAN",
+          "beanId": "<CREATED>",
+          "status": "draft",
+          "createdAt": "2026-12-09T10:00:00.000Z",
+          "updatedAt": "2026-12-09T10:00:00.000Z",
+          "vocabularyVersion": 2,
+          "openFoodFactsMatch": false,
+          "pickedAttributes": {},
+          "operatorAttributes": {}
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "CURATED_ENTRIES",
+          "sk": "<CREATED>",
+          "type": "CURATED_ENTRY",
+          "beanId": "<CREATED>",
+          "makerId": "01JEM00000000000000000000X",
+          "name": "Ethiopia Guji",
+          "vocabularyVersion": 2,
+          "attributes": {
+            "process": "natural",
+            "roast_level": "light"
+          },
+          "revision": 1,
+          "updatedAt": "2026-12-09T10:00:00.000Z"
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    },
+    {
+      "Update": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CONTRIBUTION#01JEC00000000000000000000A",
+          "sk": "META"
+        },
+        "UpdateExpression": "SET #state = :to, gsi1pk = :queue, decidedAt = :now, expires_at = :expires, photoIds = :none",
+        "ConditionExpression": "attribute_exists(pk) AND #state = :pending",
+        "ExpressionAttributeNames": {
+          "#state": "state"
+        },
+        "ExpressionAttributeValues": {
+          ":to": "accepted",
+          ":queue": "REVIEW#CONTRIBUTION#accepted",
+          ":pending": "pending",
+          ":now": "2026-12-09T10:00:00.000Z",
+          ":expires": 1804586400,
+          ":none": []
+        }
+      }
+    },
+    {
+      "Delete": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CONTRIBUTION#01JEC00000000000000000000A",
+          "sk": "PHOTO#01JEP00000000000000000000Z"
+        },
+        "ConditionExpression": "attribute_exists(pk)"
+      }
+    },
+    {
+      "Delete": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CONTRIBUTION#01JEC00000000000000000000A",
+          "sk": "PHOTO#01JEP00000000000000000001Z"
+        },
+        "ConditionExpression": "attribute_exists(pk)"
+      }
+    },
+    {
+      "Delete": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CONTRIBUTION#01JEC00000000000000000000A",
+          "sk": "PHOTO#01JEP00000000000000000002Z"
+        },
+        "ConditionExpression": "attribute_exists(pk)"
+      }
+    }
+  ],
+  "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:pending|bean:new",
+  "effect": {
+    "items_affected": 2,
+    "to_revision": 1
+  },
+  "createdId": "<CREATED>",
+  "audit": {
+    "decision": "curated_entry_saved",
+    "subject": {
+      "kind": "bean",
+      "id": "<CREATED>"
+    }
+  },
+  "deletePhotoIds": [
+    "01JEP00000000000000000000Z",
+    "01JEP00000000000000000001Z",
+    "01JEP00000000000000000002Z"
+  ]
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > new bean, accepting a contribution, promoted photo 1`] = `
+"{
+  "kind": "ok",
+  "items": [
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CURATED_MAKERS",
+          "sk": "01JEM00000000000000000000X"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-12-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "BEAN#<CREATED>",
+          "sk": "META",
+          "type": "BEAN",
+          "beanId": "<CREATED>",
+          "status": "draft",
+          "createdAt": "2026-12-09T10:00:00.000Z",
+          "updatedAt": "2026-12-09T10:00:00.000Z",
+          "vocabularyVersion": 2,
+          "openFoodFactsMatch": false,
+          "pickedAttributes": {},
+          "operatorAttributes": {}
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "CURATED_ENTRIES",
+          "sk": "<CREATED>",
+          "type": "CURATED_ENTRY",
+          "beanId": "<CREATED>",
+          "makerId": "01JEM00000000000000000000X",
+          "name": "Ethiopia Guji",
+          "vocabularyVersion": 2,
+          "attributes": {
+            "process": "natural",
+            "roast_level": "light"
+          },
+          "imageId": "01JEB00000000000000000000N",
+          "revision": 1,
+          "updatedAt": "2026-12-09T10:00:00.000Z"
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    },
+    {
+      "Update": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CONTRIBUTION#01JEC00000000000000000000A",
+          "sk": "META"
+        },
+        "UpdateExpression": "SET #state = :to, gsi1pk = :queue, decidedAt = :now, expires_at = :expires, photoIds = :none",
+        "ConditionExpression": "attribute_exists(pk) AND #state = :pending AND contains(photoIds, :promoted)",
+        "ExpressionAttributeNames": {
+          "#state": "state"
+        },
+        "ExpressionAttributeValues": {
+          ":to": "accepted",
+          ":queue": "REVIEW#CONTRIBUTION#accepted",
+          ":pending": "pending",
+          ":now": "2026-12-09T10:00:00.000Z",
+          ":expires": 1804586400,
+          ":none": [],
+          ":promoted": "01JEP00000000000000000000B"
+        }
+      }
+    },
+    {
+      "Delete": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CONTRIBUTION#01JEC00000000000000000000A",
+          "sk": "PHOTO#01JEP00000000000000000000A"
+        },
+        "ConditionExpression": "attribute_exists(pk)"
+      }
+    },
+    {
+      "Delete": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CONTRIBUTION#01JEC00000000000000000000A",
+          "sk": "PHOTO#01JEP00000000000000000000B"
+        },
+        "ConditionExpression": "attribute_exists(pk)"
+      }
+    }
+  ],
+  "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:pending|bean:new",
+  "effect": {
+    "items_affected": 2,
+    "to_revision": 1
+  },
+  "createdId": "<CREATED>",
+  "audit": {
+    "decision": "curated_entry_saved",
+    "subject": {
+      "kind": "bean",
+      "id": "<CREATED>"
+    }
+  },
+  "deletePhotoIds": [
+    "01JEP00000000000000000000A",
+    "01JEP00000000000000000000B"
+  ]
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > new bean, bad image id 1`] = `
+"{
+  "kind": "invalid"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > new bean, barcode 1`] = `
+"{
+  "kind": "ok",
+  "items": [
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CURATED_MAKERS",
+          "sk": "01JEM00000000000000000000X"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-12-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "BEAN#<CREATED>",
+          "sk": "META",
+          "type": "BEAN",
+          "beanId": "<CREATED>",
+          "status": "draft",
+          "createdAt": "2026-12-09T10:00:00.000Z",
+          "updatedAt": "2026-12-09T10:00:00.000Z",
+          "vocabularyVersion": 2,
+          "openFoodFactsMatch": false,
+          "pickedAttributes": {},
+          "operatorAttributes": {}
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "CURATED_ENTRIES",
+          "sk": "<CREATED>",
+          "type": "CURATED_ENTRY",
+          "beanId": "<CREATED>",
+          "makerId": "01JEM00000000000000000000X",
+          "name": "Ethiopia Guji",
+          "vocabularyVersion": 2,
+          "attributes": {
+            "process": "natural",
+            "roast_level": "light"
+          },
+          "barcode": "4006381333931",
+          "revision": 1,
+          "updatedAt": "2026-12-09T10:00:00.000Z"
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    }
+  ],
+  "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:new|barcode:free",
+  "effect": {
+    "items_affected": 1,
+    "to_revision": 1
+  },
+  "createdId": "<CREATED>",
+  "audit": {
+    "decision": "curated_entry_saved",
+    "subject": {
+      "kind": "bean",
+      "id": "<CREATED>"
+    }
+  },
+  "deletePhotoIds": []
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > new bean, barcode held by another draft 1`] = `
+"{
+  "kind": "refused"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > new bean, barcode pointer taken 1`] = `
+"{
+  "kind": "refused"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > new bean, expected revision 1`] = `
+"{
+  "kind": "invalid"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > new bean, image id 1`] = `
+"{
+  "kind": "ok",
+  "items": [
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CURATED_MAKERS",
+          "sk": "01JEM00000000000000000000X"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-12-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "BEAN#<CREATED>",
+          "sk": "META",
+          "type": "BEAN",
+          "beanId": "<CREATED>",
+          "status": "draft",
+          "createdAt": "2026-12-09T10:00:00.000Z",
+          "updatedAt": "2026-12-09T10:00:00.000Z",
+          "vocabularyVersion": 2,
+          "openFoodFactsMatch": false,
+          "pickedAttributes": {},
+          "operatorAttributes": {}
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "CURATED_ENTRIES",
+          "sk": "<CREATED>",
+          "type": "CURATED_ENTRY",
+          "beanId": "<CREATED>",
+          "makerId": "01JEM00000000000000000000X",
+          "name": "Ethiopia Guji",
+          "vocabularyVersion": 2,
+          "attributes": {
+            "process": "natural",
+            "roast_level": "light"
+          },
+          "imageId": "01JEB00000000000000000000N",
+          "revision": 1,
+          "updatedAt": "2026-12-09T10:00:00.000Z"
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    }
+  ],
+  "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:new",
+  "effect": {
+    "items_affected": 1,
+    "to_revision": 1
+  },
+  "createdId": "<CREATED>",
+  "audit": {
+    "decision": "curated_entry_saved",
+    "subject": {
+      "kind": "bean",
+      "id": "<CREATED>"
+    }
+  },
+  "deletePhotoIds": []
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > new bean, image id and remove picture 1`] = `
+"{
+  "kind": "invalid"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > new bean, no barcode 1`] = `
+"{
+  "kind": "ok",
+  "items": [
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CURATED_MAKERS",
+          "sk": "01JEM00000000000000000000X"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-12-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "BEAN#<CREATED>",
+          "sk": "META",
+          "type": "BEAN",
+          "beanId": "<CREATED>",
+          "status": "draft",
+          "createdAt": "2026-12-09T10:00:00.000Z",
+          "updatedAt": "2026-12-09T10:00:00.000Z",
+          "vocabularyVersion": 2,
+          "openFoodFactsMatch": false,
+          "pickedAttributes": {},
+          "operatorAttributes": {}
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "CURATED_ENTRIES",
+          "sk": "<CREATED>",
+          "type": "CURATED_ENTRY",
+          "beanId": "<CREATED>",
+          "makerId": "01JEM00000000000000000000X",
+          "name": "Ethiopia Guji",
+          "vocabularyVersion": 2,
+          "attributes": {
+            "process": "natural",
+            "roast_level": "light"
+          },
+          "revision": 1,
+          "updatedAt": "2026-12-09T10:00:00.000Z"
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    }
+  ],
+  "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:new",
+  "effect": {
+    "items_affected": 1,
+    "to_revision": 1
+  },
+  "createdId": "<CREATED>",
+  "audit": {
+    "decision": "curated_entry_saved",
+    "subject": {
+      "kind": "bean",
+      "id": "<CREATED>"
+    }
+  },
+  "deletePhotoIds": []
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > new bean, remove picture 1`] = `
+"{
+  "kind": "ok",
+  "items": [
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CURATED_MAKERS",
+          "sk": "01JEM00000000000000000000X"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-12-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "BEAN#<CREATED>",
+          "sk": "META",
+          "type": "BEAN",
+          "beanId": "<CREATED>",
+          "status": "draft",
+          "createdAt": "2026-12-09T10:00:00.000Z",
+          "updatedAt": "2026-12-09T10:00:00.000Z",
+          "vocabularyVersion": 2,
+          "openFoodFactsMatch": false,
+          "pickedAttributes": {},
+          "operatorAttributes": {}
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "CURATED_ENTRIES",
+          "sk": "<CREATED>",
+          "type": "CURATED_ENTRY",
+          "beanId": "<CREATED>",
+          "makerId": "01JEM00000000000000000000X",
+          "name": "Ethiopia Guji",
+          "vocabularyVersion": 2,
+          "attributes": {
+            "process": "natural",
+            "roast_level": "light"
+          },
+          "revision": 1,
+          "updatedAt": "2026-12-09T10:00:00.000Z"
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    }
+  ],
+  "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:new",
+  "effect": {
+    "items_affected": 1,
+    "to_revision": 1
+  },
+  "createdId": "<CREATED>",
+  "audit": {
+    "decision": "curated_entry_saved",
+    "subject": {
+      "kind": "bean",
+      "id": "<CREATED>"
+    }
+  },
+  "deletePhotoIds": []
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > other maker 1`] = `
+"{
+  "kind": "ok",
+  "items": [
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CURATED_MAKERS",
+          "sk": "01JEM00000000000000000000Y"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-12-02T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "BEAN#<CREATED>",
+          "sk": "META",
+          "type": "BEAN",
+          "beanId": "<CREATED>",
+          "status": "draft",
+          "createdAt": "2026-12-09T10:00:00.000Z",
+          "updatedAt": "2026-12-09T10:00:00.000Z",
+          "vocabularyVersion": 2,
+          "openFoodFactsMatch": false,
+          "pickedAttributes": {},
+          "operatorAttributes": {}
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "CURATED_ENTRIES",
+          "sk": "<CREATED>",
+          "type": "CURATED_ENTRY",
+          "beanId": "<CREATED>",
+          "makerId": "01JEM00000000000000000000Y",
+          "name": "Ethiopia Guji",
+          "vocabularyVersion": 2,
+          "attributes": {
+            "process": "natural",
+            "roast_level": "light"
+          },
+          "revision": 1,
+          "updatedAt": "2026-12-09T10:00:00.000Z"
+        },
+        "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    }
+  ],
+  "fingerprint": "maker:2026-12-02T10:00:00.000Z|contribution:-|bean:new",
+  "effect": {
+    "items_affected": 1,
+    "to_revision": 1
+  },
+  "createdId": "<CREATED>",
+  "audit": {
+    "decision": "curated_entry_saved",
+    "subject": {
+      "kind": "bean",
+      "id": "<CREATED>"
+    }
+  },
+  "deletePhotoIds": []
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > promoted photo not in the contribution 1`] = `
+"{
+  "kind": "invalid"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > promoted photo without a contribution 1`] = `
+"{
+  "kind": "invalid"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > published entry keeps its published revision 1`] = `
+"{
+  "kind": "ok",
+  "items": [
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "CURATED_MAKERS",
+          "sk": "01JEM00000000000000000000X"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-12-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "ConditionCheck": {
+        "TableName": "cupmark-test-main",
+        "Key": {
+          "pk": "BEAN#01JEA00000000000000000000A",
+          "sk": "META"
+        },
+        "ConditionExpression": "attribute_exists(pk) AND updatedAt = :read",
+        "ExpressionAttributeValues": {
+          ":read": "2026-11-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "CURATED_ENTRIES",
+          "sk": "01JEA00000000000000000000A",
+          "type": "CURATED_ENTRY",
+          "beanId": "01JEA00000000000000000000A",
+          "makerId": "01JEM00000000000000000000X",
+          "name": "Ethiopia Guji",
+          "vocabularyVersion": 2,
+          "attributes": {
+            "process": "natural",
+            "roast_level": "light"
+          },
+          "revision": 2,
+          "publishedRevision": 1,
+          "updatedAt": "2026-12-09T10:00:00.000Z"
+        },
+        "ConditionExpression": "#revision = :read",
+        "ExpressionAttributeNames": {
+          "#revision": "revision"
+        },
+        "ExpressionAttributeValues": {
+          ":read": 1
+        }
+      }
+    }
+  ],
+  "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:2026-11-01T10:00:00.000Z|entry:1",
+  "effect": {
+    "items_affected": 1,
+    "to_revision": 2
+  },
+  "audit": {
+    "decision": "curated_entry_saved",
+    "subject": {
+      "kind": "bean",
+      "id": "01JEA00000000000000000000A"
+    }
+  },
+  "deletePhotoIds": []
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > revision at the ceiling 1`] = `
+"{
+  "kind": "invalid"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > unknown contribution 1`] = `
+"{
+  "kind": "not_found"
+}"
+`;
+
+exports[`planEntrySave, every branch (characterisation) > unknown maker 1`] = `
+"{
+  "kind": "not_found"
+}"
+`;

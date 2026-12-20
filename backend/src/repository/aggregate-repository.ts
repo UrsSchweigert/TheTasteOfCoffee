@@ -5,8 +5,8 @@
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import type { AggregateItem, RankingItem, TopItem } from '../aggregation/rebuild/types.ts';
 import type { Method } from '../generated/contract.ts';
-import { readAggregate, readTopAggregate } from './aggregate-read.ts';
-import type { AggregateRead, TopRead } from './aggregate-read.ts';
+import { readAggregate, readAggregates, readTopAggregate } from './aggregate-read.ts';
+import type { AggregateRead, BeanAggregateRead, TopRead } from './aggregate-read.ts';
 import { isModerated } from './moderation-read.ts';
 import { readRankingList } from './ranking-read.ts';
 import type { RankingFacet } from './keys.ts';
@@ -14,7 +14,9 @@ import { replaceAggregates } from './aggregate-write.ts';
 import type { WriteReport } from './aggregate-write.ts';
 import { InvalidCursorError, InvalidValuesError } from './errors.ts';
 import type { ExistingAggregates } from './existing-aggregates.ts';
-import { scanForRebuild } from './scan.ts';
+import { scanAndRebuild, scanForRebuild } from './scan.ts';
+import type { SharingRule, ShelfPass } from './scan.ts';
+import type { ScanAndRebuild } from './scan.ts';
 import type { RebuildScan } from './scan.ts';
 
 export interface AggregateRepositoryOptions {
@@ -26,6 +28,8 @@ export interface AggregateRepositoryOptions {
   readonly sleep?: (ms: number) => Promise<void>;
   /** Items per Scan page; default SCAN_PAGE_SIZE. For tests that need several pages. */
   readonly scanPageSize?: number;
+  /** Parallel Scan segments of the nightly job (default 4). */
+  readonly scanSegments?: number;
 }
 
 export class AggregateRepository {
@@ -34,6 +38,7 @@ export class AggregateRepository {
   readonly #now: () => Date;
   readonly #sleep: (ms: number) => Promise<void>;
   readonly #pageSize: number | undefined;
+  readonly #segments: number | undefined;
 
   public constructor(options: AggregateRepositoryOptions) {
     if (options.tableName === '') throw new InvalidValuesError('a table name is required');
@@ -42,11 +47,23 @@ export class AggregateRepository {
     this.#now = options.now ?? (() => new Date());
     this.#sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     this.#pageSize = options.scanPageSize;
+    this.#segments = options.scanSegments;
   }
 
   /** The whole table in pages. Throws on any failure, and returns nothing then (ADR 0035 point 7). */
-  public scanForRebuild(): Promise<RebuildScan> {
-    return scanForRebuild(this.#client, this.#table, this.#pageSize);
+  public scanForRebuild(sharing?: SharingRule): Promise<RebuildScan> {
+    return scanForRebuild(this.#client, this.#table, this.#pageSize, sharing);
+  }
+
+  /** The nightly read: parallel Scan segments, the rebuild accumulated as pages arrive (M19-T23). Throws on any failure and returns nothing then. */
+  public scanAndRebuild(runTimeMs: number, sharing = false, shelfPass?: ShelfPass): Promise<ScanAndRebuild> {
+    return scanAndRebuild(this.#client, this.#table, {
+      runTimeMs,
+      sharing,
+      ...(shelfPass === undefined ? {} : { shelfPass }),
+      ...(this.#pageSize === undefined ? {} : { pageSize: this.#pageSize }),
+      ...(this.#segments === undefined ? {} : { segments: this.#segments }),
+    });
   }
 
   /**
@@ -71,6 +88,14 @@ export class AggregateRepository {
     const read = await readAggregate(this.#client, this.#table, this.#now(), beanId, method);
     if (read.kind === 'served' && (await isModerated(this.#client, this.#table, beanId))) return { kind: 'not_available' };
     return read;
+  }
+
+  /**
+   * `readAggregate` for up to 50 distinct beans at once: the same threshold, age, per-part and moderation rules, plus the
+   * bean's `verified`; a bean that is not in the catalogue is `no_bean`. One BatchGetItem of the beans and their all-methods items.
+   */
+  public readAggregates(beanIds: readonly string[]): Promise<ReadonlyMap<string, BeanAggregateRead>> {
+    return readAggregates(this.#client, this.#table, this.#now(), this.#sleep, beanIds);
   }
 
   /** The top-scoring quarter of one bean and method (ADR 0047), as ranges: behind the MIN_RATERS minimum per part and the age limit. */
@@ -102,7 +127,7 @@ export class AggregateRepository {
     const reads = await Promise.all(candidates.map(async (beanId) => ({ beanId, read: await this.readAggregate(beanId) })));
     const items: RankedBean[] = [];
     for (const { beanId, read } of reads) {
-      if (read.kind === 'served') items.push({ bean_id: beanId, overall_tenths: read.aggregate.criteria.overall.mean_tenths });
+      if (read.kind === 'served') items.push({ bean_id: beanId, overall_tenths: read.aggregate.criteria.overall.mean_tenths, raters: read.aggregate.raters });
     }
     const last = candidates[candidates.length - 1];
     const more = start + candidates.length < beanIds.length;
@@ -110,10 +135,11 @@ export class AggregateRepository {
   }
 }
 
-/** One listed bean: its id and its all-methods overall mean in tenths of a bean. */
+/** One listed bean: its id, its all-methods overall mean in tenths of a bean and its distinct raters (at least MIN_RATERS). */
 export interface RankedBean {
   readonly bean_id: string;
   readonly overall_tenths: number;
+  readonly raters: number;
 }
 
 export type RankingPageRead =

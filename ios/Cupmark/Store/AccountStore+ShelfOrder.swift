@@ -123,22 +123,26 @@ extension AccountStore {
     /// every current bag gets the position of its place, 0, 1, 2 …, and each one whose position
     /// changed is queued as an update in the same save (a create or update not sent yet carries
     /// it). Returns false and writes nothing when the bag is not current or stays where it is.
-    /// On failure nothing is changed (`write`).
+    /// On failure nothing is changed: the write runs apart (`writeApart`), and reads the bags
+    /// there.
     @discardableResult
     func moveShelfEntry(_ localID: UUID, to index: Int) throws -> Bool {
-        let current = try currentShelfEntriesInOrder()
-        guard let order = ShelfOrder.moving(localID, to: index, in: current.map(\.localID)) else {
+        guard ShelfOrder.moving(localID, to: index, in: try currentShelfEntriesInOrder().map(\.localID)) != nil else {
             return false
         }
-        let byID = Dictionary(current.map { entry in (entry.localID, entry) }, uniquingKeysWith: { first, _ in first })
-        let ordered = order.compactMap { id in byID[id] }
-        try write {
+        return try writeApart { () throws -> Bool in
+            let current = try currentShelfEntriesInOrder()
+            guard let order = ShelfOrder.moving(localID, to: index, in: current.map(\.localID)) else {
+                return false
+            }
+            let byID = Dictionary(current.map { entry in (entry.localID, entry) }, uniquingKeysWith: { first, _ in first })
+            let ordered = order.compactMap { id in byID[id] }
             for entry in renumber(ordered) {
                 try stagePositionEdit(of: entry)
             }
             try save()
+            return true
         }
-        return true
     }
 
     /// Moves the current bag `localID` one place earlier (`offset` -1) or later (+1): "Move up"

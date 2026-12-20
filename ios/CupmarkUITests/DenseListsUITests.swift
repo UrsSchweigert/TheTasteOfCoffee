@@ -56,9 +56,13 @@ final class DenseListsUITests: XCTestCase {
 
         let germany = app.buttons["catalogue-country-\(countryID)"]
         XCTAssertTrue(germany.waitForExistence(timeout: 15))
+        // The world map stands above the rows and scrolls away with them: the rows are counted once it has gone.
+        app.swipeUp()
         let countries = visibleRows("catalogue-country-", in: app)
         report("countries", countries)
         XCTAssertGreaterThanOrEqual(countries, smallest(8, compact: 7, in: app), "countries on a screen")
+        app.swipeDown()
+        XCTAssertTrue(UITestKit.scrollUntilHittable(germany, in: app), "Germany is back in reach")
         germany.tap()
 
         let roaster = app.buttons["catalogue-roaster-\(roasterID)"]
@@ -166,7 +170,8 @@ final class DenseListsUITests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 15))
         let credit = UITestKit.element("\(id)-credit", in: app)
         XCTAssertTrue(credit.exists)
-        XCTAssertGreaterThanOrEqual(credit.frame.height, 44, "the credit keeps a 44 pt target")
+        // 0.01 pt of slack: the height is a fraction below 44 at some scroll offsets (M14-T32, the letter row above).
+        XCTAssertGreaterThanOrEqual(credit.frame.height, 44 - 0.01, "the credit keeps a 44 pt target")
         XCTAssertFalse(credit.frame.intersects(button.frame), "the credit \(credit.frame) overlaps the row button \(button.frame)")
     }
 

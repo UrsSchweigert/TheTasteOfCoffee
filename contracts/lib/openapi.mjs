@@ -187,6 +187,8 @@ export const API_ENUMS = {
   subscription_source: ['apple_transaction'],
   subscription_environment: ['sandbox', 'production'],
   community_status: ['ok', 'overall_only', 'not_enough_ratings', 'not_available'],
+  // The headline numbers of the caller's own shelf beans (M4-T46, ADR 0098): the community statuses plus locked.
+  shelf_community_status: ['ok', 'overall_only', 'not_enough_ratings', 'not_available', 'locked'],
   // Whether a phone's bag look worked (ADR 0095 addendum).
   highlight_quality: ['good', 'poor'],
   // How a roaster reached a bean (ADR 0053 points 2 and 6): the operator's
@@ -661,6 +663,19 @@ export const PICK_FLOW_ROUTES = [
 ];
 
 /**
+ * Since 0.41.0 (ADR 0101) the one other string a pick-flow request may carry: the
+ * `Idempotency-Key` header of POST /beans, a UUID the app makes. Allowed only as exactly this
+ * header parameter of exactly this operation, with exactly this shape; anywhere else it fails.
+ */
+export const PICK_FLOW_IDEMPOTENCY = {
+  method: 'post',
+  route: '/beans',
+  header: 'Idempotency-Key',
+  ref: SCHEMAS_PREFIX + 'IdempotencyKey',
+  pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+};
+
+/**
  * The only string components besides vocabulary enums that a request of those
  * routes may use, each with the shape it must keep: a server id, a barcode, an
  * ISO date and the paging cursor (opaque, and refused unless the server signed it).
@@ -721,6 +736,12 @@ export function checkPickFlowRequests(doc) {
     }
     for (const raw of [...(item.parameters ?? []), ...(op.parameters ?? [])]) {
       const param = deref(raw);
+      const key = PICK_FLOW_IDEMPOTENCY;
+      if (param?.in === 'header' && param?.name === key.header && method === key.method && route === key.route && param?.schema?.$ref === key.ref) {
+        const keySchema = doc?.components?.schemas?.IdempotencyKey;
+        if (keySchema?.type !== 'string' || keySchema.pattern !== key.pattern) problems.push(`components.schemas.IdempotencyKey must keep its shape (the ${key.header} header of ${label})`);
+        continue;
+      }
       if (!isMap(param?.schema)) problems.push(`${label}: the parameter ${param?.name} needs a schema`);
       else walk(param.schema, ['paths', route, method, 'parameters', param.name], label, new Set());
     }
@@ -749,7 +770,7 @@ export function checkPickFlowResponses(doc) {
   for (const name of Object.values(PICK_FLOW_RESPONSES)) {
     const response = doc?.components?.responses?.[name];
     if (!isMap(response)) problems.push(`components.responses.${name} is missing`);
-    else if (response.content !== undefined || response.headers !== undefined) problems.push(`components.responses.${name} has no body and no headers`);
+    else if (response.content !== undefined || (response.headers !== undefined && Object.keys(response.headers).some((h) => h !== 'Retry-After'))) problems.push(`components.responses.${name} has no body and no headers but Retry-After (0.41.0)`);
   }
   const pick = new Set(PICK_FLOW_ROUTES.map(({ method, route }) => `${method} ${route}`));
   const ours = new Set(Object.values(PICK_FLOW_RESPONSES).map((name) => prefix + name));
@@ -2099,8 +2120,8 @@ export function checkTutorialTexts(doc, maxLength = loadTutorialMaxLength()) {
  * 6. The AI coach's answer text (ADR 0078 and its addendum of 2026-12-09, section 4; M15-T4, since 0.35.0):
  *    written by the model on the server from ids and numbers, response only. It is the string schema
  *    CoachAnswerText, marked `x-free-text-from: model_generated`, readOnly, at most COACH_TEXT_MAX_LENGTH
- *    characters. It is referenced only by CoachExplanation.text, and only the answer of POST /coach/explanations
- *    reaches it (no request, no other response, no component response). The marker value and a property
+ *    characters. It is referenced only by CoachExplanation.text and, since 0.45.0, CoachShopExplanation.text, and only the
+ *    answers of POST /coach/explanations and POST /coach/shop_explanations reach it (no request, no other response, no component response). The marker value and a property
  *    called `text` on CoachExplanation only exist there. checkCoachText fails on a copy where any of this is
  *    different. The generic rules of lintSchemas (readOnly, bounded maxLength) and findRequestFreeText
  *    (nothing a request reaches) apply as well.
@@ -2113,37 +2134,44 @@ export const COACH_TEXT = {
   route: '/coach/explanations',
   method: 'post',
   operationId: 'postCoachExplanation',
+  // Since 0.45.0 (the coach in a shop): the same text schema in a second answer, on a second route.
+  more: [{ holder: 'CoachShopExplanation', route: '/coach/shop_explanations', method: 'post', operationId: 'postCoachShopExplanation' }],
 };
 
 export function checkCoachText(doc) {
   const problems = [];
-  const { schema: name, source, holder, property, route, method: routeMethod, operationId } = COACH_TEXT;
+  const { schema: name, source, property } = COACH_TEXT;
+  const holders = [COACH_TEXT, ...COACH_TEXT.more];
   const own = `#/components/schemas/${name}`;
-  const holderPath = `#/components/schemas/${holder}`;
   const node = doc?.components?.schemas?.[name];
   const expected = { type: 'string', minLength: 1, maxLength: COACH_TEXT_MAX_LENGTH, readOnly: true, [FREE_TEXT_KEYWORD]: source };
   if (!isMap(node) || Object.entries(expected).some(([key, value]) => node[key] !== value) ||
       Object.keys(node).some((key) => key !== 'description' && !(key in expected))) {
     problems.push(`${own}: must be a string with ${JSON.stringify(expected)}`);
   }
-  const holderSchema = doc?.components?.schemas?.[holder];
-  const child = holderSchema?.properties?.[property];
-  if (!isMap(child) || child.$ref !== SCHEMAS_PREFIX + name || Object.keys(child).some((key) => !['$ref', 'description'].includes(key))) {
-    problems.push(`${holderPath}/properties/${property}: must be exactly a $ref to ${own}`);
+  const holderPaths = new Set();
+  for (const { holder } of holders) {
+    const holderPath = `#/components/schemas/${holder}`;
+    holderPaths.add(`${holderPath}/properties/${property}`);
+    const holderSchema = doc?.components?.schemas?.[holder];
+    const child = holderSchema?.properties?.[property];
+    if (!isMap(child) || child.$ref !== SCHEMAS_PREFIX + name || Object.keys(child).some((key) => !['$ref', 'description'].includes(key))) {
+      problems.push(`${holderPath}/properties/${property}: must be exactly a $ref to ${own}`);
+    }
+    if ((holderSchema?.required ?? []).includes(property)) problems.push(`${holderPath}: ${property} must stay optional (absent when the topic is not_coffee)`);
   }
-  if ((holderSchema?.required ?? []).includes(property)) problems.push(`${holderPath}: ${property} must stay optional (absent when the topic is not_coffee)`);
   const walk = (value, path) => {
     if (Array.isArray(value)) value.forEach((item, i) => walk(item, [...path, i]));
     if (!isMap(value)) return;
     const at = pointerOf(path);
     if (value[FREE_TEXT_KEYWORD] === source && at !== own) problems.push(`${at}: ${FREE_TEXT_KEYWORD}: ${source} is only allowed on ${own}`);
-    if (value.$ref === SCHEMAS_PREFIX + name && at !== `${holderPath}/properties/${property}`) {
-      problems.push(`${at}: ${name} is referenced only by ${holder}.${property}`);
+    if (value.$ref === SCHEMAS_PREFIX + name && !holderPaths.has(at)) {
+      problems.push(`${at}: ${name} is referenced only by ${holders.map((h) => `${h.holder}.${property}`).join(' and ')}`);
     }
     for (const [key, item] of Object.entries(value)) walk(item, [...path, key]);
   };
   walk(doc, []);
-  // Only the answer of POST /coach/explanations reaches the text.
+  // Only the answers of the coach routes reach the text.
   const reaches = (start) => {
     const seen = new Set();
     let found = false;
@@ -2168,8 +2196,10 @@ export function checkCoachText(doc) {
     for (const method of HTTP_METHODS) {
       const op = item?.[method];
       if (!isMap(op)) continue;
-      const allowed = path === route && method === routeMethod && op.operationId === operationId;
-      if (!allowed && reaches(op)) problems.push(`${method.toUpperCase()} ${path}: reaches ${name}; only ${routeMethod.toUpperCase()} ${route} (${operationId}) may return it`);
+      const allowed = holders.some((h) => path === h.route && method === h.method && op.operationId === h.operationId);
+      if (!allowed && reaches(op)) {
+        problems.push(`${method.toUpperCase()} ${path}: reaches ${name}; only ${holders.map((h) => `${h.method.toUpperCase()} ${h.route} (${h.operationId})`).join(', ')} may return it`);
+      }
       if (allowed) {
         if (reaches(op.requestBody) || reaches(op.parameters)) problems.push(`${method.toUpperCase()} ${path}: a request reaches ${name}`);
       }
@@ -2179,6 +2209,40 @@ export function checkCoachText(doc) {
     if (reaches(value)) problems.push(`components.responses.${responseName}: reaches ${name}`);
   }
   return [...new Set(problems)];
+}
+
+/**
+ * The paid-tier marker (M19-T17, contract 0.38.0): an operation may carry `x-cupmark-entitlement: paid`, and
+ * `paid` is the only value; the marker may sit on an operation only. An operation without it is free.
+ */
+export const ENTITLEMENT_KEYWORD = 'x-cupmark-entitlement';
+export const ENTITLEMENT_VALUES = ['paid'];
+
+export function checkEntitlementMarker(doc) {
+  const problems = [];
+  const found = (value, where) => {
+    if (!isMap(value)) return;
+    for (const [key, v] of Object.entries(value)) {
+      if (key === ENTITLEMENT_KEYWORD) problems.push(`${where}: ${ENTITLEMENT_KEYWORD} is allowed on an operation only`);
+      else if (isMap(v)) found(v, `${where}.${key}`);
+      else if (Array.isArray(v)) v.forEach((x, i) => found(x, `${where}.${key}[${i}]`));
+    }
+  };
+  found(doc.components, 'components');
+  for (const [route, item] of Object.entries(isMap(doc.paths) ? doc.paths : {})) {
+    for (const [key, op] of Object.entries(isMap(item) ? item : {})) {
+      if (key === ENTITLEMENT_KEYWORD) problems.push(`path ${route}: ${ENTITLEMENT_KEYWORD} is allowed on an operation only`);
+      if (!HTTP_METHODS.includes(key) || !isMap(op)) continue;
+      const where = `${key.toUpperCase()} ${route}`;
+      if (op[ENTITLEMENT_KEYWORD] !== undefined && !ENTITLEMENT_VALUES.includes(op[ENTITLEMENT_KEYWORD])) {
+        problems.push(`${where}: ${ENTITLEMENT_KEYWORD} must be one of ${ENTITLEMENT_VALUES.join(', ')}`);
+      }
+      for (const [k, v] of Object.entries(op)) {
+        if (k !== ENTITLEMENT_KEYWORD) found({ [k]: v }, where);
+      }
+    }
+  }
+  return problems;
 }
 
 /** All checks together, as used by bin/lint-openapi.mjs. */
@@ -2199,6 +2263,7 @@ export function checkOpenApi(doc, context) {
     ...findAggregateCounters(doc),
     ...checkVocabularyBindings(doc, context),
     ...checkCsvExport(doc),
+    ...checkEntitlementMarker(doc),
   ];
   try {
     compileComponentSchemas(doc);

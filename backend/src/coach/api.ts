@@ -1,6 +1,8 @@
 // The coach routes (M15-T7; ADR 0078 points 2, 3, 6, 10 and the addendum of 2026-12-09,
-// sections 1, 3, 5, 6): POST /coach/explanations and GET /coach/status (contracts/openapi.yaml
-// 0.35.0, postCoachExplanation and getCoachStatus).
+// sections 1, 3, 5, 6): POST /coach/explanations, POST /coach/shop_explanations (addendum of
+// 2026-12-19) and GET /coach/status (contracts/openapi.yaml, postCoachExplanation,
+// postCoachShopExplanation and getCoachStatus). The two explanation routes run the same code below
+// with their own request, prompt and answer form.
 //
 // Order of checks before any model call, each refusal before any credit is touched:
 //  1. token: the user id is the token's subject only (the router or createCoachApi reads it);
@@ -24,20 +26,22 @@
 // `/cupmark/<stage>/coach-review-enabled` is on and the person's `consent.coach_review` was true
 // when the request was read, one session record of a model answer (shown or dropped by the form
 // check) is written through the CoachReviewRecords port, under the person's review key and without
-// a user id; a failed record write never fails the answer. Every answer is `Cache-Control: no-store`. The log line holds the outcome, the token counts and the
+// a user id; a failed record write never fails the answer. The shop route writes none: the review
+// list's item cannot hold a shop request. Every answer is `Cache-Control: no-store`. The log line holds the outcome, the token counts and the
 // duration, and never a user id, a prompt, an answer or a request value.
 import type { UserId } from '../auth/user-id.ts';
 import { userIdFromEvent } from '../auth/user-id.ts';
 import { computeEntitlement, isPaid } from '../entitlement/entitlement.ts';
-import { CoachExplanationRequestSchema, CoachExplanationSchema, CoachStatusSchema } from '../generated/contract.ts';
-import type { CoachErrorCode, Entitlement } from '../generated/contract.ts';
+import { CoachExplanationRequestSchema, CoachExplanationSchema, CoachShopExplanationSchema, CoachShopRequestSchema, CoachStatusSchema } from '../generated/contract.ts';
+import type { CoachErrorCode, CoachExplanationRequest, CoachShopRequest, Entitlement } from '../generated/contract.ts';
 import { AccountDeletedError, WriteConflictError } from '../repository/errors.ts';
 import type { ProfileRecord } from '../repository/repository.ts';
 import { empty, hasNoBody, json, parseBody, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
 import { methodRulesHold } from '../vocabulary/method-rules.ts';
-import { checkAnswer } from './answer.ts';
-import type { AnswerRule } from './answer.ts';
+import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
+import { checkAnswer, checkShopAnswer } from './answer.ts';
+import type { AnswerRule, CheckedAnswer, CheckedShopAnswer } from './answer.ts';
 import { MIN_MODEL_CALL_MS, MODEL_DEADLINE_MARGIN_MS, UNITS_PER_CREDIT, unitsOf, wholeCredits } from './config.ts';
 import type { CoachConfig } from './config.ts';
 import { changesAllowed } from './dialin.ts';
@@ -46,6 +50,7 @@ import type { Refusal } from './limits.ts';
 import { CoachModelError } from './model-client.ts';
 import type { CoachModelClient, CoachModelResponse, ModelFailureKind } from './model-client.ts';
 import { buildCoachPrompt } from './prompt.ts';
+import { buildShopPrompt, shopRulesHold } from './shop.ts';
 import type { CoachPrompt } from './prompt.ts';
 import type { CoachReview, CoachReviewEntry } from './review.ts';
 import type { CoachStore, Reservation } from './store.ts';
@@ -84,6 +89,8 @@ export interface CoachOutcome {
   /** An error class name or fixed code for the log. */
   readonly error?: string;
   readonly coach?: CoachLog;
+  /** Hash of the thrown error's place, set on a caught 500 (M19-T25). */
+  readonly fingerprint?: string;
 }
 
 const STATUS_OF: Readonly<Record<CoachErrorCode, number>> = {
@@ -174,8 +181,86 @@ async function settleQuietly(work: () => Promise<number>): Promise<number | unde
   }
 }
 
+/** What one explanation route is: how it reads its request, builds its prompt, checks the answer and shapes the response. Everything else is shared. */
+interface ExplanationKind<Request, Answer> {
+  /** The request, or undefined for a 400 (the contract schema, the vocabulary and the rules the schema cannot state). */
+  readonly parse: (event: ApiEvent) => Request | undefined;
+  readonly prompt: (request: Request, inputTokenBound: number) => CoachPrompt;
+  readonly check: (output: CoachModelResponse, request: Request) => { readonly ok: true; readonly answer: Answer } | { readonly ok: false; readonly rule: AnswerRule };
+  /** The response body, parsed against the contract schema. */
+  readonly body: (answer: Answer, request: Request, credits: { readonly left: number; readonly allowance: number }) => { readonly success: true; readonly data: unknown } | { readonly success: false };
+  readonly isNotCoffee: (answer: Answer) => boolean;
+  /** The session record of an answer or a dropped answer; absent: this route keeps no session record (the switch is not even read). */
+  readonly review?: (request: Request, result: { readonly answer: Answer } | { readonly rule: AnswerRule }, units: number) => CoachReviewEntry;
+}
+
+const DIALIN: ExplanationKind<CoachExplanationRequest, CheckedAnswer> = {
+  parse: (event) =>
+    parseQuery(event, [])?.size === 0 ? parseBody(event, CoachExplanationRequestSchema, 'CoachExplanationRequest', (value) => methodRulesHold(value) && changesAllowed(value)) : undefined,
+  prompt: buildCoachPrompt,
+  check: checkAnswer,
+  body: (answer, request, credits) =>
+    CoachExplanationSchema.safeParse({
+      topic: answer.topic,
+      change_ids: [...answer.change_ids],
+      ...(answer.text === undefined ? {} : { text: answer.text }),
+      language: request.language,
+      credits_left_this_month: credits.left,
+      credits_allowance_this_month: credits.allowance,
+    }),
+  isNotCoffee: (answer) => answer.topic === 'not_coffee',
+  review: (request, result, units) =>
+    'rule' in result
+      ? { request, outcome: 'unusable_answer', answerRule: result.rule, units }
+      : {
+          request,
+          outcome: result.answer.topic === 'not_coffee' ? 'not_coffee' : 'answered',
+          topic: result.answer.topic,
+          changeIds: result.answer.change_ids,
+          ...(result.answer.text === undefined ? {} : { text: result.answer.text }),
+          units,
+        },
+};
+
+/**
+ * The shop explanation keeps no session record: the review list's item (admin contract 0.15.0,
+ * AdminCoachSession) can only hold a dial-in request, and a shop record would need a contract change.
+ * So `review` is absent here, and the review switch is not read for this route.
+ */
+const SHOP: ExplanationKind<CoachShopRequest, CheckedShopAnswer> = {
+  parse: (event) => (parseQuery(event, [])?.size === 0 ? parseBody(event, CoachShopRequestSchema, 'CoachShopRequest', shopRulesHold) : undefined),
+  prompt: buildShopPrompt,
+  check: checkShopAnswer,
+  body: (answer, request, credits) =>
+    CoachShopExplanationSchema.safeParse({
+      topic: answer.topic,
+      candidate_positions: [...answer.candidate_positions],
+      ...(answer.text === undefined ? {} : { text: answer.text }),
+      language: request.language,
+      credits_left_this_month: credits.left,
+      credits_allowance_this_month: credits.allowance,
+    }),
+  isNotCoffee: (answer) => answer.topic === 'not_coffee',
+};
+
 /** POST /coach/explanations. `deps` undefined: the coach is not set up here, which reads as off. */
-export async function postCoachExplanation(deps: CoachDependencies | undefined, profiles: CoachProfiles, event: ApiEvent, user: UserId, options: CoachRequestOptions = {}): Promise<CoachOutcome> {
+export function postCoachExplanation(deps: CoachDependencies | undefined, profiles: CoachProfiles, event: ApiEvent, user: UserId, options: CoachRequestOptions = {}): Promise<CoachOutcome> {
+  return explain(DIALIN, deps, profiles, event, user, options);
+}
+
+/** POST /coach/shop_explanations: the same checks in the same order, with its own request, prompt and answer form. */
+export function postCoachShopExplanation(deps: CoachDependencies | undefined, profiles: CoachProfiles, event: ApiEvent, user: UserId, options: CoachRequestOptions = {}): Promise<CoachOutcome> {
+  return explain(SHOP, deps, profiles, event, user, options);
+}
+
+async function explain<Request, Answer>(
+  kind: ExplanationKind<Request, Answer>,
+  deps: CoachDependencies | undefined,
+  profiles: CoachProfiles,
+  event: ApiEvent,
+  user: UserId,
+  options: CoachRequestOptions,
+): Promise<CoachOutcome> {
   const nowOf = options.now ?? ((): Date => new Date());
   const clock = options.clock ?? ((): number => performance.now());
   const started = clock();
@@ -195,17 +280,16 @@ export async function postCoachExplanation(deps: CoachDependencies | undefined, 
   if (record === undefined || allowance === undefined) return refused('not_entitled');
   if (record.values.consent.ai_coach !== true) return refused('no_consent');
   // The review flag at the time of the request (ADR 0078 addendum section 7); the store checks it again when it writes.
-  const reviewConsented = record.values.consent.coach_review === true;
+  const reviewConsented = kind.review !== undefined && record.values.consent.coach_review === true;
 
   // 6. validation, then the fixed prompt.
-  const request =
-    parseQuery(event, [])?.size === 0
-      ? parseBody(event, CoachExplanationRequestSchema, 'CoachExplanationRequest', (value) => methodRulesHold(value) && changesAllowed(value))
-      : undefined;
+  const request = kind.parse(event);
   if (request === undefined) return { result: empty(400), coach: { outcome: 'bad_request' } };
+  const review = (result: Parameters<NonNullable<typeof kind.review>>[1], units: number): Promise<Partial<CoachLog>> =>
+    kind.review === undefined ? Promise.resolve({}) : recordForReview(deps.review, reviewConsented, user, kind.review(request, result, units), nowOf());
   let prompt: CoachPrompt;
   try {
-    prompt = buildCoachPrompt(request, config.inputTokenBound);
+    prompt = kind.prompt(request, config.inputTokenBound);
   } catch (error) {
     return { result: empty(400), error: errorName(error), coach: { outcome: 'bad_request' } };
   }
@@ -235,44 +319,31 @@ export async function postCoachExplanation(deps: CoachDependencies | undefined, 
   try {
     response = await deps.model.explain({ ...prompt, signal: (options.deadlineSignal ?? ((ms: number): AbortSignal => AbortSignal.timeout(ms)))(deadline) });
   } catch (error) {
-    const kind: ModelFailureKind = error instanceof CoachModelError ? error.kind : 'error';
+    const failure: ModelFailureKind = error instanceof CoachModelError ? error.kind : 'error';
     try {
       await deps.store.recordFailure(nowOf());
     } catch {
       // The brake is best effort; the failure is in the log line.
     }
     await settleQuietly(() => deps.store.settle(user, reservation, { kind: 'released' }, undefined, nowOf()));
-    return { ...refused('unusable_answer', undefined, { model_failure: kind, duration_ms: elapsed(), ...warning }), error: error instanceof CoachModelError ? error.errorClass : errorName(error) };
+    return { ...refused('unusable_answer', undefined, { model_failure: failure, duration_ms: elapsed(), ...warning }), error: error instanceof CoachModelError ? error.errorClass : errorName(error) };
   }
 
   const usage = response.usage;
   const units = unitsOf(config, usage.inputTokens, usage.outputTokens);
   const tokens = { input_tokens: usage.inputTokens, output_tokens: usage.outputTokens };
-  const checked = checkAnswer(response, request);
+  const checked = kind.check(response, request);
   if (!checked.ok) {
     await settleQuietly(() => deps.store.settle(user, reservation, { kind: 'released', units }, undefined, nowOf()));
-    const reviewLog = await recordForReview(deps.review, reviewConsented, user, { request, outcome: 'unusable_answer', answerRule: checked.rule, units }, nowOf());
+    const reviewLog = await review({ rule: checked.rule }, units);
     return refused('unusable_answer', undefined, { answer_rule: checked.rule, ...tokens, duration_ms: elapsed(), ...warning, ...reviewLog });
   }
 
   const settledUnits = await settleQuietly(() => deps.store.settle(user, reservation, { kind: 'charged', units }, usage, nowOf()));
-  const body = CoachExplanationSchema.safeParse({
-    topic: checked.answer.topic,
-    change_ids: [...checked.answer.change_ids],
-    ...(checked.answer.text === undefined ? {} : { text: checked.answer.text }),
-    language: request.language,
-    credits_left_this_month: creditsLeft(allowance, settledUnits ?? reservation.monthUnits),
-    credits_allowance_this_month: allowance / UNITS_PER_CREDIT,
-  });
+  const body = kind.body(checked.answer, request, { left: creditsLeft(allowance, settledUnits ?? reservation.monthUnits), allowance: allowance / UNITS_PER_CREDIT });
   if (!body.success) return { result: empty(500), error: 'ResponseInvalid', coach: { outcome: 'response_invalid', ...tokens, duration_ms: elapsed() } };
-  const outcome = checked.answer.topic === 'not_coffee' ? 'not_coffee' : 'answered';
-  const reviewLog = await recordForReview(
-    deps.review,
-    reviewConsented,
-    user,
-    { request, outcome, topic: checked.answer.topic, changeIds: checked.answer.change_ids, ...(checked.answer.text === undefined ? {} : { text: checked.answer.text }), units },
-    nowOf(),
-  );
+  const outcome = kind.isNotCoffee(checked.answer) ? 'not_coffee' : 'answered';
+  const reviewLog = await review({ answer: checked.answer }, units);
   return {
     result: json(200, body.data),
     ...(settledUnits === undefined ? { error: 'SettleFailed' } : {}),
@@ -305,13 +376,14 @@ export async function getCoachStatus(deps: CoachDependencies | undefined, profil
   return { result: json(200, body.data) };
 }
 
-// ---- the coach function (M15-T8 deploys it): the two coach routes, nothing else ----
+// ---- the coach function (M15-T8 deploys it): the three coach routes, nothing else ----
 
 export interface CoachLogEntry extends Partial<CoachLog> {
   readonly operation: string;
   readonly status: number;
   readonly request_id: string;
   readonly error?: string;
+  readonly fingerprint?: string;
 }
 
 export interface CoachApiDependencies extends CoachRequestOptions {
@@ -322,6 +394,7 @@ export interface CoachApiDependencies extends CoachRequestOptions {
 
 const ROUTES = [
   { method: 'POST', path: '/coach/explanations', operation: 'postCoachExplanation', handle: postCoachExplanation },
+  { method: 'POST', path: '/coach/shop_explanations', operation: 'postCoachShopExplanation', handle: postCoachShopExplanation },
   { method: 'GET', path: '/coach/status', operation: 'getCoachStatus', handle: getCoachStatus },
 ] as const;
 
@@ -333,12 +406,13 @@ export function coachLogEntry(operation: string, requestId: string, outcome: Coa
     request_id: requestId,
     ...(outcome.error === undefined ? {} : { error: outcome.error }),
     ...outcome.coach,
+    ...fingerprintFields(outcome.result.statusCode ?? 500, outcome),
   };
 }
 
 /**
- * The handler of the coach function (ADR 0078 point 7): POST /coach/explanations and GET
- * /coach/status. The user is the token's subject only; no match is 404, no token 401, a failure
+ * The handler of the coach function (ADR 0078 point 7): POST /coach/explanations, POST
+ * /coach/shop_explanations and GET /coach/status. The user is the token's subject only; no match is 404, no token 401, a failure
  * 500. It never throws.
  */
 export function createCoachApi(deps: CoachApiDependencies): (event: ApiEvent) => Promise<ApiResult> {
@@ -364,7 +438,7 @@ export function createCoachApi(deps: CoachApiDependencies): (event: ApiEvent) =>
     try {
       return done(route.operation, await route.handle(deps.coach, deps.profiles, event, user, deps));
     } catch (error) {
-      return done(route.operation, { result: empty(500), error: errorName(error) });
+      return done(route.operation, { result: empty(500), error: errorName(error), fingerprint: fingerprintOf(error) });
     }
   };
 }

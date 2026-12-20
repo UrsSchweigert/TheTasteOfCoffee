@@ -1,6 +1,6 @@
 # 0034 Reference recipes: published brew numbers, kept apart from community data
 
-- Status: accepted
+- Status: accepted; superseded in part by ADR 0079 (see the dated lines below)
 - Date: 2026-11-26
 - Decided by: lead (ADR 0014), on the owner's request of 2026-11-26 to start the community section from a table of recipes the owner compiled; no cloud cost (a static file bundled with the app)
 - 2026-12-07: superseded in part by [ADR 0079](0079-minimum-of-3-distinct-raters.md): the minimum number of distinct raters is 3, not 5. The text below is unchanged.

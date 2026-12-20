@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Country map mock-up (M7-T133)</title>
+<style>
+  /* Real colours from ios/Cupmark/Assets.xcassets (light / dark). Crude shapes: the real map is a bundled outline. */
+  :root { --bg:#1E1510; --surface:#FFFBF4; --text:#2B1D14; --text2:#5E4B3C; --accent:#6B4428; --amber:#94560F; --cream:#F3E3C8; --espresso:#2A1810; --land:#5a463a; --sep:#0002; }
+  .dark { --surface:#2A1E17; --text:#F3E9DC; --text2:#BFAE9C; --accent:#E0B27E; --amber:#E8942A; --land:#4a3a30; --sep:#fff2; }
+  body { margin:0; background:#ddd; font:15px -apple-system,Helvetica,sans-serif; display:flex; gap:40px; justify-content:center; padding:30px; }
+  .phone { width:360px; height:700px; border-radius:36px; overflow:hidden; position:relative; background:radial-gradient(#3b2a20,#140d09); box-shadow:0 8px 30px #0006; }
+  .title { text-align:center; color:var(--cream); font-weight:600; padding:16px 0 10px; background:#1E1510; }
+  .plate { margin:10px 12px; border-radius:16px; background:var(--espresso); padding:8px; }
+  svg { width:100%; display:block; }
+  .land { fill:var(--land); } .on { fill:var(--accent); } .now { fill:var(--amber); stroke:var(--cream); stroke-width:1.5; }
+  .dot { fill:var(--accent); } .cap { color:var(--cream); font-size:12px; text-align:center; margin-top:4px; opacity:.85; }
+  .list { margin:0 12px; border-radius:14px; background:var(--surface); color:var(--text); overflow:hidden; }
+  .row { display:flex; align-items:center; gap:12px; padding:0 16px; min-height:44px; border-bottom:1px solid var(--sep); }
+  .row .flag { font-size:24px; } .row .name { flex:1; } .row .chev { color:var(--text2); }
+  .row.hl { background:color-mix(in srgb, var(--amber) 18%, transparent); }
+  .letter { padding:8px 16px 2px; font-weight:600; color:var(--text2); font-size:13px; }
+  .note { position:absolute; bottom:8px; left:0; right:0; text-align:center; color:#fff9; font-size:11px; }
+</style>
+</head>
+<body>
+<!-- same screen twice: light and dark appearance (the marble and the map plate are dark in both, as on the title screen) -->
+<div class="phone" id="a">
+  <div class="title">Roasters by country</div>
+  <div class="plate">
+    <svg viewBox="0 0 360 170" role="img" aria-label="decorative map">
+      <g class="land">
+        <path d="M30 30 L110 20 L135 50 L120 85 L85 95 L55 70Z"/>            <!-- North America -->
+        <path d="M95 105 L125 100 L135 135 L118 165 L100 140Z"/>             <!-- South America -->
+        <path d="M165 28 L215 24 L225 45 L200 60 L170 55Z"/>                 <!-- Europe -->
+        <path d="M170 68 L220 66 L235 105 L210 150 L185 130 L165 95Z"/>      <!-- Africa -->
+        <path d="M225 25 L320 30 L330 70 L290 90 L245 80 L228 55Z"/>         <!-- Asia -->
+        <path d="M290 120 L335 118 L338 145 L300 150Z"/>                     <!-- Australia -->
+      </g>
+      <path class="on" d="M105 108 L125 104 L130 128 L112 150 L102 135Z"/>   <!-- Colombia / Brazil area: has roasters -->
+      <path class="on" d="M185 90 L215 92 L222 112 L205 135 L190 118Z"/>     <!-- Ethiopia / Kenya area -->
+      <path class="on" d="M170 32 L196 30 L200 50 L178 52Z"/>                <!-- Germany / Italy area -->
+      <path class="now" d="M68 40 L108 34 L120 58 L100 78 L72 66Z"/>         <!-- on screen in the list now -->
+      <circle class="dot" cx="268" cy="104" r="3.5"/>                       <!-- small state without outline: dot -->
+    </svg>
+    <div class="cap">Coloured: countries with roasters. Bright: on screen below.</div>
+  </div>
+  <div class="list">
+    <div class="letter">C</div>
+    <div class="row hl"><span class="flag">🇨🇦</span><span class="name">Canada</span><span class="chev">›</span></div>
+    <div class="row hl"><span class="flag">🇨🇴</span><span class="name">Colombia</span><span class="chev">›</span></div>
+    <div class="row"><span class="flag">🇨🇷</span><span class="name">Costa Rica</span><span class="chev">›</span></div>
+    <div class="letter">D</div>
+    <div class="row"><span class="flag">🇩🇪</span><span class="name">Germany</span><span class="chev">›</span></div>
+    <div class="row"><span class="flag">🇪🇹</span><span class="name">Ethiopia</span><span class="chev">›</span></div>
+  </div>
+  <div class="note">Light appearance (list on Surface #FFFBF4)</div>
+</div>
+<div class="phone dark" id="b">
+  <div class="title">Roasters by country</div>
+  <div class="plate" id="p2"></div>
+  <div class="list">
+    <div class="letter">C</div>
+    <div class="row hl"><span class="flag">🇨🇦</span><span class="name">Canada</span><span class="chev">›</span></div>
+    <div class="row hl"><span class="flag">🇨🇴</span><span class="name">Colombia</span><span class="chev">›</span></div>
+    <div class="row"><span class="flag">🇨🇷</span><span class="name">Costa Rica</span><span class="chev">›</span></div>
+    <div class="letter">D</div>
+    <div class="row"><span class="flag">🇩🇪</span><span class="name">Germany</span><span class="chev">›</span></div>
+    <div class="row"><span class="flag">🇪🇹</span><span class="name">Ethiopia</span><span class="chev">›</span></div>
+  </div>
+  <div class="note">Dark appearance (list on Surface #2A1E17)</div>
+</div>
+<script>document.getElementById('p2').innerHTML=document.querySelector('#a .plate').innerHTML;</script>
+</body>
+</html>

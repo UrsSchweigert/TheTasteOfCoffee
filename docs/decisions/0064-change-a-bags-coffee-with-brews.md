@@ -1,6 +1,6 @@
 # 0064 A bag's coffee can be changed although it has brews
 
-- Status: accepted (server built: M2-T150; dev deploy: M2-T151; app: M2-T152)
+- Status: accepted (server built: M2-T150; dev deploy: M2-T151; app: M2-T152); superseded in part by ADR 0079 (see the dated lines below)
 - Date: 2026-12-04
 - Decided by: owner for the change itself (2026-12-04: allow it with existing brews, even if that means recalculation); lead (ADR 0014) for everything else
 - Changes: the bean lock of D14 (docs/07, ADR 0012). The delete lock stays.
@@ -94,4 +94,6 @@ The old coffee stays in the shared catalogue with its barcode. The change correc
 
 ## Addendum, 2026-12-07 (owner, M2-T189)
 
-The control that this ADR describes ("Wrong coffee?" on the bag screen, with the confirmation of point 16 and "Scan or describe another coffee") was removed from the app by the owner. The app no longer offers a change of a bag's coffee. The server's ability (`PUT /shelf/{id}` with a new `bean_id`, brews and ratings moving with the bag) and the store and sync code (`change_bean` outbox operation, `stageCoffeeChange`, the pull of a change made on another device) stay, so queued operations and other devices still work. A separate mechanism for moving brews between bags is planned (M2-T190 and later). A bag with a wrong coffee is fixed by removing it while it has no brews.
+The control that this ADR describes ("Wrong coffee?" on the bag screen, with the confirmation of point 16 and "Scan or describe another coffee") was removed from the app by the owner. The app no longer offers a change of a bag's coffee. The server's ability (`PUT /shelf/{id}` with a new `bean_id`, brews and ratings moving with the bag) and the store and sync code (`change_bean` outbox operation, `stageCoffeeChange`, the pull of a change made on another device) stay, so queued operations and other devices still work. Moving brews between bags is decided in ADR 0104. A bag with a wrong coffee is fixed by removing it while it has no brews.
+
+The app part (M2-T152) is withdrawn by [ADR 0104](0104-move-brews-between-bags.md); the server part stays. Brews are moved between bags there.

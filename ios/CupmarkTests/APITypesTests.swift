@@ -97,6 +97,7 @@ final class APITypesTests: XCTestCase {
             bagSize: first(Vocabulary.BagSize.self),
             priceBand: last(Vocabulary.PriceBand.self),
             finished: true,
+            finishedDate: day("2026-12-01"),
             position: 3,
             attributeOverrides: makeAttributes()
         )
@@ -224,6 +225,40 @@ final class APITypesTests: XCTestCase {
             creditsLeftThisMonth: 497,
             creditsAllowanceThisMonth: 500
         )
+        let coachShopCandidate = API.CoachShopCandidate(
+            position: 1,
+            rank: 1,
+            fitPercent: 80,
+            roastLevel: try first(Vocabulary.RoastLevel.self),
+            process: try first(Vocabulary.Process.self),
+            origin: try first(Vocabulary.Origin.self),
+            species: try first(Vocabulary.Species.self),
+            variety: try first(Vocabulary.Variety.self),
+            flavourCategories: [.fruity]
+        )
+        let coachShopTaste = API.CoachShopTaste(
+            ratedBrews: 12,
+            wellRatedBrews: 7,
+            roastLevels: [try first(Vocabulary.RoastLevel.self)],
+            processes: [try first(Vocabulary.Process.self)],
+            origins: [try first(Vocabulary.Origin.self)],
+            flavourCategories: [.fruity]
+        )
+        let coachShopRequest = API.CoachShopRequest(
+            vocabularyVersion: Vocabulary.version,
+            language: .en,
+            candidates: [coachShopCandidate],
+            unknownBags: 1,
+            taste: coachShopTaste
+        )
+        let coachShopAnswer = API.CoachShopExplanation(
+            topic: try XCTUnwrap(API.CoachTopic.allCases.first),
+            candidatePositions: [1],
+            text: "The first bag matches the fruity coffees you rate well.",
+            language: .en,
+            creditsLeftThisMonth: 497,
+            creditsAllowanceThisMonth: 500
+        )
         let coachStatus = API.CoachStatus(available: true, creditsLeftThisMonth: 150, creditsAllowanceThisMonth: 150)
         let coachError = API.CoachError(code: try XCTUnwrap(API.CoachErrorCode.allCases.first), retryAfterSeconds: 10)
         let coffeeUrl = "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
@@ -279,15 +314,16 @@ final class APITypesTests: XCTestCase {
             maxBytes: 8_388_608
         )
         let shelfEntry = try makeShelfEntry()
-        let shelfPage = API.ShelfEntryPage(items: [shelfEntry], nextCursor: "page_2")
+        let shelfPage = API.ShelfEntryPage(items: [shelfEntry], nextCursor: "page_2", syncCursor: "sync_1", deletedIds: [id(1)], fullResync: false)
         let brew = try makeBrew()
         let rating = try XCTUnwrap(brew.values.rating)
         let intensities = try XCTUnwrap(rating.intensities)
         let bareParameters = API.BrewParameters(method: brew.values.parameters.method)
-        let brewPage = API.BrewPage(items: [brew, brew], nextCursor: "page_3")
+        let brewPage = API.BrewPage(items: [brew, brew], nextCursor: "page_3", syncCursor: "sync_2", deletedIds: [id(2)], fullResync: false)
         let recipe = try makeRecipe()
-        let recipePage = API.RecipePage(items: [recipe], nextCursor: "page_4")
-        let consent = API.Consent(contributeToAggregates: true, aiCoach: true, coachReview: false)
+        let recipePage = API.RecipePage(items: [recipe], nextCursor: "page_4", syncCursor: "sync_3", deletedIds: [id(3)], fullResync: false)
+        let consent = API.Consent(contributeToAggregates: true, aiCoach: true, coachReview: false, sharingOptOut: false, contributeShelfStatistics: true)
+        let sharing = API.Sharing(countsInAggregates: true, optOutAvailable: true)
         let locale = try XCTUnwrap(VocabularyLanguage.allCases.first)
         let subscription = try API.Subscription(
             productId: XCTUnwrap(API.SubscriptionProduct.allCases.first),
@@ -301,7 +337,7 @@ final class APITypesTests: XCTestCase {
             expiresOn: day("2027-01-01"),
             subscription: subscription
         )
-        let profile = API.Profile(locale: locale, consent: consent, entitlement: entitlement)
+        let profile = API.Profile(locale: locale, consent: consent, entitlement: entitlement, sharing: sharing)
         let profileInput = API.ProfileInput(locale: locale, consent: consent)
         let transaction = API.SubscriptionTransactionRequest(signedTransaction: "aGVhZGVy.cGF5bG9hZA.c2ln")
         let stats = API.CriterionStats(mean: 7.5, spread: 1.5)
@@ -332,7 +368,19 @@ final class APITypesTests: XCTestCase {
             machineStrength: .strong,
             machineAmount: .extraLong
         )
-        let rankingItem = API.RankingItem(beanId: id(7), overall: 8.5)
+        let rankingItem = API.RankingItem(beanId: id(7), overall: 8.5, raters: 3)
+        let shelfCommunityItems = try API.ShelfCommunityStatus.allCases.map { status in
+            API.ShelfCommunityItem(
+                beanId: id(8),
+                status: status,
+                verified: status == .ok || status == .overallOnly ? true : nil,
+                overall: status == .ok || status == .overallOnly ? 8.1 : nil,
+                raters: status == .ok || status == .overallOnly ? 4 : nil,
+                buyAgainShare: status == .ok ? 0.75 : nil,
+                flavourNotes: status == .ok ? [try first(Vocabulary.FlavourNote.self)] : nil
+            )
+        }
+        let shelfCommunity = API.ShelfCommunity(items: shelfCommunityItems)
         let rankingPage = API.RankingPage(status: .ok, items: [rankingItem], nextCursor: "page_5")
         let feedback = try API.FeedbackRequest(
             vocabularyVersion: Vocabulary.version,
@@ -413,6 +461,7 @@ final class APITypesTests: XCTestCase {
         all.append(recipe)
         all.append(recipePage)
         all.append(consent)
+        all.append(sharing)
         all.append(profile)
         all.append(profileInput)
         all.append(subscription)
@@ -426,6 +475,8 @@ final class APITypesTests: XCTestCase {
         all.append(community)
         all.append(rankingItem)
         all.append(rankingPage)
+        all.append(shelfCommunity)
+        all.append(contentsOf: shelfCommunityItems as [any APIObject])
         all.append(topRecipes)
         all.append(topRecipes.ratio ?? API.RatioRange())
         all.append(topRecipes.waterTempC ?? API.TemperatureRange())
@@ -446,6 +497,10 @@ final class APITypesTests: XCTestCase {
         all.append(coachIntensity)
         all.append(coachRequest)
         all.append(coachAnswer)
+        all.append(coachShopCandidate)
+        all.append(coachShopTaste)
+        all.append(coachShopRequest)
+        all.append(coachShopAnswer)
         all.append(coachStatus)
         all.append(coachError)
         all.append(coffee)
@@ -539,16 +594,18 @@ final class APITypesTests: XCTestCase {
             API.BrewParameters.self, API.Scores.self, API.Intensities.self, API.Rating.self,
             API.BrewInput.self, API.Brew.self, API.BrewPage.self,
             API.RecipeInput.self, API.Recipe.self, API.RecipePage.self,
-            API.Consent.self, API.Profile.self, API.ProfileInput.self,
+            API.Consent.self, API.Sharing.self, API.Profile.self, API.ProfileInput.self,
             API.Subscription.self, API.Entitlement.self, API.SubscriptionTransactionRequest.self,
             API.CriterionStats.self, API.CommunityCriteria.self, API.IntensityShares.self, API.CommunityIntensities.self,
             API.MethodOverall.self, API.Community.self, API.RankingItem.self, API.RankingPage.self,
+            API.ShelfCommunityItem.self, API.ShelfCommunity.self,
             API.RatioRange.self, API.TemperatureRange.self, API.GrindRange.self, API.BrewTimeRange.self, API.TopRecipes.self,
             API.FeedbackRequest.self, API.PlacementEventItem.self, API.PlacementEventsRequest.self,
             API.RoasterCountry.self, API.RoasterCountryList.self, API.RoasterSummary.self, API.RoasterPage.self,
             API.TutorialStep.self, API.TutorialMethod.self, API.Tutorials.self,
             API.CoachCriterionReading.self, API.CoachIntensityReading.self, API.CoachExplanationRequest.self,
-            API.CoachExplanation.self, API.CoachStatus.self, API.CoachError.self,
+            API.CoachExplanation.self, API.CoachShopCandidate.self, API.CoachShopTaste.self,
+            API.CoachShopRequest.self, API.CoachShopExplanation.self, API.CoachStatus.self, API.CoachError.self,
             API.CatalogueCoffee.self, API.CatalogueCoffeePage.self, API.CatalogueCoffeeDetail.self,
             API.CatalogueDailyItem.self, API.CatalogueDaily.self, API.HighlightLookCandidate.self, API.LookResultReport.self,
             API.BeanCurated.self, API.CuratedMaker.self, API.CuratedMakerPage.self, API.CuratedCoffeePage.self,
@@ -776,7 +833,7 @@ final class APITypesTests: XCTestCase {
 
     func testTheProfileRequestHasNoEntitlementAndTheProtocolListsAreTheContractsOnes() {
         XCTAssertEqual(API.Schemas.properties["ProfileInput"], ["consent", "locale"])
-        XCTAssertEqual(API.Schemas.properties["Profile"], ["consent", "entitlement", "locale"])
+        XCTAssertEqual(API.Schemas.properties["Profile"], ["consent", "entitlement", "locale", "sharing"])
         XCTAssertEqual(API.Endpoint.putProfile.requestSchema, "ProfileInput")
         XCTAssertEqual(API.EntitlementState.allCases.map(\.rawValue), ["trial", "subscribed", "expired", "free"])
         XCTAssertEqual(API.SubscriptionEnvironment.allCases.map(\.rawValue), ["sandbox", "production"])
@@ -793,8 +850,12 @@ final class APITypesTests: XCTestCase {
         XCTAssertEqual(API.Endpoint.postCoachExplanation.path, "/coach/explanations")
         XCTAssertEqual(API.Endpoint.postCoachExplanation.requestSchema, "CoachExplanationRequest")
         XCTAssertEqual(API.Endpoint.postCoachExplanation.responseSchema, "CoachExplanation")
+        XCTAssertEqual(API.Endpoint.postCoachShopExplanation.path, "/coach/shop_explanations")
+        XCTAssertEqual(API.Endpoint.postCoachShopExplanation.requestSchema, "CoachShopRequest")
+        XCTAssertEqual(API.Endpoint.postCoachShopExplanation.responseSchema, "CoachShopExplanation")
+        XCTAssertNil(API.Schemas.properties["CoachShopRequest"]?.first { ["user_id", "bean_id", "brew_id", "picture", "name", "barcode"].contains($0) })
         XCTAssertEqual(API.Endpoint.getCoachStatus.responseSchema, "CoachStatus")
-        XCTAssertEqual(API.Schemas.properties["Consent"], ["ai_coach", "coach_review", "contribute_to_aggregates"])
+        XCTAssertEqual(API.Schemas.properties["Consent"], ["ai_coach", "coach_review", "contribute_shelf_statistics", "contribute_to_aggregates", "sharing_opt_out"])
         XCTAssertNil(API.Schemas.properties["CoachExplanationRequest"]?.first { ["user_id", "brew_id", "bean_id", "picture"].contains($0) })
     }
 
@@ -867,7 +928,7 @@ final class APITypesTests: XCTestCase {
         XCTAssertEqual(API.Endpoint.getBeanCommunity.documentedErrorStatuses, [400, 401, 403, 404, 429])
         XCTAssertEqual(API.Endpoint.listRankings.responseSchema, "RankingPage")
         XCTAssertEqual(API.Endpoint.listRankings.documentedErrorStatuses, [400, 401, 403, 429])
-        XCTAssertEqual(API.Schemas.properties["RankingItem"], ["bean_id", "overall"])
+        XCTAssertEqual(API.Schemas.properties["RankingItem"], ["bean_id", "overall", "raters"])
     }
 
     // MARK: - Top recipes (M4-T5, ADR 0047)
@@ -920,8 +981,9 @@ final class APITypesTests: XCTestCase {
             XCTAssertEqual(endpoint.method, .post)
             XCTAssertEqual(endpoint.successStatus, 204)
             XCTAssertNil(endpoint.responseSchema)
-            XCTAssertEqual(endpoint.documentedErrorStatuses, [400, 401, 429])
         }
+        XCTAssertEqual(API.Endpoint.postFeedback.documentedErrorStatuses, [400, 401, 429])
+        XCTAssertEqual(API.Endpoint.postPlacementEvents.documentedErrorStatuses, [400, 401, 429, 503])
         XCTAssertEqual(API.Endpoint.postFeedback.path, "/feedback")
         XCTAssertEqual(API.Endpoint.postFeedback.requestSchema, "FeedbackRequest")
         XCTAssertEqual(API.Endpoint.postPlacementEvents.path, "/placement_events")

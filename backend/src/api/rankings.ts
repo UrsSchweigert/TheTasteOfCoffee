@@ -28,17 +28,12 @@ import { CorruptItemError, InvalidCursorError } from '../repository/index.ts';
 import type { RankingFacet, RankingPageRead } from '../repository/index.ts';
 import type { CursorSigner } from './cursor.ts';
 import { empty, json, parseLimit } from './http.ts';
-import { requirePaid } from './paid.ts';
-import type { ApiStore } from './resources.ts';
 import type { CommunityOutcome } from './community.ts';
 
 /** The one read path of ranking pages (AggregateRepository.readRanking). */
 export interface RankingReader {
   readRanking(facet: RankingFacet, options: { readonly limit: number; readonly after?: string }): Promise<RankingPageRead>;
 }
-
-/** What the route needs from the store: the profile (entitlement). */
-export type RankingStore = Pick<ApiStore, 'getProfileRecord'>;
 
 /** The query names this route accepts. */
 export const RANKING_QUERY = ['origin', 'process', 'roast_level', 'method', 'price_band', 'cursor', 'limit'] as const;
@@ -93,26 +88,21 @@ function answer(body: unknown): CommunityOutcome {
 }
 
 /**
- * GET /rankings for `user` (the token's subject) at `now`. `query` has only
+ * GET /rankings for `user` (the token's subject); paid, checked by the router (route flag `paid`). `query` has only
  * names of RANKING_QUERY (http.ts parseQuery). Store and reader errors propagate
  * (the router answers 500; InvalidCursorError is 400).
  */
 export async function listRankings(
-  store: RankingStore,
   reader: RankingReader,
   signer: CursorSigner,
   user: UserId,
   query: ReadonlyMap<string, string>,
-  now: Date,
 ): Promise<CommunityOutcome> {
   const facet = facetOf(query);
   const limit = parseLimit(query.get('limit'));
   if (facet === undefined || limit === undefined) return BAD;
   const given = query.get('cursor');
   if (given !== undefined && !CursorSchema.safeParse(given).success) return BAD;
-
-  const denied = await requirePaid(store, user, now);
-  if (denied !== undefined) return denied;
 
   // A value that is never ranked has no list: an empty page (a cursor for it was never issued).
   if (facet === 'unranked') return given === undefined ? answer({ status: 'ok', items: [] }) : { result: empty(400), error: InvalidCursorError.name };
@@ -124,7 +114,7 @@ export async function listRankings(
 
   const page = await reader.readRanking(facet, lastBean === undefined ? { limit } : { limit, after: lastBean });
   if (page.kind === 'not_available') return answer({ status: 'not_available', items: [] });
-  const items: RankingItem[] = page.items.map((item) => ({ bean_id: item.bean_id, overall: item.overall_tenths / 10 }));
+  const items: RankingItem[] = page.items.map((item) => ({ bean_id: item.bean_id, overall: item.overall_tenths / 10, raters: item.raters }));
   const next = page.next_after === undefined ? {} : { next_cursor: signer.sign(listName(facet), user, Buffer.from(page.next_after, 'utf8').toString('base64url')) };
   return answer({ status: 'ok', items, ...next });
 }

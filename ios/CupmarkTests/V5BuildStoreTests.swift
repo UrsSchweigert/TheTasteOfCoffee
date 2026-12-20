@@ -23,12 +23,13 @@ final class V5BuildStoreTests: XCTestCase {
     private let beanVersion = 6
     private var folders: [URL] = []
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         for folder in folders {
             try? FileManager.default.removeItem(at: folder)
         }
         folders = []
-        try super.tearDownWithError()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private let account = StoreAccountID(stableID: "v5-build-store")
@@ -164,11 +165,10 @@ final class V5BuildStoreTests: XCTestCase {
         XCTAssertFalse(store.context.hasChanges)
     }
 
-    /// The fixture was written with store schema 9 by a real build; this build opens it with the current schema
-    /// (10 with M7-T26, 11 with M9-T4) through the lightweight stages. Its bean has no catalogue coffee, the queue is unchanged, opening rewrites
-    /// nothing, and a catalogue coffee given to the bean then is stored.
+    /// The fixture was written with store schema 9 by a real build; this build opens it with the one baseline schema
+    /// (version 13 since M19-T83), which SwiftData migrates to from the model the file keeps. Its bean has no catalogue
+    /// coffee, the queue is unchanged, opening rewrites nothing, and a catalogue coffee given to the bean then is stored.
     func testTheStoreOfAV5BuildOpensWithSchema10AndItsBeanHasNoCatalogueCoffee() throws {
-        XCTAssertTrue(CupmarkMigrationPlan.schemas.contains { schema in schema == CupmarkSchemaV11.self })
         let coffee = API.BeanCatalogueCoffee(
             catalogueCoffeeId: id(801),
             name: "Made-up Washed Lot",
@@ -193,9 +193,8 @@ final class V5BuildStoreTests: XCTestCase {
             XCTAssertEqual(try queue(store), ["update brew", "create brew"])
             XCTAssertFalse(store.context.hasChanges, "opening rewrites nothing")
 
-            try store.write {
-                bean.catalogueCoffee = coffee
-                try store.save()
+            try store.writeAndSave {
+                try store.sameItem(bean).catalogueCoffee = coffee
             }
         }
         let reopened = try AccountStore.open(for: account, in: folder)

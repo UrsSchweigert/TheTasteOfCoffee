@@ -38,7 +38,7 @@ final class BagGraphicTests: XCTestCase {
         XCTAssertTrue(screen.contains(".bagBackdrop(graphicChoice)"), "the backdrop and the top box share one choice")
         XCTAssertFalse(screen.contains(".backdrop"), "the photo-derived backdrop of the look is not used")
         XCTAssertFalse(screen.contains("backdropPicture"))
-        let theme = try String(contentsOf: root.appendingPathComponent("Theme/Theme.swift"), encoding: .utf8)
+        let theme = try String(contentsOf: root.appendingPathComponent("Theme/ThemeBagBackdrop.swift"), encoding: .utf8)
         XCTAssertFalse(theme.contains("picture: CGImage"), "the layer takes the choice, no picture of its own")
     }
 }

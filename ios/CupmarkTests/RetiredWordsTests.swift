@@ -98,6 +98,11 @@ final class RetiredWordsTests: XCTestCase {
     private func findings(_ variants: [Retired], in strings: [String: String]) -> [String] {
         var found: [String] = []
         for (key, text) in strings.sorted(by: { lhs, rhs in lhs.key < rhs.key }) {
+            // The shelf statistics wording is the owner's approved text, used exactly (ADR 0086 addendum, 2026-12-19): its
+            // first-person "Mein Regal" is a consent sentence, like "meine Bewertungen" above.
+            if key.hasPrefix("shelf_stats.") {
+                continue
+            }
             for retired in variants where matches(retired, in: text) {
                 found.append("\(key): \(text) (\(retired.why))")
             }

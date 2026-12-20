@@ -1,6 +1,6 @@
 # 0052 Editing a bag's bean characteristics after the bean exists: a per-user override on the shelf entry
 
-- Status: accepted (2026-12-01, the lead under ADR 0014: no invariant changes, no cloud cost; drafted for task M2-T96)
+- Status: accepted (2026-12-01, the lead under ADR 0014: no invariant changes, no cloud cost; drafted for task M2-T96); superseded in part by ADR 0079 (see the dated lines below)
 - Date: 2026-12-01
 - Decided by: lead (ADR 0014), on the recommendation below
 - 2026-12-07: superseded in part by [ADR 0079](0079-minimum-of-3-distinct-raters.md): the minimum number of distinct raters is 3, not 5. The text below is unchanged.

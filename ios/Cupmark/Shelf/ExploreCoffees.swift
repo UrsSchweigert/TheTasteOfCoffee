@@ -9,6 +9,7 @@ extension ExploreCoffee {
         guard let entries = try? store.shelfEntries() else {
             return []
         }
+        let averages = (try? store.shelfAverages(of: entries)) ?? [:]
         var seen: Set<String> = []
         var result: [ExploreCoffee] = []
         for entry in entries {
@@ -17,7 +18,8 @@ extension ExploreCoffee {
             }
             seen.insert(beanID)
             let title = ShelfBeanSummary(bag: entry).title(vocabulary: vocabulary, language: language)
-            result.append(ExploreCoffee(beanID: beanID, title: title))
+            let shown = averages[entry.localID]
+            result.append(ExploreCoffee(beanID: beanID, title: title, ownRating: (shown?.product ?? shown?.bag)?.mean))
         }
         return result
     }

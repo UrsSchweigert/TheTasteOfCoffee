@@ -19,6 +19,7 @@ import {
   NIGHTLY_FLEXIBLE_WINDOW_MINUTES,
   NIGHTLY_MAX_RETRY_ATTEMPTS,
   NIGHTLY_MEMORY_MB,
+  NIGHTLY_SCAN_SEGMENTS,
   NIGHTLY_SCHEDULE,
   NIGHTLY_SCHEDULE_TIMEZONE,
   NIGHTLY_TIMEOUT_SECONDS,
@@ -27,6 +28,8 @@ import type { StageName, StageSettings } from './config.ts';
 import type { CupmarkData } from './data.ts';
 import { jobsGroupName } from './export.ts';
 import { cupmarkFunction, functionName } from './functions.ts';
+import { SHARING_SWITCH_ENV, sharingSwitchParameter, sharingSwitchReadStatement } from './sharing.ts';
+import { SHELF_STATS_LEADING_KEYS, SHELF_STATS_SWITCH_ENV, SHELF_STATS_WRITE_ACTIONS, shelfStatsSwitchParameter, shelfStatsSwitchReadStatement } from './shelf-stats.ts';
 
 /** Exactly what the job does to the table: a full scan, then batched puts and deletes of aggregate items. */
 export const NIGHTLY_WRITE_ACTIONS = ['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:PutItem'] as const;
@@ -82,7 +85,10 @@ export class CupmarkNightly extends Construct {
       // The Scheduler invokes asynchronously, so Lambda would retry a throwing run twice by itself
       // (up to 6 h). One retry at most overall: Lambda's are off, the Scheduler's one stays.
       retryAttempts: 0,
-      environment: { TABLE_NAME: data.table.tableName },
+      environment: {
+        TABLE_NAME: data.table.tableName, SCAN_SEGMENTS: String(NIGHTLY_SCAN_SEGMENTS), [SHARING_SWITCH_ENV]: sharingSwitchParameter(stage),
+        [SHELF_STATS_SWITCH_ENV]: shelfStatsSwitchParameter(stage),
+      },
       statements: [
         new iam.PolicyStatement({
           sid: 'ScanTable',
@@ -105,6 +111,17 @@ export class CupmarkNightly extends Construct {
           // `AUDIT#<YYYY-MM>` only (auditLogKey in backend/src/repository/keys.ts).
           conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...NIGHTLY_AUDIT_PARTITIONS] } },
         }),
+        // ADR 0102 point 8: one read of the sharing switch, nothing else in SSM.
+        sharingSwitchReadStatement(this, stage),
+        // ADR 0086 points 5 and 6: replace the statistics items (switch on) or delete them (switch off), in their one
+        // admin-only partition and nowhere else. No Query, no read of anything new: the Scan above finds them.
+        new iam.PolicyStatement({
+          sid: 'WriteShelfStats',
+          actions: [...SHELF_STATS_WRITE_ACTIONS],
+          resources: [data.table.tableArn],
+          conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...SHELF_STATS_LEADING_KEYS] } },
+        }),
+        shelfStatsSwitchReadStatement(this, stage),
       ],
     });
 

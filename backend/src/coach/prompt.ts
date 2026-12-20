@@ -23,7 +23,7 @@ type Labels = Readonly<Record<string, Readonly<Record<string, string>>>>;
 const LABELS: Readonly<Record<Locale, Labels>> = { en: en.labels, de: de.labels };
 
 /** The fixed words of the template, per language. Not a vocabulary list: the ids come from contracts/. */
-const WORDS = {
+export const WORDS = {
   en: {
     language: 'English',
     address: 'Address the person as "you".',
@@ -103,7 +103,8 @@ export function promptTokens(prompt: CoachPrompt): number {
   return estimateTokens(prompt.system) + estimateTokens(prompt.user);
 }
 
-function label(language: Locale, list: string, id: string): string {
+/** The label of a vocabulary id in a language, from contracts/i18n. A missing one is a broken contract file. */
+export function label(language: Locale, list: string, id: string): string {
   const entries = LABELS[language][list];
   const word = entries !== undefined && Object.hasOwn(entries, id) ? entries[id] : undefined;
   // The request passed the vocabulary check, so every id has a label; a missing one is a broken contract file.

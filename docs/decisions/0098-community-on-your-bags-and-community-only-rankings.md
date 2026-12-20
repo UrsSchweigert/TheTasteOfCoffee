@@ -1,6 +1,6 @@
 # 0098 Community numbers on your own bags, and rankings that are community only
 
-- Status: accepted (lead, ADR 0014); three points are open for the owner as preferences (below), none changes cost
+- Status: accepted (lead, ADR 0014); the three preferences were answered by the owner on 2026-12-14 (below)
 - Date: 2026-12-14
 - Decided by: lead (ADR 0014), task M4-T45, on the owner's request of 2026-12-07 ("put this display and information on my coffees on the title screen, where all my coffees are listed anyway, and use the community rankings for community ratings only")
 - Note: the backlog said "ADR 0074 decides the layout"; 0074 is the design review quick wins, so this is 0098.
@@ -35,11 +35,11 @@ The Explore screen lists "Your coffees" and the rankings as text rows. The owner
 - One `getBeanCommunity` per bag: one request per bag on every opening, against the shared throttle. Rejected.
 - Community lines on the "All bags" cards: kept as owner question 1.
 
-## Open for the owner (preferences, no cost difference except 3)
+## Owner answers (2026-12-14; the recommended option each time)
 
-1. Tags under the shelf's bags (recommended) or community lines on the "All bags" cards.
-2. "Rate it to see" on a free person's unrated bags (recommended) or an empty slot.
-3. Ranking pictures without CoffeeDB pictures (recommended) or with them (more picture requests and server work, uses the daily picture allowance).
+1. Tags under the shelf's bags, not lines on the "All bags" cards.
+2. "Rate it to see" on a free person's unrated bags, not an empty slot.
+3. Ranking pictures without CoffeeDB pictures (no extra picture requests or server work).
 
 ## Consequences
 

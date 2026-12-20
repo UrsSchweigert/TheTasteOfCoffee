@@ -104,7 +104,7 @@ describe('settled', () => {
 
 describe('the global cap and the brake', () => {
   it('fits while one more worst case stays at or under the cap; warns at 80 percent', () => {
-    const worst = 1500 * 110 + 400 * 550;
+    const worst = 1500 * 1100 + 400 * 5500;
     expect(globalFits(config.globalCapNano - worst, config)).toBe(true);
     expect(globalFits(config.globalCapNano - worst + 1, config)).toBe(false);
     expect(globalWarning(config.globalCapNano * 0.8 - 1, config)).toBe(false);

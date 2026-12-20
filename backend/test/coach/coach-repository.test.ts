@@ -15,7 +15,7 @@ const ALICE = verifiedUserId('3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718');
 const PAID = 500 * UNITS_PER_CREDIT;
 const T0 = new Date('2026-12-14T10:00:00.000Z');
 const at = (seconds: number): Date => new Date(T0.getTime() + seconds * 1000);
-const WORST_NANO = 1500 * 110 + 400 * 550;
+const WORST_NANO = 1500 * 1100 + 400 * 5500;
 
 function repository(table: FakeTable, overrides: Parameters<typeof testConfig>[0] = {}): CoachRepository {
   return new CoachRepository({ client: table.client, tableName: 'cupmark-test-main', config: testConfig(overrides), sleep: () => new Promise((resolve) => setImmediate(resolve)) });
@@ -43,7 +43,7 @@ describe('the coach repository', () => {
     expect(after).toBe(2700);
     expect(table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ rev: 2, monthUnits: 2700, dayUnits: 2700 });
     expect(table.get(userPk(ALICE), 'COACH#STATE')?.lock).toBeUndefined();
-    expect(table.get('COACH_SPEND#2026-12', 'META')).toMatchObject({ spendNano: 1200 * 110 + 300 * 550 });
+    expect(table.get('COACH_SPEND#2026-12', 'META')).toMatchObject({ spendNano: 1200 * 1100 + 300 * 5500 });
   });
 
   it('a released call gives the month back and keeps the global reservation', async () => {
@@ -68,16 +68,16 @@ describe('the coach repository', () => {
 
   it('concurrent requests of many accounts cannot pass the global cap', async () => {
     const table = new FakeTable();
-    // 1 US cent is 10,000,000 nano-USD: 25 worst cases fit, the 26th does not.
-    const coach = repository(table, { global_cap_usd_cents: 1 });
+    // 2 US cents are 20,000,000 nano-USD: 5 worst cases (3,850,000 each at the Haiku 4.5 price) fit, the 6th does not.
+    const coach = repository(table, { global_cap_usd_cents: 2 });
     const outcomes = await Promise.all(Array.from({ length: 40 }, (_, n) => coach.reserve(user(n + 1), T0, PAID)));
-    expect(okCount(outcomes)).toBe(25);
+    expect(okCount(outcomes)).toBe(5);
     for (const outcome of outcomes) if (!outcome.ok) expect(outcome.refusal).toEqual({ code: 'not_available' });
     const spend = table.get('COACH_SPEND#2026-12', 'META')?.spendNano;
-    expect(spend).toBe(25 * WORST_NANO);
-    expect(Number(spend)).toBeLessThanOrEqual(10_000_000);
+    expect(spend).toBe(5 * WORST_NANO);
+    expect(Number(spend)).toBeLessThanOrEqual(20_000_000);
     // Refused accounts have no item at all.
-    expect(table.partition('USER#')).toHaveLength(25);
+    expect(table.partition('USER#')).toHaveLength(5);
     expect(await coach.globalAvailable(T0)).toBe(false);
   });
 

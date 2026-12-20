@@ -39,14 +39,15 @@ describe('the admin write code', () => {
   it('is the only module that writes the moderation items and the placement registry', () => {
     // Writers are those that name the key builder next to a write command; the app's shelf create only checks the item inside a transaction.
     const writers = files.filter((f) => /moderatedBeanKey|placementRegistryKey/.test(code(f)) && /\bPutCommand\b|\bDeleteCommand\b|\bUpdateCommand\b|Put:|Delete:|Update:/.test(code(f))).map(rel).sort();
-    expect(writers).toEqual([WRITE_REPOSITORY, 'repository/repository.ts'].sort());
+    // M19-T36: the app repository's code moved into files per family; the shelf file holds the ConditionCheck, the counters file the registry read.
+    expect(writers).toEqual([WRITE_REPOSITORY, 'repository/repository-counters.ts', 'repository/repository-shelf.ts'].sort());
     // repository.ts holds the registry only for its read, and the moderation item only as a ConditionCheck.
-    const app = code(join(SRC, 'repository', 'repository.ts'));
+    const app = code(join(SRC, 'repository', 'repository-shelf.ts'));
     expect(app).not.toMatch(/Item:\s*\{[^}]*moderatedBeanKey/);
     expect(app.match(/moderatedBeanKey/g)?.length).toBe(2);
     // The one use is the ConditionCheck builder, which only the shelf create and replace put into their transactions.
     expect(app).toMatch(/Key: moderatedBeanKey\(beanId\),\s*ConditionExpression: 'attribute_not_exists\(pk\) OR #state <> :blocked'/);
-    expect(app.match(/ConditionCheck: this\.#beanNotBlocked\(/g)?.length).toBe(2);
+    expect(app.match(/ConditionCheck: beanNotBlocked\(/g)?.length).toBe(2);
   });
 
   it('only the write entry builds the write repository, and the app\'s router and handler know nothing of the admin write', () => {

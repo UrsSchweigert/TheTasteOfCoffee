@@ -86,8 +86,7 @@ final class BagCharacteristicsUITests: XCTestCase {
         let text = element("info-shelf-entry-attributes-footer-text", in: app)
         XCTAssertTrue(text.waitForExistence(timeout: 10), "the explanation did not open")
         app.buttons["info-shelf-entry-attributes-footer-close"].tap()
-        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: text)
-        XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 10), .completed, "Close did not close it")
+        XCTAssertTrue(UITestKit.waitUntilClosed(text, behind: icon), "Close did not close it")
         XCTAssertEqual(header.value as? String, "Expanded", "the icon's tap must not toggle the group")
         header.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
         let collapsed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Collapsed"), object: header)
@@ -133,8 +132,7 @@ final class BagCharacteristicsUITests: XCTestCase {
         XCTAssertTrue(ownInfoText.label.contains("your value for this bag"), "the info says what Own means: \(ownInfoText.label)")
         XCTAssertTrue(ownInfoText.label.contains("A change applies to this bag only"), "the info keeps its first paragraph: \(ownInfoText.label)")
         app.buttons["info-shelf-entry-attributes-footer-close"].tap()
-        let infoClosed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: ownInfoText)
-        XCTAssertEqual(XCTWaiter().wait(for: [infoClosed], timeout: 10), .completed, "Close did not close the info")
+        XCTAssertTrue(UITestKit.waitUntilClosed(ownInfoText, behind: ownInfo), "Close did not close the info")
 
         // The reference card in the averages section no longer draws the roast swatches (M2-T110): one place sets
         // and shows the level, the swatches above.

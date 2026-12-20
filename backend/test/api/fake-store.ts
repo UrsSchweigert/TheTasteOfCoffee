@@ -36,6 +36,8 @@ import {
   shelfEntryKey,
   userPk,
 } from '../../src/repository/index.ts';
+import type { ChangePage, ChangeQuery, IdempotencyEntry, IdempotencyWrite, IdempotentRoute } from '../../src/repository/index.ts';
+import { IdempotencyKeyTakenError, SYNC_OVERLAP_MS } from '../../src/repository/index.ts';
 import type { BeanRecord, ListOptions, NewBean, NewFeedback, OpenFoodFactsCacheEntry, Page } from '../../src/repository/index.ts';
 import { FEEDBACK_RETENTION_MONTHS, InvalidValuesError, OPEN_FOOD_FACTS_MISS_TTL_SECONDS, feedbackDailyKey, feedbackKey, lookupCounterKey, openFoodFactsCacheKey } from '../../src/repository/index.ts';
 import {
@@ -49,7 +51,8 @@ import {
   labelPhotoUploadCounterKey,
   pendingLabelPhotoKey,
 } from '../../src/repository/index.ts';
-import type { PendingLabelPhoto } from '../../src/repository/index.ts';
+import type { PendingLabelPhoto, ShelfCommunityScope } from '../../src/repository/index.ts';
+import { SHELF_COMMUNITY_LIMIT } from '../../src/repository/index.ts';
 import { AccountDeletedError, CatalogueCoffeeTakenError, TOMBSTONE_TTL_SECONDS } from '../../src/repository/index.ts';
 import type { AccountPhotos, AccountTombstone, ExportItems, ProfileRecord } from '../../src/repository/index.ts';
 import type { StoredSubscription } from '../../src/entitlement/entitlement.ts';
@@ -172,9 +175,52 @@ export class FakeStore implements ApiStore {
     return Promise.resolve(page(entries, options, (sk) => parseShelfSortKey(sk) !== undefined));
   }
 
-  public createShelfEntry(user: UserId, input: ShelfEntryInput): Promise<ShelfEntry> {
+  /** The whole list as the repository's full pull answers it; an incremental pull (`since`) is tested against the repository, not here. */
+  async #changes<T>(since: number | undefined, query: ChangeQuery, list: (options: ListOptions) => Promise<Page<T>>): Promise<ChangePage<T>> {
+    if (since !== undefined) throw new Error('FakeStore does not serve updated_since; test it with the repository (test/api/sync-changes.test.ts)');
+    const cursor = query.cursor;
+    if (cursor !== undefined && !cursor.startsWith('I')) throw new InvalidValuesError('invalid cursor');
+    const read = await list({ ...(query.limit === undefined ? {} : { limit: query.limit }), ...(cursor === undefined || cursor === 'I' ? {} : { cursor: cursor.slice(1) }) });
+    return { items: read.items, deletedIds: [], ...(read.nextCursor === undefined ? {} : { nextCursor: `I${read.nextCursor}` }), stamp: query.stamp ?? this.now.getTime() - SYNC_OVERLAP_MS };
+  }
+
+  public listShelfChanges(user: UserId, query: ChangeQuery): Promise<ChangePage<ShelfEntry>> {
+    return this.#changes(query.since, query, (options) => this.listShelfEntries(user, options));
+  }
+
+  public listBrewChanges(user: UserId, query: ChangeQuery): Promise<ChangePage<Brew>> {
+    return this.#changes(query.since, query, (options) => this.listBrews(user, options));
+  }
+
+  public listRecipeChanges(user: UserId, query: ChangeQuery): Promise<ChangePage<Recipe>> {
+    return this.#changes(query.since, query, (options) => this.listRecipes(user, options));
+  }
+
+  /** The Idempotency-Keys, by `<pk>|<route>|<key>`: what the repository keeps in `IDEM#` items. */
+  public readonly idempotencyKeys = new Map<string, { bodyHash: string; resultId: string; expiresAt: number }>();
+
+  public getIdempotencyEntry(user: UserId, route: IdempotentRoute, key: string): Promise<IdempotencyEntry | undefined> {
+    this.calls.push('getIdempotencyEntry');
+    const found = this.idempotencyKeys.get(`${userPk(user)}|${route}|${key.toLowerCase()}`);
+    return Promise.resolve(found === undefined || found.expiresAt <= this.#seconds() ? undefined : { bodyHash: found.bodyHash, resultId: found.resultId });
+  }
+
+  /** The key's part of a create, in the same step as the create (the repository does it in the same transaction). */
+  #storeKey(user: UserId, write: IdempotencyWrite | undefined, resultId: string): void {
+    if (write === undefined) return;
+    const id = `${userPk(user)}|${write.route}|${write.key.toLowerCase()}`;
+    const live = this.idempotencyKeys.get(id);
+    if (live !== undefined && live.expiresAt > this.#seconds() && live.resultId !== write.replaces) throw new IdempotencyKeyTakenError('the idempotency key was used');
+    this.idempotencyKeys.set(id, { bodyHash: write.bodyHash, resultId, expiresAt: this.#seconds() + 24 * 60 * 60 });
+  }
+
+  public createShelfEntry(user: UserId, input: ShelfEntryInput, idempotency?: IdempotencyWrite): Promise<ShelfEntry> {
     this.calls.push('createShelfEntry');
-    return this.#write(user, () => this.#createShelfEntry(user, input));
+    return this.#write(user, async () => {
+      const entry = await this.#createShelfEntry(user, input);
+      this.#storeKey(user, idempotency, entry.shelf_entry_id);
+      return entry;
+    });
   }
 
   #createShelfEntry(user: UserId, input: ShelfEntryInput): Promise<ShelfEntry> {
@@ -241,9 +287,13 @@ export class FakeStore implements ApiStore {
     return Promise.resolve(page(entries, options, (sk) => parseBrewSortKey(sk) !== undefined));
   }
 
-  public createBrew(user: UserId, input: BrewInput): Promise<Brew> {
+  public createBrew(user: UserId, input: BrewInput, idempotency?: IdempotencyWrite): Promise<Brew> {
     this.calls.push('createBrew');
-    return this.#write(user, () => this.#createBrew(user, input));
+    return this.#write(user, async () => {
+      const brew = await this.#createBrew(user, input);
+      this.#storeKey(user, idempotency, brew.brew_id);
+      return brew;
+    });
   }
 
   #createBrew(user: UserId, input: BrewInput): Promise<Brew> {
@@ -291,15 +341,37 @@ export class FakeStore implements ApiStore {
     return Promise.resolve([...p.brews.values()].some((brew) => brew.values.rating !== undefined && p.shelf.get(brew.values.shelf_entry_id)?.values.bean_id === beanId));
   }
 
+  /** Like the repository: current beans in shelf order (position, then creation order, then id), at most 50, and the beans of the caller's rated brews. */
+  public shelfCommunityScope(user: UserId, options: { readonly withRated: boolean }): Promise<ShelfCommunityScope> {
+    this.calls.push('shelfCommunityScope');
+    const p = this.#of(user);
+    const order = [...p.shelf.values()].map((entry, index) => ({ entry, index }));
+    const current = order
+      .filter(({ entry }) => entry.values.finished !== true)
+      .sort((a, b) => (a.entry.values.position ?? Infinity) - (b.entry.values.position ?? Infinity) || a.index - b.index || a.entry.shelf_entry_id.localeCompare(b.entry.shelf_entry_id));
+    const beanIds = [...new Set(current.map(({ entry }) => entry.values.bean_id))].slice(0, SHELF_COMMUNITY_LIMIT);
+    if (!options.withRated) return Promise.resolve({ beanIds });
+    const rated = new Set<string>();
+    for (const brew of p.brews.values()) {
+      const bean = p.shelf.get(brew.values.shelf_entry_id)?.values.bean_id;
+      if (brew.values.rating !== undefined && bean !== undefined) rated.add(bean);
+    }
+    return Promise.resolve({ beanIds, ratedBeanIds: rated });
+  }
+
   public listRecipes(user: UserId, options: ListOptions = {}): Promise<Page<Recipe>> {
     this.calls.push('listRecipes');
     const entries = [...this.#of(user).recipes.values()].map((item) => ({ sk: recipeKey(user, item.recipe_id).sk, item }));
     return Promise.resolve(page(entries, options, (sk) => parseRecipeSortKey(sk) !== undefined));
   }
 
-  public createRecipe(user: UserId, input: RecipeInput): Promise<Recipe> {
+  public createRecipe(user: UserId, input: RecipeInput, idempotency?: IdempotencyWrite): Promise<Recipe> {
     this.calls.push('createRecipe');
-    return this.#write(user, () => this.#createRecipe(user, input));
+    return this.#write(user, async () => {
+      const recipe = await this.#createRecipe(user, input);
+      this.#storeKey(user, idempotency, recipe.recipe_id);
+      return recipe;
+    });
   }
 
   #createRecipe(user: UserId, input: RecipeInput): Promise<Recipe> {
@@ -336,7 +408,7 @@ export class FakeStore implements ApiStore {
     return Promise.resolve();
   }
 
-  public createBean(input: NewBean, caller?: UserId): Promise<BeanRecord> {
+  public createBean(input: NewBean, caller?: UserId, idempotency?: IdempotencyWrite): Promise<BeanRecord> {
     this.calls.push('createBean');
     if (caller !== undefined && (this.tombstones.get(userPk(caller))?.expiresAt ?? 0) > this.#seconds()) {
       return Promise.reject(new AccountDeletedError('the account is deleted'));
@@ -347,6 +419,13 @@ export class FakeStore implements ApiStore {
     if (coffee !== undefined && barcode !== undefined) return Promise.reject(new InvalidValuesError('a catalogue coffee bean has no barcode'));
     if (coffee !== undefined && this.catalogueCoffees.has(coffee.catalogueCoffeeId)) return Promise.reject(new CatalogueCoffeeTakenError('taken'));
     const beanId = this.#newId();
+    if (caller !== undefined) {
+      try {
+        this.#storeKey(caller, idempotency, beanId);
+      } catch (error) {
+        return Promise.reject(error instanceof Error ? error : new Error('idempotency'));
+      }
+    }
     const record: BeanRecord = {
       bean: {
         bean_id: beanId,
@@ -552,8 +631,8 @@ export class FakeStore implements ApiStore {
       this.profileMeta.set(pk, { ...meta, createdAt: meta.createdAt ?? this.now.toISOString() });
       // Like the repository: a coach consent flag the write leaves out keeps its stored value (ADR 0078).
       const before = this.profiles.get(pk)?.consent;
-      const consent = { ...profile.consent };
-      for (const flag of ['ai_coach', 'coach_review'] as const) {
+      const consent = { ...profile.consent, contribute_shelf_statistics: profile.consent.contribute_shelf_statistics ?? false };
+      for (const flag of ['ai_coach', 'coach_review', 'sharing_opt_out'] as const) {
         const kept = before?.[flag];
         if (consent[flag] === undefined && kept !== undefined) consent[flag] = kept;
       }
@@ -660,6 +739,12 @@ export class FakeStore implements ApiStore {
     this.#partitions.delete(pk);
     if (this.profiles.delete(pk)) deleted += 1;
     this.profileMeta.delete(pk);
+    for (const id of [...this.idempotencyKeys.keys()]) {
+      if (id.startsWith(`${pk}|`)) {
+        this.idempotencyKeys.delete(id);
+        deleted += 1;
+      }
+    }
     for (const map of [this.lookupCounters, this.pendingPhotos, this.userPhotos, this.photoCounts, this.uploadCounters, this.feedbackItems, this.feedbackCounters] as Map<string, unknown>[]) {
       for (const id of [...map.keys()]) {
         if (id.startsWith(`${pk}|`)) {

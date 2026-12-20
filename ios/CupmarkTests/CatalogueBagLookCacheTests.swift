@@ -8,10 +8,16 @@ import XCTest
 @MainActor
 final class CatalogueBagLookCacheTests: XCTestCase {
     /// A clock the test moves by hand.
-    private final class Clock: @unchecked Sendable {
-        var now: Date
+    private final class Clock: Sendable {
+        private let current: Locked<Date>
+
+        var now: Date {
+            get { current.value }
+            set { current.value = newValue }
+        }
+
         init(_ now: Date) {
-            self.now = now
+            current = Locked(now)
         }
     }
 
@@ -19,10 +25,11 @@ final class CatalogueBagLookCacheTests: XCTestCase {
     private let clock = Clock(Date())
     private var servers: [AnyObject] = []
 
-    override func tearDown() {
+    override func tearDown() async throws {
         servers = []
         try? FileManager.default.removeItem(at: root)
-        super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private var folder: URL {
@@ -151,8 +158,8 @@ final class CatalogueBagLookCacheTests: XCTestCase {
         BagLookStore(directory: root.appending(path: "Own", directoryHint: .isDirectory))
     }
 
-    private static let pickedCoffeeID = "01JD0000000000000000000CF1"
-    private static let pickedPictureID = "01JD0000000000000000000PC1"
+    private nonisolated static let pickedCoffeeID = "01JD0000000000000000000CF1"
+    private nonisolated static let pickedPictureID = "01JD0000000000000000000PC1"
 
     private func makeStore(maskRect: CGRect? = BagLookFixtures.package, onMask: @escaping @Sendable () -> Void = {}) throws -> AccountStore {
         let store = try AccountStore.inMemory()
@@ -171,10 +178,10 @@ final class CatalogueBagLookCacheTests: XCTestCase {
             name: "Picked Lot",
             coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
         )
-        let bean = StoredBean(api)
-        try store.addBean(bean, syncState: .synced)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
-        try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        var bean = StoredBean(api)
+        try store.addBean(&bean, syncState: .synced)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
+        try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
         return entry
     }
 

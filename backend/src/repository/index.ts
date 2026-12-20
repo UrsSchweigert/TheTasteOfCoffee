@@ -14,20 +14,33 @@ export {
   OPEN_FOOD_FACTS_MISS_TTL_SECONDS,
   PENDING_LABEL_PHOTO_TTL_SECONDS,
   PLACEMENT_COUNTER_RETENTION_MONTHS,
+  PLACEMENT_WRITE_ATTEMPTS,
   Repository,
   TOMBSTONE_TTL_SECONDS,
+  WRITE_RATE_TTL_SECONDS,
 } from './repository.ts';
 export type { AccountPhotos, AccountTombstone, ExportFeedback, ExportItems, LabelPhoto, ProfileRecord } from './repository.ts';
-export type { BeanCatalogueCoffeeRef, BeanRecord, BeanStatus, ListOptions, NewBean, NewFeedback, OpenFoodFactsCacheEntry, Page, PendingLabelPhoto, RepositoryOptions } from './repository.ts';
+export type { BeanCatalogueCoffeeRef, BeanRecord, BeanStatus, BrewKeyLayout, ListOptions, NewBean, NewFeedback, OpenFoodFactsCacheEntry, Page, PendingLabelPhoto, RepositoryOptions } from './repository.ts';
+export {
+  IDEMPOTENCY_TTL_SECONDS,
+  SYNC_DELETED_PAGE,
+  SYNC_DELETED_TTL_SECONDS,
+  SYNC_MARKER_SLACK_MS,
+  SYNC_OVERLAP_MS,
+  SYNC_RESYNC_WINDOW_MS,
+} from './repository-types.ts';
+export type { ChangePage, ChangeQuery, IdempotencyEntry, IdempotencyWrite } from './repository-sync.ts';
 export { REVIEW_QUEUE_INDEX, STREAM_VIEW_TYPE, TABLE_ATTRIBUTES, tableKeySchema } from './table.ts';
 export type { TableKeySchema } from './table.ts';
+export { SHELF_COMMUNITY_LIMIT } from './repository-shelf-community.ts';
+export type { ShelfCommunityScope } from './repository-shelf-community.ts';
 export { AggregateRepository } from './aggregate-repository.ts';
 export type { AggregateRepositoryOptions, RankedBean, RankingPageRead } from './aggregate-repository.ts';
-export type { AggregateRead, CriterionFigures, ServedAggregate, ServedRange, TopRead } from './aggregate-read.ts';
+export type { AggregateRead, BeanAggregateRead, CriterionFigures, ServedAggregate, ServedRange, TopRead } from './aggregate-read.ts';
 export { AGGREGATE_BATCH_ATTEMPTS, AGGREGATE_BATCH_CONCURRENCY, AGGREGATE_BATCH_SIZE } from './aggregate-write.ts';
 export type { WriteReport } from './aggregate-write.ts';
-export { SCAN_PAGE_SIZE } from './scan.ts';
-export type { RebuildScan } from './scan.ts';
+export { DEFAULT_SCAN_SEGMENTS, SCAN_PAGE_SIZE } from './scan.ts';
+export type { RebuildScan, ScanAndRebuild } from './scan.ts';
 export type { ExistingAggregates } from './existing-aggregates.ts';
 export { AUDIT_ONCE_TTL_SECONDS, AUDIT_RETENTION_MONTHS, AUDIT_WRITE_TIMEOUT_MS, AuditRepository } from './audit-repository.ts';
 export type { AuditRepositoryOptions } from './audit-repository.ts';

@@ -47,8 +47,8 @@ final class ShelfAttributeOverrideTests: XCTestCase {
 
     @discardableResult
     private func addBrew(to entry: StoredShelfEntry, in store: AccountStore) throws -> StoredBrew {
-        let brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         return brew
     }
 
@@ -86,8 +86,8 @@ final class ShelfAttributeOverrideTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         try addBrew(to: entry, in: store)
-        let other = StoredBean(try beanWithoutSpecies(otherBeanID))
-        try store.addBean(other, syncState: .synced)
+        var other = StoredBean(try beanWithoutSpecies(otherBeanID))
+        try store.addBean(&other, syncState: .synced)
         let bean = try XCTUnwrap(entry.bean)
         let darkest = try StoreFixtures.last(Vocabulary.RoastLevel.self)
 
@@ -235,10 +235,10 @@ final class ShelfAttributeOverrideTests: XCTestCase {
     func testTheReferenceAndTheAssumedArabicaFallbackReadTheAttributesInUse() throws {
         XCTAssertFalse(TasteReferenceSet.bundled.groups.isEmpty, "the bundled reference loads")
         let store = try AccountStore.inMemory()
-        let bean = StoredBean(try beanWithoutSpecies(otherBeanID))
-        try store.addBean(bean, syncState: .synced)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
-        try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        var bean = StoredBean(try beanWithoutSpecies(otherBeanID))
+        try store.addBean(&bean, syncState: .synced)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
+        try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
         try addBrew(to: entry, in: store)
         let model = try editor(.edit(entry.localID), store)
 
@@ -333,12 +333,12 @@ final class ShelfAttributeOverrideTests: XCTestCase {
     private func syncedEntry(_ harness: Harness) throws -> StoredShelfEntry {
         let apiBean = try StoreFixtures.bean()
         harness.server.backend.seed(bean: apiBean)
-        let bean = StoredBean(apiBean)
-        try harness.store.addBean(bean, syncState: .synced)
+        var bean = StoredBean(apiBean)
+        try harness.store.addBean(&bean, syncState: .synced)
         let input = try StoreFixtures.shelfEntryInput()
         harness.server.backend.seed(shelfEntry: StoreFixtures.shelfEntryID, input)
-        let entry = StoredShelfEntry(input, serverID: StoreFixtures.shelfEntryID)
-        try harness.store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        var entry = StoredShelfEntry(input, serverID: StoreFixtures.shelfEntryID)
+        try harness.store.addShelfEntry(&entry, bean: bean, syncState: .synced)
         return entry
     }
 

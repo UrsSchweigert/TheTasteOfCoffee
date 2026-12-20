@@ -145,5 +145,11 @@ final class UITestSupportTests: XCTestCase {
         let none = await signedOut.session.restore()
         XCTAssertEqual(none, .signedOut)
     }
+
+    /// The made-up id token of the sign-in that succeeds is read by the app's own parser as the fixture account.
+    func testTheFakeIDTokenIsTheFixtureAccounts() throws {
+        let token = UITestAuth.idToken(subject: UITestFixtures.subject)
+        XCTAssertEqual(try AccountID(idToken: token), UITestFixtures.account)
+    }
 }
 #endif

@@ -77,8 +77,8 @@ final class SyncIssuesTests: XCTestCase {
     private func syncedBean(_ harness: Harness, _ n: Int = 901) throws -> StoredBean {
         let bean = serverBean(id(n))
         harness.server.backend.seed(bean: bean)
-        let local = StoredBean(bean)
-        try harness.store.addBean(local, syncState: .synced)
+        var local = StoredBean(bean)
+        try harness.store.addBean(&local, syncState: .synced)
         return local
     }
 
@@ -87,16 +87,16 @@ final class SyncIssuesTests: XCTestCase {
         let bean = try syncedBean(harness)
         let values = try shelfValues(beanID: id(901))
         harness.server.backend.seed(shelfEntry: id(902), values)
-        let entry = StoredShelfEntry(values, serverID: id(902))
-        try harness.store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        var entry = StoredShelfEntry(values, serverID: id(902))
+        try harness.store.addShelfEntry(&entry, bean: bean, syncState: .synced)
         return entry
     }
 
     /// A shelf entry made on the device whose create the server refused (400).
     private func rejectedNewEntry(_ harness: Harness) async throws -> StoredShelfEntry {
         let bean = try syncedBean(harness)
-        let entry = StoredShelfEntry(try shelfValues(beanID: id(901)))
-        try harness.store.addShelfEntry(entry, bean: bean)
+        var entry = StoredShelfEntry(try shelfValues(beanID: id(901)))
+        try harness.store.addShelfEntry(&entry, bean: bean)
         failFirst(harness, "POST", "/shelf", status: 400)
         await drainToIdle(harness)
         return entry
@@ -168,8 +168,8 @@ final class SyncIssuesTests: XCTestCase {
     func testARejectedCreateWithBrewsCannotBeDiscarded() async throws {
         let harness = try makeHarness()
         let entry = try await rejectedNewEntry(harness)
-        let brew = try StoredBrew(try StoreFixtures.brewInput())
-        try harness.store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try StoreFixtures.brewInput())
+        try harness.store.addBrew(&brew, shelfEntry: entry)
 
         let issue = try XCTUnwrap(harness.store.syncIssues().first { item in item.localID == entry.localID })
         XCTAssertEqual(issue.discardBlock, .shelfEntryHasBrews)
@@ -191,8 +191,9 @@ final class SyncIssuesTests: XCTestCase {
         let harness = try makeHarness()
         let entry = try syncedShelfEntry(harness)
         let serverValues = try entry.apiInput()
-        entry.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
-        try harness.store.markUpdated(entry)
+        try harness.store.update(entry) { item in
+            item.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
+        }
         failFirst(harness, "PUT", "/shelf/", status: 400)
         await drainToIdle(harness)
 
@@ -216,8 +217,9 @@ final class SyncIssuesTests: XCTestCase {
     func testA404Then200OnAPutIsParkedAndRedoSendsTheChange() async throws {
         let harness = try makeHarness()
         let entry = try syncedShelfEntry(harness)
-        entry.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
-        try harness.store.markUpdated(entry)
+        try harness.store.update(entry) { item in
+            item.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
+        }
         failFirst(harness, "PUT", "/shelf/", status: 404)
         await drainToIdle(harness)
         XCTAssertTrue(harness.server.log.contains("GET /shelf/\(id(902))"), "the engine read the item")
@@ -316,8 +318,9 @@ final class SyncIssuesTests: XCTestCase {
         XCTAssertNil(entry.syncIssue)
         XCTAssertEqual(try harness.store.syncIssues(), [])
 
-        entry.syncIssue = .beanChangeReverted
-        try harness.store.save()
+        try harness.store.writeAndSave {
+            try harness.store.sameItem(entry).syncIssue = .beanChangeReverted
+        }
         try harness.store.redo(try onlyIssue(harness.store))
         XCTAssertNil(entry.syncIssue)
     }
@@ -326,14 +329,14 @@ final class SyncIssuesTests: XCTestCase {
 
     func testRedoingAnEntryAlsoRedoesItsParkedBean() async throws {
         let harness = try makeHarness()
-        let bean = StoredBean(API.BeanCreate(
+        var bean = StoredBean(API.BeanCreate(
             vocabularyVersion: Vocabulary.version,
             barcode: nil,
             attributes: API.BeanAttributes(process: try StoreFixtures.first(Vocabulary.Process.self))
         ))
-        try harness.store.addBean(bean)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-        try harness.store.addShelfEntry(entry, bean: bean)
+        try harness.store.addBean(&bean)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        try harness.store.addShelfEntry(&entry, bean: bean)
         failFirst(harness, "POST", "/beans", status: 400)
         await drainToIdle(harness)
         XCTAssertEqual(try queue(harness.store), ["create bean parked", "create shelf_entry parked"])
@@ -383,10 +386,11 @@ final class SyncIssuesTests: XCTestCase {
     func testRedoingABrewRedoesOnlyAParkedCreateOfItsShelfEntryNotARefusedUpdate() async throws {
         let harness = try makeHarness()
         let entry = try syncedShelfEntry(harness)
-        entry.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
-        try harness.store.markUpdated(entry)
-        let brew = try StoredBrew(try StoreFixtures.brewInput())
-        try harness.store.addBrew(brew, shelfEntry: entry)
+        try harness.store.update(entry) { item in
+            item.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
+        }
+        var brew = try StoredBrew(try StoreFixtures.brewInput())
+        try harness.store.addBrew(&brew, shelfEntry: entry)
         let firstBrew = FirstAnswer("POST", "/brews", status: 400)
         harness.server.backend.setOverride { request in
             if request.method == "PUT", request.path.hasPrefix("/shelf/") {
@@ -412,8 +416,9 @@ final class SyncIssuesTests: XCTestCase {
         let entry = try await rejectedNewEntry(harness)
         let stale = try onlyIssue(harness.store)
         try harness.store.redo(stale)
-        entry.syncIssue = .rejected
-        try harness.store.save()
+        try harness.store.writeAndSave {
+            try harness.store.sameItem(entry).syncIssue = .rejected
+        }
 
         try harness.store.discard(stale)
 
@@ -428,17 +433,21 @@ final class SyncIssuesTests: XCTestCase {
         let entry = try syncedShelfEntry(harness)
         // An update sent without an answer, then a delete queued behind it (ADR 0025), then a
         // 400 for the update: the delete still waits.
-        entry.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
-        try harness.store.markUpdated(entry)
-        let update = try XCTUnwrap(harness.store.outboxOperations().first)
-        update.sentWithoutAnswer = true
-        try harness.store.save()
+        try harness.store.update(entry) { item in
+            item.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
+        }
+        let updateSequence = try XCTUnwrap(harness.store.outboxOperations().first).sequence
+        try harness.store.writeAndSave {
+            try XCTUnwrap(harness.store.outboxOperation(sequence: updateSequence)).sentWithoutAnswer = true
+        }
         try harness.store.markDeleted(entry)
-        update.sentWithoutAnswer = false
-        update.parked = true
-        update.parkReason = .rejected
-        entry.syncIssue = .rejected
-        try harness.store.save()
+        try harness.store.writeAndSave {
+            let update = try XCTUnwrap(harness.store.outboxOperation(sequence: updateSequence))
+            update.sentWithoutAnswer = false
+            update.parked = true
+            update.parkReason = .rejected
+            try harness.store.sameItem(entry).syncIssue = .rejected
+        }
         XCTAssertEqual(try queue(harness.store), ["update shelf_entry parked", "delete shelf_entry"])
 
         let issue = try onlyIssue(harness.store)

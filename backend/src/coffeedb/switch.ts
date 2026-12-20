@@ -34,6 +34,10 @@ export const TUTORIALS_SWITCH_PARAMETER_ENV = 'TUTORIALS_SWITCH_PARAMETER';
 export const COACH_SWITCH_PARAMETER_ENV = 'COACH_SWITCH_PARAMETER';
 /** The coach session review switch (M15-T19; ADR 0078 addendum section 7): `/cupmark/<stage>/coach-review-enabled`, on only when exactly `on`. Off: no session record is written, whatever the person chose. */
 export const COACH_REVIEW_SWITCH_PARAMETER_ENV = 'COACH_REVIEW_SWITCH_PARAMETER';
+/** The sharing switch (ADR 0102 point 8): `/cupmark/<stage>/sharing-enabled`, on only when exactly `on`. Off (also on a read error): the opt-in rule of before. */
+export const SHARING_SWITCH_PARAMETER_ENV = 'SHARING_SWITCH_PARAMETER';
+/** The operator shelf statistics switch (ADR 0086 point 6): `/cupmark/<stage>/shelf-stats-enabled`, on only when exactly `on`. Any other value or a failed read: off (nothing computed, the stored set deleted, the route answers `enabled: false`). */
+export const SHELF_STATS_SWITCH_PARAMETER_ENV = 'SHELF_STATS_SWITCH_PARAMETER';
 /** How long a read value (or a failed read) is used before the parameter is read again. */
 export const SWITCH_REFRESH_MS = 60_000;
 
@@ -44,6 +48,8 @@ const PICTURES_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/pictures-enabled$/;
 const DESCRIPTIONS_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/descriptions-enabled$/;
 const TUTORIALS_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/tutorials-enabled$/;
 const COACH_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/coach-enabled$/;
+const SHARING_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/sharing-enabled$/;
+const SHELF_STATS_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/shelf-stats-enabled$/;
 const COACH_REVIEW_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/coach-review-enabled$/;
 
 export interface CoffeeDbSwitchOptions {
@@ -81,6 +87,46 @@ export function coachSwitch(options: CoffeeDbSwitchOptions): () => Promise<boole
 /** A reader of the coach session review switch: true while session records may be written. Off by default (ADR 0078 addendum section 7). */
 export function coachReviewSwitch(options: CoffeeDbSwitchOptions): () => Promise<boolean> {
   return parameterSwitch(options, COACH_REVIEW_PARAMETER_NAME);
+}
+
+/** A reader of the sharing switch: true while the new sharing rule applies (profile `sharing`, the nightly rule). Off by default. */
+export function sharingSwitch(options: CoffeeDbSwitchOptions): () => Promise<boolean> {
+  return parameterSwitch(options, SHARING_PARAMETER_NAME);
+}
+
+/** A reader of the shelf statistics switch: true while the operator statistics are on. Off by default (ADR 0086 point 6). */
+export function shelfStatsSwitch(options: CoffeeDbSwitchOptions): () => Promise<boolean> {
+  return parameterSwitch(options, SHELF_STATS_PARAMETER_NAME);
+}
+
+/** What a single read of the sharing switch found. `unread` is anything but a value or a missing parameter: the answer is not known. */
+export type SwitchReading = 'on' | 'off' | 'unread';
+
+/**
+ * A reader of the sharing switch for the nightly rebuild (ADR 0102 point 8), which must tell "off" from "could not
+ * read": `on` for exactly `on`; `off` for any other value or a parameter that does not exist; `unread` for every other
+ * failure (throttling, access denied, a missing or malformed parameter name). No cache: one read per run. Never throws.
+ */
+export function sharingSwitchReading(options: CoffeeDbSwitchOptions): () => Promise<SwitchReading> {
+  return parameterReading(options, SHARING_PARAMETER_NAME);
+}
+
+/** The same one-read reader for the shelf statistics switch: the job treats `unread` as off but logs it as such. Never throws. */
+export function shelfStatsSwitchReading(options: CoffeeDbSwitchOptions): () => Promise<SwitchReading> {
+  return parameterReading(options, SHELF_STATS_PARAMETER_NAME);
+}
+
+function parameterReading(options: CoffeeDbSwitchOptions, pattern: RegExp): () => Promise<SwitchReading> {
+  const name = options.parameterName;
+  return async () => {
+    if (name === undefined || !pattern.test(name)) return 'unread';
+    try {
+      const result = await options.client.send(new GetParameterCommand({ Name: name }));
+      return result.Parameter?.Value === 'on' ? 'on' : 'off';
+    } catch (error) {
+      return error instanceof Error && error.name === 'ParameterNotFound' ? 'off' : 'unread';
+    }
+  };
 }
 
 /** A reader of the "New today" switch: true while the daily coffees are on. */

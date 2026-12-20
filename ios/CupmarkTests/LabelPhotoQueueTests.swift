@@ -1,3 +1,4 @@
+import os
 import SwiftData
 import XCTest
 @testable import Cupmark
@@ -38,6 +39,8 @@ private actor QueueScriptedUploader: LabelPhotoUploading {
 /// bean described offline whose photo uploads after the outbox created the bean.
 @MainActor
 final class LabelPhotoQueueTests: XCTestCase {
+    private struct WriteFailed: Error {}
+
     private let root = LabelPhotoFixtures.temporaryDirectory()
     private var folders: LabelPhotoFolders { LabelPhotoFolders(root: root) }
     private var queueFiles: LabelPhotoFileStore { folders.queue(for: LabelPhotoFixtures.account) }
@@ -64,17 +67,18 @@ final class LabelPhotoQueueTests: XCTestCase {
 
     /// A bean in the store, with or without a server id.
     private func bean(in store: AccountStore, serverID: String? = LabelPhotoFixtures.beanID, verified: Bool = false) throws -> StoredBean {
-        let bean = StoredBean(serverID: serverID, barcode: nil)
+        var bean = StoredBean(serverID: serverID, barcode: nil)
         bean.verified = verified
-        try store.addBean(bean, syncState: serverID == nil ? .pendingCreate : .synced)
+        try store.addBean(&bean, syncState: serverID == nil ? .pendingCreate : .synced)
         return bean
     }
 
     /// A queued photo of `bean`: its file in the queue folder and its record in the store.
     private func queuePhoto(for bean: StoredBean, in store: AccountStore) throws -> URL {
         let file = try queueFiles.write(LabelPhotoFixtures.jpeg)
-        store.queueLabelPhoto(fileName: file.lastPathComponent, beanLocalID: bean.localID)
-        try store.save()
+        try store.writeAndSave {
+            store.queueLabelPhoto(fileName: file.lastPathComponent, beanLocalID: bean.localID)
+        }
         return file
     }
 
@@ -117,8 +121,9 @@ final class LabelPhotoQueueTests: XCTestCase {
         XCTAssertTrue(LabelPhotoFixtures.fileExists(file))
         XCTAssertNil(queue.nextAttempt())
 
-        pending.serverID = LabelPhotoFixtures.beanID
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(pending).serverID = LabelPhotoFixtures.beanID
+        }
         outcome = await queue.run()
 
         XCTAssertEqual(outcome, .done)
@@ -159,6 +164,65 @@ final class LabelPhotoQueueTests: XCTestCase {
         let photoID = try XCTUnwrap(ResourceID(LabelPhotoFixtures.photoID(1)))
         XCTAssertEqual(runs.last?.stage, .uploaded(photoID: photoID, completionUnconfirmed: true))
         XCTAssertTrue(try store.queuedLabelPhotos().isEmpty)
+    }
+
+    /// Every write of a run is a write apart on the photo found by its local id: when its save
+    /// fails, the photo the main context holds, and the disk, stay as they were, nothing is left
+    /// unsaved, and the next run starts from the stored stage.
+    func testAFailedSaveLeavesThePhotoAsItWas() async throws {
+        let store = try AccountStore.inMemory()
+        let uploader = QueueScriptedUploader([.failed], files: queueFiles)
+        let file = try queuePhoto(for: try bean(in: store), in: store)
+        let queue = makeQueue(store, uploader)
+        let photo = try XCTUnwrap(store.queuedLabelPhotos().first)
+        let nextAttempt = photo.nextAttemptAt
+        store.willSave = { throw WriteFailed() }
+
+        _ = await queue.run()
+
+        var runs = await uploader.runs
+        XCTAssertEqual(runs.count, 1, "the upload ran")
+        XCTAssertFalse(store.context.hasChanges)
+        XCTAssertEqual(photo.attemptCount, 0)
+        XCTAssertNil(photo.jobData)
+        XCTAssertEqual(photo.nextAttemptAt, nextAttempt)
+        let disk = try XCTUnwrap(try ModelContext(store.container).fetch(FetchDescriptor<QueuedLabelPhoto>()).first)
+        XCTAssertEqual(disk.attemptCount, 0)
+        XCTAssertNil(disk.jobData)
+        XCTAssertEqual(disk.nextAttemptAt, nextAttempt)
+        XCTAssertTrue(LabelPhotoFixtures.fileExists(file))
+
+        // The next run starts from the stage on disk, not from the one the failed write held.
+        store.willSave = nil
+        _ = await queue.run()
+        runs = await uploader.runs
+        XCTAssertEqual(runs.count, 2)
+        XCTAssertEqual(runs.last?.stage, .notStarted)
+        XCTAssertTrue(try store.queuedLabelPhotos().isEmpty)
+    }
+
+    /// A completed upload whose removal from the queue cannot be saved keeps the photo's record;
+    /// the main context still holds it, unchanged.
+    func testAFailedRemovalKeepsThePhotoInTheQueue() async throws {
+        let store = try AccountStore.inMemory()
+        let uploader = QueueScriptedUploader([.completed], files: queueFiles)
+        _ = try queuePhoto(for: try bean(in: store), in: store)
+        let photo = try XCTUnwrap(store.queuedLabelPhotos().first)
+        let saves = OSAllocatedUnfairLock(initialState: 0)
+        // The attempt count is stored; the removal after the answer fails.
+        store.willSave = {
+            if saves.withLock({ count in count += 1; return count }) > 1 {
+                throw WriteFailed()
+            }
+        }
+
+        _ = await makeQueue(store, uploader).run()
+
+        XCTAssertFalse(store.context.hasChanges)
+        XCTAssertNotNil(photo.modelContext)
+        XCTAssertEqual(photo.attemptCount, 1)
+        XCTAssertEqual(try store.queuedLabelPhotos().map(\.localID), [photo.localID])
+        XCTAssertEqual(try ModelContext(store.container).fetch(FetchDescriptor<QueuedLabelPhoto>()).map(\.attemptCount), [1])
     }
 
     func testARejectedOrRefusedPhotoLeavesTheQueueWithItsFile() async throws {
@@ -204,8 +268,9 @@ final class LabelPhotoQueueTests: XCTestCase {
         let uploader = QueueScriptedUploader(files: queueFiles)
         let verified = try queuePhoto(for: try bean(in: store, verified: true), in: store)
         let gone = try queueFiles.write(LabelPhotoFixtures.jpeg)
-        store.queueLabelPhoto(fileName: gone.lastPathComponent, beanLocalID: UUID())
-        try store.save()
+        try store.writeAndSave {
+            store.queueLabelPhoto(fileName: gone.lastPathComponent, beanLocalID: UUID())
+        }
 
         _ = await makeQueue(store, uploader).run()
 
@@ -283,8 +348,8 @@ final class LabelPhotoQueueTests: XCTestCase {
         let file = try queuePhoto(for: pending, in: store)
         // Read now: the engine deletes the pending bean.
         let pendingID = pending.localID
-        let cached = StoredBean(catalogue)
-        try store.addBean(cached, syncState: .synced)
+        var cached = StoredBean(catalogue)
+        try store.addBean(&cached, syncState: .synced)
 
         let clock = self.clock
         let engine = SyncEngine(store: store, client: server.client(), now: { clock.now }, jitter: { 1 }, sleep: { _ in })

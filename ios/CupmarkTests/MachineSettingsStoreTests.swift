@@ -2,8 +2,8 @@ import SwiftData
 import XCTest
 @testable import Cupmark
 
-/// The machine wheels in the local store and the sync (M9-T4, ADR 0071): store schema 11, the
-/// migration of a real store of schema 10, what the outbox sends and the pull reads, and that
+/// The machine wheels in the local store and the sync (M9-T4, ADR 0071): the two columns, the
+/// migration of a real store of schema 10 to the baseline (M19-T83), what the outbox sends and the pull reads, and that
 /// the sync stays idempotent and survives the end of the app.
 ///
 /// `Fixtures/schema10-build.store` is real old data: it was written by the app at commit 22c5f11
@@ -21,12 +21,13 @@ import XCTest
 final class MachineSettingsStoreTests: XCTestCase {
     private var folders: [URL] = []
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         for folder in folders {
             try? FileManager.default.removeItem(at: folder)
         }
         folders = []
-        try super.tearDownWithError()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private let fixtureAccount = StoreAccountID(stableID: "schema10-build-store")
@@ -91,10 +92,10 @@ final class MachineSettingsStoreTests: XCTestCase {
         values.beanId = id(901)
         server.backend.seed(bean: bean)
         server.backend.seed(shelfEntry: id(902), values)
-        let local = StoredBean(bean)
-        try store.addBean(local, syncState: .synced)
-        let entry = StoredShelfEntry(values, serverID: id(902))
-        try store.addShelfEntry(entry, bean: local, syncState: .synced)
+        var local = StoredBean(bean)
+        try store.addBean(&local, syncState: .synced)
+        var entry = StoredShelfEntry(values, serverID: id(902))
+        try store.addShelfEntry(&entry, bean: local, syncState: .synced)
         return entry
     }
 
@@ -122,28 +123,11 @@ final class MachineSettingsStoreTests: XCTestCase {
 
     // MARK: - The schema
 
-    func testTheSchemaIsAtVersion11AndBrewsAndRecipesHaveTheTwoWheelColumns() throws {
-        XCTAssertEqual(CupmarkSchemaV11.versionIdentifier, Schema.Version(11, 0, 0))
-        XCTAssertTrue(CupmarkMigrationPlan.schemas.contains { schema in schema == CupmarkSchemaV11.self })
-        XCTAssertEqual(CupmarkMigrationPlan.stages.count, CupmarkMigrationPlan.schemas.count - 1)
-        // The same entities as version 10: only columns are new.
-        XCTAssertEqual(
-            Set(CupmarkSchemaV11.models.map { model in String(describing: model) }),
-            Set(CupmarkSchemaV10.models.map { model in String(describing: model) })
-        )
-        XCTAssertEqual(CupmarkSchemaV11.models.count, CupmarkSchemaV10.models.count)
+    func testBrewsAndRecipesHaveTheTwoWheelColumns() throws {
         let wheelColumns: Set<String> = ["machineStrengthID", "machineAmountID"]
         for name in ["StoredBrew", "StoredRecipe"] {
             let current = AccountStore.schema.entities.first { entity in entity.name == name }
             XCTAssertTrue(Set(current?.attributes.map(\.name) ?? []).isSuperset(of: wheelColumns), name)
-            let before = Schema(versionedSchema: CupmarkSchemaV10.self).entities.first { entity in entity.name == name }
-            XCTAssertTrue(Set(before?.attributes.map(\.name) ?? []).isDisjoint(with: wheelColumns), "\(name) of version 10")
-            // Nothing else changed in the two entities: the stage is two added optional columns.
-            XCTAssertEqual(
-                Set(current?.attributes.map(\.name) ?? []).subtracting(wheelColumns),
-                Set(before?.attributes.map(\.name) ?? []),
-                name
-            )
         }
     }
 
@@ -292,11 +276,11 @@ final class MachineSettingsStoreTests: XCTestCase {
             let (store, opened) = try openFixture()
             folder = opened
             let entry = try XCTUnwrap(try store.shelfEntries().first)
-            let brew = try wheelBrew()
-            try store.addBrew(brew, shelfEntry: entry)
+            var brew = try wheelBrew()
+            try store.addBrew(&brew, shelfEntry: entry)
             brewID = brew.localID
-            let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: try MachineFixtures.wheelVersion(), parameters: parameters))
-            try store.addRecipe(recipe)
+            var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: try MachineFixtures.wheelVersion(), parameters: parameters))
+            try store.addRecipe(&recipe)
             recipeID = recipe.localID
         }
 
@@ -319,8 +303,8 @@ final class MachineSettingsStoreTests: XCTestCase {
         let server = try FakeSyncServer()
         let entry = try syncedShelfEntry(store, server)
         let input = try wheelBrewValues()
-        let brew = try StoredBrew(input, serverID: id(1))
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(input, serverID: id(1))
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
 
         XCTAssertEqual(brew.machineStrengthID, input.parameters.machineStrength?.rawValue)
         XCTAssertEqual(brew.machineAmountID, input.parameters.machineAmount?.rawValue)
@@ -343,19 +327,22 @@ final class MachineSettingsStoreTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let server = try FakeSyncServer()
         let entry = try syncedShelfEntry(store, server)
-        let brew = try wheelBrew()
+        var brew = try wheelBrew()
         brew.machineStrengthID = "a_step_of_a_newer_vocabulary"
-        try store.addBrew(brew, shelfEntry: entry)
+        try store.addBrew(&brew, shelfEntry: entry)
 
         XCTAssertThrowsError(try brew.apiParameters()) { error in
             XCTAssertEqual(error as? LocalStoreError, .unknownMachineStep(field: .machineStrength, id: "a_step_of_a_newer_vocabulary"))
         }
-        brew.machineStrengthID = try MachineFixtures.wheelParameters().machineStrength?.rawValue
-        brew.machineAmountID = "another_unknown_step"
+        let knownStrength = try MachineFixtures.wheelParameters().machineStrength?.rawValue
+        try store.writeAndSave {
+            let same = try store.sameItem(brew)
+            same.machineStrengthID = knownStrength
+            same.machineAmountID = "another_unknown_step"
+        }
         XCTAssertThrowsError(try brew.apiParameters()) { error in
             XCTAssertEqual(error as? LocalStoreError, .unknownMachineStep(field: .machineAmount, id: "another_unknown_step"))
         }
-        try store.save()
 
         let result = await engine(store, server).engine.drain()
 
@@ -371,15 +358,16 @@ final class MachineSettingsStoreTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let server = try FakeSyncServer()
         let entry = try syncedShelfEntry(store, server)
-        let brew = try wheelBrew()
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try wheelBrew()
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         let strength = brew.machineStrengthID
         let amount = brew.machineAmountID
         struct Stop: Error {}
 
-        XCTAssertThrowsError(try store.write { () throws -> Void in
-            brew.machineStrengthID = nil
-            brew.machineAmountID = nil
+        XCTAssertThrowsError(try store.writeApart { () throws -> Void in
+            let same = try store.sameItem(brew)
+            same.machineStrengthID = nil
+            same.machineAmountID = nil
             throw Stop()
         })
 
@@ -395,12 +383,12 @@ final class MachineSettingsStoreTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let server = try FakeSyncServer()
         let entry = try syncedShelfEntry(store, server)
-        let brew = try wheelBrew()
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try wheelBrew()
+        try store.addBrew(&brew, shelfEntry: entry)
         let parameters = try MachineFixtures.wheelParameters()
         let wheels = try MachineFixtures.wheelVersion()
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: wheels, parameters: parameters))
-        try store.addRecipe(recipe)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: wheels, parameters: parameters))
+        try store.addRecipe(&recipe)
 
         let result = await engine(store, server).engine.drain()
 
@@ -427,8 +415,9 @@ final class MachineSettingsStoreTests: XCTestCase {
         // An edit of the wheels goes out as one PUT with the new steps.
         var edited = parameters
         edited.machineStrength = .mild
-        brew.setParameters(edited)
-        try store.markUpdated(brew)
+        try store.update(brew) { item in
+            item.setParameters(edited)
+        }
         let second = await engine(store, server).engine.drain()
         XCTAssertEqual(second, .idle)
         XCTAssertEqual(server.log.last, "PUT /brews/\(try XCTUnwrap(brew.serverID))")
@@ -494,12 +483,13 @@ final class MachineSettingsStoreTests: XCTestCase {
         let entry = try syncedShelfEntry(store, server)
         let values = try wheelBrewValues()
         server.backend.seed(brew: id(40), values)
-        let brew = try StoredBrew(values, serverID: id(40))
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(values, serverID: id(40))
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         var edited = values.parameters
         edited.machineStrength = .extraStrong
-        brew.setParameters(edited)
-        try store.markUpdated(brew)
+        try store.update(brew) { item in
+            item.setParameters(edited)
+        }
 
         let report = try await pull(store, server)
 
@@ -511,7 +501,7 @@ final class MachineSettingsStoreTests: XCTestCase {
 
     // MARK: - Idempotent, and it survives the end of the app
 
-    func testAWheelBrewCreateWithoutAnAnswerIsAdoptedNotSentTwice() async throws {
+    func testAWheelBrewCreateWithoutAnAnswerIsAnsweredByItsKeyNotStoredTwice() async throws {
         let store = try AccountStore.inMemory()
         let server = try FakeSyncServer()
         let entry = try syncedShelfEntry(store, server)
@@ -525,8 +515,8 @@ final class MachineSettingsStoreTests: XCTestCase {
             _ = try backend.respond(request)
             throw URLError(.networkConnectionLost)
         }
-        let brew = try wheelBrew()
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try wheelBrew()
+        try store.addBrew(&brew, shelfEntry: entry)
         let parameters = try MachineFixtures.wheelParameters()
         let (engine, clock) = engine(store, server)
 
@@ -536,7 +526,8 @@ final class MachineSettingsStoreTests: XCTestCase {
         let second = await engine.drain()
 
         XCTAssertEqual(second, .idle)
-        XCTAssertEqual(server.log, ["POST /brews", "GET /brews"], "checked against the server's list, not sent again")
+        XCTAssertEqual(server.log, ["POST /brews", "POST /brews"], "sent again with its key (M19-T64), answered with the first brew")
+        XCTAssertEqual(Set(server.requests.map { request in request.header("Idempotency-Key") }).count, 1)
         XCTAssertEqual(backend.storedBrews.count, 1)
         XCTAssertEqual(backend.storedBrews.values.first?.parameters, parameters)
         XCTAssertNotNil(brew.serverID)
@@ -547,7 +538,7 @@ final class MachineSettingsStoreTests: XCTestCase {
         // Draining again, and pulling, sends and changes nothing more.
         let third = await engine.drain()
         XCTAssertEqual(third, .idle)
-        XCTAssertEqual(server.log.filter { line in line.hasPrefix("POST") || line.hasPrefix("PUT") }.count, 1)
+        XCTAssertEqual(server.log.filter { line in line.hasPrefix("POST") || line.hasPrefix("PUT") }.count, 2)
         let report = try await pull(store, server)
         XCTAssertEqual(report.updated, 0)
         XCTAssertEqual(report.inserted, 0)
@@ -563,16 +554,17 @@ final class MachineSettingsStoreTests: XCTestCase {
         do {
             let store = try AccountStore.open(for: account, in: folder)
             let entry = try syncedShelfEntry(store, server)
-            let brew = try wheelBrew()
-            try store.addBrew(brew, shelfEntry: entry)
+            var brew = try wheelBrew()
+            try store.addBrew(&brew, shelfEntry: entry)
             brewID = brew.localID
-            let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: try MachineFixtures.wheelVersion(), parameters: parameters))
-            try store.addRecipe(recipe)
+            var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: try MachineFixtures.wheelVersion(), parameters: parameters))
+            try store.addRecipe(&recipe)
             // Ended while the brew's create was on its way: the server never got it.
-            let first = try XCTUnwrap(try store.nextOutboxOperation())
-            first.attemptCount = 1
-            first.sentWithoutAnswer = true
-            try store.save()
+            try store.writeAndSave {
+                let first = try XCTUnwrap(try store.nextOutboxOperation())
+                first.attemptCount = 1
+                first.sentWithoutAnswer = true
+            }
         }
 
         let reopened = try AccountStore.open(for: account, in: folder)
@@ -584,7 +576,7 @@ final class MachineSettingsStoreTests: XCTestCase {
         let result = await engine(reopened, server).engine.drain()
 
         XCTAssertEqual(result, .idle)
-        XCTAssertEqual(server.log, ["GET /brews", "POST /brews", "POST /recipes"], "checked first, then sent once")
+        XCTAssertEqual(server.log, ["POST /brews", "POST /recipes"], "sent once, with a key (M19-T64)")
         XCTAssertEqual(server.backend.storedBrews.values.map(\.parameters), [parameters])
         XCTAssertEqual(server.backend.storedRecipes.values.map(\.parameters), [parameters])
         XCTAssertTrue(try reopened.outboxOperations().isEmpty)

@@ -123,10 +123,10 @@ enum StoreFixtures {
 
     /// A bean, a shelf entry and nothing else, all synced, in `store`.
     static func syncedShelfEntry(in store: AccountStore, roastDate: String? = "2026-11-18") throws -> StoredShelfEntry {
-        let bean = StoredBean(try bean())
-        try store.addBean(bean, syncState: .synced)
-        let entry = StoredShelfEntry(try shelfEntryInput(roastDate: roastDate), serverID: shelfEntryID)
-        try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        var bean = StoredBean(try bean())
+        try store.addBean(&bean, syncState: .synced)
+        var entry = StoredShelfEntry(try shelfEntryInput(roastDate: roastDate), serverID: shelfEntryID)
+        try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
         return entry
     }
 }

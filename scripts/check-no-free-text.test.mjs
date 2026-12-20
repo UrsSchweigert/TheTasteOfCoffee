@@ -18,6 +18,9 @@ function run(t, files) {
   const root = mkdtempSync(join(tmpdir(), 'check-no-free-text-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'ios'), { recursive: true });
+  // The script reads the allowed files from the register of the root it checks.
+  mkdirSync(join(root, 'contracts'), { recursive: true });
+  cpSync(join(dirname(script), '..', 'contracts', 'free-text-exceptions.json'), join(root, 'contracts', 'free-text-exceptions.json'));
   for (const [rel, body] of Object.entries(files)) {
     mkdirSync(dirname(join(root, rel)), { recursive: true });
     writeFileSync(join(root, rel), body);
@@ -124,7 +127,92 @@ test('the bag-name input is used only by its own views, and those only by the tw
     .filter((rel) => rel.endsWith('.swift') && pattern.test(readFileSync(new URL(rel, root), 'utf8')))
     .sort();
   assert.deepEqual(users(/\bBagNameField\s*\(/), ['BagName/BagNameSection.swift', 'BagName/BagNameSheet.swift']);
-  assert.deepEqual(users(/\bBagName(Section|Sheet)\s*\(/), ['Lookup/OpenFoodFactsViews.swift', 'Shelf/ShelfEntryEditorScreen.swift']);
+  // M19-T72: the bag screen is split; its two uses are in `+Sections` (the section) and `+Top` (the sheet), same screen.
+  assert.deepEqual(users(/\bBagName(Section|Sheet)\s*\(/), ['Lookup/OpenFoodFactsViews.swift', 'Shelf/ShelfEntryEditorScreen+Sections.swift', 'Shelf/ShelfEntryEditorScreen+Top.swift']);
+});
+
+// ---- The register (M19-T20) ----
+
+const registerPath = join(dirname(script), '..', 'contracts', 'free-text-exceptions.json');
+const register = JSON.parse(readFileSync(registerPath, 'utf8'));
+
+test('an extra TextField in a new file fails, one in a registered file passes, and the ids are printed', (t) => {
+  const bad = run(t, { [NOTES]: editor, 'ios/Cupmark/Home/NewInput.swift': field });
+  assert.equal(bad.status, 1);
+  assert.ok(bad.stdout.includes('ios/Cupmark/Home/NewInput.swift'));
+  const good = run(t, { [NOTES]: editor, [FEEDBACK]: field });
+  assert.equal(good.status, 0, good.stdout + good.stderr);
+  assert.match(good.stdout, /register ids allowed: .*feedback_message/);
+  assert.match(good.stdout, /private_notes/);
+});
+
+test('every Swift file of the register is a Swift file with a typed-text control', () => {
+  const files = register.entries.flatMap((e) => e.files);
+  assert.ok(files.length >= 4);
+  for (const f of files) assert.ok(f.endsWith('.swift') && /TextField|TextEditor/.test(readFileSync(join(dirname(script), '..', f), 'utf8')), f);
+});
+
+test('a register that names a folder is refused', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'check-no-free-text-reg-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'ios'), { recursive: true });
+  mkdirSync(join(root, 'contracts'), { recursive: true });
+  writeFileSync(join(root, 'contracts', 'free-text-exceptions.json'), JSON.stringify({ entries: [{ id: 'x', files: ['ios/Cupmark/Notes'] }] }));
+  const r = spawnSync('bash', [script], { env: { ...process.env, CHECK_NO_FREE_TEXT_ROOT: root }, encoding: 'utf8' });
+  assert.equal(r.status, 1);
+});
+
+test('a missing register fails closed, and a file listed twice or bad ios_controls is refused', (t) => {
+  const bad = (register) => {
+    const root = mkdtempSync(join(tmpdir(), 'check-no-free-text-reg-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    mkdirSync(join(root, 'ios'), { recursive: true });
+    mkdirSync(join(root, 'contracts'), { recursive: true });
+    if (register) writeFileSync(join(root, 'contracts', 'free-text-exceptions.json'), JSON.stringify(register));
+    return spawnSync('bash', [script], { env: { ...process.env, CHECK_NO_FREE_TEXT_ROOT: root }, encoding: 'utf8' });
+  };
+  assert.equal(bad(null).status, 1);
+  const f = 'ios/Cupmark/Notes/NoteEditor.swift';
+  assert.equal(bad({ entries: [{ id: 'a', files: [f] }, { id: 'b', files: [f] }] }).status, 1);
+  assert.equal(bad({ entries: [{ id: 'a', files: [f], ios_controls: 'TextEditor' }] }).status, 1);
+  assert.equal(bad({ entries: [{ id: 'a', files: [f], ios_controls: ['SecureField'] }] }).status, 1);
+});
+
+test('UIAlertController with a nil title and addTextField fails, also in an allowed file', (t) => {
+  const body = 'let a = UIAlertController(title: nil, message: nil, preferredStyle: .alert)\na.addTextField()\n';
+  assert.equal(run(t, { [OTHER]: body }).status, 1);
+  assert.equal(run(t, { [NOTES]: `${editor}${body}` }).status, 1);
+  assert.equal(run(t, { [BAG_NAME]: `${field}${body}` }).status, 1);
+});
+
+test('the proposed wording of invariant 1 drops no exception', () => {
+  const repo = join(dirname(script), '..');
+  const adrs = (text) => new Set([...text.matchAll(/ADR\s+(\d{4}(?:,\s*\d{4})*)/g)].flatMap((m) => m[1].split(/,\s*/)));
+  const claude = readFileSync(join(repo, 'CLAUDE.md'), 'utf8');
+  const inv1 = claude.slice(claude.indexOf('1. **No free text.**'), claude.indexOf('2. **Closed vocabulary'));
+  const proposal = readFileSync(join(repo, 'docs/design/claude-md-proposed-changes.md'), 'utf8');
+  const section = proposal.slice(proposal.indexOf('## 5. Invariant 1 wording'));
+  assert.match(section, /contracts\/free-text-exceptions\.json/);
+  const proposed = adrs(section.slice(section.indexOf('After (exact text')));
+  const current = adrs(inv1);
+  assert.ok(current.size >= 9, 'the current invariant names its ADRs');
+  for (const a of current) assert.ok(proposed.has(a), `ADR ${a} of the current invariant 1 is missing in the proposal`);
+  // Every register exception of the nine (exception_number set) has its first ADR named; the others are covered by the register.
+  for (const e of register.entries.filter((x) => x.exception_number !== null)) {
+    assert.ok(e.adrs.some((a) => proposed.has(a)), `${e.id}: none of its ADRs is named in the proposal`);
+  }
+  // Every ADR of every register entry (also the unnumbered ones) is named in the proposal.
+  for (const e of register.entries) {
+    for (const a of e.adrs) assert.ok(proposed.has(a), `${e.id}: ADR ${a} is not named in the proposal`);
+  }
+  const text = section.slice(section.indexOf('After (exact text'));
+  assert.match(text, /off by default/);
+  assert.match(text, /at most 30 days, without a user id, readable only on the admin panel \(ADR 0078\)/);
+  const coach = register.entries.find((e) => e.id === 'coach_answer_text');
+  assert.match(coach.limit.note, /off by default/);
+  assert.match(coach.limit.note, /30 days/);
+  const numbers = new Set(register.entries.map((e) => e.exception_number).filter((n) => n !== null));
+  assert.equal(numbers.size, 9);
 });
 
 // ---- The API contract: the model-generated, response-only text of the AI coach (M15-T4, ADR 0078 addendum section 4) ----

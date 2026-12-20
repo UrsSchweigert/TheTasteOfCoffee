@@ -28,8 +28,9 @@ import { actualMicro, centsUp, checkedConfig, monthOf, typicalMicro, worstCaseMi
 import type { AnalysisConfig } from './config.ts';
 import { buildInstruction } from './instruction.ts';
 import { currentVocabularyVersion, flagsByPhoto, hasContent, mapReading } from './mapping.ts';
+import type { MappedBag } from './mapping.ts';
 import { BagReadingSchema } from './model-client.ts';
-import type { ModelClient } from './model-client.ts';
+import type { ModelClient, ModelResponse } from './model-client.ts';
 
 /** The queue of bag messages (SQS, M11-T19). One message names one bag of one run. */
 export interface AnalysisQueue {
@@ -73,6 +74,17 @@ export type BagOutcome =
   /** The bag is gone or another delivery of the same message holds it. */
   | 'gone'
   | 'conflict';
+
+/** What a worker holds of one bag between the turns of its reading: the stored bag (replaced after each reservation), the photos still to read and those removed. */
+interface BagWork {
+  bag: BagRun;
+  readonly runId: string;
+  readonly captureId: string;
+  readonly visitId: string;
+  readonly ean: string | undefined;
+  readonly removed: string[];
+  photoIds: string[];
+}
 
 export class AnalysisService {
   readonly #deps: AnalysisDependencies;
@@ -158,8 +170,20 @@ export class AnalysisService {
 
   /** One bag of one run. Safe to deliver twice. */
   public async processBag(runId: string, captureId: string): Promise<BagOutcome> {
-    const { store, captures, photos, model, config } = this.#deps;
-    let bag = await store.readBag(runId, captureId);
+    const work = await this.#openBag(runId, captureId);
+    if (typeof work === 'string') return work;
+    const vocabularyVersion = currentVocabularyVersion();
+    const instruction = buildInstruction(vocabularyVersion);
+    for (;;) {
+      const outcome = await this.#turn(work, vocabularyVersion, instruction);
+      if (outcome !== 'again') return outcome;
+    }
+  }
+
+  /** Step 1: the bag as stored, or the outcome a bag that is decided, aborted, gone or without a photo already has. */
+  async #openBag(runId: string, captureId: string): Promise<BagWork | BagOutcome> {
+    const { store, captures } = this.#deps;
+    const bag = await store.readBag(runId, captureId);
     if (bag === undefined) return 'gone';
     // A bag that is decided stays decided; one whose proposals were written and whose bag was not yet marked analysed is finished here.
     if (bag.state === 'proposed') {
@@ -173,112 +197,136 @@ export class AnalysisService {
 
     const read = await captures.readCapture(captureId);
     if (read.kind === 'not_found' || read.state === 'analysed') return (await store.close(bag, { state: 'emptied' })) ? 'emptied' : 'conflict';
-    const { visitId } = read;
     const removed = [...bag.removedPhotoIds];
-    let photoIds = read.photos.filter((photo) => photo.state === 'uploaded').map((photo) => photo.photoId);
+    const photoIds = read.photos.filter((photo) => photo.state === 'uploaded').map((photo) => photo.photoId);
     if (photoIds.length === 0) return (await store.close(bag, { state: 'emptied', ...(removed.length > 0 ? { reasonId: 'person_in_photo' as const } : {}) })) ? 'emptied' : 'conflict';
+    return { bag, runId, captureId, visitId: read.visitId, ean: read.ean, removed, photoIds };
+  }
 
-    const vocabularyVersion = currentVocabularyVersion();
-    const instruction = buildInstruction(vocabularyVersion);
-    for (;;) {
-      // One call per turn; every attempt counts, failed ones too, and a bag that used all its turns is not read again.
-      if (bag.turns.length >= config.maxTurnsPerBag) return this.#fail(bag, 'model_unreadable');
+  /** One call of the model for the bag's photos and what follows from the answer; `'again'` when the bag is read once more without a person's photo. */
+  async #turn(work: BagWork, vocabularyVersion: number, instruction: string): Promise<BagOutcome | 'again'> {
+    const { config } = this.#deps;
+    // One call per turn; every attempt counts, failed ones too, and a bag that used all its turns is not read again.
+    if (work.bag.turns.length >= config.maxTurnsPerBag) return this.#fail(work.bag, 'model_unreadable');
 
-      const reserved = await store.reserve(bag, monthOf(this.#now()), worstCaseMicro(config, photoIds.length), config.monthlyCapMicro);
-      if (reserved.kind === 'conflict') return 'conflict';
-      if (reserved.kind === 'cap') {
-        const stopped = await store.close(bag, { state: 'budget_stopped', reasonId: 'budget_stopped' });
-        if (!stopped) return 'conflict';
-        await this.#auditStop(captureId, 'budget_stopped');
-        this.#log({ status: 'STOPPED', reason: 'budget_stopped' });
-        return 'budget_stopped';
-      }
-      bag = reserved.bag;
-      this.#warn(reserved.spent);
-      const turn = bag.turns.length - 1;
+    const reserved = await this.#reserveCall(work);
+    if (typeof reserved === 'string') return reserved;
+    const turn = work.bag.turns.length - 1;
+    const images = await this.#loadImages(work);
+    if (typeof images === 'string') return images;
+    const response = await this.#callModel(work, instruction, images);
+    if (typeof response === 'string') return response;
+    const actual = actualMicro(config, response.usage.inputTokens, response.usage.outputTokens);
+    const parsed = BagReadingSchema.safeParse(response.output);
+    const flags = parsed.success ? flagsByPhoto(parsed.data, work.photoIds) : undefined;
+    if (!parsed.success || flags === undefined) return this.#settleUnreadable(work, turn, actual);
 
-      const images: Uint8Array[] = [];
-      for (const photoId of photoIds) {
-        const bytes = await photos.getCapture(visitId, captureId, photoId);
-        // A photo that is gone from the bucket cannot be read: the bag fails and a later run starts again.
-        if (bytes === undefined) return this.#fail(bag, 'run_error');
-        images.push(bytes);
-      }
+    // A photo with a person is deleted at once (objects first, then the item), before anything else is stored.
+    const flagged = work.photoIds.filter((photoId) => flags.get(photoId) === true);
+    if (flagged.length > 0) return this.#settlePersonPhotos(work, turn, actual, flagged);
+    return this.#settleProposals(work, turn, actual, mapReading(parsed.data, vocabularyVersion), vocabularyVersion);
+  }
 
-      let response;
-      try {
-        response = await model.readBag({ instruction, images, signal: AbortSignal.timeout(config.callDeadlineMs) });
-      } catch (error) {
-        this.#log({ status: 'FAILED', reason: 'model_call', error: error instanceof Error && /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : 'Error' });
-        // The call stays counted at its worst case (the model may have billed); a redelivery reserves a new call.
-        return this.#fail(bag, 'run_error', true);
-      }
-      const actual = actualMicro(config, response.usage.inputTokens, response.usage.outputTokens);
-      const parsed = BagReadingSchema.safeParse(response.output);
-      const flags = parsed.success ? flagsByPhoto(parsed.data, photoIds) : undefined;
-      if (!parsed.success || flags === undefined) {
-        const settled = await store.settle(bag, { turn, actual, state: 'failed', reasonId: 'model_unreadable', removedPhotoIds: removed, proposals: [], version: config.versionLabel });
-        if (settled.kind !== 'ok') return 'conflict';
-        this.#warn(settled.spent);
-        await this.#auditStop(captureId, 'model_unreadable');
-        return 'failed';
-      }
-
-      // A photo with a person is deleted at once (objects first, then the item), before anything else is stored.
-      const flagged = photoIds.filter((photoId) => flags.get(photoId) === true);
-      for (const photoId of flagged) {
-        await photos.deletePhoto(visitId, captureId, photoId);
-        await captures.markPersonRemoved(captureId, photoId);
-      }
-      if (flagged.length > 0) {
-        removed.push(...flagged);
-        const remaining = photoIds.filter((photoId) => !flagged.includes(photoId));
-        const ended = remaining.length === 0;
-        const settled = await store.settle(bag, { turn, actual, state: ended ? 'emptied' : 'queued', ...(ended ? { reasonId: 'person_in_photo' as const } : {}), removedPhotoIds: removed, proposals: [], version: config.versionLabel });
-        if (settled.kind !== 'ok') return 'conflict';
-        this.#warn(settled.spent);
-        if (ended) return 'emptied';
-        // The bag's other photos are read again without it.
-        const again = await store.readBag(runId, captureId);
-        if (again === undefined) return 'gone';
-        bag = again;
-        photoIds = remaining;
-        continue;
-      }
-
-      const mapped = mapReading(parsed.data, vocabularyVersion);
-      const ean = read.ean ?? mapped.ean;
-      if (!hasContent(mapped) && mapped.unknown.length === 0 && ean === undefined) {
-        const settled = await store.settle(bag, { turn, actual, state: 'failed', reasonId: 'model_unreadable', removedPhotoIds: removed, proposals: [], version: config.versionLabel });
-        if (settled.kind !== 'ok') return 'conflict';
-        this.#warn(settled.spent);
-        await this.#auditStop(captureId, 'model_unreadable');
-        return 'failed';
-      }
-      const drafts: ProposalDraft[] = [];
-      if (hasContent(mapped) || ean !== undefined) {
-        drafts.push({
-          kind: 'entry',
-          reasonId: await this.#entryReason(ean),
-          vocabularyVersion,
-          attributes: mapped.attributes,
-          ...(ean === undefined ? {} : { ean }),
-          photos: [...removed.map((photoId) => ({ photoId, personInPhoto: true })), ...photoIds.map((photoId) => ({ photoId, personInPhoto: false }))],
-          ...(mapped.name === undefined ? {} : { name: mapped.name }),
-          ...(mapped.maker === undefined ? {} : { maker: mapped.maker }),
-        });
-      }
-      for (const attribute of mapped.unknown) drafts.push({ kind: 'vocabulary', attribute, vocabularyVersion });
-      const settled = await store.settle(bag, { turn, actual, state: 'proposed', removedPhotoIds: removed, proposals: drafts, version: config.versionLabel });
-      if (settled.kind !== 'ok') return 'conflict';
-      this.#warn(settled.spent);
-      await captures.markAnalysed(captureId);
-      // The audit record per proposal: ids only. A failed write is logged by the audit writer and loses no proposal.
-      for (const stored of settled.stored ?? []) {
-        await this.#deps.audit({ actor: 'job', process: 'capture_analysis', subject: { kind: 'capture', id: captureId }, mode: 'proposed', decision: stored.decisionId, reason: stored.reasonId, version: config.versionLabel });
-      }
-      return 'proposed';
+  /** Step 2: the worst case of the next call is reserved on the month's counter; a call the cap would not fit is not made. */
+  async #reserveCall(work: BagWork): Promise<BagOutcome | undefined> {
+    const { store, config } = this.#deps;
+    const reserved = await store.reserve(work.bag, monthOf(this.#now()), worstCaseMicro(config, work.photoIds.length), config.monthlyCapMicro);
+    if (reserved.kind === 'conflict') return 'conflict';
+    if (reserved.kind === 'cap') {
+      const stopped = await store.close(work.bag, { state: 'budget_stopped', reasonId: 'budget_stopped' });
+      if (!stopped) return 'conflict';
+      await this.#auditStop(work.captureId, 'budget_stopped');
+      this.#log({ status: 'STOPPED', reason: 'budget_stopped' });
+      return 'budget_stopped';
     }
+    work.bag = reserved.bag;
+    this.#warn(reserved.spent);
+    return undefined;
+  }
+
+  /** Step 3: the bytes of the bag's photos; a photo that is gone from the bucket fails the bag and a later run starts again. */
+  async #loadImages(work: BagWork): Promise<Uint8Array[] | BagOutcome> {
+    const images: Uint8Array[] = [];
+    for (const photoId of work.photoIds) {
+      const bytes = await this.#deps.photos.getCapture(work.visitId, work.captureId, photoId);
+      if (bytes === undefined) return this.#fail(work.bag, 'run_error');
+      images.push(bytes);
+    }
+    return images;
+  }
+
+  /** Step 4: the one model call of the turn; a failed call stays counted at its worst case (the model may have billed). */
+  async #callModel(work: BagWork, instruction: string, images: Uint8Array[]): Promise<ModelResponse | BagOutcome> {
+    const { model, config } = this.#deps;
+    try {
+      return await model.readBag({ instruction, images, signal: AbortSignal.timeout(config.callDeadlineMs) });
+    } catch (error) {
+      this.#log({ status: 'FAILED', reason: 'model_call', error: error instanceof Error && /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : 'Error' });
+      // A redelivery reserves a new call.
+      return this.#fail(work.bag, 'run_error', true);
+    }
+  }
+
+  /** The answer is not the agreed shape, or holds nothing: the call is settled at its real cost and the bag fails. */
+  async #settleUnreadable(work: BagWork, turn: number, actual: number): Promise<BagOutcome> {
+    const { store, config } = this.#deps;
+    const settled = await store.settle(work.bag, { turn, actual, state: 'failed', reasonId: 'model_unreadable', removedPhotoIds: work.removed, proposals: [], version: config.versionLabel });
+    if (settled.kind !== 'ok') return 'conflict';
+    this.#warn(settled.spent);
+    await this.#auditStop(work.captureId, 'model_unreadable');
+    return 'failed';
+  }
+
+  /** Step 5: the flagged photos are deleted and marked, the call is settled, and the rest of the bag is read again (or the bag is empty). */
+  async #settlePersonPhotos(work: BagWork, turn: number, actual: number, flagged: readonly string[]): Promise<BagOutcome | 'again'> {
+    const { store, captures, photos, config } = this.#deps;
+    for (const photoId of flagged) {
+      await photos.deletePhoto(work.visitId, work.captureId, photoId);
+      await captures.markPersonRemoved(work.captureId, photoId);
+    }
+    work.removed.push(...flagged);
+    const remaining = work.photoIds.filter((photoId) => !flagged.includes(photoId));
+    const ended = remaining.length === 0;
+    const settled = await store.settle(work.bag, { turn, actual, state: ended ? 'emptied' : 'queued', ...(ended ? { reasonId: 'person_in_photo' as const } : {}), removedPhotoIds: work.removed, proposals: [], version: config.versionLabel });
+    if (settled.kind !== 'ok') return 'conflict';
+    this.#warn(settled.spent);
+    if (ended) return 'emptied';
+    // The bag's other photos are read again without it.
+    const again = await store.readBag(work.runId, work.captureId);
+    if (again === undefined) return 'gone';
+    work.bag = again;
+    work.photoIds = remaining;
+    return 'again';
+  }
+
+  /** Step 6: the mapped answer becomes the proposals (an entry and one per unknown id), the bag is marked analysed and each proposal is audited. */
+  async #settleProposals(work: BagWork, turn: number, actual: number, mapped: MappedBag, vocabularyVersion: number): Promise<BagOutcome> {
+    const { store, captures, config } = this.#deps;
+    const ean = work.ean ?? mapped.ean;
+    if (!hasContent(mapped) && mapped.unknown.length === 0 && ean === undefined) return this.#settleUnreadable(work, turn, actual);
+    const drafts: ProposalDraft[] = [];
+    if (hasContent(mapped) || ean !== undefined) {
+      drafts.push({
+        kind: 'entry',
+        reasonId: await this.#entryReason(ean),
+        vocabularyVersion,
+        attributes: mapped.attributes,
+        ...(ean === undefined ? {} : { ean }),
+        photos: [...work.removed.map((photoId) => ({ photoId, personInPhoto: true })), ...work.photoIds.map((photoId) => ({ photoId, personInPhoto: false }))],
+        ...(mapped.name === undefined ? {} : { name: mapped.name }),
+        ...(mapped.maker === undefined ? {} : { maker: mapped.maker }),
+      });
+    }
+    for (const attribute of mapped.unknown) drafts.push({ kind: 'vocabulary', attribute, vocabularyVersion });
+    const settled = await store.settle(work.bag, { turn, actual, state: 'proposed', removedPhotoIds: work.removed, proposals: drafts, version: config.versionLabel });
+    if (settled.kind !== 'ok') return 'conflict';
+    this.#warn(settled.spent);
+    await captures.markAnalysed(work.captureId);
+    // The audit record per proposal: ids only. A failed write is logged by the audit writer and loses no proposal.
+    for (const stored of settled.stored ?? []) {
+      await this.#deps.audit({ actor: 'job', process: 'capture_analysis', subject: { kind: 'capture', id: work.captureId }, mode: 'proposed', decision: stored.decisionId, reason: stored.reasonId, version: config.versionLabel });
+    }
+    return 'proposed';
   }
 
   /** `no_barcode_found` without a code, `duplicate_barcode` when a bean already has it, `read_from_pack` otherwise. */

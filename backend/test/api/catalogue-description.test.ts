@@ -15,7 +15,7 @@ import { COFFEE_ID, FAKE_KEY, ROASTER_SLUG, coffeeRecord, roasterRecord } from '
 import { verifiedUserId } from '../events.ts';
 import { ConditionTable } from '../repository/condition-table.ts';
 import { FakeStore } from './fake-store.ts';
-import { ALICE_SUB, harness } from './helpers.ts';
+import { ALICE_SUB, entitled, harness } from './helpers.ts';
 
 const T0 = Date.parse('2026-12-08T10:20:30.000Z');
 const HOUR = 3600 * 1000;
@@ -77,7 +77,7 @@ function setup(options: { readonly limits?: CoffeeDbLimits } = {}) {
     log: (line) => lookupLogs.push(line),
     limits: options.limits ?? DEFAULT_LIMITS,
   });
-  const store = new FakeStore();
+  const store = entitled(new FakeStore());
   store.keptSink = (item) => {
     table.put(item);
   };

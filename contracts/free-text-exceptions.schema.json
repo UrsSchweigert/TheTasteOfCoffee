@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "free-text-exceptions.schema.json",
+  "title": "The register of free-text exceptions (invariant 1)",
+  "type": "object",
+  "required": ["register_version", "description", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string", "maxLength": 100 },
+    "register_version": { "type": "integer", "minimum": 1 },
+    "description": { "type": "string", "minLength": 1, "maxLength": 1000 },
+    "entries": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/entry" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$", "maxLength": 60 },
+    "entry": {
+      "type": "object",
+      "required": ["id", "adrs", "exception_number", "direction", "status", "subject", "limit", "contract_paths", "files", "visible_to"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "adrs": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[0-9]{4}$" } },
+        "exception_number": {
+          "description": "The ordinal of the exception in the prose of invariant 1 (CLAUDE.md), or null for text in the contract that the prose does not name.",
+          "type": ["integer", "null"], "minimum": 1, "maximum": 9
+        },
+        "direction": { "enum": ["request", "response", "local only"] },
+        "status": {
+          "description": "in_contract: a string property of a contract carries it. local: a screen on the phone, no contract property. planned: decided, not yet in any contract.",
+          "enum": ["in_contract", "local", "planned"]
+        },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "limit": {
+          "type": "object",
+          "required": ["max_characters"],
+          "additionalProperties": false,
+          "properties": {
+            "max_characters": { "type": ["integer", "null"], "minimum": 1, "maximum": 100000 },
+            "pattern": { "type": "string", "maxLength": 100 },
+            "note": { "type": "string", "maxLength": 600 }
+          }
+        },
+        "contract_paths": { "type": "array", "items": { "$ref": "#/$defs/contract_path" } },
+        "files": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Za-z0-9_./-]{1,200}$" } },
+        "ios_controls": {
+          "description": "For an entry with files: the typed-text controls tolerated in exactly those files (scripts/check-no-free-text.sh). Default: TextField only.",
+          "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["TextField", "TextEditor"] }
+        },
+        "visible_to": { "type": "string", "minLength": 1, "maxLength": 600 }
+      }
+    },
+    "contract_path": {
+      "type": "object",
+      "required": ["contract", "pointer", "max_length"],
+      "additionalProperties": false,
+      "properties": {
+        "contract": { "enum": ["openapi", "admin"] },
+        "pointer": { "type": "string", "pattern": "^#/components/schemas/[A-Za-z0-9_]+(/properties/[a-z0-9_]+)?$" },
+        "max_length": { "type": "integer", "minimum": 1, "maximum": 100000 }
+      }
+    }
+  }
+}

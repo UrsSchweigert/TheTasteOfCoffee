@@ -16,8 +16,8 @@ enum LocalOnlyTag: String, CaseIterable, Sendable {
     case testData = "test_data"
 }
 
-extension CupmarkSchemaV12 {
-    /// The flag of one local-only item (schema version 12).
+extension CupmarkSchemaV13 {
+    /// The flag of one local-only item (added in schema version 12).
     @Model
     final class LocalOnlyMark {
         /// The `localID` of the flagged item (`StoredBean`, `StoredShelfEntry` or `StoredBrew`).
@@ -36,20 +36,5 @@ extension LocalOnlyMark {
     /// The tag; a raw value this build does not know reads as the test data tag, so the item stays local.
     var tag: LocalOnlyTag {
         LocalOnlyTag(rawValue: tagRaw) ?? .testData
-    }
-}
-
-extension LocalOnlyMark: SavedValuesRestorable {
-    static func savedCopy(of model: LocalOnlyMark, in context: ModelContext) throws -> LocalOnlyMark? {
-        let localID = model.localID
-        var descriptor = FetchDescriptor<LocalOnlyMark>(predicate: #Predicate<LocalOnlyMark> { mark in mark.localID == localID })
-        descriptor.fetchLimit = 1
-        return try context.fetch(descriptor).first
-    }
-
-    static var restoredProperties: [RestoredProperty<LocalOnlyMark>] {
-        [
-            .attribute("tagRaw", \.tagRaw),
-        ]
     }
 }

@@ -66,8 +66,7 @@ final class BagDiagramUITests: XCTestCase {
         XCTAssertTrue(infoText.waitForExistence(timeout: 10), "the info opens")
         XCTAssertTrue(infoText.label.hasPrefix("Averages of your rated brews of this bag"), "the info says these are averages: \(infoText.label)")
         element("info-criteria-diagram-close", in: app).tap()
-        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: infoText)
-        XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 10), .completed, "Close did not close the info")
+        XCTAssertTrue(UITestKit.waitUntilClosed(infoText, behind: info), "Close did not close the info")
 
         // "My brews" was never opened, and it holds no second diagram once it is: the count and the "Details" bars.
         let averages = app.buttons["form-averages-header"]

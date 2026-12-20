@@ -53,8 +53,7 @@ final class BagOrderUITests: XCTestCase {
         let cancel = app.buttons["brew-cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
         cancel.tap()
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: bean)
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, "the brew form did not close")
+        XCTAssertTrue(UITestKit.waitUntilClosed(bean, behind: addBrew), "the brew form did not close")
         return label
     }
 
@@ -169,7 +168,10 @@ final class BagOrderUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollUntilHittable(next, in: app), "the arrow is not in reach")
         next.tap()
         let scan = app.buttons["shelf-scan"]
-        XCTAssertTrue(scan.waitForNonExistence(timeout: 10), "the second page is not shown")
+        // Positive sign: the bag of page 2 has arrived (its label changed) and stands still; the scan tile is then gone.
+        XCTAssertTrue(UITestKit.poll(timeout: 10) { tiles.firstMatch.exists && name(tiles.firstMatch.label) != first }, "the second page is not shown")
+        UITestKit.waitUntilSettled(tiles.firstMatch)
+        XCTAssertFalse(scan.exists, "the second page is not shown")
         XCTAssertEqual(tiles.count, 1)
         let second = name(tiles.firstMatch.label)
         XCTAssertNotEqual(first, second)

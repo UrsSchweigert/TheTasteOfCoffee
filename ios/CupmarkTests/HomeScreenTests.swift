@@ -464,11 +464,16 @@ final class HomeCarouselModelTests: XCTestCase {
 }
 
 /// A clock the tests move.
-private final class HomeTestClock: @unchecked Sendable {
-    var date: Date
+private final class HomeTestClock: Sendable {
+    private let current: Locked<Date>
+
+    var date: Date {
+        get { current.value }
+        set { current.value = newValue }
+    }
 
     init(_ iso: String) throws {
-        date = try XCTUnwrap(ISO8601DateFormatter().date(from: iso))
+        current = Locked(try XCTUnwrap(ISO8601DateFormatter().date(from: iso)))
     }
 
     func iso(minutesAgo: Double, seconds: Double = 0) -> String {
@@ -525,8 +530,8 @@ final class CupShotModelTests: XCTestCase {
     @discardableResult
     private func addBrew(_ store: AccountStore, at timestamp: String, entry: StoredShelfEntry? = nil) throws -> StoredBrew {
         let shelfEntry = try entry ?? StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: timestamp), serverID: nil)
-        try store.addBrew(brew, shelfEntry: shelfEntry, syncState: .pendingCreate)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: timestamp), serverID: nil)
+        try store.addBrew(&brew, shelfEntry: shelfEntry, syncState: .pendingCreate)
         return brew
     }
 
@@ -1031,9 +1036,8 @@ final class CupShotModelTests: XCTestCase {
         XCTAssertEqual(files.entryNames(), [name])
 
         // The first brew leaves the device (as after a delete that was synced).
-        try store.write {
-            try store.deleteFromDevice(brews[0])
-            try store.save()
+        try store.writeAndSave {
+            try store.deleteFromDevice(try store.sameItem(brews[0]))
         }
         XCTAssertTrue(files.fileExists(name), "the others still show the picture")
         XCTAssertEqual(try store.brewPhotos(of: brews[1]).count, 1)

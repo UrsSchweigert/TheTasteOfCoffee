@@ -82,12 +82,6 @@ final class BrewPhotoUITests: XCTestCase {
         UITestKit.dialogButton(title, in: app)
     }
 
-    @MainActor
-    private func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval = 10) {
-        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
-        wait(for: [gone], timeout: timeout)
-    }
-
     /// M2-T76: the two photo tests on ONE launch (they were two launches of the same screen). The photo is
     /// added, shown and deleted first, which leaves the brew with no photo (the test asserts "0 of 6"), so the
     /// second part starts from the same state as its own launch did: it adds six and reads the limit.
@@ -117,7 +111,7 @@ final class BrewPhotoUITests: XCTestCase {
         let cancel = dialogButton("Cancel", in: app)
         XCTAssertTrue(cancel.waitForExistence(timeout: 5), "the confirmation has no Cancel")
         cancel.tap()
-        waitUntilGone(confirm)
+        XCTAssertTrue(UITestKit.waitUntilClosed(confirm, behind: delete), "the confirmation did not close")
         XCTAssertTrue(element("brew-photo-thumbnail", in: app).waitForExistence(timeout: 5), "Cancel deleted the photo")
 
         // Confirm deletes it.
@@ -126,9 +120,10 @@ final class BrewPhotoUITests: XCTestCase {
         let again = dialogButton("Delete Photo", in: app)
         XCTAssertTrue(again.waitForExistence(timeout: 5), "the confirmation did not appear the second time")
         again.tap()
-        waitUntilGone(element("brew-photo-thumbnail", in: app))
+        // Positive sign: the empty state shows; the thumbnail is then gone.
+        XCTAssertTrue(element("brew-photos-empty", in: app).waitForExistence(timeout: 10), "the photo was not deleted")
+        XCTAssertFalse(element("brew-photo-thumbnail", in: app).exists, "the thumbnail is still there")
         XCTAssertEqual(element("brew-photos-summary", in: app).label, "Photos of this brew, 0 of 6")
-        XCTAssertTrue(element("brew-photos-empty", in: app).exists)
 
         // Part two, on the same screen: six photos, then the add control is disabled and says why.
         for count in 1...6 {
@@ -144,7 +139,7 @@ final class BrewPhotoUITests: XCTestCase {
         XCTAssertTrue(sentence.waitForExistence(timeout: 5), "the tap on the dimmed button did not say why")
         XCTAssertTrue(sentence.label.contains("6 photos"), "the sentence names the limit: \(sentence.label)")
         element("brew-photos-limit-close", in: app).tap()
-        waitUntilGone(sentence)
+        XCTAssertTrue(UITestKit.waitUntilClosed(sentence, behind: pick), "the sentence did not close")
         let summary = element("brew-photos-summary", in: app)
         UITestKit.scrollToTop(app, until: summary)
         XCTAssertEqual(summary.label, "Photos of this brew, 6 of 6", "the tap added a photo")

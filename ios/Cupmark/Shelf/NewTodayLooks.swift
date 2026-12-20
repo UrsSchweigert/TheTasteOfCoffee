@@ -28,7 +28,7 @@ final class NewTodayLooks {
     static let retryPause: TimeInterval = 60
 
     /// The whole picture on a bag is at most this many pixels on its longest side: enough for the coffee page's bag.
-    static let photoPixelSize = 640
+    nonisolated static let photoPixelSize = 640
 
     /// The looks to draw, by the picture's id.
     private(set) var looks: [String: BagLook] = [:]

@@ -24,11 +24,14 @@ import { highlightSourceOf } from '../coffeedb/highlight.ts';
 import { countryCodeOfId, countryId } from '../coffeedb/ids.ts';
 import { empty, hasNoBody, json, parseJsonBody, parseLimit, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
+import { ADMIN_PART, routeMatcher } from '../api/route-table.ts';
+import type { PathRoute } from '../api/route-table.ts';
 import type { LogEntry } from '../api/router.ts';
 import { AdminHighlightPoolItemSchema, AdminHighlightPoolPageSchema, CursorSchema, HighlightQualityChangeSchema, HighlightQualitySchema, IdSchema } from '../generated/admin.ts';
 import type { HighlightFlag, HighlightStore } from '../repository/coffeedb-store.ts';
 import { decodeCursor, encodeCursor } from '../repository/cursor.ts';
 import { InvalidCursorError } from '../repository/errors.ts';
+import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import { operatorFromEvent } from './operator.ts';
 
 export interface AdminHighlightDependencies {
@@ -44,6 +47,8 @@ export interface AdminHighlightDependencies {
 interface Outcome {
   readonly result: ApiResult;
   readonly error?: string;
+  /** Hash of the thrown error's place, set on a caught 500 (M19-T25). */
+  readonly fingerprint?: string;
 }
 
 const bad = (): Outcome => ({ result: empty(400) });
@@ -72,7 +77,7 @@ async function itemOf(store: HighlightStore, flag: HighlightFlag): Promise<unkno
     quality: flag.quality,
     source: flag.by,
     set_at: flag.setAt,
-    ...(flag.countryCode === undefined ? {} : { country_id: countryId(flag.countryCode) }),
+    ...(flag.countryCode === undefined ? {} : { country_id: countryId(flag.countryCode), country_code: flag.countryCode }),
     ...(name === undefined ? {} : { name }),
   };
 }
@@ -120,7 +125,13 @@ async function set(event: ApiEvent, deps: AdminHighlightDependencies, rawId: str
   return reply(AdminHighlightPoolItemSchema, await itemOf(deps.store, flag));
 }
 
-const SET_PATH = /^\/admin\/highlight_pool\/([^/]{1,64})$/;
+/** The two routes of this Lambda (the admin contract's /admin/highlight_pool and /admin/highlight_pool/{coffee_id}). */
+export const HIGHLIGHT_ROUTES: readonly (PathRoute & { readonly operation: string })[] = [
+  { operation: 'adminListHighlightPool', method: 'GET', path: '/admin/highlight_pool' },
+  { operation: 'adminSetHighlightQuality', method: 'PUT', path: '/admin/highlight_pool/{coffee_id}' },
+];
+
+const matchRoute = routeMatcher(HIGHLIGHT_ROUTES, ADMIN_PART);
 
 function errorName(error: unknown): string {
   return error instanceof Error && /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : 'Error';
@@ -136,14 +147,15 @@ export function createAdminHighlightApi(deps: AdminHighlightDependencies): (even
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
     const requestId = event.requestContext?.requestId ?? '';
     const finish = (operation: string, outcome: Outcome): ApiResult => {
-      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }) });
+      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }), ...fingerprintFields(outcome.result.statusCode ?? 0, outcome) });
       return outcome.result;
     };
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
     const method = event.requestContext?.http?.method;
-    const setId = method === 'PUT' ? SET_PATH.exec(event.rawPath)?.[1] : undefined;
-    const operation = method === 'GET' && event.rawPath === '/admin/highlight_pool' ? 'adminListHighlightPool' : setId === undefined ? undefined : 'adminSetHighlightQuality';
-    if (operation === undefined) return finish('adminNoRoute', { result: empty(404) });
+    const matched = matchRoute(method, event.rawPath);
+    if (matched === undefined) return finish('adminNoRoute', { result: empty(404) });
+    const operation = matched.route.operation;
+    const setId = matched.params.coffee_id;
     try {
       const operator = operatorFromEvent(event, deps.operatorClientId);
       if (operator === undefined) {
@@ -152,7 +164,7 @@ export function createAdminHighlightApi(deps: AdminHighlightDependencies): (even
       return finish(operation, operation === 'adminListHighlightPool' ? await list(event, deps) : await set(event, deps, setId));
     } catch (error) {
       if (error instanceof InvalidCursorError) return finish(operation, { result: empty(400), error: errorName(error) });
-      return finish(operation, { result: empty(500), error: errorName(error) });
+      return finish(operation, { result: empty(500), error: errorName(error), fingerprint: fingerprintOf(error) });
     }
   };
 }

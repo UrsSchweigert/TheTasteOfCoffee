@@ -10,6 +10,7 @@ import Foundation
 enum PaywallFeature: CaseIterable, Sendable {
     // Personal.
     case dialIn
+    case coach
     case beansLikeYours
     case coffeeYear
     case freshnessReminders
@@ -25,16 +26,23 @@ enum PaywallFeature: CaseIterable, Sendable {
 
     var group: Group {
         switch self {
-        case .dialIn, .beansLikeYours, .coffeeYear, .freshnessReminders, .privateNotes:
+        case .dialIn, .coach, .beansLikeYours, .coffeeYear, .freshnessReminders, .privateNotes:
             return .personal
         case .communityAverages, .rankings:
             return .community
         }
     }
 
-    /// The app has this feature today.
+    /// The app has this feature today. The coach counts only while its status says available (`CoachAvailability`): the
+    /// paywall never sells what the server has switched off.
     var isAvailable: Bool {
+        isAvailable(coachIsAvailable: CoachAvailability.shared.isAvailable)
+    }
+
+    func isAvailable(coachIsAvailable: Bool) -> Bool {
         switch self {
+        case .coach:
+            return coachIsAvailable
         case .dialIn, .coffeeYear, .freshnessReminders, .privateNotes, .communityAverages, .rankings:
             return true
         case .beansLikeYours:
@@ -46,6 +54,7 @@ enum PaywallFeature: CaseIterable, Sendable {
     var name: String? {
         switch self {
         case .dialIn: return L10n.paywallFeatureDialIn
+        case .coach: return L10n.paywallFeatureCoach
         case .coffeeYear: return L10n.paywallFeatureCoffeeYear
         case .freshnessReminders: return L10n.paywallFeatureFreshnessReminders
         case .privateNotes: return L10n.paywallFeaturePrivateNotes
@@ -62,6 +71,7 @@ extension PaywallFeature {
     var sentenceName: String? {
         switch self {
         case .dialIn: return L10n.paywallFeatureDialInSentence
+        case .coach: return L10n.paywallFeatureCoachSentence
         case .coffeeYear: return L10n.paywallFeatureCoffeeYearSentence
         case .freshnessReminders: return L10n.paywallFeatureFreshnessRemindersSentence
         case .privateNotes: return L10n.paywallFeaturePrivateNotesSentence
@@ -78,17 +88,28 @@ enum PaywallFeatureList {
     static var order: [PaywallFeature] { PaywallFeature.allCases }
 
     /// The features to show: the available ones, in order.
-    static func shown(_ features: [PaywallFeature] = PaywallFeature.allCases) -> [PaywallFeature] {
-        features.filter { $0.isAvailable && $0.name != nil }
+    static func shown(
+        _ features: [PaywallFeature] = PaywallFeature.allCases,
+        coachIsAvailable: Bool = CoachAvailability.shared.isAvailable
+    ) -> [PaywallFeature] {
+        features.filter { $0.isAvailable(coachIsAvailable: coachIsAvailable) && $0.name != nil }
     }
 
-    static func shown(in group: PaywallFeature.Group, of features: [PaywallFeature] = PaywallFeature.allCases) -> [PaywallFeature] {
-        shown(features).filter { $0.group == group }
+    static func shown(
+        in group: PaywallFeature.Group,
+        of features: [PaywallFeature] = PaywallFeature.allCases,
+        coachIsAvailable: Bool = CoachAvailability.shared.isAvailable
+    ) -> [PaywallFeature] {
+        shown(features, coachIsAvailable: coachIsAvailable).filter { $0.group == group }
     }
 
     /// The names of the shown features as one sentence part, in the person's list style ("a, b and c"): the trial
     /// banner's line. Personal features come first.
-    static func sentence(_ features: [PaywallFeature] = PaywallFeature.allCases, locale: Locale = .current) -> String {
-        shown(features).compactMap(\.sentenceName).formatted(.list(type: .and).locale(locale))
+    static func sentence(
+        _ features: [PaywallFeature] = PaywallFeature.allCases,
+        locale: Locale = .current,
+        coachIsAvailable: Bool = CoachAvailability.shared.isAvailable
+    ) -> String {
+        shown(features, coachIsAvailable: coachIsAvailable).compactMap(\.sentenceName).formatted(.list(type: .and).locale(locale))
     }
 }

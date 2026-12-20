@@ -1,4 +1,4 @@
-// The admin shop-capture routes (M11-T5 and M11-T26; ADR 0088 points 1 to 8 and
+// The admin shop-capture routes (ADR 0088 points 1 to 8 and
 // addendum 3; contracts/admin.openapi.yaml 0.5.0). Their own Lambda and entry
 // (src/handlers/admin-capture.ts), not part of the app's router: the app's
 // routes never see an operator token, and these routes never accept an app token.
@@ -13,12 +13,12 @@
 //   DELETE /admin/captures/{capture_id}                  delete a bag and its photos (audited)
 //   PUT  /admin/captures/{capture_id}/ean                set the bag's barcode (GS1 check)
 //   GET  /admin/barcodes/{barcode}                       cache-only lookup (reads, never writes)
-//   GET  /admin/nearby_shops                             shops near the tapped position, closed ids only (M11-T33)
-//   POST /admin/visits/{visit_id}/analysis/dry_run       what an analysis would take and cost; starts nothing (M11-T6)
-//   POST /admin/visits/{visit_id}/analysis               start it, with the dry run's confirmation (M11-T6)
-//   GET  /admin/runs/{run_id}                            one run's state, counts and spend (M11-T6)
-//   GET  /admin/capture_proposals                        the proposals, newest first (M11-T8)
-// The four analysis routes answer 404 until `analysis` is configured: the analysis is built dark (M11-T14 wires it).
+//   GET  /admin/nearby_shops                             shops near the tapped position, closed ids only
+//   POST /admin/visits/{visit_id}/analysis/dry_run       what an analysis would take and cost; starts nothing
+//   POST /admin/visits/{visit_id}/analysis               start it, with the dry run's confirmation
+//   GET  /admin/runs/{run_id}                            one run's state, counts and spend
+//   GET  /admin/capture_proposals                        the proposals, newest first
+// The four analysis routes answer 404 until `analysis` is configured: the analysis is built dark.
 //
 // Order of checks for every request:
 // 1. Route: method and `rawPath`. No match is 404, no body.
@@ -40,6 +40,8 @@ import type { z } from 'zod';
 import { lookupBarcode } from '../api/catalogue.ts';
 import { empty, hasNoBody, json, parseJsonBody, parseLimit, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
+import { ADMIN_PART, routeMatcher } from '../api/route-table.ts';
+import type { PathRoute } from '../api/route-table.ts';
 import type { LogEntry } from '../api/router.ts';
 import {
   AdminBarcodeLookupSchema,
@@ -72,6 +74,7 @@ import { InvalidCursorError } from '../repository/errors.ts';
 import type { AnalysisStore } from '../repository/analysis-repository.ts';
 import type { CaptureStore } from '../repository/capture-repository.ts';
 import type { Repository } from '../repository/repository.ts';
+import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import type { AnalysisService } from './analysis/runner.ts';
 import { checkedEan } from './gs1.ts';
 import type { NearbyShopsLookup } from './nearby-shops.ts';
@@ -85,9 +88,9 @@ export interface AdminCaptureDependencies {
   /** The photo bucket. Absent: the photo routes answer 500 (the others work). */
   readonly photos: CapturePhotoStore | undefined;
   readonly barcodes: BarcodeCaches;
-  /** The nearby shops lookup (M11-T33). Absent: the route answers `available: false`. */
+  /** The nearby shops lookup. Absent: the route answers `available: false`. */
   readonly nearby?: NearbyShopsLookup;
-  /** The capture analysis (M11-T6, M11-T8). Absent: its four routes answer 404 (built dark). */
+  /** The capture analysis. Absent: its four routes answer 404 (built dark). */
   readonly analysis?: { readonly service: AnalysisService; readonly store: Pick<AnalysisStore, 'readRun' | 'listProposals'> };
   /** The operator app client id (OPERATOR_CLIENT_ID). Absent: every request is refused (403). */
   readonly operatorClientId: string | undefined;
@@ -98,6 +101,8 @@ export interface AdminCaptureDependencies {
 interface Outcome {
   readonly result: ApiResult;
   readonly error?: string;
+  /** Hash of the thrown error's place, set on a caught 500. */
+  readonly fingerprint?: string;
 }
 
 interface RouteContext {
@@ -303,7 +308,7 @@ async function nearbyShops({ event, deps, operator }: RouteContext): Promise<Out
   return reply(200, NearbyShopsSchema, found.body);
 }
 
-// ---- the analysis (M11-T6, M11-T8; ADR 0088 points 9 to 13) ----
+// ---- the analysis (ADR 0088 points 9 to 13) ----
 
 async function analysisDryRun({ event, deps, operator, params }: RouteContext): Promise<Outcome> {
   const visitId = idParam(params[0]);
@@ -348,37 +353,35 @@ async function listProposals({ event, deps }: RouteContext): Promise<Outcome> {
 
 // ---- routes ----
 
-interface Route {
+interface Route extends PathRoute {
   readonly operation: string;
-  readonly method: 'GET' | 'POST' | 'PUT' | 'DELETE';
-  readonly pattern: RegExp;
   /** True for the routes that take a body (the others must not). */
   readonly body: boolean;
   readonly handle: (context: RouteContext) => Promise<Outcome>;
 }
 
-const ID_PART = '([^/]{1,64})';
-
-const ROUTES: readonly Route[] = [
-  { operation: 'adminListVisits', method: 'GET', pattern: /^\/admin\/visits$/, body: false, handle: listVisits },
-  { operation: 'adminStartVisit', method: 'POST', pattern: /^\/admin\/visits$/, body: true, handle: startVisit },
-  { operation: 'adminListCaptures', method: 'GET', pattern: new RegExp(`^/admin/visits/${ID_PART}/captures$`), body: false, handle: listCaptures },
-  { operation: 'adminCreateCapture', method: 'POST', pattern: new RegExp(`^/admin/visits/${ID_PART}/captures$`), body: false, handle: createCapture },
-  { operation: 'adminCreateCapturePhoto', method: 'POST', pattern: new RegExp(`^/admin/captures/${ID_PART}/photos$`), body: true, handle: createPhoto },
-  { operation: 'adminCompleteCapturePhoto', method: 'POST', pattern: new RegExp(`^/admin/captures/${ID_PART}/photos/${ID_PART}/complete$`), body: false, handle: completePhoto },
-  { operation: 'adminDeleteCapturePhoto', method: 'DELETE', pattern: new RegExp(`^/admin/captures/${ID_PART}/photos/${ID_PART}$`), body: false, handle: deletePhoto },
-  { operation: 'adminDeleteCapture', method: 'DELETE', pattern: new RegExp(`^/admin/captures/${ID_PART}$`), body: false, handle: deleteCapture },
-  { operation: 'adminSetCaptureEan', method: 'PUT', pattern: new RegExp(`^/admin/captures/${ID_PART}/ean$`), body: true, handle: setEan },
-  { operation: 'adminStartAnalysisDryRun', method: 'POST', pattern: new RegExp(`^/admin/visits/${ID_PART}/analysis/dry_run$`), body: true, handle: analysisDryRun },
-  { operation: 'adminStartAnalysis', method: 'POST', pattern: new RegExp(`^/admin/visits/${ID_PART}/analysis$`), body: true, handle: analysisStart },
-  { operation: 'adminGetRun', method: 'GET', pattern: new RegExp(`^/admin/runs/${ID_PART}$`), body: false, handle: getRun },
-  { operation: 'adminListCaptureProposals', method: 'GET', pattern: /^\/admin\/capture_proposals$/, body: false, handle: listProposals },
-  { operation: 'adminNearbyShops', method: 'GET', pattern: /^\/admin\/nearby_shops$/, body: false, handle: nearbyShops },
-  { operation: 'adminGetBarcode', method: 'GET', pattern: new RegExp(`^/admin/barcodes/${ID_PART}$`), body: false, handle: getBarcode },
+export const CAPTURE_ROUTES: readonly Route[] = [
+  { operation: 'adminListVisits', method: 'GET', path: '/admin/visits', body: false, handle: listVisits },
+  { operation: 'adminStartVisit', method: 'POST', path: '/admin/visits', body: true, handle: startVisit },
+  { operation: 'adminListCaptures', method: 'GET', path: '/admin/visits/{visit_id}/captures', body: false, handle: listCaptures },
+  { operation: 'adminCreateCapture', method: 'POST', path: '/admin/visits/{visit_id}/captures', body: false, handle: createCapture },
+  { operation: 'adminCreateCapturePhoto', method: 'POST', path: '/admin/captures/{capture_id}/photos', body: true, handle: createPhoto },
+  { operation: 'adminCompleteCapturePhoto', method: 'POST', path: '/admin/captures/{capture_id}/photos/{photo_id}/complete', body: false, handle: completePhoto },
+  { operation: 'adminDeleteCapturePhoto', method: 'DELETE', path: '/admin/captures/{capture_id}/photos/{photo_id}', body: false, handle: deletePhoto },
+  { operation: 'adminDeleteCapture', method: 'DELETE', path: '/admin/captures/{capture_id}', body: false, handle: deleteCapture },
+  { operation: 'adminSetCaptureEan', method: 'PUT', path: '/admin/captures/{capture_id}/ean', body: true, handle: setEan },
+  { operation: 'adminStartAnalysisDryRun', method: 'POST', path: '/admin/visits/{visit_id}/analysis/dry_run', body: true, handle: analysisDryRun },
+  { operation: 'adminStartAnalysis', method: 'POST', path: '/admin/visits/{visit_id}/analysis', body: true, handle: analysisStart },
+  { operation: 'adminGetRun', method: 'GET', path: '/admin/runs/{run_id}', body: false, handle: getRun },
+  { operation: 'adminListCaptureProposals', method: 'GET', path: '/admin/capture_proposals', body: false, handle: listProposals },
+  { operation: 'adminNearbyShops', method: 'GET', path: '/admin/nearby_shops', body: false, handle: nearbyShops },
+  { operation: 'adminGetBarcode', method: 'GET', path: '/admin/barcodes/{barcode}', body: false, handle: getBarcode },
 ];
 
 /** The routes' operation ids, for the structural tests. */
-export const CAPTURE_OPERATIONS: readonly string[] = ROUTES.map((route) => route.operation);
+export const CAPTURE_OPERATIONS: readonly string[] = CAPTURE_ROUTES.map((route) => route.operation);
+
+const matchRoute = routeMatcher(CAPTURE_ROUTES, ADMIN_PART);
 
 function errorName(error: unknown): string {
   return error instanceof Error && /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : 'Error';
@@ -391,19 +394,14 @@ export function createAdminCaptureApi(deps: AdminCaptureDependencies): (event: A
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
     const requestId = event.requestContext?.requestId ?? '';
     const finish = (operation: string, outcome: Outcome): ApiResult => {
-      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }) });
+      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }), ...fingerprintFields(outcome.result.statusCode ?? 0, outcome) });
       return outcome.result;
     };
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
     const method = event.requestContext?.http?.method;
-    let matched: { route: Route; params: string[] } | undefined;
-    for (const route of ROUTES) {
-      if (route.method !== method) continue;
-      const found = route.pattern.exec(event.rawPath);
-      if (found !== null) matched = { route, params: found.slice(1) };
-    }
+    const matched = matchRoute(method, event.rawPath);
     if (matched === undefined) return finish('adminNoRoute', { result: empty(404) });
-    const { route, params } = matched;
+    const { route, values: params } = matched;
     try {
       const operator = operatorFromEvent(event, deps.operatorClientId);
       if (operator === undefined) {
@@ -414,7 +412,7 @@ export function createAdminCaptureApi(deps: AdminCaptureDependencies): (event: A
       return finish(route.operation, await route.handle({ event, deps, operator, params }));
     } catch (error) {
       if (error instanceof InvalidCursorError) return finish(route.operation, { result: empty(400), error: errorName(error) });
-      return finish(route.operation, { result: empty(500), error: errorName(error) });
+      return finish(route.operation, { result: empty(500), error: errorName(error), fingerprint: fingerprintOf(error) });
     }
   };
 }

@@ -4,21 +4,23 @@ import XCTest
 
 /// The person's own name and maker for a bag (M2-T128, ADR 0058): its rules, the store, where the bag
 /// shows it, the add flow that requires it for a bag without a catalogue name, and what removes
-/// it. Isolation from the server is `BagTextIsolationTests`; the migration is in
-/// `StoreMigrationTests`.
+/// it. Isolation from the server is `BagTextIsolationTests`; old store files with bag texts are in
+/// `StoreBaselineTests`.
 @MainActor
 final class BagTextTests: XCTestCase {
     private var vocabulary: VocabularyStore!
     private var folder = FileManager.default.temporaryDirectory.appending(path: "BagTextTests-\(UUID().uuidString)", directoryHint: .isDirectory)
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
+    override func setUp() async throws {
+        // No super call: XCTest\'s own async setUp only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
         vocabulary = try VocabularyStore.load(from: .main)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         try? FileManager.default.removeItem(at: folder)
-        super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     /// A catalogue bean without an Open Food Facts product: one the person described.
@@ -38,10 +40,10 @@ final class BagTextTests: XCTestCase {
     /// A stored bag of a described bean, added with `name` (nil: an entry without a name, as an
     /// older store or another device's bag has it).
     private func describedBag(in store: AccountStore, name: String?) throws -> StoredShelfEntry {
-        let bean = StoredBean(try describedBean())
-        try store.addBean(bean, syncState: .synced)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
-        try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        var bean = StoredBean(try describedBean())
+        try store.addBean(&bean, syncState: .synced)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
+        try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
         if let name {
             try store.setOwnTexts(name: name, maker: nil, for: entry)
         }
@@ -152,8 +154,8 @@ final class BagTextTests: XCTestCase {
         XCTAssertEqual(title(form.bean), "Morning")
         XCTAssertEqual(form.bean.makerLine, "Corner")
         // The rating screen of a brew of the bag.
-        let brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         let rating = RatingFormModel(brew: brew.localID, store: store)
         XCTAssertEqual(title(rating.bean), "Morning")
         XCTAssertEqual(rating.bean.makerLine, "Corner")
@@ -310,12 +312,12 @@ final class BagTextTests: XCTestCase {
     func testTheTextsGoWithTheBagTheUserRemoves() throws {
         for syncState in [SyncState.synced, .pendingCreate] {
             let store = try AccountStore.inMemory()
-            let bean = StoredBean(try StoreFixtures.bean())
-            try store.addBean(bean, syncState: .synced)
-            let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-            try store.addShelfEntry(entry, bean: bean, syncState: syncState)
-            let other = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-            try store.addShelfEntry(other, bean: bean, syncState: .synced)
+            var bean = StoredBean(try StoreFixtures.bean())
+            try store.addBean(&bean, syncState: .synced)
+            var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+            try store.addShelfEntry(&entry, bean: bean, syncState: syncState)
+            var other = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+            try store.addShelfEntry(&other, bean: bean, syncState: .synced)
             try store.setOwnTexts(name: "Gone", maker: "Gone too", for: entry)
             try store.setOwnTexts(name: nil, maker: "Stays", for: other)
 
@@ -331,9 +333,8 @@ final class BagTextTests: XCTestCase {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         try store.setOwnTexts(name: "Gone", maker: "Gone too", for: entry)
 
-        try store.write {
-            try store.deleteFromDevice(entry)
-            try store.save()
+        try store.writeAndSave {
+            try store.deleteFromDevice(try store.sameItem(entry))
         }
 
         XCTAssertEqual(try recordCount(store), 0)

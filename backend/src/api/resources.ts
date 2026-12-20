@@ -8,26 +8,26 @@ import type { z } from 'zod';
 import type { UserId } from '../auth/user-id.ts';
 import { BrewInputSchema, RecipeInputSchema, ShelfEntryInputSchema } from '../generated/contract.ts';
 import type { Brew, BrewInput, Recipe, RecipeInput, ShelfEntry, ShelfEntryInput } from '../generated/contract.ts';
-import type { ListOptions, Page, Repository } from '../repository/index.ts';
+import type { ChangePage, ChangeQuery, IdempotencyWrite, IdempotentRoute, Repository } from '../repository/index.ts';
 import { methodRulesHold } from '../vocabulary/method-rules.ts';
-import type { CursorList } from './cursor.ts';
 
 /** The part of the repository the API uses. Unit tests pass an in-memory fake. */
 export type ApiStore = Pick<
   Repository,
-  | 'listShelfEntries'
+  | 'listShelfChanges'
   | 'createShelfEntry'
   | 'getShelfEntry'
   | 'replaceShelfEntry'
   | 'deleteShelfEntry'
   | 'curatedRevisions'
-  | 'listBrews'
+  | 'listBrewChanges'
   | 'createBrew'
   | 'getBrew'
   | 'replaceBrew'
   | 'deleteBrew'
   | 'hasRatedBrewOfBean'
-  | 'listRecipes'
+  | 'shelfCommunityScope'
+  | 'listRecipeChanges'
   | 'createRecipe'
   | 'getRecipe'
   | 'replaceRecipe'
@@ -59,11 +59,12 @@ export type ApiStore = Pick<
   | 'deleteUserPartition'
   | 'createFeedback'
   | 'markDeletionLogged'
+  | 'getIdempotencyEntry'
 >;
 
 export interface Resource<I extends { vocabulary_version: number }, O> {
   /** Path segment and cursor list name. */
-  readonly collection: CursorList;
+  readonly collection: 'shelf' | 'brews' | 'recipes';
   /** Path parameter of the item routes (contracts/openapi.yaml). */
   readonly idParam: string;
   /** operationIds, for logs. */
@@ -72,9 +73,12 @@ export interface Resource<I extends { vocabulary_version: number }, O> {
   /** The name of `inputSchema` in contracts/openapi.yaml, for the vocabulary bindings. */
   readonly inputSchemaName: string;
   /** Checks beyond the schema and the vocabulary: the method-dependent rules. */
-  readonly accepts: (input: I) => boolean;
-  readonly list: (store: ApiStore, user: UserId, options: ListOptions) => Promise<Page<O>>;
-  readonly create: (store: ApiStore, user: UserId, input: I) => Promise<O>;
+  readonly accepts: (input: I, now: Date) => boolean;
+  /** The route of an Idempotency-Key on the create (the key item's route part). */
+  readonly route: IdempotentRoute;
+  /** One page of the list: the whole list, or with `since` the changes and deletions since the cursor. */
+  readonly changes: (store: ApiStore, user: UserId, query: ChangeQuery) => Promise<ChangePage<O>>;
+  readonly create: (store: ApiStore, user: UserId, input: I, idempotency?: IdempotencyWrite) => Promise<O>;
   readonly get: (store: ApiStore, user: UserId, id: string) => Promise<O | undefined>;
   readonly replace: (store: ApiStore, user: UserId, id: string, input: I) => Promise<O>;
   readonly remove: (store: ApiStore, user: UserId, id: string) => Promise<void>;
@@ -98,6 +102,17 @@ async function withCuratedRevision(store: ApiStore, entry: ShelfEntry): Promise<
   return (await withCuratedRevisions(store, [entry]))[0] ?? entry;
 }
 
+/**
+ * `finished_date` (ADR 0086 point 3): only on a bag that is finished (`finished` true), and not more than one day after
+ * today's UTC date (a phone ahead of UTC by up to 14 hours has a local date at most one day ahead). Calendar dates compare as strings.
+ */
+export function finishedDateHolds(input: ShelfEntryInput, now: Date): boolean {
+  if (input.finished_date === undefined) return true;
+  if (input.finished !== true) return false;
+  const latest = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toISOString().slice(0, 10);
+  return input.finished_date <= latest;
+}
+
 export const shelfResource: Resource<ShelfEntryInput, ShelfEntry> = {
   collection: 'shelf',
   idParam: 'shelf_entry_id',
@@ -108,14 +123,15 @@ export const shelfResource: Resource<ShelfEntryInput, ShelfEntry> = {
     replace: 'replaceShelfEntry',
     delete: 'deleteShelfEntry',
   },
+  route: 'shelf',
   inputSchema: ShelfEntryInputSchema,
   inputSchemaName: 'ShelfEntryInput',
-  accepts: () => true,
-  list: async (store, user, options) => {
-    const page = await store.listShelfEntries(user, options);
+  accepts: finishedDateHolds,
+  changes: async (store, user, query) => {
+    const page = await store.listShelfChanges(user, query);
     return { ...page, items: await withCuratedRevisions(store, page.items) };
   },
-  create: async (store, user, input) => withCuratedRevision(store, await store.createShelfEntry(user, input)),
+  create: async (store, user, input, idempotency) => withCuratedRevision(store, await store.createShelfEntry(user, input, idempotency)),
   get: async (store, user, id) => {
     const entry = await store.getShelfEntry(user, id);
     return entry === undefined ? undefined : withCuratedRevision(store, entry);
@@ -128,11 +144,12 @@ export const brewResource: Resource<BrewInput, Brew> = {
   collection: 'brews',
   idParam: 'brew_id',
   operations: { list: 'listBrews', create: 'createBrew', get: 'getBrew', replace: 'replaceBrew', delete: 'deleteBrew' },
+  route: 'brews',
   inputSchema: BrewInputSchema,
   inputSchemaName: 'BrewInput',
-  accepts: methodRulesHold,
-  list: (store, user, options) => store.listBrews(user, options),
-  create: (store, user, input) => store.createBrew(user, input),
+  accepts: (input) => methodRulesHold(input),
+  changes: (store, user, query) => store.listBrewChanges(user, query),
+  create: (store, user, input, idempotency) => store.createBrew(user, input, idempotency),
   get: (store, user, id) => store.getBrew(user, id),
   replace: (store, user, id, input) => store.replaceBrew(user, id, input),
   remove: (store, user, id) => store.deleteBrew(user, id),
@@ -142,11 +159,12 @@ export const recipeResource: Resource<RecipeInput, Recipe> = {
   collection: 'recipes',
   idParam: 'recipe_id',
   operations: { list: 'listRecipes', create: 'createRecipe', get: 'getRecipe', replace: 'replaceRecipe', delete: 'deleteRecipe' },
+  route: 'recipes',
   inputSchema: RecipeInputSchema,
   inputSchemaName: 'RecipeInput',
-  accepts: methodRulesHold,
-  list: (store, user, options) => store.listRecipes(user, options),
-  create: (store, user, input) => store.createRecipe(user, input),
+  accepts: (input) => methodRulesHold(input),
+  changes: (store, user, query) => store.listRecipeChanges(user, query),
+  create: (store, user, input, idempotency) => store.createRecipe(user, input, idempotency),
   get: (store, user, id) => store.getRecipe(user, id),
   replace: (store, user, id, input) => store.replaceRecipe(user, id, input),
   remove: (store, user, id) => store.deleteRecipe(user, id),

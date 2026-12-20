@@ -6,19 +6,21 @@ import XCTest
 @MainActor
 final class FreshnessRemindersTests: XCTestCase {
     // Set in `setUp` and read by the tests on the main actor only.
-    nonisolated(unsafe) private var defaults: UserDefaults!
-    nonisolated(unsafe) private var suiteName = ""
+    private var defaults: UserDefaults!
+    private var suiteName = ""
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        // No super call: XCTest\'s own async setUp only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
         suiteName = "FreshnessRemindersTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         defaults.removePersistentDomain(forName: suiteName)
         defaults = nil
-        super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     // MARK: - Fixtures
@@ -353,7 +355,7 @@ final class FreshnessRemindersTests: XCTestCase {
 
 /// A notification centre in memory: what the service added and removed, and whether permission is given.
 @MainActor
-private final class FakeNotificationCenter: FreshnessNotificationCenter, @unchecked Sendable {
+private final class FakeNotificationCenter: FreshnessNotificationCenter {
     let grants: Bool
     var authorized = false
     var permissionRequests = 0

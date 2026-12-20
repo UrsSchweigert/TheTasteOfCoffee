@@ -38,36 +38,6 @@
       ]
     },
     {
-      "Sid": "LambdaCodeFromCupmarkBootstrapAssets",
-      "Effect": "Allow",
-      "Action": "s3:GetObject",
-      "Resource": "arn:aws:s3:::cdk-cupmark-assets-${ACCOUNT}-${REGION}/*"
-    },
-    {
-      "Sid": "CupmarkBootstrapVersionParameter",
-      "Effect": "Allow",
-      "Action": [
-        "ssm:GetParameter",
-        "ssm:GetParameters"
-      ],
-      "Resource": "arn:aws:ssm:${REGION}:${ACCOUNT}:parameter/cdk-bootstrap/cupmark/version"
-    },
-    {
-      "Sid": "ServicesThatCannotBeNameScoped",
-      "Effect": "Allow",
-      "Action": [
-        "apigateway:*",
-        "cognito-idp:*",
-        "cognito-identity:*"
-      ],
-      "Resource": "*",
-      "Condition": {
-        "StringEquals": {
-          "aws:RequestedRegion": "${REGION}"
-        }
-      }
-    },
-    {
       "Sid": "DenyEverythingOutsideEuCentral1",
       "Effect": "Deny",
       "NotAction": [
@@ -193,15 +163,76 @@
       }
     },
     {
+      "Sid": "DenyCognitoUntaggedCreate",
+      "Effect": "Deny",
+      "Action": "cognito-idp:CreateUserPool",
+      "Resource": "*",
+      "Condition": {
+        "StringNotEquals": {
+          "aws:RequestTag/project": "cupmark"
+        }
+      }
+    },
+    {
+      "Sid": "DenyCognitoForeignPools",
+      "Effect": "Deny",
+      "Action": "cognito-idp:*",
+      "Resource": "arn:aws:cognito-idp:${REGION}:${ACCOUNT}:userpool/*",
+      "Condition": {
+        "StringNotEquals": {
+          "aws:ResourceTag/project": "cupmark"
+        }
+      }
+    },
+    {
+      "Sid": "DenyApiUntaggedCreate",
+      "Effect": "Deny",
+      "Action": "apigateway:POST",
+      "Resource": "arn:aws:apigateway:${REGION}::/apis",
+      "Condition": {
+        "StringNotEquals": {
+          "aws:RequestTag/project": "cupmark"
+        }
+      }
+    },
+    {
+      "Sid": "DenyApiForeignTagged",
+      "Effect": "Deny",
+      "Action": "apigateway:*",
+      "Resource": "arn:aws:apigateway:${REGION}::/apis/*",
+      "Condition": {
+        "Null": {
+          "aws:ResourceTag/project": "false"
+        },
+        "StringNotEquals": {
+          "aws:ResourceTag/project": "cupmark"
+        }
+      }
+    },
+    {
+      "Sid": "DenyForeignIam",
+      "Effect": "Deny",
+      "Action": "iam:*",
+      "NotResource": [
+        "arn:aws:iam::${ACCOUNT}:role/cupmark-*",
+        "arn:aws:iam::${ACCOUNT}:policy/cupmark-*"
+      ]
+    },
+    {
+      "Sid": "DenyRestApis",
+      "Effect": "Deny",
+      "Action": "apigateway:*",
+      "Resource": [
+        "arn:aws:apigateway:${REGION}::/restapis",
+        "arn:aws:apigateway:${REGION}::/restapis/*"
+      ]
+    },
+    {
       "Sid": "DenyExistingSharedResources",
       "Effect": "Deny",
       "Action": "*",
       "Resource": [
         "arn:aws:iam::${ACCOUNT}:role/cdk-hnb659fds-*",
-        "arn:aws:iam::${ACCOUNT}:role/LastLookGitHubDeploy",
-        "arn:aws:iam::${ACCOUNT}:role/basicwebapp-*",
-        "arn:aws:iam::${ACCOUNT}:role/derschweigert-*",
-        "arn:aws:iam::${ACCOUNT}:role/ffm-*",
         "arn:aws:iam::${ACCOUNT}:oidc-provider/*",
         "arn:aws:cloudformation:*:${ACCOUNT}:stack/CDKToolkit/*"
       ]

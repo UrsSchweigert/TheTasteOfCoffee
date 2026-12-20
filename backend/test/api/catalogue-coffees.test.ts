@@ -23,7 +23,7 @@ import { verifiedUserId } from '../events.ts';
 import { COFFEE_ID, FAKE_KEY, OTHER_COFFEE_ID, OTHER_ROASTER_SLUG, ROASTER_SLUG, coffeeRecord, countryRecord, roasterRecord } from '../coffeedb/fixtures.ts';
 import { ConditionTable } from '../repository/condition-table.ts';
 import { FakeStore } from './fake-store.ts';
-import { ALICE_SUB, BOB_SUB, beanBody, harness } from './helpers.ts';
+import { ALICE_SUB, BOB_SUB, beanBody, entitled, harness } from './helpers.ts';
 import type { Harness, Response as ApiResponse } from './helpers.ts';
 
 const T0 = Date.parse('2026-12-06T10:20:30.000Z');
@@ -149,7 +149,7 @@ function setup(options: { readonly limits?: CoffeeDbLimits; readonly wired?: boo
     log: (line) => lookupLogs.push(line),
     limits: options.limits ?? DEFAULT_LIMITS,
   });
-  const store = new FakeStore();
+  const store = entitled(new FakeStore());
   // The bean store's transaction writes the kept record into the same table the CoffeeDB store reads.
   store.keptSink = (item) => {
     table.put(item);

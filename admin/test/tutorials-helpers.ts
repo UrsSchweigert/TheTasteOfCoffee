@@ -35,6 +35,18 @@ export const ulid = (n: number): string => `01HZX3K9Q7M2N4P5R6S8T0V1${CROCKFORD[
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
 
+/**
+ * A JPEG answer whose `blob()` is the test environment's own Blob (jsdom's). Node's Response returns
+ * Node's Blob, and jsdom's Blob constructor turns a Node Blob into the text "[object Blob]" (13 bytes)
+ * on Node 22 (CI), so `new Blob([blob])` in the page code made a 13-byte picture there. A browser has
+ * one Blob; this makes the fake behave like it, whatever the Node version.
+ */
+function jpegResponse(): Response {
+  const response = new Response(JPEG, { status: 200, headers: { 'Content-Type': 'image/jpeg' } });
+  Object.defineProperty(response, 'blob', { value: () => Promise.resolve(new Blob([JPEG], { type: 'image/jpeg' })) });
+  return response;
+}
+
 export class FakeServer {
   public readonly calls: Call[] = [];
   public readonly stored = new Map<string, Stored>();
@@ -97,7 +109,7 @@ export class FakeServer {
     let m: RegExpExecArray | null;
     if (method === 'GET' && path === '/admin/tutorials') return this.json(200, this.list());
     if (method === 'GET' && (m = /^\/admin\/photos\/([0-9A-Z]{26})$/.exec(path)) !== null) {
-      return this.objects.has(m[1] ?? '') ? new Response(JPEG, { status: 200, headers: { 'Content-Type': 'image/jpeg' } }) : new Response(null, { status: 404 });
+      return this.objects.has(m[1] ?? '') ? jpegResponse() : new Response(null, { status: 404 });
     }
     m = /^\/admin\/tutorials\/([a-z_0-9]+)(\/.*)?$/.exec(path);
     if (m === null) return new Response(null, { status: 404 });

@@ -6,8 +6,12 @@ import Observation
 /// - The agree control starts off: not agreeing is the default.
 /// - "Skip", on any page, finishes with `contribute_to_aggregates` false, whatever the control
 ///   says.
-/// - Finishing writes the profile with `AccountStore.setProfile`, inside its `write { }`,
+/// - Finishing writes the profile with `AccountStore.setProfile`, a write apart (`writeApart`),
 ///   which queues `PUT /profile` in the same save; the outbox sends it when online.
+/// - With the sharing rule built in (`usesSharingScreen`, ADR 0102) the second page explains the sharing and has no
+///   agree control, "Skip" on the first page goes on to it and the second page has no "Skip", so the explanation is
+///   always seen. Nothing about the ratings is chosen: the profile says `false` and the server decides. The phone
+///   records that the sharing notice was seen, because this page showed the same facts to a new person.
 /// - If a profile reached the store meanwhile (a pull found the server's), nothing is written,
 ///   so the server's profile is never replaced by onboarding.
 @MainActor
@@ -17,16 +21,42 @@ final class OnboardingModel {
     private(set) var page: OnboardingPage = .intro
     /// The consent page's agree control. Off until the user turns it on.
     var agrees = false
+    /// The separate shelf statistics switch on the second page (ADR 0086 point 4). Off until the user turns it on; it
+    /// is independent of `agrees`. "Skip" finishes with it off.
+    var countsShelf = false
+    /// The coach review switch on the second page (ADR 0078 addendum, section 7). Off until the user turns it on; it is
+    /// independent of every other choice. "Skip" finishes with it off. Off sends no value (the server keeps what it
+    /// holds, and a person who never chose reads as off); on sends `consent.coach_review` true.
+    var reviewsCoach = false
     /// True once the profile is stored (or one existed already).
     private(set) var finished = false
     /// True when the last attempt to store the choice failed; the screen says so.
     private(set) var saveFailed = false
 
-    @ObservationIgnored private let preferredLanguages: () -> [String]
+    /// Whether the second page is the sharing explanation (the build switch is on) instead of the agree control.
+    let usesSharingScreen: Bool
 
-    init(store: AccountStore, preferredLanguages: @escaping () -> [String] = { Locale.preferredLanguages }) {
+    @ObservationIgnored private let preferredLanguages: () -> [String]
+    @ObservationIgnored private let marker: SharingNoticeMarker
+    @ObservationIgnored private let choiceMarker: ShelfStatisticsChoiceMarker
+
+    init(
+        store: AccountStore,
+        preferredLanguages: @escaping () -> [String] = { Locale.preferredLanguages },
+        usesSharingScreen: Bool = false,
+        marker: SharingNoticeMarker = .standard,
+        choiceMarker: ShelfStatisticsChoiceMarker = .standard
+    ) {
         self.store = store
         self.preferredLanguages = preferredLanguages
+        self.usesSharingScreen = usesSharingScreen
+        self.marker = marker
+        self.choiceMarker = choiceMarker
+    }
+
+    /// Whether the page has a "Skip": with the sharing screen only the pages before it.
+    var showsSkip: Bool {
+        !(usesSharingScreen && page.isLast)
     }
 
     /// 1-based position, for "Step 1 of 2".
@@ -38,20 +68,37 @@ final class OnboardingModel {
         if let following = page.next {
             page = following
         } else {
-            finish(agreed: agrees)
+            finish(agreed: usesSharingScreen ? false : agrees, shelfStatistics: countsShelf, coachReview: reviewsCoach)
         }
     }
 
     /// Ends onboarding without agreeing: sends false (D1).
     func skip() {
-        finish(agreed: false)
+        finish(agreed: false, shelfStatistics: false)
     }
 
-    private func finish(agreed: Bool) {
+    /// What the "Skip" button does: with the sharing screen, a skip on a page before it goes on to that page, which
+    /// cannot be skipped; otherwise it is `skip()`.
+    func skipTapped() {
+        if usesSharingScreen, let following = page.next {
+            page = following
+            return
+        }
+        skip()
+    }
+
+    private func finish(agreed: Bool, shelfStatistics: Bool, coachReview: Bool = false) {
         saveFailed = false
         do {
             if try store.profile() == nil {
-                try store.setProfile(OnboardingRules.profile(agreed: agreed, preferredLanguages: preferredLanguages()))
+                if usesSharingScreen {
+                    // Before the save: the save opens the shelf at once, and its notice must already find the marker set.
+                    marker.markSeen(SharingNotice.version, account: store.shared.accountID)
+                }
+                // The second page showed the shelf statistics choice, so the one-time sheet is not for this person. Set
+                // before the save, which opens the shelf at once; a failed save leaves onboarding open, which shows it again.
+                choiceMarker.markSeen(account: store.shared.accountID)
+                try store.setProfile(OnboardingRules.profile(agreed: agreed, shelfStatistics: shelfStatistics, coachReview: coachReview, preferredLanguages: preferredLanguages()))
             }
             finished = true
         } catch {
@@ -74,9 +121,14 @@ final class OnboardingGateModel {
     /// Set once `OnboardingRules.serverWait` passed without an answer from the server.
     var waitedLongEnough = false
 
-    init(store: AccountStore, preferredLanguages: @escaping () -> [String] = { Locale.preferredLanguages }) {
+    init(
+        store: AccountStore,
+        preferredLanguages: @escaping () -> [String] = { Locale.preferredLanguages },
+        usesSharingScreen: Bool = false,
+        marker: SharingNoticeMarker = .standard
+    ) {
         self.store = store
-        self.onboarding = OnboardingModel(store: store, preferredLanguages: preferredLanguages)
+        self.onboarding = OnboardingModel(store: store, preferredLanguages: preferredLanguages, usesSharingScreen: usesSharingScreen, marker: marker)
         reload()
     }
 

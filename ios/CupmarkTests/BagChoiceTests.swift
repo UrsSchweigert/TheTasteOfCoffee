@@ -18,12 +18,12 @@ final class BagChoiceTests: XCTestCase {
     /// `count` synced bags of one bean in a fresh store.
     private func shelf(_ count: Int) throws -> (store: AccountStore, entries: [StoredShelfEntry]) {
         let store = try AccountStore.inMemory()
-        let bean = StoredBean(try StoreFixtures.bean())
-        try store.addBean(bean, syncState: .synced)
+        var bean = StoredBean(try StoreFixtures.bean())
+        try store.addBean(&bean, syncState: .synced)
         var entries: [StoredShelfEntry] = []
         for index in 0..<count {
-            let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(300 + index))
-            try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+            var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(300 + index))
+            try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
             entries.append(entry)
         }
         return (store, entries)
@@ -85,8 +85,8 @@ final class BagChoiceTests: XCTestCase {
 
     func testFinishingABagKeepsItsBrewsAndAverages() throws {
         let (store, entries) = try shelf(1)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: FakeSyncBackend.id(310))
-        try store.addBrew(brew, shelfEntry: entries[0], syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: FakeSyncBackend.id(310))
+        try store.addBrew(&brew, shelfEntry: entries[0], syncState: .synced)
         let before = try shelfModel(store).rows[0]
         try store.setFinished(true, for: entries[0])
         let after = try shelfModel(store).finishedRows[0]
@@ -216,8 +216,8 @@ final class BagChoiceTests: XCTestCase {
 
     func testABlankFormTakesTheMethodOfTheNewBagsLatestBrewWhileUntouched() throws {
         let (store, entries) = try shelf(2)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: FakeSyncBackend.id(320))
-        try store.addBrew(brew, shelfEntry: entries[1], syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: FakeSyncBackend.id(320))
+        try store.addBrew(&brew, shelfEntry: entries[1], syncState: .synced)
         let form = try brewForm(store, on: entries[0])
         XCTAssertNil(form.draft.method, "no brew on the first bag")
 

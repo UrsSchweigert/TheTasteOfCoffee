@@ -94,27 +94,27 @@ describe('the Cupmark app', () => {
         'AWS::ApiGatewayV2::Api': 2,
         'AWS::ApiGatewayV2::Stage': 2,
         'AWS::ApiGatewayV2::Authorizer': 2,
-        'AWS::ApiGatewayV2::Integration': 8,
+        'AWS::ApiGatewayV2::Integration': 9,
         'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length,
         // One invoke permission per route, scoped to that route's path.
         'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length,
         // api, health, the nightly aggregates (M3-T9), the deploy-time apple-idp (ADR 0015) and the admin read (M4-T38).
         // ... and the operator shop capture (M11-T10).
-        'AWS::Lambda::Function': 12,
+        'AWS::Lambda::Function': 13,
         // The nightly function's async retries are off (M3-T9).
         'AWS::Lambda::EventInvokeConfig': 2,
         // The capture analysis queue, its dead-letter queue, their TLS-only policies and the worker's queue source (M11-T19).
         'AWS::SQS::Queue': 2,
         'AWS::SQS::QueuePolicy': 2,
         'AWS::Lambda::EventSourceMapping': 1,
-        'AWS::IAM::Role': 15,
-        // The tutorials switch, created off (M10-T18).
-        'AWS::SSM::Parameter': 1,
+        'AWS::IAM::Role': 16,
+        // The tutorials switch and the sharing switch, created off (M10-T18, ADR 0102).
+        'AWS::SSM::Parameter': 5,
         // M3-T11 and M3-T9: one jobs group, the weekly export schedule (no Lambda) and the nightly one.
         'AWS::Scheduler::ScheduleGroup': 1,
         'AWS::Scheduler::Schedule': 3,
         // Four function logs and the admin read's (M4-T38).
-        'AWS::Logs::LogGroup': 12,
+        'AWS::Logs::LogGroup': 13,
         'Custom::CupmarkAppleIdentityProvider': 1,
       });
       expect(Object.keys(template).sort()).toEqual(['Description', 'Outputs', 'Parameters', 'Resources', 'Rules']);

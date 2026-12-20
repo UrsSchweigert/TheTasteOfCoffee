@@ -80,6 +80,7 @@ jobs:
             scripts/generate-ios-vocabulary.mjs
             scripts/generate-ios-api.mjs
             scripts/generate-ios-tutorials.mjs
+            scripts/generate-l10n.mjs
             scripts/art/tutorials/heroes.v1.json
             contracts/lib/tutorials.mjs
             contracts/lib/tutorial-check.mjs
@@ -198,7 +199,7 @@ jobs:
       - name: Install (contracts, for the yaml parser)
         working-directory: contracts
         run: npm ci
-      - name: Check workflow files
+      - name: Workflow tests
         run: |
           set -euo pipefail
           node --test scripts/check-workflows.test.mjs
@@ -206,17 +207,21 @@ jobs:
           # The Mac lead's pre-push check and its CI wait loop (next-task skill).
           node --test scripts/local-check.test.mjs
           node --test scripts/wait-checks.test.mjs
-          node scripts/check-workflows.mjs
+      # The checks both here and in scripts/local-check.sh come from scripts/ci/steps.json (M19-T43).
+      - name: Check workflow files
+        run: node scripts/ci/steps.mjs run workflow-check
 
   contracts:
     name: contracts
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Full history, so the secret scan can read the commits of the pull request (M19-T3).
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -225,85 +230,85 @@ jobs:
       - name: Install
         working-directory: contracts
         run: npm ci
-      # Licence allowlist (M0-T10): every lockfile package against
-      # scripts/licence-policy.json. Each job checks the lockfile it installed,
-      # so no extra install is needed; the checker's tests run here.
-      - name: Licence check tests
-        run: node --test scripts/check-licences.test.mjs
+      # The comment tools (scripts/compare-stripped-sources.mjs) parse with the TypeScript package of backend/.
+      - name: Install (backend, for the TypeScript parser of the comment tools)
+        working-directory: backend
+        run: npm ci
+      # Secret scan (M19-T3, invariant 8): the open-source gitleaks CLI (MIT), pinned by version
+      # and sha256 in scripts/ci/gitleaks.sh, run on this runner. Nothing is uploaded; the only
+      # download is the release file from github.com. The gitleaks GitHub Action is not used: it
+      # needs a paid licence key for an organisation and reads a secret.
+      - name: Install gitleaks
+        run: |
+          set -euo pipefail
+          # On its own line, so a failed download or a checksum mismatch fails this step.
+          bin="$(scripts/ci/gitleaks.sh install "$RUNNER_TEMP/gitleaks")"
+          # CI uses only this pinned binary, never a gitleaks that happens to be on PATH.
+          echo "GITLEAKS_BIN=$bin" >> "$GITHUB_ENV"
+      # Python Pillow for the art-site finishing test (signed Ubuntu package); in CI that test fails when it is missing.
+      - name: Install Pillow
+        run: sudo apt-get install -y python3-pil
+      # Every Node test of the scripts, found at run time (M19-T1): a new scripts/*.test.mjs or
+      # scripts/ci/*.test.mjs file runs without a workflow edit, and scripts/check-workflows.test.mjs
+      # fails when a file is not covered (M19-T2). The tests of scripts/ci/ are timing tests: one
+      # file at a time. None needs the network, AWS credentials or a .env file.
+      # The checks of this job that local-check.sh runs too come from scripts/ci/steps.json (M19-T43).
+      - name: Script tests
+        run: node scripts/ci/steps.mjs run script-tests
+      - name: CI helper script tests
+        run: node scripts/ci/steps.mjs run ci-helper-tests
+      - name: Secret scan (working tree and the commits of this change)
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          # The commit range of the change: a pull request's base to its head, a push's old tip to its new tip.
+          # A new branch (all-zero before) has none: the tree is scanned alone.
+          if [ "$EVENT_NAME" = pull_request ]; then export GITLEAKS_RANGE="$BASE_SHA..HEAD"; fi
+          if [ "$EVENT_NAME" = push ] && [ -n "${BEFORE_SHA//0/}" ]; then export GITLEAKS_RANGE="$BEFORE_SHA..HEAD"; fi
+          node scripts/ci/steps.mjs run secret-scan
       - name: Licences
-        run: node scripts/check-licences.mjs contracts
+        run: node scripts/ci/steps.mjs run licences-contracts
       - name: Test
-        working-directory: contracts
-        run: npm test
+        run: node scripts/ci/steps.mjs run contracts-test
       - name: No free text
-        run: scripts/check-no-free-text.sh
-      # iOS checks that need no Mac (M0-T6): the generated Swift vocabulary
-      # matches contracts/, and the String Catalog has English and German.
-      - name: iOS scripts tests
-        run: node --test scripts/ios-scripts.test.mjs
-      # The companion page in site/ stays static and true to the decisions (M2-T38).
-      - name: Companion page tests
-        run: node --test scripts/site.test.mjs
-      # No file outside docs/ and backlog/ names an unknown domain; the owner's site domain
-      # reaches prod only through the environment secret SITE_DOMAIN (M18-T7, ADR 0094).
-      - name: Domain names
-        run: node --test scripts/repo-domains.test.mjs
-      # The reference recipe set stays numbers and vocabulary ids only (M2-T46).
-      - name: Reference recipe tests
-        run: node --test scripts/reference-recipes.test.mjs
-      # The taste reference set (CQI statistics and roast tendencies) stays ids and numbers only (M2-T91).
-      - name: Reference taste tests
-        run: node --test scripts/reference-taste.test.mjs
-      # The GeoNames city table and its converter (M7-T83, ADR 0070 point 3.5).
-      - name: City table tests
-        run: node --test scripts/geonames.test.mjs
-      # The coffee look (M2-T41): the colour check, and the contrast of the colour sets.
-      - name: iOS colour check tests
-        run: node --test scripts/ios-colours.test.mjs
+        run: node scripts/ci/steps.mjs run no-free-text
+      # Invariant 7 (M19-T4): no Swift package, CocoaPods, Carthage, foreign framework or SDK npm package.
+      - name: No third-party SDKs
+        run: node scripts/ci/steps.mjs run no-sdks
       - name: iOS generated vocabulary is up to date
-        run: node scripts/generate-ios-vocabulary.mjs --check
+        run: node scripts/ci/steps.mjs run ios-vocabulary
       # The Swift API types match contracts/openapi.yaml (M2-T7, ADR 0022).
       - name: iOS generated API types are up to date
-        run: node scripts/generate-ios-api.mjs --check
+        run: node scripts/ci/steps.mjs run ios-api
+      # L10n.swift is generated from the String Catalog (M19-T51).
+      - name: iOS L10n.swift is up to date with the String Catalog
+        run: node scripts/ci/steps.mjs run ios-l10n
       - name: iOS String Catalog is complete
-        run: node scripts/check-ios-strings.mjs
-      # "What's new" shows the newest release of one notes file (M14-T55): the file and its checks.
-      - name: What's new notes tests
-        run: node --test scripts/check-whats-new.test.mjs
+        run: node scripts/ci/steps.mjs run ios-strings
       - name: What's new notes are complete
-        run: node scripts/check-whats-new.mjs
+        run: node scripts/ci/steps.mjs run whats-new
+      # The comment rule (M19-T49): no new task id in a changed comment line; the diff against the pull
+      # request's base commit (empty on a push: nothing to compare).
+      - name: No new task ids in comments
+        env:
+          COMMENT_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ci/steps.mjs run comments
       # The hand-written project file and scheme (M2-T33): every id defined once
       # and referenced ids defined, and both test targets in the test action.
       - name: iOS project file is consistent
-        run: node scripts/check-xcode-project.mjs
+        run: node scripts/ci/steps.mjs run xcode-project
       # Accessibility rules readable from the source, and the UI-test start
       # compiled in Debug only (M2-T33).
       - name: iOS accessibility and Debug-only checks
-        run: node scripts/check-ios-accessibility.mjs
+        run: node scripts/ci/steps.mjs run ios-accessibility
       # The coffee look (M2-T41, ADR 0032): colours only through Theme and the named colour
       # sets, and every text and tint pairing at 4.5:1 or better in both appearances.
       - name: iOS colours are named, and contrast holds
-        run: node scripts/check-ios-colours.mjs
-      # The docs that describe the nightly rebuild stay in step with it (M3-T12), and
-      # the operator checks for the nightly job (M3-T13).
-      - name: Docs rebuild tests
-        run: node --test scripts/docs-rebuild.test.mjs
-      - name: Nightly checks tests
-        run: node --test scripts/nightly-checks.test.mjs
-      - name: Xcodebuild watchdog tests
-        run: node --test scripts/ci/xcodebuild-watchdog.test.mjs
-      - name: Bounded runner and simulator boot tests
-        run: node --test scripts/ci/bounded.test.mjs
-      - name: PR skipped UI tests list tests
-        run: node --test scripts/ci/pr-skipped-ui-tests.test.mjs
-      # ADR 0075: the smoke set of UI tests (the Mac runs it, scripts/local-check.sh
-      # --ui-smoke) and the nightly full run on the Mac (scripts/nightly/), against stubs.
-      - name: Smoke UI tests list tests
-        run: node --test scripts/ci/smoke-ui-tests.test.mjs
-      - name: Nightly full UI run script tests
-        run: node --test scripts/nightly-full-ui-run.test.mjs
-      - name: StoreKit prime and log script tests
-        run: node --test scripts/ci/prime-storekit.test.mjs
+        run: node scripts/ci/steps.mjs run ios-colours
+      - name: Docs checks (ADR status lines, links in docs/design)
+        run: node scripts/ci/steps.mjs run docs
 
   # Builds the app and runs its unit tests on the iOS Simulator (M0-T6), with
   # `xcodebuild test-without-building -only-testing:CupmarkTests`. The UI tests
@@ -577,9 +582,6 @@ jobs:
         image: amazon/dynamodb-local:3.3.2@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86
         ports:
           - 127.0.0.1:8000:8000
-    defaults:
-      run:
-        working-directory: backend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -590,40 +592,37 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - name: Install
+        working-directory: backend
         run: npm ci
       # Licence allowlist (M0-T10), on the lockfile installed just above.
       - name: Licences
-        working-directory: .
-        run: node scripts/check-licences.mjs backend
+        run: node scripts/ci/steps.mjs run licences-backend
       - name: Lint
-        run: npm run lint
+        run: node scripts/ci/steps.mjs run backend-lint
       - name: Test
-        run: npm test
+        run: node scripts/ci/steps.mjs run backend-test
       # Fails instead of skipping if DynamoDB Local is not up (REQUIRE_DYNAMODB_LOCAL).
       - name: Integration tests (DynamoDB Local)
         env:
           DYNAMODB_ENDPOINT: http://localhost:8000
           REQUIRE_DYNAMODB_LOCAL: '1'
-        run: npm run test:integration
+        run: node scripts/ci/steps.mjs run backend-integration
       # Replays the nightly rebuild against DynamoDB Local (M3-T10); not part of npm test.
       - name: Replay tests (DynamoDB Local)
         env:
           DYNAMODB_ENDPOINT: http://localhost:8000
           REQUIRE_DYNAMODB_LOCAL: '1'
-        run: npm run test:replay
+        run: node scripts/ci/steps.mjs run backend-replay
       - name: Build
-        run: npm run build
+        run: node scripts/ci/steps.mjs run backend-build
       - name: Generated contract is up to date
-        run: npm run check:generated
+        run: node scripts/ci/steps.mjs run backend-generated
 
   infra:
     name: infra
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: infra
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -642,21 +641,48 @@ jobs:
         working-directory: backend
         run: npm ci
       - name: Build backend bundles
-        working-directory: backend
-        run: npm run build
+        run: node scripts/ci/steps.mjs run backend-build
       - name: Install
+        working-directory: infra
         run: npm ci
       # Licence allowlist (M0-T10), on the lockfile installed just above.
       - name: Licences
-        working-directory: .
-        run: node scripts/check-licences.mjs infra
+        run: node scripts/ci/steps.mjs run licences-infra
       - name: Lint
-        run: npm run lint
+        run: node scripts/ci/steps.mjs run infra-lint
       - name: Test
-        run: npm test
+        run: node scripts/ci/steps.mjs run infra-test
       # Offline: --no-lookups, no AWS credentials exist in this workflow.
       - name: Synth
-        run: npm run synth
+        run: node scripts/ci/steps.mjs run infra-synth
+
+  admin:
+    name: admin
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+      # The admin page imports JSON and one pure module from contracts/ by relative path; no install needed there.
+      - name: Install
+        working-directory: admin
+        run: npm ci
+      # Licence allowlist (M0-T10), on the lockfile installed just above.
+      - name: Licences
+        run: node scripts/ci/steps.mjs run licences-admin
+      - name: Test
+        run: node scripts/ci/steps.mjs run admin-test
+      - name: Type check
+        run: node scripts/ci/steps.mjs run admin-typecheck
+      - name: Build
+        run: node scripts/ci/steps.mjs run admin-build
 
   # Every job must succeed (`ios-newest` is deliberately not one of them, M2-T84). The one exception: `ios` may be skipped, but only
   # when `changes` succeeded and said ios=false. A failed or cancelled ios, or
@@ -670,7 +696,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: ${{ !cancelled() && github.event_name != 'schedule' }}
-    needs: [changes, workflow-lint, contracts, whats-new, ios, backend, infra]
+    needs: [changes, workflow-lint, contracts, whats-new, ios, backend, infra, admin]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -684,6 +710,7 @@ jobs:
             contracts=${{ needs.contracts.result }}
             backend=${{ needs.backend.result }}
             infra=${{ needs.infra.result }}
+            admin=${{ needs.admin.result }}
             whats-new=${{ needs.whats-new.result }}
         run: |
           set -euo pipefail

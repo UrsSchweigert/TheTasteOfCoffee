@@ -6,8 +6,13 @@ import XCTest
 /// fields still read.
 @MainActor
 final class HighlightLookReportsTests: XCTestCase {
-    private final class Clock: @unchecked Sendable {
-        var now = Date(timeIntervalSince1970: 1_796_600_000)
+    private final class Clock: Sendable {
+        private let current = Locked(Date(timeIntervalSince1970: 1_796_600_000))
+
+        var now: Date {
+            get { current.value }
+            set { current.value = newValue }
+        }
     }
 
     private final class Sent: @unchecked Sendable {
@@ -37,11 +42,19 @@ final class HighlightLookReportsTests: XCTestCase {
         return HighlightDayLedger(defaults: UserDefaults(suiteName: name) ?? .standard, now: { clock.now }, calendar: calendar, bulkStep: bulkStep, bulkCeiling: bulkCeiling)
     }
 
-    override func tearDown() {
+    override func setUp() async throws {
+        // No super call: XCTest's own async setUp does nothing, and calling it from the main actor is rejected by
+        // Swift 6.1. The 100-coffee test looks at a hundred pictures, which takes well over a minute on a slow
+        // runner; CI caps the allowance at 180 s.
+        executionTimeAllowance = name.contains("testTheRowStopsAtOneHundred") ? 170 : 60
+    }
+
+    override func tearDown() async throws {
         for name in suites {
             UserDefaults().removePersistentDomain(forName: name)
         }
-        super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private func reporter(_ ledger: HighlightDayLedger, sent: Sent) -> HighlightLookReporter {

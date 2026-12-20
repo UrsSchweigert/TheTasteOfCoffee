@@ -451,7 +451,7 @@ describe('guards on cupmark-github-oidc', () => {
     ['Resource "*"', ['sts:AssumeRole'], ['*'], /Resource "\*" is not allowed/],
     ['a wildcard bootstrap role', ['sts:AssumeRole'], [`arn:aws:iam::${Aws.ACCOUNT_ID}:role/cdk-cupmark-*`], /has a wildcard/],
     ['the shared bootstrap', ['sts:AssumeRole'], [`arn:aws:iam::${Aws.ACCOUNT_ID}:role/cdk-hnb659fds-deploy-role-${Aws.ACCOUNT_ID}-eu-central-1`], /is not a Cupmark resource/],
-    ['another project\'s role', ['sts:AssumeRole'], [`arn:aws:iam::${Aws.ACCOUNT_ID}:role/LastLookGitHubDeploy`], /is not a Cupmark resource/],
+    ['another project\'s role', ['sts:AssumeRole'], [`arn:aws:iam::${Aws.ACCOUNT_ID}:role/OtherProjectDeploy`], /is not a Cupmark resource/],
     ['another account', ['sts:AssumeRole'], ['arn:aws:iam::999999999999:role/cdk-cupmark-deploy-role-999999999999-eu-central-1'], /is in another account/],
   ])('fails on %s in the inline policy', (_label, actions, resources, message) => {
     const violations = githubOidcViolationsAfter((stack) => {

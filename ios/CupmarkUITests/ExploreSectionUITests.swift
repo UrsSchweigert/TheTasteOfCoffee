@@ -44,10 +44,12 @@ final class ExploreSectionUITests: XCTestCase {
     /// With the lookup off, the globe is hidden; "More Artisans" and the community row stay.
     @MainActor
     func testWithTheLookupOffMoreArtisansAndCommunityStay() throws {
-        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "off"])
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "off", UITestKit.trafficArgument])
         let near = app.buttons["home-explore-near"]
         XCTAssertTrue(UITestKit.scrollUntilHittable(near, in: app), "More Artisans is always shown")
-        XCTAssertFalse(app.buttons["home-explore-browse"].waitForExistence(timeout: 3), "no globe while the lookup is off")
+        // Positive sign: the stub answered the check of the lookup (the list of countries), "not available".
+        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["/roaster_countries": 1], in: app), "the check of the lookup was not answered")
+        XCTAssertFalse(app.buttons["home-explore-browse"].exists, "no globe while the lookup is off")
         XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["home-explore-community"], in: app), "the community row")
     }
 

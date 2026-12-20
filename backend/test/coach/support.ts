@@ -8,7 +8,7 @@ import type { CoachExplanationRequest } from '../../src/generated/contract.ts';
 /** The stage configuration the owner decided (ADR 0078 addendum of 2026-12-09), with the dev cap. */
 export const CONFIG_JSON: CoachConfigJson = {
   region: 'eu-central-1',
-  model_id: 'eu.anthropic.claude-haiku-5-5',
+  model_id: 'eu.anthropic.claude-haiku-4-5-20251001-v1:0',
   max_output_tokens: 400,
   input_token_bound: 1500,
   output_weight: 5,
@@ -20,8 +20,8 @@ export const CONFIG_JSON: CoachConfigJson = {
   spacing_seconds: 10,
   global_cap_usd_cents: 200,
   warn_percent: 80,
-  input_nano_usd_per_token: 110,
-  output_nano_usd_per_token: 550,
+  input_nano_usd_per_token: 1100,
+  output_nano_usd_per_token: 5500,
   api_timeout_ms: 29_000,
   model_timeout_ms: 20_000,
   brake_failures: 5,

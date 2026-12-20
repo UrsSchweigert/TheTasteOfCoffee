@@ -77,7 +77,7 @@ struct CollapsibleSectionHeader: View {
 
 /// Where the info icon of a collapsible header goes (`CollapsibleSectionHeader`).
 private struct InfoSlotKey: PreferenceKey {
-    static var defaultValue: Anchor<CGRect>?
+    static var defaultValue: Anchor<CGRect>? { nil }
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
         value = value ?? nextValue()
     }

@@ -1,6 +1,6 @@
 # 0045 Nearby roasters and coffee shops with MapKit, on the device
 
-- Status: accepted (owner's option C of 2026-11-29; privacy policy changes accepted by the owner on 2026-11-30)
+- Status: accepted (owner's option C of 2026-11-29; privacy policy changes accepted by the owner on 2026-11-30); superseded in part by ADR 0074 (the place permission is asked at the first tap, not at the first showing)
 - Date: 2026-11-30
 - Decided by: owner (option C, the free tier, the privacy text); agent (lead) for the details below
 

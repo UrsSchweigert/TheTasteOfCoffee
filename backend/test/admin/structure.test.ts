@@ -41,7 +41,11 @@ describe('the admin read code', () => {
 
   it('is its own Lambda: the entry holds no SSM, Cognito or Apple client, reaches S3 only through images/admin-photo-store.ts (the review photos, M8-T10) and shares nothing with the app router', () => {
     const entry = code(join(SRC, 'handlers', 'admin-read.ts'));
-    expect(entry).not.toMatch(/client-s3|client-ssm|client-cognito|apple|api\/router|api\/config/i);
+    // The SSM reads are the shelf statistics switch (ADR 0086 point 6) and the coach review switch (ADR 0078 addendum section 7): one client, the readers of those two parameters, no other SSM call.
+    expect(entry).not.toMatch(/client-s3|client-cognito|apple|api\/router|api\/config|PutParameter|GetParametersByPath|DeleteParameter|GetParameterCommand/i);
+    expect(entry.match(/@aws-sdk\/client-ssm/g)).toHaveLength(1);
+    expect(entry).toMatch(/shelfStatsSwitch\(/);
+    expect(entry).toMatch(/coachReviewSwitch\(/);
     expect(entry).toMatch(/images\/admin-photo-store\.ts/);
     for (const file of ADMIN_FILES) expect(code(file), rel(file)).not.toMatch(/createApi\b/);
   });
@@ -57,7 +61,7 @@ describe('the admin read code', () => {
     expect(text).toMatch(/method === 'GET'/);
     const contract = readFileSync(join(SRC, '..', '..', 'contracts', 'admin.openapi.yaml'), 'utf8');
     const ids = [...text.matchAll(/operation: '(admin[A-Za-z]+)'/g)].map((match) => match[1]);
-    expect(ids.length).toBe(15);
+    expect(ids.length).toBe(17);
     for (const id of ids) {
       // Each operationId of a route here is a `get` operation of the contract.
       const at = contract.indexOf(`operationId: ${String(id)}`);
@@ -83,6 +87,6 @@ describe('what only the admin repository may use', () => {
   });
 
   it('reads the moderated beans list; the writes of it are in the admin write repository (see write-structure.test.ts)', () => {
-    only(/moderatedBeanKey|PREFIX\.moderatedBeans/, ['repository/admin-repository.ts', 'repository/admin-write-repository.ts', 'repository/moderation-read.ts', 'repository/repository.ts', 'repository/keys.ts']);
+    only(/moderatedBeanKey|PREFIX\.moderatedBeans/, ['repository/admin-repository.ts', 'repository/admin-write-repository.ts', 'repository/moderation-read.ts', 'repository/repository-shelf.ts', 'repository/keys.ts']);
   });
 });

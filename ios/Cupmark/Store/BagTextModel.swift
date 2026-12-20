@@ -54,8 +54,8 @@ enum BagTextRules {
     }
 }
 
-extension CupmarkSchemaV9 {
-    /// The own texts of one bag (schema version 9, M2-T128, ADR 0058). A record exists only while
+extension CupmarkSchemaV13 {
+    /// The own texts of one bag (added in schema version 9, M2-T128, ADR 0058). A record exists only while
     /// at least one of them is set.
     @Model
     final class OwnBagText {
@@ -93,22 +93,5 @@ extension OwnBagText {
     func replace(with other: OwnBagText) {
         name = other.name
         maker = other.maker
-    }
-}
-
-extension OwnBagText: SavedValuesRestorable {
-    static func savedCopy(of model: OwnBagText, in context: ModelContext) throws -> OwnBagText? {
-        let localID = model.localID
-        var descriptor = FetchDescriptor<OwnBagText>(predicate: #Predicate<OwnBagText> { text in text.localID == localID })
-        descriptor.fetchLimit = 1
-        return try context.fetch(descriptor).first
-    }
-
-    static var restoredProperties: [RestoredProperty<OwnBagText>] {
-        [
-            .attribute("shelfEntryLocalID", \.shelfEntryLocalID),
-            .attribute("name", \.name),
-            .attribute("maker", \.maker),
-        ]
     }
 }

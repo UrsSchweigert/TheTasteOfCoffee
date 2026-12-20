@@ -9,12 +9,15 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadSteps, referencedIds } from './ci/steps.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = join(root, 'scripts', 'local-check.sh');
 const ci = createRequire(join(root, 'contracts', 'package.json'))('yaml').parse(
   readFileSync(join(root, '.github', 'workflows', 'ci.yml'), 'utf8'),
 );
+
+const { steps } = loadSteps();
 
 function list(args = [], { script = SCRIPT, env = {} } = {}) {
   const r = spawnSync('bash', [script, '--list', ...args], {
@@ -40,7 +43,10 @@ function ciCommands(jobId) {
     if (!step.run) continue;
     const dir = step['working-directory'] ?? job.defaults?.run?.['working-directory'] ?? '.';
     for (const line of step.run.split('\n').map((l) => l.trim())) {
-      if (/^(node |npm |scripts\/)/.test(line)) out.push({ dir, cmd: line });
+      // A shared step (scripts/ci/steps.json, M19-T43) is its listed command in its listed directory.
+      const shared = steps.find((s) => referencedIds(line).includes(s.id));
+      if (shared) out.push({ dir: shared.dir, cmd: shared.cmd });
+      else if (/^(node |npm |scripts\/)/.test(line)) out.push({ dir, cmd: line });
     }
   }
   return out;
@@ -157,14 +163,19 @@ test('the UI tests are Mac-only: no CI job runs CupmarkUITests, the local check 
   assert.ok(list(['--only', 'ios', '--ui-full']).steps.some((s) => s.cmd.includes('-only-testing:CupmarkUITests')));
 });
 
-test('M14-T50: the full suite uses one simulator unless a worker count above 1 is asked for', () => {
+test('M19-T53: every UI run uses parallel testing by default; one worker is the documented override', () => {
   const find = (args, env) => list(['--only', 'ios', ...args], { env }).steps.find((s) => s.cmd.includes('-only-testing:CupmarkUITests'));
-  assert.doesNotMatch(find(['--ui-full']).cmd, /parallel-testing/, 'the safe default is one simulator');
-  assert.doesNotMatch(find(['--ui-full', '--ui-workers', '1']).cmd, /parallel-testing/);
-  assert.match(find(['--ui-full', '--ui-workers', '2']).cmd, / -parallel-testing-enabled YES -parallel-testing-worker-count 2 /);
-  assert.match(find(['--ui-full'], { CUPMARK_UI_WORKERS: '2' }).cmd, /-parallel-testing-worker-count 2 /, 'the environment sets the default');
+  for (const mode of ['--ui-full', '--ui', '--ui-smoke']) {
+    assert.match(find([mode]).cmd, / -parallel-testing-enabled YES -parallel-testing-worker-count 2 /, `${mode}: the default is parallel`);
+    assert.match(find([mode, '--ui-workers', '1']).cmd, / -parallel-testing-enabled NO /, `${mode}: one worker switches parallel testing off`);
+    assert.doesNotMatch(find([mode, '--ui-workers', '1']).cmd, /worker-count/);
+    assert.match(find([mode, '--ui-workers', '2']).cmd, / -parallel-testing-enabled YES -parallel-testing-worker-count 2 /);
+    assert.match(find([mode], { CUPMARK_UI_WORKERS: '1' }).cmd, / -parallel-testing-enabled NO /, 'the environment is the override');
+    assert.match(find([mode], { CUPMARK_UI_WORKERS: '2' }).cmd, /-parallel-testing-worker-count 2 /);
+  }
   assert.match(find(['--ui-full', '--ui-workers', '2']).cmd, /-skip-testing:CupmarkUITests\/AccessibilityAuditTests/, 'no coverage is dropped');
-  assert.doesNotMatch(find(['--ui-smoke', '--ui-workers', '2']).cmd, /parallel-testing/, 'the smoke set stays on one simulator');
+  const unit = list(['--only', 'ios', '--ui-smoke']).steps.find((s) => s.cmd.includes('-only-testing:CupmarkTests'));
+  assert.doesNotMatch(unit.cmd, /parallel-testing/, 'the unit tests stay serial');
   for (const bad of ['0', '5', 'two', '']) {
     const r = list(['--only', 'ios', '--ui-full', '--ui-workers', bad]);
     assert.equal(r.status, 2, `--ui-workers ${bad}`);
@@ -208,7 +219,7 @@ function stepsAfter(change, { base = 'main', args = [] } = {}) {
     writeFileSync(join(repo, path), text, { flag: 'a' });
   };
   try {
-    for (const f of ['scripts/local-check.sh', '.github/workflows/ci.yml', 'scripts/ci/pr-skipped-ui-tests.txt', 'scripts/ci/smoke-ui-tests.txt', '.nvmrc']) {
+    for (const f of ['scripts/local-check.sh', 'scripts/ci/steps.mjs', 'scripts/ci/steps.json', '.github/workflows/ci.yml', 'scripts/ci/pr-skipped-ui-tests.txt', 'scripts/ci/smoke-ui-tests.txt', '.nvmrc']) {
       mkdirSync(dirname(join(repo, f)), { recursive: true });
       copyFileSync(join(root, f), join(repo, f));
     }
@@ -270,23 +281,29 @@ test('the ios group runs the smoke set by default when the change touches ios/Cu
 
 // ADR 0075: xcodebuild is silent about an `-only-testing` id that names no test, so the smoke step
 // counts. Run for real in a throwaway repository, with a stub `xcodebuild` first on PATH.
-function smokeRun({ executed, list } = {}) {
+function smokeRun({ executed, list, log, summary } = {}) {
   const repo = mkdtempSync(join(tmpdir(), 'local-check-smoke-'));
   try {
-    for (const f of ['scripts/local-check.sh', '.github/workflows/ci.yml', 'scripts/ci/smoke-ui-tests.txt', '.nvmrc']) {
+    for (const f of ['scripts/local-check.sh', 'scripts/ci/steps.mjs', 'scripts/ci/steps.json', '.github/workflows/ci.yml', 'scripts/ci/smoke-ui-tests.txt', '.nvmrc']) {
       mkdirSync(dirname(join(repo, f)), { recursive: true });
       copyFileSync(join(root, f), join(repo, f));
     }
     if (list !== undefined) writeFileSync(join(repo, 'scripts', 'ci', 'smoke-ui-tests.txt'), list);
+    if (log !== undefined) writeFileSync(join(repo, 'fake.log'), log);
+    if (summary !== undefined) {
+      writeFileSync(join(repo, 'summary.json'), summary);
+      mkdirSync(join(repo, 'bin'), { recursive: true });
+      writeFileSync(join(repo, 'bin', 'xcrun'), `#!/bin/bash\ncat "${repo}/summary.json"\n`, { mode: 0o755 });
+    }
     mkdirSync(join(repo, 'ios'));
-    mkdirSync(join(repo, 'bin'));
+    mkdirSync(join(repo, 'bin'), { recursive: true });
     writeFileSync(
       join(repo, 'bin', 'xcodebuild'),
       `#!/bin/bash
 echo "$*" >> "${repo}/xcodebuild.log"
 case "$*" in
   -version) echo "Xcode 99" ;;
-  *-only-testing:CupmarkUITests/*) printf '\\t Executed %s tests, with 0 failures (0 unexpected) in 1.0 (1.0) seconds\\n' "$FAKE_EXECUTED" ;;
+  *-only-testing:CupmarkUITests/*) [ ! -f "${repo}/summary.json" ] || mkdir -p "${repo}/ios/DerivedData/Logs/Test/X.xcresult"; if [ -n "$FAKE_LOG" ]; then cat "$FAKE_LOG"; else printf '\\t Executed %s tests, with 0 failures (0 unexpected) in 1.0 (1.0) seconds\\n' "$FAKE_EXECUTED"; fi ;;
   *-only-testing:CupmarkTests*) printf '\\t Executed 5 tests, with 0 failures (0 unexpected) in 1.0 (1.0) seconds\\n' ;;
 esac
 `,
@@ -294,7 +311,7 @@ esac
     );
     const r = spawnSync('bash', [join(repo, 'scripts', 'local-check.sh'), '--only', 'ios', '--ui-smoke'], {
       encoding: 'utf8',
-      env: { PATH: `${join(repo, 'bin')}:${process.env.PATH}`, HOME: repo, ...GIT_ENV, CUPMARK_SIM_DESTINATION: 'platform=iOS Simulator,id=stub', LOCAL_CHECK_LOG_DIR: join(repo, 'logs'), FAKE_EXECUTED: String(executed) },
+      env: { PATH: `${join(repo, 'bin')}:${process.env.PATH}`, HOME: repo, ...GIT_ENV, CUPMARK_SIM_DESTINATION: 'platform=iOS Simulator,id=stub', LOCAL_CHECK_LOG_DIR: join(repo, 'logs'), FAKE_EXECUTED: String(executed), FAKE_LOG: log === undefined ? '' : join(repo, 'fake.log') },
     });
     let calls = '';
     try {
@@ -356,4 +373,31 @@ test('the script cannot reach AWS and never deploys', () => {
   for (const s of list(['--ios', '--ui-full'], { env: { DYNAMODB_ENDPOINT: 'x' } }).steps) {
     assert.doesNotMatch(s.cmd, /deploy|destroy|bootstrap|push/);
   }
+});
+
+// M19-T99: a parallel run has no "Executed N tests" line, and a result line can be cut by other output.
+const parallelLog = (n, { cut = false, failedOne = false } = {}) =>
+  Array.from({ length: n }, (_, i) => {
+    if (cut && i === 3) return "Test case 'HomeScreenUITests.testTheTit2026-12-17 10:00:00.000 xcodebuild[1:2] IDELaunchParametersSnapshot";
+    if (failedOne && i === 3) return `Test case 'HomeScreenUITests.test${i}()' failed on 'Clone 1 of iPhone' (1.0 seconds)`;
+    return `Test case 'HomeScreenUITests.test${i}()' passed on 'Clone ${(i % 2) + 1} of iPhone' (1.0 seconds)`;
+  }).join('\n') + '\n';
+
+test('M19-T99: the smoke count survives a result line cut by interleaved output, and still fails on a missing test', () => {
+  assert.equal(smokeRun({ log: parallelLog(smokeEntries) }).status, 0);
+  const cut = smokeRun({ log: parallelLog(smokeEntries, { cut: true }) });
+  assert.equal(cut.status, 0, cut.out);
+  const missing = smokeRun({ log: parallelLog(smokeEntries - 1) });
+  assert.equal(missing.status, 1, missing.out);
+  assert.match(missing.out, new RegExp(`xcodebuild executed ${smokeEntries - 1}\\.`));
+  const failedOne = smokeRun({ log: parallelLog(smokeEntries, { failedOne: true }) });
+  assert.equal(failedOne.status, 1, failedOne.out);
+});
+
+test('M19-T99: the smoke count reads the top-level totals of the xcresult summary, not a device entry', () => {
+  const sum = (n) => JSON.stringify({ devicesAndConfigurations: [{ passedTests: 3 }, { passedTests: 999 }], passedTests: n, failedTests: 0 });
+  assert.equal(smokeRun({ log: 'no result lines\n', summary: sum(smokeEntries) }).status, 0);
+  const short = smokeRun({ log: 'no result lines\n', summary: sum(smokeEntries - 1) });
+  assert.equal(short.status, 1, short.out);
+  assert.match(short.out, new RegExp(`xcodebuild executed ${smokeEntries - 1}\\.`));
 });

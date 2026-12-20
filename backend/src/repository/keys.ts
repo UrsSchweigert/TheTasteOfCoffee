@@ -37,10 +37,12 @@ export const PREFIX = {
   shelf: 'SHELF#',
   brew: 'BREW#',
   brewRef: 'BREWID#',
+  /** `RATED#<beanId>`: the give-to-get marker, under the user's partition. */
+  rated: 'RATED#',
   recipe: 'RECIPE#',
   bean: 'BEAN#',
   barcode: 'BARCODE#',
-  /** The pointer from a catalogue coffee (our id) to its one bean (M7-T23). Our ids only, nothing from CoffeeDB. */
+  /** The pointer from a catalogue coffee (our id) to its one bean. Our ids only, nothing from CoffeeDB. */
   catalogueCoffee: 'CATCOFFEE#',
   aggregate: 'AGG#',
   aggregateMethod: 'AGG#METHOD#',
@@ -57,16 +59,24 @@ export const PREFIX = {
   placementCounter: 'PLACEMENT#',
   placementDay: 'DAY#',
   placementCap: 'PLACEMENT_CAP#',
+  /** `WRITE_RATE#<YYYY-MM-DDTHH:MM>`: the caller's write requests in that UTC minute. */
+  writeRate: 'WRITE_RATE#',
+  /** `SYNC#<list>`: when the caller last changed that list (shelf, brews, recipes), for the change cursor (ADR 0101). */
+  syncMarker: 'SYNC#',
+  /** `SYNC_DELETED#<list>#<UTC time>#<id>`: the id of a deleted shelf entry, brew or recipe, for the change cursor; TTL. */
+  syncDeleted: 'SYNC_DELETED#',
+  /** `IDEM#<route>#<key>`: an Idempotency-Key the caller used on a create, 24 hours (ADR 0101). */
+  idempotency: 'IDEM#',
   config: 'CONFIG#',
   appleTransaction: 'APPLE_TX#',
   appleNotification: 'APPLE_NOTIF#',
-  /** The beans the operator hid or blocked (M4-T36 reads, M4-T37 writes). */
+  /** The beans the operator hid or blocked. */
   moderatedBeans: 'MODERATED_BEANS',
-  /** The operator's pending confirmations, one per dry run (M4-T37; only the admin write repository). */
+  /** The operator's pending confirmations, one per dry run (only the admin write repository). */
   adminConfirmation: 'ADMIN_CONFIRM#',
-  /** A decision record that a later operator write closed (confirmed, rejected or overridden): at most one such write (M4-T37). */
+  /** A decision record that a later operator write closed (confirmed, rejected or overridden): at most one such write. */
   adminClosed: 'ADMIN_CLOSED#',
-  /** One marker per rules proposal already made for a bean, so a second run writes nothing new (M4-T41). */
+  /** One marker per rules proposal already made for a bean, so a second run writes nothing new. */
   validationMark: 'VALIDATION_MARK#',
   audit: 'AUDIT#',
   auditSubject: 'AUDIT_SUBJECT#',
@@ -74,48 +84,48 @@ export const PREFIX = {
   /** Every item that holds anything from CoffeeDB, and the lookup's shared limits (ADR 0053 point 2, ADR 0067). */
   coffeeDb: 'CDB#',
   coffeeDbLookups: 'CDB_LOOKUPS#',
-  /** The caller's picture copies made that UTC day (M7-T93), apart from the CoffeeDB lookups. */
+  /** The caller's picture copies made that UTC day, apart from the CoffeeDB lookups. */
   pictureDaily: 'PICTURE_DAILY#',
-  /** The caller's Highlight look reports sent that UTC day (M7-T146), a count only. */
+  /** The caller's Highlight look reports sent that UTC day, a count only. */
   lookReportDaily: 'LOOK_REPORT_DAILY#',
-  /** The operator's shop visits, one item each in one partition (M11-T5; ADR 0088). */
+  /** The operator's shop visits, one item each in one partition (ADR 0088). */
   captureVisits: 'CAPTURE_VISITS',
-  /** A visit's partition: its bags and their photos (M11-T5). */
+  /** A visit's partition: its bags and their photos. */
   captureVisit: 'VISIT#',
-  /** The pointer from a bag's id to its visit (M11-T5). */
+  /** The pointer from a bag's id to its visit. */
   capturePointer: 'CAPTURE#',
-  /** One analysis run and its bags (M11-T6; ADR 0088 points 9 to 13). */
+  /** One analysis run and its bags (ADR 0088 points 9 to 13). */
   analysisRun: 'ANALYSIS_RUN#',
-  /** The dry run's confirmation of an analysis, one per dry run; apart from the operator writes' confirmations (M11-T6). */
+  /** The dry run's confirmation of an analysis, one per dry run; apart from the operator writes' confirmations. */
   analysisConfirmation: 'ANALYSIS_CONFIRM#',
-  /** The month's analysis spend counter, one item per UTC month and stage (M11-T6). */
+  /** The month's analysis spend counter, one item per UTC month and stage. */
   analysisSpend: 'ANALYSIS_SPEND#',
-  /** The capture analysis proposals, one partition, newest first (M11-T8). */
+  /** The capture analysis proposals, one partition, newest first. */
   captureProposals: 'CAPTURE_PROPOSALS',
-  /** The name and maker text of one proposal, an item of its own so that its shorter TTL deletes it (M11-T8; ADR 0088 point 12). */
+  /** The name and maker text of one proposal, an item of its own so that its shorter TTL deletes it (ADR 0088 point 12). */
   captureProposalText: 'CAPTURE_PROPOSAL_TEXT#',
-  /** The curated makers and the curated entry drafts, one partition each (M8-T8; ADR 0069). Our ids and the admins' typed text only. */
+  /** The curated makers and the curated entry drafts, one partition each (ADR 0069). Our ids and the admins' typed text only. */
   curatedMakers: 'CURATED_MAKERS',
   curatedEntries: 'CURATED_ENTRIES',
-  /** One trusted contributor's submission and its photo records (M8-T10 reads and decides, M8-T13 writes; ADR 0069 point 5). */
+  /** One trusted contributor's submission and its photo records (ADR 0069 point 5). */
   contribution: 'CONTRIBUTION#',
-  /** One method's tutorial: its published item, its draft and a copy of every published revision (M10-T13; ADR 0092 point 2). */
+  /** One method's tutorial: its published item, its draft and a copy of every published revision (ADR 0092 point 2). */
   tutorial: 'TUTORIAL#',
-  /** The one global revision counter of the published tutorials (M10-T13). */
+  /** The one global revision counter of the published tutorials. */
   tutorials: 'TUTORIALS',
-  /** The reverse pointer from a tutorial picture id to the revision that first published it (M10-T13, M10-T17). */
+  /** The reverse pointer from a tutorial picture id to the revision that first published it. */
   tutorialPicture: 'TUTORIAL_PICTURE#',
-  /** The upload target issued for one tutorial photo (M10-T16). */
+  /** The upload target issued for one tutorial photo. */
   tutorialUpload: 'TUTORIAL_UPLOAD#',
-  /** The dry run's confirmation of a tutorial publish; apart from the other operator writes' confirmations (M10-T13). */
+  /** The dry run's confirmation of a tutorial publish; apart from the other operator writes' confirmations. */
   tutorialConfirmation: 'TUTORIAL_CONFIRM#',
-  /** The caller's coach state: the one-in-flight lock, the spacing, the 3-minute window, the day and the month counters (M15-T6; ADR 0078). */
+  /** The caller's coach state: the one-in-flight lock, the spacing, the 3-minute window, the day and the month counters (ADR 0078). */
   coachState: 'COACH#STATE',
-  /** The coach's spend of a UTC month in a stage, all accounts together (M15-T6; ADR 0078 addendum section 2). No user in it. */
+  /** The coach's spend of a UTC month in a stage, all accounts together (ADR 0078 addendum section 2). No user in it. */
   coachSpend: 'COACH_SPEND#',
-  /** The coach's stage-wide error brake (M15-T6; ADR 0078 addendum section 5). No user in it. */
+  /** The coach's stage-wide error brake (ADR 0078 addendum section 5). No user in it. */
   coachBrake: 'COACH_BRAKE',
-  /** The coach's session records of one person, filed under the random review key on the profile, never the user id (M15-T19; ADR 0078 addendum section 7). */
+  /** The coach's session records of one person, filed under the random review key on the profile, never the user id (ADR 0078 addendum section 7). */
   coachReview: 'COACH_REVIEW#',
 } as const;
 
@@ -212,7 +222,7 @@ export function shelfEntryKey(user: UserId, shelfEntryId: string): Key {
   return { pk: userPk(user), sk: `${PREFIX.shelf}${id(shelfEntryId, 'shelf entry id')}` };
 }
 
-/** ADR 0010: `BREW#<brewedAt UTC>#<brewId>`, so a query lists brews newest first. */
+/** ADR 0010 (layout v1, read until ADR 0103's migration is finished): `BREW#<brewedAt UTC>#<brewId>`. */
 export function brewKey(user: UserId, brewedAt: string, brewId: string): Key {
   return { pk: userPk(user), sk: brewSortKey(brewedAt, brewId) };
 }
@@ -221,9 +231,26 @@ export function brewSortKey(brewedAt: string, brewId: string): string {
   return `${PREFIX.brew}${fixedWidthUtc(brewedAt, 'brew time')}#${id(brewId, 'brew id')}`;
 }
 
+/** ADR 0103 (layout v2): the brew is one item, `BREW#<brewId>`; its key never changes, no pointer item. */
+export function brewKeyV2(user: UserId, brewId: string): Key {
+  return { pk: userPk(user), sk: brewSortKeyV2(brewId) };
+}
+
+export function brewSortKeyV2(brewId: string): string {
+  return `${PREFIX.brew}${id(brewId, 'brew id')}`;
+}
+
 /** ADR 0010: `BREWID#<brewId>` points to the brew's sort key, for reads by id. */
 export function brewRefKey(user: UserId, brewId: string): Key {
   return { pk: userPk(user), sk: `${PREFIX.brewRef}${id(brewId, 'brew id')}` };
+}
+
+/**
+ * `RATED#<beanId>`: the caller has at least one rated brew of the bean. A marker only; it holds no rating.
+ * In the caller's partition, so account deletion removes it; the export reads by prefix and never lists it.
+ */
+export function ratedMarkerKey(user: UserId, beanId: string): Key {
+  return { pk: userPk(user), sk: `${PREFIX.rated}${id(beanId, 'bean id')}` };
 }
 
 export function recipeKey(user: UserId, recipeId: string): Key {
@@ -239,7 +266,7 @@ export function lookupCounterKey(user: UserId, utcDay: string): Key {
 }
 
 /**
- * `CDB_LOOKUPS#<YYYY-MM-DD>`: the caller's CoffeeDB lookups that UTC day (M7-T74, the per-user cap).
+ * `CDB_LOOKUPS#<YYYY-MM-DD>`: the caller's CoffeeDB lookups that UTC day (the per-user cap).
  * In the caller's partition so account deletion removes it; holds a count only; TTL `expires_at`.
  */
 export function coffeeDbLookupCounterKey(user: UserId, utcDay: string): Key {
@@ -248,7 +275,7 @@ export function coffeeDbLookupCounterKey(user: UserId, utcDay: string): Key {
 
 /**
  * `PICTURE_DAILY#<YYYY-MM-DD>`: the caller's picture copies made on that UTC
- * day (M7-T93; ADR 0072 option A2): a separate cap from the CoffeeDB lookups.
+ * day (ADR 0072 option A2): a separate cap from the CoffeeDB lookups.
  * In the caller's partition so account deletion removes it; a count only; TTL.
  */
 export function pictureCounterKey(user: UserId, utcDay: string): Key {
@@ -257,16 +284,16 @@ export function pictureCounterKey(user: UserId, utcDay: string): Key {
 
 /**
  * `LOOK_REPORT_DAILY#<YYYY-MM-DD>`: the caller's look reports of that UTC day
- * (M7-T146; ADR 0095 addendum): a count only, in the caller's partition so
+ * (ADR 0095 addendum): a count only, in the caller's partition so
  * account deletion removes it; TTL. The flag a report sets holds no user.
  */
 export function lookReportCounterKey(user: UserId, utcDay: string): Key {
   return { pk: userPk(user), sk: `${PREFIX.lookReportDaily}${calendarDate(utcDay, 'look report day')}` };
 }
 
-// ---- label photos (M1-T4d; ADR 0016) ----
+// ---- label photos (ADR 0016) ----
 // Every user-side item of a label photo is in the uploader's partition, so
-// export (M1-T6) finds the photos under `PHOTO#` and account deletion under
+// export finds the photos under `PHOTO#` and account deletion under
 // `PHOTO#`, `PHOTO_PENDING#`, `BEANPHOTOS#` and `PHOTO_UPLOADS#`.
 
 /** `PHOTO#<photoId>`: a completed label photo of the caller, holding its bean id. */
@@ -289,9 +316,9 @@ export function labelPhotoUploadCounterKey(user: UserId, utcDay: string): Key {
   return { pk: userPk(user), sk: `${PREFIX.labelPhotoUploads}${calendarDate(utcDay, 'upload day')}` };
 }
 
-// ---- feedback (M4-T14; ADR 0043) ----
+// ---- feedback (ADR 0043) ----
 // Write-only for users. Only Repository.createFeedback uses these builders now;
-// the admin read (M4-T36) and the user's export (M4-T15) are the only readers
+// the admin read and the user's export are the only readers
 // to come (a structural test pins both).
 
 /** `FEEDBACK#<feedbackId>`: one feedback message of the caller. TTL `expires_at`. */
@@ -304,7 +331,7 @@ export function feedbackDailyKey(user: UserId, utcDay: string): Key {
   return { pk: userPk(user), sk: `${PREFIX.feedbackDaily}${calendarDate(utcDay, 'feedback day')}` };
 }
 
-/** The partition of the feedback list in `gsi1` (M4-T36): every feedback item carries it, so the operator's newest-first list needs no scan. */
+/** The partition of the feedback list in `gsi1`: every feedback item carries it, so the operator's newest-first list needs no scan. */
 export const FEEDBACK_INDEX_PK = 'FEEDBACK#ALL';
 
 /** `gsi1pk` and `gsi1sk` (`<createdAt UTC>#<feedbackId>`) of a feedback item; the index drops them with the item (the table's TTL, account deletion). */
@@ -317,7 +344,7 @@ export function isFeedbackIndexSortKey(value: string): boolean {
   return new RegExp(`^${UTC_MS}#${ULID}$`).test(value);
 }
 
-// ---- placement counters (M4-T16; ADR 0043) ----
+// ---- placement counters (ADR 0043) ----
 
 /**
  * `PLACEMENT#<placementId>` / `DAY#<YYYY-MM-DD>`: the anonymous counters of one
@@ -332,7 +359,62 @@ export function placementCapKey(user: UserId, utcDay: string): Key {
   return { pk: userPk(user), sk: `${PREFIX.placementCap}${calendarDate(utcDay, 'placement cap day')}` };
 }
 
-/** `CONFIG#PLACEMENTS` / `META`: the one configuration item with the registered placement ids (the admin page edits it, M4-T36/T37). */
+/** `WRITE_RATE#<YYYY-MM-DDTHH:MM>`: the caller's write requests in that UTC minute (the per-user write rate limit), in the caller's partition so account deletion removes it; TTL `expires_at`. */
+export function writeRateKey(user: UserId, utcMinute: string): Key {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(utcMinute)) throw new InvalidKeyError('invalid write rate minute');
+  return { pk: userPk(user), sk: `${PREFIX.writeRate}${calendarDate(utcMinute.slice(0, 10), 'write rate day')}${utcMinute.slice(10)}` };
+}
+
+/** The three lists of the change cursor (contract 0.41.0). */
+export const SYNC_LISTS = ['shelf', 'brews', 'recipes'] as const;
+export type SyncList = (typeof SYNC_LISTS)[number];
+
+function syncList(value: unknown): SyncList {
+  const found = SYNC_LISTS.find((list) => list === value);
+  if (found === undefined) throw new InvalidKeyError('invalid sync list');
+  return found;
+}
+
+/** `SYNC#<list>`: the caller's change marker of one list, in the caller's partition so account deletion removes it. No TTL. */
+export function syncMarkerKey(user: UserId, list: SyncList): Key {
+  return { pk: userPk(user), sk: `${PREFIX.syncMarker}${syncList(list)}` };
+}
+
+/** `SYNC_DELETED#<list>#<UTC time>#<id>`: one deletion, sorted by the time it happened; TTL `expires_at`. */
+export function syncDeletedKey(user: UserId, list: SyncList, deletedAt: Date, itemId: string): Key {
+  return { pk: userPk(user), sk: `${syncDeletedPrefix(list)}${utcOf(deletedAt, 'deletion time')}#${id(itemId, 'deleted id')}` };
+}
+
+/** The sort-key prefix of one list's deletions. */
+export function syncDeletedPrefix(list: SyncList): string {
+  return `${PREFIX.syncDeleted}${syncList(list)}#`;
+}
+
+const SYNC_DELETED_SK = new RegExp(`^${PREFIX.syncDeleted}(shelf|brews|recipes)#${UTC_MS}#(${ULID})$`);
+
+/** The list and id of a deletion sort key, or undefined. */
+export function parseSyncDeletedSortKey(sk: string): { list: SyncList; id: string } | undefined {
+  const match = SYNC_DELETED_SK.exec(sk);
+  const list = match?.[1];
+  const itemId = match?.[2];
+  return list === undefined || itemId === undefined ? undefined : { list: syncList(list), id: itemId };
+}
+
+/** The routes that take an Idempotency-Key (contract 0.41.0): the bean, shelf, brew and recipe creates. */
+export const IDEMPOTENT_ROUTES = ['beans', 'shelf', 'brews', 'recipes'] as const;
+export type IdempotentRoute = (typeof IDEMPOTENT_ROUTES)[number];
+
+const IDEMPOTENCY_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** `IDEM#<route>#<key>`: the caller's key, lower case (a UUID has no case of its own), per route. TTL `expires_at`. */
+export function idempotencyKey(user: UserId, route: IdempotentRoute, key: string): Key {
+  const found = IDEMPOTENT_ROUTES.find((candidate) => candidate === route);
+  const lower = typeof key === 'string' ? key.toLowerCase() : '';
+  if (found === undefined || !IDEMPOTENCY_KEY.test(lower)) throw new InvalidKeyError('invalid idempotency key');
+  return { pk: userPk(user), sk: `${PREFIX.idempotency}${found}#${lower}` };
+}
+
+/** `CONFIG#PLACEMENTS` / `META`: the one configuration item with the registered placement ids (the admin page edits it). */
 export function placementRegistryKey(): Key {
   return { pk: `${PREFIX.config}PLACEMENTS`, sk: 'META' };
 }
@@ -344,7 +426,7 @@ function placementIdPart(placementId: string): string {
   return placementId;
 }
 
-// ---- subscriptions (M4-T10; ADR 0046 point 7) ----
+// ---- subscriptions (ADR 0046 point 7) ----
 
 /** Apple's original transaction id: a decimal string. Anything else never reaches a key. */
 const ORIGINAL_TRANSACTION_ID = /^[0-9]{1,30}$/;
@@ -403,7 +485,7 @@ export function storedUserKeys(sub: string): { readonly pk: string; readonly tom
   return { pk: `${PREFIX.user}${sub}`, tombstone: { pk: `${PREFIX.deletedAccount}${sub}`, sk: SORT_KEY.tombstone } };
 }
 
-// ---- audit records (M4-T35; ADR 0048 points 4 and 5) ----
+// ---- audit records (ADR 0048 points 4 and 5) ----
 // None of these is in a user partition: account deletion keeps the records (ADR
 // 0048 point 5); they leave by the table's TTL. Only AuditRepository writes them.
 
@@ -412,7 +494,7 @@ export function auditLogKey(at: Date, auditId: string): Key {
   return { pk: `${PREFIX.audit}${utcOf(at, 'audit time').slice(0, 7)}`, sk: id(auditId, 'audit id') };
 }
 
-/** `AUDIT_SUBJECT#<sub>` / `<auditId>`: the copy of a record about one account, for the per-account view (M4-T36). */
+/** `AUDIT_SUBJECT#<sub>` / `<auditId>`: the copy of a record about one account, for the per-account view. */
 export function auditAccountKey(sub: string, auditId: string): Key {
   return { pk: `${PREFIX.auditSubject}${accountPart(sub)}`, sk: id(auditId, 'audit id') };
 }
@@ -435,7 +517,7 @@ export function auditOnceKey(at: Date, process: string, decision: string, reason
 }
 
 /**
- * The partition of the account the operator looked up (M4-T36, the admin read routes only).
+ * The partition of the account the operator looked up (the admin read routes only).
  * It takes the opaque id the operator typed, never an app caller's: the app's code
  * builds `USER#` keys from a UserId only (a structural test holds the admin
  * repository to be the one user of this).
@@ -460,14 +542,14 @@ export function auditAccountPartition(lookupId: string): string {
   return `${PREFIX.auditSubject}${accountPart(lookupId)}`;
 }
 
-// ---- moderated beans (M4-T36 reads; M4-T37 writes and removes on unhide) ----
+// ---- moderated beans (the operator reads them; a write removes the item on unhide) ----
 
 /** `MODERATED_BEANS` / `<beanId>`: one hidden or blocked bean, with its state, the audit record that set it and the time. */
 export function moderatedBeanKey(beanId: string): Key {
   return { pk: PREFIX.moderatedBeans, sk: id(beanId, 'bean id') };
 }
 
-// ---- operator writes (M4-T37; only repository/admin-write-repository.ts builds these, except the threshold reads) ----
+// ---- operator writes (only repository/admin-write-repository.ts builds these, except the threshold reads) ----
 
 /** `ADMIN_CONFIRM#<confirmationId>` / `META`: one dry run's confirmation. Single use, 10 minutes, TTL `expires_at`. */
 export function adminConfirmationKey(confirmationId: string): Key {
@@ -481,7 +563,7 @@ export function adminClosedKey(auditId: string): Key {
 
 /**
  * `VALIDATION_MARK#<beanId>` / `<rule version>#<decision id>#<reason id>`: the proposal the rules made for a bean. Written in the
- * transaction of that proposal's audit record, with the same retention; only the validation repository builds it (M4-T41).
+ * transaction of that proposal's audit record, with the same retention; only the validation repository builds it.
  */
 export function validationMarkKey(beanId: string, ruleVersion: string, decision: string, reason: string): Key {
   if (!/^[a-z0-9._-]{1,32}$/.test(ruleVersion) || !SETTING_WORD.test(decision) || !SETTING_WORD.test(reason)) throw new InvalidKeyError('invalid validation marker');
@@ -501,7 +583,7 @@ export function thresholdPartition(): string {
   return `${PREFIX.config}THRESHOLDS`;
 }
 
-// ---- operator shop capture (M11-T5; ADR 0088; only repository/capture-repository.ts builds these) ----
+// ---- operator shop capture (ADR 0088; only repository/capture-repository.ts builds these) ----
 
 /** `CAPTURE_VISITS` / `<visitId>`: one shop visit. ULIDs sort by time, so the partition reads newest first by key order. */
 export function captureVisitKey(visitId: string): Key {
@@ -538,7 +620,7 @@ function accountPart(sub: string): string {
   return sub;
 }
 
-// ---- account deletion (M1-T6; ADR 0017, Addendum) ----
+// ---- account deletion (ADR 0017, Addendum) ----
 
 /**
  * `DELETED#<sub>` / `META`: the tombstone of a deleted account. Its own
@@ -589,17 +671,17 @@ function barcodePk(ean: string): string {
 
 /**
  * `CATCOFFEE#<catalogueCoffeeId>` / `BEAN`: the one bean made from a catalogue
- * coffee (M7-T23), like the barcode pointer. Our ids only; no user id, nothing
+ * coffee, like the barcode pointer. Our ids only; no user id, nothing
  * from CoffeeDB, so it is not under `CDB#`.
  */
 export function catalogueCoffeeBeanKey(catalogueCoffeeId: string): Key {
   return { pk: `${PREFIX.catalogueCoffee}${id(catalogueCoffeeId, 'catalogue coffee id')}`, sk: SORT_KEY.barcodeTarget };
 }
 
-// ---- CoffeeDB lookups (M7-T74, M7-T75; ADR 0067, ADR 0053 point 2) ----
+// ---- CoffeeDB lookups (ADR 0067, ADR 0053 point 2) ----
 // Every partition starts with `CDB#` (a structural test holds every builder to
 // it, and every other module off the prefix). Only the lookup's store
-// (coffeedb-store.ts) and, for the kept record, the bean store of M7-T23 use
+// (coffeedb-store.ts) and, for the kept record, the bean store of saved coffees use
 // these. No user id is part of any of them. The nightly rebuild skips them by
 // prefix.
 
@@ -640,7 +722,7 @@ export function coffeeDbCountriesBuildKey(): Key {
 
 /**
  * `CDB#COUNTRY#<code>` / `ROASTERS200#<offset>`: one cached source page of 200
- * of a country's roasters, at offset 0, 200, 400, 600 or 800 (M7-T82). The old
+ * of a country's roasters, at offset 0, 200, 400, 600 or 800. The old
  * `ROASTERS#<offset>#<limit>` items are never read; they expire by their TTL.
  */
 export function coffeeDbRoasterPageKey(countryCode: string, offset: number): Key {
@@ -664,7 +746,7 @@ export function coffeeDbRoasterRefKey(roasterId: string): Key {
 /**
  * `CDB#ROASTER#<roasterId>` / `OFFERED#<offset>`: one cached source page of 200
  * of the roaster's offered coffees (read with `available=true`), at offset 0,
- * 200, 400, 600 or 800, or a cached source 404 (M7-T81). The old
+ * 200, 400, 600 or 800, or a cached source 404. The old
  * `COFFEES#<offset>#<limit>` items, which may hold coffees no longer offered,
  * are never read; they expire by their TTL.
  */
@@ -686,14 +768,14 @@ export function coffeeDbCoffeeRefKey(catalogueCoffeeId: string): Key {
   return { pk: coffeeDbCoffeePk(catalogueCoffeeId), sk: COFFEEDB_SK.ref };
 }
 
-/** `CDB#COFFEE#<catalogueCoffeeId>` / `KEPT`: the kept record of a saved coffee, without TTL (written by M7-T23). */
+/** `CDB#COFFEE#<catalogueCoffeeId>` / `KEPT`: the kept record of a saved coffee, without TTL (written when a coffee is saved). */
 export function coffeeDbCoffeeKeptKey(catalogueCoffeeId: string): Key {
   return { pk: coffeeDbCoffeePk(catalogueCoffeeId), sk: COFFEEDB_SK.kept };
 }
 
 /**
  * `CDB#PICTURE#<imageId>` / `META`: the way back from our picture id to the
- * source's address (M7-T93; ADR 0072 option A2), with `expires_at` 24 h after
+ * source's address (ADR 0072 option A2), with `expires_at` 24 h after
  * the record that named the address was fetched. Holds the one address that
  * hashes to the id; never in a response or a log.
  */
@@ -710,7 +792,7 @@ export function coffeeDbHourBudgetKey(at: Date): Key {
 
 /**
  * `CDB#DAILY#<country>#<date>` / `PICK`: the coffees of one UTC day for "New
- * today" (M7-T100; ADR 0073 point 3): ids only, TTL the end of that day.
+ * today" (ADR 0073 point 3): ids only, TTL the end of that day.
  */
 export function coffeeDbDailyPickKey(countryCode: string, utcDay: string): Key {
   return { pk: `${PREFIX.coffeeDb}DAILY#${countryCodePart(countryCode)}#${calendarDate(utcDay, 'daily day')}`, sk: 'PICK' };
@@ -718,7 +800,7 @@ export function coffeeDbDailyPickKey(countryCode: string, utcDay: string): Key {
 
 /**
  * `CDB#HIGHLIGHT` / `COFFEE#<catalogueCoffeeId>`: the operator's flag of one
- * catalogue coffee for the Highlight of the day (M7-T146; ADR 0095): a closed
+ * catalogue coffee for the Highlight of the day (ADR 0095): a closed
  * good/poor id, the time it was set and the ids the daily job needs. All flags
  * share one partition, so the pool is one query. No user id, no text.
  */
@@ -733,7 +815,7 @@ export function coffeeDbHighlightPoolPk(): string {
 
 /**
  * The scope of a prepared Highlight list: a lower-case country code, or `global` for the list of all
- * countries (M7-T153, ADR 0095 addendum). Server-internal: never part of a response.
+ * countries (ADR 0095 addendum). Server-internal: never part of a response.
  */
 export const HIGHLIGHT_SCOPE_PATTERN = /^(?:[a-z]{2}|global)$/;
 
@@ -748,7 +830,7 @@ export function coffeeDbHighlightListKey(scope: string, utcDay: string): Key {
 }
 
 /**
- * `CDB#HIGHLIGHTDAY#<YYYY-MM-DD>` / `INDEX`: the scopes that have a prepared list of the day (M7-T153), so the dev replace can
+ * `CDB#HIGHLIGHTDAY#<YYYY-MM-DD>` / `INDEX`: the scopes that have a prepared list of the day, so the dev replace can
  * clear the lists of a scope that has no good coffee left. Ids only (scope codes), TTL the end of that day. Starts with
  * `CDB#HIGHLIGHT`, like the flags and the lists, which is what the dev wipe's delete is allowed on (infra).
  */
@@ -763,7 +845,7 @@ export function coffeeDbDailyPoolKey(utcDay: string, offset: number): Key {
 
 /**
  * `CDB#DAILYLOOK#<date>` / `CANDIDATES`: the look candidates of one UTC day, computed once and kept for a short time by the daily
- * service (M7-T165; ADR 0095 addendum): our ids and a picture's id only, TTL the end of that day.
+ * service (ADR 0095 addendum): our ids and a picture's id only, TTL the end of that day.
  */
 export function coffeeDbDailyLookKey(utcDay: string): Key {
   return { pk: `${PREFIX.coffeeDb}DAILYLOOK#${calendarDate(utcDay, 'daily day')}`, sk: 'CANDIDATES' };
@@ -779,7 +861,7 @@ export function coffeeDbPauseKey(): Key {
   return { pk: COFFEEDB_LIMIT_PK, sk: COFFEEDB_SK.pause };
 }
 
-// ---- aggregates and rankings (written by the nightly rebuild, M3-T7; ADR 0035) ----
+// ---- aggregates and rankings (written by the nightly rebuild; ADR 0035) ----
 // Only the aggregate store files of this directory use these builders, and only
 // `readAggregate` reads an aggregate item (a structural test pins both).
 
@@ -846,6 +928,7 @@ export function rankingKey(facet: RankingFacet, period: string): Key {
 
 const SHELF_SK = new RegExp(`^${PREFIX.shelf}(${ULID})$`);
 const BREW_SK = new RegExp(`^${PREFIX.brew}(${UTC_MS})#(${ULID})$`);
+const BREW_SK_V2 = new RegExp(`^${PREFIX.brew}(${ULID})$`);
 const RECIPE_SK = new RegExp(`^${PREFIX.recipe}(${ULID})$`);
 const REVIEW_SK = new RegExp(`^(${UTC_MS})#(${ULID})$`);
 
@@ -854,8 +937,13 @@ export function parseShelfSortKey(sk: string): string | undefined {
   return SHELF_SK.exec(sk)?.[1];
 }
 
-/** The time and id of a `BREW#` sort key, or undefined. */
-export function parseBrewSortKey(sk: string): { brewedAtUtc: string; brewId: string } | undefined {
+/** A `BREW#` sort key of either layout (ADR 0103): v1 carries the time, v2 only the id. */
+export type ParsedBrewSortKey = { layout: 'v1'; brewedAtUtc: string; brewId: string } | { layout: 'v2'; brewId: string };
+
+/** The layout, id and (v1) time of a `BREW#` sort key, or undefined if it matches neither pattern. */
+export function parseBrewSortKey(sk: string): ParsedBrewSortKey | undefined {
+  const v2 = BREW_SK_V2.exec(sk)?.[1];
+  if (v2 !== undefined) return { layout: 'v2', brewId: v2 };
   const match = BREW_SK.exec(sk);
   const brewedAtUtc = match?.[1];
   const brewId = match?.[2];
@@ -863,7 +951,7 @@ export function parseBrewSortKey(sk: string): { brewedAtUtc: string; brewId: str
   // The pattern alone accepts 2026-13-45; the time must be one toISOString can produce.
   const date = new Date(brewedAtUtc);
   if (Number.isNaN(date.getTime()) || date.toISOString() !== brewedAtUtc) return undefined;
-  return { brewedAtUtc, brewId };
+  return { layout: 'v1', brewedAtUtc, brewId };
 }
 
 /** The recipe id of a `RECIPE#` sort key, or undefined. */
@@ -923,7 +1011,7 @@ export function parseAggregateSortKey(
   return parsed.success ? { kind: 'method', method: parsed.data } : undefined;
 }
 
-// ---- curated entries, makers and submissions (M8-T8, M8-T10; ADR 0069) ----
+// ---- curated entries, makers and submissions (ADR 0069) ----
 // Only repository/curated-store.ts and the admin write repository build these
 // (a structural test holds every other module off them). No user id is part of
 // a maker or an entry: a published entry stays when its contributor is gone.
@@ -994,7 +1082,7 @@ export function parseContributionPk(pk: string): string | undefined {
   return pk.startsWith(PREFIX.contribution) && IdSchema.safeParse(pk.slice(PREFIX.contribution.length)).success ? pk.slice(PREFIX.contribution.length) : undefined;
 }
 
-// ---- operator capture analysis (M11-T6 and M11-T8; ADR 0088 points 9 to 13; only repository/analysis-repository.ts builds these) ----
+// ---- operator capture analysis (ADR 0088 points 9 to 13; only repository/analysis-repository.ts builds these) ----
 
 /** `ANALYSIS_RUN#<runId>` / `META`: one run. */
 export function analysisRunKey(runId: string): Key {
@@ -1034,7 +1122,7 @@ export function captureProposalTextKey(proposalId: string): Key {
   return { pk: `${PREFIX.captureProposalText}${id(proposalId, 'proposal id')}`, sk: 'META' };
 }
 
-// ---- brew tutorials (M10-T13; ADR 0092 point 2; only repository/tutorial-store.ts builds these) ----
+// ---- brew tutorials (ADR 0092 point 2; only repository/tutorial-store.ts builds these) ----
 
 const TUTORIAL_REVISION_WIDTH = 7;
 
@@ -1080,7 +1168,7 @@ export function tutorialConfirmationKey(confirmationId: string): Key {
   return { pk: `${PREFIX.tutorialConfirmation}${id(confirmationId, 'confirmation id')}`, sk: 'META' };
 }
 
-// ---- the AI coach (M15-T6; ADR 0078 and its addendum of 2026-12-09) ----
+// ---- the AI coach (ADR 0078 and its addendum of 2026-12-09) ----
 
 /**
  * `USER#<sub>` / `COACH#STATE`: the caller's coach counters and lock in one item, so that one
@@ -1102,7 +1190,7 @@ export function coachBrakeKey(): Key {
   return { pk: PREFIX.coachBrake, sk: 'META' };
 }
 
-// ---- the coach's session records (M15-T19; ADR 0078 addendum of 2026-12-09, section 7) ----
+// ---- the coach's session records (ADR 0078 addendum of 2026-12-09, section 7) ----
 
 /** The attribute of the profile item that holds the person's random review key (never in `values`, never served or exported). */
 export const COACH_REVIEW_KEY_ATTRIBUTE = 'coachReviewKey';
@@ -1134,10 +1222,30 @@ export function isCoachReviewRecordSortKey(value: string): boolean {
   return /^REC#\d{4}-\d{2}-\d{2}#[0-9a-f-]{36}$/.test(value) && isCoachReviewKey(value.slice(-36));
 }
 
-/** The partition of the operator's list of session records in `gsi1` (M15-T20 reads it; no review key, no user id in it). */
+/** The partition of the operator's list of session records in `gsi1` (the operator's list reads it; no review key, no user id in it). */
 export const COACH_REVIEW_INDEX_PK = 'COACH_REVIEW#ALL';
 
 /** `gsi1pk` and `gsi1sk` (`<YYYY-MM-DD>#<recordId>`) of a session record: the day only, no time of day. */
 export function coachReviewIndexKey(utcDay: string, recordId: string): ReviewQueueKey {
   return { gsi1pk: COACH_REVIEW_INDEX_PK, gsi1sk: `${calendarDate(utcDay, 'review day')}#${reviewKeyPart(recordId, 'record id')}` };
+}
+
+/** The day and record id of a session record's `gsi1sk` (`<YYYY-MM-DD>#<recordId>`), or undefined. A paging cursor of the operator's list is one. */
+export function parseCoachReviewIndexSortKey(gsi1sk: string): { readonly day: string; readonly recordId: string } | undefined {
+  const match = /^(\d{4}-\d{2}-\d{2})#([0-9a-f-]{36})$/.exec(gsi1sk);
+  const day = match?.[1];
+  const recordId = match?.[2];
+  if (day === undefined || recordId === undefined || !isCoachReviewKey(recordId)) return undefined;
+  try {
+    calendarDate(day, 'review day');
+  } catch {
+    return undefined;
+  }
+  return { day, recordId };
+}
+
+/** The first and last `gsi1sk` of one UTC day of session records (every record id is lower-case hex, so `g` is above all of them). */
+export function coachReviewDayRange(utcDay: string): { readonly from: string; readonly to: string } {
+  const day = calendarDate(utcDay, 'review day');
+  return { from: `${day}#`, to: `${day}#g` };
 }

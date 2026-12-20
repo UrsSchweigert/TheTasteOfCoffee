@@ -150,9 +150,10 @@ final class HomeScreenUITests: XCTestCase {
         let firstLabel = tiles.firstMatch.label
 
         next.tap()
-        let scanGone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: scan)
-        XCTAssertEqual(XCTWaiter().wait(for: [scanGone], timeout: 10), .completed, "the scan tile is still there on page 2")
-        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 10))
+        // Positive sign: the bag of page 2 has arrived (its label changed) and stands still; the scan tile is then gone.
+        XCTAssertTrue(UITestKit.poll(timeout: 10) { tiles.firstMatch.exists && tiles.firstMatch.label != firstLabel }, "page 2 did not arrive")
+        UITestKit.waitUntilSettled(tiles.firstMatch)
+        XCTAssertFalse(scan.exists, "the scan tile is still there on page 2")
         let oneTile = expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: tiles)
         XCTAssertEqual(XCTWaiter().wait(for: [oneTile], timeout: 10), .completed, "page 2 shows the second bag only, not the first")
         XCTAssertNotEqual(tiles.firstMatch.label, firstLabel)
@@ -182,8 +183,10 @@ final class HomeScreenUITests: XCTestCase {
         let firstLabel = tiles.firstMatch.label
 
         next.tap()
-        let scanGone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: scan)
-        XCTAssertEqual(XCTWaiter().wait(for: [scanGone], timeout: 10), .completed, "the scan tile is still there after the slide")
+        // Positive sign: the bag of page 2 has arrived (its label changed) and stands still; the scan tile is then gone.
+        XCTAssertTrue(UITestKit.poll(timeout: 10) { tiles.firstMatch.exists && tiles.firstMatch.label != firstLabel }, "page 2 did not arrive")
+        UITestKit.waitUntilSettled(tiles.firstMatch)
+        XCTAssertFalse(scan.exists, "the scan tile is still there after the slide")
         let oneTile = expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: tiles)
         XCTAssertEqual(XCTWaiter().wait(for: [oneTile], timeout: 10), .completed, "page 2 shows the second bag only")
         XCTAssertNotEqual(tiles.firstMatch.label, firstLabel)
@@ -272,10 +275,11 @@ final class HomeScreenUITests: XCTestCase {
         app.buttons["home-carousel-next"].tap()
         let onSecond = expectation(for: NSPredicate(format: "value BEGINSWITH '2 of '"), evaluatedWith: pages)
         XCTAssertEqual(XCTWaiter().wait(for: [onSecond], timeout: 10), .completed, "page 2")
-        let scanGone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: scan)
-        XCTAssertEqual(XCTWaiter().wait(for: [scanGone], timeout: 10), .completed, "the scan tile is not on page 2")
         let lastTwoBags = expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: tiles)
         XCTAssertEqual(XCTWaiter().wait(for: [lastTwoBags], timeout: 10), .completed, "page 2 is the last two bags")
+        // Positive sign: the two bags of page 2 are there and stand still; the scan tile is then not built.
+        UITestKit.waitUntilSettled(tiles.firstMatch)
+        XCTAssertFalse(scan.exists, "the scan tile is not on page 2")
         let visible = tiles.allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }
         XCTAssertEqual(visible.first?.frame.minX ?? -1, scanX, accuracy: 1, "page 2 starts where page 1 did")
         for tile in visible {
@@ -446,7 +450,10 @@ final class HomeScreenUITests: XCTestCase {
         let sceneBottom = bag.frame.minY + sceneHeight
         let pages = UITestKit.element("home-carousel-pages", in: app)
         XCTAssertTrue(pages.waitForExistence(timeout: 10), "the seeded shelf shows the page dots")
-        XCTAssertEqual(pages.frame.minY, sceneBottom + 8, accuracy: 2, "the controls follow the scene directly: the bags start at its top")
+        // The fixture's first bag has rated brews, so the row of community tags (a 4 pt gap and 44 pt at the default text
+        // size) is reserved between the shelf board and the controls.
+        let tagRow = 4.0 + 44.0
+        XCTAssertEqual(pages.frame.minY, sceneBottom + tagRow + 8, accuracy: 2, "the controls follow the scene and its tag row directly: the bags start at its top")
     }
 
     /// M14-T20: "Your Brew Shots" is one row (no photo grid) that opens the gallery; it is a 44-point link.

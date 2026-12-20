@@ -26,14 +26,15 @@ import Foundation
 ///   (`UITestCataloguePickMode`): made-up countries, a roaster list in two pages, a roaster's coffees, the coffee's
 ///   detail, and `POST /beans` the bean from the picked coffee; or `not_available`; or 503.
 ///   `GET /catalogue_daily` (M7-T102) answers the three coffees of the day in `ok` and `many`, and 503 in `off` and
-///   `unreachable`.
+///   `unreachable`. In `locked` every one of these routes answers 403 and the launch is a free person's (ADR 0093).
 /// - Every other request answers 503, which the app treats as "unavailable for now": a screen
 ///   that asks for something else shows its offline state, and nothing waits forever.
 enum UITestAPI {
     static let baseURL = URL(string: "https://api.cupmark.test")
 
     /// The client the screens of a UI-test launch use; nil only if the base URL did not parse.
-    static func makeClient() -> APIClient? {
+    /// `tokenProvider` is the stub's own, which never fails, unless a launch brings its session (`UITestRootMode.sessionExpiredArgument`).
+    static func makeClient(tokenProvider: (any TokenProvider)? = nil) -> APIClient? {
         guard let baseURL else {
             return nil
         }
@@ -43,7 +44,7 @@ enum UITestAPI {
         configuration.httpCookieStorage = nil
         return APIClient(
             baseURL: baseURL,
-            tokenProvider: UITestTokenProvider(),
+            tokenProvider: tokenProvider ?? UITestTokenProvider(),
             session: URLSession(configuration: configuration),
             imageCache: nil
         )
@@ -99,6 +100,9 @@ enum UITestAPI {
                 return (429, Data())
             }
             return (204, Data())
+        }
+        if method == "GET", path == "/shelf_community", let mode = UITestShelfCommunityMode.ofProcess {
+            return mode.answer()
         }
         if method == "GET", path == "/beans/\(UITestFixtures.catalogueBeanID)/community",
            let mode = UITestCommunityMode.ofProcess {
@@ -171,14 +175,32 @@ final class UITestStubURLProtocol: URLProtocol {
     }
 
     override func startLoading() {
+        UITestTraffic.began()
+        if UITestRootMode.offline {
+            // No network: the request fails the way a phone without a connection does.
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            UITestTraffic.ended(path: request.url?.path(percentEncoded: true))
+            return
+        }
         guard let url = request.url else {
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+            UITestTraffic.ended()
             return
         }
         let method = request.httpMethod ?? "GET"
         let path = url.path(percentEncoded: true)
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        let answer = UITestFixtures.failsDaily(path: path) ? (status: 503, body: Data()) : UITestAPI.answer(method: method, path: path, query: query)
+        let request = self.request
+        if UITestCoach.failsOffline(method: method, path: path) {
+            // The coach's request alone fails like a lost connection; the status before it was answered.
+            UITestTraffic.note("/coach/explanations#asked")
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            UITestTraffic.ended(path: path)
+            return
+        }
+        let sharing = UITestSharingNetwork.answer(method: method, path: path, body: { UITestSharingNetwork.bodyData(of: request) })
+            ?? UITestCoach.answer(method: method, path: path, body: { UITestSharingNetwork.bodyData(of: request) })
+        let answer = UITestFixtures.failsDaily(path: path) ? (status: 503, body: Data()) : sharing ?? UITestAPI.answer(method: method, path: path, query: query)
         guard let response = HTTPURLResponse(
             url: url,
             statusCode: answer.status,
@@ -186,6 +208,7 @@ final class UITestStubURLProtocol: URLProtocol {
             headerFields: UITestAPI.headers(method: method, path: path, status: answer.status)
         ) else {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            UITestTraffic.ended()
             return
         }
         let delay = UITestFixtures.answerDelay(path: path)
@@ -194,8 +217,12 @@ final class UITestStubURLProtocol: URLProtocol {
             return
         }
         // A slow server (M14-T48): the answer comes later; other requests are not held up.
-        DispatchQueue.global().asyncAfter(deadline: .now() + delay) { [self] in
-            deliver(response, body: answer.body)
+        // `nonisolated(unsafe)` (M19-T75): a `URLProtocol` is not `Sendable`, but its client may be told from any
+        // thread, and nothing else touches this instance once loading started. UI-test launches only.
+        nonisolated(unsafe) let loader = self
+        let body = answer.body
+        DispatchQueue.global().asyncAfter(deadline: .now() + delay) {
+            loader.deliver(response, body: body)
         }
     }
 
@@ -203,6 +230,7 @@ final class UITestStubURLProtocol: URLProtocol {
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
+        UITestTraffic.ended(path: request.url?.path(percentEncoded: true))
     }
 
     override func stopLoading() {}
@@ -274,6 +302,43 @@ enum UITestCommunityMode: String, Sendable {
     }
 }
 
+/// The fixed answer of `GET /shelf_community` of a UI-test launch: the two fixture beans, as the server answers a paid or a
+/// free caller who rated the first bag only.
+enum UITestShelfCommunityMode: String, Sendable {
+    /// Paid: the first bean `ok` (4.2 from 23 raters, buy-again, three notes), the second `not_enough_ratings`.
+    case paid
+    /// Free: the first bean `overall_only` (the bag has rated brews), the second `locked`.
+    case free
+
+    static var ofProcess: UITestShelfCommunityMode? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: UITestFixtures.shelfCommunityArgument), index + 1 < arguments.endIndex else {
+            return nil
+        }
+        return UITestShelfCommunityMode(rawValue: arguments[index + 1])
+    }
+
+    func answer() -> (status: Int, body: Data) {
+        let items: [API.ShelfCommunityItem]
+        switch self {
+        case .paid:
+            items = [
+                API.ShelfCommunityItem(
+                    beanId: UITestFixtures.catalogueBeanID, status: .ok, verified: true, overall: 4.2, raters: 23,
+                    buyAgainShare: 0.64, flavourNotes: Array(Vocabulary.FlavourNote.allCases.prefix(3))
+                ),
+                API.ShelfCommunityItem(beanId: UITestFixtures.describedBeanID, status: .notEnoughRatings),
+            ]
+        case .free:
+            items = [
+                API.ShelfCommunityItem(beanId: UITestFixtures.catalogueBeanID, status: .overallOnly, verified: true, overall: 4.2, raters: 23),
+                API.ShelfCommunityItem(beanId: UITestFixtures.describedBeanID, status: .locked),
+            ]
+        }
+        return (200, (try? JSONEncoder().encode(API.ShelfCommunity(items: items))) ?? Data())
+    }
+}
+
 /// The fixed answer of `GET /rankings` of a UI-test launch (M4-T25).
 enum UITestRankingsMode: String, Sendable {
     /// Status `ok`: the two fixture beans and one bean the catalogue cannot read, best first.
@@ -298,8 +363,8 @@ enum UITestRankingsMode: String, Sendable {
         switch self {
         case .ok:
             page = API.RankingPage(status: .ok, items: [
-                API.RankingItem(beanId: UITestFixtures.catalogueBeanID, overall: 4.2),
-                API.RankingItem(beanId: UITestFixtures.describedBeanID, overall: 3.9),
+                API.RankingItem(beanId: UITestFixtures.catalogueBeanID, overall: 4.2, raters: 23),
+                API.RankingItem(beanId: UITestFixtures.describedBeanID, overall: 3.9, raters: 12),
                 API.RankingItem(beanId: UITestFixtures.unreadBeanID, overall: 3.6),
             ])
         case .many:
@@ -307,8 +372,8 @@ enum UITestRankingsMode: String, Sendable {
                 API.RankingItem(beanId: id, overall: 3.5 - Double(index) * 0.2)
             }
             page = API.RankingPage(status: .ok, items: [
-                API.RankingItem(beanId: UITestFixtures.catalogueBeanID, overall: 4.2),
-                API.RankingItem(beanId: UITestFixtures.describedBeanID, overall: 3.9),
+                API.RankingItem(beanId: UITestFixtures.catalogueBeanID, overall: 4.2, raters: 23),
+                API.RankingItem(beanId: UITestFixtures.describedBeanID, overall: 3.9, raters: 12),
             ] + more)
         case .empty:
             page = API.RankingPage(status: .ok, items: [])
@@ -329,6 +394,9 @@ enum UITestCataloguePickMode: String, Sendable {
     case off
     /// CoffeeDB cannot be asked: the pick-flow routes answer 503.
     case unreachable
+    /// A free person (ADR 0093): every CoffeeDB route answers 403 `entitlement_required`, and the launch's CoffeeDB
+    /// entitlement is `free` (`UITestLaunch.coffeeDBProvider`), so the app asks only the two daily probes.
+    case locked
 
     static var ofProcess: UITestCataloguePickMode? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -350,6 +418,9 @@ enum UITestCataloguePickMode: String, Sendable {
         switch self {
         case .unreachable:
             return (503, Data())
+        case .locked:
+            // The count of these requests is what the tests read: the app asks each probe path at most once a day.
+            return (403, Data())
         case .off:
             if parts.first == "catalogue_daily" {
                 // The lookup is off: the server answers 503 and the section is hidden (M7-T102).
@@ -434,6 +505,59 @@ enum UITestCatalogueMode: String, Sendable {
         return UITestCatalogueMode(rawValue: arguments[index + 1])
     }
 }
+/// The requests the stub has begun and answered (M19-T52), shown by `UITestTrafficMarker` when the launch asks for it
+/// (`UITestFixtures.trafficArgument`). A UI test waits for the positive sign "every request was answered" before it
+/// checks that something did NOT appear, instead of waiting out a timeout. The stub answers on a background queue, so
+/// the counts are locked; a change is announced on the main queue.
+enum UITestTraffic {
+    static let changed = Notification.Name("CupmarkUITestTrafficChanged")
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var begun = 0
+    nonisolated(unsafe) private static var answered = 0
+    nonisolated(unsafe) private static var answeredByPath: [String: Int] = [:]
+
+    static func began() {
+        lock.lock()
+        begun += 1
+        lock.unlock()
+        announce()
+    }
+
+    /// Counts an event that is not a request (a write's content, for a test to read in the marker) as one answered path.
+    /// `key` has no space and no "=".
+    static func note(_ key: String) {
+        lock.lock()
+        answeredByPath[key, default: 0] += 1
+        lock.unlock()
+        announce()
+    }
+
+    static func ended(path: String? = nil) {
+        lock.lock()
+        answered += 1
+        if let path {
+            answeredByPath[path, default: 0] += 1
+        }
+        lock.unlock()
+        announce()
+    }
+
+    /// "answered/begun" and then " <path>=<answers>" for every path answered, for example
+    /// "3/3 /catalogue_daily=1 /roaster_countries=2" when nothing is in flight.
+    static var reading: String {
+        lock.lock()
+        defer { lock.unlock() }
+        let paths = answeredByPath.sorted { $0.key < $1.key }.map { " \($0.key)=\($0.value)" }.joined()
+        return "\(answered)/\(begun)\(paths)"
+    }
+
+    private static func announce() {
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: changed, object: nil)
+        }
+    }
+}
+
 /// The picture requests the stub got for the made-up coffees of a roaster's list (M7-T148), read by the UI test through
 /// `UITestPictureRequestMarker`. The stub answers on a background queue, so the count is locked.
 enum UITestPictureRequests {

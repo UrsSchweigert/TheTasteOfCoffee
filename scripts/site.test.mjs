@@ -216,12 +216,21 @@ test('site: the privacy text follows the nightly rebuild of community averages (
 });
 
 test('site: the privacy page and the terms keep their parts and open items', () => {
-  for (const [url, h2s] of [['/privacy/', 14], ['/de/privacy/', 14], ['/terms/', 0], ['/de/terms/', 0]]) {
-    assert.equal((read(url).match(/<h2>/g) || []).length, h2s, url);
+  // M19-T46: no fixed number of parts. The privacy page is a policy of several titled parts, in step across languages.
+  for (const url of ['/privacy/', '/de/privacy/']) {
+    const titles = [...read(url).matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1].trim());
+    assert.ok(titles.length >= 10, `${url}: only ${titles.length} parts`);
+    for (const t of titles) assert.ok(t.length > 0, `${url}: an empty part title`);
+  }
+  assert.equal((read('/privacy/').match(/<h2>/g) || []).length, (read('/de/privacy/').match(/<h2>/g) || []).length);
+  for (const url of ['/privacy/', '/de/privacy/', '/terms/', '/de/terms/']) {
     assert.match(read(url), /class="draft"/, url);
     assert.match(read(url), /class="todo"/, url);
   }
-  assert.match(read('/terms/'), /<ol>/);
+  for (const url of ['/terms/', '/de/terms/']) {
+    const items = [...read(url).matchAll(/<ol>(.*?)<\/ol>/gs)].flatMap((m) => [...m[1].matchAll(/<li>(.*?)<\/li>/gs)]);
+    assert.ok(items.length >= 1 && items.every((m) => m[1].replace(/<[^>]*>/g, '').trim().length > 0), `${url}: the terms are a list of non-empty clauses`);
+  }
 });
 
 test('site: the privacy text says how the page itself is hosted, in both languages, and that host logging is no longer an open item (M18-T9, ADR 0094 point 7)', () => {
@@ -316,15 +325,20 @@ test('site: the art folder states the rights and how the pictures were made', ()
 });
 
 test('site: the plan section lists free and subscription features, with a 30-day start and no price', () => {
+  const listSizes = {};
   for (const [lang, h] of Object.entries(home)) {
     const plans = h.slice(h.indexOf('id="plans"'), h.indexOf('id="fair"'));
     assert.doesNotMatch(plans, /€|EUR|\$|USD|\b\d+[.,]\d{2}\b/, `${lang}: a price in the plan section`);
     assert.doesNotMatch(h, /€|EUR\b/, `${lang}: a price on the home page`);
     assert.equal((plans.match(/class="plan[ "]/g) || []).length, 2);
     assert.match(plans, /30/);
-    const lists = [...plans.matchAll(/<ul class="ticks">(.*?)<\/ul>/g)].map((m) => (m[1].match(/<li>/g) || []).length);
-    assert.deepEqual(lists, [11, 8]);
+    // M19-T46: no fixed list lengths; two non-empty lists whose items all have text, the same size in both languages.
+    const lists = [...plans.matchAll(/<ul class="ticks">(.*?)<\/ul>/g)].map((m) => [...m[1].matchAll(/<li>(.*?)<\/li>/gs)].map((x) => x[1].replace(/<[^>]*>/g, '').trim()));
+    assert.equal(lists.length, 2, `${lang}: a free list and a subscription list`);
+    for (const l of lists) assert.ok(l.length > 0 && l.every((t) => t.length > 0), `${lang}: an empty list or item`);
+    listSizes[lang] = lists.map((l) => l.length);
   }
+  assert.deepEqual(listSizes.en, listSizes.de, 'the plan lists are the same size in both languages');
   assert.match(home.en, /Prices will be announced before launch\./);
   assert.match(home.de, /Preise werden vor dem Livegang bekannt gegeben\./);
   for (const w of ['Scan bags', 'Your shelf', 'Log brews', 'Rate cups', 'Recipes', 'Your own statistics', 'CSV export', 'Works offline', 'Nearby coffee shops', 'Delete your account and data in the app', 'Community numbers and rankings', 'Method breakdown and top recipes', 'Private notes']) assert.ok(home.en.includes(`<li>${w}`), w);
@@ -332,16 +346,21 @@ test('site: the plan section lists free and subscription features, with a 30-day
 
 test('site: planned and unfinished features are marked coming soon / planned, honestly (backlog M10, M12)', () => {
   const marks = { en: ['coming soon', 'planned'], de: ['bald verfügbar', 'geplant'] };
+  const counts = {};
   for (const [lang, h] of Object.entries(home)) {
     const personal = h.slice(h.indexOf('id="personal"'), h.indexOf('id="discover"'));
     const cards = personal.split('<article').slice(1);
-    assert.equal(cards.length, 6);
+    // M19-T46: every card is marked, whatever their number; both languages show the same number.
+    assert.ok(cards.length >= 1, `${lang}: no cards`);
     for (const c of cards) assert.match(c, new RegExp(`class="tag">${marks[lang][0]}<`));
     const learn = h.slice(h.indexOf('id="learn"'), h.indexOf('id="community"'));
     assert.match(learn, new RegExp(`class="tag">${marks[lang][0]}<`));
     const discover = h.slice(h.indexOf('id="discover"'), h.indexOf('id="plans"'));
-    assert.equal((discover.match(new RegExp(`class="tag">${marks[lang][1]}<`, 'g')) || []).length, 1);
+    const planned = (discover.match(new RegExp(`class="tag">${marks[lang][1]}<`, 'g')) || []).length;
+    assert.ok(planned >= 1, `${lang}: the discover section marks nothing as planned`);
+    counts[lang] = [cards.length, planned];
   }
+  assert.deepEqual(counts.en, counts.de, 'the marks are the same in both languages');
 });
 
 test('site: the store button is a disabled look-alike, not a dead link; the primary call to action is the tester page', () => {
@@ -404,9 +423,11 @@ test('site: photo backgrounds are decorative img layers, small, local and listed
     assert.ok(readme.includes(f), `${f} is not described`);
     assert.ok(statSync(join(site, 'assets', 'bg', f)).size < 120_000, `${f} is too heavy`);
   }
+  const layerCounts = {};
   for (const [lang, html] of Object.entries(home)) {
     const layers = [...html.matchAll(/<img class="bg[^>]*>/g)].map((m) => m[0]);
-    assert.equal(layers.length, 6, `${lang}: six photo layers`);
+    assert.ok(layers.length >= 1, `${lang}: no photo layers`);
+    layerCounts[lang] = layers.length;
     for (const l of layers) {
       assert.match(l, /alt=""/);
       assert.match(l, /aria-hidden="true"/);
@@ -418,4 +439,5 @@ test('site: photo backgrounds are decorative img layers, small, local and listed
     const total = Buffer.byteLength(html) + [...refs].reduce((n, u) => n + statSync(assetPath(u)).size, 0);
     assert.ok(total < 1_200_000, `${lang} home is ${total} bytes`);
   }
+  assert.equal(layerCounts.en, layerCounts.de, 'both languages use the same photo layers');
 });

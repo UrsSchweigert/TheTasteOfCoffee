@@ -70,7 +70,9 @@ describe('the full job on the in-memory table', () => {
     expect(first.stats.peakHeapBytes / MB).toBeLessThan(LAMBDA_MEMORY_MB * HEAP_SHARE_TRIGGER);
     // The scan took more than 40 pages (the failure test needs page 40 to exist).
     expect(first.stats.scanPages).toBeGreaterThan(FAILING_PAGE);
-    expect(first.stats.scanPages).toBe(Math.ceil(Number(first.log.items_scanned) / SCAN_PAGE_SIZE));
+    // Segments of 4: each ends with at most one partly filled page.
+    expect(first.stats.scanPages).toBeGreaterThanOrEqual(Math.ceil(Number(first.log.items_scanned) / SCAN_PAGE_SIZE));
+    expect(first.stats.scanPages).toBeLessThanOrEqual(Math.ceil(Number(first.log.items_scanned) / SCAN_PAGE_SIZE) + 4);
     // The handler's own per-reason counts are the oracle's.
     expect(first.log.reasons).toEqual(fixture.expected.result.counts.reasons);
     // The top items of ADR 0047 are part of the same run (same Scan, same arithmetic): the log's counts are the oracle's, and some exist.
@@ -128,7 +130,9 @@ describe('the full job on the in-memory table', () => {
     const failed = await runHandler(table.client, TABLE, { failOnScanPage: FAILING_PAGE });
     expect(failed.failed).toBe(true);
     expect(failed.log).toMatchObject({ status: 'FAILED', stage: 'scan' });
-    expect(failed.stats.scanPages).toBe(FAILING_PAGE);
+    // Segments in flight finish their own request; no segment asks for another page once the failure is seen.
+    expect(failed.stats.scanPages).toBeGreaterThanOrEqual(FAILING_PAGE);
+    expect(failed.stats.scanPages).toBeLessThanOrEqual(FAILING_PAGE + 4);
     expect(failed.stats.writeRequests).toBe(0);
     expect(table.writes).toHaveLength(0);
     expect(dump(itemsOf(table))).toBe(before);

@@ -24,4 +24,4 @@ The app needs the endpoints of one backend stage: the Cognito hosted domain, the
 ## Consequences
 
 - A TestFlight build of M2 writes to the dev stage. Dev data is test data; no M2 build is an App Store release.
-- M6 must switch Release to `Prod.xcconfig` before the first App Store build. `scripts/ios-scripts.test.mjs` pins both app configurations to `Dev.xcconfig` until then, so the switch is a visible test change.
+- M6 must switch Release to `Prod.xcconfig` before the first App Store build. `scripts/ios-scripts.test.mjs` [now `scripts/ios-*.test.mjs`, split by area in M19-T47] pins both app configurations to `Dev.xcconfig` until then, so the switch is a visible test change.

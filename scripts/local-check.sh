@@ -6,6 +6,7 @@
 #   contracts  npm test in contracts/
 #   backend    licences, lint, unit tests, build, generated contract
 #   infra      licences, lint, tests, offline synth (--no-lookups)
+#   admin      licences, tests, type check, build of the admin page
 #   ios        build-for-testing, the StoreKit prime when scripts/ci/prime-storekit.sh
 #              exists, then the unit tests, then (see --ui-smoke) the UI tests, on a local
 #              simulator
@@ -34,13 +35,15 @@
 #   --ui           run the lighter suite (everything but scripts/ci/pr-skipped-ui-tests.txt,
 #                  about three quarters of the full time); implies --ios. Kept for a change
 #                  that is wide but does not need the full run
-#   --ui-workers N run the full (or --ui) suite on N simulators at once (parallel testing,
-#                  N from 1 to 4; default 1, or CUPMARK_UI_WORKERS). N above 1 needs about
-#                  8 GB of memory per simulator and 10 GB of disk for the clones; the clones
-#                  are deleted afterwards. The smoke set always runs on one simulator
+#   --ui-workers N run every UI suite (smoke, --ui, --ui-full) on N simulators at once
+#                  (parallel testing, N from 1 to 4; default 2, or CUPMARK_UI_WORKERS; M19-T53).
+#                  --ui-workers 1 (or CUPMARK_UI_WORKERS=1) is the override for one simulator.
+#                  N above 1 needs about 8 GB of memory per simulator and 10 GB of disk for
+#                  the clones; the clones are deleted afterwards (ios/README.md has the
+#                  measurements: on this 8-core, 16 GB Mac 2 is the fastest, 3 and 4 are not)
 #   --no-ui        do not run the UI tests even when the change touches a screen (prints a
 #                  WARNING line; the result must say so in the pull request)
-#   --only <group> run only this group (repeatable): scripts contracts backend infra ios
+#   --only <group> run only this group (repeatable): scripts contracts backend infra admin ios
 #   --base <ref>   the commit to compare with for the ios decision (default origin/main)
 #   --list         print the steps that would run, one per line, and run nothing
 #   --verbose      show every step's output while it runs (default: only on failure)
@@ -53,7 +56,7 @@
 # Environment:
 #   CUPMARK_SIM_DESTINATION  the xcodebuild destination; default: an iPhone on the newest
 #                            installed iOS runtime (a booted one first)
-#   CUPMARK_UI_WORKERS       the default of --ui-workers (1)
+#   CUPMARK_UI_WORKERS       the default of --ui-workers (2; 1 = one simulator)
 #   CUPMARK_DERIVED_DATA     default ios/DerivedData (ignored by git)
 #   LOCAL_CHECK_LOG_DIR      where each step's full output goes (default: a folder per
 #                            checkout under ${TMPDIR:-/tmp}/cupmark-local-check)
@@ -77,7 +80,9 @@ list_only=0
 verbose=0
 base_ref=origin/main
 only=""
-ui_workers="${CUPMARK_UI_WORKERS:-1}"
+# M19-T53: the default is parallel testing; CUPMARK_UI_WORKERS=1 or --ui-workers 1 is the
+# documented override for one simulator.
+ui_workers="${CUPMARK_UI_WORKERS:-2}"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --ios) ios_mode=yes ;;
@@ -97,8 +102,8 @@ while [ "$#" -gt 0 ]; do
     --only)
       [ "$#" -ge 2 ] || { echo "local-check: --only needs a group" >&2; exit 2; }
       case "$2" in
-        scripts|contracts|backend|infra|ios) only="$only $2" ;;
-        *) echo "local-check: unknown group $2 (scripts contracts backend infra ios)" >&2; exit 2 ;;
+        scripts|contracts|backend|infra|admin|ios) only="$only $2" ;;
+        *) echo "local-check: unknown group $2 (scripts contracts backend infra admin ios)" >&2; exit 2 ;;
       esac
       shift ;;
     -h|--help) sed -n '2,67p' "$0" | sed -E 's/^# ?//'; exit 0 ;;
@@ -303,6 +308,24 @@ deps() {
   fi
 }
 
+# group_steps <group>: run the shared steps of a group, from scripts/ci/steps.json (M19-T43): the
+# list that ci.yml runs too (scripts/ci/steps.mjs). A step with a localIf variable runs only when
+# that variable is set (CI always runs it).
+group_steps() {
+  local group="$1" lines dir cond cmd
+  lines="$(node scripts/ci/steps.mjs list "$group")"
+  # fd 3, so a step's command never reads the list from its standard input.
+  while IFS='|' read -r -u 3 dir cond cmd; do
+    if [ "$cond" != "-" ] && [ -z "${!cond:-}" ]; then
+      [ "$list_only" = 1 ] || echo "local-check: note: $cond is not set, so \"$cmd\" runs only in CI."
+      continue
+    fi
+    step "$group" "$dir" "$cmd"
+  done 3<<EOF_STEPS
+$lines
+EOF_STEPS
+}
+
 if [ "$list_only" != 1 ]; then
   mkdir -p "$log_dir"
   rm -f "$log_dir"/*.log
@@ -315,40 +338,21 @@ fi
 
 if wanted scripts; then
   deps contracts scripts
-  # Every Node test of the scripts. The CI helper tests are timing tests: one file at a time.
-  step scripts . "node --test scripts/*.test.mjs"
-  step scripts . "node --test --test-concurrency=1 scripts/ci/*.test.mjs"
-  step scripts . "node scripts/check-workflows.mjs"
-  step scripts . "node scripts/check-licences.mjs contracts"
-  step scripts . "scripts/check-no-free-text.sh"
-  step scripts . "node scripts/generate-ios-vocabulary.mjs --check"
-  step scripts . "node scripts/generate-ios-api.mjs --check"
-  step scripts . "node scripts/check-ios-strings.mjs"
-  step scripts . "node scripts/check-whats-new.mjs"
+  # The secret scan runs when gitleaks is installed (brew install gitleaks, or GITLEAKS_BIN); CI always runs it (M19-T3).
+  export GITLEAKS_OPTIONAL=1
+  group_steps scripts
+  # The local equivalent of the CI whats-new job, which needs the pull request's base commit.
   step scripts . "node scripts/check-whats-new.mjs --diff-only --base \$(git merge-base origin/main HEAD)"
-  step scripts . "node scripts/check-xcode-project.mjs"
-  step scripts . "node scripts/check-ios-accessibility.mjs"
-  step scripts . "node scripts/check-ios-colours.mjs"
 fi
 
 if wanted contracts; then
   deps contracts contracts
-  step contracts contracts "npm test"
+  group_steps contracts
 fi
 
 if wanted backend; then
   deps backend backend
-  step backend . "node scripts/check-licences.mjs backend"
-  step backend backend "npm run lint"
-  step backend backend "npm test"
-  if [ -n "${DYNAMODB_ENDPOINT:-}" ]; then
-    step backend backend "REQUIRE_DYNAMODB_LOCAL=1 npm run test:integration"
-    step backend backend "REQUIRE_DYNAMODB_LOCAL=1 npm run test:replay"
-  elif [ "$list_only" != 1 ]; then
-    echo "local-check: note: DYNAMODB_ENDPOINT is not set, so the integration and replay tests run only in CI."
-  fi
-  step backend backend "npm run build"
-  step backend backend "npm run check:generated"
+  group_steps backend
 fi
 
 if wanted infra; then
@@ -356,10 +360,12 @@ if wanted infra; then
   deps backend infra
   wanted backend || step infra backend "npm run build"
   deps infra infra
-  step infra . "node scripts/check-licences.mjs infra"
-  step infra infra "npm run lint"
-  step infra infra "npm test"
-  step infra infra "npm run synth"
+  group_steps infra
+fi
+
+if wanted admin; then
+  deps admin admin
+  group_steps admin
 fi
 
 if [ "$run_ios" = 1 ]; then
@@ -410,38 +416,66 @@ if [ "$run_ios" = 1 ]; then
       done < scripts/ci/pr-skipped-ui-tests.txt
     fi
     ui_timeouts="-test-timeouts-enabled YES -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance 300"
+    # M19-T53: every UI run (smoke, --ui, --ui-full) uses parallel testing. One worker is
+    # switched off explicitly, because the scheme may allow parallel testing.
+    if [ "$ui_workers" -gt 1 ]; then
+      # xcodebuild clones the simulator once per worker ("Clone 1 of <name>"). The clones
+      # are this run's own: they are deleted afterwards, whatever the result.
+      parallel_args=" -parallel-testing-enabled YES -parallel-testing-worker-count $ui_workers"
+      if [ "$list_only" != 1 ]; then
+        clone_base="$(xcrun simctl list devices | grep -F "${SIM_DESTINATION##*id=}" | head -1 | sed -E 's/^ +(.*) \([0-9A-Fa-f-]{36}\).*$/\1/' || true)"
+        # Only clones that did not exist before this run are deleted (another job on the same
+        # model name keeps its own), and only when the name is exactly "Clone N of <base>".
+        clones_before="$(xcrun simctl list devices | grep -oE '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}' | sort -u || true)"
+        delete_clones() {
+          # No snapshot of the simulators that existed before: delete nothing.
+          [ -n "$clone_base" ] && [ -n "$clones_before" ] || return 0
+          xcrun simctl list devices | sed -nE 's/^ +(Clone [0-9]+ of .*) \(([0-9A-Fa-f-]{36})\) \(.*$/\1|\2/p' | while IFS='|' read -r name clone; do
+            case "$name" in "Clone "*" of $clone_base") ;; *) continue ;; esac
+            case "$name" in "Clone "*[!0-9]" of $clone_base") continue ;; esac
+            printf '%s\n' "$clones_before" | grep -qxF "$clone" && continue
+            xcrun simctl shutdown "$clone" > /dev/null 2>&1 || true
+            xcrun simctl delete "$clone" > /dev/null 2>&1 || true
+          done || true  # an EXIT trap runs under errexit: a simctl error must never change the run's exit code
+        }
+        trap delete_clones EXIT
+      fi
+    else
+      parallel_args=" -parallel-testing-enabled NO"
+    fi
     if [ "$ui_mode" = smoke ]; then
       fail_hint="the smoke set failed: fix it, then run scripts/local-check.sh --ui-full before the push (ADR 0075)."
-      step ios ios "xcodebuild test-without-building $xc_args$only_args $ui_timeouts CODE_SIGNING_ALLOWED=NO"
+      smoke_start="$(date +%s)"
+      step ios ios "xcodebuild test-without-building $xc_args$only_args$parallel_args $ui_timeouts CODE_SIGNING_ALLOWED=NO"
       fail_hint=""
       if [ "$list_only" != 1 ]; then
         # xcodebuild runs what it finds and says nothing about an id that names no test
         # (a renamed test): a green run of fewer tests than the list is a failure.
         smoke_log="$log_dir/$(printf '%02d' "$step_count")-ios.log"
-        executed="$(grep -E '^[[:space:]]*Executed [0-9]+ tests?, with' "$smoke_log" | tail -1 | sed -E 's/^[[:space:]]*Executed ([0-9]+) .*/\1/')"
+        # M19-T99: with parallel workers xcodebuild prints no "Executed N tests" total and its
+        # result lines can be cut by other output, so the result bundle is the first source.
+        executed=""
+        bundle="$(ls -dt "$DERIVED_DATA"/Logs/Test/*.xcresult 2>/dev/null | head -1 || true)"
+        if [ -n "$bundle" ] && [ "$(stat -c %Y "$bundle" 2>/dev/null || stat -f %m "$bundle" 2>/dev/null || echo 0)" -ge "$smoke_start" ]; then
+          executed="$(xcrun xcresulttool get test-results summary --path "$bundle" --compact 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const v=JSON.parse(s).passedTests;if(Number.isInteger(v))console.log(v)}catch(e){}})' 2>/dev/null || true)"
+        fi
+        if [ -z "$executed" ]; then
+          executed="$(grep -E '^[[:space:]]*Executed [0-9]+ tests?, with' "$smoke_log" | tail -1 | sed -E 's/^[[:space:]]*Executed ([0-9]+) .*/\1/' || true)"
+        fi
+        if [ -z "$executed" ]; then
+          # No bundle, no total line: count the passed lines, and the lines cut by interleaved
+          # output (they start like a result line but lose the end; the exit code of xcodebuild
+          # already catches a real failure).
+          passed_lines="$(grep -cE "^Test [Cc]ase '.*' passed" "$smoke_log" || true)"
+          cut_lines="$(grep -E "^Test case '" "$smoke_log" | grep -vE "' (passed|failed|skipped|started)" | grep -cE "^Test case '[A-Za-z0-9_]+\.test" || true)"
+          executed=$((${passed_lines:-0} + ${cut_lines:-0}))
+        fi
         if [ "${executed:-0}" != "$smoke_count" ]; then
           echo "local-check: FAILED [ios] the smoke set names $smoke_count tests, xcodebuild executed ${executed:-0}. A test of scripts/ci/smoke-ui-tests.txt was renamed or removed. Full output: $smoke_log"
           exit 1
         fi
       fi
     else
-      parallel_args=""
-      if [ "$ui_workers" -gt 1 ]; then
-        # M14-T50: xcodebuild clones the simulator once per worker ("Clone 1 of <name>"). The
-        # clones are this run's own: they are deleted afterwards, whatever the result.
-        parallel_args=" -parallel-testing-enabled YES -parallel-testing-worker-count $ui_workers"
-        if [ "$list_only" != 1 ]; then
-          clone_base="$(xcrun simctl list devices | grep -F "${SIM_DESTINATION##*id=}" | head -1 | sed -E 's/^ +(.*) \([0-9A-Fa-f-]{36}\).*$/\1/' || true)"
-          delete_clones() {
-            [ -n "$clone_base" ] || return 0
-            xcrun simctl list devices | sed -nE "s/^ +(Clone [0-9]+ of ${clone_base}) \(([0-9A-Fa-f-]{36})\).*\$/\2/p" | while read -r clone; do
-              xcrun simctl shutdown "$clone" > /dev/null 2>&1 || true
-              xcrun simctl delete "$clone" > /dev/null 2>&1 || true
-            done
-          }
-          trap delete_clones EXIT
-        fi
-      fi
       step ios ios "xcodebuild test-without-building $xc_args -only-testing:CupmarkUITests -skip-testing:CupmarkUITests/AccessibilityAuditTests$skip_args$parallel_args $ui_timeouts CODE_SIGNING_ALLOWED=NO"
     fi
   fi

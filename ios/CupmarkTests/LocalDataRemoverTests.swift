@@ -12,11 +12,12 @@ final class LocalDataRemoverTests: XCTestCase {
     private var photos = LabelPhotoFixtures.temporaryDirectory()
     private var brewPhotos = BrewPhotoFixtures.temporaryDirectory()
 
-    override func tearDown() {
+    override func tearDown() async throws {
         try? FileManager.default.removeItem(at: stores)
         try? FileManager.default.removeItem(at: photos)
         try? FileManager.default.removeItem(at: brewPhotos)
-        super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private var remover: LocalDataRemover {
@@ -62,9 +63,9 @@ final class LocalDataRemoverTests: XCTestCase {
         let parameters = try StoreFixtures.parameters()
         do {
             let ownStore = try AccountStore.open(for: own, in: stores)
-            try ownStore.addRecipe(StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: parameters)))
+            try ownStore.addRecipe { StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: parameters)) }
             let otherStore = try AccountStore.open(for: other, in: stores)
-            try otherStore.addRecipe(StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: parameters)))
+            try otherStore.addRecipe { StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: parameters)) }
             XCTAssertEqual(try otherStore.outboxOperations().count, 1)
         }
         XCTAssertEqual(try remover.otherAccountCount(keeping: own), 1)

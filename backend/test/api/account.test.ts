@@ -37,6 +37,7 @@ const PHOTO_REJECTED = '01JDR0000000000000000000B3';
 const PHOTO_PENDING = '01JDR0000000000000000000B4';
 const PHOTO_BOB = '01JDR0000000000000000000B5';
 const PROFILE = { locale: 'en', consent: { contribute_to_aggregates: true } } as const;
+const PROFILE_WITH_OPT_OUT = { locale: 'en', consent: { contribute_to_aggregates: true, sharing_opt_out: true } } as const;
 const SUBSCRIPTION = { product_id: 'explore_annual', expires_at: '2027-11-25T12:00:00.000Z', source: 'apple_transaction', environment: 'production' } as const;
 const EAN13 = '4006381333931';
 
@@ -162,7 +163,9 @@ const feedbackBody = (message: string): Record<string, unknown> => ({ vocabulary
 
 /** Alice with a bit of everything: profile, shelf, brew, recipe, label photos of three bean states, a pending upload, counters. */
 async function populate(w: World): Promise<void> {
-  expect((await w.call('PUT', '/profile', { json: PROFILE })).status).toBe(200);
+  expect((await w.call('PUT', '/profile', { json: PROFILE_WITH_OPT_OUT })).status).toBe(200);
+  // The opt-out is stored with the profile (ADR 0102); account deletion removes it with the item.
+  expect((await w.store.getProfileRecord(ALICE))?.values.consent.sharing_opt_out).toBe(true);
   // An active subscription on the profile item (M4-T8): account deletion must remove it with the item.
   w.store.profileMeta.set(userPk(ALICE), { ...w.store.profileMeta.get(userPk(ALICE)), subscription: SUBSCRIPTION });
   const shelf = ShelfEntrySchema.parse((await w.call('POST', '/shelf', { json: shelfBody() })).body);
@@ -204,6 +207,30 @@ function logEntries(w: World): { sub: string; photo_ids: string[]; deleted_at: s
 }
 
 describe('GET and PUT /profile', () => {
+  it('contribute_shelf_statistics (ADR 0086): stored as given, false when absent, returned by GET, withdrawn by a plain PUT, aggregates flag untouched', async () => {
+    const h = harness();
+    const on = await h.call('PUT', '/profile', { json: { locale: 'en', consent: { contribute_to_aggregates: false, contribute_shelf_statistics: true } } });
+    expect(ProfileSchema.parse(on.body).consent).toEqual({ contribute_to_aggregates: false, contribute_shelf_statistics: true });
+    expect(ProfileSchema.parse((await h.call('GET', '/profile')).body).consent).toEqual({ contribute_to_aggregates: false, contribute_shelf_statistics: true });
+    // An older build omits the field: stored false, never kept, never derived from the aggregates flag.
+    const old = await h.call('PUT', '/profile', { json: { locale: 'en', consent: { contribute_to_aggregates: true } } });
+    expect(ProfileSchema.parse(old.body).consent).toEqual({ contribute_to_aggregates: true, contribute_shelf_statistics: false });
+    expect(ProfileSchema.parse((await h.call('GET', '/profile')).body).consent.contribute_shelf_statistics).toBe(false);
+    // Switching the aggregates flag off does not touch the shelf-statistics flag, and withdrawing is a plain PUT.
+    await h.call('PUT', '/profile', { json: { locale: 'en', consent: { contribute_to_aggregates: true, contribute_shelf_statistics: true } } });
+    const aggOff = await h.call('PUT', '/profile', { json: { locale: 'en', consent: { contribute_to_aggregates: false, contribute_shelf_statistics: true } } });
+    expect(ProfileSchema.parse(aggOff.body).consent).toEqual({ contribute_to_aggregates: false, contribute_shelf_statistics: true });
+    const withdrawn = await h.call('PUT', '/profile', { json: { locale: 'en', consent: { contribute_to_aggregates: true, contribute_shelf_statistics: false } } });
+    expect(ProfileSchema.parse(withdrawn.body).consent).toEqual({ contribute_to_aggregates: true, contribute_shelf_statistics: false });
+    expect((await h.call('PUT', '/profile', { json: { locale: 'en', consent: { contribute_to_aggregates: true, contribute_shelf_statistics: 'yes' } } })).status).toBe(400);
+  });
+
+  it('contribute_shelf_statistics is the caller\'s own: another user\'s profile is unaffected', async () => {
+    const h = harness();
+    await h.call('PUT', '/profile', { json: { locale: 'en', consent: { contribute_to_aggregates: true, contribute_shelf_statistics: true } } });
+    expect((await h.call('GET', '/profile', { sub: BOB_SUB })).status).toBe(404);
+  });
+
   it('GET is 404 before the first PUT; PUT stores and answers 200 with the stored profile; GET then returns it', async () => {
     const h = harness();
     const before = await h.call('GET', '/profile');
@@ -211,12 +238,12 @@ describe('GET and PUT /profile', () => {
     expect(before.result.body).toBeUndefined();
     const put = await h.call('PUT', '/profile', { json: PROFILE });
     expect(put.status).toBe(200);
-    expect(ProfileSchema.parse(put.body)).toEqual(PROFILE);
+    expect(ProfileSchema.parse(put.body)).toEqual({ ...PROFILE, consent: { ...PROFILE.consent, contribute_shelf_statistics: false } });
     // GET adds the computed entitlement (M4-T8): the first write started the trial.
     const got = await h.call('GET', '/profile');
     expect(ProfileSchema.parse(got.body)).toMatchObject({ ...PROFILE, entitlement: { state: 'trial' } });
     const replaced = { locale: 'de', consent: { contribute_to_aggregates: false } };
-    expect((await h.call('PUT', '/profile', { json: replaced })).body).toEqual(replaced);
+    expect((await h.call('PUT', '/profile', { json: replaced })).body).toEqual({ ...replaced, consent: { ...replaced.consent, contribute_shelf_statistics: false } });
     expect((await h.call('GET', '/profile')).body).toMatchObject(replaced);
   });
 
@@ -381,14 +408,15 @@ describe('the tombstone guard: every write of a deleted account is 401, and noth
     // putCatalogueCoffeeLookResult counts through the CoffeeDB store with the same tombstone check; test/api/look-result.test.ts pins its 401.
     // postSubscriptionTransaction writes through SubscriptionRepository, with the same tombstone check as its last
     // transaction item; test/api/subscription.test.ts pins its 401.
-    // postCoachExplanation writes through CoachRepository, with the same tombstone check in its reservation; test/coach/routes.test.ts
-    // and test/coach/coach-repository.test.ts pin its 401 and that nothing is written.
+    // postCoachExplanation and postCoachShopExplanation write through CoachRepository, with the same tombstone check in its reservation; test/coach/routes.test.ts,
+    // test/coach/shop.test.ts and test/coach/coach-repository.test.ts pin its 401 and that nothing is written.
     const writes = ROUTES.filter(
       (route) =>
         (route.method !== 'GET' || route.operation === 'lookupOpenFoodFacts') &&
         route.operation !== 'postSubscriptionTransaction' &&
         route.operation !== 'putCatalogueCoffeeLookResult' &&
-        route.operation !== 'postCoachExplanation',
+        route.operation !== 'postCoachExplanation' &&
+        route.operation !== 'postCoachShopExplanation',
     ).map((route) => route.operation);
     expect([...writes, 'putProfile'].filter((op, i, all) => all.indexOf(op) === i).sort()).toEqual([...WRITE_CASES.map((c) => c.operation), 'deleteAccount'].sort());
   });
@@ -616,7 +644,7 @@ describe('DELETE /account', () => {
     const w = world({ config: { [part]: null } });
     await populate(w);
     expect(await w.del()).toBe(500);
-    expect(w.logs.at(-1)).toEqual({ operation: 'deleteAccount', status: 500, request_id: 'request-1', error: code });
+    expect(w.logs.at(-1)).toEqual({ operation: 'deleteAccount', status: 500, request_id: 'request-1', error: code, fingerprint: (expect.stringMatching(/^[0-9a-f]{8}$/) as string) });
     expect(w.journal).toEqual([]);
     expect(w.store.tombstones.size).toBe(0);
     expect((await w.call('POST', '/recipes', { json: recipeBody() })).status).toBe(201);
@@ -705,7 +733,7 @@ describe('DELETE /account', () => {
       expect(text).not.toContain(leaked);
     }
     for (const entry of w.logs) {
-      expect(Object.keys(entry).every((key) => ['operation', 'status', 'request_id', 'error'].includes(key))).toBe(true);
+      expect(Object.keys(entry).every((key) => ['operation', 'status', 'request_id', 'error', 'fingerprint'].includes(key))).toBe(true);
       for (const value of Object.values(entry)) if (typeof value === 'string') expect(value).toMatch(/^[A-Za-z0-9_-]*$/);
     }
     expect(w.logs.slice(start).map((entry) => [entry.operation, entry.status, entry.error])).toEqual([

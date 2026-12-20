@@ -134,6 +134,18 @@ struct UITestLaunch: Equatable, Sendable {
         FixedEntitlementProvider(entitlement)
     }
 
+    /// The entitlement that decides whether CoffeeDB may be asked (ADR 0093 point 4), apart from the launch's entitlement
+    /// so the many tests that run a catalogue as a paid person do not change what the other paid screens show: subscribed,
+    /// except in the pick mode `locked`, which is a free person's (and the stub answers 403).
+    var coffeeDBProvider: FixedEntitlementProvider {
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: UITestFixtures.cataloguePickArgument), index + 1 < arguments.endIndex,
+           arguments[index + 1] == UITestCataloguePickMode.locked.rawValue {
+            return FixedEntitlementProvider(.free)
+        }
+        return FixedEntitlementProvider(Entitlement(state: .subscribed))
+    }
+
     /// A UI-test launch starts with no entitlement kept from an earlier launch, and with it none of the trial
     /// banner's choices. Called by the root view beside `applyAnimationSetting()`, before the screen is made.
     @MainActor

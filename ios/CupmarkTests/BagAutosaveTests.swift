@@ -69,13 +69,17 @@ final class BagAutosaveTests: XCTestCase {
     }
 
     /// Counts the store's saves while it lives. Saves are posted on the main thread, where the tests read it.
-    private final class SaveCounter: @unchecked Sendable {
-        private(set) var count = 0
+    /// Counts the store's saves. The observer's closure holds only the count (`Locked`), not the counter.
+    private final class SaveCounter {
+        private let saves = Locked(0)
         private var token: NSObjectProtocol?
 
+        var count: Int { saves.value }
+
         init(_ store: AccountStore) {
-            token = NotificationCenter.default.addObserver(forName: AccountStore.didSaveNotification, object: store, queue: nil) { [weak self] _ in
-                self?.count += 1
+            let saves = saves
+            token = NotificationCenter.default.addObserver(forName: AccountStore.didSaveNotification, object: store, queue: nil) { _ in
+                saves.change { count in count += 1 }
             }
         }
 
@@ -143,12 +147,12 @@ final class BagAutosaveTests: XCTestCase {
     func testEveryChangeIsWrittenAsItIsMadeOfflineToo() throws {
         let harness = try makeHarness()
         let entry = try syncedBag(harness)
-        let other = StoredBean(API.Bean(
+        var other = StoredBean(API.Bean(
             beanId: FakeSyncBackend.id(903), vocabularyVersion: Vocabulary.version, verified: true, barcode: nil,
             openFoodFactsMatch: false, openFoodFacts: nil,
             pickedAttributes: API.BeanAttributes(), operatorAttributes: API.BeanAttributes()
         ))
-        try harness.store.addBean(other, syncState: .synced)
+        try harness.store.addBean(&other, syncState: .synced)
         let model = try editor(entry, harness.store)
         let size = try StoreFixtures.last(Vocabulary.BagSize.self)
         let band = try StoreFixtures.first(Vocabulary.PriceBand.self)
@@ -338,12 +342,13 @@ final class BagAutosaveTests: XCTestCase {
     func testAChangeOfABagWithAParkedOperationStaysOnTheDevice() throws {
         let harness = try makeHarness()
         let entry = try syncedBag(harness)
-        try harness.store.markUpdated(entry)
-        let operation = try XCTUnwrap(harness.store.outboxOperations().first)
-        operation.parked = true
-        operation.parkReason = .rejected
-        entry.syncIssue = .rejected
-        try harness.store.save()
+        try harness.store.update(entry) { _ in }
+        try harness.store.writeAndSave {
+            let operation = try XCTUnwrap(harness.store.outboxOperations().first)
+            operation.parked = true
+            operation.parkReason = .rejected
+            try harness.store.sameItem(entry).syncIssue = .rejected
+        }
         let model = try editor(entry, harness.store)
         XCTAssertEqual(model.issue, .rejected)
 
@@ -360,10 +365,12 @@ final class BagAutosaveTests: XCTestCase {
     func testAValueOfANewerVocabularyIsKeptUntilThePersonPicksAnother() throws {
         let harness = try makeHarness()
         let entry = try syncedBag(harness)
-        entry.bagSizeID = "bag_size_from_the_future"
-        entry.attributeOverrideIDs = BeanAttributeIDs(origin: "origin_from_the_future")
-        entry.vocabularyVersion = Vocabulary.version + 1
-        try harness.store.save()
+        try harness.store.writeAndSave {
+            let same = try harness.store.sameItem(entry)
+            same.bagSizeID = "bag_size_from_the_future"
+            same.attributeOverrideIDs = BeanAttributeIDs(origin: "origin_from_the_future")
+            same.vocabularyVersion = Vocabulary.version + 1
+        }
         let model = try editor(entry, harness.store)
         XCTAssertNil(model.draft.bagSize, "reads as not set")
 
@@ -399,9 +406,11 @@ final class BagAutosaveTests: XCTestCase {
             species: "species_from_the_future",
             variety: "variety_from_the_future"
         )
-        entry.attributeOverrideIDs = unknown
-        entry.vocabularyVersion = Vocabulary.version + 1
-        try harness.store.save()
+        try harness.store.writeAndSave {
+            let same = try harness.store.sameItem(entry)
+            same.attributeOverrideIDs = unknown
+            same.vocabularyVersion = Vocabulary.version + 1
+        }
         let counter = SaveCounter(harness.store)
         let model = try editor(entry, harness.store)
 
@@ -450,8 +459,9 @@ final class BagAutosaveTests: XCTestCase {
     func testABagWithoutAReadablePurchaseDateSaysWhyAChangeSpringsBack() throws {
         let harness = try makeHarness()
         let entry = try syncedBag(harness)
-        entry.purchaseDateRaw = "not a date"
-        try harness.store.save()
+        try harness.store.writeAndSave {
+            try harness.store.sameItem(entry).purchaseDateRaw = "not a date"
+        }
         let model = try editor(entry, harness.store)
         let size = try StoreFixtures.last(Vocabulary.BagSize.self)
 

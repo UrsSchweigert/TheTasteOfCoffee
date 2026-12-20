@@ -5,11 +5,13 @@ import XCTest
 @testable import Cupmark
 
 /// Set once from an observation's `onChange` (M14-T64): a test checks that a view was told of a change.
-private final class ObservationFlag: @unchecked Sendable {
-    private(set) var isSet = false
+private final class ObservationFlag: Sendable {
+    private let flag = Locked(false)
+
+    var isSet: Bool { flag.value }
 
     func set() {
-        isSet = true
+        flag.value = true
     }
 }
 
@@ -125,24 +127,22 @@ enum BagLookFixtures {
 
 /// How often something was asked, from any thread.
 /// The clock of the library tests (M7-T154): moved by the test, read by the library's pauses.
-private final class LibraryClock: @unchecked Sendable {
-    var now = Date(timeIntervalSince1970: 1_796_600_000)
+private final class LibraryClock: Sendable {
+    private let current = Locked(Date(timeIntervalSince1970: 1_796_600_000))
+
+    var now: Date {
+        get { current.value }
+        set { current.value = newValue }
+    }
 }
 
-private final class Counter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var count = 0
+private final class Counter: Sendable {
+    private let count = Locked(0)
 
-    var value: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return count
-    }
+    var value: Int { count.value }
 
     func add() {
-        lock.lock()
-        defer { lock.unlock() }
-        count += 1
+        count.change { count in count += 1 }
     }
 }
 
@@ -559,10 +559,16 @@ final class BagLookPictureTests: XCTestCase {
 @MainActor
 final class BagLookLibraryTests: XCTestCase {
     /// A clock a test moves by hand.
-    private final class Clock: @unchecked Sendable {
-        var now: Date
+    private final class Clock: Sendable {
+        private let current: Locked<Date>
+
+        var now: Date {
+            get { current.value }
+            set { current.value = newValue }
+        }
+
         init(_ now: Date) {
-            self.now = now
+            current = Locked(now)
         }
     }
 
@@ -582,10 +588,11 @@ final class BagLookLibraryTests: XCTestCase {
         folders.looks(for: LabelPhotoFixtures.account)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         servers = []
         try? FileManager.default.removeItem(at: root)
-        super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private func makeStore(maskFails: Bool = false, maskRect: CGRect? = BagLookFixtures.package) throws -> AccountStore {
@@ -797,7 +804,7 @@ final class BagLookLibraryTests: XCTestCase {
 
     // MARK: - M7-T161: the whole picture on a shelf bag of a catalogue coffee
 
-    private static let freshPictureID = "01JD0000000000000000000PC2"
+    private nonisolated static let freshPictureID = "01JD0000000000000000000PC2"
 
     private func holdPickedCoffee(in store: AccountStore, imageID: String?) {
         store.catalogueSession.hold(API.CatalogueCoffeeDetail(
@@ -1001,8 +1008,8 @@ final class BagLookLibraryTests: XCTestCase {
         XCTAssertEqual(pictureReads.values.count, 1, "the picture is asked once")
     }
 
-    private static let pickedCoffeeID = "01JD0000000000000000000CF1"
-    private static let pickedPictureID = "01JD0000000000000000000PC1"
+    private nonisolated static let pickedCoffeeID = "01JD0000000000000000000CF1"
+    private nonisolated static let pickedPictureID = "01JD0000000000000000000PC1"
 
     /// A synced bag of a CoffeeDB coffee as the roaster's list adds it (M7-T27): the bean keeps the coffee's id, name and
     /// credit link, and no picture of any kind.
@@ -1016,10 +1023,10 @@ final class BagLookLibraryTests: XCTestCase {
             name: "Picked Lot",
             coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
         )
-        let bean = StoredBean(api)
-        try store.addBean(bean, syncState: .synced)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
-        try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        var bean = StoredBean(api)
+        try store.addBean(&bean, syncState: .synced)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
+        try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
         return entry
     }
 
@@ -1391,8 +1398,8 @@ final class BagLookLibraryTests: XCTestCase {
         values.barcode = nil
         values.openFoodFactsMatch = false
         values.openFoodFacts = nil
-        let other = StoredBean(values)
-        try store.addBean(other, syncState: .synced)
+        var other = StoredBean(values)
+        try store.addBean(&other, syncState: .synced)
 
         XCTAssertTrue(try store.changeCoffee(of: entry, to: other))
         XCTAssertFalse(isKept(id))

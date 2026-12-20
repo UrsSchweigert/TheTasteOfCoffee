@@ -26,8 +26,14 @@ final class BagLookBatchingTests: XCTestCase {
         }
     }
 
-    private final class Counter: @unchecked Sendable {
-        var value = 0
+    private final class Counter: Sendable {
+        private let count = Locked(0)
+
+        var value: Int { count.value }
+
+        func add() {
+            count.change { count in count += 1 }
+        }
     }
 
     /// An observed dictionary fed by a batch, as the libraries are.
@@ -98,7 +104,7 @@ final class BagLookBatchingTests: XCTestCase {
             withObservationTracking {
                 _ = holder.values
             } onChange: {
-                fired.value += 1
+                fired.add()
             }
         }
         watch()
@@ -106,7 +112,7 @@ final class BagLookBatchingTests: XCTestCase {
             holder.batch.set("bag-\(index)", index)
         }
         XCTAssertTrue(holder.values.isEmpty, "nothing is shown before the pause")
-        XCTAssertNotNil(holder.batch.pendingChange(for: "bag-3"), "the change waits")
+        XCTAssertNotNil(holder.batch.pendingChange(for: "bag-3") as Any?, "the change waits")
         try await Task.sleep(for: .milliseconds(200))
         XCTAssertEqual(holder.values.count, 5)
         XCTAssertEqual(fired.value, 1, "five looks, one state change of the observed dictionary")
@@ -123,7 +129,7 @@ final class BagLookBatchingTests: XCTestCase {
         withObservationTracking {
             _ = holder.values
         } onChange: {
-            fired.value += 1
+            fired.add()
         }
         holder.batch.flush()
         XCTAssertEqual(fired.value, 0, "nothing waited, nothing published")
@@ -136,6 +142,6 @@ final class BagLookBatchingTests: XCTestCase {
         holder.batch.cancel()
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertTrue(holder.values.isEmpty)
-        XCTAssertNil(holder.batch.pendingChange(for: "a"))
+        XCTAssertNil(holder.batch.pendingChange(for: "a") as Any?)
     }
 }

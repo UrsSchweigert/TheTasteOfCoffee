@@ -67,11 +67,12 @@ final class OfferPreviewTests: XCTestCase {
     // MARK: - The provider
 
     /// Counts what the real provider is asked.
-    private final class CountingProvider: EntitlementProvider, @unchecked Sendable {
-        private(set) var refreshes = 0
+    private final class CountingProvider: EntitlementProvider, Sendable {
+        private let refreshCount = Locked(0)
+        var refreshes: Int { refreshCount.value }
         func current() async -> Entitlement { Entitlement(state: .expired) }
         func refresh() async -> Entitlement {
-            refreshes += 1
+            refreshCount.change { count in count += 1 }
             return Entitlement(state: .expired)
         }
     }

@@ -46,16 +46,26 @@ final class FeedbackModel {
 
     private let sender: any FeedbackSending
     private let appVersion: API.AppVersion
+    /// Asks Apple's rating dialog after a positive feedback (M4-T58); nil where there is none (previews).
+    private let reviewAsker: (any ReviewAsking)?
+    private let reviewSetting: ReviewAskSetting
+    private let now: @Sendable () -> Date
 
     /// `topic` is the pick list's first entry until the user picks another (never an id typed here).
     init(
         sender: any FeedbackSending,
         appVersion: API.AppVersion = FeedbackRules.appVersion(
             Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        )
+        ),
+        reviewAsker: (any ReviewAsking)? = nil,
+        reviewSetting: ReviewAskSetting = .standard,
+        now: @escaping @Sendable () -> Date = { Date.now }
     ) {
         self.sender = sender
         self.appVersion = appVersion
+        self.reviewAsker = reviewAsker
+        self.reviewSetting = reviewSetting
+        self.now = now
         self.topic = FeedbackModel.defaultTopic
     }
 
@@ -105,10 +115,14 @@ final class FeedbackModel {
         do {
             switch try await sender.sendFeedback(request) {
             case .sent:
+                let wasPositive = ReviewAskRules.isPositive(request.satisfaction, among: FeedbackModel.satisfactionValues)
                 message = ""
                 satisfaction = nil
                 topic = FeedbackModel.defaultTopic
                 status = .sent
+                if wasPositive {
+                    askForReview()
+                }
             case .dailyLimit(let seconds):
                 status = seconds.map { Status.dailyLimit(retryAfterSeconds: $0) } ?? .tryLater
             }
@@ -117,6 +131,16 @@ final class FeedbackModel {
         } catch {
             status = FeedbackModel.status(for: error)
         }
+    }
+
+    /// Asks Apple's rating dialog, at most once in `ReviewAskRules.minimumDaysBetweenAsks` days. The date of the ask stays
+    /// on this device (M4-T58). Called only after a send that succeeded with a positive satisfaction.
+    private func askForReview() {
+        guard let reviewAsker, ReviewAskRules.isDue(lastAsk: reviewSetting.lastAsk, now: now()) else {
+            return
+        }
+        reviewSetting.lastAsk = now()
+        reviewAsker.askForReview()
     }
 
     /// Leaves a result message once the user edits again.

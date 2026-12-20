@@ -73,14 +73,14 @@ final class BagPolishTests: XCTestCase {
     /// The bag's own newest brew, never another bag's; it follows a new brew and a removal.
     func testInformationShowsTheBagsOwnNewestBrew() throws {
         let store = try AccountStore.inMemory()
-        let bean = StoredBean(try StoreFixtures.bean())
-        try store.addBean(bean, syncState: .synced)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(300))
-        let other = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(301))
-        try store.addShelfEntry(entry, bean: bean, syncState: .synced)
-        try store.addShelfEntry(other, bean: bean, syncState: .synced)
-        let older = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-24T08:30:00.000Z"), serverID: FakeSyncBackend.id(310))
-        try store.addBrew(older, shelfEntry: entry, syncState: .synced)
+        var bean = StoredBean(try StoreFixtures.bean())
+        try store.addBean(&bean, syncState: .synced)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(300))
+        var other = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(301))
+        try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
+        try store.addShelfEntry(&other, bean: bean, syncState: .synced)
+        var older = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-24T08:30:00.000Z"), serverID: FakeSyncBackend.id(310))
+        try store.addBrew(&older, shelfEntry: entry, syncState: .synced)
 
         let model = editor(entry, store)
         XCTAssertEqual(model.lastBrew?.id, older.localID)
@@ -88,8 +88,8 @@ final class BagPolishTests: XCTestCase {
         XCTAssertEqual(model.lastBrew?.summary, BrewSummary(BrewDraft(older)))
         XCTAssertNil(editor(other, store).lastBrew, "a bag without brews shows none, not another bag's")
 
-        let newer = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.000Z", rated: false), serverID: FakeSyncBackend.id(311))
-        try store.addBrew(newer, shelfEntry: entry, syncState: .synced)
+        var newer = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.000Z", rated: false), serverID: FakeSyncBackend.id(311))
+        try store.addBrew(&newer, shelfEntry: entry, syncState: .synced)
         model.refresh()
         XCTAssertEqual(model.lastBrew?.id, newer.localID, "the newest, rated or not")
 

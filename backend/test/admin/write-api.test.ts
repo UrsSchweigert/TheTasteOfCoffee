@@ -642,7 +642,7 @@ describe('who may call, and what a request may carry', () => {
     w.table.broken = true;
     const result = await w.post('/admin/bean_states/dry_run', hide);
     expect(result.statusCode).toBe(500);
-    expect(w.logs.at(-1)).toEqual({ operation: 'adminSetBeanStateDryRun', status: 500, request_id: 'request', error: 'InternalServerError' });
+    expect(w.logs.at(-1)).toEqual({ operation: 'adminSetBeanStateDryRun', status: 500, request_id: 'request', error: 'InternalServerError', fingerprint: (expect.stringMatching(/^[0-9a-f]{8}$/) as string) });
   });
 
   it('a failed transaction writes nothing at all: the confirmation stays, the state and the audit log are as they were', async () => {

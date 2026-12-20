@@ -146,7 +146,7 @@ export class AdminTable {
     } else if (condition === '#pk = :pk AND #sk > :after') {
       const bound = text(values[':after']);
       inRange = (sort) => sort > bound;
-    } else if (condition === '#pk = :pk AND #sk BETWEEN :from AND :to') {
+    } else if (condition === `${indexed ? '#p = :p' : '#pk = :pk'} AND ${name} BETWEEN :from AND :to`) {
       const [from, to] = [text(values[':from']), text(values[':to'])];
       inRange = (sort) => sort >= from && sort <= to;
     } else if (condition === '#pk = :pk AND begins_with(#sk, :prefix)') {
@@ -166,12 +166,14 @@ export class AdminTable {
       rows = rows.slice(at + 1);
     }
     const limited = input.Limit === undefined ? rows : rows.slice(0, input.Limit);
+    // A FilterExpression drops items after they were read (the page and its LastEvaluatedKey are decided before it), as in DynamoDB.
+    const kept = input.FilterExpression === undefined ? limited : limited.filter((row) => holds({ ConditionExpression: input.FilterExpression, ExpressionAttributeNames: input.ExpressionAttributeNames, ExpressionAttributeValues: input.ExpressionAttributeValues }, row));
     const last = limited[limited.length - 1];
     const more = input.Limit !== undefined && limited.length === input.Limit;
     const page = {
-      Count: limited.length,
+      Count: kept.length,
       ...(more && last !== undefined ? { LastEvaluatedKey: indexed ? { pk: last.pk, sk: last.sk, gsi1pk: last.gsi1pk, gsi1sk: last.gsi1sk } : { pk: last.pk, sk: last.sk } } : {}),
     };
-    return input.Select === 'COUNT' ? page : { ...page, Items: limited.map((row) => structuredClone(row)) };
+    return input.Select === 'COUNT' ? page : { ...page, Items: kept.map((row) => structuredClone(row)) };
   }
 }

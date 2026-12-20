@@ -22,7 +22,7 @@ A tag is a small `Cream` label with `Espresso` text (13.5:1, the same pair as cr
 | --- | --- | --- |
 | `ok` (paid access, 3 or more raters) | `[group] 4.2 (23)`: the community overall, one decimal in the locale's format, and the number of raters in brackets | yes: unfolds the panel (below) |
 | `overall_only` (free, a bean the person rated, 3 or more raters: give-to-get, ADR 0046 point 4) | the same `[group] 4.2 (23)` | yes: unfolds the short panel with the upgrade entry |
-| `not_enough_ratings` (fewer than 3 raters, paid, or free and rated) | "Not enough raters yet" (two lines), no number, no count, no bar (ADR 0083 a) | no |
+| `not_enough_ratings` (fewer than 3 raters, paid, or free and rated) | nothing: an empty slot, no sentence, no number, no count, no bar; decided by the owner 2026-12-18 (changes ADR 0083 a for this tag only) | no |
 | `locked` (free or expired, a bean the person has not rated) | "Rate it to see" | no |
 | `not_available` (numbers too old), offline, a failed read, a bag not synced yet (no server bean id), a local-only test bag (ADR 0091), a bean beyond the 50 of the answer | an empty slot, no error | no |
 
@@ -119,7 +119,7 @@ ShelfCommunityItem:
 
 - `RankingItem.raters` (`RaterTotal`, optional, additive): the bean's distinct raters, which the server already reads for each place (`aggregate-repository.readRanking` reads each bean's aggregate). No picture field: the picture comes from the bean (section 3).
 
-API version 0.36.0 (additive). `infra/test/api.test.ts` lists `GET /shelf_community` in `CONTRACT_ONLY` until M4-T47 wires it. Generated types (backend schemas, `ios/Cupmark/Generated/API.swift`) updated.
+API version 0.37.0 (additive). `infra/test/api.test.ts` lists `GET /shelf_community` in `CONTRACT_ONLY` until M4-T47 wires it. Generated types (backend schemas, `ios/Cupmark/Generated/API.swift`) updated.
 
 ## 5. What the server must do (M4-T47)
 
@@ -142,7 +142,7 @@ API version 0.36.0 (additive). `infra/test/api.test.ts` lists `GET /shelf_commun
 
 - **VoiceOver, one element per tag.** Reading order: each bag, then its tag (the tag follows its bag), then the next bag.
   - `ok` / `overall_only`: a button. Label "Community for <coffee>: 4.2 of 5, from 23 raters" (de: "Community für <Kaffee>: 4,2 von 5, bei 23 Bewertenden"); value "Collapsed" or "Expanded" (the system's expanded state); hint "Shows the community numbers here." (de: "Zeigt die Community-Werte hier an.").
-  - `not_enough_ratings`: static text, "Community for <coffee>: not enough raters yet".
+  - `not_enough_ratings`: nothing (an empty slot, hidden from VoiceOver; owner, 2026-12-18).
   - `locked`: static text, "Community for <coffee>: rate it to see what the community thinks".
   - Empty slot: hidden from VoiceOver.
 - The panel is a container named "Community for <coffee>"; when it opens, VoiceOver focus moves to its head; when it closes, focus returns to the tag. The display chips are text, not buttons.
@@ -156,7 +156,6 @@ API version 0.36.0 (additive). `infra/test/api.test.ts` lists `GET /shelf_commun
 | Key (proposed) | English | German |
 | --- | --- | --- |
 | `home.community_tag.value %@ %@` | `%1$@ (%2$@)` (score, raters) | `%1$@ (%2$@)` |
-| `home.community_tag.not_enough` | Not enough raters yet | Noch zu wenige Bewertende |
 | `home.community_tag.locked` | Rate it to see | Bewerte ihn zuerst |
 | `home.community_tag.spoken %@ %@ %@` | Community for %1$@: %2$@, from %3$@ raters | Community für %1$@: %2$@, bei %3$@ Bewertenden |
 | `home.community_tag.spoken_not_enough %@` | Community for %@: not enough raters yet | Community für %@: noch zu wenige Bewertende |
@@ -185,7 +184,7 @@ Reused: `explore.raters %@` ("from %@ raters" / "von %@ Bewertenden"), `explore.
 
 ## 11. Order of the follow-up tasks
 
-1. **M4-T46** (contract-keeper, alone): `GET /shelf_community`, `ShelfCommunity`, `ShelfCommunityItem`, `ShelfCommunityStatus`, `RankingItem.raters`; API 0.36.0; generated types; the route in `CONTRACT_ONLY`.
+1. **M4-T46** (contract-keeper, alone): `GET /shelf_community`, `ShelfCommunity`, `ShelfCommunityItem`, `ShelfCommunityStatus`, `RankingItem.raters`; API 0.37.0; generated types; the route in `CONTRACT_ONLY`.
 2. **M4-T47** (backend-engineer, with the one route line for infra-engineer, batch `server-community`): the handler, `readAggregates`, the free derivation, `raters` on rankings, the route wired; then the dev deploy (the lead approves).
 3. **M4-T48** (ios-engineer, batch `ios-community`, after the dev deploy): the tags, the panel, the Explore cards, "Your coffees" removed; docs/04 F4, `title-screen-look.md` and this note's "as built" line.
 4. **M12-T18** (ios-engineer, batch `ios-appeal-1`): the honest empty state everywhere else; the tag already shows the sentence from M4-T48.
@@ -196,3 +195,12 @@ Reused: `explore.raters %@` ("from %@ raters" / "von %@ Bewertenden"), `explore.
 1. **Where on the title screen?** The title screen has no bag cards since the home screen diet; the coffees are on the shelf at the top. Recommendation: the small tag under each bag on the shelf (this note). The other choice is a community line on each card of "All bags" (one tap away, more room, but not on the title screen). No cost difference.
 2. **Free people, unrated bags:** show "Rate it to see" on the tags of bags they have not rated (only when they have rated at least one current bag), or leave those slots empty? Recommendation: show it; it invites rating, not buying, and gives the give-to-get loop a visible reason. No cost difference.
 3. **Pictures on ranking cards:** only the curated and Open Food Facts pictures with a stock bag otherwise (recommended), or also the CoffeeDB pictures? CoffeeDB pictures would add picture requests and server work per card and use the daily picture allowance that M7-T148 protects. Recommendation: not now.
+
+## 13. As built (M4-T48)
+
+- The tag row is part of the shelf scene, under the shelf board: each bag's column holds its tag, so the tag pages, slides and fades with its bag and VoiceOver reads it right after the bag. Its place is reserved (two lines, at least 44 pt, scaled with the text size, twice as high at the accessibility sizes) once the row is drawn at all (paid access from the cached entitlement, or a rated current bag).
+- `ShelfCommunityModel` holds the answer and the open panel in memory (`Community/ShelfCommunity.swift`); `ShelfCommunityTag` turns each server status into a tag and refuses a body under 3 raters or off the scale. The panel is `Home/ShelfCommunityPanel.swift`; its "Details" group reuses `ExploreBeanSections`, the parts of the bean page.
+- Explore: `ExploreRankCard`; the picture is read through the existing catalogue picture loader (none in Low Data Mode).
+- Not as drafted: the card's spoken label is "Rank, coffee and maker, community score, from N raters" (four parts); the focus goes into the panel after a short pause when it opens, and stays on the tag when it closes (the tag is what was tapped).
+- Owner decision 2026-12-18 (phone check): on the title screen the tag of a bag with too few raters (the server says `not_enough_ratings`, or a body names fewer than 3) is hidden: no sentence, no number, nothing spoken. The tag row keeps its reserved height, so nothing jumps. "Rate it to see" for an unrated bag is unchanged. The sentence "Not enough raters yet" with the person's own rating beside it still shows on the bag screen, the rating screen, the confirm screen and the bean page of Explore (M12-T18); the strings `home.community_tag.not_enough` and its spoken form were removed.
+- Owner finding 2026-12-18 (phone check): the open panel had no visible way to close. The panel now has a "Close" text button in its head (`home-community-close`, at least 44 by 44 pt, spoken "Close"), which makes the same toggle as a second tap on the tag; the tag toggle and the close on a page turn stay. VoiceOver focus is not moved back to the tag yet. UI test: `CommunityTagUITests.testTheCloseButtonFoldsThePanel`.

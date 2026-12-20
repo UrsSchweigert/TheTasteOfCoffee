@@ -1,22 +1,28 @@
 import SwiftUI
 
-/// Explore (M4-T25, docs/04 F4; paid, ADR 0046): the user's own coffees, each opening its bean page, and the rankings
-/// with one facet picked from the vocabulary (origin country, process, roast level, method, price band; no typed
-/// search). A free or expired user sees the locked state with the paywall entry instead of the rankings, and can still
-/// open a coffee they rated for its give-to-get overall. Every number is the server's; nothing is stored.
+/// Explore (docs/04 F4; paid, ADR 0046, ADR 0098): the community rankings with one facet picked from the vocabulary
+/// (origin country, process, roast level, method, price band; no typed search), each place a card with the coffee's
+/// picture, rank, name, maker and the community's overall with its raters. Only community numbers: never the person's own
+/// score. A free or expired user sees the locked state with the paywall entry; their give-to-get numbers are on the title
+/// screen's tags. Every number is the server's; nothing is stored.
 struct ExploreScreen: View {
-    let coffees: [ExploreCoffee]
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
     @State private var rankings: ExploreRankingsModel
+    /// "Beans like yours": the model, and where its bags and roaster reads come from (nil: the section is absent).
+    @State private var similar = SimilarCoffeesModel()
+    let similarSource: SimilarCoffeesSource?
+    /// The pictures of the cards (curated, else the stored Open Food Facts one); nil draws the stock bag.
+    let pictures: CataloguePictureLoader?
     /// Counts the reasons to read again besides a new choice (an entitlement change, Try Again): part of the task's
     /// id, so a running read is cancelled and replaced, never doubled.
     @State private var reloads = 0
     @Environment(\.entitlementProvider) private var entitlementProvider
     @Environment(\.locale) private var locale
 
-    init(coffees: [ExploreCoffee], reader: (any ExploreReading)?, names: ExploreNames, vocabulary: VocabularyStore, language: VocabularyLanguage) {
-        self.coffees = coffees
+    init(reader: (any ExploreReading)?, names: ExploreNames, pictures: CataloguePictureLoader? = nil, similar: SimilarCoffeesSource? = nil, vocabulary: VocabularyStore, language: VocabularyLanguage) {
+        self.pictures = pictures
+        similarSource = similar
         self.vocabulary = vocabulary
         self.language = language
         _rankings = State(initialValue: ExploreRankingsModel(reader: reader, names: names))
@@ -24,10 +30,10 @@ struct ExploreScreen: View {
 
     var body: some View {
         List {
+            SimilarCoffeesSection(model: similar, vocabulary: vocabulary, language: language)
             if isLocked {
                 lockedSection
             }
-            coffeesSection
             if !isLocked {
                 rankingsSection
             }
@@ -41,14 +47,28 @@ struct ExploreScreen: View {
         .task(id: rankings.requestKey + "#" + String(reloads)) {
             await reload()
         }
+        .task(id: reloads) {
+            await loadSimilar()
+        }
         .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification)) { _ in
             reloads += 1
         }
     }
 
+    /// "Beans like yours": the person's bags are read from the store now; a person without paid access asks nothing.
+    private func loadSimilar() async {
+        guard let similarSource else {
+            return
+        }
+        let known = await entitlementProvider?.current()
+        guard !Task.isCancelled else {
+            return
+        }
+        let shelf = similarSource.bags()
+        await similar.load(entitlement: known, bags: shelf.bags, roasterNames: shelf.roasterNames, read: similarSource.read, session: similarSource.session)
+    }
+
     private func reload() async {
-        // The shelf's coffees need no read of their names.
-        rankings.names.setOwned(coffees)
         let known = await entitlementProvider?.current()
         guard !Task.isCancelled else {
             return
@@ -66,27 +86,6 @@ struct ExploreScreen: View {
     private var lockedSection: some View {
         Section {
             UpgradeEntry(text: L10n.exploreLocked, access: .allowed, identifier: "explore-upgrade")
-        }
-        .cardRow()
-    }
-
-    private var coffeesSection: some View {
-        Section {
-            if coffees.isEmpty {
-                Text(L10n.exploreCoffeesEmpty)
-                    .secondaryText()
-                    .accessibilityIdentifier("explore-coffees-empty")
-            }
-            ForEach(coffees) { coffee in
-                NavigationLink(value: ExploreBeanRoute(beanID: coffee.beanID, title: coffee.title)) {
-                    Text(verbatim: coffee.title)
-                        .foregroundStyle(Theme.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                }
-                .accessibilityIdentifier("explore-coffee")
-            }
-        } header: {
-            ThemeBeanFormHeader(title: L10n.exploreCoffeesHeader, icon: Theme.Icon.bean)
         }
         .cardRow()
     }
@@ -226,36 +225,37 @@ struct ExploreScreen: View {
             .accessibilityIdentifier(identifier)
     }
 
-    /// One place: the rank, the coffee and its overall, in the server's order, never marked or moved. VoiceOver reads
-    /// "Rank 1, Ethiopia Guji, overall 4.2 of 5".
+    /// One place as a card: the picture, the rank, the coffee, its maker and the community's overall with its raters, in the
+    /// server's order, never marked or moved. A tap opens the bean page.
     private func rankingRow(_ row: RankingRow) -> some View {
-        let title = rowTitle(row)
-        let overall = row.overall.formatted(StatisticsRules.meanStyle().locale(locale))
+        let card = rankings.names.card(of: row.beanID, vocabulary: vocabulary, language: language)
         let known = rankings.names.title(of: row.beanID, vocabulary: vocabulary, language: language)
         return NavigationLink(value: ExploreBeanRoute(beanID: row.beanID, title: known)) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(verbatim: row.rank.formatted(.number.locale(locale)))
-                    .font(.headline)
-                    .monospacedDigit()
-                    .accentText()
-                Text(verbatim: title)
-                    .foregroundStyle(Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(verbatim: overall)
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.textPrimary)
-            }
-            .frame(minHeight: 44)
+            ExploreRankCard(row: row, title: rowTitle(row), maker: card?.maker, imageID: card?.imageID, pictures: pictures)
         }
+        .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: L10n.exploreRankSpoken(
-            row.rank.formatted(.number.locale(locale)),
-            title,
-            AccessibilityValue.ofScale(overall, maximum: Vocabulary.Ranges.scale.maximum, locale: locale)
-        )))
+        .accessibilityLabel(Text(verbatim: spoken(row, card: card)))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("explore-rank-row")
+    }
+
+    /// "Rank 1, Ethiopia Guji, Roaster, community 4.2 of 5, from 23 raters".
+    private func spoken(_ row: RankingRow, card: ExploreBeanCard?) -> String {
+        let rank = row.rank.formatted(.number.locale(locale))
+        let coffee = [rowTitle(row), card?.maker].compactMap { $0 }.joined(separator: ", ")
+        let overall = AccessibilityValue.ofScale(
+            row.overall.formatted(StatisticsRules.meanStyle().locale(locale)),
+            maximum: Vocabulary.Ranges.scale.maximum,
+            locale: locale
+        )
+        guard let raters = row.raters else {
+            return L10n.exploreRankSpoken(rank, coffee, overall)
+        }
+        return L10n.exploreRankCardSpoken(rank, coffee, overall, raters.formatted(.number.locale(locale)))
     }
 
     /// The coffee's name: the shelf's title, else the read bean's, else a plain word.

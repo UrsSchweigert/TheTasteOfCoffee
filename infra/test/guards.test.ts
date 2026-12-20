@@ -263,12 +263,60 @@ describe('(b) region', () => {
   });
 });
 
+describe('(b) region: the coach model ARNs', () => {
+  const probe = (stack: Stack, actions: string[], resources: string[], roleName = 'cupmark-dev-coach'): void => {
+    new iam.Role(stack, 'Probe', {
+      roleName,
+      assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+      inlinePolicies: { probe: new iam.PolicyDocument({ statements: [new iam.PolicyStatement({ actions, resources })] }) },
+    });
+  };
+  const model = 'arn:aws:bedrock:eu-north-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0';
+
+  it('accepts the exact foundation-model ARN in the coach role', () => {
+    const violations = violationsAfter((stack) => { probe(stack, ['bedrock:InvokeModel'], [model]); });
+    expect(violations.filter((v) => v.guard === 'iam' || v.guard === 'region')).toEqual([]);
+  });
+
+  it('fails on a bedrock action in another role', () => {
+    const violations = violationsAfter((stack) => { probe(stack, ['bedrock:InvokeModel'], [model], 'cupmark-dev-api'); });
+    expectViolation(violations, 'iam', /a bedrock action is only for the role cupmark-<stage>-coach/);
+  });
+
+  it('fails on a bedrock action in a separate policy', () => {
+    const violations = violationsAfter((stack) => {
+      const role = new iam.Role(stack, 'Other', { roleName: 'cupmark-dev-coach', assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') });
+      new iam.Policy(stack, 'Extra', { roles: [role], statements: [new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [model] })] });
+    });
+    expectViolation(violations, 'iam', /only for the inline policy of the role cupmark-<stage>-coach/);
+  });
+
+  it.each([
+    ['another model', 'arn:aws:bedrock:eu-north-1::foundation-model/anthropic.claude-sonnet-4'],
+    ['a longer id of the same model', 'arn:aws:bedrock:eu-north-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0-evil'],
+    ['the inactive model (Haiku 5.5), foundation model', 'arn:aws:bedrock:eu-north-1::foundation-model/anthropic.claude-haiku-5-5'],
+    ['the inactive model (Haiku 5.5), EU profile', `arn:aws:bedrock:eu-central-1:${Aws.ACCOUNT_ID}:inference-profile/eu.anthropic.claude-haiku-5-5`],
+    ['the global profile', `arn:aws:bedrock:eu-central-1:${Aws.ACCOUNT_ID}:inference-profile/global.anthropic.claude-haiku-4-5-20251001-v1:0`],
+    ['a US profile', `arn:aws:bedrock:eu-central-1:${Aws.ACCOUNT_ID}:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0`],
+  ])('fails on %s', (_name, arn) => {
+    const violations = violationsAfter((stack) => { probe(stack, ['bedrock:InvokeModel'], [arn]); });
+    expectViolation(violations, 'iam', /not one of the exact Bedrock ARNs|another account/);
+  });
+
+  it('fails on another EU region outside the exact foundation-model ARN text', () => {
+    const violations = violationsAfter((stack) => {
+      inlineFunction(stack, 'Fn', { functionName: 'cupmark-dev-fn', environment: { TARGET: 'eu-north-1', ARN: model } });
+    });
+    expectViolation(violations, 'region', /template mentions region eu-north-1/);
+  });
+});
+
 describe('(c) names', () => {
   it('fails on a bucket name without the cupmark-<stage>- prefix', () => {
     const violations = violationsAfter((stack) => {
-      new s3.Bucket(stack, 'ForeignBucket', { bucketName: 'derschweigert-site' });
+      new s3.Bucket(stack, 'ForeignBucket', { bucketName: 'otherproject-site' });
     });
-    expectViolation(violations, 'name', /BucketName "derschweigert-site" must start with cupmark-dev-/);
+    expectViolation(violations, 'name', /BucketName "otherproject-site" must start with cupmark-dev-/);
   });
 
   it('fails on an IAM role name without the prefix', () => {
@@ -337,10 +385,10 @@ describe('(c) names', () => {
     const violations = violationsAfter((_stack, { stages }) => {
       const dev = stages[0];
       if (dev === undefined) throw new Error('dev missing');
-      new Stack(dev, 'other', { stackName: 'derschweigert-site' });
+      new Stack(dev, 'other', { stackName: 'otherproject-site' });
     });
     expectViolation(violations, 'name', /must extend CupmarkStack/);
-    expectViolation(violations, 'name', /stack name derschweigert-site must start with cupmark-<stage>-/);
+    expectViolation(violations, 'name', /stack name otherproject-site must start with cupmark-<stage>-/);
     expectViolation(violations, 'bootstrap', /hnb659fds/);
   });
 });
@@ -367,7 +415,7 @@ describe('(d) project tag', () => {
 describe('(e) imports and lookups', () => {
   it('fails on Fn::ImportValue', () => {
     const violations = violationsAfter((stack) => {
-      new CfnOutput(stack, 'Imported', { value: Fn.importValue('derschweigert-site-bucket') });
+      new CfnOutput(stack, 'Imported', { value: Fn.importValue('otherproject-site-bucket') });
     });
     expectViolation(violations, 'import', /Fn::ImportValue is not allowed/);
   });
@@ -394,16 +442,16 @@ describe('(e) imports and lookups', () => {
 
   it('fails on a resource imported by name', () => {
     const violations = violationsAfter((stack) => {
-      s3.Bucket.fromBucketName(stack, 'Other', 'derschweigert-site');
+      s3.Bucket.fromBucketName(stack, 'Other', 'otherproject-site');
     });
     expectViolation(violations, 'import', /imported resource/);
   });
 
   it('fails on an SSM parameter that is not a Cupmark parameter of the stage', () => {
     const violations = violationsAfter((stack) => {
-      ssm.StringParameter.valueForStringParameter(stack, '/derschweigert/config');
+      ssm.StringParameter.valueForStringParameter(stack, '/otherproject/config');
     });
-    expectViolation(violations, 'import', /SSM parameter \/derschweigert\/config is not a Cupmark parameter/);
+    expectViolation(violations, 'import', /SSM parameter \/otherproject\/config is not a Cupmark parameter/);
   });
 
   it('fails on CfnInclude', () => {
@@ -623,7 +671,7 @@ describe('(g) IAM policies', () => {
   });
 
   it.each([
-    ['another project', 'arn:aws:s3:::derschweigert-site/*'],
+    ['another project', 'arn:aws:s3:::otherproject-site/*'],
     ['a wildcard name', 'arn:aws:dynamodb:eu-central-1:123456789012:table/*'],
     ['a prefix without the dash', 'arn:aws:dynamodb:eu-central-1:123456789012:table/cupmark*'],
     ['another account', 'arn:aws:dynamodb:eu-central-1:999999999999:table/cupmark-dev-main'],
@@ -639,7 +687,7 @@ describe('(g) IAM policies', () => {
   });
 
   it.each([
-    ['S3, cupmark- after another bucket', 'arn:aws:s3:::derschweigert/cupmark-x'],
+    ['S3, cupmark- after another bucket', 'arn:aws:s3:::otherproject/cupmark-x'],
     ['S3, cupmark- inside the bucket name', 'arn:aws:s3:::other-cupmark-x/*'],
     ['S3, the shared bootstrap bucket', 'arn:aws:s3:::cdk-hnb659fds-assets-123456789012-eu-central-1/*'],
     ['DynamoDB, an index named cupmark- of another table', 'arn:aws:dynamodb:eu-central-1:123456789012:table/other/index/cupmark-x'],

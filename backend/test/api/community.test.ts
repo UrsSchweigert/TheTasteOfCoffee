@@ -461,8 +461,14 @@ describe('entitlement and give-to-get (ADR 0046 points 4 and 6)', () => {
     const w = world();
     w.entitle('free');
     w.put(aggItem({ raters: 5 }));
-    expect((await w.get({ query: 'rated=true' })).status).toBe(400);
-    expect((await w.get({ json: { rated: true } })).status).toBe(400);
+    // The central paid check runs first (M19-T18): a free caller is refused before the request is looked at.
+    expect((await w.get({ query: 'rated=true' })).status).toBe(403);
+    expect((await w.get({ json: { rated: true } })).status).toBe(403);
+    const paid = world();
+    paid.entitle('trial');
+    paid.put(aggItem({ raters: 5 }));
+    expect((await paid.get({ query: 'rated=true' })).status).toBe(400);
+    expect((await paid.get({ json: { rated: true } })).status).toBe(400);
     expect((await w.get({ headers: { 'x-rated': 'true', 'x-entitlement': 'subscribed' } })).status).toBe(403);
   });
 
@@ -507,6 +513,7 @@ describe('404 before the entitlement, and no oracle', () => {
       const response = await w.get({}, path);
       expect(response.status).toBe(404);
       expect(response.result.body).toBeUndefined();
+      // No profile read and no hasRatedBrewOfBean query for an unknown bean.
       expect(w.store.calls).toEqual(['getBean']);
       expect(w.table.getCalls).toBe(0);
       // The same answer as GET /beans/{bean_id} for that bean.
@@ -568,7 +575,7 @@ describe('failures', () => {
     expect(response.status).toBe(500);
     expect(response.result.body).toBeUndefined();
     expect(response.result.headers).toEqual({ 'cache-control': 'no-store' });
-    expect(w.logs).toEqual([{ operation: 'getBeanCommunity', status: 500, request_id: 'request-1', error: 'CorruptItemError' }]);
+    expect(w.logs).toEqual([{ operation: 'getBeanCommunity', status: 500, request_id: 'request-1', error: 'CorruptItemError', fingerprint: (expect.stringMatching(/^[0-9a-f]{8}$/) as string) }]);
     expect(JSON.stringify(w.logs)).not.toContain(BEAN);
   });
 
@@ -587,7 +594,7 @@ describe('failures', () => {
     const response = await w.get();
     expect(response.status).toBe(500);
     expect(response.result.body).toBeUndefined();
-    expect(w.store.calls).toEqual([]);
+    expect(w.store.calls).toEqual(['getBean', 'getProfileRecord']);
     expect(w.logs.at(-1)?.error).toBe('AggregatesUnavailable');
   });
 });

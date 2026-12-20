@@ -14,12 +14,13 @@ final class PrivateNoteTests: XCTestCase {
 
     private struct SaveRefused: Error {}
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         for folder in folders {
             try? FileManager.default.removeItem(at: folder)
         }
         folders = []
-        try super.tearDownWithError()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     // MARK: - Fixtures
@@ -36,8 +37,8 @@ final class PrivateNoteTests: XCTestCase {
 
     /// A recipe made on the device (`pendingCreate`), or read from the server (`synced`).
     private func makeRecipe(in store: AccountStore, serverID: String? = nil) throws -> StoredRecipe {
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()), serverID: serverID)
-        try store.addRecipe(recipe, syncState: serverID == nil ? .pendingCreate : .synced)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()), serverID: serverID)
+        try store.addRecipe(&recipe, syncState: serverID == nil ? .pendingCreate : .synced)
         return recipe
     }
 
@@ -271,10 +272,9 @@ final class PrivateNoteTests: XCTestCase {
         try store.savePrivateNote("Recipe", for: .recipe(recipe.localID), entitlement: paid)
         try store.savePrivateNote("Brew", for: .brew(brew.localID), entitlement: paid)
 
-        try store.write {
-            try store.deleteFromDevice(recipe)
-            try store.deleteFromDevice(brew)
-            try store.save()
+        try store.writeAndSave {
+            try store.deleteFromDevice(try store.sameItem(recipe))
+            try store.deleteFromDevice(try store.sameItem(brew))
         }
 
         XCTAssertTrue(try allNotes(in: store).isEmpty)

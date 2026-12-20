@@ -264,8 +264,8 @@ final class BrewReferenceSeedTests: XCTestCase {
         let set = try bundled()
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z"))
-        try store.addBrew(earlier, shelfEntry: entry)
+        var earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z"))
+        try store.addBrew(&earlier, shelfEntry: entry)
         let model = try model(entry, store, start: .lastBrew)
         XCTAssertEqual(model.startedFrom, .lastBrew)
         let copied = model.draft
@@ -292,8 +292,8 @@ final class BrewReferenceSeedTests: XCTestCase {
         let set = try bundled()
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z"))
-        try store.addBrew(earlier, shelfEntry: entry)
+        var earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z"))
+        try store.addBrew(&earlier, shelfEntry: entry)
         let brewed = try XCTUnwrap(earlier.method)
         let seed = try XCTUnwrap(set.seed(for: brewed), "the fixture's method has a reference recipe")
         let model = try model(entry, store)
@@ -305,8 +305,8 @@ final class BrewReferenceSeedTests: XCTestCase {
         XCTAssertNil(model.draft.brewTimeS, "the brew time is the timer's")
         XCTAssertNil(model.draft.grinder, "nothing of the earlier brew is copied")
         // The same values as choosing that method in a form that opened without one.
-        let other = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: "01JD00000000000000000SHEF2")
-        try store.addShelfEntry(other, bean: try XCTUnwrap(entry.bean), syncState: .synced)
+        var other = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: "01JD00000000000000000SHEF2")
+        try store.addShelfEntry(&other, bean: try XCTUnwrap(entry.bean), syncState: .synced)
         let chosen = try self.model(other, store)
         XCTAssertNil(chosen.method)
         chosen.method = brewed
@@ -322,8 +322,8 @@ final class BrewReferenceSeedTests: XCTestCase {
         let set = try bundled()
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z"))
-        try store.addBrew(earlier, shelfEntry: entry)
+        var earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z"))
+        try store.addBrew(&earlier, shelfEntry: entry)
         let brewed = try XCTUnwrap(earlier.method)
         let model = try model(entry, store)
         // Choosing the method it already has changes nothing.
@@ -352,8 +352,8 @@ final class BrewReferenceSeedTests: XCTestCase {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         var input = try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z", rated: false)
         input.parameters = API.BrewParameters(method: without)
-        let earlier = try StoredBrew(input)
-        try store.addBrew(earlier, shelfEntry: entry)
+        var earlier = try StoredBrew(input)
+        try store.addBrew(&earlier, shelfEntry: entry)
         let model = try model(entry, store)
         XCTAssertEqual(model.draft, BrewDraft(method: without), "unchanged for a method without first values (batch filter; the machine methods have their wheels, M9-T6)")
     }
@@ -361,8 +361,8 @@ final class BrewReferenceSeedTests: XCTestCase {
     func testAFormWithACopiedBrewKeepsTheCopyOnOpening() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z"))
-        try store.addBrew(earlier, shelfEntry: entry)
+        var earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z"))
+        try store.addBrew(&earlier, shelfEntry: entry)
         for start in [BrewStart.lastBrew, .ownLastBrew] {
             let model = try model(entry, store, start: start)
             XCTAssertEqual(model.draft, BrewDraft(earlier), "the copy wins over the reference: \(start)")
@@ -376,13 +376,13 @@ final class BrewReferenceSeedTests: XCTestCase {
         let set = try bundled()
         let store = try AccountStore.inMemory()
         let first = try StoreFixtures.syncedShelfEntry(in: store)
-        let earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z"))
-        try store.addBrew(earlier, shelfEntry: first)
+        var earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z"))
+        try store.addBrew(&earlier, shelfEntry: first)
         let brewed = try XCTUnwrap(earlier.method)
         let seed = try XCTUnwrap(set.seed(for: brewed), "the fixture's method has a reference recipe")
         let bean = try XCTUnwrap(first.bean)
-        let other = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: "01JD00000000000000000SHEF2")
-        try store.addShelfEntry(other, bean: bean, syncState: .synced)
+        var other = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: "01JD00000000000000000SHEF2")
+        try store.addShelfEntry(&other, bean: bean, syncState: .synced)
 
         // The first brew of the other bag: nothing preselected, nothing to copy.
         let model = try model(other, store)
@@ -500,7 +500,7 @@ final class BrewReferenceSeedTests: XCTestCase {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         var input = try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z", rated: false)
         input.parameters = API.BrewParameters(method: .podMachine)
-        try store.addBrew(try StoredBrew(input), shelfEntry: entry)
+        try store.addBrew(shelfEntry: entry) { try StoredBrew(input) }
         let model = try model(entry, store)
         XCTAssertEqual(model.startedFrom, .blank)
         XCTAssertEqual(model.draft.method, .podMachine)
@@ -538,7 +538,7 @@ final class BrewReferenceSeedTests: XCTestCase {
         let long = try XCTUnwrap(Vocabulary.MachineAmount.steps.last)
         var input = try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z", rated: false)
         input.parameters = API.BrewParameters(method: .fullyAutomatic, machineStrength: mild, machineAmount: long)
-        try store.addBrew(try StoredBrew(input), shelfEntry: entry)
+        try store.addBrew(shelfEntry: entry) { try StoredBrew(input) }
         let repeated = try model(entry, store, start: .lastBrew)
         XCTAssertEqual(repeated.draft.machineStrength, mild)
         XCTAssertEqual(repeated.draft.machineAmount, long)
@@ -546,7 +546,7 @@ final class BrewReferenceSeedTests: XCTestCase {
 
         var bare = try StoreFixtures.brewInput(brewedAt: "2026-11-26T08:30:00.123Z", rated: false)
         bare.parameters = API.BrewParameters(method: .fullyAutomatic)
-        try store.addBrew(try StoredBrew(bare), shelfEntry: entry)
+        try store.addBrew(shelfEntry: entry) { try StoredBrew(bare) }
         let copy = try model(entry, store, start: .lastBrew)
         XCTAssertNil(copy.draft.machineStrength, "the copy wins: nothing is seeded into a repeat")
         XCTAssertNil(copy.draft.machineAmount)
@@ -603,8 +603,8 @@ final class BrewReferenceSeedTests: XCTestCase {
         let set = try bundled()
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z"))
-        try store.addBrew(earlier, shelfEntry: entry)
+        var earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z"))
+        try store.addBrew(&earlier, shelfEntry: entry)
         let brewed = try XCTUnwrap(earlier.method)
         try store.markDeleted(earlier)
         let model = try model(entry, store)

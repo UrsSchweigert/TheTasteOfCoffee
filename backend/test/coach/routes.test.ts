@@ -598,7 +598,7 @@ describe('the profile flags (ADR 0078 point 10, addendum section 7)', () => {
     const w = world();
     expect((await w.h.call('PUT', '/profile', { json: { ...PROFILE, consent: { contribute_to_aggregates: true, ai_coach: true, coach_review: true } } })).status).toBe(200);
     const kept = await w.h.call('PUT', '/profile', { json: { locale: 'de', consent: { contribute_to_aggregates: false } } });
-    expect(kept.body).toEqual({ locale: 'de', consent: { contribute_to_aggregates: false, ai_coach: true, coach_review: true } });
+    expect(kept.body).toEqual({ locale: 'de', consent: { contribute_to_aggregates: false, ai_coach: true, coach_review: true, contribute_shelf_statistics: false } });
     expect((await w.h.call('GET', '/profile')).body).toMatchObject({ consent: { contribute_to_aggregates: false, ai_coach: true, coach_review: true } });
     expect((await w.post()).status).toBe(200);
   });

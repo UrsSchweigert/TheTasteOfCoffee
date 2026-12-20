@@ -12,13 +12,16 @@ struct BagBurst: Equatable, Sendable {
     static let duration: TimeInterval = 1.7
     /// The highlight that replaces the particles with Reduce Motion, in seconds.
     static let highlightDuration: TimeInterval = 1.2
-    /// Launch argument that skips the effect, so UI tests stay stable (not UI-test-only text, like the
-    /// carousel's `-CupmarkTilesPerPage`). Since M14-T60 it also switches off the light pulse of a bag's pop-in
-    /// (`BagPopInStyle`): one switch for both, so the UI tests keep their screens still.
+    /// Launch argument that skips the effect, so UI tests stay stable (read in Debug builds only, M19-T14).
+    /// Since M14-T60 it also switches off the light pulse of a bag's pop-in (`BagPopInStyle`): one switch for both, so the UI tests keep their screens still.
     static let skipArgument = "-CupmarkNoParticles"
 
     static var isSkippedByLaunch: Bool {
-        ProcessInfo.processInfo.arguments.contains(skipArgument)
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains(skipArgument)
+        #else
+        return false
+        #endif
     }
 
     /// After the save, the Home screen waits this long for the add flow to close, then scrolls the shelf into view

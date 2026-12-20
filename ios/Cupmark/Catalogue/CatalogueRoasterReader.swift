@@ -12,6 +12,8 @@ import Observation
 /// - A failed read (offline, 503, 429, 404) shows no roaster and no error: the screen keeps the kept coffee name and
 ///   its credit.
 /// - A bean that is not from a catalogue coffee is never read here.
+/// - Without paid access (`isOpen` false, ADR 0093 point 4) no roaster is shown and nothing is read: the bag keeps its
+///   kept name and credit, as the server answers a person without paid access.
 @MainActor
 @Observable
 final class CatalogueRoasterReader {
@@ -26,10 +28,15 @@ final class CatalogueRoasterReader {
     init() {}
 
     /// Shows the roaster of the bean with `beanServerID`, reading it when the session holds no answer.
-    func show(beanServerID: String?, isFromCatalogueCoffee: Bool, store: AccountStore, read: Read?) async {
+    func show(beanServerID: String?, isFromCatalogueCoffee: Bool, isOpen: Bool = true, store: AccountStore, read: Read?) async {
         guard isFromCatalogueCoffee, let beanServerID else {
             roaster = nil
             self.beanServerID = nil
+            return
+        }
+        guard isOpen else {
+            roaster = nil
+            self.beanServerID = beanServerID
             return
         }
         if self.beanServerID != beanServerID {

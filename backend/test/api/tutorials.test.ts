@@ -238,4 +238,21 @@ describe('the tutorials function', () => {
     expect(JSON.parse((await unconfigured(apiEvent('GET', '/tutorials'))).body ?? '{}')).toEqual({ available: false });
     expect(await getTutorials(undefined, apiEvent('GET', '/tutorials'))).toMatchObject({ result: { statusCode: 200 } });
   });
+
+  it('logs a fingerprint on a 500: the same for the same place, another for another place', async () => {
+    const lines: { fingerprint?: string }[] = [];
+    const reject = (): Promise<never> => Promise.reject(new TypeError('secret detail'));
+    const rejectElsewhere = (): Promise<never> => Promise.reject(new TypeError('secret detail'));
+    const make = (read: () => Promise<never>) =>
+      createTutorialsReadApi({ tutorials: { store: { readPublished: read, isPublishedPicture: () => Promise.resolve(false) }, enabled: () => Promise.resolve(true) }, log: (line) => lines.push(line) });
+    const a = make(reject);
+    await a(apiEvent('GET', '/tutorials'));
+    await a(apiEvent('GET', '/tutorials'));
+    await make(rejectElsewhere)(apiEvent('GET', '/tutorials'));
+    const [one, two, other] = lines.map((line) => line.fingerprint);
+    expect(one).toMatch(/^[0-9a-f]{8}$/);
+    expect(two).toBe(one);
+    expect(other).not.toBe(one);
+    expect(JSON.stringify(lines)).not.toContain('secret');
+  });
 });

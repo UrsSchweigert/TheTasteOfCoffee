@@ -40,10 +40,15 @@ final class BrewFlowModel {
 
     /// The rating follows as soon as the form saved its brew.
     var phase: Phase {
-        if let brewID = form.savedBrewID {
+        if let brewID = form.savedBrewID ?? route.saved?.brewID {
             return .rating(brewLocalID: brewID)
         }
         return .brewing
+    }
+
+    /// The brew whose numbers the saved brew has, for the rating's offer of its rating.
+    var copiedBrewID: UUID? {
+        route.saved?.copiedFrom ?? form.copiedBrewID
     }
 
     /// Saves the form's brew (`BrewFormModel.save()`); the phase then moves on to the rating.

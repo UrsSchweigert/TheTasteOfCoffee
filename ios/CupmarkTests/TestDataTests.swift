@@ -105,9 +105,9 @@ final class TestDataTests: XCTestCase {
 
     func testABagTheAccountHasFromTheCatalogueIsUsedAndStaysWhenTheTestDataGoes() throws {
         let store = try AccountStore.inMemory()
-        let real = StoredBean()
+        var real = StoredBean()
         real.catalogueCoffeeID = FakeSyncBackend.id(801)
-        try store.addBean(real, syncState: .synced)
+        try store.addBean(&real, syncState: .synced)
         try store.addTestData()
         XCTAssertEqual(try store.context.fetch(FetchDescriptor<StoredBean>()).count, TestDataPlan.bags.count, "one bean was there, the others are made")
         XCTAssertNil(try store.localOnlyMark(for: real.localID), "the account's own bean is not marked")
@@ -139,14 +139,13 @@ final class TestDataTests: XCTestCase {
         let rated = try XCTUnwrap(entry.liveBrewsNewestFirst.first)
 
         // Rating a test brew again, finishing and un-finishing a test bag, changing its coffee.
-        try store.write {
-            try rated.setRating(RatingValues(scores: [Vocabulary.Criterion.overall.rawValue: Vocabulary.Ranges.scale.maximum]))
-            try store.markUpdated(rated)
+        try store.update(rated) { same in
+            try same.setRating(RatingValues(scores: [Vocabulary.Criterion.overall.rawValue: Vocabulary.Ranges.scale.maximum]))
         }
         try store.setFinished(true, for: entry)
         try store.setFinished(false, for: entry)
-        let other = StoredBean()
-        try store.addBean(other, syncState: .synced)
+        var other = StoredBean()
+        try store.addBean(&other, syncState: .synced)
         try store.changeCoffee(of: entry, to: other)
 
         XCTAssertEqual(try store.outboxOperations().count, 0)
@@ -156,9 +155,9 @@ final class TestDataTests: XCTestCase {
         let store = try AccountStore.inMemory()
         try store.addTestData()
         let entry = try XCTUnwrap(try store.context.fetch(FetchDescriptor<StoredShelfEntry>()).first)
-        let brew = StoredBrew(brewedAtMilliseconds: 1_000, methodID: try StoreFixtures.first(Vocabulary.Method.self).rawValue)
+        var brew = StoredBrew(brewedAtMilliseconds: 1_000, methodID: try StoreFixtures.first(Vocabulary.Method.self).rawValue)
 
-        try store.addBrew(brew, shelfEntry: entry)
+        try store.addBrew(&brew, shelfEntry: entry)
 
         XCTAssertEqual(brew.syncState, .pendingCreate, "made on the device like any new brew")
         XCTAssertEqual(try store.outboxOperations().count, 0, "but never queued: its bag is local-only")
@@ -207,8 +206,8 @@ final class TestDataTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let real = try StoreFixtures.syncedShelfEntry(in: store)
         let realBean = try XCTUnwrap(real.bean)
-        let realBrew = StoredBrew(brewedAtMilliseconds: 2_000, methodID: try StoreFixtures.first(Vocabulary.Method.self).rawValue)
-        try store.addBrew(realBrew, shelfEntry: real, syncState: .synced)
+        var realBrew = StoredBrew(brewedAtMilliseconds: 2_000, methodID: try StoreFixtures.first(Vocabulary.Method.self).rawValue)
+        try store.addBrew(&realBrew, shelfEntry: real, syncState: .synced)
         try store.addTestData()
         let operationsBefore = try store.outboxOperations().map(\.sequence)
 

@@ -1,6 +1,6 @@
 # 0087 Sharing consent on by default, switchable off by anyone (planned, pending the lawyer)
 
-- Status: proposed, built dark; nothing ships and the default stays off until the lawyer check passes (M16-T20)
+- Status: superseded by ADR 0102 on 2026-12-16 (sharing always on for free people, opt-out for subscribers); was: proposed, built dark; nothing ships and the default stays off until the lawyer check passes (M16-T20)
 - Date: 2026-12-09
 - Decided by: owner (2026-12-09). The owner first asked that free users could not turn sharing off; after the warning below that consent must be a free choice, the owner chose: on by default, and anyone, free or paid, can still switch it off.
 - Related: ADR 0017 and D1 (opt-in to aggregates), ADR 0043 and ADR 0059 (consent text that names the receivers), ADR 0086 (shelf statistics).

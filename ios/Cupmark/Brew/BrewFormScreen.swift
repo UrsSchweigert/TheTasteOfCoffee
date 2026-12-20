@@ -1,36 +1,38 @@
 import Combine
 import SwiftUI
 
-/// Opens the brew form for a shelf entry (M2-T19), empty or as a repeat (M2-T27).
+/// Opens the brew form for a shelf entry, empty or as a repeat.
 struct BrewRoute: Identifiable, Hashable {
     /// The shelf entry's local id.
     let shelfEntryLocalID: UUID
     /// What the new brew starts from.
     var start: BrewStart = .blank
+    /// A brew "Same again" already saved: the sheet opens on its rating, not on the form.
+    var saved: UsualBrew.Saved?
 
     var id: BrewRoute { self }
 }
 
-/// The brew form of a shelf entry (M2-T19, docs/04 F2), shown in a sheet.
+/// The brew form of a shelf entry (docs/04 F2), shown in a sheet.
 ///
 /// - Method: a pick list, required. Dose, water or yield, temperature and normalised grind:
 ///   steppers whose bounds and steps come from `Vocabulary.Ranges` through `BrewNumberField`.
 ///   Temperature is a temperature in °C or `cold`, never both. Water type and milk: pick lists.
 ///   Nothing is typed (invariant 1), and everything but the method is optional.
-/// - Only the fields the method allows are shown (M2-T26, the generated rules of vocabulary
+/// - Only the fields the method allows are shown (the generated rules of vocabulary
 ///   v3 through `BrewFormModel.shows(_:)`); picking another method clears the others. The
 ///   grinder is a pick list with an A to Z index and the grinders of recent brews; the grind
 ///   setting is a stepper on the grinder's own scale and is hidden for a grinder without one.
-/// - A machine method (fully automatic, pod machine; M9-T6, ADR 0071) shows two pick lists, strength and amount,
+/// - A machine method (fully automatic, pod machine; ADR 0071) shows two pick lists, strength and amount,
 ///   the wheels of the machine, in place of dose, water, grinder and grind. Their steps are the vocabulary's, in
 ///   its order; nothing is typed.
-/// - Brew time: the brew timer (M2-T21, `BrewTimerRow`); Stop fills `brew_time_s`.
+/// - Brew time: the brew timer (`BrewTimerRow`); Stop fills `brew_time_s`.
 /// - The ratio and days since roast follow the values as they change.
 /// - Save writes through `BrewFormModel` to `AccountStore`, which queues the create in the
-///   outbox, so it works offline. In `BrewSheet` the rating of the new brew follows (M2-T20).
-/// - A repeat (M2-T27) opens prefilled and says what it was copied from; a toggle keeps the
+///   outbox, so it works offline. In `BrewSheet` the rating of the new brew follows.
+/// - A repeat opens prefilled and says what it was copied from; a toggle keeps the
 ///   values as a recipe, or replaces the recipe the form was started from.
-/// - No section headers (M2-T119): the rows follow the order of a brew, in groups set apart by
+/// - No section headers: the rows follow the order of a brew, in groups set apart by
 ///   spacing: what it starts from and the bag, the method, dose, water and ratio, the grinder and
 ///   grind, the water temperature and type, the timer, milk, keeping it as a recipe, Save. An
 ///   explanation icon sits in the row it explains.
@@ -41,16 +43,16 @@ struct BrewFormScreen: View {
     /// Called after a save with the brew's local id, just before the sheet closes.
     let onSaved: @MainActor (UUID) -> Void
     /// Whether the screen closes itself after a save. `BrewSheet` keeps it open and shows the
-    /// rating in its place instead (M2-T20).
+    /// rating in its place instead.
     let dismissesOnSave: Bool
     @State private var numberSheet: BrewNumberSheetRoute?
-    /// The method whose tutorial is open (M10-T6). Opening it saves and sends nothing.
+    /// The method whose tutorial is open. Opening it saves and sends nothing.
     @State private var tutorialMethod: Vocabulary.Method?
-    /// The plans, opened from "How to brew" of a paid tutorial by a free person (M12-T29).
+    /// The plans, opened from "How to brew" of a paid tutorial by a free person.
     @State private var isShowingPaywall = false
     /// What the person may open: nil until read (the free tutorial still opens, every other one counts as locked).
     @State private var entitlement: Entitlement?
-    /// The method whose tutorial is free for this person (M12-T29), worked out from the brews on the phone.
+    /// The method whose tutorial is free for this person, worked out from the brews on the phone.
     @State private var freeTutorialMethod: Vocabulary.Method?
     @Environment(\.entitlementProvider) private var entitlementProvider
     @Environment(\.subscriptionStore) private var subscriptionStore
@@ -74,7 +76,7 @@ struct BrewFormScreen: View {
         )
     }
 
-    /// The form of `model`, which `BrewSheet`'s flow holds (M2-T27).
+    /// The form of `model`, which `BrewSheet`'s flow holds.
     init(
         model: BrewFormModel,
         vocabulary: VocabularyStore,
@@ -129,7 +131,7 @@ struct BrewFormScreen: View {
         }
         .listSectionSpacing(.compact)
         .bagTypeHierarchy()
-        // The drawer (M14-T69): the wood of the sheet shows through the form; the rows keep their cards.
+        // The drawer: the wood of the sheet shows through the form; the rows keep their cards.
         .drawerScreen()
         .sheet(item: $tutorialMethod) { method in
             if let content = TutorialContent(methodID: method.rawValue) {
@@ -217,7 +219,7 @@ struct BrewFormScreen: View {
         .surfaceRow()
     }
 
-    /// The bag the brew is on (M2-T70). With another bag on the shelf, tapping it opens the list of the
+    /// The bag the brew is on. With another bag on the shelf, tapping it opens the list of the
     /// current bags (`BrewBagChoiceScreen`): one tap on a card changes the bag and comes back here.
     /// With none, it is the plain summary as before. The identifier `brew-bean` stays on it.
     @ViewBuilder
@@ -250,7 +252,7 @@ struct BrewFormScreen: View {
                 Text(L10n.brewMethodChoose)
                     .tag(Optional<Vocabulary.Method>.none)
                 // The basic methods, then the advanced ones switched on in Settings, by the vocabulary's order; the
-                // method the form opened with is always among them (M9-T5).
+                // method the form opened with is always among them.
                 ForEach(model.methodChoices) { method in
                     Text(verbatim: VocabularyLabels.label(for: method, in: vocabulary, language: language))
                         .tag(Optional<Vocabulary.Method>.some(method))
@@ -259,8 +261,8 @@ struct BrewFormScreen: View {
                 Text(L10n.brewMethod)
             }
             .accessibilityIdentifier("brew-method")
-            // The tutorial of the chosen method (M10-T6): hidden for a method without one; it follows the method.
-            // The first tutorial is free, the others are paid (M12-T29): the entry stays for every method; a locked one
+            // The tutorial of the chosen method: hidden for a method without one; it follows the method.
+            // The first tutorial is free, the others are paid: the entry stays for every method; a locked one
             // shows a lock and opens the plans for a free person.
             if let method = model.method, TutorialContent(methodID: method.rawValue) != nil {
                 let locked = TutorialAccess.isLocked(method, freeMethod: freeTutorialMethod, entitlement: entitlement)
@@ -311,7 +313,7 @@ struct BrewFormScreen: View {
                 stepperRow(.dose, title: L10n.brewDose, clearLabel: L10n.brewDoseClear, identifier: "brew-dose")
             }
             if model.shows(.waterG) {
-                // Espresso weighs what is in the cup (M2-T154).
+                // Espresso weighs what is in the cup.
                 let isCup = model.isWaterInTheCup
                 stepperRow(.water, title: isCup ? L10n.brewWaterCup : L10n.brewWater, clearLabel: isCup ? L10n.brewWaterCupClear : L10n.brewWaterClear, identifier: "brew-water")
             }
@@ -322,7 +324,7 @@ struct BrewFormScreen: View {
         .surfaceRow()
     }
 
-    /// The two wheels of a machine method (M9-T6): strength, then amount, each a pick list of the vocabulary's steps
+    /// The two wheels of a machine method: strength, then amount, each a pick list of the vocabulary's steps
     /// in their `order`, with "Not set". VoiceOver reads the title and the step's name.
     private var machineSection: some View {
         Section {
@@ -369,12 +371,12 @@ struct BrewFormScreen: View {
                 info: InfoSpec(L10n.brewTimerFooter, identifier: "info-brew-timer-footer")
             )
         }
-        // The timer is a card (M2-T56b): its own roomy row on `Surface`.
+        // The timer is a card: its own roomy row on `Surface`.
         .cardRow()
         .listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
     }
 
-    /// Save as a pill at the end of the form (M2-T56b). The bar's Save stays as the always-visible
+    /// Save as a pill at the end of the form. The bar's Save stays as the always-visible
     /// way to save (`brew-save`); this is the same action, `brew-save-pill`, with the same enabling.
     private var savePillSection: some View {
         Section {
@@ -439,7 +441,7 @@ struct BrewFormScreen: View {
         .surfaceRow()
     }
 
-    /// Keeps the values as a recipe on save (M2-T27): a new recipe, or the recipe the form was
+    /// Keeps the values as a recipe on save: a new recipe, or the recipe the form was
     /// started from, replaced. A recipe has no name, so there is nothing else to set. The explanation
     /// is beside the switch.
     private var recipeSection: some View {
@@ -577,7 +579,7 @@ struct BrewFormScreen: View {
 /// One numeric field of the brew form: a stepper with the value (or "Not set"), and a button
 /// that clears a set value. The first tap on a field that is not set turns it on. VoiceOver
 /// reads the title and the value ("Dose, 18.0 g"; a value without a unit on its scale,
-/// "Grind, 4.5 of 10", M2-T33) and adjusts with swipes up and down (the stepper's adjustable
+/// "Grind, 4.5 of 10") and adjusts with swipes up and down (the stepper's adjustable
 /// action). At accessibility text sizes the title and the value stack. The clear button is at
 /// least 44 by 44 points.
 struct BrewStepperRow: View {
@@ -589,7 +591,7 @@ struct BrewStepperRow: View {
     let onIncrement: @MainActor () -> Void
     let onDecrement: @MainActor () -> Void
     let onClear: @MainActor () -> Void
-    /// Opens the number sheet (M14-T15): a tap on the title or the value, and a VoiceOver action. Nil: no sheet.
+    /// Opens the number sheet: a tap on the title or the value, and a VoiceOver action. Nil: no sheet.
     var onChoose: (@MainActor () -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -638,7 +640,7 @@ struct BrewStepperRow: View {
         }
     }
 
-    /// The value as a pill (M14-T46, `BrewValuePill`); plain text where the row opens no sheet.
+    /// The value as a pill (`BrewValuePill`); plain text where the row opens no sheet.
     @ViewBuilder
     private var valueView: some View {
         if onChoose != nil {
@@ -670,7 +672,7 @@ struct BrewStepperRow: View {
     }
 }
 
-/// One wheel of a machine method (M9-T6, ADR 0071): a pick list of the wheel's steps in the vocabulary's `order`, or
+/// One wheel of a machine method (ADR 0071): a pick list of the wheel's steps in the vocabulary's `order`, or
 /// "Not set". Closed values only; the labels are the contract's.
 struct MachineWheelPicker<Step: MachineWheelStep>: View {
     let title: LocalizedStringKey
