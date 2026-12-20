@@ -5,94 +5,141 @@ import SwiftData
 /// writes and reads the app makes on it.
 ///
 /// Every write saves at once (autosave is off), so a write that returned is on disk.
-/// The outbox (M2-T16, `Store/Outbox.swift`) adds its operation in the same save. Use one
+/// The outbox (`Store/Outbox.swift`) adds its operation in the same save. Use one
 /// `AccountStore` from one actor at a time, the main actor in the app; `ModelContext` is not
-/// `Sendable`. `SyncEngine` uses the same store, so screens and sync see one context.
-/// Screens must therefore edit drafts (plain values) and write them through these methods,
-/// never change a model in place and leave it unsaved: the engine's `save()` saves the
-/// shared context, and would send a half-made change with it.
+/// `Sendable`. Screens edit drafts (plain values) and write them through these methods, never
+/// change a model in place and leave it unsaved. Every write runs apart, in a throwaway context
+/// that a failure simply drops (`writeApart`, `Store/AccountStore+WriteApart.swift`); nothing is
+/// ever put back by hand (`Store/AccountStore+Write.swift`).
+///
+/// The sync engine and the pull do not use this store's context: each runs in its own actor with
+/// a sync store of its own on the same container (`init(syncingFor:)`,
+/// `Store/AccountStore+SyncContext.swift`), whose saves this store's main context follows on the
+/// main actor as it follows a write apart.
 final class AccountStore {
     let container: ModelContainer
-    let context: ModelContext
+    /// The context every screen holds its models from. A sync store (`follower` set) replaces its
+    /// own after a failed save or a write of the main store (`resetContext`); the app's store
+    /// never replaces it.
+    var mainContext: ModelContext
+    /// The context the store's writes and reads go to: the throwaway context of a write apart
+    /// while one runs (`writeApart`, `Store/AccountStore+WriteApart.swift`), else `mainContext`.
+    var context: ModelContext {
+        writeApartState?.context ?? mainContext
+    }
+    /// The write apart under way, nil outside one. Only `writeApart` and its save change it.
+    var writeApartState: WriteApartState?
     /// Called after every successful save. `SyncHost` uses it to wake the sync engine.
     var onSave: (@Sendable () -> Void)?
     /// Called before every save, with the changes still unsaved; a throw fails the save as a
     /// failed `ModelContext.save()` would. Nil in the app: tests use it to make a write fail.
-    var willSave: (() throws -> Void)?
-    /// The writes under way (`write { }`, `Store/AccountStore+Write.swift`). Only `write`
-    /// changes it.
-    var writeNesting = WriteNesting()
-    /// Called when a failed write's discard could not put everything back (`DiscardFault`),
-    /// after the fault was logged. An `assertionFailure` in the app; tests record the fault
-    /// instead, so that a test of that path does not stop a Debug run.
-    var onDiscardFault: (DiscardFault) -> Void = { fault in
+    /// Shared with the sync stores of this store (`StoreShared`), so it is called for their saves
+    /// too, on their actor; `@Sendable` for that (`StoreSaveHook`).
+    var willSave: StoreSaveHook? {
+        get { shared.willSave }
+        set { shared.willSave = newValue }
+    }
+    /// Like `willSave`, with the context about to be saved, so a test can fail only a save that
+    /// holds a certain change. Nil in the app. Shared with the sync stores like `willSave`.
+    var willSaveContext: StoreSaveContextHook? {
+        get { shared.willSaveContext }
+        set { shared.willSaveContext = newValue }
+    }
+    /// What this store and its sync stores share: the test hooks above, `needsReopening`, and the
+    /// lock and count that keep a sync store's save from landing on a write of this store it has
+    /// not seen (`Store/AccountStore+SyncContext.swift`).
+    let shared: StoreShared
+    /// Set on a sync store only: where its saves go to be followed by the main context of the
+    /// store it syncs for (`Store/AccountStore+SyncContext.swift`).
+    let follower: StoreFollower?
+    /// A sync store's mark of the main store's writes when its current step began
+    /// (`beginSyncStep`). Its save is refused when the main store wrote since.
+    var syncStepMark = 0
+    /// True while a sync store's `saveFollowed()` waits for the main actor.
+    var isSavingFollowed = false
+    /// Called after a write apart saved, before the main context saves the deletes that follow
+    /// it (`Store/AccountStore+WriteApart.swift`); a throw fails that save. Nil in the app: tests
+    /// use it to reach the path where the main context cannot follow. Called on the actor that owns
+    /// this store's main context; `@Sendable` like `willSave`, so a hook set by a test is never
+    /// isolated to the test's actor.
+    var willFollowWriteApart: StoreSaveHook?
+    /// Called when something that should never happen happened in a write (`StoreFault`), after
+    /// the fault was logged. An `assertionFailure` in the app; tests record the fault instead, so
+    /// that a test of that path does not stop a Debug run.
+    var onStoreFault: (StoreFault) -> Void = { fault in
         assertionFailure(fault.assertionMessage)
     }
-    /// True once a discard left values the store does not have (`DiscardFault`,
-    /// `leavesUnsavedState`). Every later `save()` then throws `DiscardError.storeNeedsReopening`
-    /// (ADR 0025 Addendum M2-T37). Only `reportDiscardFault` sets it; it is never cleared: a
-    /// new `AccountStore` on the same file starts without it.
-    var needsReopening = false
-    /// The saved values captured before `ModelContext.save()` calls that failed, by live model,
-    /// until that model is saved (`capturePendingSave`, `finishSave`, ADR 0025 Addendum
-    /// M2-T37). Every discard uses them in place of reading the store again.
-    var failedSaveCaptures: [ObjectIdentifier: SavedValuesCapture] = [:]
-    /// What the last discard saw and did, for tests (`DiscardReport`).
-    var lastDiscardReport: DiscardReport?
-    /// The account's brew photo folder (M2-T42, ADR 0033), nil for a store that has none (an
+    /// True once the main context could not follow a write apart and kept a change after its
+    /// rollback (`followInMainContext`). Every later `save()` then throws
+    /// `StoreSaveError.storeNeedsReopening`. Only `followInMainContext` sets it (tests set it too);
+    /// it is never cleared: a new `AccountStore` on the same file starts without it. Shared with
+    /// the sync stores (`StoreShared`), so they refuse their saves too.
+    var needsReopening: Bool {
+        get { shared.needsReopening }
+        set { shared.needsReopening = newValue }
+    }
+    /// The account's brew photo folder (ADR 0033), nil for a store that has none (an
     /// in-memory store without one, or an account whose id is not an `AccountID`). Without
     /// it no photo can be added; removals of records still work.
     let brewPhotoFiles: BrewPhotoFileStore?
     /// The files of brew photo records deleted in the unsaved changes. `save()` deletes them
-    /// once the records are gone from disk; a failed write forgets them, since its records come
-    /// back (`Store/AccountStore+BrewPhotos.swift`).
+    /// once the records are gone from disk; a failed write forgets them, since its records stay
+    /// (`Store/AccountStore+BrewPhotos.swift`).
     var brewPhotoFilesToRemove: Set<String> = []
     /// The last application of the device-backup setting to the brew photo folders could not
-    /// set every flag (M2-T45); cleared by the next one that does. Set by `SyncHost` at store
+    /// set every flag; cleared by the next one that does. Set by `SyncHost` at store
     /// open and by `SettingsModel`, shown in Settings.
     var brewPhotoBackupApplyFailed = false
-    /// The account's own label photos of its bags (M2-T129, `BagLabelPhotoStore`), nil for a store that has none (an
+    /// The account's own label photos of its bags (`BagLabelPhotoStore`), nil for a store that has none (an
     /// in-memory store without one, or an account whose id is not an `AccountID`). Without it no bag has an own photo.
     let bagLabelPhotos: BagLabelPhotoStore?
     /// The bags whose own label photo goes after the next successful save: bags removed or put on another bean in the
-    /// unsaved changes. A failed write forgets them, since its changes come back
+    /// unsaved changes. A failed write forgets them, since its changes are dropped
     /// (`Store/AccountStore+BagLabelPhotos.swift`).
     var bagLabelPhotosToRemove: Set<UUID> = []
     /// How often each bag's own photo went with a saved change (its coffee changed, or it was removed), counted from
-    /// the store's opening; a photo written meanwhile is not kept (`BagLabelPhotoKeeper`, review of M2-T166).
+    /// the store's opening; a photo written meanwhile is not kept (`BagLabelPhotoKeeper`).
     var bagLabelPhotoRemovalCounts: [UUID: Int] = [:]
-    /// The cache of the pictures made from the bags' photos (M2-T156, `BagLookStore`), nil for a store that has none.
+    /// The cache of the pictures made from the bags' photos (`BagLookStore`), nil for a store that has none.
     /// Without it every bag looks as without a photo.
     let bagLooks: BagLookStore?
     /// What the picture work asks of the system; tests and UI tests put a stand-in here before the first use.
     var packageVision = PackageVision.live
     /// Made at the first use (`bagLookLibrary`).
     var lookLibrary: BagLookLibrary?
-    /// The kept looks of CoffeeDB pictures (M14-T59), nil unless the app sets one (`SyncHost`): tests keep none, the App
+    /// The kept looks of CoffeeDB pictures, nil unless the app sets one (`SyncHost`): tests keep none, the App
     /// Store build has the switch off.
     var catalogueBagLooks: CatalogueBagLookCache?
-    /// CoffeeDB text held for the session only, never in the store (M7-T26, ADR 0067): the roaster
+    /// CoffeeDB text held for the session only, never in the store (ADR 0067): the roaster
     /// of a bean and the pick lists. It ends with this store.
     let catalogueSession = CatalogueSession()
+    /// How the store file was opened: `.reset` when it was of an old schema and its local copy was made new
+    /// (`StoreOpening`). Set once by `open(for:in:brewPhotos:labelPhotos:)`.
+    private(set) var openOutcome: StoreOpenOutcome = .opened
 
     init(
         container: ModelContainer,
         brewPhotoFiles: BrewPhotoFileStore? = nil,
         bagLabelPhotos: BagLabelPhotoStore? = nil,
-        bagLooks: BagLookStore? = nil
+        bagLooks: BagLookStore? = nil,
+        shared: StoreShared = StoreShared(),
+        follower: StoreFollower? = nil
     ) {
         self.container = container
-        self.context = ModelContext(container)
-        self.context.autosaveEnabled = false
+        self.mainContext = ModelContext(container)
+        self.mainContext.autosaveEnabled = false
         self.brewPhotoFiles = brewPhotoFiles
         self.bagLabelPhotos = bagLabelPhotos
         self.bagLooks = bagLooks
+        self.shared = shared
+        self.follower = follower
     }
 
     // MARK: - Containers
 
-    /// The schema of the current version.
-    static var schema: Schema { Schema(versionedSchema: CupmarkSchemaV12.self) }
+    /// The current schema (`StoreSchemaV17.swift`); `CupmarkMigrationPlan` takes a store of the baseline or of versions 14
+    /// to 16 to it.
+    static var schema: Schema { Schema(versionedSchema: CupmarkSchemaV17.self) }
 
     /// The store of `account`: its own file in `directory` (`StoreLocation`). No other
     /// account's file is ever opened. CloudKit is off: data leaves the device only through
@@ -114,22 +161,29 @@ final class AccountStore {
             allowsSave: true,
             cloudKitDatabase: .none
         )
-        let container = try ModelContainer(for: schema, migrationPlan: CupmarkMigrationPlan.self, configurations: configuration)
+        // A file of an old schema the app can no longer read is reset to an empty store (the local copy only; the next
+        // pull fetches the server's data again); any other failure is thrown (`StoreOpening`).
+        let (container, outcome) = try StoreOpening.container(schema: schema, configuration: configuration, url: url)
         let accountID = AccountID(rawValue: account.stableID)
         let photoFiles = accountID.map { id in brewPhotos.files(for: id) }
-        // The bags' own label photos (M2-T129) are in the account's label photo folder.
+        // The bags' own label photos are in the account's label photo folder.
         let bagPhotos = accountID.map { id in labelPhotos.bags(for: id) }
         let looks = accountID.map { id in labelPhotos.looks(for: id) }
-        return AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos, bagLooks: looks)
+        let sharing = SharingSyncState(lapseFlag: accountID.map { id in SharingLapseFlag(account: id) })
+        let store = AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos, bagLooks: looks, shared: StoreShared(sharing: sharing, accountID: accountID))
+        store.openOutcome = outcome
+        return store
     }
 
     /// A store that lives in memory only, for tests and previews. Each call is a new, empty
     /// store. Its brew photos go to `brewPhotoFiles`; without one no photo can be added. The
-    /// same for the bags' own label photos (`bagLabelPhotos`, M2-T129).
+    /// same for the bags' own label photos (`bagLabelPhotos`).
     static func inMemory(
         brewPhotoFiles: BrewPhotoFileStore? = nil,
         bagLabelPhotos: BagLabelPhotoStore? = nil,
-        bagLooks: BagLookStore? = nil
+        bagLooks: BagLookStore? = nil,
+        sharing: SharingSyncState = SharingSyncState(),
+        accountID: AccountID? = nil
     ) throws -> AccountStore {
         let configuration = ModelConfiguration(
             UUID().uuidString,
@@ -139,32 +193,53 @@ final class AccountStore {
             groupContainer: .none,
             cloudKitDatabase: .none
         )
-        let container = try ModelContainer(for: schema, migrationPlan: CupmarkMigrationPlan.self, configurations: configuration)
-        return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles, bagLabelPhotos: bagLabelPhotos, bagLooks: bagLooks)
+        let container = try ModelContainer(for: schema, configurations: configuration)
+        return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles, bagLabelPhotos: bagLabelPhotos, bagLooks: bagLooks, shared: StoreShared(sharing: sharing, accountID: accountID))
     }
 
     // MARK: - Writes
 
-    // Each write that the server has to learn about adds its outbox operation (M2-T16,
-    // ADR 0025) before the one save, so the item change and the operation are on disk
+    // Each write that the server has to learn about adds its outbox operation (ADR 0025)
+    // before the one save, so the item change and the operation are on disk
     // together or not at all. Items read from the server (`syncState: .synced`) add none.
 
-    /// Adds a bean. `syncState` is `pendingCreate` for a bean made on the device and
-    /// `synced` for one read from the server.
-    func addBean(_ bean: StoredBean, syncState: SyncState = .pendingCreate) throws {
-        bean.syncState = syncState
-        context.insert(bean)
-        try enqueueCreate(of: bean)
-        try save()
+    // The adds make the new model in the write's body (`make`) and return its local id. Each is a
+    // write apart (`writeApart`): the model is inserted into the write's own context, and a failure
+    // drops it with that context, the other end of its relationship and every other model of the
+    // main context untouched. The caller reads the new model again by its local id, through
+    // `context` (the main context once the write returned); a model of the throwaway context is
+    // never read after the write. Inside a caller's write apart they run in that write's context
+    // (the brew form, the bag screen), whose models the caller then reads before its body ends.
+
+    /// Adds the bean `make` makes. `syncState` is `pendingCreate` for a bean made on the device
+    /// and `synced` for one read from the server. Returns the bean's local id.
+    @discardableResult
+    func addBean(syncState: SyncState = .pendingCreate, _ make: () throws -> StoredBean) throws -> UUID {
+        try writeApart {
+            let bean = try make()
+            bean.syncState = syncState
+            context.insert(bean)
+            try enqueueCreate(of: bean)
+            try save()
+            return bean.localID
+        }
     }
 
-    /// Adds a shelf entry for `bean`, which must be in this store. A write (`write { }`): on
-    /// failure the bean's `shelfEntries` are put back too, also inside a caller's write.
-    /// `inFront`: a new bag the user puts on the shelf joins the order of the current bags at
-    /// the front (M2-T78, ADR 0041, `placeInFront`), in the same save; other callers (fixtures,
-    /// tests) add the entry with the position it has.
-    func addShelfEntry(_ entry: StoredShelfEntry, bean: StoredBean, syncState: SyncState = .pendingCreate, inFront: Bool = false) throws {
-        try write {
+    /// Adds the shelf entry `make` makes for `bean`, which must be in this store (it is found
+    /// again in the write's context by its local id). `inFront`: a new bag the user puts on the
+    /// shelf joins the order of the current bags at the front (ADR 0041, `placeInFront`),
+    /// in the same save; other callers (fixtures, tests) add the entry with the position it has.
+    /// Returns the entry's local id.
+    @discardableResult
+    func addShelfEntry(
+        bean: StoredBean,
+        syncState: SyncState = .pendingCreate,
+        inFront: Bool = false,
+        _ make: () throws -> StoredShelfEntry
+    ) throws -> UUID {
+        try writeApart {
+            let bean = try sameItem(bean)
+            let entry = try make()
             entry.syncState = syncState
             // Insert first, then link: both ends are then in the same context.
             context.insert(entry)
@@ -174,72 +249,117 @@ final class AccountStore {
                 try placeInFront(entry)
             }
             try save()
+            return entry.localID
         }
     }
 
-    /// Adds a brew on `shelfEntry`, which must be in this store. `stageMore` runs after the
-    /// brew's create is queued and before the one save, so a write staged there (the recipe
-    /// kept with a brew, M2-T27) is saved with it and queued after it. A write (`write { }`):
-    /// when `stageMore` or the save throws, the brew is dropped and what `stageMore` changed is
-    /// put back, also inside a caller's write.
+    /// Adds the brew `make` makes on `shelfEntry`, which must be in this store (found again in the
+    /// write's context by its local id). `stageMore` runs after the brew's create is queued and
+    /// before the one save, so a write staged there (the recipe kept with a brew) is saved
+    /// with it and queued after it; when it or the save throws, nothing of the write is kept.
+    /// Returns the brew's local id.
+    @discardableResult
     func addBrew(
-        _ brew: StoredBrew,
         shelfEntry: StoredShelfEntry,
         syncState: SyncState = .pendingCreate,
+        _ make: () throws -> StoredBrew,
         then stageMore: () throws -> Void = {}
-    ) throws {
-        try write {
+    ) throws -> UUID {
+        try writeApart {
+            let entry = try sameItem(shelfEntry)
+            let brew = try make()
             brew.syncState = syncState
             context.insert(brew)
-            brew.shelfEntry = shelfEntry
+            brew.shelfEntry = entry
             try enqueueCreate(of: brew)
             try stageMore()
+            try save()
+            return brew.localID
+        }
+    }
+
+    /// Adds the recipe `make` makes. Returns the recipe's local id.
+    @discardableResult
+    func addRecipe(syncState: SyncState = .pendingCreate, _ make: () throws -> StoredRecipe) throws -> UUID {
+        try writeApart {
+            let recipe = try make()
+            recipe.syncState = syncState
+            context.insert(recipe)
+            try enqueueCreate(of: recipe)
+            try save()
+            return recipe.localID
+        }
+    }
+
+    /// Adds the profile as the server has it (`synced`, nothing queued) to a store that has none:
+    /// a store filled on the device for a signed-in person (the UI test fixtures). A write apart.
+    /// Does nothing when the store has a profile.
+    func addSyncedProfile(_ values: API.Profile) throws {
+        try writeApart {
+            guard try profile() == nil else {
+                return
+            }
+            let created = StoredProfile(values)
+            created.syncState = .synced
+            context.insert(created)
             try save()
         }
     }
 
-    func addRecipe(_ recipe: StoredRecipe, syncState: SyncState = .pendingCreate) throws {
-        recipe.syncState = syncState
-        context.insert(recipe)
-        try enqueueCreate(of: recipe)
-        try save()
-    }
-
     /// Sets the profile, the one per store. A new profile is `pendingCreate`; an edit of a
-    /// profile the server has is `pendingUpdate`. Either is sent as `PUT /profile`.
+    /// profile the server has is `pendingUpdate`. Either is sent as `PUT /profile`. A write
+    /// apart (`writeApart`): on failure nothing changes.
     @discardableResult
     func setProfile(_ values: API.Profile) throws -> StoredProfile {
-        try write { () throws -> StoredProfile in
+        // The body returns nothing: a model of the throwaway context is never read after the
+        // write (`writeApart`). The profile is the one per store, read again afterwards.
+        try writeApart {
             if let existing = try profile() {
                 existing.apply(values)
                 existing.syncState = existing.syncState.afterLocalEdit
                 try enqueueEdit(of: existing)
                 try save()
-                return existing
+                return
             }
             let created = StoredProfile(values)
             created.syncState = .pendingCreate
             context.insert(created)
             try enqueueEdit(of: created)
             try save()
-            return created
+        }
+        guard let profile = try profile() else {
+            throw WriteApartError.modelNotFound
+        }
+        return profile
+    }
+
+    /// Edits `item` and queues the edit, in one write apart (`writeApart`): `edit` gets the item
+    /// as the write's own context has it (found again by its local id) and changes that one, and
+    /// `markUpdated` queues it. A bean edit is not sent: the API has no bean update. On failure
+    /// nothing changes: neither the caller's item nor anything else of the main context.
+    func update<Model: PersistentModel & SyncTracked>(_ item: Model, _ edit: (Model) throws -> Void) throws {
+        try writeApart {
+            let same = try sameItem(item)
+            try edit(same)
+            try markUpdated(same)
         }
     }
 
-    /// Records a local edit of `item`, made by the caller before this call, and queues it
-    /// (`enqueueEdit(of:)`). A bean edit is not sent: the API has no bean update. On failure
-    /// the edit is undone too (`write`); a caller that throws between its edit and this call
-    /// wraps both in `write` itself.
+    /// Records a local edit of `item`, made inside the same write, and queues it
+    /// (`enqueueEdit(of:)`). Only inside a write's body, on the item of that write's context
+    /// (`update`, `rateBrew`, `setFinished`): the main context is never edited in place, so a call
+    /// outside a write throws `WriteApartError.outsideWrite` and changes nothing.
     func markUpdated<Model: PersistentModel & SyncTracked>(_ item: Model) throws {
-        try write {
-            item.syncState = item.syncState.afterLocalEdit
-            try enqueueEdit(of: item)
-            try save()
+        guard writeApartState != nil else {
+            throw WriteApartError.outsideWrite
         }
+        item.syncState = item.syncState.afterLocalEdit
+        try enqueueEdit(of: item)
+        try save()
     }
 
     /// Removes `item` on the device. Only `LocalDeletable` models can be removed: the profile
-    /// cannot (the API has no delete for it; account deletion is M2-T30's own flow).
+    /// cannot (the API has no delete for it; account deletion is a flow of its own).
     /// - Brew, shelf entry, recipe: an item the server never had is deleted at once, with its
     ///   operations; any other is kept as `pendingDelete`, hidden, and a delete is queued.
     ///   An item whose create may already have reached the server (sent without an answer,
@@ -248,9 +368,13 @@ final class AccountStore {
     /// - A bean is only a local copy (the API has no bean delete), so it is deleted at once,
     ///   with any queued create, but never while any shelf entry still names it:
     ///   `beanHasShelfEntries`.
+    ///
+    /// A write apart (`writeApart`): the item is found again in the write's own context, so a
+    /// failure leaves the item, its photos, notes, own texts and operations as they were. After the
+    /// save the main context drops the deleted models it holds (`Store/AccountStore+WriteApart.swift`).
     func markDeleted<Model: PersistentModel & LocalDeletable>(_ item: Model) throws {
-        try write {
-            try removeLocally(item)
+        try writeApart {
+            try removeLocally(try sameItem(item))
         }
     }
 
@@ -271,7 +395,7 @@ final class AccountStore {
         if item.syncState == .pendingDelete {
             return
         }
-        // A pending scan (M2-T25) lives for its shelf entries: removing the last one removes it.
+        // A pending scan lives for its shelf entries: removing the last one removes it.
         var orphanedScan: StoredBean?
         if let entry = item as? StoredShelfEntry, let bean = entry.bean, try isOrphanedScan(bean, without: entry) {
             orphanedScan = bean
@@ -280,23 +404,23 @@ final class AccountStore {
         if decision == .removeNow, try createMayHaveReachedServer(item.localID) {
             decision = .markPendingDelete
         }
-        // A local-only item (M7-T144) was never sent and never will be: it goes at once, whatever its state says.
+        // A local-only item was never sent and never will be: it goes at once, whatever its state says.
         if try isLocalOnly(item) {
             decision = .removeNow
         }
-        // A brew's photos (M2-T42, ADR 0033) go with the user's delete in both cases: they are
+        // A brew's photos (ADR 0033) go with the user's delete in both cases: they are
         // on the device only, so nothing waits for the server's answer. Their files go after
         // the save below.
         if item is StoredBrew {
             try removeBrewPhotos(ofBrewLocalID: item.localID)
         }
-        // A bag's own label photo (M2-T129) goes with the user's removal of the bag, in both cases, after the save.
+        // A bag's own label photo goes with the user's removal of the bag, in both cases, after the save.
         if item is StoredShelfEntry {
             stageBagLabelPhotoRemoval(ofShelfEntry: item.localID)
         }
-        // So does the note of a brew or a recipe (M4-T19, ADR 0044), in the same save.
+        // So does the note of a brew or a recipe (ADR 0044), in the same save.
         try removePrivateNote(ofRemoved: item)
-        // And a bag's own name and maker (M2-T128, ADR 0058), in the same save.
+        // And a bag's own name and maker (ADR 0058), in the same save.
         try removeOwnTexts(ofRemoved: item)
         switch decision {
         case .removeNow:
@@ -322,7 +446,7 @@ final class AccountStore {
     }
 
     /// Queues the create of an item made on the device. A brew whose rating is not on the scale
-    /// of its `vocabularyVersion` throws instead (`checkRatingScale`, M2-T137).
+    /// of its `vocabularyVersion` throws instead (`checkRatingScale`).
     private func enqueueCreate<Model: SyncTracked>(of item: Model) throws {
         if item.syncState == .pendingCreate, try !isLocalOnly(item) {
             if let brew = item as? StoredBrew {
@@ -332,42 +456,36 @@ final class AccountStore {
         }
     }
 
-    /// Saves the context; on failure, every unsaved change is undone (`discardUnsavedChanges()`:
-    /// changed models take their saved values again, inserts and deletes are rolled back) and
-    /// the error thrown. After a save `onSave` is called, so the sync engine can look at the
-    /// outbox, and `didSaveNotification` is posted with this store as its object, so screens
-    /// read again. Once a discard could not put everything back (`needsReopening`) every save
-    /// is refused this way, with `DiscardError.storeNeedsReopening`. The files of brew photo
-    /// records the save deleted are deleted right after it (`brewPhotoFilesToRemove`); a file
-    /// left by an app ended in between goes at the next sweep (`sweepBrewPhotos()`).
+    /// Saves the write under way, in a write apart only (`saveApart`): a failure leaves the main
+    /// context as it was, so nothing is put back. After the save the main context follows, then
+    /// `onSave` is called, so the sync engine can look at the outbox, and `didSaveNotification`
+    /// is posted with this store as its object, so screens read again (at the end of the write).
+    /// Once the main context could not follow a write (`needsReopening`) every save is refused
+    /// with `StoreSaveError.storeNeedsReopening`. The files of brew photo records the save
+    /// deleted are deleted right after it (`brewPhotoFilesToRemove`); a file left by an app ended
+    /// in between goes at the next sweep (`sweepBrewPhotos()`).
     ///
-    /// Right before `ModelContext.save()`, the saved values of the changed and deleted models
-    /// are captured (`capturePendingSave`); if the save fails in the store they, not a read of
-    /// the store after the failure, are what the discard puts back, now and in every later
-    /// discard until those models are saved (ADR 0025 Addendum M2-T37).
+    /// Outside a write the main context is never saved: that is a programming error, reported
+    /// (`StoreFault.saveOutsideWrite`) and refused with `WriteApartError.outsideWrite`, nothing
+    /// saved (`Store/AccountStore+Write.swift`). A sync store saves only through
+    /// `saveFollowed()`, which waits for the main actor: here it throws
+    /// `SyncSaveError.saveFollowedOnly` and saves nothing.
     func save() throws {
-        var pending = PendingSave()
-        do {
-            try refuseSaveAfterFailedInnerWrite()
-            try refuseSaveWhileNeedsReopening()
-            try willSave?()
-            pending = capturePendingSave()
-            try context.save()
-        } catch {
-            finishSave(pending, succeeded: false)
-            discardUnsavedChanges()
-            throw error
+        if let apart = writeApartState {
+            try saveApart(apart.context)
+            return
         }
-        finishSave(pending, succeeded: true)
-        removeBrewPhotoFilesOfSavedDeletes()
-        removeBagLabelPhotosOfSavedChanges()
-        onSave?()
-        NotificationCenter.default.post(name: AccountStore.didSaveNotification, object: self)
+        if follower != nil {
+            assertionFailure("A sync store saves through saveFollowed().")
+            throw SyncSaveError.saveFollowedOnly
+        }
+        reportStoreFault(.saveOutsideWrite)
+        throw WriteApartError.outsideWrite
     }
 
-    /// Posted on the saving thread (the main actor in the app) after every successful
-    /// `save()`, by screen writes, the sync engine and the pull alike (M2-T18). The object is
-    /// the `AccountStore`.
+    /// Posted on the main actor after every successful `save()`, by screen writes, the sync
+    /// engine and the pull alike (a sync store's save once the main context followed it).
+    /// The object is the app's `AccountStore`.
     static let didSaveNotification = Notification.Name("app.cupmark.AccountStore.didSave")
 
     // MARK: - Reads (items removed on the device are left out)
@@ -396,7 +514,7 @@ final class AccountStore {
     }
 
     /// The mean overall score of each of `entries` and of each bean with more than one of them
-    /// (`StatisticsRules.shelfAverages`, M2-T49). One read of the brews for the whole list, not
+    /// (`StatisticsRules.shelfAverages`). One read of the brews for the whole list, not
     /// one per row; reads only.
     func shelfAverages(of entries: [StoredShelfEntry]) throws -> [UUID: ShelfAverages] {
         let brews = try brewsNewestFirst().map { brew in StatisticsBrew(brew, bean: nil) }

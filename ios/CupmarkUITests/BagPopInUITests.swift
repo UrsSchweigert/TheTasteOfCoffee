@@ -48,23 +48,22 @@ final class BagPopInUITests: XCTestCase {
     }
 
     /// True when no ghost element is on the screen for `seconds` in a row, within `timeout`.
+    ///
+    /// The dwell is the claim itself ("no ghost comes back"), so it stays a bounded wait for a gap in the ghost's
+    /// presence: the ghost is a DEBUG element that exists only while a bag shows it, and no positive sign of "the look is
+    /// finished" exists without a change of the app outside the UI-test support. It polls on the run loop, no sleep.
     @MainActor
     private func waitForNoGhost(_ app: XCUIApplication, seconds: TimeInterval, timeout: TimeInterval) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
         var clearSince: Date?
-        while Date() < deadline {
+        return UITestKit.poll(timeout: timeout, interval: 0.25) {
             let ghosts = app.descendants(matching: .any).matching(identifier: BagPopInUITests.ghostIdentifier).count
-            if ghosts == 0 {
-                let since = clearSince ?? Date()
-                clearSince = since
-                if Date().timeIntervalSince(since) >= seconds {
-                    return true
-                }
-            } else {
+            guard ghosts == 0 else {
                 clearSince = nil
+                return false
             }
-            Thread.sleep(forTimeInterval: 0.25)
+            let since = clearSince ?? Date()
+            clearSince = since
+            return Date().timeIntervalSince(since) >= seconds
         }
-        return false
     }
 }

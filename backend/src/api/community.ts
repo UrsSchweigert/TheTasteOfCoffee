@@ -23,26 +23,18 @@
 // or a number of cups; the one count is `raters`, at least MIN_RATERS. Every body is
 // built field by field per status and checked against the contract schema
 // before it leaves; a body that does not fit is a CorruptItemError (500).
-import type { UserId } from '../auth/user-id.ts';
 import { CommunityCriteriaSchema, CommunityIntensitiesSchema, CommunitySchema, FlavourNoteSchema, IntensityLevelSchema, MethodSchema } from '../generated/contract.ts';
-import type { Community, CommunityCriteria, CommunityIntensities, FlavourNote, IntensityShares, Method, MethodOverall } from '../generated/contract.ts';
+import type { Bean, Community, CommunityCriteria, CommunityIntensities, FlavourNote, IntensityShares, Method, MethodOverall } from '../generated/contract.ts';
 import { publishedVocabularies } from '../generated/vocabulary.ts';
 import { CorruptItemError } from '../repository/index.ts';
 import type { AggregateRead, ServedAggregate } from '../repository/index.ts';
-import { getBean } from './catalogue.ts';
-import type { CatalogueStore } from './catalogue.ts';
-import { empty, json } from './http.ts';
+import { json } from './http.ts';
 import type { ApiResult } from './http.ts';
-import { requirePaid } from './paid.ts';
-import type { ApiStore } from './resources.ts';
 
 /** The one read path of aggregate data (AggregateRepository.readAggregate). Unit tests pass the real class on a fake table. */
 export interface CommunityReader {
   readAggregate(beanId: string, method?: Method): Promise<AggregateRead>;
 }
-
-/** What the route needs from the store: the bean, the profile (entitlement) and the caller's own brews (give-to-get). */
-export type CommunityStore = Pick<ApiStore, 'getProfileRecord' | 'hasRatedBrewOfBean'> & Pick<CatalogueStore, 'getBean'>;
 
 /** The route's answer and, for a refused call, the fixed error code for the log. */
 export interface CommunityOutcome {
@@ -60,8 +52,8 @@ const CRITERIA = CommunityCriteriaSchema.keyof().options;
 const DIMENSIONS = CommunityIntensitiesSchema.keyof().options;
 const METHOD_ORDER = MethodSchema.options;
 
-const tenths = (value: number): number => value / 10;
-const share = (percent: number): number => percent / 100;
+export const tenths = (value: number): number => value / 10;
+export const share = (percent: number): number => percent / 100;
 
 function criteriaOf(served: ServedAggregate): CommunityCriteria {
   return Object.fromEntries(
@@ -87,12 +79,12 @@ function intensitiesOf(served: ServedAggregate): CommunityIntensities | undefine
 }
 
 /** The most-picked notes, most picked first (ties in vocabulary order), at most MAX_NOTES. */
-function notesOf(served: ServedAggregate): FlavourNote[] | undefined {
+export function notesOf(served: ServedAggregate, max: number = MAX_NOTES): FlavourNote[] | undefined {
   const source = served.notes;
   if (source === undefined) return undefined;
   const ranked = (Object.entries(source) as [FlavourNote, number][])
     .sort(([a, x], [b, y]) => y - x || NOTE_ORDER.indexOf(a) - NOTE_ORDER.indexOf(b))
-    .slice(0, MAX_NOTES)
+    .slice(0, max)
     .map(([note]) => note);
   return ranked.length === 0 ? undefined : ranked;
 }
@@ -115,15 +107,9 @@ function answer(body: Community): ApiResult {
   return json(200, checked.data);
 }
 
-/** GET /beans/{bean_id}/community for `user` (the token's subject) at `now`. Store and reader errors propagate (the router answers 500). */
-export async function getBeanCommunity(store: CommunityStore, reader: CommunityReader, user: UserId, beanId: string, now: Date): Promise<CommunityOutcome> {
-  const bean = await getBean(store, beanId);
-  if (bean === undefined) return { result: empty(404) };
-
-  const denied = await requirePaid(store, user, now);
-  if (denied !== undefined && !(await store.hasRatedBrewOfBean(user, beanId))) return denied;
-  const full = denied === undefined;
-
+/** GET /beans/{bean_id}/community. The router's central check has let the caller in (route flag `paid`, option `paidUnless`); `full` is true for paid access, false for the beans-of-your-own exception (overall only). Store and reader errors propagate (the router answers 500). */
+export async function getBeanCommunity(reader: CommunityReader, bean: Bean, full: boolean): Promise<CommunityOutcome> {
+  const beanId = bean.bean_id;
   const all = await reader.readAggregate(beanId);
   if (all.kind === 'not_enough_raters') return { result: answer({ status: 'not_enough_ratings' }) };
   if (all.kind === 'not_available') return { result: answer({ status: 'not_available' }) };

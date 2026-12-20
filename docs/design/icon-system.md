@@ -306,7 +306,7 @@ Two points need a fact checked or are the owner's to veto at the phone check:
 
 ## 8. How it is checked (M14-T42)
 
-- Script test (`scripts/ios-scripts.test.mjs`):
+- Script test (`scripts/ios-art-icons.test.mjs`):
   - Outside `Theme/ThemeIcon.swift`, no Swift file draws an `Icon*` asset itself (`Image(` or `Image(decorative:` with `Theme.Art.icon*`, `Theme.Icon` or an `"Icon` literal), and no `ThemeIcon(` is followed by its own `.foregroundStyle` or `.frame` in the same expression.
   - Every `Icon*.imageset` has `template-rendering-intent` `template`, and every `Brand*.imageset` has `original`. No image set name contains `Amber`, `Cream`, `Dark` or `White` after `Icon`.
   - The list of brand marks in the test equals the `Brand*` sets in the catalogue.

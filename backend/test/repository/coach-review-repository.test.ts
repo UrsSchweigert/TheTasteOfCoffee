@@ -218,7 +218,7 @@ describe('the profile write creates the key (Repository.putProfile)', () => {
     const stored = table.get(profileKey(ALICE).pk, 'PROFILE') ?? {};
     expect(stored[COACH_REVIEW_KEY_ATTRIBUTE]).toBe('44444444-2222-4333-8444-555555555555');
     expect(JSON.stringify(stored.values)).not.toContain('44444444');
-    expect(await repo.getProfile(ALICE)).toEqual({ locale: 'de', consent: { contribute_to_aggregates: true, coach_review: true } });
+    expect(await repo.getProfile(ALICE)).toEqual({ locale: 'de', consent: { contribute_to_aggregates: true, coach_review: true, contribute_shelf_statistics: false } });
   });
 
   it('refuses a generator that does not give a random UUID', async () => {

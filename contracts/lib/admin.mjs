@@ -34,7 +34,7 @@ import { CONTRACTS_DIR, ID_PATTERN } from './vocabulary.mjs';
 import { REASON_IDS } from './aggregation.mjs';
 import { loadTutorialRules } from './tutorials.mjs';
 import {
-  API_ENUMS, API_ENUM_KEYWORD, CURATED_MARKER, FREE_TEXT_KEYWORD, FREE_TEXT_MAX_LENGTH, FREE_TEXT_SOURCES, checkResponseOnlyFields, findRequestFreeText,
+  API_ENUMS, API_ENUM_KEYWORD, COACH_TEXT_MAX_LENGTH, CURATED_MARKER, FREE_TEXT_KEYWORD, FREE_TEXT_MAX_LENGTH, FREE_TEXT_SOURCES, checkResponseOnlyFields, findRequestFreeText,
   forEachSchema, lintSchemas, loadVocabularyContext, parseOpenApi, resolveRef,
 } from './openapi.mjs';
 
@@ -122,6 +122,12 @@ export const ADMIN_CATALOGUE_TEXT = [
   // Since admin 0.5.0 (ADR 0088 addendum 3): the name of the coffee a scanned barcode resolves to, from the
   // catalogue or the Open Food Facts cache, on the operator's barcode lookup only.
   { schema: 'AdminBarcodeLookup', property: 'name', source: 'open_food_facts', operations: ['adminGetBarcode'] },
+  // Since admin 0.14.0 (ADR 0086 point 1): the bean's catalogue name next to its shelf numbers, on the operator's
+  // shelf statistics only.
+  { schema: 'AdminShelfStatsItem', property: 'name', source: 'open_food_facts', operations: ['adminListShelfStats'] },
+  // Since admin 0.15.0 (ADR 0078 addendum section 7): the coach's answer in a session record, on the operator's
+  // session list only (the fifth exception of invariant 1).
+  { schema: 'AdminCoachSession', property: 'text', source: 'model_generated', operations: ['adminListCoachSessions'] },
   // Since admin 0.6.0 (ADR 0088 point 12, owner answer 6): the name and maker the model read off a pack, on the
   // operator's review card only. Its source is pack_reading, admin only.
   { schema: 'AdminCaptureProposal', property: 'name', source: ADMIN_PACK_READING_SOURCE, operations: ['adminListCaptureProposals'] },
@@ -168,6 +174,10 @@ export const ADMIN_ENUMS = {
   proposal_attribute: ['process', 'roast_level', 'origin', 'species', 'variety'],
   // Since admin 0.9.0 (M10-T12): the reasons of the tutorial rules file, ids and order, read from it.
   tutorial_text_reason: loadTutorialRules().reasons,
+  // Since admin 0.15.0 (ADR 0078 addendum section 7): the coach session records. The rule ids are those of
+  // backend/src/coach/answer.ts ANSWER_RULES, ids and order (pinned by test/coach-sessions.test.mjs).
+  coach_session_outcome: ['answered', 'not_coffee', 'unusable_answer'],
+  coach_answer_rule: ['incomplete', 'not_json', 'other_keys', 'unknown_topic', 'bad_change_ids', 'change_not_in_request', 'text_missing', 'text_length', 'link', 'markup', 'emoji', 'control_character', 'wrong_language'],
 };
 
 /**
@@ -869,17 +879,49 @@ export function lintAdminSchemas(doc) {
   // The typed curated text: lintSchemas' own table, with the admin's schemas.
   const typedText = Object.fromEntries(ADMIN_CURATED_TEXT.map((f) => [SCHEMAS_PREFIX + f.schema, { marker: CURATED_MARKER, maxLength: f.maxLength, label: 'curated text' }]));
   typedText[SCHEMAS_PREFIX + ADMIN_TUTORIAL_TEXT.schema] = { marker: TUTORIAL_MARKER, maxLength: ADMIN_TUTORIAL_TEXT.maxLength, label: 'tutorial text' };
-  // `model_generated` (the AI coach's answer, app contract 0.35.0) is not accepted here by accident: M15-T20 adds its own placement check (at most 600).
-  const modelProblems = [];
-  const findModel = (node, path) => {
-    if (Array.isArray(node)) node.forEach((child, i) => findModel(child, `${path}/${i}`));
-    else if (node !== null && typeof node === 'object') {
-      if (node[FREE_TEXT_KEYWORD] === MODEL_GENERATED_SOURCE) modelProblems.push(`${path}: ${FREE_TEXT_KEYWORD}: ${MODEL_GENERATED_SOURCE} is not allowed in the admin contract yet (M15-T20 adds its own placement check)`);
-      for (const [key, child] of Object.entries(node)) findModel(child, `${path}/${key}`);
-    }
+  // The coach's answer text of a session record (admin 0.15.0): lintSchemas caps free text at 200 and would
+  // refuse the source on its own, so only the one valid node is rewritten here; checkAdminCoachText holds the
+  // real rules (a string of 1 to 600, readOnly, nowhere else).
+  const sessionText = copy.components?.schemas?.[ADMIN_COACH_TEXT.schema]?.properties?.[ADMIN_COACH_TEXT.property];
+  if (isMap(sessionText) && sessionText[FREE_TEXT_KEYWORD] === MODEL_GENERATED_SOURCE && Number.isInteger(sessionText.maxLength)) {
+    sessionText.maxLength = Math.min(sessionText.maxLength, FREE_TEXT_MAX_LENGTH);
+  }
+  return lintSchemas(copy, typedText, [...FREE_TEXT_SOURCES, ADMIN_PACK_READING_SOURCE]);
+}
+
+/**
+ * The coach's answer text in a session record (ADR 0078 addendum section 7; the fifth exception of invariant 1):
+ * the property AdminCoachSession.text is a string of 1 to COACH_TEXT_MAX_LENGTH characters, readOnly, marked
+ * `x-free-text-from: model_generated`, without enum, pattern or format, and optional; the marker value exists
+ * nowhere else in the admin contract; only adminListCoachSessions returns the schema; no request reaches it.
+ * (The generic response-only and catalogue rules apply as well.)
+ */
+export const ADMIN_COACH_TEXT = { schema: 'AdminCoachSession', property: 'text', operationId: 'adminListCoachSessions', maxLength: COACH_TEXT_MAX_LENGTH };
+
+export function checkAdminCoachText(doc) {
+  const problems = [];
+  const { schema, property, operationId, maxLength } = ADMIN_COACH_TEXT;
+  const at = `#/components/schemas/${schema}/properties/${property}`;
+  const node = doc?.components?.schemas?.[schema]?.properties?.[property];
+  const expected = { type: 'string', minLength: 1, maxLength, readOnly: true, [FREE_TEXT_KEYWORD]: MODEL_GENERATED_SOURCE };
+  if (!isMap(node) || Object.entries(expected).some(([key, value]) => node[key] !== value) ||
+      Object.keys(node).some((key) => key !== 'description' && !(key in expected))) {
+    problems.push(`${at}: must be a string with ${JSON.stringify(expected)}`);
+  }
+  if ((doc?.components?.schemas?.[schema]?.required ?? []).includes(property)) problems.push(`#/components/schemas/${schema}: ${property} must stay optional (absent unless the outcome is answered)`);
+  const walk = (value, path) => {
+    if (Array.isArray(value)) value.forEach((item, i) => walk(item, [...path, i]));
+    if (!isMap(value)) return;
+    const here = '#/' + path.join('/');
+    if (value[FREE_TEXT_KEYWORD] === MODEL_GENERATED_SOURCE && here !== at) problems.push(`${here}: ${FREE_TEXT_KEYWORD}: ${MODEL_GENERATED_SOURCE} is only allowed on ${at}`);
+    for (const [key, item] of Object.entries(value)) walk(item, [...path, key]);
   };
-  findModel(copy, '#');
-  return [...modelProblems, ...lintSchemas(copy, typedText, [...FREE_TEXT_SOURCES.filter((source) => source !== MODEL_GENERATED_SOURCE), ADMIN_PACK_READING_SOURCE])];
+  walk(doc, []);
+  for (const { op, where } of operations(doc)) {
+    if (op.operationId !== operationId && op.responses !== undefined && reachableSchemas(doc, op.responses).has(schema)) problems.push(`${where}: its responses reach ${schema}; only ${operationId} may return it`);
+    if (reachableSchemas(doc, { parameters: op.parameters, requestBody: op.requestBody }).has(schema)) problems.push(`${where}: a request reaches ${schema}`);
+  }
+  return problems;
 }
 
 /**
@@ -1006,6 +1048,7 @@ export function checkAdminOpenApi(doc, audit, languages, vocabulary = undefined)
     ...checkAdminCuratedText(doc),
     ...checkAdminTutorialText(doc),
     ...checkAdminCatalogueText(doc),
+    ...checkAdminCoachText(doc),
     ...lintAdminSchemas(doc),
     ...checkAdminBindings(doc, audit, languages, vocabulary),
   ];

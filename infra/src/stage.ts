@@ -11,6 +11,8 @@ import {
   stackName,
 } from './config.ts';
 import type { StageName, StageSettings } from './config.ts';
+import { CupmarkOperationalAlarms } from './alarms.ts';
+import { CupmarkBudget } from './budget.ts';
 import { CupmarkHighlightDaily } from './highlight-daily.ts';
 import { CupmarkNightly } from './nightly.ts';
 import { CupmarkAdmin } from './admin.ts';
@@ -78,6 +80,9 @@ export class CupmarkStage extends Stage {
   public readonly nightly: CupmarkNightly;
   /** The daily Highlight lists (ADR 0095, M7-T146). */
   public readonly highlightDaily: CupmarkHighlightDaily;
+  /** Present only when `failureAlarms.enabled` (M19-T10, M19-T11). */
+  public readonly alarms: CupmarkOperationalAlarms | undefined;
+  public readonly budget: CupmarkBudget | undefined;
 
   public constructor(scope: Construct, props: CupmarkStageProps) {
     const env: Environment =
@@ -121,6 +126,23 @@ export class CupmarkStage extends Stage {
       settings: props.settings ?? STAGE_SETTINGS[props.stage],
       alertsTopic: this.nightly.alertsTopic,
     });
+
+    // M19-T10, M19-T11: operational alarms and the cost budget, only with the stage flag (the topic exists only then).
+    const alertsTopic = this.nightly.alertsTopic;
+    if (alertsTopic !== undefined) {
+      this.alarms = new CupmarkOperationalAlarms(this.core, 'OperationalAlarms', {
+        stage: props.stage,
+        topic: alertsTopic,
+        functionsScope: this.core,
+        apis: [
+          { part: 'api', httpApi: this.api.httpApi, stage: this.api.stage },
+          { part: 'admin-api', httpApi: this.admin.httpApi, stage: this.admin.stage },
+        ],
+        deadLetterQueue: this.admin.capture.analysis.deadLetterQueue,
+        coachLogGroup: this.api.coachFunction.logGroup,
+      });
+      this.budget = new CupmarkBudget(this.core, 'Budget', { stage: props.stage, topic: alertsTopic });
+    }
 
     // Resource tags (in the template), on top of the stack tags above.
     Tags.of(this).add(PROJECT_TAG_KEY, PROJECT_TAG_VALUE);

@@ -13,6 +13,12 @@ export type Barcode = z.infer<typeof BarcodeSchema>;
 export const CursorSchema = z.string().regex(new RegExp('^[A-Za-z0-9_-]{1,512}$', 'u'));
 export type Cursor = z.infer<typeof CursorSchema>;
 
+export const SyncCursorSchema = z.string().regex(new RegExp('^[A-Za-z0-9_-]{1,512}$', 'u'));
+export type SyncCursor = z.infer<typeof SyncCursorSchema>;
+
+export const IdempotencyKeySchema = z.string().regex(new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$', 'u'));
+export type IdempotencyKey = z.infer<typeof IdempotencyKeySchema>;
+
 export const CalendarDateSchema = z.string().refine(isFullDate, { error: 'Invalid date' });
 export type CalendarDate = z.infer<typeof CalendarDateSchema>;
 
@@ -694,8 +700,13 @@ export const ShelfEntryInputSchema = z.strictObject({
   bag_size: BagSizeSchema.optional(),
   price_band: PriceBandSchema.optional(),
   finished: z.boolean().optional(),
+  finished_date: CalendarDateSchema.optional(),
   position: z.int().min(0).max(9999).optional(),
   attribute_overrides: BeanAttributesSchema.optional(),
+}).superRefine((value, ctx) => {
+  if (isPresent(value, 'finished_date') && !isPresent(value, 'finished')) {
+    ctx.addIssue({ code: 'custom', message: 'finished_date requires finished', path: ['finished'] });
+  }
 });
 export type ShelfEntryInput = z.infer<typeof ShelfEntryInputSchema>;
 
@@ -709,6 +720,9 @@ export type ShelfEntry = z.infer<typeof ShelfEntrySchema>;
 export const ShelfEntryPageSchema = z.strictObject({
   items: z.array(ShelfEntrySchema).max(100),
   next_cursor: CursorSchema.optional(),
+  sync_cursor: SyncCursorSchema.optional(),
+  deleted_ids: z.array(IdSchema).max(100).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+  full_resync: z.boolean().optional(),
 });
 export type ShelfEntryPage = z.infer<typeof ShelfEntryPageSchema>;
 
@@ -781,6 +795,9 @@ export type Brew = z.infer<typeof BrewSchema>;
 export const BrewPageSchema = z.strictObject({
   items: z.array(BrewSchema).max(100),
   next_cursor: CursorSchema.optional(),
+  sync_cursor: SyncCursorSchema.optional(),
+  deleted_ids: z.array(IdSchema).max(100).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+  full_resync: z.boolean().optional(),
 });
 export type BrewPage = z.infer<typeof BrewPageSchema>;
 
@@ -799,6 +816,9 @@ export type Recipe = z.infer<typeof RecipeSchema>;
 export const RecipePageSchema = z.strictObject({
   items: z.array(RecipeSchema).max(100),
   next_cursor: CursorSchema.optional(),
+  sync_cursor: SyncCursorSchema.optional(),
+  deleted_ids: z.array(IdSchema).max(100).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+  full_resync: z.boolean().optional(),
 });
 export type RecipePage = z.infer<typeof RecipePageSchema>;
 
@@ -806,6 +826,8 @@ export const ConsentSchema = z.strictObject({
   contribute_to_aggregates: z.boolean(),
   ai_coach: z.boolean().optional(),
   coach_review: z.boolean().optional(),
+  sharing_opt_out: z.boolean().optional(),
+  contribute_shelf_statistics: z.boolean().optional(),
 });
 export type Consent = z.infer<typeof ConsentSchema>;
 
@@ -843,10 +865,17 @@ export const EntitlementSchema = z.strictObject({
 });
 export type Entitlement = z.infer<typeof EntitlementSchema>;
 
+export const SharingSchema = z.strictObject({
+  counts_in_aggregates: z.boolean(),
+  opt_out_available: z.boolean(),
+});
+export type Sharing = z.infer<typeof SharingSchema>;
+
 export const ProfileSchema = z.strictObject({
   locale: LocaleSchema,
   consent: ConsentSchema,
   entitlement: EntitlementSchema.optional(),
+  sharing: SharingSchema.optional(),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
@@ -976,6 +1005,7 @@ export type RankingStatus = z.infer<typeof RankingStatusSchema>;
 export const RankingItemSchema = z.strictObject({
   bean_id: IdSchema,
   overall: ScoreMeanSchema,
+  raters: RaterTotalSchema.optional(),
 });
 export type RankingItem = z.infer<typeof RankingItemSchema>;
 
@@ -985,6 +1015,25 @@ export const RankingPageSchema = z.strictObject({
   next_cursor: CursorSchema.optional(),
 });
 export type RankingPage = z.infer<typeof RankingPageSchema>;
+
+export const ShelfCommunityStatusSchema = z.enum(['ok', 'overall_only', 'not_enough_ratings', 'not_available', 'locked']);
+export type ShelfCommunityStatus = z.infer<typeof ShelfCommunityStatusSchema>;
+
+export const ShelfCommunityItemSchema = z.strictObject({
+  bean_id: IdSchema,
+  status: ShelfCommunityStatusSchema,
+  verified: z.boolean().optional(),
+  overall: ScoreMeanSchema.optional(),
+  raters: RaterTotalSchema.optional(),
+  buy_again_share: ShareSchema.optional(),
+  flavour_notes: z.array(FlavourNoteSchema).max(3).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+});
+export type ShelfCommunityItem = z.infer<typeof ShelfCommunityItemSchema>;
+
+export const ShelfCommunitySchema = z.strictObject({
+  items: z.array(ShelfCommunityItemSchema).max(50),
+});
+export type ShelfCommunity = z.infer<typeof ShelfCommunitySchema>;
 
 export const TutorialETagSchema = z.string().regex(new RegExp('^"[0-9]{1,7}"$', 'u')).refine((value) => codePointLength(value) <= 9, { error: 'Too long' });
 export type TutorialETag = z.infer<typeof TutorialETagSchema>;
@@ -1110,6 +1159,54 @@ export const CoachExplanationSchema = z.strictObject({
 });
 export type CoachExplanation = z.infer<typeof CoachExplanationSchema>;
 
+export const CoachShopPositionSchema = z.int().min(1).max(5);
+export type CoachShopPosition = z.infer<typeof CoachShopPositionSchema>;
+
+export const CoachShopFitPercentSchema = z.int().min(0).max(100);
+export type CoachShopFitPercent = z.infer<typeof CoachShopFitPercentSchema>;
+
+export const CoachShopCandidateSchema = z.strictObject({
+  position: CoachShopPositionSchema,
+  rank: CoachShopPositionSchema,
+  fit_percent: CoachShopFitPercentSchema,
+  roast_level: RoastLevelSchema.optional(),
+  process: ProcessSchema.optional(),
+  origin: OriginSchema.optional(),
+  species: SpeciesSchema.optional(),
+  variety: VarietySchema.optional(),
+  flavour_categories: z.array(FlavourCategorySchema).max(13).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+});
+export type CoachShopCandidate = z.infer<typeof CoachShopCandidateSchema>;
+
+export const CoachShopTasteSchema = z.strictObject({
+  rated_brews: z.int().min(1).max(100000),
+  well_rated_brews: z.int().min(1).max(100000),
+  roast_levels: z.array(RoastLevelSchema).max(5).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+  processes: z.array(ProcessSchema).max(5).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+  origins: z.array(OriginSchema).max(5).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+  flavour_categories: z.array(FlavourCategorySchema).max(5).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+});
+export type CoachShopTaste = z.infer<typeof CoachShopTasteSchema>;
+
+export const CoachShopRequestSchema = z.strictObject({
+  vocabulary_version: VocabularyVersionSchema,
+  language: LocaleSchema,
+  candidates: z.array(CoachShopCandidateSchema).min(2).max(5),
+  unknown_bags: z.int().min(0).max(3).optional(),
+  taste: CoachShopTasteSchema,
+});
+export type CoachShopRequest = z.infer<typeof CoachShopRequestSchema>;
+
+export const CoachShopExplanationSchema = z.strictObject({
+  topic: CoachTopicSchema,
+  candidate_positions: z.array(CoachShopPositionSchema).max(5).refine(hasUniqueItems, { error: 'Items must be unique' }),
+  text: CoachAnswerTextSchema.optional(),
+  language: LocaleSchema,
+  credits_left_this_month: CoachCreditsLeftSchema,
+  credits_allowance_this_month: CoachCreditsAllowanceSchema,
+});
+export type CoachShopExplanation = z.infer<typeof CoachShopExplanationSchema>;
+
 export const CoachStatusSchema = z.strictObject({
   available: z.boolean(),
   credits_left_this_month: CoachCreditsLeftSchema,
@@ -1131,6 +1228,8 @@ export const componentSchemas = {
   Id: IdSchema,
   Barcode: BarcodeSchema,
   Cursor: CursorSchema,
+  SyncCursor: SyncCursorSchema,
+  IdempotencyKey: IdempotencyKeySchema,
   CalendarDate: CalendarDateSchema,
   Timestamp: TimestampSchema,
   VocabularyVersion: VocabularyVersionSchema,
@@ -1224,6 +1323,7 @@ export const componentSchemas = {
   Consent: ConsentSchema,
   ProfileInput: ProfileInputSchema,
   Profile: ProfileSchema,
+  Sharing: SharingSchema,
   EntitlementState: EntitlementStateSchema,
   SubscriptionProduct: SubscriptionProductSchema,
   SubscriptionSource: SubscriptionSourceSchema,
@@ -1254,6 +1354,9 @@ export const componentSchemas = {
   RankingStatus: RankingStatusSchema,
   RankingItem: RankingItemSchema,
   RankingPage: RankingPageSchema,
+  ShelfCommunityStatus: ShelfCommunityStatusSchema,
+  ShelfCommunityItem: ShelfCommunityItemSchema,
+  ShelfCommunity: ShelfCommunitySchema,
   TutorialETag: TutorialETagSchema,
   TutorialRevision: TutorialRevisionSchema,
   TutorialContractVersion: TutorialContractVersionSchema,
@@ -1276,6 +1379,12 @@ export const componentSchemas = {
   CoachCreditsLeft: CoachCreditsLeftSchema,
   CoachCreditsAllowance: CoachCreditsAllowanceSchema,
   CoachExplanation: CoachExplanationSchema,
+  CoachShopPosition: CoachShopPositionSchema,
+  CoachShopFitPercent: CoachShopFitPercentSchema,
+  CoachShopCandidate: CoachShopCandidateSchema,
+  CoachShopTaste: CoachShopTasteSchema,
+  CoachShopRequest: CoachShopRequestSchema,
+  CoachShopExplanation: CoachShopExplanationSchema,
   CoachStatus: CoachStatusSchema,
   CoachRetryAfterSeconds: CoachRetryAfterSecondsSchema,
   CoachError: CoachErrorSchema,

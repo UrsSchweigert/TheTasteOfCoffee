@@ -454,10 +454,15 @@ final class RatingFormModel {
                 failure = nil
                 return true
             }
-            // A failed write puts the brew's saved fields back (`AccountStore.write`), so
-            // nothing half-made stays in the shared context for the engine to save.
-            try store.write {
-                try rate(store, brew, values)
+            // A write apart (`AccountStore.writeApart`): `rate` gets the brew of the write's own
+            // context, so a failure leaves nothing half-made in the shared context for the
+            // engine to save.
+            let localID = brewLocalID
+            try store.writeApart {
+                guard let written = try store.brew(localID: localID) else {
+                    throw WriteApartError.modelNotFound
+                }
+                try rate(store, written, values)
             }
             failure = nil
             didSave = true

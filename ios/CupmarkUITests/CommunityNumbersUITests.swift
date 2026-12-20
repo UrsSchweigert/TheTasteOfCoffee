@@ -136,7 +136,10 @@ final class CommunityNumbersUITests: XCTestCase {
     func testABeanUnderThreeRatersSaysNotEnoughRatingsYet() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "subscribed", communityArgument, "not-enough"])
         XCTAssertTrue(openBagWithAverages(app), "the bag with averages did not open")
-        XCTAssertTrue(element("coffee-averages-community-not-enough", in: app).waitForExistence(timeout: 15), "no 'not enough ratings' line")
+        let sentence = element("coffee-averages-community-not-enough", in: app)
+        XCTAssertTrue(sentence.waitForExistence(timeout: 15), "no 'not enough ratings' line")
+        XCTAssertEqual(sentence.label, "Not enough raters yet")
+        XCTAssertFalse(sentence.label.contains(where: \.isNumber), "a count in the sentence")
         let withCommunity = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND value CONTAINS %@", "coffee-average-row", "Community"))
         XCTAssertEqual(withCommunity.count, 0, "a number is shown for a bean under 3 raters")
     }
@@ -187,14 +190,14 @@ final class CommunityNumbersUITests: XCTestCase {
     /// its own text, on the bean scale (M2-T140).
     @MainActor
     func testTheCommunityMarkerAppearsOnlyAfterTheScoreIsSet() throws {
-        let app = UITestKit.launch(screen: "rating", extraArguments: [entitlementArgument, "subscribed", communityArgument, "full"])
+        let app = UITestKit.launch(screen: "rating", extraArguments: [entitlementArgument, "subscribed", communityArgument, "full", UITestKit.trafficArgument])
         XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 30), "rating did not appear")
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "rating-score-")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "the rating has no row of beans")
         XCTAssertTrue(UITestKit.scrollToMiddle(row, in: app, band: 0.15...0.8), "the first row of beans did not scroll into view")
         let community = app.descendants(matching: .any).matching(NSPredicate(format: "identifier ENDSWITH %@", "-community"))
-        // Give the read time to arrive: the ring must still be absent because no score is set.
-        Thread.sleep(forTimeInterval: 2)
+        // The read has arrived (positive sign: the stub answered it): the ring must still be absent because no score is set.
+        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["community": 1], in: app), "the community read was not answered")
         XCTAssertEqual(community.count, 0, "a community marker is shown before the score was set")
 
         var marker = community.firstMatch
@@ -218,10 +221,10 @@ final class CommunityNumbersUITests: XCTestCase {
     /// no button, no paywall.
     @MainActor
     func testALockedCommunityValueAfterABrewShowsNothing() throws {
-        let app = UITestKit.launch(screen: "rating", extraArguments: [entitlementArgument, "free", communityArgument, "forbidden"])
+        let app = UITestKit.launch(screen: "rating", extraArguments: [entitlementArgument, "free", communityArgument, "forbidden", UITestKit.trafficArgument])
         XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 30), "rating did not appear")
-        // Give the read time to arrive; the screen must stay without any community line.
-        Thread.sleep(forTimeInterval: 3)
+        // The read has arrived (positive sign: the stub answered it, 403); the screen must stay without any community line.
+        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["community": 1], in: app), "the community read was not answered")
         XCTAssertFalse(element("rating-community-upgrade", in: app).exists, "a locked line in the logging flow")
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "subscri")).firstMatch.exists, "a subscription prompt in the logging flow")
         XCTAssertFalse(element("paywall", in: app).exists, "the paywall opened in the logging flow")

@@ -19,6 +19,11 @@ export interface PaidDenied {
   readonly error: typeof ENTITLEMENT_REQUIRED;
 }
 
+/** Whether `user` has paid access at `now` (trial or subscribed): the same check as requirePaid, as a yes or no. */
+export async function hasPaidAccess(store: Pick<ApiStore, 'getProfileRecord'>, user: UserId, now: Date): Promise<boolean> {
+  return (await requirePaid(store, user, now)) === undefined;
+}
+
 /** Undefined when `user` has paid access at `now`; otherwise the 403 to return as is. */
 export async function requirePaid(store: Pick<ApiStore, 'getProfileRecord'>, user: UserId, now: Date): Promise<PaidDenied | undefined> {
   const record = await store.getProfileRecord(user);

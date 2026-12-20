@@ -70,6 +70,22 @@ For the one letter to the lawyer (#37); added to the questions of M12-T2 and M8-
 - **A CoffeeDB paid plan and what we send to it.** CoffeeDB will be used only by people with a subscription, on a paid plan (Pro, EUR 19 a month plus VAT, when it can be bought) or a written agreement. Our server sends CoffeeDB only ids, slugs and a country filter; never anything about a person. Does a paid plan change CoffeeDB's role (a supplier of data to us, not a processor of personal data)? Does the privacy text need more than "catalogue data comes from CoffeeDB; we send it nothing about you"? Do CoffeeDB's terms for a subscription app need the lawyer's look before the plan is bought?
 - **Locked teasers.** A free person sees short teasers ("with a subscription") where CoffeeDB data would be, never in the logging flow and never with CoffeeDB data in them. Is a teaser of this kind acceptable as advertising for our own subscription (no price shown; StoreKit shows it on the paywall)?
 
+## 5. Sharing always on, opt-out for subscribers (ADR 0102, owner 2026-12-16; supersedes ADR 0087; M20)
+
+For the one letter to the lawyer (#37). Planned, built dark: prod stays opt-in and off by default until the answer. The plan: every free person's coffees and ratings count in the community numbers with no switch; onboarding explains it; a person with a subscription may switch sharing off in Settings; when the subscription lapses the opt-out stops counting at the next nightly rebuild and the app shows a one-time notice. Aggregates still need 3 distinct raters; no names; nothing per person goes to roasters.
+
+- **Legal basis.** If sharing cannot be refused it is not a consent (Art. 4(11), 7(4)). Which basis carries it: contract (Art. 6(1)(b); the log works without sharing, only the community numbers need it, EDPB Guidelines 2/2019), legitimate interest (Art. 6(1)(f), with a balancing test and an objection right), or something else? Is "necessary for the functionality" defensible for the community numbers, and what may the text say about it?
+- **Consent or pay.** The only way out is a paid subscription (3.99 EUR a month). EDPB opinion 08/2024 on consent-or-pay: does it apply when the paid exit is a feature and not a consent? Must there be a free way to object (Art. 21) or an equivalent free alternative? What is the lowest-risk shape: paid opt-out, or "stop sharing" for everyone?
+- **The honesty of the text.** The text says sharing is part of how the community numbers work, never that the app stops without it (the log, statistics, advice, coach and export work without it). Is that wording enough for Art. 13 transparency? Final words in en and de, in onboarding (no switch, Skip does not skip it) and on the privacy page.
+- **Existing people.** Testers joined under an opt-in (some said no, some never chose). Is a one-time notice enough, or must they be asked again? Do ratings written before the change count?
+- **Lapse.** When an opted-out subscriber's subscription ends, ratings written during the opt-out count again at the next nightly rebuild, with a one-time notice. Is that acceptable, or must the person be asked, or must ratings written during the opt-out stay out?
+- **The trial.** Decided by the owner on 2026-12-16: the 30-day trial counts as free for the opt-out, so a trial person shares like a free person. Still ask the lawyer whether this is fair to the person.
+- **After a lapse.** Decided by the owner on 2026-12-16: when an opted-out subscriber lapses, all their ratings count again in the combined numbers, also those made while opted out (the server counts by entitlement at every nightly rebuild). The one-time notice says so; ask the lawyer whether the notice is enough.
+- **Shelf statistics.** The separate opt-in of ADR 0086 stays off by default and never pre-set. Confirm that it can stay a different purpose and an active opt-in beside the mandatory ratings.
+- **Roasters.** Combined numbers (at least 3 people) may be used to negotiate deals and discounts with roasters. Must the privacy page name roasters as receivers of combined numbers, and is that still anonymous data?
+- **App Privacy answers and App Review.** Which data types become "collected" for everyone, linked to the account or not, and any impact under App Review 5.1.1.
+- **Withdrawal and deletion.** A subscriber's opt-out removes the ratings at the next nightly rebuild (up to a day). Is that fast enough, and does it need a statement on the page? Account deletion removes everything as today.
+
 ## Companion site imprint (2026-12-10)
 
 - The imprint of the companion site gives the sole trader's name, postal address, an email address and the person responsible for the content (§ 18 para. 2 MStV), copied from the owner's existing site. It has no phone number, no VAT id and no consumer dispute sentence (VSBG / OS platform). Does the lawyer want any of these, and is an email address enough as the fast electronic contact?
@@ -86,3 +102,56 @@ For the one letter to the lawyer (#37); added to the questions of M12-T2 and M8-
 ## The public name Mokiva (M7-T129, ADR 0096, 2026-12-11)
 
 - The app's name in the consent text, the location texts and the camera text changes from Cupmark to Mokiva. The operator (the controller) is the same, so no new consent is asked. Please confirm that a name change alone needs no new notice to people who already use the app (assumption in the design note `docs/design/brand-rename-and-signature.md`).
+
+## Offers (M12-T2, ADR 0081, ADR 0093; for the one letter, #37, and the questions of M8-T29)
+
+Added 2026-12-19. Nothing is switched on before the answers (M12-T4); the offers switch stays off in prod until the owner's go (M12-T47). Apple guideline numbers are as the research report cites them; check the current text before relying on them.
+
+### A. Questions for the lawyer (one line each)
+
+1. Label: is "Anzeige", "Werbung" or "Bezahlter Link" the right word for a card that links to a shop, and is a listing that a roaster pays for an ad under German law?
+2. Is the label on the card itself ("Ad" / "Anzeige", visible in the teaser, not only after a tap) enough, and is the tag on the "Deals" row enough for the list that the person opens on purpose (section 4)?
+3. Does the DSA duty for ad transparency (Art. 26: that it is an ad, who paid, the main parameters) apply to us, and is the shop's name on the card enough for "who paid"?
+4. Price statements (PAngV): the app shows no price, only a percentage and a code; confirm that no price duty follows.
+5. Joint responsibility for a plain link to an affiliate network (UWG, DDG section 25, GDPR Art. 26): do the publisher terms of Awin and its data annex make us jointly responsible for its cookies?
+6. The privacy policy text for offers, in particular how Awin is named (a recipient, or a third party the person visits by their own tap) and the sentence on the anonymous counters.
+7. Is a redirect from our own domain (`GET /go/{placement_id}`, no cookie, nothing stored about the person) allowed by the network's terms and acceptable to the lawyer?
+8. Apple 3.2.2(iii) and 2.5.18 (no ads in widgets or notifications): is "never in a widget, a notification or a Live Activity" enough, and is the feedback screen enough as the way to report an ad?
+9. The coupon-code deal as a written agreement (one page, the owner's M12-T44): may the lawyer look at one before the first deal?
+10. For M13: does a first contact with a roaster by email or phone need prior consent (UWG section 7), or must it go by letter, a contact form the owner fills in, or a personal introduction? (The outreach file holds business data only, ADR 0106.)
+
+### B. App Privacy answers and privacy manifest: re-check before the switch is turned on
+
+The current manifest (`ios/Cupmark/PrivacyInfo.xcprivacy`) declares tracking off, no tracking domains and three collected types (User ID, Other User Content, Photos or Videos, each linked, app functionality only). Re-check each line against the build that ships the offers.
+
+- **Tracking: expected "No".** Nothing is passed to anyone: the app opens the redirect in Safari, and Awin or the shop see the person's browser, not our app or our data. No tracking prompt is expected. `NSPrivacyTracking` stays false; `NSPrivacyTrackingDomains` stays empty (the app itself does not contact the network's host; the browser does).
+- **No new data type collected: expected.** No new field about the person is sent. Check where the "Show offers" switch is kept: on the phone only means nothing to declare; if it goes to the server it is a setting linked to the account and the answer must say so.
+- **The anonymous counters** (`shown`, `tapped`, `opened_in_store`, per placement and day, ADR 0043, M4-T29): check that the answer given then (product interaction, not linked, not used for tracking) still says exactly what the counters do, and that the app's `shown` and `tapped` events still need the consent of the batcher.
+- **Purchase history** (StoreKit): unchanged. **Location:** unchanged ("not collected", used on the device).
+- **Required-reason APIs:** no new category expected; the `UserDefaults` reason (CA92.1) covers a switch kept in defaults.
+- **Deals and the redirect:** the server logs no IP address or user agent for `/go` (ADR 0081 point g); say so in the answers' notes for the owner, not as a data type.
+- **App Review notes and the age rating:** say that offers are links to physical goods opened in Safari, no digital goods and no payment other than In-App Purchase; check whether the age-rating or content questions ask about ads or links to outside shops and answer them truthfully.
+- **Done together with the sharing change** (section 5, ADR 0102): the answers for sharing always on are re-done in the same pass, so App Store Connect is changed once.
+
+### C. Public sentences to change (draft, for the owner's offline stream, M12-T46; the lawyer's wording wins)
+
+The companion page (`site/index.html`, `site/de/index.html`), the privacy policy and the App Store description take exactly these sentences unless the lawyer changes them.
+
+1. **The promise.** en: "No ads, no tracking. Clearly labelled offers only if you switch them on." de: "Keine Werbung, kein Tracking. Klar gekennzeichnete Angebote nur, wenn du sie einschaltest." With the "Deals" list (ADR 0093 point 8) the lawyer may prefer: en "... only if you switch them on or open the Deals list." de "... nur, wenn du sie einschaltest oder die Liste „Angebote“ öffnest."
+2. **Under every card** (the app strings; the lawyer confirms the label and the sentence). en: "Ad. Mokiva may earn a commission. It never changes a rating or a ranking." de: "Anzeige. Mokiva kann eine Provision erhalten. Sie ändert nie eine Bewertung oder ein Ranking."
+3. **Companion page, offers paragraph.** en: "Mokiva can show offers from roasters and shops, each marked as an ad. An offer never changes a rating, a number or a ranking, and a roaster's coffees are rated like every other. When you open an offer, your browser goes to the shop. We pass nothing about you on." de: "Mokiva kann Angebote von Röstereien und Shops zeigen, jedes als Anzeige gekennzeichnet. Ein Angebot ändert nie eine Bewertung, eine Zahl oder ein Ranking, und die Kaffees einer Rösterei werden wie alle anderen bewertet. Wenn du ein Angebot öffnest, geht dein Browser zum Shop. Wir geben nichts über dich weiter."
+4. **Privacy policy, offers.** en: "If you switch offers on or open the Deals list, we count anonymously, per offer and day, how often an offer was shown, tapped and opened. The count has no link to you. An offer opens through our server, which does not read your sign-in, does not store your IP address and sets no cookie. After that the shop, or its partner network (for example Awin), sees your browser like any website, and its own privacy policy applies." de: "Wenn du Angebote einschaltest oder die Liste „Angebote“ öffnest, zählen wir anonym, pro Angebot und Tag, wie oft ein Angebot gezeigt, angetippt und geöffnet wurde. Die Zahl hat keinen Bezug zu dir. Ein Angebot öffnet sich über unseren Server; er liest deine Anmeldung nicht, speichert deine IP-Adresse nicht und setzt kein Cookie. Danach sieht der Shop oder sein Partnernetzwerk (zum Beispiel Awin) deinen Browser wie jede Website, und dessen eigene Datenschutzerklärung gilt."
+5. **App Store description.** en: "No ads, no tracking. Clearly marked offers only if you switch them on." de: "Keine Werbung, kein Tracking. Klar gekennzeichnete Angebote nur, wenn du sie einschaltest."
+6. **Terms.** No price is stated anywhere (item A4); the terms need no new sentence about offers unless the lawyer asks for one.
+7. **The roaster QR link** (ADR 0105): the privacy page says the coffee link opens a static page of the site that keeps no access logs and has no script or counter.
+8. **Coupon codes.** A short line under the offer card, if the lawyer wants it: en "The code is the roaster's. We do not sell the coffee." de: "Der Code stammt von der Rösterei. Wir verkaufen den Kaffee nicht."
+
+## Shelf statistics (M16-T14, ADR 0086; wording approved by the owner 2026-12-19; for the one letter, #466 and M16-T15)
+Questions for the lawyer, one line each. The approved wording is in the ADR 0086 addendum of 2026-12-19.
+1. Is a separate opt-in, off by default, the right basis for counting a person's shelf (which coffees, finished or not, days a bag lasted) in per-coffee statistics that only the operator sees?
+2. The numbers are exact also for a coffee that only one or two people have, so an operator who knows a person may infer who it is. Is the plain sentence in the full text enough, or must it be stronger, or the statistics held back below a number of people?
+3. Every admin of the operator group sees the numbers. May the group stay, or must the route be limited to the owner?
+4. After a person withdraws, their shelf is no longer counted from then on. Numbers already counted stay in combined form. May they stay, or must they be recomputed without that person? Which sentence belongs in the privacy text?
+5. Is naming the commercial purpose ("negotiate deals and discounts with roasters") enough, and is "roasters get nothing about you personally" a promise we may make?
+6. Does the shelf statistics choice need its own record of consent (date, text version) beyond the stored flag?
+

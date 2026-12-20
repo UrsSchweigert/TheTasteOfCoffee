@@ -41,8 +41,8 @@ enum BrewPhotoFixtures {
         let shelfEntry = try entry ?? StoreFixtures.syncedShelfEntry(in: store)
         var values = try StoreFixtures.brewInput()
         values.brewedAt = try XCTUnwrap(API.Timestamp(millisecondsSince1970: values.brewedAt.millisecondsSince1970 + Int64(minute) * 60_000))
-        let brew = try StoredBrew(values, serverID: serverID)
-        try store.addBrew(brew, shelfEntry: shelfEntry, syncState: serverID == nil ? .pendingCreate : .synced)
+        var brew = try StoredBrew(values, serverID: serverID)
+        try store.addBrew(&brew, shelfEntry: shelfEntry, syncState: serverID == nil ? .pendingCreate : .synced)
         return brew
     }
 }

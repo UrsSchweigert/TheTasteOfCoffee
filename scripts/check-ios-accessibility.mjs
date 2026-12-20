@@ -15,7 +15,8 @@
 // - the UI-test start (M2-T33) is Debug only: every file in
 //   ios/Cupmark/UITestSupport/ is one `#if DEBUG ... #endif` block, and every
 //   mention of it elsewhere in ios/Cupmark and ios/CupmarkTests (the launch
-//   argument, a UITest... type, uiTest... names) is inside `#if DEBUG`, never in
+//   argument, a UITest... type, uiTest... names, and the carousel's
+//   CupmarkTilesPerPage launch argument, M19-T14) is inside `#if DEBUG`, never in
 //   its #else.
 //
 // Usage: node scripts/check-ios-accessibility.mjs
@@ -169,7 +170,7 @@ export function accessibilityProblems(source) {
   return problems;
 }
 
-const DEBUG_ONLY = /CupmarkUITest|\b(?:UITest|uiTest)[A-Z][A-Za-z0-9_]*/;
+const DEBUG_ONLY = /CupmarkUITest|CupmarkTilesPerPage|\b(?:UITest|uiTest)[A-Z][A-Za-z0-9_]*/;
 
 /**
  * Lines of `source` that mention the UI-test start outside an `#if DEBUG` block

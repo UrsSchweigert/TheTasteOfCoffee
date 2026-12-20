@@ -43,10 +43,10 @@ function parseCsv(text: string): string[][] {
 const PARAMETERS = ['method', 'dose_dg', 'water_g', 'water_temp_c', 'water_temp_special', 'brew_time_s', 'grind_normalised', 'grinder', 'grind_setting', 'water_type', 'milk', 'machine_strength', 'machine_amount'];
 const CRITERIA = ['aroma', 'flavour', 'aftertaste', 'acidity', 'body', 'sweetness', 'balance', 'overall'];
 const ORACLE: Record<string, Record<string, string>> = {
-  profile: { locale: 'locale', contribute_to_aggregates: 'consent.contribute_to_aggregates', ai_coach: 'consent.ai_coach', coach_review: 'consent.coach_review' },
+  profile: { locale: 'locale', contribute_to_aggregates: 'consent.contribute_to_aggregates', ai_coach: 'consent.ai_coach', coach_review: 'consent.coach_review', sharing_opt_out: 'consent.sharing_opt_out', contribute_shelf_statistics: 'consent.contribute_shelf_statistics' },
   shelf_entry: {
     shelf_entry_id: 'shelf_entry_id',
-    ...Object.fromEntries(['vocabulary_version', 'bean_id', 'purchase_date', 'roast_date', 'bag_size', 'price_band', 'finished', 'position'].map((f) => [f, `values.${f}`])),
+    ...Object.fromEntries(['vocabulary_version', 'bean_id', 'purchase_date', 'roast_date', 'bag_size', 'price_band', 'finished', 'finished_date', 'position'].map((f) => [f, `values.${f}`])),
     // The per-bag attribute override (ADR 0052, contract 0.14.0); the round trip is M2-T103.
     ...Object.fromEntries(['process', 'roast_level', 'origin', 'species', 'variety'].map((a) => [`attribute_overrides_${a}`, `values.attribute_overrides.${a}`])),
   },
@@ -211,6 +211,34 @@ describe('GET /export', () => {
     expect(byId.get(current.shelf_entry_id)).toBe('false');
   });
 
+  it('fills finished_date on shelf_entry rows from the stored value, empty when none and the profile flag contribute_shelf_statistics', async () => {
+    const h = harness();
+    const dated = ShelfEntrySchema.parse((await h.call('POST', '/shelf', { json: shelfBody({ finished: true, finished_date: '2026-11-30' }) })).body);
+    const plain = ShelfEntrySchema.parse((await h.call('POST', '/shelf', { json: shelfBody({ finished: true }) })).body);
+    await h.call('PUT', '/profile', { json: { locale: 'de', consent: { contribute_to_aggregates: false, contribute_shelf_statistics: true } } });
+    const [header, ...rows] = parseCsv((await h.call('GET', '/export')).result.body ?? '');
+    const col = (name: string): number => (header ?? []).indexOf(name);
+    const byId = new Map(rows.filter((row) => row[col('item_type')] === 'shelf_entry').map((row) => [row[col('shelf_entry_id')], row[col('finished_date')]]));
+    expect(byId.get(dated.shelf_entry_id)).toBe('2026-11-30');
+    expect(byId.get(plain.shelf_entry_id)).toBe('');
+    const profile = rows.find((row) => row[col('item_type')] === 'profile');
+    expect(profile?.[col('contribute_shelf_statistics')]).toBe('true');
+    expect(profile?.[col('finished_date')]).toBe('');
+  });
+
+  it('writes sharing_opt_out on the profile row as stored: true, false, or empty when never set', async () => {
+    const column = async (consent: Record<string, boolean>): Promise<string | undefined> => {
+      const h = harness();
+      await h.call('PUT', '/profile', { json: { locale: 'de', consent: { contribute_to_aggregates: false, ...consent } } });
+      const [header, ...rows] = parseCsv((await h.call('GET', '/export')).result.body ?? '');
+      const row = rows.find((r) => r[(header ?? []).indexOf('item_type')] === 'profile');
+      return row?.[(header ?? []).indexOf('sharing_opt_out')];
+    };
+    expect(await column({ sharing_opt_out: true })).toBe('true');
+    expect(await column({ sharing_opt_out: false })).toBe('false');
+    expect(await column({})).toBe('');
+  });
+
   it('an entry stored without finished is exported as false', () => {
     const csv = exportCsv({
       shelfEntries: [{ shelf_entry_id: '01JDQ8Z6V3W4X5Y6Z7A8B9C0D1', values: { vocabulary_version: 1, bean_id: BEAN, purchase_date: '2026-11-01' } }],
@@ -314,7 +342,7 @@ describe('GET /export', () => {
     const response = await h.call('GET', '/export');
     expect(response.status).toBe(500);
     expect(response.result.body).toBeUndefined();
-    expect(h.logs).toEqual([{ operation: 'exportData', status: 500, request_id: 'request-1', error: 'ExportTooLargeError' }]);
+    expect(h.logs).toEqual([{ operation: 'exportData', status: 500, request_id: 'request-1', error: 'ExportTooLargeError', fingerprint: (expect.stringMatching(/^[0-9a-f]{8}$/) as string) }]);
   });
 
   it('the documented capacity holds: a full brew row is under 400 bytes, so over 13,000 brews fit', () => {

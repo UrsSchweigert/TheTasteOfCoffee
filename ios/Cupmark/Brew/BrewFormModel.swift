@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Logging a brew of a shelf entry (M2-T19, docs/04 F2).
+/// Logging a brew of a shelf entry (docs/04 F2).
 ///
 /// - The screen edits `draft`, never a stored model. `save()` creates the brew and its outbox
 ///   operation through `AccountStore.addBrew` in one save, so it works offline and the sync
@@ -10,16 +10,16 @@ import Observation
 /// - `brewed_at` is the device's clock at the moment of the save.
 /// - The method starts as the one of the entry's latest brew, so a repeat brew needs no pick.
 ///   A blank form gives dose, water, temperature and grind their first values from the method's
-///   reference recipe (M14-T4, `method`): when it opens with a method already chosen (M14-T36) and
+///   reference recipe (`method`): when it opens with a method already chosen and
 ///   when a method is chosen. A stepper that is still not set starts
 ///   at the latest brew's value of that field (same method first, then any), or the middle of its
 ///   vocabulary range.
-/// - The form shows only the fields the method allows (M2-T26, `BrewDraft.allows(_:)`, the
+/// - The form shows only the fields the method allows (`BrewDraft.allows(_:)`, the
 ///   generated rules of the draft's vocabulary version: the bundled one, or for a repeat the
-///   version that keeps the copied brew's values, M9-T4); changing the method clears the others. The grinder is
+///   version that keeps the copied brew's values); changing the method clears the others. The grinder is
 ///   a pick list with an A to Z index and the grinders of recent brews; the grind setting is a
 ///   stepper on the grinder's own scale, hidden for a grinder without one.
-/// - A repeat (M2-T27, `BrewStart`) starts with every parameter of the last brew or of a
+/// - A repeat (`BrewStart`) starts with every parameter of the last brew or of a
 ///   recipe and the timer ready, so it can be saved with no further input. Saving can also
 ///   keep the parameters as a recipe (`keepsAsRecipe`): a new one, or, for a form started from
 ///   a recipe, that recipe replaced. The recipe is written in the same save as the brew.
@@ -42,7 +42,7 @@ final class BrewFormModel {
     static let recentGrinderLimit = 3
 
     /// The bag the brew is saved on: the one the form opened with, or the one the user chose
-    /// before the brew (`chooseBag(_:)`, M2-T70).
+    /// before the brew (`chooseBag(_:)`).
     private(set) var shelfEntryLocalID: UUID
     var draft: BrewDraft
     private(set) var bean: ShelfBeanSummary
@@ -55,36 +55,36 @@ final class BrewFormModel {
     /// Whether the form was started from a recipe this build may replace; `keepsAsRecipe`
     /// then replaces it instead of saving a new one.
     let replacesStartedRecipe: Bool
-    /// Whether saving also keeps the brew's parameters as a recipe (M2-T27). Off by default.
+    /// Whether saving also keeps the brew's parameters as a recipe. Off by default.
     var keepsAsRecipe = false
     /// The local id of the recipe kept with the saved brew, if any.
     private(set) var savedRecipeID: UUID?
     /// The brew a `.lastBrew` start copied, nil otherwise. The rating offers its rating when
-    /// neither the bag nor the bean has an earlier one (ADR 0026, Addendum M2-T27).
+    /// neither the bag nor the bean has an earlier one (ADR 0026, Addendum on repeat brews).
     let copiedBrewID: UUID?
 
     let store: AccountStore
-    /// The brew timer (M2-T21); stopping it fills `draft.brewTimeS`.
+    /// The brew timer; stopping it fills `draft.brewTimeS`.
     let timer: BrewTimerModel
     private let now: () -> Date
     private let calendar: Calendar
     /// The vocabulary version a new brew is written with: the bundled one; tests give another.
     private let appVersion: Int
-    /// The reference recipes a blank form takes its first values from (M14-T4): the bundled set.
+    /// The reference recipes a blank form takes its first values from: the bundled set.
     private let referenceRecipes: ReferenceRecipeSet
-    /// Settings > Brewing methods on this phone (M9-T5): which advanced methods the picker offers.
+    /// Settings > Brewing methods on this phone: which advanced methods the picker offers.
     private let methodSettings: BrewMethodSettings
     /// The method the form opened with (a repeat's, a recipe's, the bag's last one): the picker always lists it.
     private let openedMethod: Vocabulary.Method?
     /// The fields the person set or cleared with their own hand; a reference seed never changes them again.
     private var touchedFields: Set<BrewSeedField> = []
-    /// Success when the brew is written, a tick when the timer starts and stops (M14-T7).
+    /// Success when the brew is written, a tick when the timer starts and stops.
     private let haptics: any Haptics
     /// The latest brews on the device, newest first.
     private let recentBrews: [BrewDraft]
     /// Adds the brew to the entry, runs the last argument (the recipe kept with it, staged
-    /// after the brew's create) and saves (`AccountStore.addBrew`). Tests replace it to make
-    /// the write fail.
+    /// after the brew's create) and saves (`AccountStore.addBrew`). Called inside the form's write
+    /// apart, with the bag of the write's context. Tests replace it to make the write fail.
     private let addBrew: (AccountStore, StoredBrew, StoredShelfEntry, () throws -> Void) throws -> Void
 
     init(
@@ -99,7 +99,8 @@ final class BrewFormModel {
         methodSettings: BrewMethodSettings = .standard,
         appVersion: Int = Vocabulary.version,
         addBrew: @escaping (AccountStore, StoredBrew, StoredShelfEntry, () throws -> Void) throws -> Void = { store, brew, entry, stageMore in
-            try store.addBrew(brew, shelfEntry: entry, then: stageMore)
+            // The brew was made in the form's write apart: it is inserted into that write's context.
+            try store.addBrew(shelfEntry: entry, { brew }, then: stageMore)
         }
     ) {
         shelfEntryLocalID = localID
@@ -120,12 +121,12 @@ final class BrewFormModel {
             roastDate = entry.roastDate
             let copy = BrewFormModel.startingDraft(start, entry: entry, store: store, appVersion: appVersion)
             // A blank form that opens with a method already chosen (the bag's last used one) has that method's
-            // first values at once, not only after the method is changed (M14-T36).
+            // first values at once, not only after the method is changed.
             let opened = copy?.draft ?? BrewFormModel.blankDraft(method: entry.liveBrewsNewestFirst.first?.method, recipes: referenceRecipes, appVersion: appVersion)
             draft = opened
             openedMethod = opened.method
             // A copy of the bag's own last brew is a copy of the last brew to everything that asks (the note, the
-            // rating's offer); without one it is the blank form, and that is not a failure (M14-T2).
+            // rating's offer); without one it is the blank form, and that is not a failure.
             startedFrom = copy == nil ? .blank : (start == .ownLastBrew ? .lastBrew : start)
             replacesStartedRecipe = copy?.replaceable ?? false
             copiedBrewID = copy?.copiedBrewID
@@ -144,13 +145,13 @@ final class BrewFormModel {
         updateCanChangeBag()
     }
 
-    /// The countdown's default follows the method of the brew (M14-T68): the method's typical brew time, else its
+    /// The countdown's default follows the method of the brew: the method's typical brew time, else its
     /// class's fixed default. A time the person chose on the wheel stays (`BrewTimerModel.chosenTarget`).
     private func updateCountdownDefault() {
         timer.setDefaultTarget(BrewCountdown.defaultSeconds(method: draft.method, typical: draft.method.flatMap { method in referenceRecipes.typicalRange(for: method) }))
     }
 
-    /// The methods the picker offers (M9-T5, ADR 0071 point 2), by the vocabulary's `order`: the basic ones, the
+    /// The methods the picker offers (ADR 0071 point 2), by the vocabulary's `order`: the basic ones, the
     /// advanced ones switched on in Settings > Brewing methods, and always the method the form opened with and the
     /// one picked now, so a brew of an advanced method is repeated and shown with its method whatever the switches
     /// say. Read from the setting each time, so a change in Settings shows at once.
@@ -187,9 +188,9 @@ final class BrewFormModel {
         }
     }
 
-    /// The draft of a blank form with `method` chosen and nothing touched (M14-T36): the method's reference first
+    /// The draft of a blank form with `method` chosen and nothing touched: the method's reference first
     /// values, exactly what choosing that method in a blank form gives (`seedFromReference`); for a machine method
-    /// the two wheels at their middle step (M9-T6). A method without first values (batch filter) and no method give
+    /// the two wheels at their middle step. A method without first values (batch filter) and no method give
     /// the bare draft.
     private static func blankDraft(method: Vocabulary.Method?, recipes: ReferenceRecipeSet, appVersion: Int) -> BrewDraft {
         var draft = BrewDraft(method: method, appVersion: appVersion)
@@ -235,7 +236,7 @@ final class BrewFormModel {
         draft.setValue(nil, of: field)
     }
 
-    /// Sets `field` from the number sheet's wheel or a chip (M14-T15): moved into range and onto a step, as the
+    /// Sets `field` from the number sheet's wheel or a chip: moved into range and onto a step, as the
     /// stepper would, and a touched field like any other (a seed never overwrites it).
     func setValue(_ value: Double, of field: BrewNumberField) {
         touchedFields.insert(BrewSeedField(field))
@@ -260,17 +261,17 @@ final class BrewFormModel {
         return referenceRecipes.chipValues(for: field, method: method)
     }
 
-    // MARK: - The method and its first values (M14-T4)
+    // MARK: - The method and its first values
 
-    /// The method of the brew. A blank form that opens with a method has its first values at once (M14-T36,
-    /// `blankDraft`). Choosing one in a blank form gives dose, water, temperature and grind their first
+    /// The method of the brew. A blank form that opens with a method has its first values at once
+    /// (`blankDraft`). Choosing one in a blank form gives dose, water, temperature and grind their first
     /// values from the method's reference recipe (`ReferenceRecipeSet.seedRecipe(for:)`), where the recipe defines
     /// them and the method allows them. Choosing another method seeds again, but only the fields the person has not
-    /// touched: a value they set or cleared stays (unless the new method does not allow the field at all, M2-T26). A
+    /// touched: a value they set or cleared stays (unless the new method does not allow the field at all). A
     /// form that copies a brew or a recipe is never seeded: the copy wins. Earlier brews of the method on the phone
-    /// do not hold the seed back (M14-T33: they often hold the old untouched start, 52.5 g, so they are no help); the
+    /// do not hold the seed back (they often hold the old untouched start, 52.5 g, so they are no help); the
     /// person's own latest value is still where a stepper starts that the seed left unset (`seed(for:)`). A machine
-    /// method (fully automatic, pod machine) has its two wheels at their middle step (M9-T6). A method without
+    /// method (fully automatic, pod machine) has its two wheels at their middle step. A method without
     /// reference recipes (batch filter) seeds nothing, and the steppers start where they always did.
     var method: Vocabulary.Method? {
         get { draft.method }
@@ -303,7 +304,7 @@ final class BrewFormModel {
         draft.value(of: field).map { value in BrewFormat.value(value, of: field, locale: locale) }
     }
 
-    /// What VoiceOver reads as a stepper's value (M2-T33): a value with a unit as shown
+    /// What VoiceOver reads as a stepper's value: a value with a unit as shown
     /// ("18.5 g", "94°C"), the normalised grind, which has none, on its scale ("4.5 of 10").
     func spokenValueText(of field: BrewNumberField, locale: Locale = .current) -> String? {
         guard let text = valueText(of: field, locale: locale) else {
@@ -325,7 +326,7 @@ final class BrewFormModel {
         }
     }
 
-    // MARK: - Machine wheels (M9-T6, ADR 0071)
+    // MARK: - Machine wheels (ADR 0071)
 
     /// The strength wheel of a machine method. A pick (also "not set") is the person's own: a later method change
     /// seeds it no more.
@@ -346,9 +347,9 @@ final class BrewFormModel {
         }
     }
 
-    // MARK: - Method rules, grinder and grind setting (M2-T26)
+    // MARK: - Method rules, grinder and grind setting
 
-    /// The water field is named "In the cup" for this method (espresso, M2-T154), "Water" otherwise.
+    /// The water field is named "In the cup" for this method (espresso), "Water" otherwise.
     var isWaterInTheCup: Bool {
         draft.method?.measuresInTheCup == true
     }
@@ -427,7 +428,7 @@ final class BrewFormModel {
         return BrewFormat.grindSetting(setting, on: range, locale: locale)
     }
 
-    /// The grind setting as VoiceOver reads it, on the grinder's own scale ("12 of 40", M2-T33).
+    /// The grind setting as VoiceOver reads it, on the grinder's own scale ("12 of 40").
     func spokenGrindSettingText(locale: Locale = .current) -> String? {
         guard let range = draft.grindSettingRange, let text = grindSettingText(locale: locale) else {
             return nil
@@ -452,9 +453,9 @@ final class BrewFormModel {
         BrewDerivedValues.daysSinceRoast(roastDate: roastDate, brewedAt: now(), calendar: calendar)
     }
 
-    // MARK: - Brew timer (M2-T21)
+    // MARK: - Brew timer
 
-    /// Starts the brew timer, with a tick when it was not running (M14-T7). The brew time already
+    /// Starts the brew timer, with a tick when it was not running. The brew time already
     /// set stays until the timer is stopped.
     func startTimer() {
         let wasRunning = timer.isRunning
@@ -464,7 +465,7 @@ final class BrewFormModel {
         }
     }
 
-    /// Stops the brew timer, with a tick when it was running (M14-T7), and sets `brew_time_s` to
+    /// Stops the brew timer, with a tick when it was running, and sets `brew_time_s` to
     /// the time it ran, clamped to its vocabulary range.
     func stopTimer(locale: Locale = .current) {
         let wasRunning = timer.isRunning
@@ -514,33 +515,38 @@ final class BrewFormModel {
                 throw LocalStoreError.invalidDate
             }
             // The draft's version: the bundled one, or the older one whose rules a copied brew's
-            // values need (a fully automatic brew in grams, M9-T4).
+            // values need (a fully automatic brew in grams).
             let version = draft.vocabularyVersion
-            let brew = StoredBrew(
-                vocabularyVersion: version,
-                brewedAtMilliseconds: brewedAt.millisecondsSince1970,
-                methodID: parameters.method.rawValue
-            )
-            brew.setParameters(parameters)
-            // A failed write puts the entry's saved fields back (`AccountStore.write`), so
-            // nothing half-made stays in the shared context for the engine to save. The recipe,
-            // if kept, is staged after the brew and saved in the brew's one save, so its create
-            // goes out after the brew's and a recipe waiting for a retry never holds the brew
-            // and its rating.
-            let recipeID = try store.write { () throws -> UUID? in
-                var recipe: StoredRecipe?
-                try addBrew(store, brew, entry) {
+            let entryID = entry.localID
+            // A write apart (`AccountStore.writeApart`): the brew is made in its body and put on
+            // the bag of the write's own context, so a failure leaves nothing half-made in the
+            // shared context for the engine to save. The body hands back local ids only. The
+            // recipe, if kept, is staged after the brew and saved in the brew's one save, so its
+            // create goes out after the brew's and a recipe waiting for a retry never holds the
+            // brew and its rating.
+            let written = try store.writeApart { () throws -> (brew: UUID, recipe: UUID?) in
+                guard let stored = try store.shelfEntry(localID: entryID) else {
+                    throw WriteApartError.modelNotFound
+                }
+                let brew = StoredBrew(
+                    vocabularyVersion: version,
+                    brewedAtMilliseconds: brewedAt.millisecondsSince1970,
+                    methodID: parameters.method.rawValue
+                )
+                brew.setParameters(parameters)
+                var recipeID: UUID?
+                try addBrew(store, brew, stored) {
                     if self.keepsAsRecipe {
-                        recipe = try self.stageRecipe(parameters, storedWith: version)
+                        recipeID = try self.stageRecipe(parameters, storedWith: version).localID
                     }
                 }
-                return recipe?.localID
+                return (brew.localID, recipeID)
             }
             failure = nil
-            savedRecipeID = recipeID
-            savedBrewID = brew.localID
+            savedRecipeID = written.recipe
+            savedBrewID = written.brew
             haptics.play(.brewSaved)
-            return brew.localID
+            return written.brew
         } catch {
             failure = .saveFailed
             return nil
@@ -575,9 +581,9 @@ final class BrewFormModel {
         return true
     }
 
-    // MARK: - The bag of the brew (M2-T70)
+    // MARK: - The bag of the brew
 
-    /// The bags the brew can be on: the bags on the shelf now (not finished, M2-T68), as the
+    /// The bags the brew can be on: the bags on the shelf now (not finished), as the
     /// shelf lists them (name, score and the picture's id), newest purchase first. Read from the
     /// store each time, so a bag added or finished meanwhile is respected.
     func bagChoices() -> [ShelfRow] {
@@ -614,7 +620,7 @@ final class BrewFormModel {
         }
         if startedFrom == .blank {
             let previousMethod = (try? store.shelfEntry(localID: shelfEntryLocalID))?.liveBrewsNewestFirst.first?.method
-            // Still as the form opened (the previous bag's method with its first values, M14-T36): the new bag's
+            // Still as the form opened (the previous bag's method with its first values): the new bag's
             // method takes its place, with its own first values.
             if draft == BrewFormModel.blankDraft(method: previousMethod, recipes: referenceRecipes, appVersion: appVersion), let method = entry.liveBrewsNewestFirst.first?.method {
                 draft = BrewFormModel.blankDraft(method: method, recipes: referenceRecipes, appVersion: appVersion)
@@ -632,7 +638,7 @@ final class BrewFormModel {
         return true
     }
 
-    /// The methods of the person's brews on the phone (one id per brew), for which tutorial is free (M12-T29). A read
+    /// The methods of the person's brews on the phone (one id per brew), for which tutorial is free. A read
     /// failure gives none.
     func brewMethodIDs() -> [String] {
         ((try? store.brewsNewestFirst()) ?? []).map(\.methodID)

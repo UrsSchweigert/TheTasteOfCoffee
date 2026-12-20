@@ -1,4 +1,4 @@
-// Making the small picture (M7-T93; ADR 0072 option A2; ADR 0011 for the
+// Making the small picture (ADR 0072 option A2; ADR 0011 for the
 // stripping). The input is a third party's file, so:
 //
 // - An interlaced PNG is refused (its decoder has no bound on what it inflates).
@@ -6,7 +6,7 @@
 //   JPEG (FF D8 FF), PNG (the 8-byte signature) or WebP (RIFF....WEBP).
 //   Anything else is refused.
 // - The size is read from the header before anything is decoded; more than
-//   MAX_PIXELS (9 million, 3000 x 3000; M7-T109, shops serve pictures of 4 to
+//   MAX_PIXELS (9 million, 3000 x 3000; shops serve pictures of 4 to
 //   8 megapixels) is refused, so a small file that claims to be huge cannot
 //   exhaust the function's memory.
 // - Decoding needs far more memory than the file: measured at 9 megapixels,
@@ -17,7 +17,7 @@
 //   function's memory is known (Lambda's AWS_LAMBDA_FUNCTION_MEMORY_SIZE),
 //   a picture whose decode would not fit is refused as `too_big` from its
 //   header, before decoding, instead of the function being killed
-//   (pixelBudget; ADR 0072 addendum of M7-T109). With enough memory the only
+//   (pixelBudget; ADR 0072 addendum). With enough memory the only
 //   limit is MAX_PIXELS.
 // - A JPEG must hold exactly one frame header in the whole file (walked to
 //   its end, through the scans), before its first scan, with at most four
@@ -45,7 +45,7 @@ export const MAX_PIXELS = 9_000_000;
 export const MEMORY_RESERVE_MB = 110;
 /**
  * Peak memory of a decode in bytes per pixel, over what the function holds
- * anyway (ADR 0072 addendum, M7-T109). Measured with pictures of 2 to 9
+ * anyway (ADR 0072 addendum). Measured with pictures of 2 to 9
  * megapixels; the smaller ones cost more a pixel (a fixed part of 20 to
  * 30 MB is in it), so the numbers are the highest seen, rounded up:
  * PNG 33, PNG with 16 bits a sample 60, WebP 17, and for a JPEG by its
@@ -235,7 +235,7 @@ function jpegSize(bytes: Uint8Array): Size | undefined {
   let inScan = false;
   /** Where the first scan's data begins. */
   let firstScan = bytes.length;
-  /** Scan headers seen, the components of the frame and of the first scan: libjpeg buffers every coefficient of the picture unless one scan holds all the components (M7-T109, ADR 0090). */
+  /** Scan headers seen, the components of the frame and of the first scan: libjpeg buffers every coefficient of the picture unless one scan holds all the components (ADR 0090). */
   let scans = 0;
   let frameComponents = 0;
   let firstScanComponents = 0;
@@ -336,7 +336,7 @@ export function sniffPicture(bytes: Uint8Array): Sniffed | undefined {
   return found === undefined ? undefined : { type: found.type, width: found.width, height: found.height };
 }
 
-/** `sniffPicture` with what the memory of a decode depends on: a JPEG's coefficient load (components, by their sampling) and whether it is progressive (M7-T109, ADR 0090). */
+/** `sniffPicture` with what the memory of a decode depends on: a JPEG's coefficient load (components, by their sampling) and whether it is progressive (ADR 0090). */
 export function sniffPictureDetail(bytes: Uint8Array): (Sniffed & Pick<Size, 'load' | 'progressive'>) | undefined {
   const found = sniff(bytes);
   if (found === undefined) return undefined;

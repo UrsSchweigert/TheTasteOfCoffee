@@ -50,16 +50,16 @@ final class ShelfOrderTests: XCTestCase {
     private func shelf(_ positions: [Int?], in store: AccountStore, server: FakeSyncServer? = nil) throws -> [StoredShelfEntry] {
         let apiBean = try StoreFixtures.bean()
         server?.backend.seed(bean: apiBean)
-        let bean = StoredBean(apiBean)
-        try store.addBean(bean, syncState: .synced)
+        var bean = StoredBean(apiBean)
+        try store.addBean(&bean, syncState: .synced)
         var entries: [StoredShelfEntry] = []
         for (index, position) in positions.enumerated() {
             let serverID = FakeSyncBackend.id(300 + index)
             let input = try values(position: position)
             server?.backend.seed(shelfEntry: serverID, input)
-            let entry = StoredShelfEntry(input, serverID: serverID)
+            var entry = StoredShelfEntry(input, serverID: serverID)
             entry.createdAt = start.addingTimeInterval(Double(-60 * index))
-            try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+            try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
             entries.append(entry)
         }
         return entries
@@ -74,21 +74,18 @@ final class ShelfOrderTests: XCTestCase {
     }
 
     /// Counts the store's saves from now on.
-    private final class SaveCounter: @unchecked Sendable {
-        private let lock = NSLock()
-        private var saves = 0
+    /// Counts the store's saves. The observer's closure holds only the count (`Locked`), not the counter.
+    private final class SaveCounter {
+        private let saves = Locked(0)
         private var observer: NSObjectProtocol?
 
-        var count: Int { lock.withLock { saves } }
+        var count: Int { saves.value }
 
         init(_ store: AccountStore) {
-            observer = NotificationCenter.default.addObserver(forName: AccountStore.didSaveNotification, object: store, queue: nil) { [weak self] _ in
-                self?.increment()
+            let saves = saves
+            observer = NotificationCenter.default.addObserver(forName: AccountStore.didSaveNotification, object: store, queue: nil) { _ in
+                saves.change { count in count += 1 }
             }
-        }
-
-        private func increment() {
-            lock.withLock { saves += 1 }
         }
 
         deinit {
@@ -449,8 +446,9 @@ final class ShelfOrderTests: XCTestCase {
         XCTAssertEqual(harness.server.backend.shelfEntries[e[0].serverID ?? ""]?.position, 1)
 
         // Another edit of a bag sends its position again (a PUT is a full replace).
-        e[1].bagSize = try StoreFixtures.last(Vocabulary.BagSize.self)
-        try harness.store.markUpdated(e[1])
+        try harness.store.update(e[1]) { item in
+            item.bagSize = try StoreFixtures.last(Vocabulary.BagSize.self)
+        }
         result = await harness.engine.drain()
         XCTAssertEqual(result, .idle)
         XCTAssertEqual(try sentPosition(try XCTUnwrap(harness.server.requests.last)), 0)
@@ -512,35 +510,48 @@ final class ShelfOrderTests: XCTestCase {
         XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
     }
 
-    /// The check after an unanswered create (ADR 0025) matches the position too, with the one
-    /// helper of the pull: the server's copy of the sent body is adopted, an entry that differs
-    /// only in its position is not.
-    func testAnUnansweredCreateIsAdoptedWithItsPositionAndNotMatchedToAnotherPosition() async throws {
-        for (serverPosition, adopted) in [(0, true), (5, false)] {
-            let harness = try makeHarness()
-            let apiBean = try StoreFixtures.bean()
-            harness.server.backend.seed(bean: apiBean)
-            let bean = StoredBean(apiBean)
-            try harness.store.addBean(bean, syncState: .synced)
-            let entry = StoredShelfEntry(try values())
-            try harness.store.addShelfEntry(entry, bean: bean, inFront: true)
-            XCTAssertEqual(entry.position, 0)
-            harness.server.backend.seed(shelfEntry: FakeSyncBackend.id(980), try values(position: serverPosition))
-            let operation = try XCTUnwrap(try harness.store.nextOutboxOperation())
-            operation.sentWithoutAnswer = true
-            try harness.store.save()
-
-            let result = await harness.engine.drain()
-
-            XCTAssertEqual(result, .idle)
-            if adopted {
-                XCTAssertEqual(harness.server.log, ["GET /shelf"])
-                XCTAssertEqual(entry.serverID, FakeSyncBackend.id(980))
-            } else {
-                XCTAssertEqual(harness.server.log, ["GET /shelf", "POST /shelf"])
-                XCTAssertEqual(try sentPosition(try XCTUnwrap(harness.server.requests.last)), 0)
+    /// A create repeated after a lost answer (ADR 0025, M19-T64) sends the body it sent then, position included, with
+    /// the same key: the server answers the entry it stored and keeps one, in front.
+    func testAnUnansweredCreateIsAnsweredByItsKeyWithItsPosition() async throws {
+        let harness = try makeHarness()
+        let apiBean = try StoreFixtures.bean()
+        harness.server.backend.seed(bean: apiBean)
+        var bean = StoredBean(apiBean)
+        try harness.store.addBean(&bean, syncState: .synced)
+        let backend = harness.server.backend
+        let posts = Counter()
+        backend.setOverride { request in
+            guard request.method == "POST", posts.next() == 0 else {
+                return nil
             }
-            XCTAssertEqual(entry.position, 0)
+            _ = try backend.respond(request)
+            throw URLError(.networkConnectionLost)
+        }
+        var entry = StoredShelfEntry(try values())
+        try harness.store.addShelfEntry(&entry, bean: bean, inFront: true)
+        XCTAssertEqual(entry.position, 0)
+
+        _ = await harness.engine.drain()
+        harness.clock.advance(60)
+        let result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(harness.server.log, ["POST /shelf", "POST /shelf"])
+        XCTAssertEqual(try harness.server.requests.map { request in try sentPosition(request) }, [0, 0])
+        XCTAssertEqual(backend.shelfEntries.count, 1)
+        XCTAssertEqual(entry.serverID, backend.shelfEntries.keys.first)
+        XCTAssertEqual(entry.position, 0)
+    }
+
+    /// Counts calls across threads.
+    private final class Counter: Sendable {
+        private let value = Locked(0)
+
+        func next() -> Int {
+            value.change { value in
+                defer { value += 1 }
+                return value
+            }
         }
     }
 }

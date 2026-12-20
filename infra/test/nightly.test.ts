@@ -8,6 +8,7 @@ import {
   ERRORS_ALARM_PERIOD_SECONDS,
   MISSING_RUN_ALARM_PERIOD_HOURS,
   NIGHTLY_MEMORY_MB,
+  NIGHTLY_SCAN_SEGMENTS,
   NIGHTLY_TIMEOUT_SECONDS,
   STAGES,
   STAGE_SETTINGS,
@@ -44,6 +45,10 @@ function build(stage: StageName, settings: StageSettings): { template: Template;
 
 const ofType = (all: Record<string, Resource>, type: string): [string, Resource][] =>
   Object.entries(all).filter(([, r]) => r.Type === type);
+
+/** The alarms of the nightly and the daily Highlight jobs; the operational alarms (M19-T10) are pinned in alarms.test.ts. */
+const jobAlarms = (all: Record<string, Resource>): [string, Resource][] =>
+  ofType(all, 'AWS::CloudWatch::Alarm').filter(([id]) => !id.includes('OperationalAlarms'));
 
 describe('the stage settings in infra/src/config.ts', () => {
   it('have the failure alarms off for dev and prod, and the prod schedule disabled', () => {
@@ -87,13 +92,14 @@ describe.each(STAGES)('stage %s, default settings', (stage) => {
   it('is a Node 22 arm64 function with 300 s, 512 MB, no VPC and no concurrency setting', () => {
     expect(NIGHTLY_TIMEOUT_SECONDS).toBe(300);
     expect(NIGHTLY_MEMORY_MB).toBe(512);
+    expect(NIGHTLY_SCAN_SEGMENTS).toBe(4);
     expect(fn?.[1].Properties).toMatchObject({
       Runtime: 'nodejs22.x',
       Architectures: ['arm64'],
       Handler: 'index.handler',
       Timeout: 300,
       MemorySize: 512,
-      Environment: { Variables: { TABLE_NAME: { Ref: tableId }, NODE_OPTIONS: '--enable-source-maps' } },
+      Environment: { Variables: { TABLE_NAME: { Ref: tableId }, SCAN_SEGMENTS: '4', NODE_OPTIONS: '--enable-source-maps' } },
     });
     expect(fn?.[1].Properties.VpcConfig).toBeUndefined();
     expect(fn?.[1].Properties.ReservedConcurrentExecutions).toBeUndefined();
@@ -107,7 +113,7 @@ describe.each(STAGES)('stage %s, default settings', (stage) => {
   it('has a role with exactly the log and table statements, on the table ARN only, and the boundary', () => {
     const policies = role?.Properties.Policies as { PolicyDocument: { Statement: Statement[] } }[];
     const statements = policies.flatMap((p) => p.PolicyDocument.Statement);
-    expect(statements.map((s) => s.Sid)).toEqual(['Logs', 'ScanTable', 'WriteAggregates', 'WriteAudit']);
+    expect(statements.map((s) => s.Sid)).toEqual(['Logs', 'ScanTable', 'WriteAggregates', 'WriteAudit', 'SharingSwitch', 'WriteShelfStats', 'ShelfStatsSwitch']);
     // Scan carries no key, so it has no key condition; exactly the table ARN (no index, no stream).
     expect(statements[1]).toEqual({ Sid: 'ScanTable', Effect: 'Allow', Action: 'dynamodb:Scan', Resource: { 'Fn::GetAtt': [tableId, 'Arn'] } });
     // Writes: only BEAN# and RANK# partitions (DeleteItem and PutItem stay: batch sub-requests are authorised against them).
@@ -234,7 +240,7 @@ describe.each(STAGES)('stage %s, failure alarms flag', (stage) => {
   describe('on', () => {
     const { template, all, violations } = build(stage, { failureAlarms: { enabled: true }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox' });
     const topicId = ofType(all, 'AWS::SNS::Topic')[0]?.[0];
-    const alarms = ofType(all, 'AWS::CloudWatch::Alarm').map(([, r]) => r.Properties);
+    const alarms = jobAlarms(all).map(([, r]) => r.Properties);
     const errors = alarms.find((a) => a.MetricName === 'Errors');
     const missing = alarms.find((a) => a.MetricName === 'Invocations');
 
@@ -294,6 +300,7 @@ describe.each(STAGES)('stage %s, failure alarms flag', (stage) => {
       expect(policies).toHaveLength(1);
       const props = policies[0]?.[1].Properties as { Topics: unknown[]; PolicyDocument: { Statement: Statement[] } };
       expect(props.Topics).toEqual([{ Ref: topicId }]);
+      // The budget statement (M19-T11) is pinned in full in alarms.test.ts.
       expect(props.PolicyDocument.Statement).toEqual([
         {
           Sid: 'CloudWatchAlarmsOfThisAccountMayPublish',
@@ -308,6 +315,7 @@ describe.each(STAGES)('stage %s, failure alarms flag', (stage) => {
             },
           },
         },
+        expect.objectContaining({ Sid: 'BudgetsOfThisAccountMayPublish' }),
       ]);
     });
 
@@ -323,7 +331,7 @@ describe.each(STAGES)('stage %s, failure alarms flag', (stage) => {
     it('adds no resource with a monthly fee beyond the three alarms', () => {
       const types = Object.values(all).map((r) => r.Type);
       expect(types.filter((t) => FORBIDDEN.test(t))).toEqual([]);
-      expect(types.filter((t) => t === 'AWS::CloudWatch::Alarm')).toHaveLength(3);
+      expect(jobAlarms(all)).toHaveLength(3);
       expect(types.filter((t) => t.startsWith('AWS::CloudWatch::') && t !== 'AWS::CloudWatch::Alarm')).toEqual([]);
     });
   });
@@ -335,14 +343,14 @@ describe('prod while the schedule is disabled', () => {
     expect(violations).toBe('');
     const schedule = ofType(all, 'AWS::Scheduler::Schedule').find(([, r]) => r.Properties.Name === 'cupmark-prod-nightly-aggregates')?.[1];
     expect(schedule?.Properties.State).toBe('DISABLED');
-    const metrics = ofType(all, 'AWS::CloudWatch::Alarm').map(([, r]) => r.Properties.MetricName);
+    const metrics = jobAlarms(all).map(([, r]) => r.Properties.MetricName);
     expect(metrics).toEqual(['Errors', 'Errors']);
     expect(ofType(all, 'AWS::SNS::Topic')).toHaveLength(1);
   });
 
   it('has both alarms once the schedule is enabled', () => {
     const { all } = build('prod', { failureAlarms: { enabled: true }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox' });
-    const metrics = ofType(all, 'AWS::CloudWatch::Alarm').map(([, r]) => r.Properties.MetricName).sort();
+    const metrics = jobAlarms(all).map(([, r]) => r.Properties.MetricName).sort();
     expect(metrics).toEqual(['Errors', 'Errors', 'Invocations']);
   });
 });

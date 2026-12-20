@@ -73,8 +73,8 @@ struct HomeSceneLayout: Equatable, Sendable {
     static let controlsInset: CGFloat = 16
 
     /// The height of the whole carousel row: the scene and, when the carousel is paged, the controls.
-    func rowHeight(hasControls: Bool) -> CGFloat {
-        hasControls ? height + Self.controlsSpacing + Self.controlsHeight : height
+    func rowHeight(hasControls: Bool, extra: CGFloat = 0) -> CGFloat {
+        (hasControls ? height + Self.controlsSpacing + Self.controlsHeight : height) + extra
     }
 
     /// The frames of the previous and the next arrow, outline included, in a controls row

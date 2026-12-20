@@ -613,6 +613,1140 @@
         }
       }
     },
+    "coach.answer.label" : {
+      "comment" : "Coach card. The label above every answer; VoiceOver reads it before the answer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von KI geschrieben. Kann falsch sein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Written by AI. It can be wrong."
+          }
+        }
+      }
+    },
+    "coach.answer.not_coffee" : {
+      "comment" : "Coach card. The fixed line for the topic not_coffee; never model text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich kann nur bei Kaffee helfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I can only help with coffee."
+          }
+        }
+      }
+    },
+    "coach.consent.agree" : {
+      "comment" : "Consent sheet of the coach. Gives the consent and asks once.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zustimmen und erklären"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agree and explain"
+          }
+        }
+      }
+    },
+    "coach.consent.decline" : {
+      "comment" : "Consent sheet of the coach. Closes it; nothing is sent or stored.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt nicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        }
+      }
+    },
+    "coach.consent.message" : {
+      "comment" : "Consent sheet of the coach: what is sent, to whom, and how to withdraw.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um diese Änderungen zu erklären, sendet die App nur Kennungen und Zahlen dieses Brews an Amazon Bedrock in der EU: die Methode, deine Bewertungen, die vorgeschlagenen Änderungen, die Brew-Werte und, wenn bekannt, Röstgrad, Aufbereitung, Herkunft und Tage seit der Röstung. Nie dein Name, deine Notizen, Fotos oder dein Ort. Die Antwort gibt keinen Rat zur Gesundheit. Sie wird von einer KI geschrieben und kann falsch sein. Du kannst deine Zustimmung jederzeit in den Einstellungen zurücknehmen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To explain these changes, the app sends only ids and numbers of this brew to Amazon Bedrock in the EU: the method, your scores, the suggested changes, the brew numbers and, if known, roast level, process, origin and days since roast. It never sends your name, notes, photos or place. The answer gives no advice on health. It is written by AI and can be wrong. You can withdraw your agreement at any time in Settings."
+          }
+        }
+      }
+    },
+    "coach.consent.title" : {
+      "comment" : "Consent sheet of the coach, title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soll der KI-Coach es erklären?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let the AI coach explain?"
+          }
+        }
+      }
+    },
+    "coach.credits_left.one" : {
+      "comment" : "Coach card, under the button. Exactly one credit left (the plural form is chosen in code: one here, other below).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Coaching-Punkt diesen Monat übrig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 coaching credit left this month"
+          }
+        }
+      }
+    },
+    "coach.credits_left.other %@" : {
+      "comment" : "Coach card, under the button. Zero or more than one credit left; %@ is the whole number of credits.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Coaching-Punkte diesen Monat übrig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ coaching credits left this month"
+          }
+        }
+      }
+    },
+    "coach.explain.button" : {
+      "comment" : "Coach card (Next time). The one button that asks the AI coach to explain the suggested changes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erkläre das"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explain this"
+          }
+        }
+      }
+    },
+    "coach.explain.hint" : {
+      "comment" : "Coach card. VoiceOver hint of the Explain this button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bittet den KI-Coach, diese Änderungen in einfachen Worten zu erklären."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asks the AI coach to explain these changes in plain words."
+          }
+        }
+      }
+    },
+    "coach.loading" : {
+      "comment" : "Coach card. Shown while one request is on its way.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Coach überlegt …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asking the coach…"
+          }
+        }
+      }
+    },
+    "coach.notice.allowance_used_up" : {
+      "comment" : "Coach card. The month allowance is used up.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Coaching-Punkte für diesen Monat sind verbraucht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coaching credits for this month are used up."
+          }
+        }
+      }
+    },
+    "coach.notice.busy" : {
+      "comment" : "Coach card. A request is in flight or came too soon.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Coach ist beschäftigt. Warte ein paar Sekunden und versuche es dann noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The coach is busy. Wait a few seconds and try again."
+          }
+        }
+      }
+    },
+    "coach.notice.not_available" : {
+      "comment" : "Coach card. Switched off, cap reached or paused; the server never says which.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Coach ist gerade nicht verfügbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The coach is not available right now."
+          }
+        }
+      }
+    },
+    "coach.notice.offline" : {
+      "comment" : "Coach card. No network.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Coach braucht eine Internetverbindung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The coach needs an internet connection."
+          }
+        }
+      }
+    },
+    "coach.notice.try_later" : {
+      "comment" : "Coach card. The short-window or day limit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast gerade viel gefragt. Versuche es später noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have asked a lot just now. Try again later."
+          }
+        }
+      }
+    },
+    "coach.notice.unusable" : {
+      "comment" : "Coach card. The answer was unusable or the model failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesmal gibt es keine Erklärung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No explanation is available this time."
+          }
+        }
+      }
+    },
+    "coach.review.deleted" : {
+      "comment" : "Settings, under the coach review switch right after it was turned off: one sentence that the sessions are deleted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgeschaltet. Deine angesehenen Coaching-Sitzungen werden gelöscht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switched off. Your reviewed coaching sessions are deleted."
+          }
+        }
+      }
+    },
+    "coach.review.full" : {
+      "comment" : "The coach review switch: the full text behind the info icon.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du das einschaltest, darf der Betreiber deine Coaching-Sitzungen ansehen, um den Coach zu verbessern. Zu jeder Antwort speichern wir die gesendeten Kennungen und Zahlen und den Text der Antwort, höchstens 30 Tage lang. Der Eintrag enthält keine Nutzer-ID und keinen Namen, und nur der Betreiber kann ihn lesen. Wenn du es ausschaltest oder dein Konto löschst, werden deine Einträge sofort gelöscht. Es ist aus, solange du es nicht einschaltest, und es ist unabhängig von deiner Zustimmung zur Nutzung des Coaches."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you switch this on, the operator can review your coaching sessions to improve the coach. For each answer we keep the ids and numbers that were sent and the text of the answer, for at most 30 days. The record has no user id and no name, and only the operator can read it. If you switch this off or delete your account, your records are deleted at once. It is off unless you switch it on, and it is separate from your agreement to use the coach."
+          }
+        }
+      }
+    },
+    "coach.review.hint" : {
+      "comment" : "The coach review switch: VoiceOver hint.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaubt dem Betreiber, deine Coaching-Sitzungen anzusehen, um den Coach zu verbessern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lets the operator review your coaching sessions to improve the coach."
+          }
+        }
+      }
+    },
+    "coach.review.short" : {
+      "comment" : "The coach review switch: the short text under the title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir speichern die Kennungen und Zahlen jeder Antwort und die Antwort selbst bis zu 30 Tage lang, ohne dein Konto, um den Coach zu prüfen. Aus, solange du es nicht einschaltest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We keep the ids and numbers of each answer and the answer itself for up to 30 days, without your account, to check the coach. Off unless you switch it on."
+          }
+        }
+      }
+    },
+    "coach.review.title" : {
+      "comment" : "The coach review switch (onboarding and Settings): title, and the name the info icon explains.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilf mit, den Coach zu verbessern, indem wir deine Coaching-Sitzungen ansehen dürfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help improve the coach by letting us review your coaching sessions"
+          }
+        }
+      }
+    },
+    "coach.settings.credits %@ %@" : {
+      "comment" : "Settings, the coach row: credits left out of the monthly allowance (500, or 150 in the trial).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ von %@ Coaching-Punkten diesen Monat übrig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of %@ coaching credits left this month"
+          }
+        }
+      }
+    },
+    "coach.settings.full" : {
+      "comment" : "Settings, the coach row: the full text behind the info icon.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der KI-Coach erklärt die Änderungen, die die App nach einem bewerteten Brew vorschlägt. Wenn du fragst, sendet die App nur Kennungen und Zahlen dieses Brews an Amazon Bedrock in der EU: die Methode, deine Bewertungen, die vorgeschlagenen Änderungen, die Brew-Werte und, wenn bekannt, Röstgrad, Aufbereitung, Herkunft und Tage seit der Röstung. Nie dein Name, deine Notizen, Fotos oder dein Ort. Antworten schreibt eine KI und sie können falsch sein. Schalte es aus, um deine Zustimmung zurückzunehmen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The AI coach explains the changes the app suggests after a rated brew. When you ask, the app sends only ids and numbers of that brew to Amazon Bedrock in the EU: the method, your scores, the suggested changes, the brew numbers and, if known, roast level, process, origin and days since roast. It never sends your name, notes, photos or place. Answers are written by AI and can be wrong. Switch this off to withdraw your agreement."
+          }
+        }
+      }
+    },
+    "coach.settings.hint" : {
+      "comment" : "Settings, the coach row: VoiceOver hint of the switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gibt deine Zustimmung, die Kennungen und Zahlen eines Brews an den KI-Coach zu senden, oder nimmt sie zurück."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gives or withdraws your agreement to send a brew's ids and numbers to the AI coach."
+          }
+        }
+      }
+    },
+    "coach.settings.summary" : {
+      "comment" : "Settings, the coach row: one line under the switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendet nur Kennungen und Zahlen eines Brews, um seine Änderungen zu erklären. Antworten schreibt eine KI."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sends only ids and numbers of a brew to explain its changes. Answers are written by AI."
+          }
+        }
+      }
+    },
+    "coach.settings.title" : {
+      "comment" : "Settings, the coach row: title, and the name the info icon explains.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Coach"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI coach"
+          }
+        }
+      }
+    },
+    "coach.settings.toggle" : {
+      "comment" : "Settings, the coach row: the switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Coach erlauben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow the AI coach"
+          }
+        }
+      }
+    },
+    "move_brews.title" : {
+      "comment" : "Title of the move-brews screen and the row that opens it on the bag screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brews verschieben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move brews"
+          }
+        }
+      }
+    },
+    "move_brews.row.hint" : {
+      "comment" : "Accessibility hint of the Move brews row on the bag screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle Brews dieser Packung und verschiebe sie in eine andere Packung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose brews of this bag and move them to another bag."
+          }
+        }
+      }
+    },
+    "move_brews.select_all" : {
+      "comment" : "Row at the top of the brews to move: chooses every brew that can be moved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle auswählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select all"
+          }
+        }
+      }
+    },
+    "move_brews.select_none" : {
+      "comment" : "The same row once every brew is chosen: clears the choice.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine auswählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select none"
+          }
+        }
+      }
+    },
+    "move_brews.chosen" : {
+      "comment" : "Accessibility value of a brew (or Select all) that is chosen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgewählt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected"
+          }
+        }
+      }
+    },
+    "move_brews.not_chosen" : {
+      "comment" : "Accessibility value of a brew (or Select all) that is not chosen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht ausgewählt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not selected"
+          }
+        }
+      }
+    },
+    "move_brews.read_only" : {
+      "comment" : "Under a brew in the list of brews to move that was saved with a newer version: why it is off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Brew wurde mit einer neueren Version von Mokiva gespeichert und lässt sich nicht verschieben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This brew was saved with a newer version of Mokiva, so it cannot be moved."
+          }
+        }
+      }
+    },
+    "move_brews.next" : {
+      "comment" : "Button under the brews to move: goes to the list of bags.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next"
+          }
+        }
+      }
+    },
+    "move_brews.next.hint" : {
+      "comment" : "Accessibility hint of Next in the move-brews screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt die Packungen, in die du die gewählten Brews verschieben kannst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the bags you can move the chosen brews to."
+          }
+        }
+      }
+    },
+    "move_brews.next.off" : {
+      "comment" : "Under Next while no brew is chosen: why it is off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle zuerst mindestens einen Brew."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose at least one brew first."
+          }
+        }
+      }
+    },
+    "move_brews.targets.title" : {
+      "comment" : "Title of the list of bags a brew or brews can be moved to.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschieben nach"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to"
+          }
+        }
+      }
+    },
+    "move_brews.new_bag" : {
+      "comment" : "First row of the list of bags to move to: opens the add flow.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Packung für einen anderen Kaffee"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New bag for another coffee"
+          }
+        }
+      }
+    },
+    "move_brews.new_bag.hint" : {
+      "comment" : "Accessibility hint of the new-bag row of the move list.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Schritte zum Hinzufügen einer Packung. Erst wenn du dort speicherst, wird etwas angelegt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the steps to add a bag. Nothing is made until you save it there."
+          }
+        }
+      }
+    },
+    "move_brews.targets.empty" : {
+      "comment" : "In the list of bags to move to when there is no other bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast noch keine andere Packung. Lege eine neue für einen anderen Kaffee an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have no other bag yet. Make a new one for another coffee."
+          }
+        }
+      }
+    },
+    "move_brews.targets.left_out" : {
+      "comment" : "Under the list of bags to move to when a bag is not listed because test bags and your own bags cannot take each other's brews.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manche Packungen fehlen in der Liste: Test-Packungen und deine eigenen Packungen können die Brews der anderen nicht aufnehmen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some bags are not listed: test bags and your own bags cannot take each other's brews."
+          }
+        }
+      }
+    },
+    "move_brews.target.hint" : {
+      "comment" : "Accessibility hint of a bag in the list of bags to move to.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle diese Packung, um die Brews dorthin zu verschieben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose this bag to move the brews to it."
+          }
+        }
+      }
+    },
+    "move_brews.confirm.one_rated %@" : {
+      "comment" : "Question before one rated brew moves; %@ is the bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Brew (bewertet) in %@ verschieben?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move this brew (rated) to %@?"
+          }
+        }
+      }
+    },
+    "move_brews.confirm.one %@" : {
+      "comment" : "Question before one brew that is not rated moves; %@ is the bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Brew in %@ verschieben?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move this brew to %@?"
+          }
+        }
+      }
+    },
+    "move_brews.confirm.many %@ %@" : {
+      "comment" : "Question before several brews, none rated, move; %1$@ is how many, %2$@ the bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Brews in %@ verschieben?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move %@ brews to %@?"
+          }
+        }
+      }
+    },
+    "move_brews.confirm.many_one_rated %@ %@" : {
+      "comment" : "Question before several brews, one of them rated, move; %1$@ is how many, %2$@ the bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Brews (1 bewertet) in %@ verschieben?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move %@ brews (1 rated) to %@?"
+          }
+        }
+      }
+    },
+    "move_brews.confirm.many_rated %@ %@ %@" : {
+      "comment" : "Question before several brews, several of them rated, move; %1$@ is how many, %2$@ how many are rated, %3$@ the bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Brews (%@ bewertet) in %@ verschieben?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move %@ brews (%@ rated) to %@?"
+          }
+        }
+      }
+    },
+    "move_brews.confirm.new_coffee %@" : {
+      "comment" : "Second line of the confirmation when the bag is another coffee; %@ is the coffee.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewertungen zählen danach für %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ratings count for %@ from then on."
+          }
+        }
+      }
+    },
+    "move_brews.confirm.button" : {
+      "comment" : "The button of the confirmation that moves the brews.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschieben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move"
+          }
+        }
+      }
+    },
+    "move_brews.done.one %@" : {
+      "comment" : "Line after one brew moved; %@ is the bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Brew in %@ verschoben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved 1 brew to %@."
+          }
+        }
+      }
+    },
+    "move_brews.done.many %@ %@" : {
+      "comment" : "Line after several brews moved; %1$@ is how many, %2$@ the bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Brews in %@ verschoben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved %@ brews to %@."
+          }
+        }
+      }
+    },
+    "move_brews.show_bag" : {
+      "comment" : "Button of the line after a move: opens the bag the brews went to.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Packung zeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show bag"
+          }
+        }
+      }
+    },
+    "move_brews.show_bag.hint" : {
+      "comment" : "Accessibility hint of Show bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Packung, in die die Brews verschoben wurden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the bag the brews were moved to."
+          }
+        }
+      }
+    },
+    "move_brews.failed.read_only" : {
+      "comment" : "Message when a brew to move was saved with a newer version.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein mit einer neueren Version von Mokiva gespeicherter Brew lässt sich nicht verschieben. Aktualisiere die App und versuche es erneut. Es wurde nichts geändert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A brew saved with a newer version of Mokiva cannot be moved. Update the app and try again. Nothing was changed."
+          }
+        }
+      }
+    },
+    "move_brews.failed.gone" : {
+      "comment" : "Message when a brew or the bag is no longer there.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Brew oder eine Packung ist nicht mehr da. Geh zurück und versuche es erneut. Es wurde nichts geändert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A brew or a bag is no longer there. Go back and try again. Nothing was changed."
+          }
+        }
+      }
+    },
+    "move_brews.failed.not_saved" : {
+      "comment" : "Message when the move could not be saved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Brews konnten nicht verschoben werden. Es wurde nichts geändert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The brews could not be moved. Nothing was changed."
+          }
+        }
+      }
+    },
+    "move_brews.brew.row" : {
+      "comment" : "Row on a brew's own screen that moves this brew to another bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In andere Packung verschieben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to another bag"
+          }
+        }
+      }
+    },
+    "move_brews.brew.hint" : {
+      "comment" : "Accessibility hint of the move row on a brew's own screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt deine anderen Packungen, in die du diesen Brew verschieben kannst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows your other bags to move this brew to."
+          }
+        }
+      }
+    },
+    "move_brews.brew.read_only" : {
+      "comment" : "Why the move row of a brew saved with a newer version is off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Brew wurde mit einer neueren Version von Mokiva gespeichert und lässt sich nicht verschieben. Aktualisiere die App, um ihn zu verschieben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This brew was saved with a newer version of Mokiva, so it cannot be moved. Update the app to move it."
+          }
+        }
+      }
+    },
+    "paywall.feature.coach" : {
+      "comment" : "Paywall (coach). Names the AI coach and its monthly credits; shown only while the coach status says available.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Coach mit 500 Coaching-Punkten im Monat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI coach, 500 coaching credits a month"
+          }
+        }
+      }
+    },
+    "paywall.feature.coach.sentence" : {
+      "comment" : "Trial banner (coach). Feature name inside a sentence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Coach"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI coach"
+          }
+        }
+      }
+    },
     "preview.paid" : {
       "comment" : "Offer preview banner (M2-T175, removed by M2-T176): the app shows the paid view; nothing else changes.",
       "extractionState" : "manual",
@@ -1167,6 +2301,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Loading more"
+          }
+        }
+      }
+    },
+    "catalogue_pick.index.label" : {
+      "comment" : "Accessibility label of the A to Z rail beside the roaster and coffee lists (M14-T32).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Index von A bis Z"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A to Z index"
+          }
+        }
+      }
+    },
+    "catalogue_pick.recent" : {
+      "comment" : "Heading of the section with the coffees the person used for a bag, at the top of a roaster's coffee list (M14-T32).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt verwendet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent"
           }
         }
       }
@@ -3705,24 +4875,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This coffee, all raters: %1$@ (raters: %2$@)"
-          }
-        }
-      }
-    },
-    "coffee_averages.community.not_enough" : {
-      "comment" : "Line under the averages of a bean with fewer than the minimum of raters (M4-T23); the server sent no number.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noch nicht genug Bewertungen für Community-Werte zu diesem Kaffee."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not enough ratings yet for community numbers on this coffee."
           }
         }
       }
@@ -8450,13 +9602,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für diese Packung sind Brews erfasst, deshalb lässt sie sich nicht entfernen. Ihr Kaffee und ihre Merkmale lassen sich weiter ändern. Um sie zu entfernen, entferne zuerst diese Brews."
+            "value" : "Für diese Packung sind Brews erfasst, deshalb lässt sie sich nicht entfernen. Ihre Merkmale lassen sich weiter ändern. Verschiebe die Brews in eine andere Packung, um sie zu entfernen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brews are logged for this bag, so it cannot be removed. Its coffee and characteristics can still be changed. To remove it, remove those brews first."
+            "value" : "Brews are logged for this bag, so it cannot be removed. Its characteristics can still be changed. Move the brews to another bag to remove it."
           }
         }
       }
@@ -8871,6 +10023,150 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your shelf cannot be opened"
+          }
+        }
+      }
+    },
+    "shelf_stats.choice.done" : {
+      "comment" : "Button that closes the one-time shelf statistics sheet, with the switch as it is.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "shelf_stats.choice.title" : {
+      "comment" : "Title of the one-time sheet that asks people who used the app before about the shelf statistics.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Wahl zur Regalstatistik"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your choice about shelf statistics"
+          }
+        }
+      }
+    },
+    "shelf_stats.full" : {
+      "comment" : "Full text behind the info icon of the shelf statistics switch. Approved wording, ADR 0086 addendum.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du das einschaltest, zählen wir, welche Kaffees in deinem Regal sind, ob eine Packung leer ist und wie viele Tage sie gehalten hat. Nur wir sehen diese Statistiken, pro Kaffee, ohne deinen Namen und dein Konto. Sie helfen uns, Angebote und Rabatte mit Röstereien auszuhandeln. Röstereien bekommen nichts über dich persönlich. Bei einem Kaffee, den nur wenige Menschen haben, sind die Zahlen genau und beschreiben genau diese wenigen Menschen. Es ist aus, bis du es einschaltest, und du kannst es jederzeit in den Einstellungen ausschalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you switch this on, we count which coffees are on your shelf, whether a bag is finished and how many days it lasted. Only we see these statistics, per coffee, without your name or account. They help us negotiate deals and discounts with roasters. Roasters get nothing about you personally. For a coffee that only a few people have, the numbers are exact and describe those few people. It is off until you switch it on, and you can switch it off any time in Settings."
+          }
+        }
+      }
+    },
+    "shelf_stats.settings.hint" : {
+      "comment" : "VoiceOver hint of the shelf statistics switch in Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zählt dein Regal in gemeinsamen Statistiken, die nur der Betreiber sieht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Counts your shelf in combined statistics that only the operator sees."
+          }
+        }
+      }
+    },
+    "shelf_stats.settings.subtitle" : {
+      "comment" : "Settings row subtitle of the shelf statistics switch. Approved wording.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur wir sehen sie, ohne deinen Namen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only we see them, without your name."
+          }
+        }
+      }
+    },
+    "shelf_stats.settings.title" : {
+      "comment" : "Settings row title of the shelf statistics switch. Approved wording.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mein Regal in Statistiken mitzählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Count my shelf in statistics"
+          }
+        }
+      }
+    },
+    "shelf_stats.short" : {
+      "comment" : "Short line next to the shelf statistics switch (onboarding screen two and the one-time choice). Approved wording, ADR 0086 addendum 2026-12-19.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mein Regal in gemeinsamen Statistiken mitzählen. Nur wir sehen sie, ohne deinen Namen. Sie helfen uns, Angebote und Rabatte mit Röstereien auszuhandeln."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Count my shelf in combined statistics. Only we see them, without your name. They help us negotiate deals and discounts with roasters."
+          }
+        }
+      }
+    },
+    "shelf_stats.under_switch" : {
+      "comment" : "Line under the shelf statistics switch. Approved wording, ADR 0086 addendum.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles funktioniert auch ohne. Du kannst das jederzeit in den Einstellungen ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything works with this off. You can change it any time in Settings."
           }
         }
       }
@@ -12630,6 +13926,60 @@
         }
       }
     },
+    "home.same_again" : {
+      "comment" : "Button next to Add Brew on the title screen: saves a brew with the numbers of the bag's last brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nochmal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same again"
+          }
+        }
+      }
+    },
+    "home.same_again.hint" : {
+      "comment" : "Hint of the Same again button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichert ein Brew mit den Zahlen des letzten und öffnet die Bewertung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves a brew with the numbers of the last one and opens its rating."
+          }
+        }
+      }
+    },
+    "home.same_again.with_bag %@" : {
+      "comment" : "What VoiceOver reads for the Same again button: the action and the name of the bag. %@ is the bag's name; it is shown on the phone only.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nochmal, %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same again, %@"
+          }
+        }
+      }
+    },
     "home.cup_shot.saved" : {
       "comment" : "Shown on the title screen after a Brew Shot photo was saved.",
       "extractionState" : "manual",
@@ -14232,6 +15582,42 @@
         }
       }
     },
+    "settings.rate.row" : {
+      "comment" : "Row in Settings, About (M4-T58): opens the App Store page to write a review.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mokiva bewerten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rate Mokiva"
+          }
+        }
+      }
+    },
+    "settings.rate.hint" : {
+      "comment" : "Accessibility hint of the rate row (M4-T58).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet den App Store."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the App Store."
+          }
+        }
+      }
+    },
     "feedback.title" : {
       "comment" : "Title of the feedback screen.",
       "extractionState" : "manual",
@@ -15344,6 +16730,150 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opens the subscription plans."
+          }
+        }
+      }
+    },
+    "teaser.highlight" : {
+      "comment" : "Locked teaser card in place of Highlight of the day, for a person without a subscription; opens the paywall.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeden Tag drei neue Kaffees von deutschen Röstereien, mit einem Abo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Three new coffees from German roasters every day, with a subscription"
+          }
+        }
+      }
+    },
+    "teaser.roasters" : {
+      "comment" : "Locked teaser behind the globe of the roaster row; the line the paywall opens with.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Röstereien aus vielen Ländern, mit einem Abo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roasters from many countries, with a subscription"
+          }
+        }
+      }
+    },
+    "similar.title" : {
+      "comment" : "Title of the \"Beans like yours\" section of Explore.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bohnen wie deine"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beans like yours"
+          }
+        }
+      }
+    },
+    "similar.note" : {
+      "comment" : "Footnote of \"Beans like yours\": what it compares.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach deinen bestbewerteten Packungen. Bewertungen anderer spielen keine Rolle."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Based on your best-rated bags. Other people's ratings play no part."
+          }
+        }
+      }
+    },
+    "similar.row_spoken %@ %@ %@" : {
+      "comment" : "VoiceOver label of one suggested coffee: coffee, maker, what it shares with the person's best-rated bags.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@. Wie deine: %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@. Like yours: %3$@"
+          }
+        }
+      }
+    },
+    "similar.row_spoken_no_maker %@ %@" : {
+      "comment" : "VoiceOver label of one suggested coffee without a maker: coffee, what it shares.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Wie deine: %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Like yours: %2$@"
+          }
+        }
+      }
+    },
+    "teaser.similar" : {
+      "comment" : "Locked line of \"Beans like yours\" for a person without a subscription; opens the paywall.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bohnen wie die, die du am besten bewertet hast, mit einem Abo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beans like the ones you rated best, with a subscription"
+          }
+        }
+      }
+    },
+    "teaser.artisans" : {
+      "comment" : "One line under the Apple Maps results of More Artisans, for a person without a subscription; opens the paywall.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr Specialty-Röstereien mit einem Abo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More specialty roasters with a subscription"
           }
         }
       }
@@ -16680,6 +18210,60 @@
         }
       }
     },
+    "community.not_enough" : {
+      "comment" : "The one honest empty state of community numbers: fewer people rated than the minimum. Never a count, never x of 3.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch zu wenige Bewertende"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough raters yet"
+          }
+        }
+      }
+    },
+    "community.own_rating %@" : {
+      "comment" : "The person's own rating, beside the empty state of the community numbers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Bewertung: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your rating: %@"
+          }
+        }
+      }
+    },
+    "community.own_rating_spoken %@" : {
+      "comment" : "VoiceOver value of the empty state: the person's own rating, e.g. \"3.5 of 5\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Bewertung, %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your rating, %@"
+          }
+        }
+      }
+    },
     "community.not_verified_spoken %@" : {
       "comment" : "VoiceOver reading of a community value of a coffee that is not verified (M4-T24); %1$@ is the community value as read, for example Community average 3.6 of 5, from 12 raters.",
       "extractionState" : "manual",
@@ -16910,42 +18494,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rankings and every criterion of the community come with a subscription. Coffees you rated show their overall when you open them."
-          }
-        }
-      }
-    },
-    "explore.coffees.header" : {
-      "comment" : "Explore, section header: the user's own coffees. At most 24 characters.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Kaffees"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your coffees"
-          }
-        }
-      }
-    },
-    "explore.coffees.empty" : {
-      "comment" : "Explore, the user has no coffee on the shelf yet.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kaffees, die du ins Regal legst, erscheinen hier."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coffees you add to the shelf show here."
           }
         }
       }
@@ -19623,6 +21171,114 @@
         }
       }
     },
+    "whats_new.r55.line1" : {
+      "comment" : "What's new, line 1 of release 55.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund merkt sich die App deinen Abo-Status jetzt auch direkt nach dem Speichern deiner Einstellungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the app now keeps your subscription status right after you save your settings."
+          }
+        }
+      }
+    },
+    "whats_new.r55.line2" : {
+      "comment" : "What's new, line 2 of release 55.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you."
+          }
+        }
+      }
+    },
+    "whats_new.r56.line1" : {
+      "comment" : "What's new, line 1 of release 56: moving brews to another bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falsche Packung gewählt? Öffne sie, tippe auf Brews verschieben und wähle die Packung, in die die Brews gehören."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picked the wrong bag? Open it, tap Move brews and choose the bag the brews belong in."
+          }
+        }
+      }
+    },
+    "whats_new.r56.line2" : {
+      "comment" : "What's new, line 2 of release 56: moving one brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einen einzelnen Brew verschiebst du auf seinem Bildschirm, auch in eine neue Packung für einen anderen Kaffee."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can also move a single brew from its own screen, even to a new bag for another coffee."
+          }
+        }
+      }
+    },
+    "whats_new.r57.line1" : {
+      "comment" : "What's new, line 1 of release 57.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Knopf „Nochmal“ neben Brew hinzufügen: Ein Tipp speichert ein Brew mit den Zahlen deines letzten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New button \"Same again\" next to Add Brew: one tap saves a brew with the numbers of your last one."
+          }
+        }
+      }
+    },
+    "whats_new.r57.line2" : {
+      "comment" : "What's new, line 2 of release 57.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst es auch in der Kurzbefehle-App oder mit Siri starten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can also start it from the Shortcuts app or with Siri."
+          }
+        }
+      }
+    },
     "whats_new.r6.line1" : {
       "comment" : "What's new, line 1 of release 6 (M7-T147): the Test data screen can test 100 coffees for the Highlight.",
       "extractionState" : "manual",
@@ -19655,6 +21311,150 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This needs the trial or a subscription."
+          }
+        }
+      }
+    },
+    "whats_new.r66.line1" : {
+      "comment" : "What's new, line 1 of release 66.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Wahl: Du kannst dein Regal in gemeinsamen Statistiken mitzählen lassen. Es ist aus, bis du es einschaltest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New choice: you can let us count your shelf in combined statistics. It is off until you switch it on."
+          }
+        }
+      }
+    },
+    "whats_new.r66.line2" : {
+      "comment" : "What's new, line 2 of release 66.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du findest sie auf dem zweiten Willkommensbildschirm und in den Einstellungen und kannst sie jederzeit ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You find it on the second welcome screen and in Settings, and you can change it any time."
+          }
+        }
+      }
+    },
+    "whats_new.r67.line1" : {
+      "comment" : "What's new, line 1 of release 67.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund kann dein Profil jetzt weitere Einstellungen speichern, damit alle deine Geräte sie kennen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, your profile can now keep a few more settings, so all your devices know them."
+          }
+        }
+      }
+    },
+    "whats_new.r67.line2" : {
+      "comment" : "What's new, line 2 of release 67.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you."
+          }
+        }
+      }
+    },
+    "whats_new.r68.line1" : {
+      "comment" : "What's new, line 1 of release 68.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorbereitung auf den Kaffee-Coach: neue Auswahl beim Einrichten und in den Einstellungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing the coffee coach: new choices in setup and in Settings."
+          }
+        }
+      }
+    },
+    "whats_new.r68.line2" : {
+      "comment" : "What's new, line 2 of release 68.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles bleibt aus, bis du es selbst wählst. Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything stays off until you choose it yourself. Nothing changes for you."
+          }
+        }
+      }
+    },
+    "whats_new.r69.line1" : {
+      "comment" : "What's new, line 1 of release 69.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Hinweis zum Teilen erscheint jetzt zuverlässig und geht nicht mehr verloren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A note about sharing now shows up reliably and no longer gets lost."
+          }
+        }
+      }
+    },
+    "whats_new.r69.line2" : {
+      "comment" : "What's new, line 2 of release 69.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonst ändert sich nichts für dich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing else changes for you."
           }
         }
       }
@@ -22823,6 +24623,1608 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The reminders stay on your phone and come with the free month and the plans."
+          }
+        }
+      }
+    },
+    "whats_new.r37.line1" : {
+      "comment" : "What's new, line 1 of release 37 (M4-T58): rate the app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach zufriedenem Feedback fragt Mokiva evtl. nach einer Bewertung. In den Einstellungen gibt es Mokiva bewerten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Happy feedback may bring a rating request. Settings has a Rate Mokiva row."
+          }
+        }
+      }
+    },
+    "whats_new.r37.line2" : {
+      "comment" : "What's new, line 2 of release 37 (M14-T32): A to Z rail and recents in the roaster and coffee lists.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lange Röster- und Kaffeelisten haben eine A-bis-Z-Leiste, deine letzten Kaffees stehen oben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Long roaster and coffee lists have an A to Z rail, with your recent coffees on top."
+          }
+        }
+      }
+    },
+    "whats_new.r38.line1" : {
+      "comment" : "What's new, line 1 of release 38 (M19-T16).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Buchstaben in den A-bis-Z-Listen sind besser lesbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The letters in the A to Z lists are easier to read."
+          }
+        }
+      }
+    },
+    "whats_new.r38.line2" : {
+      "comment" : "What's new, line 2 of release 38 (M19-T15).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Startseite lädt seltener neu und läuft ruhiger."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The home screen reloads less often and runs more smoothly."
+          }
+        }
+      }
+    },
+    "whats_new.r39.line1" : {
+      "comment" : "What's new, line 1 of release 39 (M19-T61).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Kaffees und Brews sind schneller aktuell: Die App holt nur noch, was sich seit dem letzten Mal geändert hat."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coffees and brews update faster: the app now fetches only what changed since last time."
+          }
+        }
+      }
+    },
+    "whats_new.r39.line2" : {
+      "comment" : "What's new, line 2 of release 39 (M19-T64).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bricht beim Speichern die Verbindung ab, sendet die App es erneut, ohne etwas doppelt anzulegen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If the connection drops while saving, the app sends it again without making a duplicate."
+          }
+        }
+      }
+    },
+    "whats_new.r40.line1" : {
+      "comment" : "What's new, line 1 of release 40 (M19-T66).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewertungen, Notizen, Rezepte und Beutelnamen speichern sicherer: Geht etwas schief, bleibt nichts halb gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving a rating, note, recipe or bag name is safer: if something goes wrong, nothing half-saved is left."
+          }
+        }
+      }
+    },
+    "whats_new.r40.line2" : {
+      "comment" : "What's new, line 2 of release 40 (M19-T66).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach so einem Fehler kannst du es einfach noch einmal versuchen: Alles ist wie vorher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After such a failure you can simply try again: everything is as it was before."
+          }
+        }
+      }
+    },
+    "whats_new.r41.line1" : {
+      "comment" : "What's new, line 1 of release 41 (M19-T67).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beutel, Brühungen, Fotos und Testdaten speichern und löschen sicherer: Geht etwas schief, bleibt nichts halb gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving and removing bags, brews, photos and test data is safer: if something goes wrong, nothing half-saved is left."
+          }
+        }
+      }
+    },
+    "whats_new.r41.line2" : {
+      "comment" : "What's new, line 2 of release 41 (M19-T67).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klappt das Speichern einmal nicht, versuch es einfach noch einmal: Alles ist wie vorher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If a save does not work, simply try again: everything is as it was before."
+          }
+        }
+      }
+    },
+    "whats_new.r42.line1" : {
+      "comment" : "What's new, line 1 of release 42 (M19-T68).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etikettfotos zum Hochladen sind sicherer: Klappt das Speichern einmal nicht, bleibt das Foto, wie es war, und kommt später dran."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Label photos waiting to upload are safer: if saving their progress fails, the photo stays as it was and goes later."
+          }
+        }
+      }
+    },
+    "whats_new.r42.line2" : {
+      "comment" : "What's new, line 2 of release 42 (M19-T68).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund speichert die App jetzt überall auf dieselbe sorgfältige Art: Nichts bleibt halb gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the app now saves the same careful way everywhere: nothing is left half-saved."
+          }
+        }
+      }
+    },
+    "whats_new.r43.line1" : {
+      "comment" : "What's new, line 1 of release 43 (M19-T69).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Senden und Abholen deiner Änderungen läuft jetzt im Hintergrund, die App wartet nicht mehr darauf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending and fetching your changes now runs in the background, so the app no longer waits for it."
+          }
+        }
+      }
+    },
+    "whats_new.r43.line2" : {
+      "comment" : "What's new, line 2 of release 43 (M19-T69).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Änderst du etwas, während das läuft, bleibt deine Änderung erhalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you change something while that runs, your change is kept."
+          }
+        }
+      }
+    },
+    "whats_new.r44.line1" : {
+      "comment" : "What's new, line 1 of release 44 (M19-T93).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeichert wird jetzt nur noch auf eine saubere Art: Klappt es nicht, bleiben deine Kaffees, Beutel und Brühungen genau wie vorher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving now works one clean way only: if a save fails, your coffees, bags and brews stay exactly as they were."
+          }
+        }
+      }
+    },
+    "whats_new.r44.line2" : {
+      "comment" : "What's new, line 2 of release 44 (M19-T93).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der alte Reparaturcode für fehlgeschlagenes Speichern ist weg: Die App ist dadurch etwas schlanker und einfacher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The old repair code for failed saves is gone, so the app is a little smaller and simpler."
+          }
+        }
+      }
+    },
+    "whats_new.r45.line1" : {
+      "comment" : "What's new, line 1 of release 45 (M19-T83).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Daten der App auf deinem Telefon sind aufgeräumt: ein einfacher Aufbau statt dreizehn Stufen alter Versionen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app's data on your phone is tidied up: one plain layout instead of thirteen steps of old versions."
+          }
+        }
+      }
+    },
+    "whats_new.r45.line2" : {
+      "comment" : "What's new, line 2 of release 45 (M19-T83).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kann die App eine sehr alte Kopie auf deinem Telefon nicht lesen, fängt sie neu an und lädt deine Kaffees, Beutel und Brühungen neu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If the app can't read a very old copy on your phone, it starts fresh and loads your coffees, bags and brews again from your account."
+          }
+        }
+      }
+    },
+    "whats_new.r45.line3" : {
+      "comment" : "What's new, line 3 of release 45 (M19-T83).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verloren geht dann nur, was allein auf dem Telefon war: nicht gesendete Änderungen, private Notizen, eigene Beutelnamen und Fotos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only what was on the phone alone is lost then: unsent changes, private notes, your own bag names and photos."
+          }
+        }
+      }
+    },
+    "whats_new.r46.line1" : {
+      "comment" : "What's new, line 1 of release 46 (M19-T70 to M19-T73).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Innere von Startseite, Beutel- und Bewertungsansicht ist aufgeräumt, damit die App künftig leichter zu pflegen ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The inside of the Home, bag and rating screens is tidied up, so the app is easier to look after from now on."
+          }
+        }
+      }
+    },
+    "whats_new.r46.line2" : {
+      "comment" : "What's new, line 2 of release 46 (M19-T70 to M19-T73).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du siehst keinen Unterschied: alles sieht aus und funktioniert wie vorher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You will not see a difference: everything looks and works as before."
+          }
+        }
+      }
+    },
+    "whats_new.r47.line1" : {
+      "comment" : "What's new, line 1 of release 47 (M19-T74).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund ist der Teil, der deine Änderungen an dein Konto sendet, in kleinere Stücke aufgeteilt, damit er leichter richtig bleibt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the part that sends your changes to your account is split into smaller pieces, so it is easier to keep right."
+          }
+        }
+      }
+    },
+    "whats_new.r47.line2" : {
+      "comment" : "What's new, line 2 of release 47 (M19-T74).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich nichts: Deine Kaffees, Beutel und Brühungen werden wie bisher gesendet und abgeholt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you: your coffees, bags and brews are sent and fetched as before."
+          }
+        }
+      }
+    },
+    "whats_new.r48.line1" : {
+      "comment" : "What's new, line 1 of release 48 (M19-T75).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund wird der Code der App jetzt strenger geprüft, damit Fehler auffallen, bevor sie dich erreichen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the app's code is now checked more strictly, so mistakes are caught before they reach you."
+          }
+        }
+      }
+    },
+    "whats_new.r48.line2" : {
+      "comment" : "What's new, line 2 of release 48 (M19-T75).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich nichts: alles sieht aus und funktioniert wie vorher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you: everything looks and works as before."
+          }
+        }
+      }
+    },
+    "whats_new.r49.line1" : {
+      "comment" : "What's new, line 1 of release 49 (M19-T75b).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anmeldung mit Apple ist im Hintergrund robuster geworden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in with Apple is sturdier behind the scenes."
+          }
+        }
+      }
+    },
+    "whats_new.r49.line2" : {
+      "comment" : "What's new, line 2 of release 49 (M19-T75b).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die strengeren Prüfungen des Codes gelten jetzt auch für die Tests der App. Sonst ändert sich für dich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The stricter code checks now cover the app's tests too. Nothing else changes for you."
+          }
+        }
+      }
+    },
+    "whats_new.r50.line1" : {
+      "comment" : "What's new, line 1 of release 50 (M19-T94).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Start-Bildschirm ist im Hintergrund sauberer aufgebaut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Home screen is built more cleanly behind the scenes."
+          }
+        }
+      }
+    },
+    "whats_new.r50.line2" : {
+      "comment" : "What's new, line 2 of release 50 (M19-T94).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich sieht er genauso aus und funktioniert genauso."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It looks and works the same for you."
+          }
+        }
+      }
+    },
+    "whats_new.r51.line1" : {
+      "comment" : "What's new, line 1 of release 51 (M20-T6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund ist die Ablage für deine Einstellungen für das Teilen vorbereitet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the place for your sharing settings is prepared."
+          }
+        }
+      }
+    },
+    "whats_new.r51.line2" : {
+      "comment" : "What's new, line 2 of release 51 (M20-T6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you."
+          }
+        }
+      }
+    },
+    "whats_new.r52.line1" : {
+      "comment" : "What's new, line 1 of release 52 (M20-T7).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund ist die App bereit, deine Wahl zum Teilen auf deinen Geräten abzugleichen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the app is ready to keep your sharing choice in step across your devices."
+          }
+        }
+      }
+    },
+    "whats_new.r52.line2" : {
+      "comment" : "What's new, line 2 of release 52 (M20-T7).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you."
+          }
+        }
+      }
+    },
+    "onboarding.sharing.title" : {
+      "comment" : "Onboarding, second screen: the title of the sharing explanation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teilen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sharing"
+          }
+        }
+      }
+    },
+    "onboarding.sharing.short.shared" : {
+      "comment" : "Onboarding, second screen, line 1: what is shared.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Kaffees und Bewertungen kommen in die gemeinsame Datenbank, mit Zubereitungsart und Rezeptwerten. Nie dein Name oder Konto."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coffees and ratings go into the common database, with the brew method and recipe values. Never your name or account."
+          }
+        }
+      }
+    },
+    "onboarding.sharing.short.seen" : {
+      "comment" : "Onboarding, second screen, line 2: who sees it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere sehen nur zusammengefasste Werte, und erst wenn einen Kaffee mindestens 3 verschiedene Personen bewertet haben. Abonnentinnen und Abonnenten sehen alle. Ohne Abo siehst du den Gesamtwert eines Kaffees nur für Kaffees, die du selbst bewertet hast."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Others see only combined numbers, and only once at least 3 different people have rated a coffee. Subscribers see all of them. Without a subscription you see a coffee's overall score only for coffees you rated yourself."
+          }
+        }
+      }
+    },
+    "onboarding.sharing.short.never" : {
+      "comment" : "Onboarding, second screen, line 3: what is never shown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie sichtbar für andere: dein Name, eine einzelne Bewertung oder etwas pro Person. Röstereien bekommen nur zusammengefasste Werte von mindestens 3 Personen, nichts über dich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Never shown to anyone: your name, a single rating or anything per person. Roasters get combined numbers of at least 3 people, nothing about you."
+          }
+        }
+      }
+    },
+    "onboarding.sharing.subscribers_off" : {
+      "comment" : "Onboarding, second screen, the line under the three lines.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnentinnen und Abonnenten können das in den Einstellungen ausschalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribers can switch this off in Settings."
+          }
+        }
+      }
+    },
+    "onboarding.sharing.message" : {
+      "comment" : "Onboarding, second screen: the full text behind the info icon. Paragraphs are separated by a blank line.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mokiva hat für jeden Kaffee Werte der Community: Durchschnittsbewertungen, die häufigsten Aromen, Top-Rezepte und Ranglisten. Es gibt sie, weil die Kaffees und Bewertungen aller in eine gemeinsame Datenbank fließen. Dazu gehören deine Kaffees und deine bewerteten Brews, auch frühere, zusammen mit der Zubereitungsart und den Rezeptwerten. Nie dazu gehören dein Name oder dein Konto.\n\nNiemand sieht Namen, Daten einer einzelnen Person oder eine einzelne Bewertung. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 3 verschiedene Personen bewertet haben. Abonnentinnen und Abonnenten sehen alle Community-Werte, auch Top-Rezepte und Ranglisten. Wer kein Abo hat, sieht den Gesamtwert eines Kaffees nur für Kaffees, die er oder sie selbst bewertet hat. Die Werte werden jede Nacht neu berechnet und sind in der Regel bis zu einen Tag alt.\n\nWir nutzen die zusammengefassten Werte auch, um Kaffees zu bewerten und um mit Röstereien über Angebote und Rabatte zu verhandeln. Röstereien bekommen nie persönliche Daten oder Daten einzelner Personen, nur zusammengefasste Werte von mindestens 3 Personen.\n\nDein eigenes Tagebuch, deine Statistik, die Einstellhilfe, der Coach und der Export funktionieren genauso, egal ob deine Bewertungen in den gemeinsamen Werten sind. Abonnentinnen und Abonnenten können das Teilen in den Einstellungen ausschalten. Diese Wahl gilt, solange das Abo läuft."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mokiva has community numbers for each coffee: average scores, the most common flavour notes, top recipes and rankings. They exist because everybody's coffees and ratings go into one common database. That includes your coffees and your rated brews, also earlier ones, together with the brew method and the recipe values. It never includes your name or your account.\n\nNobody sees names, data of a single person or a single rating. A coffee's numbers are shown only once at least 3 different people have rated it. Subscribers see all the community numbers, including top recipes and rankings. People without a subscription see a coffee's overall score only for coffees they rated themselves. The numbers are rebuilt every night and are usually up to a day old.\n\nWe also use the combined numbers to evaluate coffees and to negotiate deals and discounts with roasters. Roasters never get personal or per-person data, only combined numbers of at least 3 people.\n\nYour own log, your statistics, Dial-in help, the coach and the export work the same whether or not your ratings are in the common numbers. Subscribers can switch sharing off in Settings. That choice lasts as long as the subscription."
+          }
+        }
+      }
+    },
+    "settings.sharing.free.title" : {
+      "comment" : "Settings, Privacy: the title of the sharing row for people without a subscription.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teilen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sharing"
+          }
+        }
+      }
+    },
+    "settings.sharing.free.message" : {
+      "comment" : "Settings, Privacy: the sharing explanation for free people and the trial. No switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Kaffees und Bewertungen sind Teil der Community-Werte. Niemand sieht deinen Namen oder eine einzelne Bewertung, und Werte gibt es erst ab 3 Personen. Abonnentinnen und Abonnenten können das Teilen ausschalten. Im kostenlosen ersten Monat ist das Teilen für alle an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coffees and ratings are part of the community numbers. Nobody sees your name or a single rating, and numbers are shown only for at least 3 people. Subscribers can switch sharing off. In the free first month sharing is on for everyone."
+          }
+        }
+      }
+    },
+    "settings.sharing.paid.toggle" : {
+      "comment" : "Settings, Privacy: the switch of a subscriber.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Kaffees und Bewertungen teilen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share my coffees and ratings"
+          }
+        }
+      }
+    },
+    "settings.sharing.paid.message" : {
+      "comment" : "Settings, Privacy: the explanation under the subscriber's switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ist der Schalter aus, verschwinden deine Bewertungen bei der nächsten nächtlichen Aktualisierung aus den Community-Werten, in der Regel innerhalb eines Tages. Dein eigenes Tagebuch ändert sich nicht. Der Schalter gilt, solange dein Abo läuft. Endet es, zählen deine Bewertungen wieder."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With the switch off, your ratings leave the community numbers at the next nightly update, usually within a day. Your own log does not change. The switch works while your subscription runs. If it ends, your ratings count again."
+          }
+        }
+      }
+    },
+    "sharing.notice.lapse.title" : {
+      "comment" : "One-time notice: the subscription ended and the opt-out with it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Abo ist beendet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your subscription ended"
+          }
+        }
+      }
+    },
+    "sharing.notice.lapse.message" : {
+      "comment" : "One-time notice: the text after a lapse.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Bewertungen zählen wieder in den zusammengefassten Werten, auch die, die du bei ausgeschaltetem Teilen gemacht hast. Niemand sieht deinen Namen oder eine einzelne Bewertung. Mit einem Abo kannst du das Teilen wieder ausschalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your ratings count in the combined numbers again, including those you made while sharing was off. Nobody sees your name or a single rating. You can switch sharing off again with a subscription."
+          }
+        }
+      }
+    },
+    "sharing.notice.tester.title" : {
+      "comment" : "One-time notice for people who used the app before the rule changed: the title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So funktioniert das Teilen jetzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How sharing works now"
+          }
+        }
+      }
+    },
+    "sharing.notice.tester.message" : {
+      "comment" : "One-time notice for people who used the app before the rule changed: the text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ab jetzt fließen die Kaffees und Bewertungen aller in die gemeinsame Datenbank, auch deine. Andere sehen nur zusammengefasste Werte, von mindestens 3 verschiedenen Personen, nie deinen Namen oder eine einzelne Bewertung. Abonnentinnen und Abonnenten sehen alle; ohne Abo siehst du den Gesamtwert eines Kaffees nur für Kaffees, die du selbst bewertet hast. Röstereien bekommen nur zusammengefasste Werte von mindestens 3 Personen. Abonnentinnen und Abonnenten können das Teilen in den Einstellungen ausschalten. Dein Tagebuch, deine Statistik und der Export funktionieren wie bisher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From now on everybody's coffees and ratings go into the common database, including yours. Others see only combined numbers, from at least 3 different people, never your name or a single rating. Subscribers see all of them; without a subscription you see a coffee's overall score only for coffees you rated yourself. Roasters get only combined numbers of at least 3 people. Subscribers can switch sharing off in Settings. Your own log, statistics and export work as before."
+          }
+        }
+      }
+    },
+    "sharing.notice.confirm" : {
+      "comment" : "One-time notice: the one button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verstanden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got it"
+          }
+        }
+      }
+    },
+    "whats_new.r53.line1" : {
+      "comment" : "What's new, line 1 of release 53.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund sind die Bildschirme vorbereitet, die erklären, wie das Teilen funktioniert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the screens that explain how sharing works are prepared."
+          }
+        }
+      }
+    },
+    "whats_new.r53.line2" : {
+      "comment" : "What's new, line 2 of release 53.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you."
+          }
+        }
+      }
+    },
+    "whats_new.r54.line1" : {
+      "comment" : "What's new, line 1 of release 54. Shown only while the sharing build switch is on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Kaffees und Bewertungen fließen jetzt in die Community-Werte, ohne Namen und nur ab 3 Personen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coffees and ratings now go into the community numbers, with no names and only for at least 3 people."
+          }
+        }
+      }
+    },
+    "whats_new.r54.line2" : {
+      "comment" : "What's new, line 2 of release 54. Shown only while the sharing build switch is on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnentinnen und Abonnenten können das Teilen in den Einstellungen ausschalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribers can switch sharing off in Settings."
+          }
+        }
+      }
+    },
+    "usual_brew.intent.title" : {
+      "comment" : "Title of the shortcut that saves the usual brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Übliches speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log my usual"
+          }
+        }
+      }
+    },
+    "usual_brew.intent.description" : {
+      "comment" : "Description of the shortcut that saves the usual brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichert ein Brew mit den Zahlen des letzten Brews der Packung, für die Brew hinzufügen gilt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves a brew with the numbers of the last brew of the bag that Add Brew is for."
+          }
+        }
+      }
+    },
+    "usual_brew.intent.done" : {
+      "comment" : "What the shortcut says after it saved the brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein übliches Brew ist gespeichert. Bewerte es in der App."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved your usual brew. Rate it in the app."
+          }
+        }
+      }
+    },
+    "usual_brew.intent.none" : {
+      "comment" : "What the shortcut says when there is no earlier brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt noch kein früheres Brew, darum wurde nichts gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is no earlier brew yet, so nothing was saved."
+          }
+        }
+      }
+    },
+    "usual_brew.intent.failed" : {
+      "comment" : "What the shortcut says when the brew could not be saved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Brew konnte nicht gespeichert werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The brew could not be saved."
+          }
+        }
+      }
+    },
+    "usual_brew.intent.not_ready" : {
+      "comment" : "What the shortcut says when the app was not ready.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App ist noch nicht bereit. Öffne sie und versuche es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app is not ready yet. Open it and try again."
+          }
+        }
+      }
+    },
+    "home.community_tag.value %@ %@" : {
+      "comment" : "Title screen, the community tag under a bag, and a ranking card: the community's score and the number of raters in brackets.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "home.community_tag.locked" : {
+      "comment" : "Title screen, the community tag under a bag a free person has not rated.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewerte ihn zuerst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rate it to see"
+          }
+        }
+      }
+    },
+    "home.community_tag.spoken %@ %@ %@" : {
+      "comment" : "VoiceOver label of the community tag: coffee, score, raters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community für %1$@: %2$@, bei %3$@ Bewertenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community for %1$@: %2$@, from %3$@ raters"
+          }
+        }
+      }
+    },
+    "home.community_tag.spoken_locked %@" : {
+      "comment" : "VoiceOver label of the community tag of a coffee not rated yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community für %@: bewerte ihn, dann siehst du, was die Community denkt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community for %@: rate it to see what the community thinks"
+          }
+        }
+      }
+    },
+    "home.community_tag.hint" : {
+      "comment" : "VoiceOver hint of the community tag that unfolds the panel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt die Community-Werte hier an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the community numbers here."
+          }
+        }
+      }
+    },
+    "home.community_panel.title" : {
+      "comment" : "Title screen, the panel under the shelf: its small head.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community"
+          }
+        }
+      }
+    },
+    "home.community_panel.buy_again %@" : {
+      "comment" : "Title screen, the community panel: the share that would buy again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Würden wieder kaufen: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Would buy again: %@"
+          }
+        }
+      }
+    },
+    "home.community_panel.close" : {
+      "comment" : "Button in the unfolded community panel under a bag; folds the panel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        }
+      }
+    },
+    "home.community_panel.details" : {
+      "comment" : "Title screen, the community panel: the closed group with the rest of the bean page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        }
+      }
+    },
+    "home.community_panel.spoken %@" : {
+      "comment" : "VoiceOver label of the community panel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community für %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community for %@"
+          }
+        }
+      }
+    },
+    "explore.rank_card.spoken %@ %@ %@ %@" : {
+      "comment" : "VoiceOver label of a ranking card: rank, coffee and maker, community score, raters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platz %1$@, %2$@, Community %3$@, bei %4$@ Bewertenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rank %1$@, %2$@, community %3$@, from %4$@ raters"
+          }
+        }
+      }
+    },
+    "whats_new.r58.line1" : {
+      "comment" : "What's new, release 58, line 1.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter deinen Kaffees im Regal siehst du jetzt, was andere davon halten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under your coffees on the shelf you now see what other people think of them."
+          }
+        }
+      }
+    },
+    "whats_new.r58.line2" : {
+      "comment" : "What's new, release 58, line 2.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Ranglisten in Entdecken sind jetzt Karten mit Bild."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The rankings in Explore are now cards with a picture."
+          }
+        }
+      }
+    },
+    "whats_new.r59.line1" : {
+      "comment" : "What's new, line 1 of release 59.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlight des Tages und die Röstereilisten gehören jetzt zum Abo."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlight of the day and the roaster lists now come with a subscription."
+          }
+        }
+      }
+    },
+    "whats_new.r59.line2" : {
+      "comment" : "What's new, line 2 of release 59.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Abo siehst du dort einen kurzen Hinweis, und Weitere Artisan Röstereien zeigt die Orte aus Apple Karten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without a subscription you see a short note in their place, and More Artisans shows the places from Apple Maps."
+          }
+        }
+      }
+    },
+    "whats_new.r59.line3" : {
+      "comment" : "What's new, line 3 of release 59.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffees, die du schon gespeichert hast, behalten ihren Namen. Mit Abo ändert sich für dich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffees you saved earlier keep their name. With a subscription nothing changes for you."
+          }
+        }
+      }
+    },
+    "whats_new.r60.line1" : {
+      "comment" : "What's new, release 60, line 1.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wo zu wenige Leute einen Kaffee bewertet haben, steht jetzt \"Noch zu wenige Bewertende\", mit deiner eigenen Bewertung daneben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where too few people rated a coffee, you now read \"Not enough raters yet\" with your own rating beside it."
+          }
+        }
+      }
+    },
+    "whats_new.r60.line2" : {
+      "comment" : "What's new, release 60, line 2.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Entdecken gibt es einen neuen Bereich, \"Bohnen wie deine\", mit Kaffees, die zu deinen besten passen. Er gehört zum Abo."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explore has a new section, \"Beans like yours\", with coffees that match the ones you rated best. It comes with a subscription."
+          }
+        }
+      }
+    },
+    "sources.link.natural_earth" : {
+      "comment" : "Sources page: the credit of the map outlines, linked to the terms of use of Natural Earth and opened only on a tap (country map).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kartenumrisse: Natural Earth, gemeinfrei"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map outlines: Natural Earth, public domain"
+          }
+        }
+      }
+    },
+    "sources.natural_earth.name" : {
+      "comment" : "Sources page: heading of the Natural Earth part (country map).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natural Earth"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natural Earth"
+          }
+        }
+      }
+    },
+    "sources.natural_earth.data" : {
+      "comment" : "Sources page: what the Natural Earth outlines are used for (country map).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Weltkarte über der Länderliste nutzt die Umrisse von Natural Earth. Sie liegen in der App; dafür wird nichts geladen oder gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The world map above the country list uses outlines from Natural Earth. They are kept in the app; nothing is loaded or sent for them."
+          }
+        }
+      }
+    },
+    "whats_new.r61.line1" : {
+      "comment" : "What's new, line 1 of release 60.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Länderliste hat jetzt oben eine Weltkarte. Länder mit Röstereien sind gefärbt, die auf dem Bildschirm leuchten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The country list now has a world map on top. Countries with roasters are coloured, and the ones on the screen glow."
+          }
+        }
+      }
+    },
+    "whats_new.r61.line2" : {
+      "comment" : "What's new, line 2 of release 60.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe ein Land auf der Karte an, um seine Röstereien zu öffnen. Vor jedem Land steht jetzt seine Flagge."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap a country on the map to open its roasters. Every country now has its flag in front."
+          }
+        }
+      }
+    },
+    "whats_new.r62.line1" : {
+      "comment" : "What's new, line 1 of release 62.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund merkt sich die App jetzt den Tag, an dem du eine Packung als leer markierst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the app now notes the day you mark a bag as finished."
+          }
+        }
+      }
+    },
+    "whats_new.r62.line2" : {
+      "comment" : "What's new, line 2 of release 62.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Tag bleibt vorerst auf deinem Telefon. Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The day stays on your phone for now. Nothing changes for you."
+          }
+        }
+      }
+    },
+    "whats_new.r63.line1" : {
+      "comment" : "What's new, line 1 of release 63.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund wird der Tag, an dem du eine Packung als leer markierst, jetzt mit deinem Konto gesichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the day you mark a bag as finished is now saved with your account."
+          }
+        }
+      }
+    },
+    "whats_new.r63.line2" : {
+      "comment" : "What's new, line 2 of release 63.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So kennen ihn auch deine anderen Geräte. Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your other devices know it too. Nothing changes for you."
+          }
+        }
+      }
+    },
+    "whats_new.r64.line1" : {
+      "comment" : "What's new, line 1 of release 64.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund kann dein Profil jetzt eine eigene Wahl zur Regalstatistik speichern. Sie ist zu Beginn ausgeschaltet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, your profile can now hold a separate choice about shelf statistics. It starts switched off."
+          }
+        }
+      }
+    },
+    "whats_new.r64.line2" : {
+      "comment" : "What's new, line 2 of release 64.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Wahl bleibt vorerst auf deinem Telefon. Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The choice stays on your phone for now. Nothing changes for you."
+          }
+        }
+      }
+    },
+    "whats_new.r65.line1" : {
+      "comment" : "What's new, line 1 of release 65.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund wird deine Wahl zur Regalstatistik jetzt mit deinem Konto gesichert, damit alle deine Geräte sie kennen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, your choice about shelf statistics is now saved with your account, so all your devices know it."
+          }
+        }
+      }
+    },
+    "whats_new.r65.line2" : {
+      "comment" : "What's new, line 2 of release 65.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie bleibt ausgeschaltet, bis du sie selbst einschaltest. Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It stays switched off until you switch it on yourself. Nothing changes for you."
           }
         }
       }

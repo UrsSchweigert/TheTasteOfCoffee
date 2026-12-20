@@ -23,6 +23,11 @@ struct UITestRootView: View {
                             UITestPictureRequestMarker()
                         }
                     }
+                    .overlay(alignment: .topTrailing) {
+                        if ProcessInfo.processInfo.arguments.contains(UITestFixtures.trafficArgument) {
+                            UITestTrafficMarker()
+                        }
+                    }
             } else {
                 ProgressView()
                     .accessibilityLabel(Text(L10n.shelfLoading))
@@ -64,6 +69,24 @@ struct UITestPictureRequestMarker: View {
                 .accessibilityLabel(Text(verbatim: count))
                 .accessibilityIdentifier("ui-test-list-picture-requests")
         }
+    }
+}
+
+/// The hidden marker of the stub's traffic (M19-T52): its label is "answered/begun" (`UITestTraffic.reading`). It changes
+/// only when a request begins or ends (no timer), so it never keeps the app from being idle. Invisible, one point.
+struct UITestTrafficMarker: View {
+    @State private var reading = UITestTraffic.reading
+
+    var body: some View {
+        Text(verbatim: reading)
+            .font(.caption2)
+            .frame(width: 1, height: 1)
+            .clipped()
+            .accessibilityLabel(Text(verbatim: reading))
+            .accessibilityIdentifier("ui-test-stub-traffic")
+            .onReceive(NotificationCenter.default.publisher(for: UITestTraffic.changed)) { _ in
+                reading = UITestTraffic.reading
+            }
     }
 }
 
@@ -165,7 +188,14 @@ final class UITestHarness {
     init(launch: UITestLaunch, vocabulary: VocabularyLoadState) {
         self.launch = launch
         self.vocabulary = vocabulary
-        let client = UITestAPI.makeClient()
+        // The session of the launch: the API client uses it as its token provider only when the launch is the
+        // expired session, so a refused refresh reaches `AuthModel` through the real chain.
+        UITestSharing.forgetMarker()
+        let session = UITestAuth.session(signedInAs: launch.screen == .signIn ? nil : UITestFixtures.account)
+        let tokens: (any TokenProvider)? = UITestRootMode.sessionExpired
+            ? AccountTokenProvider(session: session, account: UITestFixtures.account)
+            : nil
+        let client = UITestAPI.makeClient(tokenProvider: tokens)
         self.client = client
         let config = UITestAuth.stageConfig()
         self.config = config
@@ -173,15 +203,24 @@ final class UITestHarness {
         let barcode = CanonicalBarcode(UITestFixtures.barcode)
         switch launch.screen {
         case .signIn, .onboarding, .shelf:
-            let signedIn = launch.screen != .signIn
             let withProfile = launch.screen == .shelf
-            auth = config.map { UITestAuth.model(config: $0, signedInAs: signedIn ? UITestFixtures.account : nil) }
+            auth = config.map { UITestAuth.model(config: $0, session: session) }
             sync = client.map { client in
                 SyncHost(
                     // The fixture's store, or an empty one for the first-run home screen (M14-T13).
-                    makeStore: { _ in try UITestFixtures.shelfStore(withProfile: withProfile) },
+                    makeStore: { _ in
+                        let store = try UITestFixtures.shelfStore(withProfile: withProfile)
+                        // What a pull would have learned about sharing, for the launches that ask for it.
+                        UITestSharing.seed(store, entitlement: launch.entitlement)
+                        return store
+                    },
+                    // The engine sends nothing, unless the launch has the stubbed network of the sharing flow: then the
+                    // outbox and the pull run against the stub (`UITestSharingNetwork`).
                     makeEngine: { _, store in
-                        SyncEngine(store: store, client: client, isCurrentAccount: { false })
+                        SyncEngine(store: store, client: client, isCurrentAccount: { UITestSharingNetwork.isOn() })
+                    },
+                    makePuller: { _, store in
+                        UITestSharingNetwork.isOn() ? Puller(store: store, client: client, isCurrentAccount: { true }) : nil
                     },
                     labelPhotos: LabelPhotoFolders(root: FileManager.default.temporaryDirectory.appending(path: "CupmarkUITestLabelPhotos")),
                     brewPhotos: nil
@@ -196,6 +235,9 @@ final class UITestHarness {
             sync = nil
             let seeded = try? UITestFixtures.seed(withProfile: true)
             self.seeded = seeded
+            if let seeded {
+                UITestSharing.seed(seeded.store, entitlement: launch.entitlement)
+            }
             if let barcode, let client {
                 let model = LookupModel(barcode: barcode, client: client)
                 if ProcessInfo.processInfo.arguments.contains(UITestFixtures.openFoodFactsHitArgument) {
@@ -235,6 +277,8 @@ final class UITestHarness {
                     // Where the app makes the account's provider, not at the top: the screens get it only
                     // through the app's own injection, so a pushed screen that misses it fails a UI test (M4-T22).
                     .environment(\.entitlementProviderOverride, launch.entitlementProvider)
+                    // Whether CoffeeDB may be asked: a paid person's, except in the locked pick mode (ADR 0093).
+                    .environment(\.coffeeDBProviderOverride, launch.coffeeDBProvider)
                     .environment(\.subscriptionStore, subscriptions)
                     // The welcome only for the UI tests that ask for it (M2-T124).
                     .environment(\.welcomeSetting, welcomeSetting)
@@ -252,6 +296,7 @@ final class UITestHarness {
                     .environment(\.apiClient, client)
                     // The fixed entitlement of the launch, so the private notes row is testable (M4-T20).
                     .environment(\.entitlementProvider, launch.entitlementProvider)
+                    .environment(\.coffeeDBProviderOverride, launch.coffeeDBProvider)
                     // The community loader of the stub client, for the screens shown on their own (M4-T23); a launch
                     // through `RootView` gets the app's own, made above the stack.
                     .environment(\.communityLoader, CommunityLoader(reader: client))
@@ -341,29 +386,32 @@ final class UITestHarness {
                 )
             }
         case .settings:
-            NavigationStack {
-                // The photo backup setting is a throwaway suite, off at every launch, and the
-                // device's real photo folders are not touched.
-                SettingsScreen(
-                    account: UITestFixtures.account,
-                    store: seeded.store,
-                    backup: UITestFixtures.photoBackupSetting,
-                    folders: nil,
-                    // Off unless the launch asks for it, so the photo backup switch stays where its UI test looks.
-                    nearby: launch.nearby == nil ? nil : nearby.settings,
-                    vocabulary: vocabulary,
-                    language: language
-                )
-                // The Statistics row is a value link; the shelf registers this at its root.
-                .navigationDestination(for: StatisticsRoute.self) { _ in
-                    StatisticsScreen(
+            UITestOpenedURL {
+                NavigationStack {
+                    // The photo backup setting is a throwaway suite, off at every launch, and the
+                    // device's real photo folders are not touched.
+                    SettingsScreen(
+                        account: UITestFixtures.account,
                         store: seeded.store,
+                        backup: UITestFixtures.photoBackupSetting,
+                        folders: nil,
+                        // Off unless the launch asks for it, so the photo backup switch stays where its UI test looks.
+                        nearby: launch.nearby == nil ? nil : nearby.settings,
                         vocabulary: vocabulary,
-                        language: language,
-                        setting: UITestFixtures.statisticsMethodSetting
+                        language: language
                     )
+                    // The Statistics row is a value link; the shelf registers this at its root.
+                    .navigationDestination(for: StatisticsRoute.self) { _ in
+                        StatisticsScreen(
+                            store: seeded.store,
+                            vocabulary: vocabulary,
+                            language: language,
+                            setting: UITestFixtures.statisticsMethodSetting
+                        )
+                    }
                 }
             }
+            .environment(\.appStoreReviewURL, UITestAppReview.url())
         case .explore:
             NavigationStack {
                 exploreScreen(seeded: seeded, client: client, vocabulary: vocabulary, language: language)
@@ -380,7 +428,6 @@ final class UITestHarness {
 
     private func exploreScreen(seeded: UITestFixtures.Seeded, client: APIClient, vocabulary: VocabularyStore, language: VocabularyLanguage) -> ExploreScreen {
         ExploreScreen(
-            coffees: ExploreCoffee.list(from: seeded.store, vocabulary: vocabulary, language: language),
             reader: client,
             names: exploreNames,
             vocabulary: vocabulary,

@@ -46,7 +46,7 @@ struct HeldPlacementEvent: Codable, Equatable, Sendable {
 ///   export nor the store's backup. "Remove local data" and account deletion forget the key (`forget`).
 @MainActor
 final class PlacementEventBatcher {
-    static let key = "placementEventsHeld"
+    nonisolated static let key = "placementEventsHeld"
     /// The contract's limit of one request (`PlacementEventsRequest.items`, `maxItems`).
     static let batchLimit = 20
     /// Older events are dropped.

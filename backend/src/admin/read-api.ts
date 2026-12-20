@@ -1,4 +1,4 @@
-// The admin read routes (M4-T36; ADR 0048, ADR 0051; contracts/admin.openapi.yaml).
+// The admin read routes (ADR 0048, ADR 0051; contracts/admin.openapi.yaml).
 // Their own Lambda and entry (src/handlers/admin-read.ts), not part of the app's
 // router: the app's routes never see an operator token, and these routes never
 // accept an app token.
@@ -9,9 +9,10 @@
 //   /admin/rebuild_status, /admin/audit, /admin/proposals,
 //   /admin/moderated_beans, /admin/thresholds,
 //   /admin/contributions, /admin/unverified_beans, /admin/photos/{photo_id},
-//   /admin/curated_makers, /admin/curated_entries (M8-T10; ADR 0069 point 5).
-// The brand, roaster and contributor reads of the same contract belong to their own
-// tasks (M7, M8-T12); an unrouted path is 404, and so are the curated routes when the
+//   /admin/curated_makers, /admin/curated_entries (ADR 0069 point 5),
+//   /admin/shelf_stats (ADR 0086: exact per-coffee numbers, operator only, off by a stage switch),
+//   /admin/coach_sessions (ADR 0078 addendum section 7: the session records of people who switched the review on, operator only, off by a stage switch).
+// The brand, roaster and contributor reads of the same contract are not served here; an unrouted path is 404, and so are the curated routes when the
 // store behind them is not configured. The two review reads show typed text (a
 // contributor's name and maker) and the cached Open Food Facts text apart, as data;
 // the photo route answers the stored JPEG with `private, no-store`.
@@ -38,9 +39,13 @@ import {
   AuditPageSchema,
   AdminContributionPageSchema,
   AdminCuratedEntryPageSchema,
+  AdminCoachSessionPageSchema,
   AdminCuratedMakerPageSchema,
+  AdminShelfStatsPageSchema,
   AdminUnverifiedBeanPageSchema,
   BeanStateSchema,
+  CoachSessionOutcomeSchema,
+  CoachTopicSchema,
   ContributionStateSchema,
   CursorSchema,
   IdSchema,
@@ -64,25 +69,45 @@ import type { AdminReadStore, AuditFilter } from '../repository/index.ts';
 import type { CuratedPage, CuratedStore } from '../repository/curated-store.ts';
 import type { AdminPhotoReader } from '../images/admin-photo-store.ts';
 import type { UnverifiedBeanPage } from '../repository/unverified-beans-read.ts';
+import type { CoachSessionFilters, CoachSessionPageRead } from '../coach/sessions-read.ts';
+import type { ShelfStatsPageRead } from '../shelf-stats/read.ts';
 import { empty, hasNoBody, json, parseLimit, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
+import { ADMIN_PART, routeMatcher } from '../api/route-table.ts';
+import type { PathRoute } from '../api/route-table.ts';
 import type { LogEntry } from '../api/router.ts';
+import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import { operatorFromEvent } from './operator.ts';
 import { listThresholds } from './thresholds.ts';
 
-/** The reads of the curated routes (M8-T10). Absent: those routes are 404. */
+/** The reads of the curated routes. Absent: those routes are 404. */
 export interface CuratedReadStore extends Pick<CuratedStore, 'listMakers' | 'listEntries' | 'listContributions' | 'findPhoto'> {
   listUnverifiedBeans(options: { readonly limit: number; readonly cursor?: string | undefined }): Promise<UnverifiedBeanPage>;
 }
 
 export interface AdminReadDependencies {
   readonly store: AdminReadStore;
-  /** The curated makers, entries, submissions and the unverified-bean queue (M8-T10). */
+  /** The curated makers, entries, submissions and the unverified-bean queue. */
   readonly curated?: CuratedReadStore | undefined;
-  /** The photo bucket, for `GET /admin/photos/{photo_id}` (M8-T10). */
+  /** The photo bucket, for `GET /admin/photos/{photo_id}`. */
   readonly photos?: AdminPhotoReader | undefined;
-  /** Whether a tutorial photo exists, so `GET /admin/photos/{photo_id}` also reads `tutorial/` (M10-T16; ADR 0092 point 5). Absent: tutorial photos are not served. */
+  /** Whether a tutorial photo exists, so `GET /admin/photos/{photo_id}` also reads `tutorial/` (ADR 0092 point 5). Absent: tutorial photos are not served. */
   readonly tutorials?: { readonly hasUploadedPhoto: (photoId: string) => Promise<boolean> } | undefined;
+  /**
+   * The operator shelf statistics (ADR 0086): the stage switch (true only while exactly `on`; never throws) and the page read. Absent: the
+   * route is 404. Behind the operator check like every route here; every admin of the operator group may read it.
+   */
+  readonly shelfStats?: { readonly enabled: () => Promise<boolean>; readonly readPage: (options: { readonly limit: number; readonly cursor?: string | undefined }) => Promise<ShelfStatsPageRead> } | undefined;
+  /**
+   * The operator's coach session list: the stage switch (true only while exactly `on`; never throws) and the page read. Absent: the
+   * route is 404. Behind the operator check like every route here.
+   */
+  readonly coachSessions?:
+    | {
+        readonly enabled: () => Promise<boolean>;
+        readonly readPage: (options: { readonly limit: number; readonly cursor?: string | undefined; readonly filters: CoachSessionFilters }) => Promise<CoachSessionPageRead>;
+      }
+    | undefined;
   /** The operator app client id (OPERATOR_CLIENT_ID). Absent: every request is refused (403). */
   readonly operatorClientId: string | undefined;
   /** One structured line per request. */
@@ -113,6 +138,8 @@ interface RouteContext {
 interface Outcome {
   readonly result: ApiResult;
   readonly error?: string;
+  /** Hash of the thrown error's place, set on a caught 500. */
+  readonly fingerprint?: string;
 }
 
 const bad = (): Outcome => ({ result: empty(400) });
@@ -334,6 +361,42 @@ async function listCuratedEntries(context: RouteContext): Promise<Outcome> {
   return ok(AdminCuratedEntryPageSchema, pageBody(await curated.listEntries({ ...paging, makerId })));
 }
 
+async function listShelfStats(context: RouteContext): Promise<Outcome> {
+  const stats = context.deps.shelfStats;
+  if (stats === undefined) return { result: empty(404) };
+  const query = parseQuery(context.event, ['cursor', 'limit']);
+  const paging = query === undefined ? undefined : parseLimitAndCursor(query);
+  if (paging === undefined) return bad();
+  // Switch off: no read of the table at all, and no numbers.
+  if (!(await stats.enabled())) return ok(AdminShelfStatsPageSchema, { enabled: false, items: [] });
+  const page = await stats.readPage(paging);
+  return ok(AdminShelfStatsPageSchema, {
+    enabled: true,
+    ...(page.computedAt === undefined ? {} : { computed_at: page.computedAt }),
+    items: page.items,
+    ...(page.nextCursor === undefined ? {} : { next_cursor: page.nextCursor }),
+  });
+}
+
+async function listCoachSessions(context: RouteContext): Promise<Outcome> {
+  const sessions = context.deps.coachSessions;
+  if (sessions === undefined) return { result: empty(404) };
+  const query = parseQuery(context.event, ['cursor', 'limit', 'day', 'topic', 'outcome']);
+  const paging = query === undefined ? undefined : parseLimitAndCursor(query);
+  if (query === undefined || paging === undefined) return bad();
+  const rawDay = query.get('day');
+  const rawTopic = query.get('topic');
+  const rawOutcome = query.get('outcome');
+  const day = rawDay === undefined ? undefined : parseParam(DaySchema, rawDay);
+  const topic = rawTopic === undefined ? undefined : parseParam(CoachTopicSchema, rawTopic);
+  const outcome = rawOutcome === undefined ? undefined : parseParam(CoachSessionOutcomeSchema, rawOutcome);
+  if ((rawDay !== undefined && day === undefined) || (rawTopic !== undefined && topic === undefined) || (rawOutcome !== undefined && outcome === undefined)) return bad();
+  // Switch off: no read of the table at all, and no records.
+  if (!(await sessions.enabled())) return ok(AdminCoachSessionPageSchema, { enabled: false, items: [] });
+  const page = await sessions.readPage({ ...paging, filters: { day, topic, outcome } });
+  return ok(AdminCoachSessionPageSchema, { enabled: true, items: page.items, ...(page.nextCursor === undefined ? {} : { next_cursor: page.nextCursor }) });
+}
+
 /** The stored, stripped JPEG of a submission's photo, of a label photo of a bean still in review, of a curated picture, or of a tutorial photo (draft or published). */
 async function getPhoto(context: RouteContext): Promise<Outcome> {
   const { curated, photos, tutorials } = context.deps;
@@ -359,32 +422,33 @@ async function getPhoto(context: RouteContext): Promise<Outcome> {
   };
 }
 
-interface Route {
+export interface Route extends PathRoute {
   readonly operation: string;
-  readonly pattern: RegExp;
   readonly handle: (context: RouteContext) => Promise<Outcome>;
 }
 
-const ID_PART = '([^/]{1,64})';
-
-/** GET routes only. A path with a parameter keeps it as the one capture group; it is validated by its handler. */
-const ROUTES: readonly Route[] = [
-  { operation: 'adminListPlacements', pattern: /^\/admin\/placements$/, handle: listPlacements },
-  { operation: 'adminListPlacementCounters', pattern: /^\/admin\/placement_counters$/, handle: listCounters },
-  { operation: 'adminListFeedback', pattern: /^\/admin\/feedback$/, handle: listFeedback },
-  { operation: 'adminGetSubscription', pattern: new RegExp(`^/admin/subscriptions/${ID_PART}$`), handle: getSubscription },
-  { operation: 'adminGetDataRequests', pattern: new RegExp(`^/admin/data_requests/${ID_PART}$`), handle: getDataRequests },
-  { operation: 'adminGetRebuildStatus', pattern: /^\/admin\/rebuild_status$/, handle: getRebuildStatus },
-  { operation: 'adminListAudit', pattern: /^\/admin\/audit$/, handle: listAudit },
-  { operation: 'adminListProposals', pattern: /^\/admin\/proposals$/, handle: listProposals },
-  { operation: 'adminListModeratedBeans', pattern: /^\/admin\/moderated_beans$/, handle: listModeratedBeans },
-  { operation: 'adminListThresholds', pattern: /^\/admin\/thresholds$/, handle: getThresholds },
-  { operation: 'adminListContributions', pattern: /^\/admin\/contributions$/, handle: listContributions },
-  { operation: 'adminListUnverifiedBeans', pattern: /^\/admin\/unverified_beans$/, handle: listUnverifiedBeans },
-  { operation: 'adminGetPhoto', pattern: new RegExp(`^/admin/photos/${ID_PART}$`), handle: getPhoto },
-  { operation: 'adminListCuratedMakers', pattern: /^\/admin\/curated_makers$/, handle: listCuratedMakers },
-  { operation: 'adminListCuratedEntries', pattern: /^\/admin\/curated_entries$/, handle: listCuratedEntries },
+/** GET routes only. A path with a parameter passes it as the one value; it is validated by its handler. */
+export const READ_ROUTES: readonly Route[] = [
+  { operation: 'adminListPlacements', method: 'GET', path: '/admin/placements', handle: listPlacements },
+  { operation: 'adminListPlacementCounters', method: 'GET', path: '/admin/placement_counters', handle: listCounters },
+  { operation: 'adminListFeedback', method: 'GET', path: '/admin/feedback', handle: listFeedback },
+  { operation: 'adminGetSubscription', method: 'GET', path: '/admin/subscriptions/{lookup_id}', handle: getSubscription },
+  { operation: 'adminGetDataRequests', method: 'GET', path: '/admin/data_requests/{lookup_id}', handle: getDataRequests },
+  { operation: 'adminGetRebuildStatus', method: 'GET', path: '/admin/rebuild_status', handle: getRebuildStatus },
+  { operation: 'adminListAudit', method: 'GET', path: '/admin/audit', handle: listAudit },
+  { operation: 'adminListProposals', method: 'GET', path: '/admin/proposals', handle: listProposals },
+  { operation: 'adminListModeratedBeans', method: 'GET', path: '/admin/moderated_beans', handle: listModeratedBeans },
+  { operation: 'adminListThresholds', method: 'GET', path: '/admin/thresholds', handle: getThresholds },
+  { operation: 'adminListContributions', method: 'GET', path: '/admin/contributions', handle: listContributions },
+  { operation: 'adminListUnverifiedBeans', method: 'GET', path: '/admin/unverified_beans', handle: listUnverifiedBeans },
+  { operation: 'adminGetPhoto', method: 'GET', path: '/admin/photos/{photo_id}', handle: getPhoto },
+  { operation: 'adminListCuratedMakers', method: 'GET', path: '/admin/curated_makers', handle: listCuratedMakers },
+  { operation: 'adminListCuratedEntries', method: 'GET', path: '/admin/curated_entries', handle: listCuratedEntries },
+  { operation: 'adminListShelfStats', method: 'GET', path: '/admin/shelf_stats', handle: listShelfStats },
+  { operation: 'adminListCoachSessions', method: 'GET', path: '/admin/coach_sessions', handle: listCoachSessions },
 ];
+
+const matchRoute = routeMatcher(READ_ROUTES, ADMIN_PART);
 
 function errorName(error: unknown): string {
   return error instanceof Error && /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : 'Error';
@@ -397,21 +461,17 @@ export function createAdminReadApi(deps: AdminReadDependencies): (event: ApiEven
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
     const requestId = event.requestContext?.requestId ?? '';
     const finish = (operation: string, outcome: Outcome): ApiResult => {
-      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }) });
+      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }), ...fingerprintFields(outcome.result.statusCode ?? 0, outcome) });
       return outcome.result;
     };
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
     const method = event.requestContext?.http?.method;
     const path = event.rawPath;
-    let matched: { route: Route; param: string | undefined } | undefined;
-    if (method === 'GET') {
-      for (const route of ROUTES) {
-        const found = route.pattern.exec(path);
-        if (found !== null) matched = { route, param: found[1] };
-      }
-    }
+    // Belt and braces: the read Lambda answers GET only, whatever its table holds (structure.test.ts reads this line).
+    const matched = method === 'GET' ? matchRoute(method, path) : undefined;
     if (matched === undefined) return finish('adminNoRoute', { result: empty(404) });
-    const { route, param } = matched;
+    const { route } = matched;
+    const param = matched.values[0];
     try {
       if (operatorFromEvent(event, deps.operatorClientId) === undefined) {
         return finish(route.operation, { result: empty(403), ...(deps.operatorClientId === undefined || deps.operatorClientId === '' ? { error: 'OperatorClientMissing' } : {}) });
@@ -420,7 +480,7 @@ export function createAdminReadApi(deps: AdminReadDependencies): (event: ApiEven
       return finish(route.operation, await route.handle({ event, deps, now: deps.now?.() ?? new Date(), param }));
     } catch (error) {
       if (error instanceof InvalidCursorError) return finish(route.operation, { result: empty(400), error: errorName(error) });
-      return finish(route.operation, { result: empty(500), error: errorName(error) });
+      return finish(route.operation, { result: empty(500), error: errorName(error), fingerprint: fingerprintOf(error) });
     }
   };
 }

@@ -17,14 +17,21 @@ import type * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
-import { NAME_PREFIX, STAGE_SETTINGS } from './config.ts';
+import { NAME_PREFIX, STAGE_SETTINGS, WRITE_RATE_LIMIT } from './config.ts';
 import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, OPERATOR_UPLOAD_PREFIX, REVIEW_QUEUE_INDEX, UPLOAD_PHOTO_PREFIX } from './data.ts';
+import { COACH_LIMITS, coachFunction, createCoachSwitches } from './coach.ts';
 import { cupmarkFunction } from './functions.ts';
+import { createShelfStatsSwitch } from './shelf-stats.ts';
+import { SHARING_SWITCH_ENV, createSharingSwitch, sharingSwitchParameter, sharingSwitchReadStatement } from './sharing.ts';
 import { createTutorialsSwitch, tutorialsReadFunction } from './tutorials.ts';
 import { API_ROUTES, NOTIFICATIONS_ROUTE, routeKey } from './routes.ts';
 import type { RouteTarget } from './routes.ts';
+
+const COACH_EXPLANATIONS_ROUTE = 'POST /coach/explanations';
+const COACH_STATUS_ROUTE = 'GET /coach/status';
+const COACH_SHOP_ROUTE = 'POST /coach/shop_explanations';
 
 /** Prefix of every object the API may read and write in the photo bucket (ADR 0011). */
 export const CATALOGUE_IMAGE_PREFIX = 'catalogue/';
@@ -103,7 +110,15 @@ export const API_TABLE_ACTIONS = [
   'dynamodb:UpdateItem',
 ] as const;
 /** The picture function (ADR 0090) reads the way back and counts the daily cap in one transaction with the tombstone check: no put, no delete. */
-export const PICTURES_TABLE_ACTIONS = ['dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:UpdateItem'] as const;
+export const PICTURES_TABLE_ACTIONS = ['dynamodb:ConditionCheckItem', 'dynamodb:UpdateItem'] as const;
+/**
+ * The picture function's reads (ADR 0093 points 2.3 and 14, M12-T58): GetItem only, and only on partitions it needs. The profile
+ * is `USER#<sub>` / `PROFILE` (the entitlement of the caller, read on every picture request); the way back from a picture id is
+ * `CDB#PICTURE#<id>` / `META`. IAM cannot limit by sort key, so the condition names the partitions: `USER#*` (the caller's own
+ * partition, as far as IAM allows) and `CDB#PICTURE#*`. No Query, no Scan, no write here.
+ */
+export const PICTURES_READ_ACTIONS = ['dynamodb:GetItem'] as const;
+export const PICTURES_READ_LEADING_KEYS = ['USER#*', 'CDB#PICTURE#*'] as const;
 /** On the review-queue index only reads. */
 export const API_INDEX_ACTIONS = ['dynamodb:Query'] as const;
 
@@ -206,6 +221,8 @@ export class CupmarkApi extends Construct {
   public readonly picturesFunction: lambda.Function;
   /** The tutorials read function: GET /tutorials and GET /tutorial_pictures/{picture_id} only (M10-T18, ADR 0092). */
   public readonly tutorialsFunction: lambda.Function;
+  /** The AI coach: POST /coach/explanations, GET /coach/status and POST /coach/shop_explanations only; the one function with the model permission (ADR 0078). */
+  public readonly coachFunction: lambda.Function;
 
   public constructor(scope: Construct, id: string, props: CupmarkApiProps) {
     super(scope, id);
@@ -244,6 +261,8 @@ export class CupmarkApi extends Construct {
         PICTURES_SWITCH_PARAMETER: picturesSwitchParameter(stage),
         // ADR 0076 (M7-T117): the name of the roaster's description switch.
         DESCRIPTIONS_SWITCH_PARAMETER: descriptionsSwitchParameter(stage),
+        // ADR 0102 point 8: the name of the sharing switch (created off below); the value is never in code.
+        [SHARING_SWITCH_ENV]: sharingSwitchParameter(stage),
         // ADR 0088 addendum 2 (M11-T29): the name of the capture pictures switch.
         CAPTURE_PICTURES_SWITCH_PARAMETER: capturePicturesSwitchParameter(stage),
         // The backend stores and serves catalogue images under `catalogue/` (ADR 0011),
@@ -262,6 +281,13 @@ export class CupmarkApi extends Construct {
         ...(STAGE_SETTINGS[stage].lookReportDailyCap === undefined ? {} : { LOOK_REPORT_DAILY_CAP: STAGE_SETTINGS[stage].lookReportDailyCap }),
         // ADR 0073 point 3.6 (M7-T156): the source calls a day of the job; only the API function reads CoffeeDB.
         ...(STAGE_SETTINGS[stage].dailyJobCallCap === undefined ? {} : { DAILY_JOB_CALL_CAP: STAGE_SETTINGS[stage].dailyJobCallCap }),
+        // ADR 0093 point 14 (M12-T58): the shared CoffeeDB source calls per UTC hour; only this function runs the lookup.
+        ...(STAGE_SETTINGS[stage].coffeeDbHourlyBudget === undefined ? {} : { COFFEEDB_HOURLY_BUDGET: String(STAGE_SETTINGS[stage].coffeeDbHourlyBudget) }),
+        // M19-T28: the per-user write rate limit; the backend counts only when ENABLED is exactly `true`.
+        WRITE_RATE_LIMIT_ENABLED: String(WRITE_RATE_LIMIT[stage].enabled),
+        WRITE_RATE_LIMIT_PER_MINUTE: String(WRITE_RATE_LIMIT[stage].perMinute),
+        // ADR 0103 (M19-T77): where the API writes a brew; `v1` until the migration steps turn `v2` on. Reads always use both layouts.
+        BREW_KEY_LAYOUT: STAGE_SETTINGS[stage].brewKeyLayout ?? 'v1',
         ...(backend.subscriptionProducts === undefined ? {} : { SUBSCRIPTION_PRODUCTS: backend.subscriptionProducts }),
         ...(backend.placementDailyCap === undefined ? {} : { PLACEMENT_DAILY_CAP: backend.placementDailyCap }),
         ...(backend.feedbackDailyLimit === undefined ? {} : { FEEDBACK_DAILY_LIMIT: backend.feedbackDailyLimit }),
@@ -307,6 +333,7 @@ export class CupmarkApi extends Construct {
           actions: ['ssm:GetParameter'],
           resources: [parameterArn(descriptionsSwitchParameter(stage))],
         }),
+        sharingSwitchReadStatement(this, stage),
         new iam.PolicyStatement({
           sid: 'CapturePicturesSwitch',
           actions: ['ssm:GetParameter'],
@@ -400,6 +427,12 @@ export class CupmarkApi extends Construct {
           resources: [data.table.tableArn],
         }),
         new iam.PolicyStatement({
+          sid: 'TableRead',
+          actions: [...PICTURES_READ_ACTIONS],
+          resources: [data.table.tableArn],
+          conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...PICTURES_READ_LEADING_KEYS] } },
+        }),
+        new iam.PolicyStatement({
           sid: 'PicturesSwitch',
           actions: ['ssm:GetParameter'],
           resources: [parameterArn(picturesSwitchParameter(stage))],
@@ -415,6 +448,13 @@ export class CupmarkApi extends Construct {
     this.tutorialsFunction = tutorialsReadFunction(this, { stage, data, concurrency: limits.tutorialsConcurrency });
     // The switch is created off in every stage; both tutorial functions may read it (tutorials.ts).
     createTutorialsSwitch(this, stage);
+    // The sharing switch (ADR 0102): created off in every stage; the API function and the nightly rebuild read it (sharing.ts).
+    createSharingSwitch(this, stage);
+    // The shelf statistics switch (ADR 0086): created off in every stage; the nightly job and the admin read function read it (shelf-stats.ts).
+    createShelfStatsSwitch(this, stage);
+    // The coach switch and the session review switch (ADR 0078): created off in every stage; the coach function reads both, the admin read function the review switch (coach.ts).
+    createCoachSwitches(this, stage);
+    this.coachFunction = coachFunction(this, { stage, data });
 
     this.healthFunction = cupmarkFunction(this, {
       stage,
@@ -455,6 +495,10 @@ export class CupmarkApi extends Construct {
         ThrottlingRateLimit: NOTIFICATION_THROTTLE[stage].rate,
         ThrottlingBurstLimit: NOTIFICATION_THROTTLE[stage].burst,
       },
+      // The coach routes: a low throttle of their own (each answer costs money; a person is held to one request in 10 seconds anyway).
+      [COACH_EXPLANATIONS_ROUTE]: { ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst },
+      [COACH_STATUS_ROUTE]: { ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst },
+      [COACH_SHOP_ROUTE]: { ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst },
     };
 
     const integrations: Record<RouteTarget, HttpLambdaIntegration> = {
@@ -467,11 +511,15 @@ export class CupmarkApi extends Construct {
       tutorials: new HttpLambdaIntegration('TutorialsIntegration', this.tutorialsFunction, {
         payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,
       }),
+      coach: new HttpLambdaIntegration('CoachIntegration', this.coachFunction, {
+        payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,
+      }),
       health: new HttpLambdaIntegration('HealthIntegration', this.healthFunction, {
         payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,
       }),
     };
 
+    const routeResources: apigwv2.HttpRoute[] = [];
     let notificationsRoute: apigwv2.HttpRoute | undefined;
     for (const route of API_ROUTES) {
       const created = new apigwv2.HttpRoute(this, `Route ${routeKey(route)}`, {
@@ -481,10 +529,12 @@ export class CupmarkApi extends Construct {
         authorizer: route.auth === 'jwt' ? authorizer : new apigwv2.HttpNoneAuthorizer(),
       });
       if (routeKey(route) === NOTIFICATIONS_ROUTE) notificationsRoute = created;
+      if (route.target === 'coach') routeResources.push(created);
     }
     // RouteSettings name a route by key: the route must exist before the stage settings.
     if (notificationsRoute === undefined) throw new Error(`${NOTIFICATIONS_ROUTE} must be a route`);
     cfnStage.addResourceDependency(notificationsRoute.node.defaultChild as apigwv2.CfnRoute);
+    for (const created of routeResources) cfnStage.addResourceDependency(created.node.defaultChild as apigwv2.CfnRoute);
 
     const apiUrl = new CfnOutput(this, 'ApiUrl', { value: this.httpApi.apiEndpoint, description: 'HTTP API base URL ($default stage)' });
     apiUrl.overrideLogicalId(API_URL_OUTPUT);

@@ -21,8 +21,21 @@ final class ExploreSectionModel {
         self.entry = entry
     }
 
+    /// The globe is a locked teaser: a free or expired person whose probe answered 403 (ADR 0093 point 6). It opens the
+    /// paywall, and `showsBrowse` is off while it stands.
+    private(set) var showsTeaser = false
+
+    func setTeaser(_ shown: Bool) {
+        showsTeaser = shown
+    }
+
+    /// Paid access came back: the next check asks the server again.
+    func reopen() {
+        entry.reset()
+    }
+
     var showsBrowse: Bool {
-        entry.isOffered
+        entry.isOffered && !showsTeaser
     }
 
     var showsNearMe: Bool {
@@ -32,7 +45,7 @@ final class ExploreSectionModel {
     /// The parts of the one lookup row (M7-T97): "More Artisans" and the globe "Explore all". A part that does not show
     /// leaves the full width to the other.
     var rowParts: ExploreRowParts {
-        ExploreRowParts(showsNearMe: showsNearMe, showsAll: showsBrowse)
+        ExploreRowParts(showsNearMe: showsNearMe, showsAll: showsBrowse || showsTeaser)
     }
 
     private var isChecking = false
@@ -134,6 +147,31 @@ struct RoasterLookupRow: View {
     let model: ExploreSectionModel
     @Environment(\.rootNavigationPath) private var rootPath
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.subscriptionStore) private var subscriptionStore
+    /// The paywall, opened by the globe while it is a locked teaser.
+    @State private var isShowingPaywall = false
+
+    private var teaser: CoffeeDBTeaserModel {
+        CoffeeDBTeaserModel(kind: .roasters)
+    }
+
+    /// The globe's identifier: its own while it is the locked teaser.
+    private var globeIdentifier: String {
+        model.showsTeaser ? teaser.identifier : "home-explore-browse"
+    }
+
+    /// The globe's tap: the paywall while it is the locked teaser, else the list of countries.
+    private func openGlobe() {
+        if model.showsTeaser {
+            isShowingPaywall = true
+        } else {
+            rootPath?.wrappedValue.append(BrowseRoastersRoute())
+        }
+    }
+
+    private var globeLabel: Text {
+        model.showsTeaser ? Text(verbatim: teaser.line) : Text(L10n.homeExploreAllAccessibility)
+    }
 
     var body: some View {
         Section {
@@ -144,7 +182,7 @@ struct RoasterLookupRow: View {
                     .homeRow(above: .block)
                 globeRow
                     .homeRowPlate()
-                    .homeColumnMarker("home-explore-browse")
+                    .homeColumnMarker(globeIdentifier)
                     .homeRow(above: .item)
             } else {
                 lookupRow
@@ -190,7 +228,7 @@ struct RoasterLookupRow: View {
     /// The globe alone, in the slot of 20% (at least 44 pt).
     private var globeButton: some View {
         Button {
-            rootPath?.wrappedValue.append(BrowseRoastersRoute())
+            openGlobe()
         } label: {
             Label {
                 Text(L10n.homeExploreAll)
@@ -204,25 +242,31 @@ struct RoasterLookupRow: View {
             .minimumTapTarget()
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(L10n.homeExploreAllAccessibility))
+        .accessibilityLabel(globeLabel)
         .accessibilityShowsLargeContentViewer {
-            Text(L10n.homeExploreAllAccessibility)
+            globeLabel
         }
-        .accessibilityIdentifier("home-explore-browse")
+        .accessibilityIdentifier(globeIdentifier)
+        .sheet(isPresented: $isShowingPaywall) {
+            PaywallSheet(store: subscriptionStore, teaser: teaser.line)
+        }
     }
 
     /// The globe's own row at accessibility sizes: the globe and its text, the chevron.
     private var globeRow: some View {
         Button {
-            rootPath?.wrappedValue.append(BrowseRoastersRoute())
+            openGlobe()
         } label: {
             HomeRowContent(title: L10n.homeExploreAll, icon: .symbol("globe"))
                 .contentShape(Rectangle())
                 .minimumTapTarget()
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(L10n.homeExploreAllAccessibility))
-        .accessibilityIdentifier("home-explore-browse")
+        .accessibilityLabel(globeLabel)
+        .accessibilityIdentifier(globeIdentifier)
+        .sheet(isPresented: $isShowingPaywall) {
+            PaywallSheet(store: subscriptionStore, teaser: teaser.line)
+        }
     }
 }
 

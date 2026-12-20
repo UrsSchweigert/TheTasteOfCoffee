@@ -91,6 +91,7 @@ describe('hasRatedBrewOfBean (give-to-get, M4-T11; through the shelf, ADR 0064)'
   const OTHER_ENTRY = '01JDQ8Z6V3W4X5Y6Z7A8B9C0DH';
   const onShelf = (entry: string) => ({ pk: userPk(ALICE), sk: `SHELF#${entry}`, shelfEntryId: entry });
   const ratedBrew = (entry: string, pk = userPk(ALICE)) => ({ pk, sk: brewSortKey('2026-11-25T07:00:00Z', ID), shelfEntryId: entry });
+  const markerGet = { TableName: 'cupmark-test-main', Key: { pk: userPk(ALICE), sk: `RATED#${ID}` }, ConsistentRead: true };
   const shelfQuery = {
     TableName: 'cupmark-test-main',
     KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)',
@@ -103,28 +104,29 @@ describe('hasRatedBrewOfBean (give-to-get, M4-T11; through the shelf, ADR 0064)'
     TableName: 'cupmark-test-main',
     KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)',
     FilterExpression: 'attribute_exists(#values.#rating)',
-    ProjectionExpression: 'pk, sk, shelfEntryId',
+    ProjectionExpression: 'pk, sk, shelfEntryId, migratedAt',
     ExpressionAttributeNames: { '#values': 'values', '#rating': 'rating' },
     ExpressionAttributeValues: { ':pk': userPk(ALICE), ':prefix': 'BREW#' },
     ConsistentRead: true,
   };
 
   it('queries the caller’s shelf for the bean, then the caller’s rated brews, strongly consistent; the brew’s beanId is not asked', async () => {
-    const replies = [{ Items: [onShelf(ENTRY)] }, { Items: [ratedBrew(OTHER_ENTRY)] }];
+    const replies = [{}, { Items: [onShelf(ENTRY)] }, { Items: [ratedBrew(OTHER_ENTRY)] }];
     const { repo, sent } = stub(() => replies.shift());
     expect(await repo.hasRatedBrewOfBean(ALICE, ID)).toBe(false);
-    expect(sent).toEqual([shelfQuery, brewQuery]);
+    expect(sent).toEqual([markerGet, shelfQuery, brewQuery]);
   });
 
   it('reads no brew when no shelf entry names the bean', async () => {
     const { repo, sent } = stub(() => ({ Items: [] }));
     expect(await repo.hasRatedBrewOfBean(ALICE, ID)).toBe(false);
-    expect(sent).toEqual([shelfQuery]);
+    expect(sent).toEqual([markerGet, shelfQuery]);
   });
 
   it('pages the shelf to the end, and the brews until the first match', async () => {
     const key = { pk: 'a', sk: 'b' };
     const replies = [
+      {},
       { Items: [], LastEvaluatedKey: key },
       { Items: [onShelf(OTHER_ENTRY)], LastEvaluatedKey: key },
       { Items: [onShelf(ENTRY)] },
@@ -133,20 +135,21 @@ describe('hasRatedBrewOfBean (give-to-get, M4-T11; through the shelf, ADR 0064)'
     ];
     const { repo, sent } = stub(() => replies.shift());
     expect(await repo.hasRatedBrewOfBean(ALICE, ID)).toBe(true);
-    expect(sent.map((input) => (input.ExpressionAttributeValues as Record<string, string>)[':prefix'])).toEqual(['SHELF#', 'SHELF#', 'SHELF#', 'BREW#', 'BREW#']);
-    expect(sent.map((input) => input.ExclusiveStartKey)).toEqual([undefined, key, key, undefined, key]);
+    const queries = sent.slice(1, 6);
+    expect(queries.map((input) => (input.ExpressionAttributeValues as Record<string, string>)[':prefix'])).toEqual(['SHELF#', 'SHELF#', 'SHELF#', 'BREW#', 'BREW#']);
+    expect(queries.map((input) => input.ExclusiveStartKey)).toEqual([undefined, key, key, undefined, key]);
   });
 
   it('pages the brews to the end when none matches', async () => {
-    const replies = [{ Items: [onShelf(ENTRY)] }, { Items: [], LastEvaluatedKey: { pk: 'a', sk: 'b' } }, { Items: [ratedBrew(OTHER_ENTRY)] }];
+    const replies = [{}, { Items: [onShelf(ENTRY)] }, { Items: [], LastEvaluatedKey: { pk: 'a', sk: 'b' } }, { Items: [ratedBrew(OTHER_ENTRY)] }];
     const { repo, sent } = stub(() => replies.shift());
     expect(await repo.hasRatedBrewOfBean(ALICE, ID)).toBe(false);
-    expect(sent).toHaveLength(3);
+    expect(sent).toHaveLength(4);
   });
 
   it('refuses an item from another partition, from either Query', async () => {
     await expect(stub(() => ({ Items: [{ ...onShelf(ENTRY), pk: userPk(BOB) }] })).repo.hasRatedBrewOfBean(ALICE, ID)).rejects.toThrow(CorruptItemError);
-    const replies = [{ Items: [onShelf(ENTRY)] }, { Items: [ratedBrew(ENTRY, userPk(BOB))] }];
+    const replies = [{}, { Items: [onShelf(ENTRY)] }, { Items: [ratedBrew(ENTRY, userPk(BOB))] }];
     await expect(stub(() => replies.shift()).repo.hasRatedBrewOfBean(ALICE, ID)).rejects.toThrow(CorruptItemError);
   });
 
@@ -170,23 +173,26 @@ describe('getBrew under a concurrent move', () => {
     return stub(() => replies[i++] ?? {});
   }
 
+  // ADR 0103: every read starts with the v2 item `BREW#<id>`, then the pointer and the v1 item it names.
+  const v2Sk = `BREW#${ID}`;
+
   it('follows the pointer again when the brew moved between the two reads', async () => {
     const moved = { Item: { pk: userPk(ALICE), sk: newSk, brewId: ID, shelfEntryId: brew.shelf_entry_id, beanId: ID, values: brew } };
-    const { repo, sent } = scripted([ref(oldSk), {}, ref(newSk), moved]);
+    const { repo, sent } = scripted([{}, ref(oldSk), {}, {}, ref(newSk), moved]);
     expect(await repo.getBrew(ALICE, ID)).toEqual({ brew_id: ID, values: brew });
-    expect(sent.map((input) => (input.Key as { sk: string }).sk)).toEqual([`BREWID#${ID}`, oldSk, `BREWID#${ID}`, newSk]);
+    expect(sent.map((input) => (input.Key as { sk: string }).sk)).toEqual([v2Sk, `BREWID#${ID}`, oldSk, v2Sk, `BREWID#${ID}`, newSk]);
   });
 
-  it('is not found when the brew was deleted between the two reads', async () => {
-    const { repo, sent } = scripted([ref(oldSk), {}, {}]);
+  it('is not found when the brew was deleted between the two reads, and only after v2 was read once more', async () => {
+    const { repo, sent } = scripted([{}, ref(oldSk), {}, {}, {}, {}]);
     expect(await repo.getBrew(ALICE, ID)).toBeUndefined();
-    expect(sent).toHaveLength(3);
+    expect(sent.map((input) => (input.Key as { sk: string }).sk)).toEqual([v2Sk, `BREWID#${ID}`, oldSk, v2Sk, `BREWID#${ID}`, v2Sk]);
   });
 
   it('is not found when the pointer still names the empty key', async () => {
-    const { repo, sent } = scripted([ref(oldSk), {}, ref(oldSk)]);
+    const { repo, sent } = scripted([{}, ref(oldSk), {}, {}, ref(oldSk)]);
     expect(await repo.getBrew(ALICE, ID)).toBeUndefined();
-    expect(sent).toHaveLength(3);
+    expect(sent).toHaveLength(5);
   });
 });
 
@@ -285,10 +291,11 @@ describe('references under a race (ADR 0012)', () => {
     const { repo, sent } = stub(() => ({}));
     const other = '01JDQ8Z6V3W4X5Y6Z7A8B9C0DG';
     await repo.replaceShelfEntry(ALICE, ID, { ...shelfValues, bean_id: other });
-    expect(sent).toHaveLength(1);
-    const items = (sent[0]?.TransactItems ?? []) as Record<string, Record<string, unknown>>[];
-    // The bean check, the entry, and the account tombstone: no brew item.
-    expect(items).toHaveLength(4);
+    // The entry is read first (M19-T21: the bean it leaves), then the one transaction.
+    expect(sent).toHaveLength(2);
+    const items = (sent[1]?.TransactItems ?? []) as Record<string, Record<string, unknown>>[];
+    // The bean check, the blocked check, the entry, the change marker and the account tombstone: no brew item.
+    expect(items).toHaveLength(5);
     expect(items[1]?.ConditionCheck).toMatchObject({ Key: { pk: 'MODERATED_BEANS', sk: other } });
     expect(items[2]?.Update).toMatchObject({
       Key: { pk: userPk(ALICE), sk: `SHELF#${ID}` },
@@ -299,11 +306,11 @@ describe('references under a race (ADR 0012)', () => {
     expect(Object.keys(items[2]?.Update?.ExpressionAttributeValues as object).sort()).toEqual([':bean', ':date', ':now', ':values']);
   });
 
-  it('a failed shelf replace condition: gone is 404, also with an unknown bean; no read and no second write', async () => {
+  it('a failed shelf replace condition: gone is 404, also with an unknown bean; one read before and no second write', async () => {
     const values = { ...shelfValues, bean_id: ID };
     const gone = racing([], cancelled(2, 3));
     await expect(gone.repo.replaceShelfEntry(ALICE, ID, values)).rejects.toThrow(ItemNotFoundError);
-    expect(gone.sent).toHaveLength(1);
+    expect(gone.sent).toHaveLength(2);
     const both = new TransactionCanceledException({
       message: 'cancelled',
       $metadata: {},
@@ -324,12 +331,13 @@ describe('references under a race (ADR 0012)', () => {
     const { repo, sent } = stub(() => ({}));
     await repo.createShelfEntry(ALICE, shelfValues);
     await repo.replaceShelfEntry(ALICE, ID, shelfValues);
-    expect(sent).toHaveLength(2);
-    for (const input of sent) {
+    expect(sent).toHaveLength(3);
+    for (const input of sent.filter((one) => 'TransactItems' in one)) {
       const items = (input.TransactItems ?? []) as Record<string, Record<string, unknown>>[];
       // A new entry and a replace also check the bean is not blocked (M4-T37), after the bean check.
-      // The bean check, the blocked check, the write, then the caller's tombstone check (ADR 0017, Addendum).
-      expect(items).toHaveLength(4);
+      // The bean check, the blocked check, the write, the change marker, then the caller's tombstone check (ADR 0017, Addendum).
+      expect(items).toHaveLength(5);
+      expect(items[3]?.Update).toMatchObject({ Key: { pk: userPk(ALICE), sk: 'SYNC#shelf' } });
       expect(items[0]?.ConditionCheck).toMatchObject(usable);
       expect(items[1]?.ConditionCheck).toMatchObject({ Key: { pk: 'MODERATED_BEANS', sk: ID } });
       expect(items.at(-1)?.ConditionCheck).toMatchObject({ Key: { pk: `DELETED#${ALICE.value}`, sk: 'META' } });
@@ -352,10 +360,10 @@ describe('references under a race (ADR 0012)', () => {
 
   it('a replace that keeps a bean rejected later is written again, requiring the entry to still name that bean', async () => {
     const values = { ...shelfValues, bean_id: ID, price_band: 'from_80' as const };
-    const { repo, sent } = scripted([cancelled(0, 2), undefined], [shelfItem]);
+    const { repo, sent } = scripted([cancelled(0, 2), undefined], [{}, shelfItem]);
     await expect(repo.replaceShelfEntry(ALICE, ID, values)).resolves.toEqual({ shelf_entry_id: ID, values });
-    expect(sent.map((input) => ('TransactItems' in input ? 'transact' : 'get'))).toEqual(['transact', 'get', 'transact']);
-    const items = (sent[2]?.TransactItems ?? []) as Record<string, Record<string, unknown>>[];
+    expect(sent.map((input) => ('TransactItems' in input ? 'transact' : 'get'))).toEqual(['get', 'transact', 'get', 'transact']);
+    const items = (sent[3]?.TransactItems ?? []) as Record<string, Record<string, unknown>>[];
     expect(items[0]?.ConditionCheck).toEqual({
       TableName: 'cupmark-test-main',
       Key: { pk: `BEAN#${ID}`, sk: 'META' },
@@ -370,20 +378,20 @@ describe('references under a race (ADR 0012)', () => {
 
   it('a replace that switches to a rejected bean is BeanNotFoundError, with no second write', async () => {
     const other = '01JDQ8Z6V3W4X5Y6Z7A8B9C0DG';
-    const { repo, sent } = scripted([cancelled(0, 2), undefined], [shelfItem]);
+    const { repo, sent } = scripted([cancelled(0, 2), undefined], [{}, shelfItem]);
     await expect(repo.replaceShelfEntry(ALICE, ID, { ...shelfValues, bean_id: other })).rejects.toThrow(BeanNotFoundError);
-    expect(sent.map((input) => ('TransactItems' in input ? 'transact' : 'get'))).toEqual(['transact', 'get']);
+    expect(sent.map((input) => ('TransactItems' in input ? 'transact' : 'get'))).toEqual(['get', 'transact', 'get']);
   });
 
   it('the second write of a same-bean replace: gone is 404, a bean changed meanwhile is a conflict, a missing bean is 404', async () => {
     const values = { ...shelfValues, bean_id: ID };
-    await expect(scripted([cancelled(0, 3), cancelled(1, 2)], [shelfItem, {}]).repo.replaceShelfEntry(ALICE, ID, values)).rejects.toThrow(
+    await expect(scripted([cancelled(0, 3), cancelled(1, 2)], [{}, shelfItem, {}]).repo.replaceShelfEntry(ALICE, ID, values)).rejects.toThrow(
       ItemNotFoundError,
     );
     await expect(
-      scripted([cancelled(0, 3), cancelled(1, 2)], [shelfItem, shelfItem]).repo.replaceShelfEntry(ALICE, ID, values),
+      scripted([cancelled(0, 3), cancelled(1, 2)], [{}, shelfItem, shelfItem]).repo.replaceShelfEntry(ALICE, ID, values),
     ).rejects.toThrow(WriteConflictError);
-    await expect(scripted([cancelled(0, 3), cancelled(0, 2)], [shelfItem]).repo.replaceShelfEntry(ALICE, ID, values)).rejects.toThrow(
+    await expect(scripted([cancelled(0, 3), cancelled(0, 2)], [{}, shelfItem]).repo.replaceShelfEntry(ALICE, ID, values)).rejects.toThrow(
       BeanNotFoundError,
     );
   });
@@ -421,10 +429,10 @@ describe('concurrent transactions on a hot shelf entry (ADR 0012)', () => {
   });
 
   it('a brew replace and delete cancelled by TransactionConflict are WriteConflictError', async () => {
-    await expect(racing([refItem, brewItem, shelfItem], conflict(3, 2)).replaceBrew(ALICE, ID, brewValues)).rejects.toThrow(
+    await expect(racing([{}, refItem, brewItem, shelfItem], conflict(3, 2)).replaceBrew(ALICE, ID, brewValues)).rejects.toThrow(
       WriteConflictError,
     );
-    await expect(racing([refItem, brewItem], conflict(3, 2)).deleteBrew(ALICE, ID)).rejects.toThrow(WriteConflictError);
+    await expect(racing([{}, refItem, brewItem], conflict(3, 2)).deleteBrew(ALICE, ID)).rejects.toThrow(WriteConflictError);
   });
 
   it('shelf create and replace cancelled by TransactionConflict are WriteConflictError', async () => {

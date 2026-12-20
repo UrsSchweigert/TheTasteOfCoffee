@@ -1,5 +1,4 @@
-// The one adapter of the coach's model port: Claude Haiku 5.5 through Amazon Bedrock (M15-T5;
-// ADR 0078 points 7 to 9 and the addendum of 2026-12-08). The AWS SDK only, no key (the
+// The one adapter of the coach's model port: the active Claude Haiku model (model-setting.ts) through Amazon Bedrock (ADR 0078 points 7 to 9 and the addendum of 2026-12-08). The AWS SDK only, no key (the
 // function's IAM role signs), the region and the EU inference profile from the stage
 // configuration, checked against the approved pair before a client exists and again when the
 // adapter is made. The SDK makes exactly one attempt (`maxAttempts: 1`): a retry could bill

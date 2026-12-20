@@ -81,7 +81,9 @@ final class BagTextUITests: XCTestCase {
         }
         XCTAssertTrue(save.isEnabled, "emptied fields can be saved")
         save.tap()
-        XCTAssertTrue(element("bag-catalogue-name", in: app).waitForNonExistence(timeout: 15))
+        // Positive sign: the title is the catalogue's name again; the catalogue line (shown only with an own name) is then gone.
+        XCTAssertTrue(UITestKit.poll(timeout: 15) { name.label == "Cupmark Test Blend" }, "the title did not return to the catalogue's name")
+        XCTAssertFalse(element("bag-catalogue-name", in: app).exists)
         XCTAssertEqual(name.label, "Cupmark Test Blend")
         XCTAssertEqual(element("bag-maker", in: app).label, "Cupmark Test Roastery")
     }

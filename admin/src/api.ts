@@ -143,6 +143,8 @@ export interface HighlightItem {
   readonly source: HighlightSource;
   readonly set_at: string;
   readonly country_id?: string;
+  /** Response only, present exactly when country_id is (contract 0.12.0). */
+  readonly country_code?: string;
   readonly name?: string;
 }
 
@@ -169,12 +171,14 @@ export function parseHighlightItem(value: unknown): HighlightItem | undefined {
   if (!isTime(v.set_at)) return undefined;
   if (v.country_id !== undefined && (typeof v.country_id !== 'string' || !ULID.test(v.country_id))) return undefined;
   if (v.name !== undefined && (typeof v.name !== 'string' || v.name.length < 1 || v.name.length > 150)) return undefined;
+  const code = typeof v.country_code === 'string' && /^[a-z]{2}$/.test(v.country_code) ? v.country_code : undefined;
   return {
     catalogue_coffee_id: v.catalogue_coffee_id,
     quality: v.quality as HighlightQuality,
     source: (v.source ?? 'operator') as HighlightSource,
     set_at: v.set_at,
     ...(typeof v.country_id === 'string' ? { country_id: v.country_id } : {}),
+    ...(typeof v.country_id === 'string' && code !== undefined ? { country_code: code } : {}),
     ...(typeof v.name === 'string' ? { name: v.name } : {}),
   };
 }
@@ -190,6 +194,296 @@ export function parseHighlightPage(value: unknown): HighlightPage | undefined {
   if (value.next_cursor === undefined) return { items };
   if (typeof value.next_cursor !== 'string' || !CURSOR.test(value.next_cursor)) return undefined;
   return { items, next_cursor: value.next_cursor };
+}
+
+// ---- Shelf statistics (GET /admin/shelf_stats, ADR 0086) ----
+
+export interface ShelfDaysBoxplot {
+  readonly n: number;
+  readonly p5?: number;
+  readonly p25?: number;
+  readonly p50?: number;
+  readonly p75?: number;
+  readonly p95?: number;
+}
+
+export interface ShelfStatsItem {
+  readonly bean_id: string;
+  /** The coffee's catalogue name (plain text, 1 to 150 characters); absent when the bean has none. */
+  readonly name?: string;
+  readonly people: number;
+  readonly bags: number;
+  readonly finished_bags: number;
+  readonly finished_with_date: number;
+  readonly left_out: number;
+  readonly days_until_finished: ShelfDaysBoxplot;
+}
+
+export interface ShelfStatsPage {
+  readonly enabled: boolean;
+  readonly computed_at?: string;
+  readonly items: readonly ShelfStatsItem[];
+  readonly next_cursor?: string;
+}
+
+const isDays = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100000;
+const PERCENTILES = ['p5', 'p25', 'p50', 'p75', 'p95'] as const;
+
+export function parseShelfStatsItem(value: unknown): ShelfStatsItem | undefined {
+  if (!isObj(value)) return undefined;
+  const v = value;
+  if (typeof v.bean_id !== 'string' || !ULID.test(v.bean_id)) return undefined;
+  if (v.name !== undefined && (typeof v.name !== 'string' || Array.from(v.name).length < 1 || Array.from(v.name).length > 150)) return undefined;
+  if (!isCount(v.people) || !isCount(v.bags) || !isCount(v.finished_bags) || !isCount(v.finished_with_date) || !isCount(v.left_out)) return undefined;
+  const box = v.days_until_finished;
+  if (!isObj(box) || !isCount(box.n)) return undefined;
+  const present = PERCENTILES.filter((key) => box[key] !== undefined);
+  if (present.length !== 0 && present.length !== PERCENTILES.length) return undefined;
+  if (present.some((key) => !isDays(box[key]))) return undefined;
+  if (present.length === 0 && box.n !== 0) return undefined;
+  const days: ShelfDaysBoxplot =
+    present.length === 0
+      ? { n: box.n }
+      : { n: box.n, p5: box.p5 as number, p25: box.p25 as number, p50: box.p50 as number, p75: box.p75 as number, p95: box.p95 as number };
+  return {
+    bean_id: v.bean_id,
+    ...(typeof v.name === 'string' ? { name: v.name } : {}),
+    people: v.people,
+    bags: v.bags,
+    finished_bags: v.finished_bags,
+    finished_with_date: v.finished_with_date,
+    left_out: v.left_out,
+    days_until_finished: days,
+  };
+}
+
+export function parseShelfStatsPage(value: unknown): ShelfStatsPage | undefined {
+  if (!isObj(value) || typeof value.enabled !== 'boolean' || !Array.isArray(value.items) || value.items.length > 100) return undefined;
+  const items: ShelfStatsItem[] = [];
+  for (const raw of value.items as unknown[]) {
+    const item = parseShelfStatsItem(raw);
+    if (item === undefined) return undefined;
+    items.push(item);
+  }
+  if (value.computed_at !== undefined && !isTime(value.computed_at)) return undefined;
+  if (value.next_cursor !== undefined && (typeof value.next_cursor !== 'string' || !CURSOR.test(value.next_cursor))) return undefined;
+  return {
+    enabled: value.enabled,
+    items,
+    ...(typeof value.computed_at === 'string' ? { computed_at: value.computed_at } : {}),
+    ...(typeof value.next_cursor === 'string' ? { next_cursor: value.next_cursor } : {}),
+  };
+}
+
+// ---- Coach sessions (GET /admin/coach_sessions, ADR 0078 addendum section 7, contract 0.15.0) ----
+
+export const COACH_OUTCOMES = ['answered', 'not_coffee', 'unusable_answer'] as const;
+export const COACH_TOPICS = ['preparation', 'process', 'tasting', 'not_coffee'] as const;
+export const COACH_ANSWER_RULES = [
+  'incomplete',
+  'not_json',
+  'other_keys',
+  'unknown_topic',
+  'bad_change_ids',
+  'change_not_in_request',
+  'text_missing',
+  'text_length',
+  'link',
+  'markup',
+  'emoji',
+  'control_character',
+  'wrong_language',
+] as const;
+export const COACH_CHANGES = ['grind_finer', 'grind_coarser', 'water_hotter', 'water_cooler', 'time_longer', 'time_shorter', 'dose_more', 'dose_less'] as const;
+export type CoachOutcome = (typeof COACH_OUTCOMES)[number];
+export type CoachTopic = (typeof COACH_TOPICS)[number];
+
+/** What the phone sent, as the page shows it: closed ids and numbers only, checked field by field. */
+export interface CoachRequestView {
+  readonly vocabulary_version: number;
+  readonly language: 'en' | 'de';
+  /** Name and value of each brew parameter that was sent, in the contract's order. */
+  readonly parameters: readonly (readonly [string, string])[];
+  /** Criterion id, direction id and the score when it was sent. */
+  readonly criteria: readonly { readonly criterion: string; readonly direction: string; readonly score?: number }[];
+  readonly intensities: readonly { readonly dimension: string; readonly direction: string }[];
+  readonly change_ids: readonly string[];
+  /** Name and value of each bean fact that was sent (roast level, process, origin, days since roast). */
+  readonly bean: readonly (readonly [string, string])[];
+}
+
+export interface CoachSession {
+  readonly record_id: string;
+  readonly day: string;
+  readonly expires_on: string;
+  readonly outcome: CoachOutcome;
+  readonly request: CoachRequestView;
+  readonly units: number;
+  readonly topic?: CoachTopic;
+  readonly change_ids?: readonly string[];
+  /** Written by a model on the server; shown as plain text, always labelled as written by AI. */
+  readonly text?: string;
+  readonly answer_rule?: string;
+}
+
+export interface CoachSessionPage {
+  readonly enabled: boolean;
+  readonly items: readonly CoachSession[];
+  readonly next_cursor?: string;
+}
+
+export interface CoachSessionFilter {
+  readonly day?: string;
+  readonly topic?: CoachTopic;
+  readonly outcome?: CoachOutcome;
+}
+
+const COACH_ID = /^[a-z][a-z0-9_]{1,39}$/;
+const RECORD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+
+const isDay = (v: unknown): v is string => typeof v === 'string' && DAY.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
+const isCoachId = (v: unknown): v is string => typeof v === 'string' && COACH_ID.test(v);
+const only = (value: Obj, keys: readonly string[]): boolean => Object.keys(value).every((key) => keys.includes(key));
+const inList = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === 'string' && (list as readonly string[]).includes(v);
+const isInt = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
+const isHalf = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && v >= min && v <= max && (v * 2) % 1 === 0;
+/** A list without a repeat. */
+const isSet = (list: readonly string[]): boolean => new Set(list).size === list.length;
+
+const INT_PARAMETERS: readonly (readonly [string, number, number])[] = [
+  ['dose_dg', 50, 1000],
+  ['water_g', 10, 1500],
+  ['water_temp_c', 80, 100],
+  ['brew_time_s', 1, 172800],
+];
+const HALF_PARAMETERS: readonly (readonly [string, number, number])[] = [
+  ['grind_normalised', 1, 10],
+  ['grind_setting', 0, 240],
+];
+const ID_PARAMETERS = ['water_temp_special', 'water_type', 'milk', 'grinder', 'machine_strength', 'machine_amount'] as const;
+const BEAN_IDS = ['roast_level', 'process', 'origin'] as const;
+
+function parseCoachParameters(value: unknown): readonly (readonly [string, string])[] | undefined {
+  if (!isObj(value) || !only(value, ['method', ...INT_PARAMETERS.map(([k]) => k), ...HALF_PARAMETERS.map(([k]) => k), ...ID_PARAMETERS]) || !isCoachId(value.method)) return undefined;
+  const out: (readonly [string, string])[] = [['method', value.method]];
+  for (const [key, min, max] of INT_PARAMETERS) {
+    const v = value[key];
+    if (v === undefined) continue;
+    if (!isInt(v, min, max)) return undefined;
+    out.push([key, String(v)]);
+  }
+  for (const [key, min, max] of HALF_PARAMETERS) {
+    const v = value[key];
+    if (v === undefined) continue;
+    if (!isHalf(v, min, max)) return undefined;
+    out.push([key, String(v)]);
+  }
+  for (const key of ID_PARAMETERS) {
+    const v = value[key];
+    if (v === undefined) continue;
+    if (!isCoachId(v)) return undefined;
+    out.push([key, v]);
+  }
+  return out;
+}
+
+function parseCoachRequest(value: unknown): CoachRequestView | undefined {
+  if (!isObj(value) || !only(value, ['vocabulary_version', 'language', 'parameters', 'criteria', 'intensities', 'change_ids', 'roast_level', 'process', 'origin', 'days_since_roast'])) return undefined;
+  if (!isInt(value.vocabulary_version, 1, 99) || (value.language !== 'en' && value.language !== 'de')) return undefined;
+  const parameters = parseCoachParameters(value.parameters);
+  if (parameters === undefined) return undefined;
+  const criteria: { criterion: string; direction: string; score?: number }[] = [];
+  if (value.criteria !== undefined) {
+    if (!Array.isArray(value.criteria) || value.criteria.length > 8) return undefined;
+    for (const raw of value.criteria as unknown[]) {
+      if (!isObj(raw) || !only(raw, ['criterion', 'direction', 'score']) || !isCoachId(raw.criterion) || !inList(['too_high', 'too_low'], raw.direction)) return undefined;
+      if (raw.score !== undefined && !isHalf(raw.score, 1, 10)) return undefined;
+      criteria.push({ criterion: raw.criterion, direction: raw.direction, ...(typeof raw.score === 'number' ? { score: raw.score } : {}) });
+    }
+    if (!isSet(criteria.map((c) => c.criterion))) return undefined;
+  }
+  const intensities: { dimension: string; direction: string }[] = [];
+  if (value.intensities !== undefined) {
+    if (!Array.isArray(value.intensities) || value.intensities.length > 3) return undefined;
+    for (const raw of value.intensities as unknown[]) {
+      if (!isObj(raw) || !only(raw, ['dimension', 'direction']) || !isCoachId(raw.dimension) || !inList(['too_high', 'too_low'], raw.direction)) return undefined;
+      intensities.push({ dimension: raw.dimension, direction: raw.direction });
+    }
+    if (!isSet(intensities.map((i) => i.dimension))) return undefined;
+  }
+  const changes = value.change_ids;
+  if (!Array.isArray(changes) || changes.length < 1 || changes.length > 8 || !changes.every((c) => inList(COACH_CHANGES, c)) || !isSet(changes as string[])) return undefined;
+  const bean: (readonly [string, string])[] = [];
+  for (const key of BEAN_IDS) {
+    const v = value[key];
+    if (v === undefined) continue;
+    if (!isCoachId(v)) return undefined;
+    bean.push([key, v]);
+  }
+  if (value.days_since_roast !== undefined) {
+    if (!isInt(value.days_since_roast, 0, 365)) return undefined;
+    bean.push(['days_since_roast', String(value.days_since_roast)]);
+  }
+  return {
+    vocabulary_version: value.vocabulary_version,
+    language: value.language,
+    parameters,
+    criteria,
+    intensities,
+    change_ids: changes as string[],
+    bean,
+  };
+}
+
+const SESSION_KEYS = ['record_id', 'day', 'expires_on', 'outcome', 'request', 'units', 'topic', 'change_ids', 'text', 'answer_rule'];
+
+/** One record, checked against the contract field by field; an unknown property, a field that does not belong to the outcome or a bad value is refused. */
+export function parseCoachSession(value: unknown): CoachSession | undefined {
+  if (!isObj(value) || !only(value, SESSION_KEYS)) return undefined;
+  const v = value;
+  if (typeof v.record_id !== 'string' || !RECORD_ID.test(v.record_id) || !isDay(v.day) || !isDay(v.expires_on)) return undefined;
+  // The expiry is the day plus 30 days, nothing else.
+  if (Date.parse(`${v.expires_on}T00:00:00Z`) !== Date.parse(`${v.day}T00:00:00Z`) + KEEP_MS) return undefined;
+  if (!inList(COACH_OUTCOMES, v.outcome) || !isInt(v.units, 0, 1_000_000)) return undefined;
+  const request = parseCoachRequest(v.request);
+  if (request === undefined) return undefined;
+  if (v.topic !== undefined && !inList(COACH_TOPICS, v.topic)) return undefined;
+  if (v.change_ids !== undefined && (!Array.isArray(v.change_ids) || v.change_ids.length > 8 || !v.change_ids.every((c) => inList(COACH_CHANGES, c)) || !isSet(v.change_ids as string[]))) return undefined;
+  if (v.text !== undefined && (typeof v.text !== 'string' || Array.from(v.text).length < 1 || Array.from(v.text).length > 600)) return undefined;
+  if (v.answer_rule !== undefined && !inList(COACH_ANSWER_RULES, v.answer_rule)) return undefined;
+  const has = (key: string): boolean => v[key] !== undefined;
+  // The fields a record has by its outcome: a dropped answer has its rule and nothing of an answer; not_coffee has no text.
+  if (v.outcome === 'unusable_answer' && (!has('answer_rule') || has('topic') || has('change_ids') || has('text'))) return undefined;
+  if (v.outcome === 'not_coffee' && (v.topic !== 'not_coffee' || !has('change_ids') || has('text') || has('answer_rule'))) return undefined;
+  if (v.outcome === 'answered' && (!has('topic') || v.topic === 'not_coffee' || !has('change_ids') || !has('text') || has('answer_rule'))) return undefined;
+  return {
+    record_id: v.record_id,
+    day: v.day,
+    expires_on: v.expires_on,
+    outcome: v.outcome,
+    request,
+    units: v.units,
+    ...(v.topic === undefined ? {} : { topic: v.topic }),
+    ...(v.change_ids === undefined ? {} : { change_ids: v.change_ids as string[] }),
+    ...(typeof v.text === 'string' ? { text: v.text } : {}),
+    ...(typeof v.answer_rule === 'string' ? { answer_rule: v.answer_rule } : {}),
+  };
+}
+
+export function parseCoachSessionPage(value: unknown): CoachSessionPage | undefined {
+  if (!isObj(value) || !only(value, ['enabled', 'items', 'next_cursor']) || typeof value.enabled !== 'boolean' || !Array.isArray(value.items) || value.items.length > 100) return undefined;
+  const items: CoachSession[] = [];
+  for (const raw of value.items as unknown[]) {
+    const item = parseCoachSession(raw);
+    if (item === undefined) return undefined;
+    items.push(item);
+  }
+  // While the switch is off the answer holds no record.
+  if (!value.enabled && items.length > 0) return undefined;
+  if (value.next_cursor !== undefined && (typeof value.next_cursor !== 'string' || !CURSOR.test(value.next_cursor))) return undefined;
+  return { enabled: value.enabled, items, ...(typeof value.next_cursor === 'string' ? { next_cursor: value.next_cursor } : {}) };
 }
 
 // ---- Capture writes (ADR 0088, contracts/admin.openapi.yaml 0.5.0) ----
@@ -564,6 +858,19 @@ export class AdminApi {
     if (filter.country_id !== undefined) query.country_id = filter.country_id;
     if (cursor !== undefined) query.cursor = cursor;
     return this.get('/admin/highlight_pool', query, parseHighlightPage);
+  }
+
+  public shelfStats(cursor?: string): Promise<ReadResult<ShelfStatsPage>> {
+    return this.get('/admin/shelf_stats', cursor === undefined ? {} : { cursor }, parseShelfStatsPage);
+  }
+
+  public coachSessions(filter: CoachSessionFilter, cursor?: string): Promise<ReadResult<CoachSessionPage>> {
+    const query: Record<string, string> = {};
+    if (filter.day !== undefined) query.day = filter.day;
+    if (filter.topic !== undefined) query.topic = filter.topic;
+    if (filter.outcome !== undefined) query.outcome = filter.outcome;
+    if (cursor !== undefined) query.cursor = cursor;
+    return this.get('/admin/coach_sessions', query, parseCoachSessionPage);
   }
 
   /** The operator's override: the answer is the stored item, whose source is operator. */

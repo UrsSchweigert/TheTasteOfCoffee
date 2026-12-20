@@ -21,15 +21,21 @@
 // counts per reason id and a few totals. Numbers only. A failed audit write
 // neither fails the run nor changes what it wrote.
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { SSMClient } from '@aws-sdk/client-ssm';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { utcDay } from '../aggregation/age.ts';
-import { rebuild as rebuildAggregates } from '../aggregation/rebuild/rebuild.ts';
-import type { AggregateItem, RankingItem, RebuildInput, RebuildResult, TopItem } from '../aggregation/rebuild/types.ts';
+import type { AggregateItem, RankingItem, RebuildResult, TopItem } from '../aggregation/rebuild/types.ts';
 import { NIGHTLY_RULE_VERSION, createAudit } from '../audit/writer.ts';
 import type { Audit } from '../audit/writer.ts';
+import { SHARING_SWITCH_PARAMETER_ENV, SHELF_STATS_SWITCH_PARAMETER_ENV, shelfStatsSwitchReading, sharingSwitchReading } from '../coffeedb/switch.ts';
+import type { SwitchReading } from '../coffeedb/switch.ts';
 import { REASON_IDS } from '../generated/aggregation.ts';
 import { AggregateRepository, AuditRepository } from '../repository/index.ts';
-import type { ExistingAggregates, RebuildScan, WriteReport } from '../repository/index.ts';
+import { DEFAULT_SCAN_SEGMENTS, MAX_SCAN_SEGMENTS } from '../repository/scan.ts';
+import type { ExistingAggregates, ScanAndRebuild, WriteReport } from '../repository/index.ts';
+import type { ShelfPass } from '../repository/scan.ts';
+import { ShelfStatsRun, ShelfStatsStore } from '../shelf-stats/store.ts';
+import type { ShelfStatsWriteReport } from '../shelf-stats/store.ts';
 
 /**
  * Attempts of the SDK client per request, the first included. The Scan is the
@@ -42,6 +48,15 @@ export const SDK_MAX_ATTEMPTS = 10;
 /** Environment variable with the table name (the same name as ENV.tableName of the API; not imported, since src/api/config.ts pulls the SSM client into this bundle). */
 const TABLE_NAME_VARIABLE = 'TABLE_NAME';
 
+/** Environment variable with the number of parallel Scan segments (infra/src/config.ts NIGHTLY_SCAN_SEGMENTS). */
+const SEGMENTS_VARIABLE = 'SCAN_SEGMENTS';
+
+/** The segment count from the environment: a whole number from 1 to MAX_SCAN_SEGMENTS, else the default. */
+export function segmentsFromEnvironment(value: string | undefined): number {
+  const n = value !== undefined && /^[0-9]{1,2}$/.test(value) ? Number(value) : Number.NaN;
+  return Number.isInteger(n) && n >= 1 && n <= MAX_SCAN_SEGMENTS ? n : DEFAULT_SCAN_SEGMENTS;
+}
+
 /** The SDK client of the job, with the retry attempts for throttled Scan pages. */
 export function newDynamoClient(): DynamoDBClient {
   return new DynamoDBClient({ maxAttempts: SDK_MAX_ATTEMPTS });
@@ -49,12 +64,26 @@ export function newDynamoClient(): DynamoDBClient {
 
 /** What the job needs from the aggregate repository (the real `AggregateRepository` fits). */
 export interface NightlyStore {
-  scanForRebuild(): Promise<RebuildScan>;
+  /** Reads the table and rebuilds as pages arrive (M19-T23); `runTimeMs` is the run's clock read. */
+  /** `sharing`: the sharing switch is on, so who counts is decided from the entitlement at `runTimeMs` (ADR 0102). */
+  scanAndRebuild(runTimeMs: number, sharing: boolean, shelfPass?: ShelfPass): Promise<ScanAndRebuild>;
   replaceAggregates(
     next: { readonly aggregates: readonly AggregateItem[]; readonly rankings: readonly RankingItem[]; readonly tops: readonly TopItem[] },
     existing: ExistingAggregates,
     runDay: string,
   ): Promise<WriteReport>;
+}
+
+/**
+ * The operator shelf statistics pass (ADR 0086, built dark). `reading` is the stage switch, read once and never
+ * throwing: `on` only for exactly `on`; anything else is off, and `unread` (a failed read) is off too but is logged
+ * as such. While off nothing is computed and the stored set is deleted; while on the set is replaced. The write is
+ * its own stage after the aggregates were written and recorded: its failure fails the invocation (the alarm) but
+ * is never recorded as a failed aggregate rebuild.
+ */
+export interface NightlyShelfStats {
+  readonly reading: () => Promise<SwitchReading>;
+  readonly store: { apply(run: ShelfStatsRun, computedAt: string): Promise<ShelfStatsWriteReport> };
 }
 
 export interface NightlyDependencies {
@@ -63,10 +92,18 @@ export interface NightlyDependencies {
   readonly now: () => number;
   /** Receives the one JSON log line of the run. */
   readonly log: (line: string) => void;
-  /** The rebuild core; replaceable for tests. */
-  readonly rebuild?: (input: RebuildInput) => RebuildResult;
+  /** Called with the rebuilt set before the write (stage `rebuild`); replaceable for tests, which make it throw or measure. */
+  readonly rebuild?: (result: RebuildResult) => RebuildResult;
+  /**
+   * The sharing switch (ADR 0102 point 8), read once per run. Absent, or `off`: the opt-in rule of before. `unread`
+   * (the read failed for any reason but a missing parameter): the run fails before the scan and writes nothing, because
+   * the old rule could count a subscriber who opted out. The reader never throws.
+   */
+  readonly sharingState?: () => Promise<SwitchReading>;
   /** The audit writer (M4-T35). Absent: no record. It never throws. */
   readonly audit?: Audit;
+  /** The operator shelf statistics. Absent: no pass, nothing written or deleted. Never in a dry run. */
+  readonly shelfStats?: NightlyShelfStats;
 }
 
 /** The part of the Lambda context the job uses. */
@@ -74,7 +111,15 @@ export interface NightlyContext {
   getRemainingTimeInMillis(): number;
 }
 
-type Stage = 'scan' | 'rebuild' | 'write';
+/** The sharing switch could not be read: the run stops before the scan (last night's numbers stand). Fixed message, no values. */
+export class SharingSwitchUnreadError extends Error {
+  public constructor() {
+    super('the sharing switch could not be read');
+    this.name = 'SharingSwitchUnreadError';
+  }
+}
+
+type Stage = 'scan' | 'rebuild' | 'write' | 'shelf_stats';
 
 /** True only for the literal `{ "dry_run": true }`; nothing else in the event is read. */
 function isDryRun(event: unknown): boolean {
@@ -89,13 +134,15 @@ function errorName(error: unknown): string {
 }
 
 export function createNightlyHandler(deps: NightlyDependencies): (event: unknown, context: NightlyContext) => Promise<void> {
-  const rebuild = deps.rebuild ?? rebuildAggregates;
+  const afterScan = deps.rebuild ?? ((built: RebuildResult): RebuildResult => built);
 
   return async (event, context) => {
     const dryRun = isDryRun(event);
     const startRemainingMs = context.getRemainingTimeInMillis();
     const runTimeMs = deps.now();
     let stage: Stage = 'scan';
+    let shelfRun: ShelfStatsRun | undefined;
+    let statsReading: SwitchReading | undefined;
 
     /** One read of the remaining time gives both numbers, so they always agree. */
     const timing = (): { duration_ms: number; share_of_timeout: number } => {
@@ -104,15 +151,16 @@ export function createNightlyHandler(deps: NightlyDependencies): (event: unknown
     };
 
     try {
-      const scan = await deps.store.scanForRebuild();
+      // The scan and the per-user part of the rebuild run together (stage `scan`): the brews are never all in memory.
+      const reading = (await deps.sharingState?.()) ?? 'off';
+      if (reading === 'unread') throw new SharingSwitchUnreadError();
+      const sharing = reading === 'on';
+      // The statistics pass rides on the same Scan. Nothing of it is written before the rebuild and its write succeeded.
+      statsReading = deps.shelfStats === undefined || dryRun ? undefined : await deps.shelfStats.reading();
+      shelfRun = statsReading === undefined ? undefined : new ShelfStatsRun(statsReading === 'on');
+      const scan = await deps.store.scanAndRebuild(runTimeMs, sharing, shelfRun);
       stage = 'rebuild';
-      const result = rebuild({
-        brews: scan.brews,
-        shelfEntries: scan.shelfEntries,
-        beans: scan.beans,
-        consentByUser: scan.consentByUser,
-        runTimeMs,
-      });
+      const result = afterScan(scan.result);
       stage = 'write';
       const report = dryRun ? undefined : await deps.store.replaceAggregates(result, scan.existing, utcDay(runTimeMs));
 
@@ -123,6 +171,7 @@ export function createNightlyHandler(deps: NightlyDependencies): (event: unknown
           operation: 'nightly-aggregates',
           status: 'OK',
           dry_run: dryRun,
+          sharing,
           ...timed,
           items_scanned: scan.itemsScanned,
           users_seen: result.counts.users_seen,
@@ -136,6 +185,12 @@ export function createNightlyHandler(deps: NightlyDependencies): (event: unknown
           top_skipped_tie: result.counts.top_skipped_tie,
           items_written: report?.written ?? 0,
           items_deleted: report?.deleted ?? 0,
+          ...(deps.shelfStats === undefined
+            ? {}
+            : {
+                shelf_stats: statsReading ?? 'not_run',
+                shelf_stats_beans: statsReading === 'on' ? shelfRun?.items().length ?? 0 : 0,
+              }),
         }),
       );
       if (!dryRun) {
@@ -149,7 +204,7 @@ export function createNightlyHandler(deps: NightlyDependencies): (event: unknown
             ...result.counts.reasons,
             brews_seen: result.counts.brews_seen,
             brews_counted: result.counts.brews_counted,
-            beans_seen: scan.beans.length,
+            beans_seen: scan.beansSeen,
             beans_with_aggregates: result.counts.beans_with_aggregates,
             beans_ranked: result.counts.beans_ranked,
             duration_s: Math.round(timed.duration_ms / 1000),
@@ -185,6 +240,18 @@ export function createNightlyHandler(deps: NightlyDependencies): (event: unknown
       // without values (see src/repository/errors.ts).
       throw error;
     }
+
+    // The statistics write: after the aggregates were written and recorded, in a stage of its own.
+    if (shelfRun !== undefined && deps.shelfStats !== undefined) {
+      stage = 'shelf_stats';
+      try {
+        const report = await deps.shelfStats.store.apply(shelfRun, new Date(runTimeMs).toISOString());
+        deps.log(JSON.stringify({ operation: 'nightly-shelf-stats', status: 'OK', shelf_stats: statsReading, shelf_stats_written: report.written, shelf_stats_deleted: report.deleted, shelf_stats_unchanged: report.unchanged }));
+      } catch (error) {
+        deps.log(JSON.stringify({ operation: 'nightly-aggregates', status: 'FAILED', dry_run: dryRun, stage, error: errorName(error), shelf_stats: statsReading, ...timing() }));
+        throw error;
+      }
+    }
   };
 }
 
@@ -199,13 +266,18 @@ export async function handler(event: unknown, context: NightlyContext): Promise<
     }
     const client = DynamoDBDocumentClient.from(newDynamoClient());
     configured = createNightlyHandler({
-      store: new AggregateRepository({ client, tableName }),
+      store: new AggregateRepository({ client, tableName, scanSegments: segmentsFromEnvironment(process.env[SEGMENTS_VARIABLE]) }),
       audit: createAudit({
         store: new AuditRepository({ client, tableName }),
         log: (line) => {
           console.log(line);
         },
       }),
+      sharingState: sharingSwitchReading({ parameterName: process.env[SHARING_SWITCH_PARAMETER_ENV], client: new SSMClient({}) }),
+      shelfStats: {
+        reading: shelfStatsSwitchReading({ parameterName: process.env[SHELF_STATS_SWITCH_PARAMETER_ENV], client: new SSMClient({}) }),
+        store: new ShelfStatsStore({ client, tableName }),
+      },
       now: () => Date.now(),
       log: (line) => {
         console.log(line);

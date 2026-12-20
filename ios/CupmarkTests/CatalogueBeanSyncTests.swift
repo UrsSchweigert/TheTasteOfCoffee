@@ -119,18 +119,18 @@ final class CatalogueBeanSyncTests: XCTestCase {
         XCTAssertNil(bean.serverID)
         XCTAssertNil(bean.barcode)
         XCTAssertEqual(bean.catalogueCoffee, coffee, "the picked coffee's name and link are kept with the bean")
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-        try harness.store.addShelfEntry(entry, bean: bean)
-        let brew = try StoredBrew(try StoreFixtures.brewInput())
-        try harness.store.addBrew(brew, shelfEntry: entry)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        try harness.store.addShelfEntry(&entry, bean: bean)
+        var brew = try StoredBrew(try StoreFixtures.brewInput())
+        try harness.store.addBrew(&brew, shelfEntry: entry)
         XCTAssertEqual(try queue(harness.store), ["create bean", "create shelf_entry", "create brew"])
         return Picked(bean: bean, entry: entry, brew: brew)
     }
 
     /// A recipe made after the bag: it names no bean.
     private func addRecipe(_ harness: Harness) throws {
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
-        try harness.store.addRecipe(recipe)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
+        try harness.store.addRecipe(&recipe)
     }
 
     // MARK: - Create
@@ -223,13 +223,13 @@ final class CatalogueBeanSyncTests: XCTestCase {
         let harness = try makeHarness()
         harness.server.backend.seed(catalogueCoffee: coffee, roaster: roaster)
         harness.server.backend.seed(bean: serverBean(id(900)))
-        let cached = StoredBean(serverBean(id(900)))
-        try harness.store.addBean(cached, syncState: .synced)
+        var cached = StoredBean(serverBean(id(900)))
+        try harness.store.addBean(&cached, syncState: .synced)
         // Made before the cached copy came (for example while a pull was on its way), so a second local bean.
-        let made = StoredBean(try create(), catalogueCoffee: coffee)
-        try harness.store.addBean(made)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-        try harness.store.addShelfEntry(entry, bean: made)
+        var made = StoredBean(try create(), catalogueCoffee: coffee)
+        try harness.store.addBean(&made)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        try harness.store.addShelfEntry(&entry, bean: made)
 
         let result = await harness.engine.drain()
 
@@ -451,11 +451,11 @@ final class CatalogueBeanSyncTests: XCTestCase {
         let picked = try pickShelveAndBrew(harness)
         try addRecipe(harness)
         // Another bag, on a bean the server has.
-        let other = StoredBean(try StoreFixtures.bean())
-        try harness.store.addBean(other, syncState: .synced)
+        var other = StoredBean(try StoreFixtures.bean())
+        try harness.store.addBean(&other, syncState: .synced)
         harness.server.backend.seed(bean: try StoreFixtures.bean())
-        let otherEntry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-        try harness.store.addShelfEntry(otherEntry, bean: other)
+        var otherEntry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        try harness.store.addShelfEntry(&otherEntry, bean: other)
 
         let result = await harness.engine.drain()
 
@@ -525,10 +525,10 @@ final class CatalogueBeanSyncTests: XCTestCase {
         // Catalogue beans are created unverified and stay so: the realistic state.
         let stored = serverBean(id(900))
         XCTAssertFalse(stored.verified)
-        let cached = StoredBean(stored)
-        try store.addBean(cached, syncState: .synced)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: id(901))
-        try store.addShelfEntry(entry, bean: cached, syncState: .synced)
+        var cached = StoredBean(stored)
+        try store.addBean(&cached, syncState: .synced)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: id(901))
+        try store.addShelfEntry(&entry, bean: cached, syncState: .synced)
         var input = try StoreFixtures.shelfEntryInput()
         input.beanId = id(900)
         server.backend.seed(shelfEntry: id(901), input)

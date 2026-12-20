@@ -150,17 +150,21 @@ extension AccountStore {
     /// network, so such a bean only gets here when its `POST /beans` could not be answered; there
     /// is no offline path into it.
     ///
-    /// On failure nothing is changed: an existing bean and its operation get their saved
-    /// values back (`write`).
+    /// On failure nothing is changed: the write runs apart (`writeApart`). Its body hands back the
+    /// bean's local id, and the result's bean is read again from the main context.
     @discardableResult
     func addOfflineBean(
         _ create: API.BeanCreate,
         catalogueCoffee: API.BeanCatalogueCoffee? = nil,
         labelPhotoFiles: [String] = []
     ) throws -> OfflineBeanResult {
-        try write {
+        let (beanID, picksKept) = try writeApart { () throws -> (UUID, Bool) in
             try storeOfflineBean(create, catalogueCoffee: catalogueCoffee, labelPhotoFiles: labelPhotoFiles)
         }
+        guard let bean = try bean(localID: beanID) else {
+            throw WriteApartError.modelNotFound
+        }
+        return OfflineBeanResult(bean: bean, picksKept: picksKept)
     }
 
     /// The bean on the device made from this catalogue coffee (M7-T26), if any: one that has the
@@ -186,11 +190,12 @@ extension AccountStore {
         return nil
     }
 
+    /// The bean's local id and whether its picks were kept.
     private func storeOfflineBean(
         _ create: API.BeanCreate,
         catalogueCoffee: API.BeanCatalogueCoffee?,
         labelPhotoFiles: [String]
-    ) throws -> OfflineBeanResult {
+    ) throws -> (UUID, Bool) {
         let bean: StoredBean
         var picksKept = true
         if let existing = try existingBean(for: create) {
@@ -222,7 +227,7 @@ extension AccountStore {
             queueLabelPhoto(fileName: fileName, beanLocalID: bean.localID)
         }
         try save()
-        return OfflineBeanResult(bean: bean, picksKept: picksKept)
+        return (bean.localID, picksKept)
     }
 
     /// The pending beans the user is asked about, in queue order: an Open Food Facts hit to
@@ -255,7 +260,7 @@ extension AccountStore {
     /// it go out after it. False when the bean waits for no confirmation (any more).
     @discardableResult
     func confirmOpenFoodFacts(beanLocalID: UUID, picks: API.BeanAttributes) throws -> Bool {
-        try write { () throws -> Bool in
+        try writeApart { () throws -> Bool in
             guard let operation = try question(.awaitConfirmation, of: beanLocalID), let bean = try self.bean(localID: beanLocalID) else {
                 return false
             }
@@ -272,7 +277,7 @@ extension AccountStore {
     /// confirmation (any more).
     @discardableResult
     func rejectOpenFoodFacts(beanLocalID: UUID) throws -> Bool {
-        try write { () throws -> Bool in
+        try writeApart { () throws -> Bool in
             guard let operation = try question(.awaitConfirmation, of: beanLocalID), let bean = try self.bean(localID: beanLocalID) else {
                 return false
             }
@@ -289,7 +294,7 @@ extension AccountStore {
     /// when the bean waits for no description (any more).
     @discardableResult
     func describePendingBean(beanLocalID: UUID, picks: API.BeanAttributes, labelPhotoFiles: [String] = []) throws -> Bool {
-        try write { () throws -> Bool in
+        try writeApart { () throws -> Bool in
             guard let operation = try question(.awaitDescription, of: beanLocalID), let bean = try self.bean(localID: beanLocalID) else {
                 return false
             }
@@ -307,7 +312,7 @@ extension AccountStore {
     /// the bean waits for no description (any more).
     @discardableResult
     func skipDescription(beanLocalID: UUID) throws -> Bool {
-        try write { () throws -> Bool in
+        try writeApart { () throws -> Bool in
             guard let operation = try question(.awaitDescription, of: beanLocalID) else {
                 return false
             }
@@ -357,7 +362,7 @@ extension AccountStore {
     }
 
     /// Turns a question into `action`, to be sent at once. Does not save; only called inside a
-    /// `write`, so a failed save puts the question back.
+    /// write apart (`writeApart`), so a failed save leaves the question as it was.
     private func settleQuestion(_ operation: OutboxOperation, as action: OutboxAction) {
         operation.actionRaw = action.rawValue
         operation.attemptCount = 0
@@ -397,6 +402,36 @@ extension AccountStore {
     /// Removes a queued label photo. Does not save and does not touch the file.
     func removeQueuedLabelPhoto(_ photo: QueuedLabelPhoto) {
         context.delete(photo)
+    }
+
+    /// Changes the queued label photo with `localID` and saves it, in a write apart
+    /// (`writeApart`): `edit` gets the photo of the write's own context. On failure nothing
+    /// changes, and the error is thrown. False, and nothing written, when the photo is gone.
+    @discardableResult
+    func editQueuedLabelPhoto(localID: UUID, _ edit: (QueuedLabelPhoto) throws -> Void) throws -> Bool {
+        try writeApart {
+            guard let photo = try queuedLabelPhoto(localID: localID) else {
+                return false
+            }
+            try edit(photo)
+            try save()
+            return true
+        }
+    }
+
+    /// Removes the queued label photo with `localID` and saves, in a write apart (`writeApart`):
+    /// on failure it stays. Does not touch the file. False, and nothing written, when the photo is
+    /// gone already.
+    @discardableResult
+    func dropQueuedLabelPhoto(localID: UUID) throws -> Bool {
+        try writeApart {
+            guard let photo = try queuedLabelPhoto(localID: localID) else {
+                return false
+            }
+            removeQueuedLabelPhoto(photo)
+            try save()
+            return true
+        }
     }
 
     /// Moves the queued label photos of one local bean to another, when the engine merges a

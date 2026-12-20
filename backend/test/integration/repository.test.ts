@@ -2,7 +2,7 @@
 // conditional writes fail as documented, the review-queue index is sparse, and
 // one user cannot read, change, delete or list another user's items.
 // Run with `npm run test:integration`; see test/integration/dynamodb-local.ts.
-import { GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WRITE_ATTEMPTS } from '../../src/api/router.ts';
@@ -79,7 +79,9 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
     const result = await documentClient.send(
       new QueryCommand({ TableName: tableName, KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': pk } }),
     );
-    return (result.Items ?? []) as Record<string, unknown>[];
+    // Without the change cursor's bookkeeping (the markers and deletion records): these tests are about the items;
+    // test/integration/sync-changes.test.ts covers the bookkeeping.
+    return ((result.Items ?? []) as Record<string, unknown>[]).filter((item) => item.type !== 'SYNC_MARKER' && item.type !== 'SYNC_DELETED');
   }
 
   async function raw(key: { pk: string; sk: string }): Promise<Record<string, unknown> | undefined> {
@@ -118,10 +120,12 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
     it('is absent, then created, then replaced', async () => {
       const user = verifiedUserId('11111111-1111-4111-8111-111111111111');
       expect(await repo.getProfile(user)).toBeUndefined();
+      // The shelf-statistics flag is stored as given, and false when the write omits it.
       const first = ProfileSchema.parse({ locale: 'de', consent: { contribute_to_aggregates: true } });
-      expect(await repo.putProfile(user, first)).toEqual(first);
-      expect(await repo.getProfile(user)).toEqual(first);
-      const second = ProfileSchema.parse({ locale: 'en', consent: { contribute_to_aggregates: false } });
+      const firstStored = { locale: 'de', consent: { contribute_to_aggregates: true, contribute_shelf_statistics: false } };
+      expect(await repo.putProfile(user, first)).toEqual(firstStored);
+      expect(await repo.getProfile(user)).toEqual(firstStored);
+      const second = ProfileSchema.parse({ locale: 'en', consent: { contribute_to_aggregates: false, contribute_shelf_statistics: true } });
       await repo.putProfile(user, second);
       expect(await repo.getProfile(user)).toEqual(second);
       expect((await raw({ pk: userPk(user), sk: 'PROFILE' }))?.type).toBe('PROFILE');
@@ -273,7 +277,7 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
 
       const items = await partition(userPk(user));
       expect(items.map((i) => i.sk).sort()).toEqual(
-        [`BREW#2026-11-25T06:30:00.250Z#${created.brew_id}`, `BREWID#${created.brew_id}`, shelfSk].sort(),
+        [`BREW#2026-11-25T06:30:00.250Z#${created.brew_id}`, `BREWID#${created.brew_id}`, `RATED#${BEAN_ID}`, shelfSk].sort(),
       );
       expect(items.find((i) => i.type === 'BREW')).toMatchObject({ values: created.values, shelfEntryId: shelf, beanId: BEAN_ID });
       expect((await raw(shelfEntryKey(user, shelf)))?.brewCount).toBe(1);
@@ -287,7 +291,7 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
       await repo.replaceBrew(user, created.brew_id, brewInput(shelf, '2026-11-26T08:00:00Z', 6));
       const moved = await partition(userPk(user));
       expect(moved.map((i) => i.sk).sort()).toEqual(
-        [`BREW#2026-11-26T08:00:00.000Z#${created.brew_id}`, `BREWID#${created.brew_id}`, shelfSk].sort(),
+        [`BREW#2026-11-26T08:00:00.000Z#${created.brew_id}`, `BREWID#${created.brew_id}`, `RATED#${BEAN_ID}`, shelfSk].sort(),
       );
       expect((await raw(shelfEntryKey(user, shelf)))?.brewCount).toBe(1);
       expect((await raw(brewRefKey(user, created.brew_id)))?.brewSk).toBe(`BREW#2026-11-26T08:00:00.000Z#${created.brew_id}`);
@@ -330,13 +334,14 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
       await sameId.createBrew(user, brewInput(shelf, '2026-11-25T07:00:00Z'));
       // Same id at another time: the pointer exists, so nothing is written, and the count stays.
       await expect(sameId.createBrew(user, brewInput(shelf, '2026-11-24T07:00:00Z'))).rejects.toThrow(ItemExistsError);
-      expect(await partition(userPk(user))).toHaveLength(3);
+      // The brew, its pointer, the shelf entry and the rated marker of the bean (M19-T21).
+      expect(await partition(userPk(user))).toHaveLength(4);
       expect((await raw(shelfEntryKey(user, shelf)))?.brewCount).toBe(1);
 
       const missing = newUlid();
       await expect(repo.replaceBrew(user, missing, brewInput(shelf, '2026-11-25T07:00:00Z'))).rejects.toThrow(ItemNotFoundError);
       await expect(repo.deleteBrew(user, missing)).rejects.toThrow(ItemNotFoundError);
-      expect(await partition(userPk(user))).toHaveLength(3);
+      expect(await partition(userPk(user))).toHaveLength(4);
     });
   });
 
@@ -430,7 +435,8 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
 
     /** Everything but the shelf entries, in key order. */
     async function notShelf(user: UserId): Promise<Record<string, unknown>[]> {
-      return (await partition(userPk(user))).filter((i) => i.type !== 'SHELF');
+      // The rated markers are not brew items; they follow the bean (M19-T21) and are checked on their own.
+      return (await partition(userPk(user))).filter((i) => i.type !== 'SHELF' && i.type !== 'RATED_MARKER');
     }
 
     /** A client whose Queries return at most `limit` items per page; `queries` records their sort key prefixes. */
@@ -465,8 +471,11 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
       const input = shelfInput({ bean_id: OTHER_BEAN });
       const replaced = await counting.replaceShelfEntry(user, entry, input);
       expect(replaced).toEqual({ shelf_entry_id: entry, values: input });
-      expect(sent).toHaveLength(1);
-      expect(sent[0]).toBeInstanceOf(TransactWriteCommand);
+      // One read of the entry (the bean it leaves, M19-T21), then one transaction on the entry and the old bean's marker; no brew is read.
+      expect(sent).toHaveLength(2);
+      expect(sent[0]).toBeInstanceOf(GetCommand);
+      expect(sent[1]).toBeInstanceOf(TransactWriteCommand);
+      expect(await raw({ pk: userPk(user), sk: `RATED#${BEAN_ID}` })).toBeUndefined();
       expect(await raw(shelfEntryKey(user, entry))).toMatchObject({ beanId: OTHER_BEAN, brewCount: 110 });
       expect(await notShelf(user)).toEqual(before);
 
@@ -523,10 +532,19 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
       const paged = new Repository({ client: pagedClient(1, queries), tableName });
       expect(await paged.hasRatedBrewOfBean(user, OTHER_BEAN)).toBe(false);
       await repo.createBrew(user, brewInput(bags[2] ?? '', '2026-11-22T07:00:00Z'));
+      // The rated brew wrote the marker; remove it so the fallback (both paged Queries) is what is tested (M19-T21).
+      const markerKey = { pk: userPk(user), sk: `RATED#${OTHER_BEAN}` };
+      expect(await raw(markerKey)).toBeDefined();
+      await documentClient.send(new DeleteCommand({ TableName: tableName, Key: markerKey }));
       queries.length = 0;
       expect(await paged.hasRatedBrewOfBean(user, OTHER_BEAN)).toBe(true);
       expect(queries.filter((prefix) => prefix === 'SHELF#').length).toBeGreaterThanOrEqual(4);
       expect(queries.filter((prefix) => prefix === 'BREW#').length).toBeGreaterThanOrEqual(3);
+      // The fallback wrote the marker back; the next call is one read and no Query.
+      expect(await raw(markerKey)).toBeDefined();
+      queries.length = 0;
+      expect(await paged.hasRatedBrewOfBean(user, OTHER_BEAN)).toBe(true);
+      expect(queries).toEqual([]);
     });
 
     /** As the API does: a write that raced is tried up to WRITE_ATTEMPTS times in all. */

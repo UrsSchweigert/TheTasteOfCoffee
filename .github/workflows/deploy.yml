@@ -24,6 +24,12 @@
 # environments dev and prod, the only `sub` values CupmarkGitHubDeploy trusts (ADR 0018).
 # No npm cache: a deploy installs from the lockfiles without a shared cache.
 #
+# The steps both deploy jobs share (checkout of the commit to deploy, install, build, assume the
+# role, deploy, smoke test) live in the local composite action .github/actions/deploy-stage (M19-T44),
+# with the stage as an input. The re-check of the gate, the environment, the permissions, the
+# concurrency group and the timeout stay in the jobs. scripts/check-workflows.mjs lints the action
+# file too, and fails when a job's `with: stage:` differs from its environment.
+#
 # Off switch: nothing deploys unless the repository variable CUPMARK_DEPLOY_ENABLED is
 # exactly `true` (Settings -> Secrets and variables -> Actions -> Variables). Without it
 # the gate ends successfully with a notice and no deploy job runs. The owner sets it once
@@ -167,12 +173,13 @@ jobs:
             exit 0
           }
           # Prints the first deployable path of the lines on stdin, or nothing.
-          # Deployable: backend/, infra/, contracts/, scripts/deploy/, .nvmrc, this workflow.
+          # Deployable: backend/, infra/, contracts/, scripts/deploy/, .nvmrc, this workflow, the local
+          # action it calls (.github/actions/deploy-stage/).
           deployable() {
             local line
             while IFS= read -r line || [ -n "$line" ]; do
               case "$line" in
-                backend/*|infra/*|contracts/*|scripts/deploy/*|.nvmrc|.github/workflows/deploy.yml)
+                backend/*|infra/*|contracts/*|scripts/deploy/*|.nvmrc|.github/workflows/deploy.yml|.github/actions/deploy-stage/*)
                   printf '%s\n' "$line"
                   return 0
                   ;;
@@ -262,37 +269,21 @@ jobs:
             fi
           fi
           echo "Still deploying $SHA."
+      # The local action must be on disk before it can be used: this is the workflow's own commit
+      # (the tip of main), not the commit being deployed, so a rollback to an older commit still
+      # finds the action. The action then checks out the commit to deploy.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.gate.outputs.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: ./.github/actions/deploy-stage
         with:
-          node-version-file: .nvmrc
-      # Installs run before any AWS credentials exist in the job.
-      - name: Install backend
-        working-directory: backend
-        run: npm ci
-      - name: Build backend bundles
-        working-directory: backend
-        run: npm run build
-      - name: Install infra
-        working-directory: infra
-        run: npm ci
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
-        with:
-          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: eu-central-1
-          role-session-name: cupmark-deploy-dev
-      - name: Diff and deploy cupmark-dev-core
-        env:
+          stage: dev
+          sha: ${{ needs.gate.outputs.sha }}
+          role-arn: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           # An environment secret: GitHub masks it in the log. A variable would be
           # printed in clear in the step's env header.
-          OFF_CONTACT: ${{ secrets.OFF_CONTACT }}
-          OFF_LOOKUP_CAP: ${{ vars.OFF_LOOKUP_CAP }}
-        run: scripts/deploy/deploy-stage.sh dev
-      - name: Smoke test GET /health
-        run: scripts/smoke/health.sh dev
+          off-contact: ${{ secrets.OFF_CONTACT }}
+          off-lookup-cap: ${{ vars.OFF_LOOKUP_CAP }}
 
   deploy-prod:
     name: deploy prod
@@ -335,39 +326,23 @@ jobs:
             fi
           fi
           echo "Still deploying $SHA."
+      # The local action must be on disk before it can be used: this is the workflow's own commit
+      # (the tip of main), not the commit being deployed, so a rollback to an older commit still
+      # finds the action. The action then checks out the commit to deploy.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.gate.outputs.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: ./.github/actions/deploy-stage
         with:
-          node-version-file: .nvmrc
-      # Installs run before any AWS credentials exist in the job.
-      - name: Install backend
-        working-directory: backend
-        run: npm ci
-      - name: Build backend bundles
-        working-directory: backend
-        run: npm run build
-      - name: Install infra
-        working-directory: infra
-        run: npm ci
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
-        with:
-          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: eu-central-1
-          role-session-name: cupmark-deploy-prod
-      - name: Diff and deploy cupmark-prod-core
-        env:
+          stage: prod
+          sha: ${{ needs.gate.outputs.sha }}
+          role-arn: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           # An environment secret: GitHub masks it in the log. A variable would be
           # printed in clear in the step's env header.
-          OFF_CONTACT: ${{ secrets.OFF_CONTACT }}
-          OFF_LOOKUP_CAP: ${{ vars.OFF_LOOKUP_CAP }}
+          off-contact: ${{ secrets.OFF_CONTACT }}
+          off-lookup-cap: ${{ vars.OFF_LOOKUP_CAP }}
           # M18-T7 (ADR 0094 addendum 2): the companion site's apex and the owner's us-east-1
           # certificate. Secrets (masked); the script masks them again and never echoes them.
           # Both or neither; without them the prod site stays on the default domain.
-          SITE_DOMAIN: ${{ secrets.SITE_DOMAIN }}
-          SITE_CERTIFICATE_ARN: ${{ secrets.SITE_CERTIFICATE_ARN }}
-        run: scripts/deploy/deploy-stage.sh prod
-      - name: Smoke test GET /health
-        run: scripts/smoke/health.sh prod
+          site-domain: ${{ secrets.SITE_DOMAIN }}
+          site-certificate-arn: ${{ secrets.SITE_CERTIFICATE_ARN }}

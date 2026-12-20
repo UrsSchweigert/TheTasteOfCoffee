@@ -3070,6 +3070,8 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
   "Id": {},
   "Barcode": {},
   "Cursor": {},
+  "SyncCursor": {},
+  "IdempotencyKey": {},
   "CalendarDate": {},
   "Timestamp": {},
   "VocabularyVersion": {
@@ -3672,6 +3674,9 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
         "ref": "PriceBand"
       },
       "finished": {},
+      "finished_date": {
+        "ref": "CalendarDate"
+      },
       "position": {},
       "attribute_overrides": {
         "ref": "BeanAttributes"
@@ -3700,7 +3705,16 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "next_cursor": {
         "ref": "Cursor"
-      }
+      },
+      "sync_cursor": {
+        "ref": "SyncCursor"
+      },
+      "deleted_ids": {
+        "items": {
+          "ref": "Id"
+        }
+      },
+      "full_resync": {}
     }
   },
   "BrewParameters": {
@@ -3844,7 +3858,16 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "next_cursor": {
         "ref": "Cursor"
-      }
+      },
+      "sync_cursor": {
+        "ref": "SyncCursor"
+      },
+      "deleted_ids": {
+        "items": {
+          "ref": "Id"
+        }
+      },
+      "full_resync": {}
     }
   },
   "RecipeInput": {
@@ -3876,14 +3899,25 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "next_cursor": {
         "ref": "Cursor"
-      }
+      },
+      "sync_cursor": {
+        "ref": "SyncCursor"
+      },
+      "deleted_ids": {
+        "items": {
+          "ref": "Id"
+        }
+      },
+      "full_resync": {}
     }
   },
   "Consent": {
     "properties": {
       "contribute_to_aggregates": {},
       "ai_coach": {},
-      "coach_review": {}
+      "coach_review": {},
+      "sharing_opt_out": {},
+      "contribute_shelf_statistics": {}
     }
   },
   "ProfileInput": {
@@ -3906,7 +3940,16 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "entitlement": {
         "ref": "Entitlement"
+      },
+      "sharing": {
+        "ref": "Sharing"
       }
+    }
+  },
+  "Sharing": {
+    "properties": {
+      "counts_in_aggregates": {},
+      "opt_out_available": {}
     }
   },
   "EntitlementState": {},
@@ -4135,6 +4178,9 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "overall": {
         "ref": "ScoreMean"
+      },
+      "raters": {
+        "ref": "RaterTotal"
       }
     }
   },
@@ -4150,6 +4196,41 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "next_cursor": {
         "ref": "Cursor"
+      }
+    }
+  },
+  "ShelfCommunityStatus": {},
+  "ShelfCommunityItem": {
+    "properties": {
+      "bean_id": {
+        "ref": "Id"
+      },
+      "status": {
+        "ref": "ShelfCommunityStatus"
+      },
+      "verified": {},
+      "overall": {
+        "ref": "ScoreMean"
+      },
+      "raters": {
+        "ref": "RaterTotal"
+      },
+      "buy_again_share": {
+        "ref": "Share"
+      },
+      "flavour_notes": {
+        "items": {
+          "ref": "FlavourNote"
+        }
+      }
+    }
+  },
+  "ShelfCommunity": {
+    "properties": {
+      "items": {
+        "items": {
+          "ref": "ShelfCommunityItem"
+        }
       }
     }
   },
@@ -4293,6 +4374,110 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       "change_ids": {
         "items": {
           "ref": "DialinChange"
+        }
+      },
+      "text": {
+        "ref": "CoachAnswerText"
+      },
+      "language": {
+        "ref": "Locale"
+      },
+      "credits_left_this_month": {
+        "ref": "CoachCreditsLeft"
+      },
+      "credits_allowance_this_month": {
+        "ref": "CoachCreditsAllowance"
+      }
+    }
+  },
+  "CoachShopPosition": {},
+  "CoachShopFitPercent": {},
+  "CoachShopCandidate": {
+    "properties": {
+      "position": {
+        "ref": "CoachShopPosition"
+      },
+      "rank": {
+        "ref": "CoachShopPosition"
+      },
+      "fit_percent": {
+        "ref": "CoachShopFitPercent"
+      },
+      "roast_level": {
+        "ref": "RoastLevel"
+      },
+      "process": {
+        "ref": "Process"
+      },
+      "origin": {
+        "ref": "Origin"
+      },
+      "species": {
+        "ref": "Species"
+      },
+      "variety": {
+        "ref": "Variety"
+      },
+      "flavour_categories": {
+        "items": {
+          "ref": "FlavourCategory"
+        }
+      }
+    }
+  },
+  "CoachShopTaste": {
+    "properties": {
+      "rated_brews": {},
+      "well_rated_brews": {},
+      "roast_levels": {
+        "items": {
+          "ref": "RoastLevel"
+        }
+      },
+      "processes": {
+        "items": {
+          "ref": "Process"
+        }
+      },
+      "origins": {
+        "items": {
+          "ref": "Origin"
+        }
+      },
+      "flavour_categories": {
+        "items": {
+          "ref": "FlavourCategory"
+        }
+      }
+    }
+  },
+  "CoachShopRequest": {
+    "properties": {
+      "vocabulary_version": {
+        "ref": "VocabularyVersion"
+      },
+      "language": {
+        "ref": "Locale"
+      },
+      "candidates": {
+        "items": {
+          "ref": "CoachShopCandidate"
+        }
+      },
+      "unknown_bags": {},
+      "taste": {
+        "ref": "CoachShopTaste"
+      }
+    }
+  },
+  "CoachShopExplanation": {
+    "properties": {
+      "topic": {
+        "ref": "CoachTopic"
+      },
+      "candidate_positions": {
+        "items": {
+          "ref": "CoachShopPosition"
         }
       },
       "text": {

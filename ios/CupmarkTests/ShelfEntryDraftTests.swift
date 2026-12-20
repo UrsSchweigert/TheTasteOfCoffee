@@ -36,7 +36,9 @@ final class ShelfEntryDraftTests: XCTestCase {
         // `position` (contract 0.8.0, ADR 0041) is the stored entry's, not the draft's (M2-T78:
         // `StoredShelfEntry.apiInput()` sends it), so the draft's body has every other property.
         // `attribute_overrides` (contract 0.14.0, ADR 0052) is the draft's from M2-T104 on.
-        XCTAssertEqual(Set(object.keys), API.ShelfEntryInput.propertyNames.subtracting(["position"]))
+        // `finished_date` (contract 0.44.0) is the stored entry's day, sent only for a finished bag
+        // (`StoredShelfEntry.apiInput()`); this draft is on the shelf and has none.
+        XCTAssertEqual(Set(object.keys), API.ShelfEntryInput.propertyNames.subtracting(["position", "finished_date"]))
         XCTAssertEqual(object["attribute_overrides"] as? [String: String], ["roast_level": roast.rawValue])
         XCTAssertEqual(input.finished, false)
         XCTAssertEqual(object["finished"] as? Bool, false)
@@ -81,7 +83,11 @@ final class ShelfEntryDraftTests: XCTestCase {
         try store.setFinished(true, for: entry)
         let read = ShelfEntryDraft(entry)
         XCTAssertTrue(read.finished)
-        XCTAssertEqual(read.input(beanID: beanID), try entry.apiInput())
+        // The stored entry also sends the day it was finished, which the draft does not carry; the rest is the same.
+        var stored = try entry.apiInput()
+        XCTAssertNotNil(stored.finishedDate)
+        stored.finishedDate = nil
+        XCTAssertEqual(read.input(beanID: beanID), stored)
 
         draft = read
         draft.bagSize = try StoreFixtures.last(Vocabulary.BagSize.self)

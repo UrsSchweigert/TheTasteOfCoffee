@@ -13,8 +13,11 @@ import { AGGREGATE_PARAMETER_IDS, type AggregateParameterId } from './steps.ts';
 import type { CountedCup } from './item-builder.ts';
 import type { TopItem } from './types.ts';
 
+/** What the top group reads of a cup: the user, the overall score and the buckets. */
+export type TopCup = Pick<CountedCup, 'userId' | 'buckets'> & { readonly units: { readonly overall: number } };
+
 export interface WeightedCup {
-  readonly cup: CountedCup;
+  readonly cup: TopCup;
   /** The weight the cup has in the method item (`L / n`). */
   readonly weight: number;
 }

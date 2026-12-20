@@ -107,8 +107,8 @@ final class PendingBeanSyncTests: XCTestCase {
         let bean = try XCTUnwrap(entry.bean)
         XCTAssertEqual(bean.barcode, PendingBeanSyncTests.barcode)
 
-        let brew = try StoredBrew(try StoreFixtures.brewInput())
-        try harness.store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try StoreFixtures.brewInput())
+        try harness.store.addBrew(&brew, shelfEntry: entry)
         XCTAssertEqual(try queue(harness.store), ["look_up bean", "create shelf_entry", "create brew"])
 
         // On the shelf at once, with the look-up still to come.
@@ -394,8 +394,9 @@ final class PendingBeanSyncTests: XCTestCase {
         let firstEntry = try XCTUnwrap(store.shelfEntry(localID: first))
         let beanID = try XCTUnwrap(firstEntry.bean?.localID)
         XCTAssertEqual(try store.shelfEntry(localID: second)?.bean?.localID, beanID, "one bean per barcode")
-        store.queueLabelPhoto(fileName: "label.jpg", beanLocalID: beanID)
-        try store.save()
+        try store.writeAndSave {
+            store.queueLabelPhoto(fileName: "label.jpg", beanLocalID: beanID)
+        }
 
         try store.markDeleted(firstEntry)
         XCTAssertNotNil(try store.bean(localID: beanID), "still on the other entry")
@@ -410,9 +411,10 @@ final class PendingBeanSyncTests: XCTestCase {
     func testTheEngineDropsAPendingBeanWithoutAShelfEntry() async throws {
         let harness = try makeHarness()
         // As a form that was saved and its entry removed by a path that left the bean.
-        let bean = try harness.store.pendingBean(barcode: try scanned)
-        let beanID = bean.localID
-        try harness.store.save()
+        var beanID = UUID()
+        try harness.store.writeAndSave {
+            beanID = try harness.store.pendingBean(barcode: try scanned).localID
+        }
         comeOnline(harness)
 
         let result = await harness.engine.drain()
@@ -445,8 +447,8 @@ final class PendingBeanSyncTests: XCTestCase {
         let harness = try makeHarness()
         let offline = try await scanShelveAndBrewOffline(harness)
         // A recipe made offline after the scan does not depend on the bean.
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
-        try harness.store.addRecipe(recipe)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
+        try harness.store.addRecipe(&recipe)
         harness.server.backend.seed(openFoodFacts: product, barcode: PendingBeanSyncTests.barcode)
         comeOnline(harness)
 
@@ -464,11 +466,11 @@ final class PendingBeanSyncTests: XCTestCase {
         let harness = try makeHarness()
         goOffline(harness)
         // An entry made offline on a cached catalogue bean (sequence 1)...
-        let cached = StoredBean(catalogueBean(id(905), barcode: nil))
-        try harness.store.addBean(cached, syncState: .synced)
+        var cached = StoredBean(catalogueBean(id(905), barcode: nil))
+        try harness.store.addBean(&cached, syncState: .synced)
         harness.server.backend.seed(bean: catalogueBean(id(905), barcode: nil))
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-        try harness.store.addShelfEntry(entry, bean: cached)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        try harness.store.addShelfEntry(&entry, bean: cached)
         // ...then a pending scan with an entry of its own (sequences 2 and 3)...
         let otherID = try XCTUnwrap(ShelfEntryEditorModel(namedBag: .addScanned(try scanned), store: harness.store).save())
         let pending = try XCTUnwrap(harness.store.shelfEntry(localID: otherID)?.bean)
@@ -498,10 +500,10 @@ final class PendingBeanSyncTests: XCTestCase {
         var values = try StoreFixtures.shelfEntryInput()
         values.beanId = id(909)
         harness.server.backend.seed(shelfEntry: id(910), values)
-        let localBean = StoredBean(serverBean)
-        try harness.store.addBean(localBean, syncState: .synced)
-        let synced = StoredShelfEntry(values, serverID: id(910))
-        try harness.store.addShelfEntry(synced, bean: localBean, syncState: .synced)
+        var localBean = StoredBean(serverBean)
+        try harness.store.addBean(&localBean, syncState: .synced)
+        var synced = StoredShelfEntry(values, serverID: id(910))
+        try harness.store.addShelfEntry(&synced, bean: localBean, syncState: .synced)
         // A pending scan on the shelf, then the synced entry moved to it and removed, offline.
         let otherID = try XCTUnwrap(ShelfEntryEditorModel(namedBag: .addScanned(try scanned), store: harness.store).save())
         let pending = try XCTUnwrap(harness.store.shelfEntry(localID: otherID)?.bean)
@@ -523,8 +525,8 @@ final class PendingBeanSyncTests: XCTestCase {
     func testTheDailyLookupCapWaitsAnHourWithoutHoldingTheQueue() async throws {
         let harness = try makeHarness()
         let offline = try await scanShelveAndBrewOffline(harness)
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
-        try harness.store.addRecipe(recipe)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
+        try harness.store.addRecipe(&recipe)
         comeOnline(harness)
         harness.server.backend.setOverride { request in
             request.path.hasSuffix("/open_food_facts") ? StubResponse(status: 429) : nil
@@ -550,11 +552,13 @@ final class PendingBeanSyncTests: XCTestCase {
 
     func testAScanOfABarcodeTheDeviceKnowsReusesItsBean() throws {
         let store = try AccountStore.inMemory()
-        let first = try store.pendingBean(barcode: try scanned)
-        try store.save()
+        var firstID = UUID()
+        try store.writeAndSave {
+            firstID = try store.pendingBean(barcode: try scanned).localID
+        }
         let second = try store.pendingBean(barcode: try scanned)
 
-        XCTAssertEqual(first.localID, second.localID)
+        XCTAssertEqual(firstID, second.localID)
         XCTAssertEqual(try queue(store), ["look_up bean"])
     }
 
@@ -577,8 +581,8 @@ final class PendingBeanSyncTests: XCTestCase {
         let editor = ShelfEntryEditorModel(namedBag: .addStored(beanID), store: harness.store)
         let entryID = try XCTUnwrap(editor.save())
         let entry = try XCTUnwrap(harness.store.shelfEntry(localID: entryID))
-        let brew = try StoredBrew(try StoreFixtures.brewInput())
-        try harness.store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try StoreFixtures.brewInput())
+        try harness.store.addBrew(&brew, shelfEntry: entry)
         let bean = try XCTUnwrap(harness.store.bean(localID: beanID))
 
         // The catalogue has the barcode by now: the create's 409 adopts that bean.
@@ -607,8 +611,8 @@ final class PendingBeanSyncTests: XCTestCase {
         }
         let editor = ShelfEntryEditorModel(namedBag: .addStored(beanID), store: harness.store)
         let entry = try XCTUnwrap(harness.store.shelfEntry(localID: try XCTUnwrap(editor.save())))
-        let brew = try StoredBrew(try StoreFixtures.brewInput())
-        try harness.store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try StoreFixtures.brewInput())
+        try harness.store.addBrew(&brew, shelfEntry: entry)
         let bean = try XCTUnwrap(harness.store.bean(localID: beanID))
         comeOnline(harness)
 
@@ -637,7 +641,7 @@ final class PendingBeanSyncTests: XCTestCase {
 
     func testAnOfflineDescriptionOfACatalogueBeanSaysThePicksWereNotKept() async throws {
         let harness = try makeHarness()
-        try harness.store.addBean(StoredBean(catalogueBean(id(908), barcode: PendingBeanSyncTests.barcode)), syncState: .synced)
+        try harness.store.addBean(syncState: .synced) { StoredBean(catalogueBean(id(908), barcode: PendingBeanSyncTests.barcode)) }
         goOffline(harness)
         let entryModel = BeanEntryModel(barcode: try scanned, client: harness.server.client(), offlineStore: harness.store)
         entryModel.picks.process = try StoreFixtures.first(Vocabulary.Process.self)
@@ -675,7 +679,7 @@ final class PendingBeanSyncTests: XCTestCase {
             let editor = ShelfEntryEditorModel(namedBag: .addScanned(try scanned), store: store)
             let entry = try XCTUnwrap(store.shelfEntry(localID: try XCTUnwrap(editor.save())))
             beanID = try XCTUnwrap(entry.bean?.localID)
-            try store.addBrew(try StoredBrew(try StoreFixtures.brewInput()), shelfEntry: entry)
+            try store.addBrew(shelfEntry: entry) { try StoredBrew(try StoreFixtures.brewInput()) }
         }
 
         let reopened = try AccountStore.open(for: account, in: directory)

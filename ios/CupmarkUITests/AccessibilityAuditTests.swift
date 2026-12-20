@@ -58,7 +58,7 @@ class AccessibilityUITestCase: XCTestCase {
     }
 
     @MainActor
-    fileprivate func launch(_ screen: Screen, size: TextSize) -> XCUIApplication {
+    fileprivate func launch(_ screen: Screen, size: TextSize, extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "-CupmarkUITestScreen", screen.rawValue,
@@ -66,7 +66,7 @@ class AccessibilityUITestCase: XCTestCase {
             "-AppleLocale", "en_US",
             // M2-T54: no animations, so no query waits for one to settle.
             UITestKit.noAnimationsArgument,
-        ]
+        ] + extraArguments
         // The default size is the simulator's own. Pinning any size, even the default one, makes
         // the audit report every text as unable to change its size.
         if size != .standard {
@@ -116,6 +116,28 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
     func testShelfPassesTheAudit() throws {
         // The bag cards are audited too: "Your bags" starts collapsed (M2-T82).
         try auditAtBothSizes(.shelf, prepare: { app in _ = UITestKit.expandBags(in: app) }) { app in app.buttons["shelf-scan"] }
+    }
+
+    /// A long roaster list with its A to Z rail (M14-T32): Browse roasters, then the country with 26 roasters. Report-only
+    /// like the others; the rail's absence at the accessibility size is gated in `AccessibilityVoiceOverTests`.
+    @MainActor
+    func testTheLongRoasterListPassesTheAudit() throws {
+        try auditAtBothSizes(
+            .shelf,
+            extraArguments: ["-CupmarkUITestCataloguePick", "many", "-CupmarkUITestLetterRoasters"],
+            prepare: { app in
+                let browse = app.buttons["home-explore-browse"]
+                try scrollUntilHittable(browse, in: app, attempts: 40)
+                browse.tap()
+                let country = app.buttons["catalogue-country-01JD00000000000000000000K5"]
+                // The world map stands above the rows: at the largest text size the row starts below the first screen
+                // and the lazy list has not built it, so wait for the list (its map) and scroll to the row.
+                _ = UITestKit.element("catalogue-country-map", in: app).waitForExistence(timeout: 15)
+                try scrollUntilHittable(country, in: app)
+                country.tap()
+                _ = app.buttons["catalogue-roaster-01JD00000000000000000000R5"].waitForExistence(timeout: 15)
+            }
+        ) { app in app.buttons["shelf-settings"] }
     }
 
     @MainActor
@@ -182,6 +204,59 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
         try auditAtBothSizes(.settings) { app in app.switches["settings-consent"] }
     }
 
+    /// Settings with the coach row, its credits and the review switch (the stub says the coach is available).
+    @MainActor
+    func testSettingsWithTheCoachRowsPassTheAudit() throws {
+        try auditAtBothSizes(
+            .settings,
+            extraArguments: ["-CupmarkUITestEntitlement", "trial", "-CupmarkUITestCoach", "available", "-CupmarkUITestCoachConsent", "on"],
+            prepare: { app in
+                let review = app.switches["settings-coach-review"]
+                try scrollUntilHittable(review, in: app, attempts: 25)
+            }
+        ) { app in app.switches["settings-consent"] }
+    }
+
+    /// The "Next time" card with the coach button and its credits, at both sizes.
+    @MainActor
+    func testTheCoachCardPassesTheAudit() throws {
+        try auditAtBothSizes(
+            .shelf,
+            extraArguments: ["-CupmarkUITestEntitlement", "trial", "-CupmarkUITestCoach", "available"],
+            prepare: { app in try openTheCoachCard(in: app) }
+        ) { app in app.buttons["shelf-scan"] }
+    }
+
+    /// The coach's consent sheet, opened by the first tap on the button, at both sizes.
+    @MainActor
+    func testTheCoachConsentSheetPassesTheAudit() throws {
+        try auditAtBothSizes(
+            .shelf,
+            extraArguments: ["-CupmarkUITestEntitlement", "trial", "-CupmarkUITestCoach", "available"],
+            prepare: { app in
+                try openTheCoachCard(in: app)
+                app.buttons["coach-explain"].tap()
+                _ = app.buttons["coach-consent-agree"].waitForExistence(timeout: 10)
+            }
+        ) { app in app.buttons["shelf-scan"] }
+    }
+
+    /// Rates a repeat brew as too sour and waits for the coach button on the result card.
+    @MainActor
+    private func openTheCoachCard(in app: XCUIApplication) throws {
+        let addBrew = app.buttons["home-add-brew"]
+        try scrollUntilHittable(addBrew, in: app, attempts: 40)
+        addBrew.tap()
+        app.buttons["brew-save"].tap()
+        _ = app.buttons["rating-fold"].waitForExistence(timeout: 15)
+        UITestKit.scoreOverall(in: app)
+        let acidity = app.segmentedControls["Acidity"].firstMatch
+        try scrollUntilHittable(acidity, in: app)
+        acidity.buttons["High"].tap()
+        app.buttons["rating-save-pill"].tap()
+        _ = app.buttons["coach-explain"].waitForExistence(timeout: 15)
+    }
+
     /// The bean rating control (M2-T139) on its own screen: its hit regions and clipping at both sizes.
     @MainActor
     func testTheBeanRatingControlPassesTheAudit() throws {
@@ -200,12 +275,13 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
     private func auditAtBothSizes(
         _ screen: Screen,
         timeout: TimeInterval = 15,
+        extraArguments: [String] = [],
         prepare: (XCUIApplication) throws -> Void = { _ in },
         ready: (XCUIApplication) -> XCUIElement
     ) throws {
         for size in TextSize.allCases {
             try XCTContext.runActivity(named: "\(screen.rawValue) at \(size.rawValue)") { _ in
-                let app = launch(screen, size: size)
+                let app = launch(screen, size: size, extraArguments: extraArguments)
                 // Report, never fail: the smoke tests in AccessibilityVoiceOverTests gate on the screen appearing.
                 if !ready(app).waitForExistence(timeout: timeout) {
                     print("AUDIT-ISSUE screen=\(screen.rawValue) size=\(size.rawValue) type=none detail=screen was not shown, not audited")
@@ -279,9 +355,13 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
         case .hitRegion:
             // UIKit draws the segments of a segmented control and the buttons of a stepper at
             // its own fixed height; the app does not size them. Only these system controls.
+            // The letters of the A to Z rail (M14-T32) are small like the system's section index, so that 26 letters fit
+            // beside the list; they are also reached by dragging along the rail and by the section headings, and the
+            // rail is not drawn at accessibility text sizes.
             return [.segmentedControl, .stepper].contains(element.elementType)
                 || isInside(element, anyOf: app.segmentedControls)
                 || isInside(element, anyOf: app.steppers)
+                || element.identifier.hasPrefix("catalogue-index-")
         case .textClipped:
             // The navigation bar truncates its own inline title and back button title at the
             // largest sizes, and shows them in full in the large content viewer on a long
@@ -341,6 +421,29 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     @MainActor
     func testLookupResultAppears() throws {
         appears(.lookupResult) { app in app.buttons["shelf-entry-save"] }
+    }
+
+    /// The A to Z rail is drawn at the default size and not at an accessibility text size (M14-T32): the letter rows remain.
+    @MainActor
+    func testTheRailIsShownAtTheDefaultSizeAndNotAtAnAccessibilitySize() throws {
+        let extra = ["-CupmarkUITestCataloguePick", "many", "-CupmarkUITestLetterRoasters"]
+        for (size, expected) in [(TextSize.standard, true), (TextSize.largestAccessibility, false)] {
+            let app = launch(.shelf, size: size, extraArguments: extra)
+            // At the accessibility size the Browse button is far down a lazy list: wait for the title screen, then scroll.
+            XCTAssertTrue(app.buttons["shelf-settings"].waitForExistence(timeout: 30))
+            let browse = app.buttons["home-explore-browse"]
+            try scrollUntilHittable(browse, in: app, attempts: 40)
+            browse.tap()
+            let country = app.buttons["catalogue-country-01JD00000000000000000000K5"]
+            // The world map stands above the rows: at the largest text size the row may start below the first screen, so wait
+            // for the list (its map) and scroll to the row.
+            XCTAssertTrue(UITestKit.element("catalogue-country-map", in: app).waitForExistence(timeout: 15))
+            try scrollUntilHittable(country, in: app)
+            country.tap()
+            XCTAssertTrue(app.buttons["catalogue-roaster-01JD00000000000000000000R5"].waitForExistence(timeout: 15))
+            XCTAssertEqual(UITestKit.element("catalogue-index", in: app).waitForExistence(timeout: expected ? 10 : 3), expected, "the rail at \(size.rawValue)")
+            app.terminate()
+        }
     }
 
     @MainActor
@@ -445,8 +548,7 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
             return
         }
         XCTAssertTrue(UITestKit.cancelConfirmation(in: app), "no Cancel button and no popover to dismiss")
-        waitUntilGone(UITestKit.confirmationCancel(in: app))
-        XCTAssertFalse(UITestKit.confirmationCancel(in: app).exists, "the confirmation did not close")
+        XCTAssertTrue(UITestKit.waitUntilClosed(UITestKit.confirmationCancel(in: app), behind: delete), "the confirmation did not close")
         XCTAssertTrue(app.buttons["rating-save"].exists, "Cancel left the rating screen")
 
         // Confirm removes the brew and returns to the list, which shows one brew fewer.
@@ -469,12 +571,6 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     private func waitForRows(_ list: XCUIElementQuery, count: Int, timeout: TimeInterval = 10) -> Bool {
         let reached = expectation(for: NSPredicate(format: "count == %d", count), evaluatedWith: list)
         return XCTWaiter().wait(for: [reached], timeout: timeout) == .completed
-    }
-
-    @MainActor
-    private func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval = 10) {
-        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
-        wait(for: [gone], timeout: timeout)
     }
 
     /// Attaches the accessibility tree, so a failed run explains itself.

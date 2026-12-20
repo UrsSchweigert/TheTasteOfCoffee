@@ -166,7 +166,7 @@ describe('Create and Update', () => {
 
   it.each([
     ['a pool in another region', { UserPoolId: 'us-east-1_abc' }],
-    ['a key parameter outside the stage', { KeyParameter: '/derschweigert/key' }],
+    ['a key parameter outside the stage', { KeyParameter: '/otherproject/key' }],
     ['an unknown scope', { Scopes: 'openid profile' }],
     ['a missing rotation value', { KeyRotation: undefined }],
   ])('rejects %s without any call', async (_label, override) => {

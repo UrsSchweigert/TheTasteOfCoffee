@@ -15,6 +15,7 @@ import Foundation
 /// - that the account has seen the welcome (`WelcomeSetting`, M2-T124, M14-T10);
 /// - the held placement events (`PlacementEventBatcher`, M4-T28), which name no account but were to be sent with its
 ///   token;
+/// - which sharing notice was seen (`SharingNoticeMarker`, ADR 0102), a phone-only marker;
 /// - the freshness reminders and their setting (M12-T26), local notifications about its bags.
 ///
 /// The private notes (M4-T19, ADR 0044) are in the store, so they go with its files.
@@ -35,6 +36,8 @@ struct AccountLocalData: Sendable {
     let welcome: WelcomeSetting
     /// Forgets the held placement events (M4-T28); the app's defaults in the app, a recorder in tests.
     let forgetPlacementEvents: @Sendable () -> Void
+    /// Forgets which sharing notice was seen (ADR 0102); the app's defaults in the app, a recorder in tests.
+    let forgetSharingNotice: @Sendable () -> Void
     /// Removes the freshness reminders and forgets their setting (M12-T26); the system centre in the app, a recorder in
     /// tests.
     let forgetFreshnessReminders: @Sendable () -> Void
@@ -49,6 +52,7 @@ struct AccountLocalData: Sendable {
         forgetEntitlement: @escaping @Sendable () -> Void = { ServerEntitlementProvider.forgetCachedEntitlement() },
         welcome: WelcomeSetting = .standard,
         forgetPlacementEvents: @escaping @Sendable () -> Void = { PlacementEventBatcher.forget() },
+        forgetSharingNotice: @escaping @Sendable () -> Void = { SharingNoticeMarker.forget() },
         forgetFreshnessReminders: @escaping @Sendable () -> Void = { FreshnessReminderService.forgetAll() }
     ) {
         self.storesDirectory = storesDirectory
@@ -60,6 +64,7 @@ struct AccountLocalData: Sendable {
         self.forgetEntitlement = forgetEntitlement
         self.welcome = welcome
         self.forgetPlacementEvents = forgetPlacementEvents
+        self.forgetSharingNotice = forgetSharingNotice
         self.forgetFreshnessReminders = forgetFreshnessReminders
     }
 
@@ -117,11 +122,12 @@ struct AccountLocalData: Sendable {
         exports.removeAll()
         forgetEntitlement()
         forgetPlacementEvents()
+        forgetSharingNotice()
         forgetFreshnessReminders()
     }
 
     /// Removes `url`; a file or folder that is not there is not an error.
-    private static func removeIfPresent(_ url: URL) throws {
+    static func removeIfPresent(_ url: URL) throws {
         guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
             return
         }

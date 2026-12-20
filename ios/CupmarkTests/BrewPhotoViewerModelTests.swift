@@ -64,8 +64,8 @@ final class BrewPhotoViewerModelTests: XCTestCase {
     private func makeScenario(rated: Bool = true) throws -> Scenario {
         let store = try makeStore()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(rated: rated), serverID: nil)
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(rated: rated), serverID: nil)
+        try store.addBrew(&brew, shelfEntry: entry)
         let photo = try store.addBrewPhoto(to: brew, jpeg: try BrewPhotoFixtures.photo(), createdAt: BrewPhotoFixtures.at(minute: 1))
         return Scenario(store: store, entry: entry, brew: brew, photo: photo)
     }
@@ -109,10 +109,12 @@ final class BrewPhotoViewerModelTests: XCTestCase {
 
     func testAnUnratedBrewHasNoScoreAndValuesThatAreNotSetAreLeftOut() throws {
         let scenario = try makeScenario(rated: false)
-        scenario.brew.doseDg = nil
-        scenario.brew.waterTemperature = nil
-        scenario.brew.grindNormalised = nil
-        try scenario.store.save()
+        try scenario.store.writeAndSave {
+            let brew = try scenario.store.sameItem(scenario.brew)
+            brew.doseDg = nil
+            brew.waterTemperature = nil
+            brew.grindNormalised = nil
+        }
 
         let model = try makeModel(scenario.store, photo: scenario.photo)
 
@@ -121,9 +123,11 @@ final class BrewPhotoViewerModelTests: XCTestCase {
 
     func testAColdTemperatureShowsItsVocabularyLabel() throws {
         let scenario = try makeScenario()
-        scenario.brew.methodID = Vocabulary.Method.coldBrew.rawValue
-        scenario.brew.waterTemperature = .special(.cold)
-        try scenario.store.save()
+        try scenario.store.writeAndSave {
+            let brew = try scenario.store.sameItem(scenario.brew)
+            brew.methodID = Vocabulary.Method.coldBrew.rawValue
+            brew.waterTemperature = .special(.cold)
+        }
 
         let model = try makeModel(scenario.store, photo: scenario.photo)
 
@@ -132,8 +136,10 @@ final class BrewPhotoViewerModelTests: XCTestCase {
 
     func testAMethodTheVocabularyDoesNotKnowIsNamedBrewAndHasNoRecipe() throws {
         let scenario = try makeScenario()
-        scenario.brew.methodID = "method-from-a-newer-vocabulary"
-        try scenario.store.save()
+        try scenario.store.writeAndSave {
+            let brew = try scenario.store.sameItem(scenario.brew)
+            brew.methodID = "method-from-a-newer-vocabulary"
+        }
 
         let model = try makeModel(scenario.store, photo: scenario.photo)
 
@@ -171,8 +177,10 @@ final class BrewPhotoViewerModelTests: XCTestCase {
 
     func testABrewWithoutABagHasNoBagLink() throws {
         let scenario = try makeScenario()
-        scenario.brew.shelfEntry = nil
-        try scenario.store.save()
+        try scenario.store.writeAndSave {
+            let brew = try scenario.store.sameItem(scenario.brew)
+            brew.shelfEntry = nil
+        }
 
         let model = try makeModel(scenario.store, photo: scenario.photo)
 
@@ -193,13 +201,17 @@ final class BrewPhotoViewerModelTests: XCTestCase {
 
     func testABrewWithoutABagOrWithARemovedBagHasAPlainTitle() throws {
         let noBag = try makeScenario()
-        noBag.brew.shelfEntry = nil
-        try noBag.store.save()
+        try noBag.store.writeAndSave {
+            let brew = try noBag.store.sameItem(noBag.brew)
+            brew.shelfEntry = nil
+        }
         XCTAssertEqual(try makeModel(noBag.store, photo: noBag.photo).content?.title, "Brew without a bag")
 
         let removed = try makeScenario()
-        removed.entry.syncState = .pendingDelete
-        try removed.store.save()
+        try removed.store.writeAndSave {
+            let entry = try removed.store.sameItem(removed.entry)
+            entry.syncState = .pendingDelete
+        }
         let model = try makeModel(removed.store, photo: removed.photo, language: .de)
         XCTAssertEqual(model.content?.title, "Brew ohne Packung")
         XCTAssertFalse(model.content?.caption.isEmpty ?? true)
@@ -207,8 +219,10 @@ final class BrewPhotoViewerModelTests: XCTestCase {
 
     func testABagThatWasRemovedHasNoBagLink() throws {
         let scenario = try makeScenario()
-        scenario.entry.syncState = .pendingDelete
-        try scenario.store.save()
+        try scenario.store.writeAndSave {
+            let entry = try scenario.store.sameItem(scenario.entry)
+            entry.syncState = .pendingDelete
+        }
 
         let model = try makeModel(scenario.store, photo: scenario.photo)
 
@@ -250,8 +264,10 @@ final class BrewPhotoViewerModelTests: XCTestCase {
         // The brew keeps a temperature its method does not allow; a recipe saved from the brew
         // leaves it out (`saveRecipe` conforms to the method rules), and still is its recipe.
         let scenario = try makeScenario()
-        scenario.brew.methodID = Vocabulary.Method.mokaPot.rawValue
-        try scenario.store.save()
+        try scenario.store.writeAndSave {
+            let brew = try scenario.store.sameItem(scenario.brew)
+            brew.methodID = Vocabulary.Method.mokaPot.rawValue
+        }
         let parameters = try scenario.brew.apiParameters()
         XCTAssertTrue(parameters.violatesMethodRules, "the fixture must break a method rule")
         let recipe = try scenario.store.saveRecipe(parameters)
@@ -318,8 +334,10 @@ final class BrewPhotoViewerModelTests: XCTestCase {
 
     func testThePhotoOfARemovedBrewIsGone() throws {
         let scenario = try makeScenario()
-        scenario.brew.syncState = .pendingDelete
-        try scenario.store.save()
+        try scenario.store.writeAndSave {
+            let brew = try scenario.store.sameItem(scenario.brew)
+            brew.syncState = .pendingDelete
+        }
 
         XCTAssertTrue(try makeModel(scenario.store, photo: scenario.photo).isGone)
     }

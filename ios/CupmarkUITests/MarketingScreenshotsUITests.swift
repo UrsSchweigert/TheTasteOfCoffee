@@ -61,10 +61,11 @@ final class MarketingScreenshotsUITests: XCTestCase {
         return url
     }
 
-    /// Lets the screen settle, then takes the picture of the whole screen.
+    /// Waits until the screen has settled (positive sign: three looks of the screen in a row are the same picture; at
+    /// most `settle` seconds, as the pause was), then takes the picture of the whole screen.
     @MainActor
     private func capture(_ name: String, settle: TimeInterval = 1.5) {
-        Thread.sleep(forTimeInterval: settle)
+        UITestKit.waitUntilSettled(timeout: settle) { XCUIScreen.main.screenshot().pngRepresentation }
         let shot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: shot)
         attachment.name = name

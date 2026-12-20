@@ -87,15 +87,15 @@ final class PullerTests: XCTestCase {
         let values = try shelfValues(beanID: id(beanID))
         server.backend.seed(bean: bean)
         server.backend.seed(shelfEntry: id(entryID), values)
-        let local: StoredBean
+        var local: StoredBean
         if let cached = try store.bean(serverID: id(beanID)) {
             local = cached
         } else {
             local = StoredBean(bean)
-            try store.addBean(local, syncState: .synced)
+            try store.addBean(&local, syncState: .synced)
         }
-        let entry = StoredShelfEntry(values, serverID: id(entryID))
-        try store.addShelfEntry(entry, bean: local, syncState: .synced)
+        var entry = StoredShelfEntry(values, serverID: id(entryID))
+        try store.addShelfEntry(&entry, bean: local, syncState: .synced)
         return entry
     }
 
@@ -104,8 +104,8 @@ final class PullerTests: XCTestCase {
     private func syncedBrew(_ store: AccountStore, _ server: FakeSyncServer, on entry: StoredShelfEntry, brewID: Int, minute: Int) throws -> StoredBrew {
         let values = try brewValues(shelfEntryID: try XCTUnwrap(entry.serverID), minute: minute)
         server.backend.seed(brew: id(brewID), values)
-        let brew = try StoredBrew(values, serverID: id(brewID))
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(values, serverID: id(brewID))
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         return brew
     }
 
@@ -186,8 +186,9 @@ final class PullerTests: XCTestCase {
         server.backend.remove(brew: id(11))
         // Edited here and not sent yet, changed there too: keeps the local edit.
         let edited = try syncedBrew(store, server, on: entry, brewID: 12, minute: 3)
-        edited.doseDg = 150
-        try store.markUpdated(edited)
+        try store.update(edited) { item in
+            item.doseDg = 150
+        }
         server.backend.seed(brew: id(12), try brewValues(shelfEntryID: entryID, minute: 3, dose: 210))
         // Removed here, delete not sent, and already gone there: stays until the delete is answered.
         let removing = try syncedBrew(store, server, on: entry, brewID: 13, minute: 4)
@@ -196,8 +197,8 @@ final class PullerTests: XCTestCase {
         // Only on the server: inserted.
         server.backend.seed(brew: id(14), try brewValues(shelfEntryID: entryID, minute: 5))
         // Made here, never sent: not on the server and not removed.
-        let local = try StoredBrew(try brewValues(shelfEntryID: entryID, minute: 6))
-        try store.addBrew(local, shelfEntry: entry)
+        var local = try StoredBrew(try brewValues(shelfEntryID: entryID, minute: 6))
+        try store.addBrew(&local, shelfEntry: entry)
 
         // A shelf entry gone on the server and without brews is removed; one gone there that
         // still has a brew waiting to be sent stays.
@@ -205,14 +206,14 @@ final class PullerTests: XCTestCase {
         server.backend.remove(shelfEntry: id(903))
         let busyEntry = try syncedShelfEntry(store, server, beanID: 901, entryID: 904)
         server.backend.remove(shelfEntry: id(904))
-        let waiting = try StoredBrew(try brewValues(shelfEntryID: id(904), minute: 7))
-        try store.addBrew(waiting, shelfEntry: busyEntry)
+        var waiting = try StoredBrew(try brewValues(shelfEntryID: id(904), minute: 7))
+        try store.addBrew(&waiting, shelfEntry: busyEntry)
 
         // Recipes: one gone on the server, one made here.
-        let recipe = StoredRecipe(try recipeValues(), serverID: id(20))
-        try store.addRecipe(recipe, syncState: .synced)
-        let newRecipe = StoredRecipe(try recipeValues(dose: 160))
-        try store.addRecipe(newRecipe)
+        var recipe = StoredRecipe(try recipeValues(), serverID: id(20))
+        try store.addRecipe(&recipe, syncState: .synced)
+        var newRecipe = StoredRecipe(try recipeValues(dose: 160))
+        try store.addRecipe(&newRecipe)
 
         let changedID = changed.localID
         let deletedID = deleted.localID
@@ -278,14 +279,14 @@ final class PullerTests: XCTestCase {
         var reviewed = serverBean(unverified, verified: true)
         reviewed.operatorAttributes = API.BeanAttributes(origin: try StoreFixtures.last(Vocabulary.Origin.self))
         server.backend.seed(bean: reviewed)
-        let stale = StoredBean(serverBean(unverified, verified: false))
-        try store.addBean(stale, syncState: .synced)
-        let staleEntry = StoredShelfEntry(try shelfValues(beanID: unverified), serverID: id(912))
-        try store.addShelfEntry(staleEntry, bean: stale, syncState: .synced)
+        var stale = StoredBean(serverBean(unverified, verified: false))
+        try store.addBean(&stale, syncState: .synced)
+        var staleEntry = StoredShelfEntry(try shelfValues(beanID: unverified), serverID: id(912))
+        try store.addShelfEntry(&staleEntry, bean: stale, syncState: .synced)
         server.backend.seed(shelfEntry: id(912), try shelfValues(beanID: unverified))
         // Cached and verified: not fetched again.
         server.backend.seed(bean: serverBean(verified))
-        try store.addBean(StoredBean(serverBean(verified)), syncState: .synced)
+        try store.addBean(syncState: .synced) { StoredBean(serverBean(verified)) }
         server.backend.seed(shelfEntry: id(913), try shelfValues(beanID: verified))
         // A bean the server does not return: its entry is left out and counted.
         server.backend.seed(shelfEntry: id(914), try shelfValues(beanID: missing))
@@ -325,8 +326,8 @@ final class PullerTests: XCTestCase {
         let entryID = try XCTUnwrap(entry.serverID)
         // Synced here, and not in the server's list as it decodes: it may be the item that
         // does not decode, so it stays.
-        let synced = try StoredBrew(try brewValues(shelfEntryID: entryID, minute: 9), serverID: id(30))
-        try store.addBrew(synced, shelfEntry: entry, syncState: .synced)
+        var synced = try StoredBrew(try brewValues(shelfEntryID: entryID, minute: 9), serverID: id(30))
+        try store.addBrew(&synced, shelfEntry: entry, syncState: .synced)
 
         // A page with two brews, the second with a method from a newer vocabulary.
         let good = API.Brew(brewId: id(31), values: try brewValues(shelfEntryID: entryID, minute: 1))
@@ -363,8 +364,8 @@ final class PullerTests: XCTestCase {
         let cachedID = id(901)
         let uncachedID = id(902)
         // Cached and unverified, so it is fetched again; the answer does not decode.
-        let cached = StoredBean(serverBean(cachedID, verified: false))
-        try store.addBean(cached, syncState: .synced)
+        var cached = StoredBean(serverBean(cachedID, verified: false))
+        try store.addBean(&cached, syncState: .synced)
         server.backend.seed(bean: serverBean(cachedID, verified: true))
         server.backend.seed(shelfEntry: id(911), try shelfValues(beanID: cachedID))
         // Not cached, and its answer does not decode either: its entry stays out.
@@ -396,8 +397,10 @@ final class PullerTests: XCTestCase {
         let server = try FakeSyncServer()
         let local = StoredProfile(profileValues(consent: false))
         local.syncState = .synced
-        store.context.insert(local)
-        try store.save()
+        let localID = local.localID
+        try store.writeAndSave {
+            store.context.insert(local)
+        }
         let newer = Data(#"{"locale":"zz_newer_language","consent":{"contribute_to_aggregates":true}}"#.utf8)
         server.backend.setOverride { request in
             request.method == "GET" && request.path == "/profile" ? StubResponse(status: 200, body: newer) : nil
@@ -411,7 +414,7 @@ final class PullerTests: XCTestCase {
         XCTAssertTrue(report.profileFound)
         XCTAssertEqual(report.updated, 0)
         let profile = try XCTUnwrap(try store.profile())
-        XCTAssertEqual(profile.localID, local.localID)
+        XCTAssertEqual(profile.localID, localID)
         XCTAssertFalse(profile.contributeToAggregates)
         XCTAssertEqual(profile.syncState, .synced)
     }
@@ -440,18 +443,20 @@ final class PullerTests: XCTestCase {
     func testASyncedItemWithAParkedOperationKeepsItsValues() async throws {
         let store = try AccountStore.inMemory()
         let server = try FakeSyncServer()
-        let recipe = StoredRecipe(try recipeValues(dose: 180), serverID: id(50))
-        try store.addRecipe(recipe, syncState: .synced)
+        var recipe = StoredRecipe(try recipeValues(dose: 180), serverID: id(50))
+        try store.addRecipe(&recipe, syncState: .synced)
         server.backend.seed(recipe: id(50), try recipeValues(dose: 200))
         // A local edit whose update was refused and parked; the item is synced again, as a
         // screen might leave it, but the parked operation still protects it.
-        recipe.doseDg = 150
-        try store.markUpdated(recipe)
-        let operation = try XCTUnwrap(try store.outboxOperations(for: recipe.localID).first)
-        operation.parked = true
-        operation.parkReason = .rejected
-        recipe.syncState = .synced
-        try store.save()
+        try store.update(recipe) { item in
+            item.doseDg = 150
+        }
+        try store.writeAndSave {
+            let operation = try XCTUnwrap(try store.outboxOperations(for: recipe.localID).first)
+            operation.parked = true
+            operation.parkReason = .rejected
+            try store.sameItem(recipe).syncState = .synced
+        }
 
         let report = try completed(await puller(store, server).pull())
 
@@ -487,10 +492,11 @@ final class PullerTests: XCTestCase {
 
         // Once the edit is answered (here: the operation removed and the profile synced), the
         // server's values win again.
-        let answered = try XCTUnwrap(try store.profile())
-        try store.removeOutboxOperations(for: answered.localID)
-        answered.syncState = .synced
-        try store.save()
+        try store.writeAndSave {
+            let answered = try XCTUnwrap(try store.profile())
+            try store.removeOutboxOperations(for: answered.localID)
+            answered.syncState = .synced
+        }
         let synced = try completed(await puller(store, server).pull())
         XCTAssertEqual(synced.updated, 1)
         XCTAssertEqual(try store.profile()?.contributeToAggregates, true)
@@ -524,10 +530,19 @@ final class PullerTests: XCTestCase {
 
     // MARK: - SyncHost
 
-    private func makeHost(_ server: FakeSyncServer, tokens: FakeTokenProvider = FakeTokenProvider(), clock: TestClock = TestClock()) -> SyncHost {
+    private func makeHost(
+        _ server: FakeSyncServer,
+        tokens: FakeTokenProvider = FakeTokenProvider(),
+        clock: TestClock = TestClock(),
+        prepare: @escaping @MainActor @Sendable (AccountStore) throws -> Void = { _ in }
+    ) -> SyncHost {
         let client = server.client(tokens: tokens)
         return SyncHost(
-            makeStore: { _ in try AccountStore.inMemory() },
+            makeStore: { _ in
+                let store = try AccountStore.inMemory()
+                try prepare(store)
+                return store
+            },
             makeEngine: { _, store in SyncEngine(store: store, client: client) },
             makePuller: { _, store in Puller(store: store, client: client) },
             now: { clock.now },
@@ -550,12 +565,16 @@ final class PullerTests: XCTestCase {
     func testTheHostPullsAfterSignInOnceTheOutboxHasDrained() async throws {
         let server = try FakeSyncServer()
         server.backend.seed(recipe: id(500), try recipeValues(dose: 200))
-        let host = makeHost(server)
+        // The local write is in the store when the engine starts: the engine runs on its own actor, so a write made
+        // after the sign-in may come after its first, empty drain.
+        let local = try recipeValues(dose: 150)
+        let host = makeHost(server) { store in
+            try store.addRecipe { StoredRecipe(local) }
+        }
         defer { host.switchTo(nil) }
 
         host.switchTo(AccountID(subject: AuthFixtures.subject))
         let store = try XCTUnwrap(host.store)
-        try store.addRecipe(StoredRecipe(try recipeValues(dose: 150)))
 
         try await waitUntil("first pull") { host.lastPull != nil }
 
@@ -605,8 +624,8 @@ final class PullerTests: XCTestCase {
         XCTAssertEqual(count("GET /shelf", in: server), 1)
 
         // A drain right after the pull: no second pull within the interval.
-        let recipe = StoredRecipe(try recipeValues())
-        try store.addRecipe(recipe)
+        var recipe = StoredRecipe(try recipeValues())
+        try store.addRecipe(&recipe)
         try await waitUntil("recipe sent") { recipe.syncState == .synced }
         try await Task.sleep(for: .milliseconds(300))
         XCTAssertEqual(count("GET /shelf", in: server), 1)
@@ -633,5 +652,66 @@ final class PullerTests: XCTestCase {
         try await waitUntil("sign-in required") { host.signInRequired }
         XCTAssertTrue(engine.needsSignIn)
         XCTAssertNil(host.lastPull)
+    }
+}
+
+// MARK: - Moved brews (ADR 0104)
+
+/// The pull and a brew's bag: a move made here and not sent yet is kept, a move made on another device is taken, and
+/// the brew's photos and note go with it.
+extension PullerTests {
+    func testAnUnsentMoveIsKeptByThePullAndTheServersBagShowsOnceItIsSent() async throws {
+        let store = try AccountStore.inMemory()
+        let server = try FakeSyncServer()
+        let source = try syncedShelfEntry(store, server)
+        let target = try syncedShelfEntry(store, server, entryID: 904)
+        let brew = try syncedBrew(store, server, on: source, brewID: 950, minute: 0)
+        try store.moveBrews([brew], to: target)
+
+        _ = try completed(await puller(store, server).pull())
+
+        XCTAssertEqual(brew.shelfEntry?.localID, target.localID, "the pull does not undo a move that is not sent")
+        XCTAssertEqual(brew.syncState, .pendingUpdate)
+        XCTAssertEqual(try store.outboxOperations().map(\.actionRaw), ["move_brew"])
+
+        let engine = SyncEngine(store: store, client: server.client(), jitter: { 1 }, sleep: { _ in })
+        let drained = await engine.drain()
+        XCTAssertEqual(drained, .idle)
+        _ = try completed(await puller(store, server).pull())
+
+        XCTAssertEqual(server.backend.storedBrews[id(950)]?.shelfEntryId, id(904))
+        XCTAssertEqual(brew.shelfEntry?.localID, target.localID)
+        XCTAssertEqual(brew.syncState, .synced)
+        XCTAssertEqual(source.liveBrewCount, 0)
+    }
+
+    /// Another device moved brew 950 from bag 902 to bag 904 and removed bag 902. The pull re-links the brew; its
+    /// photo and note are the brew's and follow it; the emptied bag goes.
+    func testABrewMovedOnAnotherDeviceIsReLinkedWithItsPhotosAndNote() async throws {
+        let photos = BrewPhotoFileStore(directory: BrewPhotoFixtures.temporaryDirectory())
+        defer { try? FileManager.default.removeItem(at: photos.directory) }
+        let store = try AccountStore.inMemory(brewPhotoFiles: photos)
+        let server = try FakeSyncServer()
+        let source = try syncedShelfEntry(store, server)
+        let target = try syncedShelfEntry(store, server, entryID: 904)
+        let brew = try syncedBrew(store, server, on: source, brewID: 950, minute: 0)
+        let photo = try store.addBrewPhoto(to: brew, jpeg: try BrewPhotoFixtures.photo(), createdAt: BrewPhotoFixtures.start)
+        let paid = Entitlement(state: .subscribed)
+        _ = try store.savePrivateNote("Brew note", for: .brew(brew.localID), entitlement: paid, at: BrewPhotoFixtures.start)
+        var moved = try XCTUnwrap(server.backend.storedBrews[id(950)])
+        moved.shelfEntryId = id(904)
+        server.backend.seed(brew: id(950), moved)
+        server.backend.remove(shelfEntry: id(902))
+
+        _ = try completed(await puller(store, server).pull())
+
+        XCTAssertEqual(brew.shelfEntry?.localID, target.localID)
+        XCTAssertEqual(brew.syncState, .synced)
+        XCTAssertEqual(try store.brewPhotos(of: brew).map(\.localID), [photo.localID])
+        XCTAssertTrue(BrewPhotoFixtures.exists(try store.brewPhotoFileURL(of: photo)))
+        XCTAssertEqual(try store.privateNote(for: .brew(brew.localID), entitlement: paid)?.text, "Brew note")
+        XCTAssertNil(try store.shelfEntry(localID: source.localID), "the emptied bag removed on the other device goes")
+        XCTAssertEqual(target.liveBrewCount, 1)
+        XCTAssertTrue(try store.outboxOperations().isEmpty, "the pull queues nothing")
     }
 }

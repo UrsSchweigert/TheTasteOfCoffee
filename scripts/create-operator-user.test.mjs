@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const script = join(here, 'aws', 'create-operator-user.sh');
-const FILES = ['cupmark-operator-deploy-policy.json', 'cupmark-operator-checks-policy.json'];
+const FILES = ['cupmark-operator-deploy-policy.json', 'cupmark-operator-checks-policy.json', 'cupmark-operator-restore-drill-policy.json'];
 const policies = FILES.map((f) => readFileSync(join(here, 'aws', f), 'utf8'));
 const docs = policies.map((p) => JSON.parse(p));
 const statements = docs.flatMap((d) => d.Statement);
@@ -30,9 +30,12 @@ test('no account id, key or secret is in the policy files or the script', () => 
 
 test('every Allow resource is a Cupmark/CDK-cupmark/dev name, a tagged pool, or an explicit read-only wildcard', () => {
   const wildcardOk = new Set(['ListStacksAndValidate', 'ReadWhoAmI', 'ReadMetricsAndCosts']);
+  // DynamoDB's import writes its own log group, which has no cupmark- name (M19-T33): exactly this one group, three write-only log actions.
+  const importLogs = /^arn:aws:logs:\$\{REGION\}:\$\{ACCOUNT\}:log-group:\/aws-dynamodb\/imports(:\*)?$/;
   for (const s of statements.filter((x) => x.Effect === 'Allow')) {
     for (const r of arr(s.Resource)) {
       if (r === '*') { assert.ok(wildcardOk.has(s.Sid), `${s.Sid} allows *`); continue; }
+      if (s.Sid === 'DrillImportLogs') { assert.match(r, importLogs); continue; }
       if (r.includes(':userpool/*')) { assert.equal(s.Condition.StringEquals['aws:ResourceTag/stage'], 'dev'); continue; }
       assert.match(
         r,
@@ -88,9 +91,57 @@ test('explicit denies: region, new users and keys, fixed-fee services, deletes',
   assert.ok(!arr(region.NotAction).includes('s3:*'));
   const deny = (sid) => arr(statements.find((s) => s.Sid === sid).Action);
   for (const a of ['iam:CreateUser', 'iam:CreateAccessKey', 'iam:CreateLoginProfile']) assert.ok(deny('DenyNewPeopleAndKeys').includes(a));
-  for (const a of ['wafv2:*', 'rds:*', 'secretsmanager:*', 'ec2:CreateNatGateway', 'ec2:CreateVpcEndpoint', 'lambda:PutProvisionedConcurrencyConfig', 'cloudformation:DeleteStack', 'dynamodb:DeleteTable']) {
+  for (const a of ['wafv2:*', 'rds:*', 'secretsmanager:*', 'ec2:CreateNatGateway', 'ec2:CreateVpcEndpoint', 'lambda:PutProvisionedConcurrencyConfig', 'cloudformation:DeleteStack']) {
     assert.ok(deny('DenyFixedFeeServicesAndDeletes').includes(a), a);
   }
+});
+
+test('DeleteTable is denied everywhere except the restored copies (M19-T33)', () => {
+  const d = statements.find((s) => s.Sid === 'DenyDeleteTableExceptRestoredCopies');
+  assert.equal(d.Effect, 'Deny');
+  assert.deepEqual(arr(d.Action), ['dynamodb:DeleteTable']);
+  assert.deepEqual(arr(d.NotResource), ['arn:aws:dynamodb:${REGION}:${ACCOUNT}:table/cupmark-dev-restore-*']);
+  assert.ok(!arr(statements.find((s) => s.Sid === 'DenyFixedFeeServicesAndDeletes').Action).includes('dynamodb:DeleteTable'));
+});
+
+test('restore drill policy: no wildcard Resource, only cupmark names, DeleteTable only on dev restore tables (M19-T33)', () => {
+  const drill = docs[2].Statement;
+  assert.ok(drill.every((s) => s.Effect === 'Allow'));
+  for (const s of drill) {
+    for (const r of arr(s.Resource)) {
+      assert.notEqual(r, '*', s.Sid);
+      if (s.Sid === 'DrillImportLogs') continue; // pinned by the test above
+      assert.match(r, /(table\/cupmark-dev-(main|restore-\*)|:::cupmark-dev-backups-\$\{ACCOUNT\})/, `${s.Sid}: ${r}`);
+    }
+    for (const a of arr(s.Action)) assert.doesNotMatch(a, /^(dynamodb:ListTables|dynamodb:(Create|Put|Update|Delete)(Item|Backup|GlobalTable)|\*|[a-z0-9]+:\*)$/, a);
+  }
+  const del = drill.filter((s) => arr(s.Action).includes('dynamodb:DeleteTable'));
+  assert.equal(del.length, 1);
+  assert.deepEqual(arr(del[0].Resource), ['arn:aws:dynamodb:${REGION}:${ACCOUNT}:table/cupmark-dev-restore-*']);
+  for (const a of ['dynamodb:ImportTable', 'dynamodb:RestoreTableToPointInTime', 'dynamodb:TagResource']) {
+    for (const s of drill.filter((x) => arr(x.Action).includes(a))) {
+      for (const r of arr(s.Resource)) assert.match(r, /table\/cupmark-dev-(restore-\*|main)$/, `${a} on ${r}`);
+    }
+  }
+  // the import may only target a restored copy, never the live table
+  for (const s of drill.filter((x) => arr(x.Action).includes('dynamodb:ImportTable'))) assert.match(arr(s.Resource)[0], /restore-\*$/);
+  // S3: dev backups bucket, exports/ prefix only
+  for (const s of drill.filter((x) => arr(x.Action).some((a) => a.startsWith('s3:')))) {
+    for (const r of arr(s.Resource)) assert.match(r, /^arn:aws:s3:::cupmark-dev-backups-\$\{ACCOUNT\}(\/exports\/\*)?$/);
+    if (arr(s.Action).includes('s3:GetObject')) assert.match(arr(s.Resource)[0], /\/exports\/\*$/);
+  }
+});
+
+test('restore drill policy: no UpdateTable (billing mode stays PAY_PER_REQUEST) and the import logs are write-only', () => {
+  const drill = docs[2].Statement;
+  assert.ok(!drill.some((s) => arr(s.Action).includes('dynamodb:UpdateTable')));
+  const logs = drill.find((s) => s.Sid === 'DrillImportLogs');
+  assert.deepEqual(arr(logs.Action).sort(), ['logs:CreateLogGroup', 'logs:CreateLogStream', 'logs:PutLogEvents']);
+});
+
+test('the operator script attaches the restore drill policy too', () => {
+  const r = run([], { STUB_ARN: ROOT, ALLOW_ROOT: '1' });
+  assert.match(r.stdout, /CupmarkOperatorRestoreDrill/);
 });
 
 test('--print-policy makes no AWS call and leaves no placeholder but the account', () => {
@@ -100,6 +151,7 @@ test('--print-policy makes no AWS call and leaves no placeholder but the account
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /# CupmarkOperatorDeploy/);
     assert.match(r.stdout, /# CupmarkOperatorChecks/);
+    assert.match(r.stdout, /# CupmarkOperatorRestoreDrill/);
     assert.doesNotMatch(r.stdout, /\$\{(ACCOUNT)\}|\$\{REGION\}/);
     assert.match(r.stdout, /<ACCOUNT>/);
   } finally { rmSync(dir, { recursive: true, force: true }); }

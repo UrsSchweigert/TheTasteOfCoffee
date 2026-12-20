@@ -158,8 +158,9 @@ final class BagOwnPhotoTests: XCTestCase {
     func testAFinishedBagTakesAPhoto() async throws {
         let store = try makeStore()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        entry.finished = true
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(entry).finished = true
+        }
         let model = BagOwnPhotoModel(entryLocalID: entry.localID, store: store)
 
         await model.attach(try capture())
@@ -349,12 +350,12 @@ final class BagOwnPhotoTests: XCTestCase {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let id = entry.localID
         try bags.write(labelPhoto: try BagLookFixtures.jpeg(), for: id)
-        let other = StoredBean(API.Bean(
+        var other = StoredBean(API.Bean(
             beanId: FakeSyncBackend.id(906), vocabularyVersion: Vocabulary.version, verified: true, barcode: nil,
             openFoodFactsMatch: false, openFoodFacts: nil,
             pickedAttributes: API.BeanAttributes(), operatorAttributes: API.BeanAttributes()
         ))
-        try store.addBean(other, syncState: .synced)
+        try store.addBean(&other, syncState: .synced)
         let gate = BagPhotoGate()
         let model = BagOwnPhotoModel(entryLocalID: id, store: store, prepare: { capture in
             await gate.wait()
@@ -367,9 +368,10 @@ final class BagOwnPhotoTests: XCTestCase {
             await Task.yield()
         }
         // As the pull or the editor's save does it: another coffee, and the photo staged to go.
-        entry.bean = other
-        store.stageBagLabelPhotoRemoval(ofShelfEntry: id)
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(entry).bean = try store.sameItem(other)
+            store.stageBagLabelPhotoRemoval(ofShelfEntry: id)
+        }
         gate.open()
         await attaching.value
 
@@ -464,12 +466,12 @@ final class BagOwnPhotoTests: XCTestCase {
     func testAnotherCoffeeAppliesAtOnceSoNoPhotoWaitsForIt() throws {
         let store = try makeStore()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let other = StoredBean(API.Bean(
+        var other = StoredBean(API.Bean(
             beanId: FakeSyncBackend.id(905), vocabularyVersion: Vocabulary.version, verified: true, barcode: nil,
             openFoodFactsMatch: false, openFoodFacts: nil,
             pickedAttributes: API.BeanAttributes(), operatorAttributes: API.BeanAttributes()
         ))
-        try store.addBean(other, syncState: .synced)
+        try store.addBean(&other, syncState: .synced)
         let editor = ShelfEntryEditorModel(mode: .edit(entry.localID), store: store)
 
         XCTAssertTrue(try store.changeCoffee(of: entry, to: other))

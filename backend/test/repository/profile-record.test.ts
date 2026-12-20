@@ -68,7 +68,7 @@ describe('putProfile keeps the coach consent flags a write leaves out (M15-T7; A
     const repo = repoOn(table);
     await repo.putProfile(ALICE, { locale: 'en', consent: { contribute_to_aggregates: true, ai_coach: true, coach_review: true } });
     const answer = await repo.putProfile(ALICE, { locale: 'de', consent: { contribute_to_aggregates: false } });
-    expect(answer).toEqual({ locale: 'de', consent: { contribute_to_aggregates: false, ai_coach: true, coach_review: true } });
+    expect(answer).toEqual({ locale: 'de', consent: { contribute_to_aggregates: false, ai_coach: true, coach_review: true, contribute_shelf_statistics: false } });
     expect(stored(table)).toEqual(answer);
   });
 
@@ -77,15 +77,25 @@ describe('putProfile keeps the coach consent flags a write leaves out (M15-T7; A
     const repo = repoOn(table);
     await repo.putProfile(ALICE, { locale: 'en', consent: { contribute_to_aggregates: true, ai_coach: true, coach_review: true } });
     await repo.putProfile(ALICE, { locale: 'en', consent: { contribute_to_aggregates: true, coach_review: false } });
-    expect(stored(table)).toEqual({ locale: 'en', consent: { contribute_to_aggregates: true, ai_coach: true, coach_review: false } });
+    expect(stored(table)).toEqual({ locale: 'en', consent: { contribute_to_aggregates: true, ai_coach: true, coach_review: false, contribute_shelf_statistics: false } });
     await repo.putProfile(ALICE, { locale: 'en', consent: { contribute_to_aggregates: true, ai_coach: false } });
-    expect(stored(table)).toEqual({ locale: 'en', consent: { contribute_to_aggregates: true, ai_coach: false, coach_review: false } });
+    expect(stored(table)).toEqual({ locale: 'en', consent: { contribute_to_aggregates: true, ai_coach: false, coach_review: false, contribute_shelf_statistics: false } });
+  });
+
+  it('keeps a stored sharing_opt_out the write leaves out, and replaces it when sent', async () => {
+    const table = new ConditionTable();
+    const repo = repoOn(table);
+    await repo.putProfile(ALICE, { locale: 'en', consent: { contribute_to_aggregates: true, sharing_opt_out: true } });
+    await repo.putProfile(ALICE, { locale: 'de', consent: { contribute_to_aggregates: false } });
+    expect(stored(table)).toEqual({ locale: 'de', consent: { contribute_to_aggregates: false, sharing_opt_out: true, contribute_shelf_statistics: false } });
+    await repo.putProfile(ALICE, { locale: 'de', consent: { contribute_to_aggregates: false, sharing_opt_out: false } });
+    expect(stored(table)).toEqual({ locale: 'de', consent: { contribute_to_aggregates: false, sharing_opt_out: false, contribute_shelf_statistics: false } });
   });
 
   it('a first write without the flags stores none (absent means false)', async () => {
     const table = new ConditionTable();
     await repoOn(table).putProfile(ALICE, { locale: 'en', consent: { contribute_to_aggregates: false } });
-    expect(stored(table)).toEqual({ locale: 'en', consent: { contribute_to_aggregates: false } });
+    expect(stored(table)).toEqual({ locale: 'en', consent: { contribute_to_aggregates: false, contribute_shelf_statistics: false } });
   });
 
   it('a flag changed between the read and the write is a write conflict (the API retries), never a lost change', async () => {

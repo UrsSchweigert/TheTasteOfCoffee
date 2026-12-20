@@ -46,10 +46,19 @@ final class CataloguePickEntry {
 
     init() {}
 
+    /// Forgets the last answer, so the next check asks again: the person's paid access changed (ADR 0093 point 4).
+    func reset() {
+        state = .checking
+        hasAnswered = false
+        lastCheckFailed = false
+    }
+
     /// Asks the server whether the pick flow is available. Without a client or a store (no stage configured, nobody
     /// signed in) the entry is hidden at once.
-    func check(read: Read?, session: CatalogueSession?, deadline: Duration = CataloguePickEntry.deadline) async {
-        guard let read, let session else {
+    func check(read: Read?, session: CatalogueSession?, isOpen: Bool = true, deadline: Duration = CataloguePickEntry.deadline) async {
+        // Without paid access the entry is not offered and nothing is asked (ADR 0093 point 4), with no teaser: the add
+        // flow has no paid door.
+        guard isOpen, let read, let session else {
             state = .hidden
             hasAnswered = true
             return
@@ -74,11 +83,11 @@ final class CataloguePickEntry {
     /// The check of one opening of the add flow (`ScanFlowView`): asks only when this entry has no answer yet, or when
     /// it offered the flow and the session no longer holds the country list (a 404 of the pick flow dropped it, or it
     /// is older than the session keeps it). Coming back to the scanner otherwise asks nothing.
-    func checkOnce(read: Read?, session: CatalogueSession?, deadline: Duration = CataloguePickEntry.deadline) async {
+    func checkOnce(read: Read?, session: CatalogueSession?, isOpen: Bool = true, deadline: Duration = CataloguePickEntry.deadline) async {
         if hasAnswered, !(state == .offered && session?.roasterCountries == nil) {
             return
         }
-        await check(read: read, session: session, deadline: deadline)
+        await check(read: read, session: session, isOpen: isOpen, deadline: deadline)
     }
 
     /// Whether an answer offers the pick flow: `ok` with at least one country. An `ok` without one would lead to an

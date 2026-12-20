@@ -1,4 +1,4 @@
-// The capture analysis items (M11-T6 and M11-T8; ADR 0088 points 9 to 13). The only
+// The capture analysis items (ADR 0088 points 9 to 13). The only
 // module that builds these keys (keys.ts) and writes these items. It never touches a
 // bag's or a photo's own items (capture-repository.ts does) and holds no S3 code.
 //
@@ -474,7 +474,7 @@ export class AnalysisRepository implements AnalysisStore {
     return failed === undefined;
   }
 
-  // ---- proposals (M11-T8) ----
+  // ---- proposals ----
 
   #proposalItems(bag: BagRun, drafts: readonly ProposalDraft[], version: string, at: Date): { items: Item[]; stored: StoredProposal[] } {
     const items: Item[] = [];

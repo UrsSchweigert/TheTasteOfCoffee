@@ -3,14 +3,15 @@ import SwiftData
 import XCTest
 @testable import Cupmark
 
-/// Failed writes put every edited field back (M2-T35, ADR 0025 Addendum M2-T35).
+/// A failed write leaves every model as it was (ADR 0025 and its addenda).
 ///
-/// `ModelContext.rollback()` does not restore an attribute changed on a model that was already
-/// saved. Every test here makes a write throw after it changed a saved model, through the
-/// store's `willSave` hook (as a failed `ModelContext.save()` would) or an injected write
-/// closure, and checks that the model is as it was, that nothing was queued, and that the next
-/// unrelated save stores none of the failed change (read back through a fresh context, which
-/// sees only the disk). Every `FakeSyncServer` is held for the whole test.
+/// Every test here makes a write throw after it changed a saved model, through the store's
+/// `willSave` hook (as a failed `ModelContext.save()` would), a store opened read-only, or an
+/// injected write closure, and checks that the model is as it was, that nothing was queued, and
+/// that the next unrelated save stores none of the failed change (read back through a fresh
+/// context, which sees only the disk). The writes run apart (`AccountStore.writeApart`), so a
+/// failure drops their throwaway context and the main context never changes. Every
+/// `FakeSyncServer` is held for the whole test.
 @MainActor
 final class FailedWriteTests: XCTestCase {
     private struct WriteFailed: Error {}
@@ -56,22 +57,22 @@ final class FailedWriteTests: XCTestCase {
 
     /// A save that has nothing to do with the failed write: a new recipe and its create.
     private func unrelatedSave(_ store: AccountStore) throws {
-        try store.addRecipe(StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())))
+        try store.addRecipe { StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())) }
     }
 
     private func failSaves(_ store: AccountStore) {
         store.willSave = { throw WriteFailed() }
     }
 
-    /// The discard faults of one store, recorded instead of the app's `assertionFailure`, so a
-    /// test of a fault does not stop a Debug run (M2-T37).
+    /// The store faults of one store, recorded instead of the app's `assertionFailure`, so a
+    /// test of a fault does not stop a Debug run.
     private final class FaultRecorder {
-        var faults: [DiscardFault] = []
+        var faults: [StoreFault] = []
     }
 
     private func recordFaults(_ store: AccountStore) -> FaultRecorder {
         let recorder = FaultRecorder()
-        store.onDiscardFault = { fault in recorder.faults.append(fault) }
+        store.onStoreFault = { fault in recorder.faults.append(fault) }
         return recorder
     }
 
@@ -108,36 +109,16 @@ final class FailedWriteTests: XCTestCase {
         return keys
     }
 
-    /// What a discard may leave as changes of the context (M2-T37): only models of the failed
-    /// writes (`expected`), each equal to its copy on disk in every restored property.
-    private func checkChangedModels(
-        _ store: AccountStore,
-        onlyOf expected: Set<String>,
-        file: StaticString = #filePath,
-        line: UInt = #line
-    ) throws {
-        let saved = ModelContext(store.container)
-        for model in store.context.changedModelsArray {
-            let name = key(model)
-            XCTAssertTrue(expected.contains(name), "\(name) is a change of the context but not a model of the failed write", file: file, line: line)
-            // After a failed save in the store, the values captured before it are the disk's; a
-            // fresh context is not trusted then (ADR 0025 Addendum M2-T37).
-            if let held = store.failedSaveCaptures[ObjectIdentifier(model)] {
-                XCTAssertEqual(held.differing(), [], "\(name) differs from its values captured before the failed save", file: file, line: line)
-                continue
-            }
-            guard let restorable = model as? any SavedValuesRestorable else {
-                XCTFail("\(name) cannot be compared with the disk", file: file, line: line)
-                continue
-            }
-            let differing = try restorable.propertiesDifferingFromSaved(in: saved)
-            XCTAssertEqual(differing, [], "\(name) differs from its copy on disk", file: file, line: line)
-        }
-        withExtendedLifetime(saved) {}
+    /// What a failed write leaves as changes of the main context: none. The write ran apart, so
+    /// nothing of it, and nothing put back, is a change of the context the screens hold.
+    private func checkNoChangeLeft(_ store: AccountStore, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(store.context === store.mainContext, "no throwaway context is left", file: file, line: line)
+        XCTAssertFalse(store.context.hasChanges, "a change is left in the main context", file: file, line: line)
+        XCTAssertTrue(store.context.changedModelsArray.isEmpty, file: file, line: line)
     }
 
     private func otherBean(in store: AccountStore) throws -> StoredBean {
-        let bean = StoredBean(API.Bean(
+        var bean = StoredBean(API.Bean(
             beanId: FailedWriteTests.otherBeanID,
             vocabularyVersion: Vocabulary.version,
             verified: false,
@@ -147,14 +128,14 @@ final class FailedWriteTests: XCTestCase {
             pickedAttributes: API.BeanAttributes(process: try StoreFixtures.first(Vocabulary.Process.self)),
             operatorAttributes: API.BeanAttributes()
         ))
-        try store.addBean(bean, syncState: .synced)
+        try store.addBean(&bean, syncState: .synced)
         return bean
     }
 
     private func syncedBrew(in store: AccountStore) throws -> StoredBrew {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(rated: false), serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(rated: false), serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         return brew
     }
 
@@ -163,12 +144,14 @@ final class FailedWriteTests: XCTestCase {
     private func pendingScan(_ store: AccountStore, action: OutboxAction = .lookUp) throws -> StoredBean {
         let entryID = try XCTUnwrap(ShelfEntryEditorModel(namedBag: .addScanned(try scanned), store: store).save())
         let bean = try XCTUnwrap(store.shelfEntry(localID: entryID)?.bean)
-        let operation = try XCTUnwrap(store.pendingScanOperation(of: bean.localID))
-        operation.actionRaw = action.rawValue
-        if action == .awaitConfirmation {
-            bean.holdOpenFoodFactsProduct(product)
+        let held = product
+        try store.writeAndSave {
+            let operation = try XCTUnwrap(store.pendingScanOperation(of: bean.localID))
+            operation.actionRaw = action.rawValue
+            if action == .awaitConfirmation {
+                try store.sameItem(bean).holdOpenFoodFactsProduct(held)
+            }
         }
-        try store.save()
         XCTAssertEqual(try queue(store), ["\(action.rawValue) bean", "create shelf_entry"])
         return bean
     }
@@ -189,212 +172,22 @@ final class FailedWriteTests: XCTestCase {
         XCTAssertEqual(Set(ids).count, ids.count)
     }
 
-    /// A failed write puts back every stored property but the key the model is found by. A
-    /// property added to a model fails here until it is restored too.
-    func testEveryStoredPropertyOfEveryModelIsPutBack() {
-        func restored<Model: SavedValuesRestorable>(_ type: Model.Type) -> Set<String> {
-            Set(Model.restoredProperties.map(\.name))
-        }
-        let expected: [String: (restored: Set<String>, notRestored: Set<String>)] = [
-            "StoredBean": (restored(StoredBean.self), ["localID"]),
-            "StoredShelfEntry": (restored(StoredShelfEntry.self), ["localID"]),
-            "StoredBrew": (restored(StoredBrew.self), ["localID"]),
-            "StoredRecipe": (restored(StoredRecipe.self), ["localID"]),
-            "StoredProfile": (restored(StoredProfile.self), ["localID"]),
-            "OutboxOperation": (restored(OutboxOperation.self), ["sequence", "localID"]),
-            "QueuedLabelPhoto": (restored(QueuedLabelPhoto.self), ["localID"]),
-            "StoredBrewPhoto": (restored(StoredBrewPhoto.self), ["localID"]),
-            "PrivateNote": (restored(PrivateNote.self), ["localID"]),
-            "OwnBagText": (restored(OwnBagText.self), ["localID"]),
-            "LocalOnlyMark": (restored(LocalOnlyMark.self), ["localID"]),
-        ]
-        let entities = AccountStore.schema.entities
-        XCTAssertEqual(Set(entities.map(\.name)), Set(expected.keys))
-        XCTAssertTrue(CupmarkSchemaV12.models.allSatisfy { model in model is any SavedValuesRestorable.Type })
-        for entity in entities {
-            guard let names = expected[entity.name] else {
-                XCTFail("no restore for \(entity.name)")
-                continue
-            }
-            let stored = Set(entity.attributes.map(\.name)).union(entity.relationships.map(\.name))
-            XCTAssertEqual(stored, names.restored.union(names.notRestored), entity.name)
-            XCTAssertTrue(names.restored.isDisjoint(with: names.notRestored), entity.name)
-        }
-    }
+    // MARK: - A store that cannot follow, and the faults
 
-    /// No name and no key path is listed twice (M2-T36), so two entries cannot both restore one
-    /// field while another is left out. SwiftData does not make `Schema.PropertyMetadata`'s name
-    /// or key path public (the first macOS run of this test did not compile), so the key path
-    /// itself cannot be matched to the schema here; the per-site tests below restore every field
-    /// and compare the result.
-    func testEveryRestoredPropertyHasItsOwnNameAndKeyPath() {
-        func check<Model: SavedValuesRestorable>(_ type: Model.Type, file: StaticString = #filePath, line: UInt = #line) {
-            let restored = Model.restoredProperties
-            XCTAssertEqual(Set(restored.map(\.name)).count, restored.count, "\(Model.self): a name is listed twice", file: file, line: line)
-            XCTAssertEqual(Set(restored.map { property in property.keyPath as AnyKeyPath }).count, restored.count, "\(Model.self): a key path is listed twice", file: file, line: line)
-        }
-        check(StoredBean.self)
-        check(StoredShelfEntry.self)
-        check(StoredBrew.self)
-        check(StoredRecipe.self)
-        check(StoredProfile.self)
-        check(OutboxOperation.self)
-        check(QueuedLabelPhoto.self)
-        check(OwnBagText.self)
-        check(StoredBrewPhoto.self)
-        check(PrivateNote.self)
-    }
-
-    // MARK: - What a restore reports, and the faults of a discard (M2-T37)
-
-    /// An attribute restore compares with the saved value: an equal one is not set again and
-    /// reports `unchanged`, a different one is set and reports `changed`.
-    func testAnAttributeRestoreSaysWhetherItChangedAnything() throws {
-        let store = try AccountStore.inMemory()
-        let brew = try syncedBrew(in: store)
-        let saved = ModelContext(store.container)
-        let copy = try XCTUnwrap(StoredBrew.savedCopy(of: brew, in: saved))
-        let dose = try XCTUnwrap(StoredBrew.restoredProperties.first { property in property.name == "doseDg" })
-        XCTAssertEqual(dose.kind, .attribute)
-
-        for property in StoredBrew.restoredProperties {
-            XCTAssertTrue(property.holdsSavedValue(brew, copy), property.name)
-            XCTAssertEqual(property.restore(brew, copy, store), .unchanged, property.name)
-        }
-        XCTAssertFalse(store.context.hasChanges, "an equal value is not set again")
-
-        brew.doseDg = 222
-        XCTAssertFalse(dose.holdsSavedValue(brew, copy))
-        XCTAssertEqual(try brew.propertiesDifferingFromSaved(in: saved), ["doseDg"])
-        XCTAssertEqual(dose.restore(brew, copy, store), .changed)
-        XCTAssertEqual(brew.doseDg, copy.doseDg)
-        XCTAssertEqual(dose.restore(brew, copy, store), .unchanged, "idempotent")
-        XCTAssertEqual(try brew.propertiesDifferingFromSaved(in: saved), [])
-        withExtendedLifetime(saved) {}
-    }
-
-    /// The values captured before a save that failed in the store are what every later discard
-    /// puts back, also one called without anything listed (the engine's `catch`), until the
-    /// model is saved (M2-T37). The failure is simulated by `finishSave(_:succeeded: false)`;
-    /// the real one is in `testASaveThatFailsInTheStoreUndoesADeletionWithRelationships`.
-    func testValuesCapturedBeforeAFailedSaveAreUsedUntilTheModelIsSaved() throws {
+    /// Once the main context could not follow a write and kept a change (`needsReopening`), the
+    /// store refuses every later save until it is opened again; a new store on the same container
+    /// reads the disk and saves.
+    func testAStoreThatNeedsReopeningRefusesSavesUntilItIsOpenedAgain() throws {
         let store = try AccountStore.inMemory()
         let recorder = recordFaults(store)
-        let brew = try syncedBrew(in: store)
-        let before = try brew.apiInput()
-        XCTAssertTrue(store.failedSaveCaptures.isEmpty, "a successful save holds nothing")
-        brew.doseDg = 222
+        store.needsReopening = true
 
-        let pending = store.capturePendingSave()
-        XCTAssertEqual(pending.captures.count, 1)
-        store.finishSave(pending, succeeded: false)
-        let report = store.discardUnsavedChangesReporting()
-
-        XCTAssertEqual(store.failedSaveCaptures.count, 1)
-        XCTAssertEqual(report.entries.map(\.source), [.capturedBeforeTheSave], "\(report)")
-        XCTAssertEqual(report.entries.first?.differingBefore, ["doseDg"], "\(report)")
-        XCTAssertEqual(report.entries.first?.differingAfter, [], "\(report)")
-        XCTAssertEqual(try brew.apiInput(), before)
-        XCTAssertEqual(recorder.faults, [])
-
-        // Saved: the capture is stale and goes.
-        try store.write {
-            brew.doseDg = 222
-            try store.markUpdated(brew)
-        }
-        XCTAssertTrue(store.failedSaveCaptures.isEmpty)
-        XCTAssertEqual(brew.doseDg, 222)
-    }
-
-    /// Holds a capture of `bean` as a failed save in the store would: a bean edit is captured,
-    /// the save "fails" (`finishSave(_:succeeded: false)`), and the discard puts it back.
-    private func holdCapture(of bean: StoredBean, in store: AccountStore) throws {
-        bean.pickedProcessID = try StoreFixtures.last(Vocabulary.Process.self).rawValue
-        let pending = store.capturePendingSave()
-        XCTAssertNotNil(pending.captures[ObjectIdentifier(bean)])
-        store.finishSave(pending, succeeded: false)
-        store.discardUnsavedChanges()
-        XCTAssertNotNil(store.failedSaveCaptures[ObjectIdentifier(bean)], "held after the failed save")
-    }
-
-    /// M2-T37 review: a held capture must not outlive its row. A later successful save that
-    /// changes the bean on the side (a second entry names it) makes the capture stale, so it
-    /// goes; a later discard then leaves the new entry with its bean.
-    func testAHeldCaptureGoesWhenASuccessfulSaveChangesItsModelOnTheSide() throws {
-        let store = try AccountStore.inMemory()
-        let recorder = recordFaults(store)
-        let bean = try otherBean(in: store)
-        let first = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(951))
-        try store.addShelfEntry(first, bean: bean, syncState: .synced)
-        try holdCapture(of: bean, in: store)
-
-        let second = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(952))
-        try store.addShelfEntry(second, bean: bean, syncState: .synced)
-
-        XCTAssertNil(store.failedSaveCaptures[ObjectIdentifier(bean)], "stale after the save")
-        let report = store.discardUnsavedChangesReporting()
-        XCTAssertEqual(second.bean?.localID, bean.localID, "\(report)")
-        XCTAssertEqual(Set(bean.shelfEntries.map(\.localID)), [first.localID, second.localID], "\(report)")
-        XCTAssertEqual(recorder.faults, [])
-        try unrelatedSave(store)
-        let savedBeans = try saved(StoredShelfEntry.self, in: store) { entries in
-            Set(entries.compactMap { entry in entry.bean?.localID })
-        }
-        XCTAssertEqual(savedBeans, [bean.localID])
-        XCTAssertEqual(try saved(StoredShelfEntry.self, in: store) { entries in entries.count }, 2)
-    }
-
-    /// The same with a delete: the entry in the held capture is removed by a successful save,
-    /// so the capture goes and a later discard reports nothing unresolved.
-    func testAHeldCaptureGoesWhenASuccessfulSaveDeletesWhatItNames() throws {
-        let store = try AccountStore.inMemory()
-        let recorder = recordFaults(store)
-        let bean = try otherBean(in: store)
-        // Made on the device and never sent, so its removal deletes it at once.
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-        try store.addShelfEntry(entry, bean: bean)
-        try holdCapture(of: bean, in: store)
-
-        try store.markDeleted(entry)
-
-        XCTAssertNil(store.failedSaveCaptures[ObjectIdentifier(bean)])
-        XCTAssertTrue(store.failedSaveCaptures.isEmpty, "the entry's own capture went too, if it had one")
-        let report = store.discardUnsavedChangesReporting()
-        XCTAssertEqual(recorder.faults, [], "\(report)")
-        XCTAssertFalse(store.needsReopening)
-        XCTAssertTrue(bean.shelfEntries.isEmpty)
-        try unrelatedSave(store)
-        XCTAssertEqual(try savedQueue(store), ["create recipe"])
-    }
-
-    /// Relationship passes that never settle (a restore that keeps changing something, which a
-    /// real store cannot be made to do on purpose) run 3 times, are reported, and the store
-    /// refuses every later save until it is opened again.
-    func testRelationshipsThatDoNotSettleAreReportedAndTheStoreRefusesSaves() throws {
-        let store = try AccountStore.inMemory()
-        let recorder = recordFaults(store)
-        var passes = 0
-        let neverSettles = SavedValuesRestore(
-            restoreAgain: { kind in
-                if kind == .toOne {
-                    passes += 1
-                }
-                return [.changed]
-            },
-            isFoundAgain: { true }
-        )
-
-        let repair = store.repairAfterRollback([neverSettles])
-
-        XCTAssertEqual(repair, AccountStore.RelationshipRepair(settled: false, repaired: true, unresolved: false))
-        XCTAssertEqual(passes, 3)
-        XCTAssertEqual(recorder.faults, [.relationshipsNotSettled])
-        XCTAssertTrue(store.needsReopening)
         XCTAssertThrowsError(try unrelatedSave(store)) { error in
-            XCTAssertEqual(error as? DiscardError, .storeNeedsReopening)
+            XCTAssertEqual(error as? StoreSaveError, .storeNeedsReopening)
         }
         XCTAssertFalse(store.context.hasChanges)
         XCTAssertEqual(try savedQueue(store), [])
+        XCTAssertEqual(recorder.faults, [])
 
         // Opened again: a new store on the same container reads the disk and saves.
         let reopened = AccountStore(container: store.container)
@@ -403,92 +196,45 @@ final class FailedWriteTests: XCTestCase {
         XCTAssertEqual(try savedQueue(reopened), ["create recipe"])
     }
 
-    /// A saved target that cannot be resolved leaves the relationship as the failed save set
-    /// it: reported, and no later save stores it.
-    func testAnUnresolvedRelationshipIsReportedAndTheStoreRefusesSaves() throws {
-        let store = try AccountStore.inMemory()
-        let recorder = recordFaults(store)
-        let unresolved = SavedValuesRestore(restoreAgain: { _ in [.unresolved] }, isFoundAgain: { true })
-
-        let repair = store.repairAfterRollback([unresolved])
-
-        XCTAssertEqual(repair, AccountStore.RelationshipRepair(settled: true, repaired: false, unresolved: true))
-        XCTAssertEqual(recorder.faults, [.relationshipUnresolved])
-        XCTAssertThrowsError(try unrelatedSave(store)) { error in
-            XCTAssertEqual(error as? DiscardError, .storeNeedsReopening)
-        }
-        XCTAssertEqual(try savedQueue(store), [])
-    }
-
-    /// A repair that sets a relationship once and then finds everything right is no fault.
-    func testARepairThatSettlesIsNoFault() throws {
-        let store = try AccountStore.inMemory()
-        let recorder = recordFaults(store)
-        var toOnePasses = 0
-        let settles = SavedValuesRestore(
-            restoreAgain: { kind in
-                guard kind == .toOne else {
-                    return [.unchanged]
-                }
-                toOnePasses += 1
-                return toOnePasses == 1 ? [.changed] : [.unchanged]
-            },
-            isFoundAgain: { true }
-        )
-
-        let repair = store.repairAfterRollback([settles])
-
-        XCTAssertEqual(repair, AccountStore.RelationshipRepair(settled: true, repaired: true, unresolved: false))
-        XCTAssertEqual(toOnePasses, 2)
-        XCTAssertEqual(recorder.faults, [])
-        XCTAssertFalse(store.needsReopening)
-        try unrelatedSave(store)
-        XCTAssertEqual(try savedQueue(store), ["create recipe"])
-    }
-
-    /// A model the fetch misses twice, or a fetch that fails, is reported; a miss the second
-    /// fetch finds is not. Neither leaves a value the store does not have, so saves go on.
-    func testAModelTheFetchDoesNotFindAgainIsReported() throws {
-        let store = try AccountStore.inMemory()
-        let recorder = recordFaults(store)
-        var fetches = 0
-        let foundSecond = SavedValuesRestore(
-            restoreAgain: { _ in [.unchanged] },
-            isFoundAgain: {
-                fetches += 1
-                return fetches > 1
-            }
-        )
-        store.repairAfterRollback([foundSecond])
-        XCTAssertEqual(fetches, 2)
-        XCTAssertEqual(recorder.faults, [])
-
-        store.repairAfterRollback([SavedValuesRestore(restoreAgain: { _ in [.unchanged] }, isFoundAgain: { false })])
-        store.repairAfterRollback([SavedValuesRestore(restoreAgain: { _ in [.unchanged] }, isFoundAgain: { nil })])
-
-        XCTAssertEqual(recorder.faults, [.savedModelNotFound, .savedModelNotFound])
-        XCTAssertFalse(store.needsReopening)
-        try unrelatedSave(store)
-        XCTAssertEqual(try savedQueue(store), ["create recipe"])
-    }
-
-    /// Every fault reaches the hook; those that may leave unsaved values make the store refuse
-    /// saves.
-    func testEveryDiscardFaultIsReportedAndOnlyThoseLeavingUnsavedValuesStopSaves() throws {
-        for fault in DiscardFault.allCases {
+    /// Every fault reaches the hook with a message; none makes the store refuse saves by itself
+    /// (the follow that cannot drop a change sets that itself, `followInMainContext`).
+    func testEveryStoreFaultIsReportedAndNoneStopsSavesByItself() throws {
+        for fault in StoreFault.allCases {
             let store = try AccountStore.inMemory()
             let recorder = recordFaults(store)
 
-            store.reportDiscardFault(fault)
+            store.reportStoreFault(fault)
 
             XCTAssertEqual(recorder.faults, [fault])
-            XCTAssertEqual(store.needsReopening, fault.leavesUnsavedState, "\(fault)")
+            XCTAssertFalse(store.needsReopening, "\(fault)")
             XCTAssertFalse(fault.assertionMessage.isEmpty)
+            try unrelatedSave(store)
         }
-        XCTAssertEqual(
-            Set(DiscardFault.allCases.filter(\.leavesUnsavedState)),
-            [.savedValuesUnreadable, .relationshipsNotSettled, .relationshipUnresolved]
-        )
+        XCTAssertEqual(Set(StoreFault.allCases), [.writeApartNotFollowed, .mainContextChanged, .saveOutsideWrite])
+    }
+
+    /// A change made in place on a model of the main context, outside a write, is a programming
+    /// error: the next write is refused and reported, nothing is stored, and a save of the main
+    /// context outside a write is refused too.
+    func testAChangeOfTheMainContextOutsideAWriteIsRefusedAndNeverStored() throws {
+        let store = try AccountStore.inMemory()
+        let recorder = recordFaults(store)
+        let brew = try syncedBrew(in: store)
+        let dose = brew.doseDg
+
+        XCTAssertThrowsError(try store.save()) { error in
+            XCTAssertEqual(error as? WriteApartError, .outsideWrite)
+        }
+        XCTAssertEqual(recorder.faults, [.saveOutsideWrite])
+
+        brew.doseDg = 222
+        XCTAssertThrowsError(try unrelatedSave(store)) { error in
+            XCTAssertEqual(error as? WriteApartError, .mainContextHasChanges)
+        }
+        XCTAssertEqual(recorder.faults, [.saveOutsideWrite, .mainContextChanged])
+        XCTAssertEqual(try savedQueue(store), [], "nothing was written")
+        XCTAssertEqual(try saved(StoredBrew.self, in: store) { brews in brews.first?.doseDg }, dose, "the stray change is not on disk")
+        XCTAssertTrue(try saved(StoredRecipe.self, in: store) { recipes in recipes.isEmpty })
     }
 
     /// The engine sends nothing from a store that refuses saves: it could not mark an
@@ -497,7 +243,7 @@ final class FailedWriteTests: XCTestCase {
         let store = try AccountStore.inMemory()
         try unrelatedSave(store)
         let recorder = recordFaults(store)
-        store.reportDiscardFault(.relationshipUnresolved)
+        store.needsReopening = true
         let server = try FakeSyncServer()
         let clock = TestClock()
         let engine = SyncEngine(store: store, client: server.client(), now: { clock.now }, jitter: { 1 }, sleep: { _ in })
@@ -507,7 +253,7 @@ final class FailedWriteTests: XCTestCase {
         XCTAssertEqual(result, .waiting(until: clock.now.addingTimeInterval(SyncBackoff().maximum)))
         XCTAssertTrue(server.log.isEmpty)
         XCTAssertEqual(try savedQueue(store), ["create recipe"])
-        XCTAssertEqual(recorder.faults, [.relationshipUnresolved])
+        XCTAssertEqual(recorder.faults, [])
         withExtendedLifetime(server) {}
     }
 
@@ -515,18 +261,19 @@ final class FailedWriteTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let brew = try syncedBrew(in: store)
         let entry = try XCTUnwrap(brew.shelfEntry)
-        let other = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(950))
-        try store.addShelfEntry(other, bean: try XCTUnwrap(entry.bean), syncState: .synced)
+        var other = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(950))
+        try store.addShelfEntry(&other, bean: try XCTUnwrap(entry.bean), syncState: .synced)
         let before = try brew.apiInput()
 
-        XCTAssertThrowsError(try store.write {
-            brew.doseDg = 222
-            brew.methodID = try StoreFixtures.last(Vocabulary.Method.self).rawValue
-            try brew.setRating(RatingValues(try StoreFixtures.rating()))
-            brew.syncState = .pendingUpdate
-            brew.syncIssue = .rejected
-            brew.shelfEntry = other
-            try store.enqueue(.update, .brew, localID: brew.localID)
+        XCTAssertThrowsError(try store.writeApart {
+            let same = try store.sameItem(brew)
+            same.doseDg = 222
+            same.methodID = try StoreFixtures.last(Vocabulary.Method.self).rawValue
+            try same.setRating(RatingValues(try StoreFixtures.rating()))
+            same.syncState = .pendingUpdate
+            same.syncIssue = .rejected
+            same.shelfEntry = try store.sameItem(other)
+            try store.enqueue(.update, .brew, localID: same.localID)
             throw WriteFailed()
         })
 
@@ -547,19 +294,20 @@ final class FailedWriteTests: XCTestCase {
         XCTAssertEqual(savedDose, before.parameters.doseDg)
     }
 
-    // MARK: - Nested writes (M2-T36)
+    // MARK: - Nested writes: an inner write joins the outer one
 
     func testAnInnerWriteThatThrowsPutsBackWhatTheOuterWriteChanged() throws {
         let store = try AccountStore.inMemory()
         let brew = try syncedBrew(in: store)
         let before = try brew.apiInput()
 
-        XCTAssertThrowsError(try store.write {
-            brew.doseDg = 222
-            try store.write { () throws -> Void in
-                brew.methodID = try StoreFixtures.last(Vocabulary.Method.self).rawValue
-                brew.syncState = .pendingUpdate
-                try store.enqueue(.update, .brew, localID: brew.localID)
+        XCTAssertThrowsError(try store.writeApart {
+            let same = try store.sameItem(brew)
+            same.doseDg = 222
+            try store.writeApart { () throws -> Void in
+                same.methodID = try StoreFixtures.last(Vocabulary.Method.self).rawValue
+                same.syncState = .pendingUpdate
+                try store.enqueue(.update, .brew, localID: same.localID)
                 throw WriteFailed()
             }
         }) { error in
@@ -582,9 +330,9 @@ final class FailedWriteTests: XCTestCase {
         let added = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
         failSaves(store)
 
-        XCTAssertThrowsError(try store.write {
-            bean.pickedProcessID = try StoreFixtures.last(Vocabulary.Process.self).rawValue
-            try store.addShelfEntry(added, bean: bean)
+        XCTAssertThrowsError(try store.writeApart {
+            try store.sameItem(bean).pickedProcessID = try StoreFixtures.last(Vocabulary.Process.self).rawValue
+            try store.addShelfEntry(bean: bean) { added }
         })
 
         store.willSave = nil
@@ -602,10 +350,10 @@ final class FailedWriteTests: XCTestCase {
     func testAFailedShelfEntryAddOnItsOwnLeavesTheBeanAsItWas() throws {
         let store = try AccountStore.inMemory()
         let bean = try otherBean(in: store)
-        let added = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        var added = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
         failSaves(store)
 
-        XCTAssertThrowsError(try store.addShelfEntry(added, bean: bean))
+        XCTAssertThrowsError(try store.addShelfEntry(&added, bean: bean))
 
         store.willSave = nil
         XCTAssertFalse(store.context.hasChanges)
@@ -617,15 +365,15 @@ final class FailedWriteTests: XCTestCase {
     }
 
     /// `addBrew` on its own: a throw of its staged step (before any save) drops the brew and
-    /// puts back what the step changed on a saved model.
+    /// what the step changed on a saved model (of the write's context, where a staged step writes).
     func testABrewAddWhoseStagedStepThrowsLeavesNothingBehind() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let before = try entry.apiInput()
-        let brew = try StoredBrew(try StoreFixtures.brewInput())
+        var brew = try StoredBrew(try StoreFixtures.brewInput())
 
-        XCTAssertThrowsError(try store.addBrew(brew, shelfEntry: entry) {
-            entry.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
+        XCTAssertThrowsError(try store.addBrew(&brew, shelfEntry: entry) {
+            try store.sameItem(entry).bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
             throw WriteFailed()
         })
 
@@ -647,9 +395,9 @@ final class FailedWriteTests: XCTestCase {
         let brew = try StoredBrew(try StoreFixtures.brewInput())
         failSaves(store)
 
-        XCTAssertThrowsError(try store.write {
-            entry.roastDateRaw = nil
-            try store.addBrew(brew, shelfEntry: entry)
+        XCTAssertThrowsError(try store.writeApart {
+            try store.sameItem(entry).roastDateRaw = nil
+            try store.addBrew(shelfEntry: entry) { brew }
         })
 
         store.willSave = nil
@@ -663,20 +411,21 @@ final class FailedWriteTests: XCTestCase {
     }
 
     /// An outer write that catches its inner write's error cannot store a part of it: its next
-    /// save is refused, and its end discards and throws.
+    /// save is refused, and its end drops everything and throws.
     func testAnOuterWriteThatCatchesAnInnerFailureStoresNothing() throws {
         let store = try AccountStore.inMemory()
         let brew = try syncedBrew(in: store)
         let before = try brew.apiInput()
 
-        XCTAssertThrowsError(try store.write {
-            brew.doseDg = 222
-            _ = try? store.write { () throws -> Void in
-                brew.waterG = 999
+        XCTAssertThrowsError(try store.writeApart {
+            let same = try store.sameItem(brew)
+            same.doseDg = 222
+            _ = try? store.writeApart { () throws -> Void in
+                same.waterG = 999
                 throw WriteFailed()
             }
-            brew.syncState = .pendingUpdate
-            try store.enqueue(.update, .brew, localID: brew.localID)
+            same.syncState = .pendingUpdate
+            try store.enqueue(.update, .brew, localID: same.localID)
             try store.save()
         }) { error in
             XCTAssertEqual(error as? WriteNestingError, .innerWriteFailed)
@@ -687,9 +436,9 @@ final class FailedWriteTests: XCTestCase {
         XCTAssertEqual(try queue(store), [])
 
         // Without a save in the outer write: its end throws, and nothing is left unsaved.
-        XCTAssertThrowsError(try store.write {
-            brew.doseDg = 222
-            _ = try? store.write { () throws -> Void in
+        XCTAssertThrowsError(try store.writeApart {
+            try store.sameItem(brew).doseDg = 222
+            _ = try? store.writeApart { () throws -> Void in
                 throw WriteFailed()
             }
         }) { error in
@@ -703,15 +452,14 @@ final class FailedWriteTests: XCTestCase {
         XCTAssertEqual(try saved(StoredBrew.self, in: store) { brews in brews.first?.doseDg }, before.parameters.doseDg)
 
         // The next write starts clean.
-        try store.write {
-            brew.doseDg = 222
-            try store.markUpdated(brew)
+        try store.update(brew) { same in
+            same.doseDg = 222
         }
         XCTAssertEqual(brew.doseDg, 222)
         XCTAssertEqual(try savedQueue(store), ["create recipe", "update brew"])
     }
 
-    // MARK: - A failure of ModelContext.save() itself (M2-T36)
+    // MARK: - A failure of ModelContext.save() itself
 
     /// `ModelContext.save()` fails here without the `willSave` hook: the store is opened again
     /// read-only (`allowsSave: false`), so SwiftData refuses the save. A uniqueness violation
@@ -740,7 +488,7 @@ final class FailedWriteTests: XCTestCase {
             let schema = AccountStore.schema
             let url = directory.appending(path: fileName, directoryHint: .notDirectory)
             let configuration = ModelConfiguration("FailedWriteTests", schema: schema, url: url, allowsSave: allowsSave, cloudKitDatabase: .none)
-            return AccountStore(container: try ModelContainer(for: schema, migrationPlan: CupmarkMigrationPlan.self, configurations: configuration))
+            return AccountStore(container: try ModelContainer(for: schema, configurations: configuration))
         }
 
         var entryID = UUID()
@@ -752,8 +500,8 @@ final class FailedWriteTests: XCTestCase {
             let writable = try openStore(in: written, allowsSave: true)
             writableContainer = writable.container
             let entry = try StoreFixtures.syncedShelfEntry(in: writable)
-            let brew = try StoredBrew(try StoreFixtures.brewInput())
-            try writable.addBrew(brew, shelfEntry: entry)
+            var brew = try StoredBrew(try StoreFixtures.brewInput())
+            try writable.addBrew(&brew, shelfEntry: entry)
             let scannedEntry = try XCTUnwrap(ShelfEntryEditorModel(namedBag: .addScanned(try scanned), store: writable).save())
             entryID = entry.localID
             brewID = brew.localID
@@ -887,7 +635,7 @@ final class FailedWriteTests: XCTestCase {
         XCTAssertEqual(entry.brews.map(\.localID), [brewID])
         XCTAssertEqual(try store.brewsNewestFirst().map(\.localID), [brewID])
         XCTAssertEqual(try queue(store), expectedQueue)
-        try checkChangedModels(store, onlyOf: brewWrite)
+        checkNoChangeLeft(store)
 
         // A scanned bag's entry the server never had goes at once, and its pending bean with it.
         let scannedEntry = try XCTUnwrap(store.shelfEntry(localID: scannedEntryID))
@@ -895,14 +643,9 @@ final class FailedWriteTests: XCTestCase {
         XCTAssertThrowsError(try store.markDeleted(scannedEntry))
 
         // Both ends of the relationship were deleted, and the failed save had already nullified
-        // it: the rollback alone brought the entry back without its bean and twice in the bean's
-        // list (the first macOS run, while the files were still shared with the writable store).
-        // The pass after the rollback sets them to the store's values, which may leave them as
-        // changes of the context, equal to the disk; nothing inserted or deleted is left.
-        // The first fetch of the pending bean after that repair once found nothing (only here,
-        // the same fetch a moment later found it); the discard now processes the pending
-        // changes and fetches every saved model again before it returns, so the first fetch
-        // here must find it.
+        // it, in the write's throwaway context only: the main context never saw either, so the
+        // entry keeps its bean and is listed once, and nothing inserted or deleted is left. The
+        // first fetch of the pending bean after the failure must find it.
         XCTAssertTrue(store.context.insertedModelsArray.isEmpty)
         XCTAssertTrue(store.context.deletedModelsArray.isEmpty)
         XCTAssertEqual(try store.bean(localID: pendingBeanID)?.localID, pendingBeanID)
@@ -919,39 +662,32 @@ final class FailedWriteTests: XCTestCase {
             XCTAssertEqual(try queue(store), expectedQueue, when, file: file, line: line)
             XCTAssertEqual(try store.pendingBeanStates()[pendingBeanID], .lookingUp, when, file: file, line: line)
             XCTAssertEqual(try savedQueue(store), expectedQueue, when, file: file, line: line)
-            // What the discards leave as changes of the context: only models of the two failed
-            // writes (the brew's may still be listed; nothing is ever saved here), each equal
-            // to its copy on disk (M2-T37).
-            try checkChangedModels(store, onlyOf: brewWrite.union(scanWrite), file: file, line: line)
+            // Nothing of the failed writes is a change of the main context.
+            checkNoChangeLeft(store, file: file, line: line)
             XCTAssertEqual(recorder.faults, [], when, file: file, line: line)
             XCTAssertFalse(store.needsReopening, when, file: file, line: line)
         }
-        try checkScannedBagIsBack("after the repaired discard")
+        try checkScannedBagIsBack("after the failed removal")
 
-        // A repair run twice (M2-T37): the engine's next send changes the look-up operation as
-        // `markSending` does, its save fails in the store and discards over the repaired state,
-        // and the engine's `catch` discards once more. The scanned bag stays as it was, and the
-        // operation's attributes are back too (the first macOS run found them left at 1 and
-        // true: attributes were not checked after the rollback; ADR 0025 Addendum M2-T37).
+        // A failed send: a write changes the look-up operation as `markSending` does (its attempt
+        // and the sent flag), and its save fails in the store. The operation, live and in the
+        // file, keeps its saved values, and the scanned bag stays as it was.
         let lookUp = try XCTUnwrap(store.outboxOperations().first { operation in operation.localID == pendingBeanID })
         let sequence = lookUp.sequence
         let attempts = lookUp.attemptCount
         XCTAssertFalse(lookUp.sentWithoutAnswer)
         let fileBefore = fileValues(ofOperation: sequence, in: storeFile)
-        lookUp.attemptCount += 1
-        lookUp.sentWithoutAnswer = true
         var saveError = "none"
-        XCTAssertThrowsError(try store.save()) { error in saveError = "\(error)" }
-        let saveDiscard = store.lastDiscardReport.map { report in "\(report)" } ?? "none"
-        let engineDiscard = store.discardUnsavedChangesReporting()
+        XCTAssertThrowsError(try store.writeAndSave {
+            let same = try XCTUnwrap(store.outboxOperation(sequence: sequence))
+            same.attemptCount += 1
+            same.sentWithoutAnswer = true
+        }) { error in saveError = "\(error)" }
 
-        // What each step saw, so that a failure on the Mac says why (M2-T37): the discard
-        // inside `save()` and the engine's, where their saved values came from and which
-        // properties differed before and after; what a fresh context and the file itself hold.
+        // What each step saw, so that a failure on the Mac says why: the save's error, what a
+        // fresh context and the file itself hold.
         let facts = [
             "save error: \(saveError)",
-            "discard in save(): \(saveDiscard)",
-            "engine discard: \(engineDiscard)",
             "fresh context: \(freshValues(ofOperation: sequence, in: store))",
             "file before: \(fileBefore.map { values in "\(values)" } ?? "unreadable")",
             "file after: \(fileValues(ofOperation: sequence, in: storeFile).map { values in "\(values)" } ?? "unreadable")",
@@ -965,12 +701,7 @@ final class FailedWriteTests: XCTestCase {
         XCTAssertEqual(fileBefore?.attemptCount, Int64(attempts), facts)
         XCTAssertEqual(fileAfter?.attemptCount, Int64(attempts), "the file keeps the saved value; \(facts)")
         XCTAssertEqual(fileAfter?.sentWithoutAnswer, 0, facts)
-        // The capture held for the operation (taken before part 2's failed save) is what the
-        // file holds: the live operation equals both.
-        let held = store.failedSaveCaptures[ObjectIdentifier(lookUp)]
-        XCTAssertNotNil(held, "the operation's capture is held; \(facts)")
-        XCTAssertEqual(held?.differing(), [], "the held capture equals the live operation, which equals the file; \(facts)")
-        try checkScannedBagIsBack("after an engine discard")
+        try checkScannedBagIsBack("after a failed send")
     }
 
     /// The same removal as above through the `willSave` hook: a scanned bag's entry and the
@@ -1001,10 +732,10 @@ final class FailedWriteTests: XCTestCase {
         XCTAssertEqual(savedBean, bean.localID)
     }
 
-    /// A repair run twice (M2-T37): after the failed removal above, the engine's own send fails
-    /// at its first save (the look-up's attempt), and the engine discards again. The bag is
-    /// still on the shelf with its pending bean, and once saves work the bean is looked up, not
-    /// dropped as a bean without a shelf entry would be.
+    /// After the failed removal above, the engine's own send fails at its first save (the
+    /// look-up's attempt), and the engine drops its sync context. The bag is still on the shelf
+    /// with its pending bean, and once saves work the bean is looked up, not dropped as a bean
+    /// without a shelf entry would be.
     func testAnEngineDiscardAfterARepairedDiscardKeepsTheScannedBag() async throws {
         let store = try AccountStore.inMemory()
         let recorder = recordFaults(store)
@@ -1013,7 +744,6 @@ final class FailedWriteTests: XCTestCase {
         let engine = SyncEngine(store: store, client: server.client(), now: { clock.now }, jitter: { 1 }, sleep: { _ in })
         let bean = try pendingScan(store)
         let entry = try XCTUnwrap(bean.shelfEntries.first)
-        let failedWrite = try keys(of: [bean.localID, entry.localID], in: store)
         failSaves(store)
         XCTAssertThrowsError(try store.markDeleted(entry))
 
@@ -1032,7 +762,7 @@ final class FailedWriteTests: XCTestCase {
         XCTAssertEqual(bean.shelfEntries.map(\.localID), [entry.localID])
         XCTAssertEqual(try queue(store), ["look_up bean", "create shelf_entry"])
         XCTAssertEqual(try store.outboxOperations().map(\.attemptCount), [0, 0])
-        try checkChangedModels(store, onlyOf: failedWrite)
+        checkNoChangeLeft(store)
         XCTAssertEqual(recorder.faults, [])
 
         clock.advance(SyncBackoff().maximum + 1)
@@ -1051,9 +781,10 @@ final class FailedWriteTests: XCTestCase {
     func testAFailedProfileEditLeavesTheProfileAsItWas() throws {
         let store = try AccountStore.inMemory()
         let profile = try store.setProfile(API.Profile(locale: VocabularyLanguage.fallback, consent: API.Consent(contributeToAggregates: false)))
-        profile.syncState = .synced
-        try store.removeOutboxOperations(for: profile.localID)
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(profile).syncState = .synced
+            try store.removeOutboxOperations(for: profile.localID)
+        }
         failSaves(store)
 
         XCTAssertThrowsError(try store.setProfile(API.Profile(locale: VocabularyLanguage.fallback, consent: API.Consent(contributeToAggregates: true))))
@@ -1204,8 +935,8 @@ final class FailedWriteTests: XCTestCase {
     func testAFailedCoffeeChangeWithBrewsLeavesTheBagTheBrewsAndTheUnsentUpdate() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         try store.setFinished(true, for: entry)
         XCTAssertEqual(try queue(store), ["update shelf_entry"])
         let first = try XCTUnwrap(entry.bean)
@@ -1231,8 +962,9 @@ final class FailedWriteTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let pending = try pendingScan(store, action: .awaitDescription)
         let pendingID = pending.localID
-        store.queueLabelPhoto(fileName: "label.jpg", beanLocalID: pendingID)
-        try store.save()
+        try store.writeAndSave {
+            store.queueLabelPhoto(fileName: "label.jpg", beanLocalID: pendingID)
+        }
         let entry = try XCTUnwrap(pending.shelfEntries.first)
         let other = try otherBean(in: store)
         XCTAssertTrue(try store.changeCoffee(of: entry, to: other))
@@ -1327,14 +1059,16 @@ final class FailedWriteTests: XCTestCase {
     /// A synced shelf entry with a refused (parked) update and its flag, saved.
     private func refusedUpdate(_ store: AccountStore) throws -> StoredShelfEntry {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        entry.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
-        try store.markUpdated(entry)
-        let operation = try XCTUnwrap(store.outboxOperations().first)
-        operation.parked = true
-        operation.parkReason = .rejected
-        operation.attemptCount = 3
-        entry.syncIssue = .rejected
-        try store.save()
+        try store.update(entry) { item in
+            item.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
+        }
+        try store.writeAndSave {
+            let operation = try XCTUnwrap(store.outboxOperations().first)
+            operation.parked = true
+            operation.parkReason = .rejected
+            operation.attemptCount = 3
+            try store.sameItem(entry).syncIssue = .rejected
+        }
         return entry
     }
 
@@ -1389,8 +1123,8 @@ final class FailedWriteTests: XCTestCase {
         let server = try FakeSyncServer()
         var values = API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())
         let localDose = values.parameters.doseDg
-        let recipe = StoredRecipe(values, serverID: FakeSyncBackend.id(20))
-        try store.addRecipe(recipe, syncState: .synced)
+        var recipe = StoredRecipe(values, serverID: FakeSyncBackend.id(20))
+        try store.addRecipe(&recipe, syncState: .synced)
         values.parameters.doseDg = 200
         server.backend.seed(recipe: FakeSyncBackend.id(20), values)
         failSaves(store)
@@ -1529,9 +1263,10 @@ final class FailedWriteTests: XCTestCase {
         let clock = TestClock()
         let engine = SyncEngine(store: store, client: server.client(), now: { clock.now }, jitter: { 1 }, sleep: { _ in })
         let bean = try pendingScan(store)
-        // Only the save that turns the look-up into a question fails.
-        store.willSave = { [unowned store] in
-            if try store.outboxOperations().contains(where: { operation in operation.action == .awaitDescription }) {
+        // Only the save that turns the look-up into a question fails. The hook reads the context being saved: the
+        // engine's own, on its actor.
+        store.willSaveContext = { context in
+            if try context.fetch(FetchDescriptor<OutboxOperation>()).contains(where: { operation in operation.action == .awaitDescription }) {
                 throw WriteFailed()
             }
         }
@@ -1547,7 +1282,7 @@ final class FailedWriteTests: XCTestCase {
         XCTAssertTrue(try store.pendingBeanQuestions().isEmpty, "no question the store does not hold")
         XCTAssertEqual(try store.pendingBeanStates()[bean.localID], .lookingUp)
 
-        store.willSave = nil
+        store.willSaveContext = nil
         clock.advance(SyncBackoff().maximum + 1)
         let second = await engine.drain()
 
@@ -1565,8 +1300,8 @@ final class FailedWriteTests: XCTestCase {
         let engine = SyncEngine(store: store, client: server.client(), now: { clock.now }, jitter: { 1 }, sleep: { _ in })
         let bean = try pendingScan(store)
         let entry = try XCTUnwrap(bean.shelfEntries.first)
-        let brew = try StoredBrew(try StoreFixtures.brewInput())
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try StoreFixtures.brewInput())
+        try store.addBrew(&brew, shelfEntry: entry)
         server.backend.setOverride { request in
             request.path.hasPrefix("/barcodes/") ? StubResponse(status: 400) : nil
         }

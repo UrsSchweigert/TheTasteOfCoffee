@@ -188,8 +188,14 @@ struct BrewPhotosSection: View {
             .accessibilityValue(addValue)
             .accessibilityIdentifier("brew-photo-pick")
         } else {
+            // The label is built here, not read from `pickLabel`: the picker's label closure is `@Sendable` in newer SDKs.
             PhotosPicker(selection: $pickedItem, matching: .images) {
-                pickLabel
+                Label {
+                    Text(L10n.brewPhotosPick)
+                } icon: {
+                    Image(systemName: "photo.on.rectangle")
+                        .accessibilityHidden(true)
+                }
             }
             .disabled(!model.canAdd)
             .accessibilityValue(addValue)

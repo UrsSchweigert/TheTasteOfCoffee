@@ -21,7 +21,7 @@ import { contains } from '../images/jpeg-fixtures.ts';
 import { busyPixels, jpegOf, withCameraMetadata } from '../pictures/picture-fixtures.ts';
 import { ConditionTable } from '../repository/condition-table.ts';
 import { FakeStore } from './fake-store.ts';
-import { ALICE_SUB, BOB_SUB, harness } from './helpers.ts';
+import { ALICE_SUB, BOB_SUB, entitled, harness } from './helpers.ts';
 import type { Response as ApiResponse } from './helpers.ts';
 
 const T0 = Date.parse('2026-12-07T10:20:30.000Z');
@@ -113,7 +113,7 @@ function rig(options: { dailyCap?: number; retryDelayMs?: (retry: number) => num
     ...(options.dailyCap === undefined ? {} : { dailyCap: options.dailyCap }),
   });
   const h = harness({
-    store: new FakeStore(),
+    store: entitled(new FakeStore()),
     coffeeDb: { lookup, kept: coffeeStore, picturesOn: () => pictures.enabled() },
     pictures,
     now: () => new Date(clock.now),

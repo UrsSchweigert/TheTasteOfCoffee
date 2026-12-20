@@ -509,8 +509,7 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertTrue(UITestKit.waitForConfirmation(in: app), "no confirmation")
         XCTAssertTrue(UITestKit.confirmationCancel(in: app).exists, "the confirmation has a Cancel button")
         XCTAssertTrue(UITestKit.cancelConfirmation(in: app))
-        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: UITestKit.confirmationCancel(in: app))
-        XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 10), .completed, "the confirmation did not close")
+        XCTAssertTrue(UITestKit.waitUntilClosed(UITestKit.confirmationCancel(in: app), behind: app.buttons["shelf-entry-delete"]), "the confirmation did not close")
         XCTAssertTrue(app.buttons["shelf-entry-delete"].exists, "Cancel left the bag screen")
 
         app.navigationBars.buttons.firstMatch.tap()
@@ -535,19 +534,19 @@ final class BagScreenUITests: XCTestCase {
         remove.tap()
         let reason = element("shelf-entry-delete-reason-text", in: app)
         XCTAssertTrue(reason.waitForExistence(timeout: 10), "the tap did not show the reason")
-        XCTAssertTrue(reason.label.contains("coffee and characteristics can still be changed"), "the lock reason: \(reason.label)")
+        XCTAssertTrue(reason.label.contains("Move the brews to another bag to remove it"), "the lock reason: \(reason.label)")
         XCTAssertFalse(app.staticTexts["Remove this bag from your shelf?"].exists, "it must not ask to remove")
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "bag-screen-off-reason"
         screenshot.lifetime = .keepAlways
         add(screenshot)
         app.buttons["shelf-entry-delete-reason-close"].tap()
-        XCTAssertTrue(reason.waitForNonExistence(timeout: 10), "Close did not close it")
+        XCTAssertTrue(UITestKit.waitUntilClosed(reason, behind: remove), "Close did not close it")
         // The tap outside closes it as well.
         remove.tap()
         XCTAssertTrue(reason.waitForExistence(timeout: 10), "the reason did not show again")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.97)).tap()
-        XCTAssertTrue(reason.waitForNonExistence(timeout: 10), "a tap outside did not close it")
+        XCTAssertTrue(UITestKit.waitUntilClosed(reason, behind: remove), "a tap outside did not close it")
 
     }
 }

@@ -1,6 +1,7 @@
 // The coach Lambda (M15-T7; ADR 0078 point 7; the infra task M15-T8 deploys it as
 // `cupmark-<stage>-coach` with its own role, the only function allowed to invoke the model). It
-// serves POST /coach/explanations and GET /coach/status (src/coach/api.ts) and nothing else.
+// serves POST /coach/explanations, POST /coach/shop_explanations and GET /coach/status
+// (src/coach/api.ts) and nothing else.
 //
 // Environment (set by infra, none of it a secret):
 // - TABLE_NAME: the table. Missing: every request is 500.

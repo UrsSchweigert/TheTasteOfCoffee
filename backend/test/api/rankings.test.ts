@@ -105,11 +105,13 @@ describe('the entitlement (paid only, no give-to-get)', () => {
     w.agg(bean(1), 5, RUN_DAY, 17);
     const response = await w.get();
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ status: 'ok', items: [{ bean_id: bean(1), overall: 4.3 }] });
+    expect(response.body).toEqual({ status: 'ok', items: [{ bean_id: bean(1), overall: 4.3, raters: 5 }] });
   });
 
-  it('a bad query is 400 before the entitlement, and an entitled call is not affected by the caller having no data of their own', async () => {
+  it('the entitlement comes before the query check (M19-T18): a free caller gets 403, a paid one 400, and nothing is read from the table', async () => {
     const w = world();
+    expect((await w.get('origin=atlantis')).status).toBe(403);
+    w.entitle('trial');
     expect((await w.get('origin=atlantis')).status).toBe(400);
     expect(w.table.queryCalls).toBe(0);
   });
@@ -126,7 +128,7 @@ describe.each(FACETS)('facet $name: 2, 3 and 4 raters', ({ query, facet }) => {
     // bean(3): no aggregate item at all
     const response = await w.get(query);
     expect(response.status).toBe(200);
-    expect(page(response)).toEqual({ status: 'ok', items: [{ bean_id: bean(1), overall: 4 }, { bean_id: bean(4), overall: 4 }] });
+    expect(page(response)).toEqual({ status: 'ok', items: [{ bean_id: bean(1), overall: 4, raters: MIN_RATERS }, { bean_id: bean(4), overall: 4, raters: MIN_RATERS + 1 }] });
   });
 
   it('an empty facet is an ok page with no items', async () => {
@@ -235,14 +237,14 @@ describe('order and numbers', () => {
     w.agg(bean(3), 7, RUN_DAY, 19);
     const response = await w.get('method=v60');
     expect(page(response).items).toEqual([
-      { bean_id: bean(3), overall: 4.8 },
-      { bean_id: bean(1), overall: 4.3 },
-      { bean_id: bean(2), overall: 3.8 },
+      { bean_id: bean(3), overall: 4.8, raters: 7 },
+      { bean_id: bean(1), overall: 4.3, raters: 5 },
+      { bean_id: bean(2), overall: 3.8, raters: 6 },
     ]);
-    // Only these two fields, and no count of raters or other number.
-    for (const item of page(response).items) expect(Object.keys(item).sort()).toEqual(['bean_id', 'overall']);
+    // Only these three fields: the id, the overall and the distinct raters; no sum, spread or other number.
+    for (const item of page(response).items) expect(Object.keys(item).sort()).toEqual(['bean_id', 'overall', 'raters']);
     expect(Object.keys(response.body as object).sort()).toEqual(['items', 'status']);
-    expect(response.result.body).not.toMatch(/raters|sum|weighted|run_day|count/i);
+    expect(response.result.body).not.toMatch(/sum|weighted|run_day|count/i);
   });
 });
 
@@ -372,7 +374,7 @@ describe('stale items', () => {
     w.list({ kind: 'all' }, [bean(1), bean(2)]);
     w.agg(bean(1), 5, day(-MAX_AGE_DAYS - 1));
     w.agg(bean(2));
-    expect(page(await w.get())).toEqual({ status: 'ok', items: [{ bean_id: bean(2), overall: 4 }] });
+    expect(page(await w.get())).toEqual({ status: 'ok', items: [{ bean_id: bean(2), overall: 4, raters: 5 }] });
   });
 });
 

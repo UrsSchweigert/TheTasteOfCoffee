@@ -23,9 +23,9 @@ import XCTest
 @MainActor
 final class StoreKitTestSessionTests: XCTestCase {
     // Set and cleared only in setUp and tearDown, which XCTest runs on the main thread.
-    nonisolated(unsafe) private var suiteName = ""
-    nonisolated(unsafe) private var defaults = UserDefaults.standard
-    nonisolated(unsafe) private var stores: [StoreKitSubscriptionStore] = []
+    private var suiteName = ""
+    private var defaults = UserDefaults.standard
+    private var stores: [StoreKitSubscriptionStore] = []
 
     /// The first StoreKit use in a fresh CI simulator can take one to two minutes (the StoreKit
     /// daemon starting); later ones take seconds. The warm-up test, which sorts first, gets the
@@ -35,8 +35,9 @@ final class StoreKitTestSessionTests: XCTestCase {
     nonisolated static let warmUpLimit: Double = 150
     nonisolated static let stepLimit: Double = 60
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
+    override func setUp() async throws {
+        // No super call: XCTest\'s own async setUp only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
         // CI caps this at `-maximum-test-execution-time-allowance` (180 s for the unit tests).
         executionTimeAllowance = name.contains("test00WarmUpStoreKit")
             ? StoreKitTestSessionTests.warmUpAllowance
@@ -45,17 +46,16 @@ final class StoreKitTestSessionTests: XCTestCase {
         defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         let running = stores
         stores = []
-        MainActor.assumeIsolated {
-            for store in running {
-                store.detach()
-                store.stopListening()
-            }
+        for store in running {
+            store.detach()
+            store.stopListening()
         }
         defaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     // MARK: - Fixtures
@@ -288,6 +288,11 @@ final class StoreKitTestSessionTests: XCTestCase {
         let outcome = await store.purchase(annual)
         XCTAssertEqual(outcome, .purchased(Entitlement(state: .subscribed)))
         let afterPurchase = api.posted.count
+        // The purchase's `finish()` reaches the StoreKit daemon asynchronously. A renewal forced in
+        // the milliseconds after it can be dropped by the daemon, and nothing then reaches
+        // `Transaction.updates` until the next StoreKit read. This read returns after the daemon
+        // has the purchase settled, so the renewal below arrives as it would days later.
+        _ = try await latestTransactionID(for: annual.id)
 
         // For the intermittent timeout (issue 281): whether the test session made the transaction, and whether the
         // store has it. No `Transaction` sequence is read here (such a read has hung before).

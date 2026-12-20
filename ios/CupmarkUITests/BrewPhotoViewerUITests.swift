@@ -93,13 +93,6 @@ final class BrewPhotoViewerUITests: XCTestCase {
         return label
     }
 
-    /// Waits until `element` no longer exists (a dialog that closes, a screen that is left).
-    @MainActor
-    private func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval = 10) {
-        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
-        wait(for: [gone], timeout: timeout)
-    }
-
     /// The button of the delete confirmation named `title`: the action sheet's on iPhone. Never
     /// an unscoped subscript, which matches twice while the sheet animates.
     @MainActor
@@ -208,7 +201,7 @@ final class BrewPhotoViewerUITests: XCTestCase {
             let cancel = element("brew-cancel", in: app)
             requireExists(cancel, "step 4: the brew sheet's Cancel", in: app, timeout: 5)
             cancel.tap()
-            waitUntilGone(save)
+            XCTAssertTrue(UITestKit.waitUntilClosed(save, behind: brew), "the brew sheet did not close")
             backToViewer(app, from: "the recipe")
         }
 
@@ -225,7 +218,7 @@ final class BrewPhotoViewerUITests: XCTestCase {
             let cancel = dialogButton("Cancel", in: app)
             requireExists(cancel, "step 5: Cancel", in: app, timeout: 5)
             cancel.tap()
-            waitUntilGone(confirm)
+            XCTAssertTrue(UITestKit.waitUntilClosed(confirm, behind: delete), "step 5: the confirmation did not close")
             XCTAssertTrue(viewerMarker(app).exists, "step 5: Cancel closed the viewer")
 
             // Confirm: the viewer closes, the gallery shows one photo fewer.
@@ -234,11 +227,12 @@ final class BrewPhotoViewerUITests: XCTestCase {
             let again = dialogButton("Delete Photo", in: app)
             requireExists(again, "step 5: the confirmation the second time", in: app, timeout: 5)
             again.tap()
-            waitUntilGone(again)
-            waitUntilGone(viewerMarker(app))
 
+            // Positive sign: the gallery shows (its count); the dialog and the viewer are then gone.
             let count = element("gallery-count", in: app)
             requireExists(count, "step 5: the gallery after the delete", in: app)
+            XCTAssertFalse(again.exists, "step 5: the confirmation stayed")
+            XCTAssertFalse(viewerMarker(app).exists, "step 5: the viewer stayed")
             let reached = expectation(for: NSPredicate(format: "value == '2'"), evaluatedWith: count)
             if XCTWaiter().wait(for: [reached], timeout: 10) != .completed {
                 attachDiagnostics(app, "count after delete")

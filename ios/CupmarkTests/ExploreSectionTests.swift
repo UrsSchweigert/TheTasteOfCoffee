@@ -5,11 +5,12 @@ import XCTest
 /// Artisans" and the community row are always there, and nothing waits for the answer.
 @MainActor
 final class ExploreSectionTests: XCTestCase {
-    nonisolated(unsafe) private var servers: [StubServer] = []
+    private var servers: [StubServer] = []
 
     override func tearDown() async throws {
         servers = []
-        try await super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private func stubClient(_ handler: @escaping StubServer.Handler) throws -> APIClient {

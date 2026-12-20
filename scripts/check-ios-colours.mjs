@@ -145,6 +145,8 @@ export const PAIRINGS = [
   ['AverageMarker', 'Surface', { light: 7.48, dark: 8.75 }],
   // The title screen's bar and plates (M2-T59): cream text on dark espresso, the same in both appearances.
   ['Cream', 'Espresso', { light: CREAM_ON_ESPRESSO, dark: CREAM_ON_ESPRESSO }],
+  // The community tag under a bag of the shelf scene (M4-T48): espresso text on a cream label, the same pair the other way round.
+  ['Espresso', 'Cream', { light: CREAM_ON_ESPRESSO, dark: CREAM_ON_ESPRESSO }],
   // The rating beans (M14-T42, docs/design/icon-system.md section 2): amber is the score, so it stands only on cards and forms.
   ['Amber', 'Surface', { light: 5.66, dark: 6.71 }],
   ['Amber', 'FormBackground', { light: 4.94, dark: 7.64 }],
@@ -388,8 +390,24 @@ export function busyGraphics(sets) {
     { label: `Busy on Cream (${mode}), non-text lower bound`, ratio: contrastRatio(sets.Busy[mode], sets.Cream[mode]) },
   ]);
 }
+/**
+ * The country map above the country list (docs/design/country-map.md): drawn on a plate of opaque Espresso, in the DARK colours in
+ * both appearances (`CountryMapView` forces the dark scheme, as the marble is dark in both). Non-text graphics, 3:1 as a lower bound
+ * (WCAG 1.4.11): the listed land (Accent) and the land on the screen (Amber) against the plate, and the listed land against
+ * the muted land (TextSecondary at 25 percent over Espresso). The on-screen land also carries a Cream outline, so it does not rest on colour.
+ */
+export const MAP_MUTED_OPACITY = 0.25;
+export function mapGraphics(sets) {
+  const dark = (name) => sets[name].dark;
+  const muted = dark('TextSecondary').map((v, i) => v * MAP_MUTED_OPACITY + dark('Espresso')[i] * (1 - MAP_MUTED_OPACITY));
+  return [
+    { label: 'Map: listed land (Accent, dark) on the Espresso plate, non-text lower bound', ratio: contrastRatio(dark('AccentColor'), dark('Espresso')) },
+    { label: 'Map: land on the screen (Amber, dark) on the Espresso plate, non-text lower bound', ratio: contrastRatio(dark('Amber'), dark('Espresso')) },
+    { label: 'Map: listed land (Accent, dark) on the muted land, non-text lower bound', ratio: contrastRatio(dark('AccentColor'), muted) },
+  ];
+}
 export function graphicsProblems(sets) {
-  return [...systemRedGraphics(sets), ...busyGraphics(sets)].filter(({ ratio }) => ratio < NON_TEXT_MIN_CONTRAST).map(({ label, ratio }) => `${label} is ${ratio.toFixed(2)}:1, below ${NON_TEXT_MIN_CONTRAST}:1`);
+  return [...systemRedGraphics(sets), ...busyGraphics(sets), ...mapGraphics(sets)].filter(({ ratio }) => ratio < NON_TEXT_MIN_CONTRAST).map(({ label, ratio }) => `${label} is ${ratio.toFixed(2)}:1, below ${NON_TEXT_MIN_CONTRAST}:1`);
 }
 
 /** Image pairings below 4.5:1, as printable lines. */

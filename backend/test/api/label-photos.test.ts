@@ -288,7 +288,7 @@ describe('POST /beans/{bean_id}/label_photos', () => {
     const response = await start(h);
     expect(response.status).toBe(500);
     expect(response.result.body).toBeUndefined();
-    expect(h.logs.at(-1)).toEqual({ operation: 'createLabelPhotoUpload', status: 500, request_id: 'request-1', error: 'CredentialsProviderError' });
+    expect(h.logs.at(-1)).toEqual({ operation: 'createLabelPhotoUpload', status: 500, request_id: 'request-1', error: 'CredentialsProviderError', fingerprint: (expect.stringMatching(/^[0-9a-f]{8}$/) as string) });
   });
 
   it.each<[string, (id: string) => PresignedUpload]>([
@@ -309,7 +309,7 @@ describe('POST /beans/{bean_id}/label_photos', () => {
     const response = await start(h);
     expect(response.status).toBe(500);
     expect(response.result.body).toBeUndefined();
-    expect(h.logs.at(-1)).toEqual({ operation: 'createLabelPhotoUpload', status: 500, request_id: 'request-1', error: 'LabelPhotoUploadInvalid' });
+    expect(h.logs.at(-1)).toEqual({ operation: 'createLabelPhotoUpload', status: 500, request_id: 'request-1', error: 'LabelPhotoUploadInvalid', fingerprint: (expect.stringMatching(/^[0-9a-f]{8}$/) as string) });
   });
 });
 
@@ -566,7 +566,7 @@ describe('logging', () => {
       expect(text).not.toContain(leaked);
     }
     for (const entry of h.logs) {
-      expect(Object.keys(entry).every((key) => ['operation', 'status', 'request_id', 'error', 'reason'].includes(key))).toBe(true);
+      expect(Object.keys(entry).every((key) => ['operation', 'status', 'request_id', 'error', 'reason', 'fingerprint'].includes(key))).toBe(true);
     }
   });
 });

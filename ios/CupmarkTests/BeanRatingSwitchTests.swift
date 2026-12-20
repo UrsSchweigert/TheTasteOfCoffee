@@ -13,8 +13,14 @@ final class BeanRatingSwitchTests: XCTestCase {
     private let beanVersion = 6
 
     /// Counts the writes of a rating model's injected `rate` closure. Only the main actor uses it.
-    private final class WriteCounter: @unchecked Sendable {
-        var count = 0
+    private final class WriteCounter: Sendable {
+        private let writes = Locked(0)
+
+        var count: Int { writes.value }
+
+        func increment() {
+            writes.change { count in count += 1 }
+        }
     }
 
     /// The scores of the task's cases, one per criterion in vocabulary order: 8, 7.5, 6.5, 1, 10, 1.5, 9, 2.
@@ -59,8 +65,8 @@ final class BeanRatingSwitchTests: XCTestCase {
         input.rating = try scores.map { list in try apiRating(list) }
         let base = input.brewedAt.millisecondsSince1970
         input.brewedAt = try XCTUnwrap(API.Timestamp(millisecondsSince1970: base + Int64(minute) * 60_000))
-        let brew = try StoredBrew(input, serverID: serverID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(input, serverID: serverID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         return brew
     }
 
@@ -102,7 +108,7 @@ final class BeanRatingSwitchTests: XCTestCase {
         let writes = WriteCounter()
 
         let model = RatingFormModel(brew: brew.localID, store: store, rate: { store, brew, rating in
-            writes.count += 1
+            writes.increment()
             try store.rateBrew(brew, rating: rating)
         })
 
@@ -202,8 +208,8 @@ final class BeanRatingSwitchTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let sameBean = try XCTUnwrap(entry.bean)
-        let otherBag = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: "01JD00000000000000000SHEF2")
-        try store.addShelfEntry(otherBag, bean: sameBean, syncState: .synced)
+        var otherBag = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: "01JD00000000000000000SHEF2")
+        try store.addShelfEntry(&otherBag, bean: sameBean, syncState: .synced)
         // The same coffee on another bag, rated on the 1 to 10 scale.
         try addBrew(store, to: otherBag, version: tenPointVersion, scores: tenPointScores, minute: 0)
         let current = try addBrew(store, to: entry, version: beanVersion, scores: nil, minute: 5)

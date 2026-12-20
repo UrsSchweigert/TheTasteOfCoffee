@@ -131,7 +131,7 @@ struct BagFlash: View {
 struct BagFlashEffect: AnimatableModifier {
     var progress: Double
 
-    var animatableData: Double {
+    nonisolated var animatableData: Double {
         get { progress }
         set { progress = newValue }
     }
@@ -150,7 +150,7 @@ struct BagPopRevealEffect: AnimatableModifier {
     let startScale: CGFloat
     let reduceMotion: Bool
 
-    var animatableData: Double {
+    nonisolated var animatableData: Double {
         get { progress }
         set { progress = newValue }
     }

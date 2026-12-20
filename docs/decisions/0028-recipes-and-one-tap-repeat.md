@@ -1,6 +1,6 @@
 # 0028 Recipes and one-tap repeat: no name, copied into a new brew, kept from the brew form
 
-- Status: accepted
+- Status: accepted; superseded in part by ADR 0074 (Add Brew no longer starts a blank form for a bag that has a brew)
 - Date: 2026-11-26
 - Decided by: ios-engineer under the lead's delegation (ADR 0014), task M2-T27; no cloud cost (the recipe routes exist)
 

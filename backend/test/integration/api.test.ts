@@ -37,7 +37,8 @@ describe.skipIf(!local.reachable)('API routes on DynamoDB Local', () => {
         ConsistentRead: true,
       }),
     );
-    return (result.Items ?? []) as Record<string, unknown>[];
+    // Without the change cursor's bookkeeping: these tests are about the items; sync-changes.test.ts covers it.
+    return ((result.Items ?? []) as Record<string, unknown>[]).filter((item) => item.type !== 'SYNC_MARKER' && item.type !== 'SYNC_DELETED');
   }
 
   beforeAll(async () => {
@@ -125,7 +126,7 @@ describe.skipIf(!local.reachable)('API routes on DynamoDB Local', () => {
       expect((await call('DELETE', path, bob)).status).toBe(404);
     }
     expect((await call('POST', '/brews', { ...bob, json: brewBody(shelf.shelf_entry_id) })).status).toBe(404);
-    for (const path of ['/shelf', '/brews', '/recipes']) expect((await call('GET', path, bob)).body).toEqual({ items: [] });
+    for (const path of ['/shelf', '/brews', '/recipes']) expect((await call('GET', path, bob)).body).toEqual({ items: [], sync_cursor: expect.any(String) as string });
     expect((await call('GET', '/shelf', { sub: null })).status).toBe(401);
 
     expect(await partition(BOB_SUB)).toEqual([]);
@@ -153,7 +154,8 @@ describe.skipIf(!local.reachable)('API routes on DynamoDB Local', () => {
     expect(ShelfEntrySchema.parse(moved.body).values.bean_id).toBe(other);
     expect(await call('PUT', path, { sub, json: shelfBody({ bean_id: other }) })).toEqual(moved);
     expect((await call('GET', path, { sub })).body).toEqual(moved.body);
-    expect((await call('GET', '/brews', { sub })).body).toEqual(brews);
+    // The pages differ only by their cursor of this pull.
+    expect(((await call('GET', '/brews', { sub })).body as { items: unknown[] }).items).toEqual((brews as { items: unknown[] }).items);
     expect((await call('PUT', path, { sub, json: shelfBody({ bean_id: '01ARZ3NDEKTSV4RRFFQ69G5FAV' }) })).status).toBe(404);
     expect((await call('DELETE', path, { sub })).status).toBe(409);
   });
@@ -176,7 +178,7 @@ describe.skipIf(!local.reachable)('API routes on DynamoDB Local', () => {
     expect((await call('PUT', path, { sub, json: shelfBody({ bean_id: beanId, finished: 'true' }) })).status).toBe(400);
     const csv = await api(apiEvent('GET', '/export', { sub }));
     expect(csv.statusCode).toBe(200);
-    expect((csv.body ?? '').split('\r\n')[0]).toContain('"price_band","finished","position","attribute_overrides_process","attribute_overrides_roast_level","attribute_overrides_origin","attribute_overrides_species","attribute_overrides_variety","brew_id"');
+    expect((csv.body ?? '').split('\r\n')[0]).toContain('"price_band","finished","finished_date","position","attribute_overrides_process","attribute_overrides_roast_level","attribute_overrides_origin","attribute_overrides_species","attribute_overrides_variety","brew_id"');
   });
 
   it('position (M2-T77): returned as given (absent stays absent), set by create and PUT, a PUT without it removes it, 400 out of range', async () => {

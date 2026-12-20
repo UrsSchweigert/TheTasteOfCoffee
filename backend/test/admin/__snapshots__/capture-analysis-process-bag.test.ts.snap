@@ -1,0 +1,1012 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`processBag, every branch (characterisation) > a bag whose photos were all removed before 1`] = `
+{
+  "audited": [],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"emptied","rev":1,"turns":[],"removed_photo_ids":[],"expires_at":1799409603,"finished_at":"2026-12-09T12:00:03.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:03.000Z","expires_at":1799409603}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:03.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976003}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"empty","created_at":"2026-12-09T12:00:02.000Z","rev":3,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"person_removed","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [],
+  "modelImages": [],
+  "outcomes": [
+    [
+      "emptied",
+    ],
+  ],
+  "spend": 0,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > a barcode a bean already has is a duplicate 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "proposed_catalogue_entry",
+      "duplicate_barcode",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"proposed","rev":2,"turns":[{"reserved":2400000,"month":"2026-12","settled":1200000}],"removed_photo_ids":[],"expires_at":1799409603,"finished_at":"2026-12-09T12:00:03.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:03.000Z","expires_at":1799409603}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":1200000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:03.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976003}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_PROPOSALS","sk":"<id>","type":"CAPTURE_PROPOSAL","proposal_id":"<id>","capture_id":"<id>","visit_id":"<id>","run_id":"<id>","state":"pending","decision_id":"proposed_catalogue_entry","reason_id":"duplicate_barcode","version":"capture-test.1","created_at":"2026-12-09T12:00:03.000Z","vocabulary_version":7,"attributes":{"process":"washed"},"ean":"4006381333931","photos":[{"photo_id":"<id>","person_in_photo":false}],"expires_at":1804593603}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"analysed","created_at":"2026-12-09T12:00:02.000Z","rev":3,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [],
+  "modelImages": [
+    1,
+  ],
+  "outcomes": [
+    [
+      "proposed",
+    ],
+  ],
+  "spend": 1200000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > a barcode and nothing else 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "proposed_catalogue_entry",
+      "read_from_pack",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"proposed","rev":2,"turns":[{"reserved":2400000,"month":"2026-12","settled":1200000}],"removed_photo_ids":[],"expires_at":1799409603,"finished_at":"2026-12-09T12:00:03.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:03.000Z","expires_at":1799409603}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":1200000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:03.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976003}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_PROPOSALS","sk":"<id>","type":"CAPTURE_PROPOSAL","proposal_id":"<id>","capture_id":"<id>","visit_id":"<id>","run_id":"<id>","state":"pending","decision_id":"proposed_catalogue_entry","reason_id":"read_from_pack","version":"capture-test.1","created_at":"2026-12-09T12:00:03.000Z","vocabulary_version":7,"attributes":{},"ean":"4006381333931","photos":[{"photo_id":"<id>","person_in_photo":false}],"expires_at":1804593603}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"analysed","created_at":"2026-12-09T12:00:02.000Z","rev":3,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [],
+  "modelImages": [
+    1,
+  ],
+  "outcomes": [
+    [
+      "proposed",
+    ],
+  ],
+  "spend": 1200000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > a broken audit store loses no proposal 1`] = `
+{
+  "audited": [],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"proposed","rev":2,"turns":[{"reserved":2400000,"month":"2026-12","settled":1200000}],"removed_photo_ids":[],"expires_at":1799409603,"finished_at":"2026-12-09T12:00:03.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:03.000Z","expires_at":1799409603}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":1200000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:03.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976003}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_PROPOSALS","sk":"<id>","type":"CAPTURE_PROPOSAL","proposal_id":"<id>","capture_id":"<id>","visit_id":"<id>","run_id":"<id>","state":"pending","decision_id":"proposed_catalogue_entry","reason_id":"no_barcode_found","version":"capture-test.1","created_at":"2026-12-09T12:00:03.000Z","vocabulary_version":7,"attributes":{"process":"washed"},"photos":[{"photo_id":"<id>","person_in_photo":false}],"expires_at":1804593603}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"analysed","created_at":"2026-12-09T12:00:02.000Z","rev":3,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [
+    "{"operation":"audit","status":"FAILED","process_id":"capture_analysis","error":"Error"}",
+  ],
+  "modelImages": [
+    1,
+  ],
+  "outcomes": [
+    [
+      "proposed",
+    ],
+  ],
+  "spend": 1200000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > a failed call, redelivered 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "request_failed",
+      "run_error",
+      "proposed",
+      "capture-test.1",
+    ],
+    [
+      "job",
+      "proposed_catalogue_entry",
+      "no_barcode_found",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"proposed","rev":4,"turns":[{"reserved":3000000,"month":"2026-12","settled":3000000},{"reserved":3000000,"month":"2026-12","settled":1200000}],"removed_photo_ids":[],"expires_at":1799409604,"finished_at":"2026-12-09T12:00:04.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:04.000Z","expires_at":1799409604}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":4200000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:04.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976004}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_PROPOSALS","sk":"<id>","type":"CAPTURE_PROPOSAL","proposal_id":"<id>","capture_id":"<id>","visit_id":"<id>","run_id":"<id>","state":"pending","decision_id":"proposed_catalogue_entry","reason_id":"no_barcode_found","version":"capture-test.1","created_at":"2026-12-09T12:00:04.000Z","vocabulary_version":7,"attributes":{"process":"washed"},"photos":[{"photo_id":"<id>","person_in_photo":false},{"photo_id":"<id>","person_in_photo":false}],"expires_at":1804593604}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"analysed","created_at":"2026-12-09T12:00:02.000Z","rev":5,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817604000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [
+    "{"operation":"captureAnalysis","status":"FAILED","reason":"model_call","error":"ModelCallError"}",
+  ],
+  "modelImages": [
+    2,
+    2,
+  ],
+  "outcomes": [
+    [
+      "failed",
+    ],
+    [
+      "proposed",
+    ],
+  ],
+  "spend": 4200000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > a person in every read until the turns are used up 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "request_failed",
+      "model_unreadable",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"failed","rev":5,"turns":[{"reserved":4200000,"month":"2026-12","settled":1200000},{"reserved":3600000,"month":"2026-12","settled":1200000}],"removed_photo_ids":["<id>","<id>"],"expires_at":1799409606,"reason_id":"model_unreadable","finished_at":"2026-12-09T12:00:06.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:06.000Z","expires_at":1799409606}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":2400000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:06.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976006}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"uploaded","created_at":"2026-12-09T12:00:02.000Z","rev":10,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"person_removed","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"person_removed","issued_at_ms":1796817604000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817605000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817606000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [],
+  "modelImages": [
+    4,
+    3,
+  ],
+  "outcomes": [
+    [
+      "failed",
+    ],
+  ],
+  "spend": 2400000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > a person in the second read too, then a proposal 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "proposed_catalogue_entry",
+      "no_barcode_found",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"proposed","rev":6,"turns":[{"reserved":4200000,"month":"2026-12","settled":1200000},{"reserved":3600000,"month":"2026-12","settled":1200000},{"reserved":3000000,"month":"2026-12","settled":1200000}],"removed_photo_ids":["<id>","<id>"],"expires_at":1799409606,"finished_at":"2026-12-09T12:00:06.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:06.000Z","expires_at":1799409606}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":3600000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:06.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976006}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_PROPOSALS","sk":"<id>","type":"CAPTURE_PROPOSAL","proposal_id":"<id>","capture_id":"<id>","visit_id":"<id>","run_id":"<id>","state":"pending","decision_id":"proposed_catalogue_entry","reason_id":"no_barcode_found","version":"capture-test.1","created_at":"2026-12-09T12:00:06.000Z","vocabulary_version":7,"attributes":{"process":"washed"},"photos":[{"photo_id":"<id>","person_in_photo":true},{"photo_id":"<id>","person_in_photo":true},{"photo_id":"<id>","person_in_photo":false},{"photo_id":"<id>","person_in_photo":false}],"expires_at":1804593606}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"analysed","created_at":"2026-12-09T12:00:02.000Z","rev":11,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"person_removed","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"person_removed","issued_at_ms":1796817604000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817605000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817606000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [],
+  "modelImages": [
+    4,
+    3,
+    2,
+  ],
+  "outcomes": [
+    [
+      "proposed",
+    ],
+  ],
+  "spend": 3600000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > a photo that is gone from the bucket 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "request_failed",
+      "run_error",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"failed","rev":2,"turns":[{"reserved":3000000,"month":"2026-12"}],"removed_photo_ids":[],"expires_at":1799409604,"reason_id":"run_error","finished_at":"2026-12-09T12:00:04.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:04.000Z","expires_at":1799409604}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":3000000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:04.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976004}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"uploaded","created_at":"2026-12-09T12:00:02.000Z","rev":4,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817604000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [],
+  "modelImages": [],
+  "outcomes": [
+    [
+      "failed",
+    ],
+  ],
+  "spend": 3000000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > a proposal from attributes only 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "proposed_catalogue_entry",
+      "no_barcode_found",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"proposed","rev":2,"turns":[{"reserved":3600000,"month":"2026-12","settled":1200000}],"removed_photo_ids":[],"expires_at":1799409605,"finished_at":"2026-12-09T12:00:05.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:05.000Z","expires_at":1799409605}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":1200000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:05.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976005}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_PROPOSALS","sk":"<id>","type":"CAPTURE_PROPOSAL","proposal_id":"<id>","capture_id":"<id>","visit_id":"<id>","run_id":"<id>","state":"pending","decision_id":"proposed_catalogue_entry","reason_id":"no_barcode_found","version":"capture-test.1","created_at":"2026-12-09T12:00:05.000Z","vocabulary_version":7,"attributes":{"process":"washed"},"photos":[{"photo_id":"<id>","person_in_photo":false},{"photo_id":"<id>","person_in_photo":false},{"photo_id":"<id>","person_in_photo":false}],"expires_at":1804593605}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"analysed","created_at":"2026-12-09T12:00:02.000Z","rev":7,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817604000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817605000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [],
+  "modelImages": [
+    3,
+  ],
+  "outcomes": [
+    [
+      "proposed",
+    ],
+  ],
+  "spend": 1200000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > a proposal with a name, a maker and a barcode 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "proposed_catalogue_entry",
+      "read_from_pack",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"proposed","rev":2,"turns":[{"reserved":3000000,"month":"2026-12","settled":1200000}],"removed_photo_ids":[],"expires_at":1799409604,"finished_at":"2026-12-09T12:00:04.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:04.000Z","expires_at":1799409604}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":1200000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:04.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976004}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_PROPOSALS","sk":"<id>","type":"CAPTURE_PROPOSAL","proposal_id":"<id>","capture_id":"<id>","visit_id":"<id>","run_id":"<id>","state":"pending","decision_id":"proposed_catalogue_entry","reason_id":"read_from_pack","version":"capture-test.1","created_at":"2026-12-09T12:00:04.000Z","vocabulary_version":7,"attributes":{"process":"washed"},"ean":"4006381333931","photos":[{"photo_id":"<id>","person_in_photo":false},{"photo_id":"<id>","person_in_photo":false}],"has_text":true,"expires_at":1804593604}",
+    "{"pk":"CAPTURE_PROPOSAL_TEXT#<id>","sk":"META","type":"CAPTURE_PROPOSAL_TEXT","name":"Test Blend","maker":"Test Roasters","until_ms":1799409604000,"expires_at":1799409604}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"analysed","created_at":"2026-12-09T12:00:02.000Z","rev":5,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817604000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [],
+  "modelImages": [
+    2,
+  ],
+  "outcomes": [
+    [
+      "proposed",
+    ],
+  ],
+  "spend": 1200000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > a proposed bag delivered twice 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "proposed_catalogue_entry",
+      "no_barcode_found",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"proposed","rev":2,"turns":[{"reserved":3000000,"month":"2026-12","settled":1200000}],"removed_photo_ids":[],"expires_at":1799409604,"finished_at":"2026-12-09T12:00:04.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:04.000Z","expires_at":1799409604}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":1200000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:04.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976004}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_PROPOSALS","sk":"<id>","type":"CAPTURE_PROPOSAL","proposal_id":"<id>","capture_id":"<id>","visit_id":"<id>","run_id":"<id>","state":"pending","decision_id":"proposed_catalogue_entry","reason_id":"no_barcode_found","version":"capture-test.1","created_at":"2026-12-09T12:00:04.000Z","vocabulary_version":7,"attributes":{"process":"washed"},"photos":[{"photo_id":"<id>","person_in_photo":false},{"photo_id":"<id>","person_in_photo":false}],"expires_at":1804593604}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"analysed","created_at":"2026-12-09T12:00:02.000Z","rev":5,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817604000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [],
+  "modelImages": [
+    2,
+  ],
+  "outcomes": [
+    [
+      "proposed",
+    ],
+    [
+      "proposed",
+    ],
+  ],
+  "spend": 1200000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > a run that was aborted closes its queued bags without a read 1`] = `
+{
+  "audited": [],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"emptied","rev":1,"turns":[],"removed_photo_ids":[],"expires_at":1799409605,"finished_at":"2026-12-09T12:00:05.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"queued","rev":0,"turns":[],"removed_photo_ids":[],"expires_at":1799409605}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:05.000Z","expires_at":1799409605,"aborted":true}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:05.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976005}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680004}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"uploaded","created_at":"2026-12-09T12:00:02.000Z","rev":2,"expires_at":1804680002}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"uploaded","created_at":"2026-12-09T12:00:04.000Z","rev":2,"expires_at":1804680004}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817605000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680004}",
+  ],
+  "logs": [
+    "{"operation":"captureAnalysis","status":"FAILED","reason":"queue","error":"QueueDown"}",
+  ],
+  "modelImages": [],
+  "outcomes": [
+    [
+      "emptied",
+    ],
+    [
+      "emptied",
+    ],
+  ],
+  "spend": 0,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > a second run over the same bag 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "proposed_catalogue_entry",
+      "no_barcode_found",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"emptied","rev":1,"turns":[],"removed_photo_ids":[],"expires_at":1799409603,"finished_at":"2026-12-09T12:00:03.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"proposed","rev":2,"turns":[{"reserved":2400000,"month":"2026-12","settled":1200000}],"removed_photo_ids":[],"expires_at":1799409603,"finished_at":"2026-12-09T12:00:03.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:03.000Z","expires_at":1799409603}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:03.000Z","expires_at":1799409603}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":1200000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:03.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976003}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:03.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976003}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_PROPOSALS","sk":"<id>","type":"CAPTURE_PROPOSAL","proposal_id":"<id>","capture_id":"<id>","visit_id":"<id>","run_id":"<id>","state":"pending","decision_id":"proposed_catalogue_entry","reason_id":"no_barcode_found","version":"capture-test.1","created_at":"2026-12-09T12:00:03.000Z","vocabulary_version":7,"attributes":{"process":"washed"},"photos":[{"photo_id":"<id>","person_in_photo":false}],"expires_at":1804593603}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"analysed","created_at":"2026-12-09T12:00:02.000Z","rev":3,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [],
+  "modelImages": [
+    1,
+  ],
+  "outcomes": [
+    [
+      "proposed",
+      "emptied",
+    ],
+  ],
+  "spend": 1200000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > a stopped bag delivered again 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "request_failed",
+      "budget_stopped",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"budget_stopped","rev":1,"turns":[],"removed_photo_ids":[],"expires_at":1799409603,"reason_id":"budget_stopped","finished_at":"2026-12-09T12:00:03.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:03.000Z","expires_at":1799409603}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":1}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:03.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976003}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"uploaded","created_at":"2026-12-09T12:00:02.000Z","rev":2,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [
+    "{"operation":"captureAnalysis","status":"STOPPED","reason":"budget_stopped"}",
+  ],
+  "modelImages": [],
+  "outcomes": [
+    [
+      "budget_stopped",
+    ],
+    [
+      "budget_stopped",
+    ],
+  ],
+  "spend": 1,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > an answer that flags a position twice 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "request_failed",
+      "model_unreadable",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"failed","rev":2,"turns":[{"reserved":3000000,"month":"2026-12","settled":1200000}],"removed_photo_ids":[],"expires_at":1799409604,"reason_id":"model_unreadable","finished_at":"2026-12-09T12:00:04.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:04.000Z","expires_at":1799409604}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":1200000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:04.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976004}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"uploaded","created_at":"2026-12-09T12:00:02.000Z","rev":4,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817604000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [],
+  "modelImages": [
+    2,
+  ],
+  "outcomes": [
+    [
+      "failed",
+    ],
+  ],
+  "spend": 1200000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > an answer that is not the agreed shape 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "request_failed",
+      "model_unreadable",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"failed","rev":2,"turns":[{"reserved":2400000,"month":"2026-12","settled":1200000}],"removed_photo_ids":[],"expires_at":1799409603,"reason_id":"model_unreadable","finished_at":"2026-12-09T12:00:03.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:03.000Z","expires_at":1799409603}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":1200000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:03.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976003}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"uploaded","created_at":"2026-12-09T12:00:02.000Z","rev":2,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [],
+  "modelImages": [
+    1,
+  ],
+  "outcomes": [
+    [
+      "failed",
+    ],
+  ],
+  "spend": 1200000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > an id the vocabulary does not know becomes a vocabulary proposal 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "proposed_vocabulary_value",
+      "unknown_value",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"proposed","rev":2,"turns":[{"reserved":2400000,"month":"2026-12","settled":1200000}],"removed_photo_ids":[],"expires_at":1799409603,"finished_at":"2026-12-09T12:00:03.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:03.000Z","expires_at":1799409603}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":1200000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:03.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976003}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_PROPOSALS","sk":"<id>","type":"CAPTURE_PROPOSAL","proposal_id":"<id>","capture_id":"<id>","visit_id":"<id>","run_id":"<id>","state":"pending","decision_id":"proposed_vocabulary_value","reason_id":"unknown_value","version":"capture-test.1","created_at":"2026-12-09T12:00:03.000Z","vocabulary_version":7,"attribute":"process","expires_at":1804593603}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"analysed","created_at":"2026-12-09T12:00:02.000Z","rev":3,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [],
+  "modelImages": [
+    1,
+  ],
+  "outcomes": [
+    [
+      "proposed",
+    ],
+  ],
+  "spend": 1200000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > an unknown id next to a known one 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "proposed_catalogue_entry",
+      "no_barcode_found",
+      "proposed",
+      "capture-test.1",
+    ],
+    [
+      "job",
+      "proposed_vocabulary_value",
+      "unknown_value",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"proposed","rev":2,"turns":[{"reserved":2400000,"month":"2026-12","settled":1200000}],"removed_photo_ids":[],"expires_at":1799409603,"finished_at":"2026-12-09T12:00:03.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:03.000Z","expires_at":1799409603}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":1200000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:03.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976003}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_PROPOSALS","sk":"<id>","type":"CAPTURE_PROPOSAL","proposal_id":"<id>","capture_id":"<id>","visit_id":"<id>","run_id":"<id>","state":"pending","decision_id":"proposed_catalogue_entry","reason_id":"no_barcode_found","version":"capture-test.1","created_at":"2026-12-09T12:00:03.000Z","vocabulary_version":7,"attributes":{"process":"washed"},"photos":[{"photo_id":"<id>","person_in_photo":false}],"expires_at":1804593603}",
+    "{"pk":"CAPTURE_PROPOSALS","sk":"<id>","type":"CAPTURE_PROPOSAL","proposal_id":"<id>","capture_id":"<id>","visit_id":"<id>","run_id":"<id>","state":"pending","decision_id":"proposed_vocabulary_value","reason_id":"unknown_value","version":"capture-test.1","created_at":"2026-12-09T12:00:03.000Z","vocabulary_version":7,"attribute":"origin","expires_at":1804593603}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"analysed","created_at":"2026-12-09T12:00:02.000Z","rev":3,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [],
+  "modelImages": [
+    1,
+  ],
+  "outcomes": [
+    [
+      "proposed",
+    ],
+  ],
+  "spend": 1200000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > calls that keep failing use up the turns 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "request_failed",
+      "run_error",
+      "proposed",
+      "capture-test.1",
+    ],
+    [
+      "job",
+      "request_failed",
+      "run_error",
+      "proposed",
+      "capture-test.1",
+    ],
+    [
+      "job",
+      "request_failed",
+      "model_unreadable",
+      "proposed",
+      "capture-test.1",
+    ],
+    [
+      "job",
+      "request_failed",
+      "model_unreadable",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"failed","rev":6,"turns":[{"reserved":2400000,"month":"2026-12","settled":2400000},{"reserved":2400000,"month":"2026-12","settled":2400000}],"removed_photo_ids":[],"expires_at":1799409603,"reason_id":"model_unreadable","finished_at":"2026-12-09T12:00:03.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:03.000Z","expires_at":1799409603}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":4800000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:03.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976003}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"uploaded","created_at":"2026-12-09T12:00:02.000Z","rev":2,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [
+    "{"operation":"captureAnalysis","status":"FAILED","reason":"model_call","error":"ModelCallError"}",
+    "{"operation":"captureAnalysis","status":"FAILED","reason":"model_call","error":"ModelCallError"}",
+  ],
+  "modelImages": [
+    1,
+    1,
+  ],
+  "outcomes": [
+    [
+      "failed",
+    ],
+    [
+      "failed",
+    ],
+    [
+      "failed",
+    ],
+    [
+      "failed",
+    ],
+  ],
+  "spend": 4800000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > every photo shows a person 1`] = `
+{
+  "audited": [],
+  "bucket": [],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"emptied","rev":2,"turns":[{"reserved":3000000,"month":"2026-12","settled":1200000}],"removed_photo_ids":["<id>","<id>"],"expires_at":1799409604,"reason_id":"person_in_photo","finished_at":"2026-12-09T12:00:04.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:04.000Z","expires_at":1799409604}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":1200000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:04.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976004}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"empty","created_at":"2026-12-09T12:00:02.000Z","rev":6,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"person_removed","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"person_removed","issued_at_ms":1796817604000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [],
+  "modelImages": [
+    2,
+  ],
+  "outcomes": [
+    [
+      "emptied",
+    ],
+  ],
+  "spend": 1200000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > nothing readable on the pack 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "request_failed",
+      "model_unreadable",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"failed","rev":2,"turns":[{"reserved":3000000,"month":"2026-12","settled":1200000}],"removed_photo_ids":[],"expires_at":1799409604,"reason_id":"model_unreadable","finished_at":"2026-12-09T12:00:04.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:04.000Z","expires_at":1799409604}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":1200000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:04.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976004}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"uploaded","created_at":"2026-12-09T12:00:02.000Z","rev":4,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817604000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [],
+  "modelImages": [
+    2,
+  ],
+  "outcomes": [
+    [
+      "failed",
+    ],
+  ],
+  "spend": 1200000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > one person photo, the rest read again 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "proposed_catalogue_entry",
+      "no_barcode_found",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"proposed","rev":4,"turns":[{"reserved":3600000,"month":"2026-12","settled":1200000},{"reserved":3000000,"month":"2026-12","settled":1200000}],"removed_photo_ids":["<id>"],"expires_at":1799409605,"finished_at":"2026-12-09T12:00:05.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:05.000Z","expires_at":1799409605}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":2400000,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:05.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976005}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE_PROPOSALS","sk":"<id>","type":"CAPTURE_PROPOSAL","proposal_id":"<id>","capture_id":"<id>","visit_id":"<id>","run_id":"<id>","state":"pending","decision_id":"proposed_catalogue_entry","reason_id":"no_barcode_found","version":"capture-test.1","created_at":"2026-12-09T12:00:05.000Z","vocabulary_version":7,"attributes":{"process":"washed"},"photos":[{"photo_id":"<id>","person_in_photo":true},{"photo_id":"<id>","person_in_photo":false},{"photo_id":"<id>","person_in_photo":false}],"expires_at":1804593605}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"analysed","created_at":"2026-12-09T12:00:02.000Z","rev":8,"expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"person_removed","issued_at_ms":1796817604000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817605000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+  ],
+  "logs": [],
+  "modelImages": [
+    3,
+    2,
+  ],
+  "outcomes": [
+    [
+      "proposed",
+    ],
+  ],
+  "spend": 2400000,
+}
+`;
+
+exports[`processBag, every branch (characterisation) > the month cap stops the second bag 1`] = `
+{
+  "audited": [
+    [
+      "job",
+      "proposed_catalogue_entry",
+      "no_barcode_found",
+      "proposed",
+      "capture-test.1",
+    ],
+    [
+      "job",
+      "request_failed",
+      "budget_stopped",
+      "proposed",
+      "capture-test.1",
+    ],
+  ],
+  "bucket": [
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "operator-captures/<id>/<id>/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+    "uploads/operator/<id>.jpg",
+  ],
+  "items": [
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"budget_stopped","rev":1,"turns":[],"removed_photo_ids":[],"expires_at":1799409607,"reason_id":"budget_stopped","finished_at":"2026-12-09T12:00:07.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"BAG#<id>","type":"ANALYSIS_RUN_BAG","run_id":"<id>","capture_id":"<id>","visit_id":"<id>","state":"proposed","rev":2,"turns":[{"reserved":3000000,"month":"2026-12","settled":1200000}],"removed_photo_ids":[],"expires_at":1799409607,"finished_at":"2026-12-09T12:00:07.000Z"}",
+    "{"pk":"ANALYSIS_RUN#<id>","sk":"META","type":"ANALYSIS_RUN","run_id":"<id>","visit_id":"<id>","started_at":"2026-12-09T12:00:07.000Z","expires_at":1799409607}",
+    "{"pk":"ANALYSIS_SPEND#2026-12","sk":"META","type":"ANALYSIS_SPEND","units":4199900,"expires_at":1801785600}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:01.000Z","actor":"operator","process_id":"capture","subject_kind":"visit","subject_id":"<id>","mode":"decided","decision_id":"visit_started","reason_id":"none","version":"none","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","shop_kind":"cafe","expires_at":1859976001}",
+    "{"pk":"AUDIT#2026-12","sk":"<id>","type":"AUDIT","audit_id":"<id>","at":"2026-12-09T12:00:07.000Z","actor":"operator","process_id":"capture_analysis","subject_kind":"run","subject_id":"<id>","mode":"proposed","decision_id":"request_completed","reason_id":"none","version":"capture-test.1","operator_id":"7d3f0c2e-5b1a-4c8d-9e6f-1a2b3c4d5e6f","expires_at":1859976007}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680002}",
+    "{"pk":"CAPTURE#<id>","sk":"META","type":"CAPTURE_POINTER","visit_id":"<id>","expires_at":1804680005}",
+    "{"pk":"CAPTURE_PROPOSALS","sk":"<id>","type":"CAPTURE_PROPOSAL","proposal_id":"<id>","capture_id":"<id>","visit_id":"<id>","run_id":"<id>","state":"pending","decision_id":"proposed_catalogue_entry","reason_id":"no_barcode_found","version":"capture-test.1","created_at":"2026-12-09T12:00:07.000Z","vocabulary_version":7,"attributes":{"process":"washed"},"photos":[{"photo_id":"<id>","person_in_photo":false},{"photo_id":"<id>","person_in_photo":false}],"expires_at":1804593607}",
+    "{"pk":"CAPTURE_VISITS","sk":"<id>","type":"CAPTURE_VISIT","shop_kind":"cafe","started_at":"2026-12-09T12:00:01.000Z"}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"analysed","created_at":"2026-12-09T12:00:02.000Z","rev":5,"expires_at":1804680002}",
+    "{"pk":"VISIT#<id>","sk":"CAP#<id>","type":"CAPTURE_BAG","capture_id":"<id>","visit_id":"<id>","state":"uploaded","created_at":"2026-12-09T12:00:05.000Z","rev":4,"expires_at":1804680005}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817603000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817604000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680002}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817606000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680005}",
+    "{"type":"CAPTURE_PHOTO","photo_id":"<id>","state":"uploaded","issued_at_ms":1796817607000,"pk":"VISIT#<id>","sk":"CAP#<id>#<id>","expires_at":1804680005}",
+  ],
+  "logs": [
+    "{"operation":"captureAnalysis","status":"WARN","reason":"budget_warning","percent":80}",
+    "{"operation":"captureAnalysis","status":"STOPPED","reason":"budget_stopped"}",
+  ],
+  "modelImages": [
+    2,
+  ],
+  "outcomes": [
+    [
+      "proposed",
+      "budget_stopped",
+    ],
+  ],
+  "spend": 4199900,
+}
+`;

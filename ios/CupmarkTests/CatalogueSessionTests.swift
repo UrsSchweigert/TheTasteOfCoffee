@@ -7,14 +7,15 @@ import XCTest
 /// lists live in `CatalogueSession` and never reach the disk.
 @MainActor
 final class CatalogueSessionTests: XCTestCase {
-    nonisolated(unsafe) private var folders: [URL] = []
+    private var folders: [URL] = []
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         for folder in folders {
             try? FileManager.default.removeItem(at: folder)
         }
         folders = []
-        try super.tearDownWithError()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private func id(_ n: Int) -> String {
@@ -99,8 +100,8 @@ final class CatalogueSessionTests: XCTestCase {
                 catalogueCoffeeId: coffee.catalogueCoffeeId
             )
             let bean = try store.addOfflineBean(create, catalogueCoffee: coffee).bean
-            let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-            try store.addShelfEntry(entry, bean: bean)
+            var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+            try store.addShelfEntry(&entry, bean: bean)
             let result = await engine.drain()
             XCTAssertEqual(result, .idle)
             beanID = try XCTUnwrap(bean.serverID)

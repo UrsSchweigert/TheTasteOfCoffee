@@ -13,8 +13,8 @@ final class NoteRowModelTests: XCTestCase {
     }
 
     private func makeRecipe(in store: AccountStore) throws -> UUID {
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()), serverID: nil)
-        try store.addRecipe(recipe, syncState: .pendingCreate)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()), serverID: nil)
+        try store.addRecipe(&recipe, syncState: .pendingCreate)
         return recipe.localID
     }
 
@@ -167,20 +167,22 @@ final class NoteEntitlementArrivalTests: XCTestCase {
     private var suiteName = ""
     private var defaults = UserDefaults.standard
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        // No super call: XCTest\'s own async setUp only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
         suiteName = "cupmark-note-entitlement-tests-\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName) ?? .standard
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         defaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private func makeRecipe(in store: AccountStore) throws -> UUID {
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()), serverID: nil)
-        try store.addRecipe(recipe, syncState: .pendingCreate)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()), serverID: nil)
+        try store.addRecipe(&recipe, syncState: .pendingCreate)
         return recipe.localID
     }
 

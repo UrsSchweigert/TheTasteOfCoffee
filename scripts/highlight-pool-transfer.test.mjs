@@ -283,7 +283,7 @@ test('a non-JSON file is refused by the import', async () => {
 test('the import refuses any table name but the stage main table', () => {
   assert.doesNotThrow(() => checkTableName('cupmark-dev-main', 'dev'));
   assert.doesNotThrow(() => checkTableName('cupmark-prod-main', 'prod'));
-  for (const bad of ['cupmark-prod-main-old', 'cupmark-prod-other', 'cupmark-dev-main ', 'DerSchweigert-main', 'cupmark-dev', 'cupmark-prod-main/index', undefined]) {
+  for (const bad of ['cupmark-prod-main-old', 'cupmark-prod-other', 'cupmark-dev-main ', 'OtherProject-main', 'cupmark-dev', 'cupmark-prod-main/index', undefined]) {
     assert.throws(() => checkTableName(bad, 'dev'), RefusedError, String(bad));
   }
   assert.throws(() => checkTableName('cupmark-dev-main', 'prod'), RefusedError);
@@ -505,7 +505,7 @@ test('the decision table: operator always stays, phones only by a newer flag', (
 // ---- the shape and the id patterns are the backend's ----
 
 test('the written item has exactly the attributes of the backend flag item', () => {
-  const src = readFileSync(join(root, 'backend', 'src', 'repository', 'coffeedb-store.ts'), 'utf8');
+  const src = readFileSync(join(root, 'backend', 'src', 'repository', 'coffeedb-store-types.ts'), 'utf8');
   const m = src.match(/export const HIGHLIGHT_FLAG_ATTRIBUTES = \[([^\]]*)\]/);
   assert.ok(m, 'HIGHLIGHT_FLAG_ATTRIBUTES found');
   const backend = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]).sort();

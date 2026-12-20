@@ -14,13 +14,14 @@ final class PrivateNoteIsolationTests: XCTestCase {
     private var folders: [URL] = []
     private var servers: [StubServer] = []
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         for folder in folders {
             try? FileManager.default.removeItem(at: folder)
         }
         folders = []
         servers.removeAll()
-        try super.tearDownWithError()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private func place() throws -> PrivateNoteSubject {
@@ -74,18 +75,18 @@ final class PrivateNoteIsolationTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let server = try FakeSyncServer()
         let engine = SyncEngine(store: store, client: server.client(), isCurrentAccount: { true })
-        let bean = StoredBean(API.BeanCreate(
+        var bean = StoredBean(API.BeanCreate(
             vocabularyVersion: Vocabulary.version,
             barcode: "4006381333931",
             attributes: API.BeanAttributes(process: try StoreFixtures.first(Vocabulary.Process.self))
         ))
-        try store.addBean(bean)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-        try store.addShelfEntry(entry, bean: bean)
-        let brew = try StoredBrew(try StoreFixtures.brewInput())
-        try store.addBrew(brew, shelfEntry: entry)
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
-        try store.addRecipe(recipe)
+        try store.addBean(&bean)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        try store.addShelfEntry(&entry, bean: bean)
+        var brew = try StoredBrew(try StoreFixtures.brewInput())
+        try store.addBrew(&brew, shelfEntry: entry)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
+        try store.addRecipe(&recipe)
         let notes = [
             try store.savePrivateNote("\(marker) brew", for: .brew(brew.localID), entitlement: paid),
             try store.savePrivateNote("\(marker) recipe", for: .recipe(recipe.localID), entitlement: paid),
@@ -101,14 +102,17 @@ final class PrivateNoteIsolationTests: XCTestCase {
         XCTAssertEqual(first, .idle)
         // An edit of the brew and of its note: only the brew's values are sent.
         try store.savePrivateNote("\(marker) brew, edited", for: .brew(brew.localID), entitlement: paid)
-        brew.waterG = 310
-        try store.markUpdated(brew)
+        try store.update(brew) { item in
+            item.waterG = 310
+        }
         XCTAssertEqual(try store.outboxOperations().map(\.resourceRaw), ["brew"])
         let second = await engine.drain()
         XCTAssertEqual(second, .idle)
 
         XCTAssertEqual(Array(server.log.prefix(4)), ["POST /beans", "POST /shelf", "POST /brews", "POST /recipes"])
-        XCTAssertEqual(server.log.count, 5)
+        // The edit reads the brew before its `PUT` (ADR 0104 point 4).
+        XCTAssertEqual(server.log.count, 6)
+        XCTAssertTrue(server.log.dropLast().last?.hasPrefix("GET /brews/") ?? false)
         XCTAssertTrue(server.log.last?.hasPrefix("PUT /brews/") ?? false)
         for request in server.requests {
             let body = String(decoding: request.body ?? Data(), as: UTF8.self)

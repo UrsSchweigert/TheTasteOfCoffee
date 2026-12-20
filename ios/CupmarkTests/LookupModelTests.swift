@@ -1,3 +1,4 @@
+import os
 import XCTest
 @testable import Cupmark
 
@@ -6,20 +7,19 @@ import XCTest
 /// and it fails every host but its server's. With this in front, a request to any other host,
 /// Open Food Facts included, would show up here even though no stub server answers it.
 final class HostRecordingURLProtocol: URLProtocol {
-    private static let lock = NSLock()
-    nonisolated(unsafe) private static var recorded: [String] = []
+    private static let recorded = OSAllocatedUnfairLock<[String]>(initialState: [])
 
     static var hosts: [String] {
-        lock.withLock { recorded }
+        recorded.withLock { $0 }
     }
 
     static func reset() {
-        lock.withLock { recorded = [] }
+        recorded.withLock { $0 = [] }
     }
 
     override class func canInit(with request: URLRequest) -> Bool {
         let host = request.url?.host() ?? "(no host)"
-        lock.withLock { recorded.append(host) }
+        recorded.withLock { $0.append(host) }
         return false
     }
 

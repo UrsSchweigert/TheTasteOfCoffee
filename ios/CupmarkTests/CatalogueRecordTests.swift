@@ -219,8 +219,8 @@ final class CatalogueRecordTests: XCTestCase {
 
     func testTheAddFlowOfABeanFromACatalogueCoffeeAsksNoName() throws {
         let store = try AccountStore.inMemory()
-        let stored = StoredBean(try catalogueBean())
-        try store.addBean(stored, syncState: .synced)
+        var stored = StoredBean(try catalogueBean())
+        try store.addBean(&stored, syncState: .synced)
         let adding = ShelfEntryEditorModel(mode: .addStored(stored.localID), store: store)
         XCTAssertFalse(adding.needsName)
         XCTAssertEqual(adding.titleSummary.title, "Made-up Lot")
@@ -255,7 +255,7 @@ final class CatalogueRecordTests: XCTestCase {
     func testTheRoasterIsReadOnceWhenShownAndThenTakenFromTheSession() async throws {
         let store = try AccountStore.inMemory()
         let bean = try catalogueBean(roaster: roaster())
-        try store.addBean(StoredBean(try catalogueBean()), syncState: .synced)
+        try store.addBean(syncState: .synced) { StoredBean(try catalogueBean()) }
         let fake = FakeRead(.success(bean))
         let reader = CatalogueRoasterReader()
 
@@ -329,8 +329,8 @@ final class CatalogueRecordTests: XCTestCase {
 
     func testAShownBeanRefreshesTheKeptNameOfASyncedCopyOnly() throws {
         let store = try AccountStore.inMemory()
-        let stored = StoredBean(try catalogueBean())
-        try store.addBean(stored, syncState: .synced)
+        var stored = StoredBean(try catalogueBean())
+        try store.addBean(&stored, syncState: .synced)
         var renamed = try catalogueBean(roaster: roaster())
         renamed.catalogueCoffee?.name = "Made-up Lot, renamed"
         XCTAssertTrue(try store.takeShownBean(renamed))
@@ -338,8 +338,8 @@ final class CatalogueRecordTests: XCTestCase {
         XCTAssertFalse(try store.takeShownBean(renamed), "the same answer writes nothing")
 
         // A copy that waits for its create keeps its values.
-        let waiting = StoredBean(try catalogueBean(beanID: 906))
-        try store.addBean(waiting)
+        var waiting = StoredBean(try catalogueBean(beanID: 906))
+        try store.addBean(&waiting)
         var other = try catalogueBean(beanID: 906)
         other.catalogueCoffee?.name = "Not taken"
         XCTAssertFalse(try store.takeShownBean(other))

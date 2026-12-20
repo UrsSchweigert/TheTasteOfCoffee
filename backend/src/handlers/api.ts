@@ -34,9 +34,10 @@ import { cognitoUserDirectory } from '../account/user-pool.ts';
 import type { AccountDeletionConfig } from '../api/account.ts';
 import { feedbackLimitFromEnv } from '../api/feedback.ts';
 import { placementCapFromEnv } from '../api/placement-events.ts';
-import { ENV, cursorSignerFromParameterStore, lookReportCapFromEnv, lookupCapFromEnv, pictureCapFromEnv } from '../api/config.ts';
+import { ENV, brewKeyLayoutFromEnv, cursorSignerFromParameterStore, lookReportCapFromEnv, lookupCapFromEnv, pictureCapFromEnv } from '../api/config.ts';
 import { empty } from '../api/http.ts';
 import { createApi } from '../api/router.ts';
+import { writeRateLimitFromEnv } from '../api/write-rate-limit.ts';
 import { environmentsFromEnv, productsFromEnv } from '../api/subscription.ts';
 import type { ApiDependencies } from '../api/router.ts';
 import { s3CatalogueImageStore } from '../images/catalogue-store.ts';
@@ -46,7 +47,7 @@ import { createOpenFoodFactsClient } from '../openfoodfacts/client.ts';
 import { createAudit } from '../audit/writer.ts';
 import { createDailyService } from '../coffeedb/daily.ts';
 import { coffeeDbLookupFromEnvironment } from '../coffeedb/lookup.ts';
-import { COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, dailySwitch, picturesSwitch } from '../coffeedb/switch.ts';
+import { COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, SHARING_SWITCH_PARAMETER_ENV, dailySwitch, picturesSwitch, sharingSwitch } from '../coffeedb/switch.ts';
 import { createPictureFetcher } from '../pictures/fetcher.ts';
 import { functionMemoryMb } from '../pictures/image.ts';
 import { createPictureService } from '../pictures/service.ts';
@@ -99,12 +100,18 @@ function lookReportCapOption(value: string | undefined): { lookReportDailyCap?: 
   return lookReportDailyCap === undefined ? {} : { lookReportDailyCap };
 }
 
+/** `writeRateLimit` only when WRITE_RATE_LIMIT_ENABLED is exactly `true` (off by default in both stages). */
+function writeRateLimitOption(counter: Repository): Pick<ApiDependencies, 'writeRateLimit'> {
+  const writeRateLimit = writeRateLimitFromEnv(counter, process.env[ENV.writeRateLimitEnabled], process.env[ENV.writeRateLimitPerMinute]);
+  return writeRateLimit === undefined ? {} : { writeRateLimit };
+}
+
 function build(overrides: PictureOverrides): Api | undefined {
   const tableName = process.env[ENV.tableName] ?? '';
   if (tableName === '') return undefined;
   const s3 = new S3Client({});
   const client = DynamoDBDocumentClient.from(new DynamoDBClient({}));
-  const repository = new Repository({ client, tableName });
+  const repository = new Repository({ client, tableName, brewKeyLayout: brewKeyLayoutFromEnv(process.env[ENV.brewKeyLayout]) });
   const subscriptions = new SubscriptionRepository({ client, tableName });
   const ssm = new SSMClient({});
   const coffeeDbStore = new CoffeeDbStore({ client, tableName });
@@ -146,7 +153,7 @@ function build(overrides: PictureOverrides): Api | undefined {
       products: productsFromEnv(process.env[ENV.subscriptionProducts]),
     },
     cursorSigner: cursorSignerFromParameterStore(process.env[ENV.cursorKeyParameter], ssm),
-    coffeeDb: { lookup, kept: coffeeDbStore, picturesOn: () => pictures.enabled() },
+    coffeeDb: { lookup, kept: coffeeDbStore, picturesOn: () => pictures.enabled(), switchOn: () => lookup.switchIsOn() },
     lookReports: coffeeDbStore,
     ...lookReportCapOption(process.env[ENV.lookReportDailyCap]),
     // "New today" (M7-T100; ADR 0073): on only with its own switch and the lookup switch.
@@ -161,10 +168,14 @@ function build(overrides: PictureOverrides): Api | undefined {
       dailyCap: lookupCapFromEnv(process.env[ENV.openFoodFactsLookupCap]),
     },
     feedback: { dailyLimit: feedbackLimitFromEnv(process.env[ENV.feedbackDailyLimit]) },
+    // The per-user write rate limit (M19-T28): off unless the stage switches it on.
+    ...writeRateLimitOption(repository),
     ...optionalImages(s3),
     accountDeletion: accountDeletion(s3),
     // The coach's session records: deleted on a review flag turned off and on account deletion (M15-T19).
     coachReview: new CoachReviewRepository({ client, tableName }),
+    // The sharing switch (ADR 0102): off unless the parameter is exactly `on`.
+    sharingOn: sharingSwitch({ parameterName: process.env[SHARING_SWITCH_PARAMETER_ENV], client: ssm }),
   });
 }
 

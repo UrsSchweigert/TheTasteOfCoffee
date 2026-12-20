@@ -1,10 +1,14 @@
 // Tests of scripts/check-whats-new.mjs (M14-T55): the notes file of "What's new" and the rule that it changes
 // whenever the app does.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import {
   BACKLOG_FILE,
+  DONE_FILE,
   CATALOG_FILE,
   NOTES_FILE,
   backlogTasks,
@@ -12,6 +16,7 @@ import {
   checkNotes,
   isAppPath,
   notesSaySomethingNew,
+  swiftCommentOnly,
 } from './check-whats-new.mjs';
 
 const languages = ['en', 'de'];
@@ -75,6 +80,13 @@ test('the tasks are ids of the backlog', () => {
   assert.match(problems, /"free text" is not a task id/);
   assert.match(checkNotes({ releases: [] }, catalog, languages, tasks).join('\n'), /no "releases"/);
   assert.deepEqual([...backlogTasks('### M14-T55 iOS: x\n### M7-T1 y\n- M2-T3 no')], ['M14-T55', 'M7-T1']);
+  // A task split in parts keeps a letter after its number (M19-T75b).
+  assert.deepEqual([...backlogTasks('### M19-T75b iOS: x\n### M1-T4a y')], ['M19-T75b', 'M1-T4a']);
+  const split = { releases: [release(1, ['whats_new.r1.line1', 'whats_new.r1.line2'], { tasks: ['M19-T75b', 'M19-T75B', 'M19-T75bc'] })] };
+  const splitProblems = checkNotes(split, catalog, languages, new Set(['M19-T75b'])).join('\n');
+  assert.doesNotMatch(splitProblems, /"M19-T75b"/);
+  assert.match(splitProblems, /"M19-T75B" is not a task id/);
+  assert.match(splitProblems, /"M19-T75bc" is not a task id/);
 });
 
 const r1 = release(1, ['whats_new.r1.line1', 'whats_new.r1.line2']);
@@ -86,7 +98,7 @@ test('an app change without anything new in the notes fails; tests, stubs and do
   assert.equal(checkFollowsApp(app, shipped, shipped).length, 1);
   assert.match(checkFollowsApp(['ios/Cupmark/Localizable.xcstrings'], shipped, shipped)[0], /no new release/);
   assert.deepEqual(checkFollowsApp(['ios/CupmarkUITests/HomeScreenUITests.swift', 'ios/CupmarkTests/X.swift'], shipped, shipped), []);
-  assert.deepEqual(checkFollowsApp(['ios/Cupmark/UITestSupport/UITestAPI.swift', 'ios/Cupmark/Generated/API.swift'], shipped, shipped), []);
+  assert.deepEqual(checkFollowsApp(['ios/Cupmark/UITestSupport/UITestAPI.swift', 'ios/Cupmark/Generated/API.swift', 'ios/Cupmark/L10n.swift', 'ios/Cupmark/L10n.accessors.json'], shipped, shipped), []);
   assert.deepEqual(checkFollowsApp(['ios/README.md', 'docs/04-specification.md', 'backend/src/x.ts'], shipped, shipped), []);
   assert.equal(isAppPath('ios/Cupmark/WhatsNew/WhatsNew.swift'), true);
 });
@@ -122,5 +134,33 @@ test('the repository\'s own notes file is complete', async () => {
   const { LANGUAGES } = await import('../contracts/lib/vocabulary.mjs');
   const notes = JSON.parse(readFileSync(NOTES_FILE, 'utf8'));
   const real = JSON.parse(readFileSync(CATALOG_FILE, 'utf8'));
-  assert.deepEqual(checkNotes(notes, real, LANGUAGES, backlogTasks(readFileSync(BACKLOG_FILE, 'utf8'))), []);
+  assert.deepEqual(checkNotes(notes, real, LANGUAGES, backlogTasks(`${readFileSync(BACKLOG_FILE, 'utf8')}\n${readFileSync(DONE_FILE, 'utf8')}`)), []);
+});
+
+test('a Swift file whose code did not change (comments only) is quiet; a changed file is not (M19-T50)', () => {
+  const quiet = (path) => path === 'ios/Cupmark/Brew/BrewDraft.swift';
+  assert.deepEqual(checkFollowsApp(['ios/Cupmark/Brew/BrewDraft.swift'], shipped, shipped, quiet), []);
+  assert.equal(checkFollowsApp(['ios/Cupmark/Brew/BrewDraft.swift', ...app], shipped, shipped, quiet).length, 1);
+  assert.equal(checkFollowsApp(['ios/Cupmark/Brew/BrewDraft.swift'], shipped, shipped).length, 1);
+});
+
+test('swiftCommentOnly reads the base and HEAD from git', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cmt-whatsnew-'));
+  const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'ignore' });
+  git('init', '-q');
+  git('config', 'user.email', 't@example.com');
+  git('config', 'user.name', 't');
+  mkdirSync(join(dir, 'ios/Cupmark'), { recursive: true });
+  const file = 'ios/Cupmark/A.swift';
+  writeFileSync(join(dir, file), '// old\nlet a = 1\n');
+  git('add', '.');
+  git('commit', '-qm', 'one');
+  writeFileSync(join(dir, file), 'let a = 1 // new\n');
+  git('commit', '-qam', 'two');
+  assert.equal(swiftCommentOnly('HEAD~1', file, dir), true);
+  writeFileSync(join(dir, file), 'let a = 2\n');
+  git('commit', '-qam', 'three');
+  assert.equal(swiftCommentOnly('HEAD~1', file, dir), false);
+  assert.equal(swiftCommentOnly('HEAD~1', 'ios/Cupmark/Missing.swift', dir), false);
+  assert.equal(swiftCommentOnly('HEAD~1', 'ios/Cupmark/Localizable.xcstrings', dir), false);
 });

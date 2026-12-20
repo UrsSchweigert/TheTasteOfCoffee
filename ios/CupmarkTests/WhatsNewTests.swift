@@ -81,13 +81,65 @@ final class WhatsNewTests: XCTestCase {
         let releases = WhatsNewLines.releases(bundle: appBundle)
         let newest = try XCTUnwrap(releases.last, "the app has no notes file")
         XCTAssertGreaterThan(releases.count, 1, "release 1 and the release of this build")
-        XCTAssertEqual(WhatsNewLines.keys(bundle: appBundle), newest.lines)
+        let all: Set = [WhatsNewLines.sharingAlwaysOnFeature]
+        XCTAssertEqual(WhatsNewLines.keys(bundle: appBundle, features: all), newest.lines)
         let expected = WhatsNewLines.lines(keys: newest.lines, strings: appBundle)
         for running in [version, WhatsNewVersion(short: "0.1.0", build: "99"), WhatsNewVersion(short: "9.9.9", build: "1")] {
             let model = WhatsNewModel(setting: try setting(), version: running, bundle: appBundle)
-            XCTAssertEqual(model.lines, expected, "\(running.token): the newest release")
+            XCTAssertEqual(model.lines, WhatsNewLines.current(bundle: appBundle), "\(running.token): the newest release the build shows")
         }
+        XCTAssertFalse(expected.isEmpty)
         XCTAssertNotEqual(newest.lines, releases[0].lines, "not the first release's lines")
+    }
+
+    /// The release about the sharing rule names its feature, so a build without the build switch (every App Store build
+    /// before the owner's go) shows the newest release before it, never a half-empty screen and never the sharing words.
+    func testTheSharingReleaseIsShownOnlyWhileTheBuildSwitchIsOn() throws {
+        let releases = WhatsNewLines.releases(bundle: appBundle)
+        let sharing = try XCTUnwrap(releases.last { $0.requires == WhatsNewLines.sharingAlwaysOnFeature }, "the release about sharing")
+        let before = try XCTUnwrap(releases.last { $0.requires == nil }, "a release every build shows")
+        let newestOverall = try XCTUnwrap(releases.last, "the newest release")
+        // Later neutral releases may follow the sharing one: it is gated, not necessarily the newest.
+        XCTAssertGreaterThan(sharing.release, 0)
+        XCTAssertGreaterThanOrEqual(newestOverall.release, sharing.release)
+        let withSwitch = try XCTUnwrap(WhatsNewLines.newest(bundle: appBundle, features: [WhatsNewLines.sharingAlwaysOnFeature]))
+        XCTAssertEqual(withSwitch.release, newestOverall.release, "switch on: every release is included")
+        if newestOverall.requires == WhatsNewLines.sharingAlwaysOnFeature {
+            XCTAssertEqual(withSwitch.release, sharing.release)
+        }
+        let withoutSwitch = try XCTUnwrap(WhatsNewLines.newest(bundle: appBundle, features: []))
+        XCTAssertNil(withoutSwitch.requires, "switch off: the sharing release is skipped")
+        XCTAssertNotEqual(withoutSwitch.release, sharing.release)
+        XCTAssertEqual(withoutSwitch.release, before.release, "switch off: the newest release without the feature")
+        XCTAssertEqual(WhatsNewLines.newest(bundle: appBundle, features: ["another"])?.release, before.release)
+        XCTAssertEqual(WhatsNewLines.keys(bundle: appBundle, features: []), before.lines)
+        for language in ["en", "de"] {
+            let strings = try XCTUnwrap(appBundle.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
+            let texts = WhatsNewLines.lines(keys: sharing.lines, strings: strings)
+            XCTAssertEqual(texts.count, 2, language)
+            let offTexts = WhatsNewLines.lines(keys: before.lines, strings: strings)
+            for line in offTexts {
+                XCTAssertFalse(line.lowercased().contains("community"), "\(language): the neutral lines say nothing about the numbers")
+            }
+        }
+    }
+
+    /// What the sharing release says is true and promises nothing is lost: no "need", "stop" or "only works".
+    func testTheSharingLinesSayOnlyWhatIsTrue() throws {
+        let sharing = try XCTUnwrap(WhatsNewLines.releases(bundle: appBundle).last { $0.requires == WhatsNewLines.sharingAlwaysOnFeature })
+        let english = try XCTUnwrap(appBundle.path(forResource: "en", ofType: "lproj").flatMap(Bundle.init(path:)))
+        let german = try XCTUnwrap(appBundle.path(forResource: "de", ofType: "lproj").flatMap(Bundle.init(path:)))
+        let en = WhatsNewLines.lines(keys: sharing.lines, strings: english)
+        let de = WhatsNewLines.lines(keys: sharing.lines, strings: german)
+        XCTAssertTrue(en[0].contains("community numbers") && en[0].contains("at least 3 people"), en[0])
+        XCTAssertTrue(en[1].contains("Subscribers can switch sharing off"), en[1])
+        XCTAssertTrue(de[0].contains("Community-Werte") && de[0].contains("ab 3 Personen"), de[0])
+        XCTAssertTrue(de[1].contains("ausschalten"), de[1])
+        for line in en + de {
+            for word in ["need", "stop", "only works", "ohne Teilen", "sonst", "funktioniert nur", "consent", "agree", "Zustimmung"] {
+                XCTAssertFalse(line.contains(word), "\(line): \(word)")
+            }
+        }
     }
 
     /// The file is the one source: releases numbered 1, 2, 3 ... in order, dated, naming their tasks, each line's key
@@ -104,7 +156,8 @@ final class WhatsNewTests: XCTestCase {
             lastDate = release.date
             XCTAssertFalse(release.tasks.isEmpty)
             for task in release.tasks {
-                XCTAssertNotNil(task.wholeMatch(of: /M[0-9]+-T[0-9]+/), task)
+                // A task split in parts keeps a letter after its number (M19-T75b).
+                XCTAssertNotNil(task.wholeMatch(of: /M[0-9]+-T[0-9]+[a-z]?/), task)
             }
         }
     }

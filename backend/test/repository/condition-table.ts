@@ -2,12 +2,12 @@
 // subscription tests (M4-T10) and the CoffeeDB lookup store (M7-T74): GetItem, PutItem
 // (with a condition), Query (one partition, optional begins_with on the sort key),
 // DeleteItem, UpdateItem (with a condition), BatchWriteItem (deletes and puts) and
-// TransactWriteItems (Put, Update, ConditionCheck, all or nothing). Update grammar: `SET a = :v, b = if_not_exists(b, :v)`
+// TransactWriteItems (Put, Update, Delete, ConditionCheck, all or nothing). Update grammar: `SET a = :v, b = if_not_exists(b, :v)`
 // and `ADD c :n` (numbers). Condition grammar: attribute_exists, attribute_not_exists, contains(list, :v),
 // = <> < <= > >=, AND, OR and parentheses, with #names, :values and dotted paths.
 // Anything else throws, so a test notices a new expression shape.
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
-import { BatchWriteCommand, DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchGetCommand, BatchWriteCommand, DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 
 export type Doc = Record<string, unknown>;
@@ -80,7 +80,7 @@ export function evaluate(expression: string, item: Doc | undefined, names: Names
       case '<>':
         return left !== right;
       default: {
-        if (typeof left !== 'number' || typeof right !== 'number') return fail('ordering needs numbers');
+        if (!((typeof left === 'number' && typeof right === 'number') || (typeof left === 'string' && typeof right === 'string'))) return fail('ordering needs two numbers or two strings');
         if (op === '<') return left < right;
         if (op === '<=') return left <= right;
         if (op === '>') return left > right;
@@ -117,10 +117,10 @@ const id = (key: { pk: string; sk: string }): string => `${key.pk}\u0000${key.sk
 const SET_CLAUSE = /^(#?\w+) = (?:if_not_exists\((#?\w+), (:\w+)\)|(:\w+))$/;
 const ADD_CLAUSE = /^(#?\w+) (:\w+)$/;
 
-/** Applies `SET ... [ADD ...]` or `ADD ...` to `base`; throws on any other shape. */
+/** Applies `SET ... [REMOVE a, b] [ADD ...]`, `REMOVE ...` or `ADD ...` to `base`; throws on any other shape. */
 export function applyUpdate(expression: string, base: Doc, names: Names = {}, values: Values = {}): Doc {
-  const match = /^(?:SET (.+?))?\s*(?:ADD (.+))?$/.exec(expression.trim());
-  if (match === null || (match[1] === undefined && match[2] === undefined)) fail(`update expression ${expression}`);
+  const match = /^(?:SET (.+?))?\s*(?:REMOVE (.+?))?\s*(?:ADD (.+))?$/.exec(expression.trim());
+  if (match === null || (match[1] === undefined && match[2] === undefined && match[3] === undefined)) fail(`update expression ${expression}`);
   const name = (token: string): string => (token.startsWith('#') ? (names[token] ?? fail(`unknown name ${token}`)) : token);
   const value = (token: string): unknown => (Object.hasOwn(values, token) ? values[token] : fail(`unknown value ${token}`));
   const next: Doc = structuredClone(base);
@@ -137,7 +137,11 @@ export function applyUpdate(expression: string, base: Doc, names: Names = {}, va
       next[target] = structuredClone(value(set[4] ?? ''));
     }
   }
-  const adds = match[2] === undefined ? [] : match[2].split(/,\s*/);
+  for (const target of match[2] === undefined ? [] : match[2].split(/,\s*/)) {
+    if (!/^#?\w+$/.test(target.trim())) fail(`remove clause ${target}`);
+    Reflect.deleteProperty(next, name(target.trim()));
+  }
+  const adds = match[3] === undefined ? [] : match[3].split(/,\s*/);
   for (const clause of adds) {
     const add = ADD_CLAUSE.exec(clause.trim());
     if (add === null) fail(`add clause ${clause}`);
@@ -157,6 +161,11 @@ export class ConditionTable {
   /** Called once before the next TransactWriteItems is evaluated: a place to let a concurrent write in. */
   public beforeTransaction: (() => void) | undefined;
   public gets = 0;
+  /** The next this-many TransactWriteItems are cancelled as `TransactionConflict` (a concurrent transaction on an item), writing nothing. */
+  public conflictNext = 0;
+  /** The most items one Query reads before it answers with a LastEvaluatedKey (DynamoDB's 1 MB page); unlimited when undefined. */
+  public pageSize: number | undefined;
+  public queries = 0;
   /** Single PutItem calls, and puts inside BatchWriteItem calls. */
   public puts = 0;
   public batchPuts = 0;
@@ -196,11 +205,26 @@ export class ConditionTable {
     if (command instanceof QueryCommand) {
       const values = command.input.ExpressionAttributeValues ?? {};
       const prefix = values[':prefix'] as string | undefined;
-      const found = [...this.items.values()]
-        .filter((item) => item.pk === values[':pk'] && (prefix === undefined || String(item.sk).startsWith(prefix)))
-        .sort((a, b) => String(a.sk).localeCompare(String(b.sk)))
+      const between = /\bBETWEEN\b/.test(command.input.KeyConditionExpression ?? '');
+      this.queries += 1;
+      const filter = command.input.FilterExpression;
+      const inRange = [...this.items.values()]
+        .filter((item) => item.pk === values[':pk'])
+        .filter((item) => prefix === undefined || String(item.sk).startsWith(prefix))
+        .filter((item) => !between || (String(item.sk) >= String(values[':from']) && String(item.sk) <= String(values[':to'])))
+        .sort((a, b) => (String(a.sk) < String(b.sk) ? -1 : String(a.sk) > String(b.sk) ? 1 : 0));
+      const ordered = command.input.ScanIndexForward === false ? inRange.reverse() : inRange;
+      const startKey = command.input.ExclusiveStartKey as { sk?: string } | undefined;
+      const from = startKey?.sk === undefined ? 0 : ordered.findIndex((item) => String(item.sk) === startKey.sk) + 1;
+      // DynamoDB: Limit counts the items read, the filter then drops some of them.
+      const cap = command.input.Limit === undefined ? this.pageSize : Math.min(command.input.Limit, this.pageSize ?? Infinity);
+      const read = ordered.slice(from, cap === undefined ? undefined : from + cap);
+      const last = read.at(-1);
+      const more = from + read.length < ordered.length;
+      const found = read
+        .filter((item) => filter === undefined || evaluate(filter, item, command.input.ExpressionAttributeNames, values))
         .map((item) => structuredClone(item));
-      return { Items: found };
+      return { Items: found, ...(cap !== undefined && more && last !== undefined ? { LastEvaluatedKey: { pk: last.pk, sk: last.sk } } : {}) };
     }
     if (command instanceof PutCommand) {
       this.puts += 1;
@@ -235,6 +259,17 @@ export class ConditionTable {
       this.items.delete(id(key));
       return {};
     }
+    if (command instanceof BatchGetCommand) {
+      this.gets += 1;
+      const responses: Record<string, Doc[]> = {};
+      for (const [table, request] of Object.entries(command.input.RequestItems ?? {})) {
+        responses[table] = (request.Keys ?? []).flatMap((key) => {
+          const found = this.items.get(id(key as { pk: string; sk: string }));
+          return found === undefined ? [] : [structuredClone(found)];
+        });
+      }
+      return { Responses: responses };
+    }
     if (command instanceof BatchWriteCommand) {
       for (const requests of Object.values(command.input.RequestItems ?? {})) {
         for (const request of requests) {
@@ -260,9 +295,14 @@ export class ConditionTable {
     const hook = this.beforeTransaction;
     this.beforeTransaction = undefined;
     hook?.();
+    if (this.conflictNext > 0) {
+      this.conflictNext -= 1;
+      throw new TransactionCanceledException({ message: 'cancelled', $metadata: {}, CancellationReasons: entries.map(() => ({ Code: 'TransactionConflict' })) });
+    }
     const staged = new Map<string, Doc>();
+    const removed = new Set<string>();
     const codes = entries.map((entry): string => {
-      const op = entry.Put ?? entry.Update ?? entry.ConditionCheck ?? fail('unexpected transaction item');
+      const op = entry.Put ?? entry.Update ?? entry.Delete ?? entry.ConditionCheck ?? fail('unexpected transaction item');
       const key = (entry.Put === undefined ? op.Key : (op.Item as Doc)) as { pk: string; sk: string };
       const current = this.items.get(id(key));
       const condition = op.ConditionExpression as string | undefined;
@@ -270,6 +310,7 @@ export class ConditionTable {
       const values = op.ExpressionAttributeValues as Values | undefined;
       if (condition !== undefined && !evaluate(condition, current, names, values)) return 'ConditionalCheckFailed';
       if (entry.Put !== undefined) staged.set(id(key), structuredClone(op.Item as Doc));
+      if (entry.Delete !== undefined) removed.add(id(key));
       if (entry.Update !== undefined) {
         const base = staged.get(id(key)) ?? current ?? { ...key };
         staged.set(id(key), applyUpdate(String(op.UpdateExpression), base, names, values));
@@ -279,6 +320,7 @@ export class ConditionTable {
     if (codes.some((code) => code !== 'None')) {
       throw new TransactionCanceledException({ message: 'cancelled', $metadata: {}, CancellationReasons: codes.map((Code) => ({ Code })) });
     }
+    for (const key of removed) this.items.delete(key);
     for (const [key, item] of staged) this.items.set(key, item);
     return {};
   }

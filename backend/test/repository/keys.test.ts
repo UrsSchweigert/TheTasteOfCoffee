@@ -32,7 +32,9 @@ import {
   brewKey,
   brewRefKey,
   beanLabelPhotoKey,
+  brewKeyV2,
   brewSortKey,
+  brewSortKeyV2,
   fixedWidthUtc,
   labelPhotoCountKey,
   labelPhotoKey,
@@ -199,8 +201,15 @@ describe('brew sort key', () => {
     expect(() => brewSortKey(value as string, ID)).toThrow(InvalidKeyError);
   });
 
+  it('builds the v2 key from the id alone, in the caller partition, and rejects a bad id (ADR 0103)', () => {
+    expect(brewKeyV2(USER, ID)).toEqual({ pk: userPk(USER), sk: `BREW#${ID}` });
+    expect(brewSortKeyV2(ID)).toBe(`BREW#${ID}`);
+    for (const bad of ['', 'x', `${ID}#`, ID.toLowerCase()]) expect(() => brewSortKeyV2(bad)).toThrow(InvalidKeyError);
+  });
+
   it('round-trips through its parser', () => {
     expect(parseBrewSortKey(brewSortKey('2026-11-25T10:15:30Z', ID))).toEqual({
+      layout: 'v1',
       brewedAtUtc: '2026-11-25T10:15:30.000Z',
       brewId: ID,
     });
@@ -394,9 +403,11 @@ describe('sort key parsers', () => {
     for (const sk of ['', '#', 'PROFILE', `SHELF#${ID}#x`, `RECIPE#${ID}`, `BREWID#${ID}`, `USER#${OTHER_SUB}`]) {
       expect(parseShelfSortKey(sk)).toBeUndefined();
     }
-    for (const sk of ['', `BREWID#${ID}`, `BREW#${ID}`, `BREW#2026-13-45T09:15:30.000Z#${ID}`, `BREW#2026-11-25T09:15:30Z#${ID}`]) {
+    for (const sk of ['', `BREWID#${ID}`, `BREW#${ID}#`, `BREW#${ID.slice(1)}`, `BREW#${ID}0`, `BREW#2026-13-45T09:15:30.000Z#${ID}`, `BREW#2026-11-25T09:15:30Z#${ID}`]) {
       expect(parseBrewSortKey(sk)).toBeUndefined();
     }
+    // ADR 0103: the v2 brew key is the id alone; the two layouts are told apart by their patterns.
+    expect(parseBrewSortKey(`BREW#${ID}`)).toEqual({ layout: 'v2', brewId: ID });
     expect(parseRecipeSortKey(`SHELF#${ID}`)).toBeUndefined();
     expect(parseReviewQueueSortKey(`2026-02-30T09:15:30.000Z#${BEAN}`)).toBeUndefined();
   });

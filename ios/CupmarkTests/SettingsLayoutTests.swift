@@ -14,8 +14,8 @@ final class SettingsLayoutTests: XCTestCase {
     /// M7-T136), now in groups.
     func testEveryExistingRowStandsInExactlyOneGroup() {
         let before: Set<SettingsRow> = [
-            .consent, .nearby, .photoBackup, .methods, .subscription, .notes, .feedback, .export, .whatsNew, .explainerVideo, .sources, .localData,
-            .signOut, .deleteAccount, .testData, .freshnessReminders
+            .consent, .shelfStatistics, .coach, .coachReview, .nearby, .photoBackup, .methods, .subscription, .notes, .feedback, .export, .whatsNew, .explainerVideo, .sources, .localData,
+            .signOut, .deleteAccount, .testData, .rateApp, .freshnessReminders
         ]
         XCTAssertEqual(Set(SettingsRow.allCases), before, "a row was added or lost")
         let listed = SettingsLayout.groups.flatMap { group in SettingsLayout.rows(in: group) }
@@ -37,6 +37,7 @@ final class SettingsLayoutTests: XCTestCase {
         XCTAssertEqual(SettingsLayout.group(of: .sources), .about)
         XCTAssertEqual(SettingsLayout.group(of: .feedback), .about)
         XCTAssertEqual(SettingsLayout.group(of: .whatsNew), .about)
+        XCTAssertEqual(SettingsLayout.group(of: .rateApp), .about)
         for group in SettingsGroup.allCases {
             XCTAssertFalse(SettingsLayout.rows(in: group).isEmpty, "\(group) is an empty group")
         }

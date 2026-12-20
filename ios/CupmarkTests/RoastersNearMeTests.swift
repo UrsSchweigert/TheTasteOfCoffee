@@ -7,12 +7,13 @@ import XCTest
 /// small fixture in the format of `contracts/reference/cities.v1.tsv`; every roaster is made up.
 @MainActor
 final class RoastersNearMeTests: XCTestCase {
-    nonisolated(unsafe) private var servers: [StubServer] = []
+    private var servers: [StubServer] = []
     private var appBundle: Bundle { Bundle(for: AppBundleToken.self) }
 
     override func tearDown() async throws {
         servers = []
-        try await super.tearDown()
+        // No super call: XCTest\'s own async tearDown only reports success (it does nothing else), and calling it
+        // from the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private let munich = NearbyCoordinate(latitude: 48.1374, longitude: 11.5755)

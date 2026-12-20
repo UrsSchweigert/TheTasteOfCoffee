@@ -26,11 +26,19 @@ import { NAME_PREFIX, REGION } from './config.ts';
 import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
 import { REVIEW_QUEUE_INDEX } from './data.ts';
+import { COACH_REVIEW_SWITCH_ENV, coachReviewSwitchParameter, coachReviewSwitchReadStatement } from './coach.ts';
 import { cupmarkFunction } from './functions.ts';
 import { CupmarkAdminCapture } from './admin-capture.ts';
 import { CupmarkAdminTutorials, TUTORIAL_PHOTO_PREFIX } from './tutorials.ts';
 import { CupmarkAdminHighlight } from './admin-highlight.ts';
 import { CupmarkAdminSite } from './admin-site.ts';
+import {
+  SHELF_STATS_LEADING_KEYS,
+  SHELF_STATS_READ_ACTIONS,
+  SHELF_STATS_SWITCH_ENV,
+  shelfStatsSwitchParameter,
+  shelfStatsSwitchReadStatement,
+} from './shelf-stats.ts';
 import { ACCESS_TOKEN_VALIDITY, ID_TOKEN_VALIDITY } from './identity.ts';
 
 /** Physical name of the admin pool: `cupmark-<stage>-operator` (ADR 0048). */
@@ -49,6 +57,26 @@ export const ADMIN_GROUP_NAME = 'admins';
 /** Exactly the DynamoDB actions of backend/src/repository/admin-repository.ts (reads only). */
 export const ADMIN_READ_TABLE_ACTIONS = ['dynamodb:GetItem', 'dynamodb:Query'] as const;
 export const ADMIN_READ_INDEX_ACTIONS = ['dynamodb:Query'] as const;
+/**
+ * The partition-key prefixes the admin read role may touch on the table (`dynamodb:LeadingKeys`, M19-T31; docs/05, IAM).
+ * Derived from the key builders of the handler's read modules by test/admin-leading-keys.test.ts, which fails when this
+ * list and the code disagree. The index statement has no such condition (the key is that of the index).
+ */
+export const ADMIN_READ_LEADING_KEYS: readonly string[] = [
+  'AUDIT#*',
+  'AUDIT_SUBJECT#*',
+  'BARCODE#*',
+  'BEAN#*',
+  'CONFIG#*',
+  'CONTRIBUTION#*',
+  'CURATED_ENTRIES*',
+  'CURATED_MAKERS*',
+  'DELETED#*',
+  'MODERATED_BEANS*',
+  'PLACEMENT#*',
+  'TUTORIAL_UPLOAD#*',
+  'USER#*',
+];
 /** The one S3 action of the admin read role (ADR 0092 point 5; docs/05): a read of one object, on `tutorial/*` only. */
 export const ADMIN_READ_PHOTO_ACTIONS = ['s3:GetObject'] as const;
 
@@ -71,6 +99,10 @@ export const ADMIN_READ_ROUTES: readonly string[] = [
   '/admin/thresholds',
   // The draft picture preview of the Tutorials page (ADR 0092 point 5, M10-T20): the function reads `tutorial/*` only.
   '/admin/photos/{photo_id}',
+  // The operator-only shelf statistics (ADR 0086 point 2): read behind the stage switch, off by default.
+  '/admin/shelf_stats',
+  // The operator-only list of coach session records (ADR 0078 addendum section 7): read behind the review switch, off by default.
+  '/admin/coach_sessions',
 ];
 
 export interface AdminLimits {
@@ -194,9 +226,17 @@ export class CupmarkAdmin extends Construct {
         TABLE_NAME: data.table.tableName,
         OPERATOR_CLIENT_ID: this.client.userPoolClientId,
         PHOTO_BUCKET: data.photoBucket.bucketName,
+        [SHELF_STATS_SWITCH_ENV]: shelfStatsSwitchParameter(stage),
+        [COACH_REVIEW_SWITCH_ENV]: coachReviewSwitchParameter(stage),
       },
       statements: [
-        new iam.PolicyStatement({ sid: 'Table', actions: [...ADMIN_READ_TABLE_ACTIONS], resources: [tableArn] }),
+        new iam.PolicyStatement({
+          sid: 'Table',
+          actions: [...ADMIN_READ_TABLE_ACTIONS],
+          resources: [tableArn],
+          // M19-T31: only the partitions this function reads (the other roles follow later, role by role).
+          conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...ADMIN_READ_LEADING_KEYS] } },
+        }),
         // The operator previews a draft tutorial photo through GET /admin/photos/{photo_id} (ADR 0092 point 5): read one
         // object of the tutorial prefix. No other prefix, no list, no write, no delete.
         new iam.PolicyStatement({
@@ -204,6 +244,21 @@ export class CupmarkAdmin extends Construct {
           actions: [...ADMIN_READ_PHOTO_ACTIONS],
           resources: [data.photoBucket.arnForObjects(`${TUTORIAL_PHOTO_PREFIX}*`)],
         }),
+        // ADR 0086: the statistics items of the one admin-only partition, read only (Query and GetItem, no Scan).
+        new iam.PolicyStatement({
+          sid: 'ShelfStatsRead',
+          actions: [...SHELF_STATS_READ_ACTIONS],
+          resources: [tableArn],
+          conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...SHELF_STATS_LEADING_KEYS] } },
+        }),
+        // The one SSM exception of this role: a read of the shelf statistics switch, by its exact ARN.
+        shelfStatsSwitchReadStatement(this, stage),
+        // The other SSM exception: the coach review switch, by its exact ARN. The session records are read through the one
+        // Query of the statement below (the index partition COACH_REVIEW#ALL); the table statement above names no COACH_REVIEW#
+        // partition, so a record cannot be read by review key.
+        coachReviewSwitchReadStatement(this, stage),
+        // The index is the review queue of every kind (feedback, unverified beans, contributions, photos) and, since ADR 0078, the
+        // coach session records; it is unconditional because this role legitimately reads each of those partitions.
         new iam.PolicyStatement({
           sid: 'FeedbackIndex',
           actions: [...ADMIN_READ_INDEX_ACTIONS],

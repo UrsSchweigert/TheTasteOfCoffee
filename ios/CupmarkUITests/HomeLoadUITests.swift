@@ -20,7 +20,7 @@ final class HomeLoadUITests: XCTestCase {
             UITestKit.screenArgument, "shelf", "-CupmarkNoParticles",
             "-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "ok",
             "-CupmarkUITestEntitlement", "subscribed", "-CupmarkUITestRankings", "ok",
-            "-CupmarkUITestReduceMotion",
+            "-CupmarkUITestReduceMotion", UITestKit.trafficArgument,
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ] + extra + (animations ? [] : [UITestKit.noAnimationsArgument])
         app.launch()
@@ -70,10 +70,16 @@ final class HomeLoadUITests: XCTestCase {
         XCTAssertFalse(element("nearby-searching", in: app).exists, "a searching card showed: the strip was not held")
         let watched = ["home-your-week", "nearby-roasters-header", "home-explore-near"]
         let first = frames(watched, in: app)
-        for _ in 0..<10 {
-            Thread.sleep(forTimeInterval: 0.3)
+        // Watched until the positive sign that the held answers are all in (the stub answered every request, the reveal
+        // has run): the frames are the same at every look on the way, and at five looks (a second) in a row after it.
+        var calm = 0
+        UITestKit.poll(timeout: 10, interval: 0.2) {
             assertSame(first, frames(watched, in: app), "after the first draw")
+            let answered = UITestKit.waitForStubAnswers(in: app, timeout: 0)
+            calm = answered ? calm + 1 : 0
+            return calm >= 5
         }
+        XCTAssertGreaterThanOrEqual(calm, 5, "the stub did not finish its answers")
         // Further down, the rest of the group is there without a wait of its own.
         XCTAssertTrue(UITestKit.scrollUntilHittable(element("home-new-today-header", in: app), in: app), "Highlight of the day")
         XCTAssertGreaterThan(app.buttons.matching(identifier: "home-new-today-card").count, 0, "its bags")
@@ -87,7 +93,10 @@ final class HomeLoadUITests: XCTestCase {
     func testTheHighlightDoesNotChangeWhenTheAppComesBackTheSameDay() throws {
         let app = launch()
         let header = element("home-new-today-header", in: app)
-        XCTAssertTrue(header.waitForExistence(timeout: 30), "Highlight of the day")
+        // The header can start below the rows the list has built (the community tags under the shelf make the top taller):
+        // scroll until it is there, then to the middle.
+        XCTAssertTrue(element("home-your-week", in: app).waitForExistence(timeout: 30), "the title screen")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(header, in: app), "Highlight of the day")
         XCTAssertTrue(UITestKit.scrollToMiddle(header, in: app), "Highlight of the day in reach")
         let cards = app.buttons.matching(identifier: "home-new-today-card")
         XCTAssertEqual(cards.count, 3)
@@ -95,8 +104,14 @@ final class HomeLoadUITests: XCTestCase {
         let watched = ["home-new-today-header", "home-community-header"]
         let first = frames(watched, in: app)
         let cardFrames = cards.allElementsBoundByIndex.map(\.frame)
-        Thread.sleep(forTimeInterval: 2)
-        assertSame(first, frames(watched, in: app), "while the screen stays")
+        // Watched until the positive sign that every request is answered, at five looks (a second) in a row.
+        var calm = 0
+        UITestKit.poll(timeout: 10, interval: 0.2) {
+            assertSame(first, frames(watched, in: app), "while the screen stays")
+            calm = UITestKit.waitForStubAnswers(in: app, timeout: 0) ? calm + 1 : 0
+            return calm >= 5
+        }
+        XCTAssertGreaterThanOrEqual(calm, 5, "the stub did not finish its answers")
 
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10) || app.wait(for: .runningBackgroundSuspended, timeout: 10))
@@ -128,7 +143,7 @@ final class HomeLoadUITests: XCTestCase {
         XCTAssertFalse(app.activityIndicators.firstMatch.exists, "no spinner in the held place")
         let before = community.frame
         XCTAssertTrue(app.buttons.matching(identifier: "home-new-today-card").firstMatch.waitForExistence(timeout: 30), "the highlight came")
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertEqual(community.frame.minY, before.minY, accuracy: Self.tolerance, "Community moved when the highlight came")
+        // Positive sign: the frame of Community stands still after the highlight came, then it is compared.
+        XCTAssertEqual(UITestKit.settledFrame(of: community).minY, before.minY, accuracy: Self.tolerance, "Community moved when the highlight came")
     }
 }

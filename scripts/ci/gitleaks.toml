@@ -1,0 +1,23 @@
+# Secret scan config (M19-T3, invariant 8). Used by scripts/ci/gitleaks.sh.
+# Starts from the built-in rule set. The allowlist is path-based, one exact file or a narrow
+# directory at a time; it never covers ios/, backend/, infra/ or docs/ as a whole
+# (scripts/ci/gitleaks.test.mjs pins that).
+title = "cupmark"
+
+[extend]
+useDefault = true
+
+# Test files that hold made-up credentials on purpose (fake AWS-shaped keys, placeholder session
+# tokens, a sample JWT). Exact files only, each with a reason; a new test fake is added here by hand.
+[[allowlists]]
+description = "Made-up credentials in test code (exact files, no directory or wildcard over a source tree)"
+paths = [
+  '''^admin/test/tutorials-helpers\.ts$''',                   # fake presigned-POST fields
+  '''^backend/test/admin/capture-support\.ts$''',            # fake X-Amz-Security-Token
+  '''^backend/test/images/tutorial-photo-store\.test\.ts$''', # fake session token
+  '''^backend/test/images/capture-photo-store\.test\.ts$''',  # fake session token
+  '''^backend/test/images/label-photo-store\.test\.ts$''',    # fake session token
+  '''^infra/test/deploy-scripts\.test\.ts$''',                # sample JWT with no real signature
+  '''^ios/CupmarkTests/Support/LabelPhotoFakes\.swift$''',    # placeholder session token
+  '''^scripts/art-tutorials\.test\.mjs$''',                   # fake API key for the redaction test
+]

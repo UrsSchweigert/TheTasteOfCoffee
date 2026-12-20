@@ -26,7 +26,7 @@ final class BagPhotosModelTests: XCTestCase {
 
     private func secondBag(in store: AccountStore) throws -> StoredShelfEntry {
         let beanID = "01JD00000000000000000BEAN2"
-        let bean = StoredBean(API.Bean(
+        var bean = StoredBean(API.Bean(
             beanId: beanID,
             vocabularyVersion: Vocabulary.version,
             verified: false,
@@ -36,19 +36,19 @@ final class BagPhotosModelTests: XCTestCase {
             pickedAttributes: API.BeanAttributes(process: try StoreFixtures.first(Vocabulary.Process.self)),
             operatorAttributes: API.BeanAttributes()
         ))
-        try store.addBean(bean, syncState: .synced)
-        let bag = StoredShelfEntry(
+        try store.addBean(&bean, syncState: .synced)
+        var bag = StoredShelfEntry(
             API.ShelfEntryInput(vocabularyVersion: Vocabulary.version, beanId: beanID, purchaseDate: try StoreFixtures.day("2026-10-02")),
             serverID: "01JD00000000000000000SHEF2"
         )
-        try store.addShelfEntry(bag, bean: bean, syncState: .synced)
+        try store.addShelfEntry(&bag, bean: bean, syncState: .synced)
         return bag
     }
 
     @discardableResult
     private func brew(in store: AccountStore, on entry: StoredShelfEntry, photoAt minutes: [Int]) throws -> StoredBrew {
-        let brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: nil)
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: nil)
+        try store.addBrew(&brew, shelfEntry: entry)
         for minute in minutes {
             try store.addBrewPhoto(to: brew, jpeg: try BrewPhotoFixtures.photo(), createdAt: BrewPhotoFixtures.at(minute: minute))
         }

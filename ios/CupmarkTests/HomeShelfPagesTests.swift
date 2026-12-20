@@ -4,6 +4,7 @@ import XCTest
 /// The paged community shelf (M14-T54, owner 2026-12-10: "a paginated swipe shelf", `docs/design/home-shelf-boards.md`):
 /// four bags to a page in the server's order, the last page with the rest, no page for no bag; fewer bags to a page at
 /// the accessibility sizes so a page never scrolls; the shelf's height with and without the page dots.
+@MainActor
 final class HomeShelfPagesTests: XCTestCase {
     private let accuracy: CGFloat = 0.01
 

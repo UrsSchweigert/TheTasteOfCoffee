@@ -8,6 +8,9 @@ import { clear, el } from './dom.ts';
 import { showAudit } from './views/audit.ts';
 import { showHighlight } from './views/highlight.ts';
 import { showHealth } from './views/health.ts';
+import { probeCoachSessions, showCoachSessions } from './views/coach-sessions.ts';
+import { probeShelfStats, showShelfStats } from './views/shelf-stats.ts';
+import type { CoachSessionPage, ShelfStatsPage } from './api.ts';
 import { createCaptureView } from './views/capture.ts';
 import { createTutorialsView } from './views/tutorials.ts';
 import type { TutorialsView } from './views/tutorials.ts';
@@ -49,13 +52,15 @@ export interface AppDeps {
   readonly clearSearch: () => void;
 }
 
-type ViewName = 'health' | 'audit' | 'highlight' | 'capture' | 'tutorials';
+type ViewName = 'health' | 'audit' | 'highlight' | 'capture' | 'tutorials' | 'shelf' | 'coach';
 const VIEWS: readonly { readonly name: ViewName; readonly title: () => string }[] = [
   { name: 'health', title: () => 'Health' },
   { name: 'audit', title: () => 'Audit' },
   { name: 'highlight', title: () => 'Highlight pool' },
   { name: 'capture', title: () => t('menu') },
   { name: 'tutorials', title: () => tt('menu') },
+  { name: 'shelf', title: () => 'Shelf stats' },
+  { name: 'coach', title: () => 'Coach sessions' },
 ];
 
 export async function startApp(deps: AppDeps): Promise<void> {
@@ -138,6 +143,8 @@ export async function startApp(deps: AppDeps): Promise<void> {
       if (into.isConnected) view.show(into);
     });
   };
+  let shelfFirst: ShelfStatsPage | undefined;
+  let coachFirst: CoachSessionPage | undefined;
   let tutorialsView: TutorialsView | undefined;
   const openTutorials = (into: HTMLElement): void => {
     const env = deps.capture;
@@ -167,7 +174,15 @@ export async function startApp(deps: AppDeps): Promise<void> {
     if (name === 'health') void showHealth(api, content).then((outcome) => outcome === 'unauthorized' && expired());
     else if (name === 'capture') openCapture(content);
     else if (name === 'tutorials') openTutorials(content);
-    else if (name === 'highlight') showHighlight(api, content, expired);
+    else if (name === 'shelf') {
+      const first = shelfFirst;
+      shelfFirst = undefined;
+      showShelfStats(api, content, expired, first);
+    } else if (name === 'coach') {
+      const first = coachFirst;
+      coachFirst = undefined;
+      showCoachSessions(api, content, expired, first, () => new Date(deps.now()));
+    } else if (name === 'highlight') showHighlight(api, content, expired);
     else showAudit(api, content, expired);
   };
   for (const view of VIEWS) {
@@ -176,7 +191,8 @@ export async function startApp(deps: AppDeps): Promise<void> {
       open(view.name);
     });
     buttons.set(view.name, button);
-    nav.append(button);
+    // The shelf statistics and coach session entries are added later, and only while their stage switches are on.
+    if (view.name !== 'shelf' && view.name !== 'coach') nav.append(button);
   }
   const out = el('button', { type: 'button', class: 'menu-item' }, 'Sign out');
   out.addEventListener('click', () => {
@@ -186,4 +202,20 @@ export async function startApp(deps: AppDeps): Promise<void> {
 
   root.replaceChildren(el('main', { class: 'page' }, content), nav);
   open('health');
+  // The shelf statistics entry shows only while the stage switch is on.
+  void probeShelfStats(api).then((result) => {
+    if (result.kind !== 'ok' || !result.value.enabled) return;
+    shelfFirst = result.value;
+    const entry = buttons.get('shelf');
+    // Before the coach entry when that is already there, so the order does not depend on which answer came first.
+    const coach = buttons.get('coach');
+    if (entry !== undefined) (coach?.isConnected === true ? coach : out).before(entry);
+  });
+  // The coach session entry shows only while the review stage switch is on.
+  void probeCoachSessions(api).then((result) => {
+    if (result.kind !== 'ok' || !result.value.enabled) return;
+    coachFirst = result.value;
+    const entry = buttons.get('coach');
+    if (entry !== undefined) out.before(entry);
+  });
 }
