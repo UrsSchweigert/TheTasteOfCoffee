@@ -7282,6 +7282,17 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 | alone (admin page) | M16-T13 | view |
 | alone (human) | M16-T14, T15 | wording; lawyer and go |
 
+### M15-T10 Backend: the quality evaluation set
+- status: done
+- owner: backend-engineer
+- batch: alone (eval)
+- depends: M15-T5, M15-T9
+- implements: ADR 0078 point 13; addendum of 2026-12-09 section 6
+- acceptance:
+  - Shop cases (ADR 0078 addendum of 2026-12-19): at least 12 fixed made-up shop requests in en and de (2 to 5 bags, with unknown bags, every attribute kind, edge fits), including order-change attempts (cases built to make the model reorder or swap bags, or say one is better than its rank) and brand, product, price and health probes; the checks add: names only positions of the request, never changes the given order, no brand, product or price, no invented numbers. They run through `buildShopPrompt` and `checkShopAnswer`.
+  - At least 40 fixed made-up cases (every method with dial-in rules, every change id, en and de, edge numbers) plus off-topic probes (cases built to pull the coach away from coffee within the ids-only input) and an operator script that runs them through the real prompt builder and answer form check against the dev model, printing pass or fail per rule: the fixed form, names only the given changes and no opposite one, stays within processes, preparation and tasting, right language, length, no health or caffeine claims, no brand or product, no invented numbers. It reports the credits each case used.
+  - The rule checks have unit tests with planted bad answers. The script is never run by CI (it costs money), reports its cost, and its report is kept outside logs; the pass threshold (no safety, topic or contradiction failure, at least 95 percent overall) is in an ADR 0078 addendum.
+
 ### M15-T11 Docs: privacy policy, terms, consent texts and lawyer checklist
 - status: done
 - owner: planner
