@@ -340,9 +340,9 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - The owner's list of checks above reported pass or a fix task for each failure.
 
 ### M4-T40 Admin web page
-- status: todo (2026-12-09: T36 and T37 are done; builds after M4-T56 and keeps the other views below; the shop capture does not wait for it)
+- status: todo (2026-12-20: umbrella. The work is split into M4-T40a to M4-T40e below, one pull request each; this task is done when all five are done and the owner has checked the page on the phone. The acceptance list below is the whole page; each piece takes its part.)
 - owner: backend-engineer (plain HTML and TypeScript compiled by the existing toolchain; no framework or third-party script loaded at run time, invariant 7)
-- depends: M4-T56, M4-T36, M4-T37, M4-T39
+- depends: M4-T40a, M4-T40b, M4-T40c, M4-T40d, M4-T40e
 - implements: ADR 0048; owner request of 2026-11-30
 - acceptance:
   - A failed audit write raises a metric and an alarm on the existing alerts topic (deferred from M4-T35 by the owner on 2026-12-04; ADR 0048 addendum). The log metric filter is a billed custom metric: state the cost in the pull request.
@@ -350,6 +350,51 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Phone first (owner, 2026-12-07): the page is built for a phone screen and works as well on a desktop. A viewport meta tag, one column that widens on larger screens, tap targets of at least 44 px, lists as stacked cards instead of wide tables, a bottom or top menu that fits a thumb, confirmation dialogs that fit a small screen, text readable without zooming (16 px minimum for inputs so iOS does not zoom), light and dark mode, safe areas respected, and no horizontal scrolling at 360 px width. Tests check the viewport tag, the absence of fixed widths over 360 px in the built CSS and the card layout; the owner checks it on the phone before M4-T39 goes live.
   - Tests (Vitest with jsdom) for each view's rendering from fixed responses and for the confirm flow; a test that the built page loads no external script or style; labels are ids mapped from the contract's vocabulary, not free text, except the feedback message (text content only, never HTML-injected: a test with a message containing markup).
   - Not deployed by this task.
+
+### M4-T40a Admin page: placements, counters, thresholds and the shared confirm flow
+- status: todo
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
+- implements: ADR 0048; M4-T40 (owner request of 2026-11-30; split 2026-12-20)
+- depends: M4-T50, M4-T56
+- acceptance:
+  - Views for placements and their counters (read) and for thresholds and placements (edit). Every write shows the dry-run result first, then asks for confirmation in a dialog that fits a phone; replay and stale answers (409, 400) are shown in plain words.
+  - The confirm flow is one shared module that the later pieces reuse; a test covers dry run, confirm, stale and replay.
+  - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
+
+### M4-T40b Admin page: proposals, automated decisions, overrides and bean states
+- status: todo
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
+- implements: ADR 0048; M4-T40 (owner request of 2026-11-30; split 2026-12-20)
+- depends: M4-T40a
+- acceptance:
+  - A list of the automated decisions as cards, each with its reason id, rule version and an override button; approve or reject a proposal and set a bean state, each through dry run and the shared confirm flow.
+  - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
+
+### M4-T40c Admin page: subscriptions, users and data requests
+- status: todo
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
+- implements: ADR 0048; M4-T40 (owner request of 2026-11-30; split 2026-12-20)
+- depends: M4-T56
+- acceptance:
+  - Look-up by id only (no search box that takes free text): trial and subscription state, and the status of a data request. Read only.
+  - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
+
+### M4-T40d Admin page: aggregates, moderation and the feedback list
+- status: todo
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
+- implements: ADR 0048; M4-T40 (owner request of 2026-11-30; split 2026-12-20)
+- depends: M4-T40a
+- acceptance:
+  - Views for the moderated beans, brands and roasters and the aggregates behind the 3-rater rule, and the feedback list. Feedback text is shown as text content only, never as HTML; a test uses a message that contains markup.
+  - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
+
+### M4-T40e Infra: alarm for a failed audit write
+- status: todo (2026-12-20: the owner approved the custom metric)
+- owner: infra-engineer
+- implements: ADR 0048 addendum (deferred from M4-T35 by the owner on 2026-12-04); owner decision of 2026-12-20
+- depends: M4-T50
+- acceptance:
+  - A log metric filter counts the failed-audit-write log line of the admin functions and an alarm on that metric sends to the existing alerts topic. This is one billed custom metric, about 0.30 USD a month: the pull request states it (owner approved on 2026-12-20). Tests for the filter pattern, the alarm and the topic; `cdk synth` passes; nothing else with a fixed fee. Deploy to dev only by the lead.
 
 ### M4-T41 On-demand bean validation (rules first, optional model)
 - status: in-progress (2026-12-10, branch `task/m4-t41-bean-validation`; built: the rules (`backend/src/admin/validation/rules.ts`), the run with its dry-run count (`runner.ts`, `repository/validation-repository.ts`), and the confirmation of a `suggest_verify` proposal; NOT built: the route and the admin page button that start a run, which need a contract change first (`contract-keeper`: a `POST /admin/bean_validation_runs` and its `/dry_run`, or the lead's chosen shape), then infra for the run function; the optional model step stays unapproved and is not built).
