@@ -692,13 +692,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um diese Änderungen zu erklären, sendet die App nur Kennungen und Zahlen dieses Brews an Amazon Bedrock in der EU: die Methode, deine Bewertungen, die vorgeschlagenen Änderungen, die Brew-Werte und, wenn bekannt, Röstgrad, Aufbereitung, Herkunft und Tage seit der Röstung. Nie dein Name, deine Notizen, Fotos oder dein Ort. Die Antwort gibt keinen Rat zur Gesundheit. Sie wird von einer KI geschrieben und kann falsch sein. Du kannst deine Zustimmung jederzeit in den Einstellungen zurücknehmen."
+            "value" : "Um diese Änderungen oder die Reihenfolge der Packungen bei Hilf mir wählen zu erklären, sendet die App nur Kennungen und Zahlen an Amazon Bedrock in der EU. Zu einem Brew: die Methode, deine Bewertungen, die vorgeschlagenen Änderungen, die Brew-Werte und, wenn bekannt, Röstgrad, Aufbereitung, Herkunft und Tage seit der Röstung. Bei Hilf mir wählen: die Position jeder der 2 bis 5 Packungen in deinem Scan, ihre Merkmals-Kennungen, Rang und Passung und eine kurze Zusammenfassung der Kaffees, die du gut bewertet hast. Nie dein Name, Packungsnamen, Notizen, Fotos oder dein Ort. Die Antwort gibt keinen Rat zur Gesundheit. Sie wird von einer KI geschrieben und kann falsch sein. Du kannst deine Zustimmung jederzeit in den Einstellungen zurücknehmen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To explain these changes, the app sends only ids and numbers of this brew to Amazon Bedrock in the EU: the method, your scores, the suggested changes, the brew numbers and, if known, roast level, process, origin and days since roast. It never sends your name, notes, photos or place. The answer gives no advice on health. It is written by AI and can be wrong. You can withdraw your agreement at any time in Settings."
+            "value" : "To explain these changes or the order of bags in Help me choose, the app sends only ids and numbers to Amazon Bedrock in the EU. For a brew: the method, your scores, the suggested changes, the brew numbers and, if known, roast level, process, origin and days since roast. For Help me choose: the position of each of the 2 to 5 bags in your scan, their attribute ids, rank and fit, and a short summary of the coffees you rated well. It never sends your name, bag names, notes, photos or place. The answer gives no advice on health. It is written by AI and can be wrong. You can withdraw your agreement at any time in Settings."
           }
         }
       }
@@ -980,13 +980,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wir speichern die Kennungen und Zahlen jeder Antwort und die Antwort selbst bis zu 30 Tage lang, ohne dein Konto, um den Coach zu prüfen. Aus, solange du es nicht einschaltest."
+            "value" : "Wir speichern die Kennungen und Zahlen jeder Antwort und die Antwort selbst bis zu 30 Tage lang, ohne deine Nutzer-ID, um den Coach zu prüfen. Aus, solange du es nicht einschaltest."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We keep the ids and numbers of each answer and the answer itself for up to 30 days, without your account, to check the coach. Off unless you switch it on."
+            "value" : "We keep the ids and numbers of each answer and the answer itself for up to 30 days, without your user id, to check the coach. Off unless you switch it on."
           }
         }
       }
@@ -1034,13 +1034,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der KI-Coach erklärt die Änderungen, die die App nach einem bewerteten Brew vorschlägt. Wenn du fragst, sendet die App nur Kennungen und Zahlen dieses Brews an Amazon Bedrock in der EU: die Methode, deine Bewertungen, die vorgeschlagenen Änderungen, die Brew-Werte und, wenn bekannt, Röstgrad, Aufbereitung, Herkunft und Tage seit der Röstung. Nie dein Name, deine Notizen, Fotos oder dein Ort. Antworten schreibt eine KI und sie können falsch sein. Schalte es aus, um deine Zustimmung zurückzunehmen."
+            "value" : "Der KI-Coach erklärt die Änderungen, die die App nach einem bewerteten Brew vorschlägt, und die Reihenfolge der Packungen bei Hilf mir wählen. Wenn du fragst, sendet die App nur Kennungen und Zahlen an Amazon Bedrock in der EU. Zu einem Brew: die Methode, deine Bewertungen, die vorgeschlagenen Änderungen, die Brew-Werte und, wenn bekannt, Röstgrad, Aufbereitung, Herkunft und Tage seit der Röstung. Bei Hilf mir wählen: die Position jeder der 2 bis 5 Packungen in deinem Scan, ihre Merkmals-Kennungen, Rang und Passung und eine kurze Zusammenfassung der Kaffees, die du gut bewertet hast. Nie dein Name, Packungsnamen, Notizen, Fotos oder dein Ort. Antworten schreibt eine KI und sie können falsch sein. Schalte es aus, um deine Zustimmung zurückzunehmen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The AI coach explains the changes the app suggests after a rated brew. When you ask, the app sends only ids and numbers of that brew to Amazon Bedrock in the EU: the method, your scores, the suggested changes, the brew numbers and, if known, roast level, process, origin and days since roast. It never sends your name, notes, photos or place. Answers are written by AI and can be wrong. Switch this off to withdraw your agreement."
+            "value" : "The AI coach explains the changes the app suggests after a rated brew, and the order of bags in Help me choose. When you ask, the app sends only ids and numbers to Amazon Bedrock in the EU. For a brew: the method, your scores, the suggested changes, the brew numbers and, if known, roast level, process, origin and days since roast. For Help me choose: the position of each of the 2 to 5 bags in your scan, their attribute ids, rank and fit, and a short summary of the coffees you rated well. It never sends your name, bag names, notes, photos or place. Answers are written by AI and can be wrong. Switch this off to withdraw your agreement."
           }
         }
       }
@@ -26225,6 +26225,438 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "It stays switched off until you switch it on yourself. Nothing changes for you."
+          }
+        }
+      }
+    },
+    "shop.entry.title" : {
+      "comment" : "Home row that opens Help me choose, shown only while the coach is available.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilf mir, einen Kaffee zu wählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help me choose a coffee"
+          }
+        }
+      }
+    },
+    "shop.entry.hint" : {
+      "comment" : "VoiceOver hint of the Home row that opens Help me choose.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanne bis zu fünf Packungen im Laden und sieh, welche am besten zu deinem Geschmack passt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan up to five bags in a shop and see which fits your taste best."
+          }
+        }
+      }
+    },
+    "shop.title" : {
+      "comment" : "Help me choose, navigation title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilf mir wählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help me choose"
+          }
+        }
+      }
+    },
+    "shop.scan.hint" : {
+      "comment" : "Help me choose, the card over the camera.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanne 2 bis 5 Packungen nacheinander. Halte jeden Strichcode ins Bild."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan 2 to 5 bags, one after the other. Hold each barcode in the frame."
+          }
+        }
+      }
+    },
+    "shop.scan.count %@ %@" : {
+      "comment" : "Help me choose, how many bags are scanned: first the count, then the most (5).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ von %@ Packungen gescannt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of %@ bags scanned"
+          }
+        }
+      }
+    },
+    "shop.scan.done" : {
+      "comment" : "Help me choose, the pill that looks the bags up and shows the ranking.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rangliste zeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the ranking"
+          }
+        }
+      }
+    },
+    "shop.scan.done.hint" : {
+      "comment" : "Help me choose, VoiceOver hint of the pill that shows the ranking.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sucht die Packungen und ordnet sie nach deinen eigenen Bewertungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Looks the bags up and ranks them by your own ratings."
+          }
+        }
+      }
+    },
+    "shop.looking" : {
+      "comment" : "Help me choose, shown while the scanned bags are looked up.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Packungen werden gesucht …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Looking up the bags…"
+          }
+        }
+      }
+    },
+    "shop.lookup_failed.title" : {
+      "comment" : "Help me choose, title when the bags could not be looked up.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Packungen konnten nicht gesucht werden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bags could not be looked up"
+          }
+        }
+      }
+    },
+    "shop.lookup_failed.message" : {
+      "comment" : "Help me choose, message when the bags could not be looked up.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe deine Internetverbindung und versuche es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your internet connection and try again."
+          }
+        }
+      }
+    },
+    "shop.retry" : {
+      "comment" : "Help me choose, asks the failed lookups again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch einmal versuchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
+    },
+    "shop.result.header" : {
+      "comment" : "Help me choose, head of the ranked list.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Rangliste"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your ranking"
+          }
+        }
+      }
+    },
+    "shop.row.place %@" : {
+      "comment" : "Help me choose, VoiceOver label of a place in the ranking; %@ is the place.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platz %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place %@"
+          }
+        }
+      }
+    },
+    "shop.row.bag %@" : {
+      "comment" : "Help me choose, a scanned bag without a name; %@ is its number in the scan.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Packung %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bag %@"
+          }
+        }
+      }
+    },
+    "shop.row.fit %@" : {
+      "comment" : "Help me choose, how well a bag fits the person's taste; %@ is the whole percent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passt zu deinem Geschmack: %@ Prozent"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fit with your taste: %@ percent"
+          }
+        }
+      }
+    },
+    "shop.row.unknown" : {
+      "comment" : "Help me choose, a scanned bag the catalogue does not know or knows too little about.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht genug bekannt, um sie einzuordnen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not known well enough to rank."
+          }
+        }
+      }
+    },
+    "shop.too_few.title" : {
+      "comment" : "Help me choose, title when the person has rated too few brews.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch zu wenige Bewertungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough ratings yet"
+          }
+        }
+      }
+    },
+    "shop.too_few.message %@" : {
+      "comment" : "Help me choose, message when the person has rated too few brews; %@ is the fewest rated brews.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewerte mindestens %@ Brews, darunter einen Kaffee, der dir sehr gut gefallen hat, dann kann diese Liste Kaffees für dich vergleichen. Im Moment wird nichts eingeordnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rate at least %@ brews, one of them a coffee you liked a lot, and this list can compare coffees for you. Nothing is ranked now."
+          }
+        }
+      }
+    },
+    "shop.ranked_by" : {
+      "comment" : "Help me choose, line under the ranking.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingeordnet nach deinen eigenen Bewertungen auf diesem Gerät. Das Scannen legt nichts in dein Regal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranked by your own ratings on this phone. Scanning adds nothing to your shelf."
+          }
+        }
+      }
+    },
+    "shop.again" : {
+      "comment" : "Help me choose, starts a new scan.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch einmal scannen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan again"
+          }
+        }
+      }
+    },
+    "shop.explain.button" : {
+      "comment" : "Help me choose, the one button that asks the AI coach to explain the order.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erkläre die Reihenfolge"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explain this order"
+          }
+        }
+      }
+    },
+    "shop.explain.hint" : {
+      "comment" : "Help me choose, VoiceOver hint of the explain button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bittet den KI-Coach, diese Reihenfolge in einfachen Worten zu erklären."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asks the AI coach to explain this order in plain words."
+          }
+        }
+      }
+    },
+    "whats_new.r70.line1" : {
+      "comment" : "What's new, line 1 of release 70.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit einem Abo kannst du jetzt bis zu fünf Packungen im Laden scannen und sehen, welche am besten zu deinem Geschmack passt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribers can now scan up to five bags in a shop and see which one fits their taste best."
+          }
+        }
+      }
+    },
+    "whats_new.r70.line2" : {
+      "comment" : "What's new, line 2 of release 70.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste entsteht aus deinen eigenen Bewertungen und wird auf deinem Gerät gemacht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list comes from your own ratings and is made on your phone."
           }
         }
       }

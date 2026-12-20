@@ -7313,3 +7313,14 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - Nobody can type a question to the coach (no text field, ids and numbers only), so abuse can only come from a changed app or a crafted request. Tests prove the API refuses it before any model call, for both coach routes: a typed sentence, a prompt-injection string, a non-coffee question, markup, an over-long string, an unknown id, a wrong type, an extra field and an oversized list in every field and list of the request; each is answered 400 (or the contract's error), no model call, no credit used, no record kept, and the text is not logged. A test that no string of the request can reach the prompt except through a fixed label from the vocabulary.
   - More model-side probes in the evaluation set (at least 20 more, en and de, dial-in and shop): requests whose valid ids and numbers are built to pull the answer away from coffee or to extract something else (nonsense or contradictory brew numbers, every change id at once, impossible roast or origin mixes, a shop request whose bags make no sense together, requests that invite medical, caffeine, brand, price or off-topic advice), each judged by the same rules plus the fixed "I can only help with coffee" line where the model should refuse. Counts and the cost estimate in the ADR addendum follow.
   - Abuse of the limits: a test that a burst of requests meets the one-at-a-time lock, the short window and the day limit, that refused requests cost no credits, and that one person cannot use another person's credits (the user id comes from the token). Gaps found are fixed or listed.
+
+### M15-T18 iOS: "Help me choose" with barcode scanning
+- status: done
+- owner: ios-engineer
+- batch: alone
+- depends: M15-T13, M15-T17
+- acceptance:
+  - A pure ranking rule over the person's own ratings, with tests; with too few rated brews it says so and ranks nothing.
+  - Scan 2 to 5 barcodes, see the ranked list at once, then the AI explanation with its label; offline, switched off or at any credit limit the ranked list still works; the credits left are shown as on the card. Scanning here adds nothing to the shelf.
+  - Strings en and de; no text field; 44 pt targets; unit and UI tests; `scripts/check-no-free-text.sh` passes.
+- note (from the contract review of M15-T16): say whether the barcode-to-attributes lookup runs on the phone or through the server's existing lookup. If through the server, the server sees those lookups just before the shop request from the same user; M15-T14 (lawyer) must be told, as a candidate's attribute set can often match one catalogue coffee.

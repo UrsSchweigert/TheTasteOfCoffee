@@ -113,6 +113,49 @@ final class CoachClientTests: XCTestCase {
         }
     }
 
+    func testTheShopRequestIsAPostToItsOwnRouteAndAnswersInTheSameForm() async throws {
+        let request = API.CoachShopRequest(
+            vocabularyVersion: Vocabulary.version,
+            language: .en,
+            candidates: [
+                API.CoachShopCandidate(position: 1, rank: 1, fitPercent: 90, process: .washed),
+                API.CoachShopCandidate(position: 2, rank: 2, fitPercent: 40, process: .natural),
+            ],
+            taste: API.CoachShopTaste(ratedBrews: 3, wellRatedBrews: 1)
+        )
+        let answer = API.CoachShopExplanation(
+            topic: .tasting, candidatePositions: [1], text: "The first matches.", language: .en,
+            creditsLeftThisMonth: 9, creditsAllowanceThisMonth: 150
+        )
+        let server = try StubServer { _ in StubResponse(status: 200, body: try JSONEncoder().encode(answer)) }
+        let outcome = try await client(server).explainShop(request)
+        XCTAssertEqual(outcome, .explanation(answer))
+        let sent = try XCTUnwrap(server.requests.first)
+        XCTAssertEqual(sent.method, "POST")
+        XCTAssertEqual(sent.path, "/coach/shop_explanations")
+    }
+
+    func testTheShopRoutesRefusalsAndBrokenAnswersReadLikeTheOtherRoute() async throws {
+        let request = API.CoachShopRequest(
+            vocabularyVersion: Vocabulary.version, language: .en,
+            candidates: [API.CoachShopCandidate(position: 1, rank: 1, fitPercent: 1), API.CoachShopCandidate(position: 2, rank: 2, fitPercent: 1)],
+            taste: API.CoachShopTaste(ratedBrews: 1, wellRatedBrews: 1)
+        )
+        let refused = try StubServer { _ in StubResponse(status: 429, body: try JSONEncoder().encode(API.CoachError(code: .allowanceUsedUp))) }
+        let limit = try await client(refused).explainShop(request)
+        XCTAssertEqual(limit, .refused(.allowanceUsedUp))
+        let broken = try StubServer { _ in StubResponse(status: 200, body: Data("{}".utf8)) }
+        let unusable = try await client(broken).explainShop(request)
+        XCTAssertEqual(unusable, .refused(.unusableAnswer))
+        let offline = try StubServer { _ in throw URLError(.notConnectedToInternet) }
+        do {
+            _ = try await client(offline).explainShop(request)
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertEqual(error as? APIError, .transport(.notConnectedToInternet))
+        }
+    }
+
     func testTheTextRulesFollowTheContract() {
         XCTAssertEqual(CoachAnswerText.usable("  Grind finer. "), "Grind finer.")
         XCTAssertNil(CoachAnswerText.usable(nil))

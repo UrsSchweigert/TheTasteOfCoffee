@@ -39,6 +39,10 @@ extension ShelfScreen {
         .navigationDestination(for: AllBagsRoute.self) { _ in
             AllBagsScreen(store: store, vocabulary: vocabulary, language: language)
         }
+        // "Help me choose": scan 2 to 5 bags and rank them by the person's own ratings; nothing goes to the shelf.
+        .navigationDestination(for: ShopRoute.self) { _ in
+            ShopScreen(store: store, client: apiClient, coachService: coachService, vocabulary: vocabulary, language: language)
+        }
         .navigationDestination(for: StatisticsRoute.self) { _ in
             StatisticsScreen(store: store, vocabulary: vocabulary, language: language)
         }

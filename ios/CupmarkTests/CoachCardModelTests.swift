@@ -9,6 +9,8 @@ final class FakeCoachService: CoachService, Sendable {
         var outcomes: [Result<CoachOutcome, APIError>]
         var statusCalls = 0
         var requests: [API.CoachExplanationRequest] = []
+        var shopRequests: [API.CoachShopRequest] = []
+        var shopOutcomes: [Result<CoachShopOutcome, APIError>] = []
         var continuation: CheckedContinuation<Void, Never>?
         var holds = false
     }
@@ -24,6 +26,12 @@ final class FakeCoachService: CoachService, Sendable {
 
     var statusCalls: Int { state.value.statusCalls }
     var requests: [API.CoachExplanationRequest] { state.value.requests }
+    var shopRequests: [API.CoachShopRequest] { state.value.shopRequests }
+
+    /// What the next shop requests answer, in order; without one the request fails like an unreadable answer.
+    func setShopOutcomes(_ outcomes: [Result<CoachShopOutcome, APIError>]) {
+        state.change { $0.shopOutcomes = outcomes }
+    }
 
     func hold() { state.change { $0.holds = true } }
 
@@ -56,6 +64,24 @@ final class FakeCoachService: CoachService, Sendable {
         }
         let next = state.change { value -> Result<CoachOutcome, APIError>? in
             value.outcomes.isEmpty ? nil : value.outcomes.removeFirst()
+        }
+        return try (next ?? .failure(.invalidResponse)).get()
+    }
+
+    func explainShop(_ request: API.CoachShopRequest) async throws -> CoachShopOutcome {
+        state.change { $0.shopRequests.append(request) }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let goesOn = state.change { value -> Bool in
+                guard value.holds else { return true }
+                value.continuation = continuation
+                return false
+            }
+            if goesOn {
+                continuation.resume()
+            }
+        }
+        let next = state.change { value -> Result<CoachShopOutcome, APIError>? in
+            value.shopOutcomes.isEmpty ? nil : value.shopOutcomes.removeFirst()
         }
         return try (next ?? .failure(.invalidResponse)).get()
     }

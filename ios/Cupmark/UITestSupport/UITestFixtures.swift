@@ -420,6 +420,19 @@ enum UITestFixtures {
             }
         }
 
+        // With `UITestShopScan.historyArgument` the first bag has three more brews rated at the top of the scale, so
+        // "Help me choose" has enough rated brews to rank. Off by default: other tests count the fixture's brews.
+        if ProcessInfo.processInfo.arguments.contains(UITestShopScan.historyArgument) {
+            for index in [5, 8, 9] {
+                let input = try brewInput(method: newestMethod, index: index, daysAgo: 2, rated: false, now: now)
+                try store.addBrew(shelfEntry: entry, syncState: .synced) {
+                    let loved = try StoredBrew(input, serverID: brewID(index))
+                    try loved.setRating(RatingValues(scores: [Vocabulary.Criterion.overall.rawValue: Vocabulary.Ranges.scale.maximum]))
+                    return loved
+                }
+            }
+        }
+
         let recipeMethods = Vocabulary.Method.allCases.prefix(BrewStartModel.inlineRecipeLimit + 1)
         for (index, method) in recipeMethods.enumerated() {
             let input = API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: parameters(method: method, index: index))

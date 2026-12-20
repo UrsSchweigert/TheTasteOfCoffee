@@ -59,11 +59,36 @@ enum CoachOutcome: Equatable, Sendable {
     case refused(CoachRefusal)
 }
 
+/// How `POST /coach/shop_explanations` ended when the server answered.
+enum CoachShopOutcome: Equatable, Sendable {
+    case explanation(API.CoachShopExplanation)
+    case refused(CoachRefusal)
+
+    /// The same answer in the shape the card reads (topic, text, credits). The positions the answer talks about are not
+    /// read by the card, so they are left out.
+    var asOutcome: CoachOutcome {
+        switch self {
+        case .explanation(let explanation):
+            .explanation(API.CoachExplanation(
+                topic: explanation.topic,
+                changeIds: [],
+                text: explanation.text,
+                language: explanation.language,
+                creditsLeftThisMonth: explanation.creditsLeftThisMonth,
+                creditsAllowanceThisMonth: explanation.creditsAllowanceThisMonth
+            ))
+        case .refused(let refusal):
+            .refused(refusal)
+        }
+    }
+}
+
 /// What the coach's route may be asked, so the card and the Settings row are tested with a fake. `APIClient` is the real
 /// one. Errors thrown are `APIError`s: `transport` for no network.
 protocol CoachService: Sendable {
     func coachStatus() async throws -> API.CoachStatus
     func explainDialIn(_ request: API.CoachExplanationRequest) async throws -> CoachOutcome
+    func explainShop(_ request: API.CoachShopRequest) async throws -> CoachShopOutcome
 }
 
 extension APIClient: CoachService {}

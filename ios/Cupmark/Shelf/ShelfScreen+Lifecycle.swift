@@ -95,6 +95,10 @@ extension ShelfScreen {
             shelfCommunity.setPaid(await entitlementProvider?.current().canAddOrEditPaidContent() == true)
             screen.gate.report(.entitlement, .ready)
         }
+        // "Help me choose" shows its row only while the coach says it is available (paid or trial access).
+        .task {
+            await loadShopEntry()
+        }
         // One read of the shelf's community numbers per session; again only when the bags' beans or the paid flag change.
         .task(id: communityReadID) {
             await loadShelfCommunity()
@@ -138,6 +142,7 @@ extension ShelfScreen {
                 await loadCommunity()
                 // The welcome's first month follows the server's answer, also while it is open.
                 await welcome?.reload(from: entitlementProvider)
+                await loadShopEntry()
             }
         }
         .onChange(of: cupShot.outcome) { _, outcome in

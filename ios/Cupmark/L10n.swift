@@ -1015,6 +1015,28 @@ enum L10n {
     static var shelfStatsSettingsTitle: LocalizedStringKey { "shelf_stats.settings.title" }
     static var shelfStatsShort: LocalizedStringKey { "shelf_stats.short" }
     static var shelfStatsUnderSwitch: LocalizedStringKey { "shelf_stats.under_switch" }
+    static var shopAgain: LocalizedStringKey { "shop.again" }
+    static var shopEntryHint: LocalizedStringKey { "shop.entry.hint" }
+    static var shopEntryTitle: LocalizedStringKey { "shop.entry.title" }
+    static var shopExplainButton: LocalizedStringKey { "shop.explain.button" }
+    static var shopExplainHint: LocalizedStringKey { "shop.explain.hint" }
+    static var shopLooking: LocalizedStringKey { "shop.looking" }
+    static var shopLookupFailedMessage: LocalizedStringKey { "shop.lookup_failed.message" }
+    static var shopLookupFailedTitle: LocalizedStringKey { "shop.lookup_failed.title" }
+    static var shopRankedBy: LocalizedStringKey { "shop.ranked_by" }
+    static var shopResultHeader: LocalizedStringKey { "shop.result.header" }
+    static var shopRetry: LocalizedStringKey { "shop.retry" }
+    static func shopRowBag(_ number: String, bundle: Bundle = .main) -> String { String(localized: "shop.row.bag \(number)", bundle: bundle) }
+    static func shopRowFit(_ percent: String, bundle: Bundle = .main) -> String { String(localized: "shop.row.fit \(percent)", bundle: bundle) }
+    static func shopRowPlace(_ place: String, bundle: Bundle = .main) -> String { String(localized: "shop.row.place \(place)", bundle: bundle) }
+    static var shopRowUnknown: LocalizedStringKey { "shop.row.unknown" }
+    static func shopScanCount(_ count: String, of maximum: String, bundle: Bundle = .main) -> String { String(localized: "shop.scan.count \(count) \(maximum)", bundle: bundle) }
+    static var shopScanDone: LocalizedStringKey { "shop.scan.done" }
+    static var shopScanDoneHint: LocalizedStringKey { "shop.scan.done.hint" }
+    static var shopScanHint: LocalizedStringKey { "shop.scan.hint" }
+    static var shopTitle: LocalizedStringKey { "shop.title" }
+    static func shopTooFewMessage(_ count: String, bundle: Bundle = .main) -> String { String(localized: "shop.too_few.message \(count)", bundle: bundle) }
+    static var shopTooFewTitle: LocalizedStringKey { "shop.too_few.title" }
     static var signInAccountDeleted: LocalizedStringKey { "sign_in.account_deleted" }
     static var signInWithApple: LocalizedStringKey { "sign_in.apple_button" }
     static var signInFailed: LocalizedStringKey { "sign_in.failed" }
@@ -1370,6 +1392,8 @@ enum L10n {
     static var whatsNewR69Line2: LocalizedStringKey { "whats_new.r69.line2" }
     static var whatsNewR7Line1: LocalizedStringKey { "whats_new.r7.line1" }
     static var whatsNewR7Line2: LocalizedStringKey { "whats_new.r7.line2" }
+    static var whatsNewR70Line1: LocalizedStringKey { "whats_new.r70.line1" }
+    static var whatsNewR70Line2: LocalizedStringKey { "whats_new.r70.line2" }
     static var whatsNewR8Line1: LocalizedStringKey { "whats_new.r8.line1" }
     static var whatsNewR8Line2: LocalizedStringKey { "whats_new.r8.line2" }
     static var whatsNewR9Line1: LocalizedStringKey { "whats_new.r9.line1" }
