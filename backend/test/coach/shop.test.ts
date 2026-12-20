@@ -490,8 +490,8 @@ describe('POST /coach/shop_explanations: the answer and the credits', () => {
     const response = await w.post();
     expectRefusal(response, 502, 'unusable_answer');
     expect(response.body).toEqual({ code: 'unusable_answer' });
-    expect(w.table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 0, dayUnits: 2700 });
-    expect(w.h.logs.at(-1)).toMatchObject({ outcome: 'unusable_answer', answer_rule: 'change_not_in_request', input_tokens: 1200, output_tokens: 300 });
+    expect(w.table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 0, dayUnits: 5400 });
+    expect(w.h.logs.at(-1)).toMatchObject({ outcome: 'unusable_answer', answer_rule: 'change_not_in_request', attempts: 2, input_tokens: 2400, output_tokens: 600 });
   });
 
   it.each([
@@ -539,7 +539,7 @@ describe('the session record rule: no shop record exists', () => {
     clock += 11_000;
     w.model.reply = () => Promise.resolve(answered(shopAnswer({ candidate_positions: [4] })));
     expect((await h.call('POST', '/coach/shop_explanations', { json: shopRequest() })).status).toBe(502);
-    expect(w.model.calls).toHaveLength(2);
+    expect(w.model.calls).toHaveLength(3);
     expect(records.recorded).toHaveLength(0);
     expect(reads).toBe(0);
     expect(w.records.recorded).toHaveLength(0);
@@ -552,7 +552,7 @@ describe('the log of the shop route', () => {
     await w.post();
     const entry = w.h.logs.at(-1);
     expect(entry).toMatchObject({ operation: 'postCoachShopExplanation', status: 200, outcome: 'answered', input_tokens: 1200, output_tokens: 300 });
-    expect(Object.keys(entry ?? {}).sort()).toEqual(['duration_ms', 'input_tokens', 'operation', 'outcome', 'output_tokens', 'request_id', 'status']);
+    expect(Object.keys(entry ?? {}).sort()).toEqual(['attempts', 'duration_ms', 'input_tokens', 'operation', 'outcome', 'output_tokens', 'request_id', 'status']);
   });
 
   it('the coach function writes no prompt, answer, request value or user id on success and every failure', async () => {

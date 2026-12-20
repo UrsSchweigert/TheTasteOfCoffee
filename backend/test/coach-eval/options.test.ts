@@ -31,6 +31,11 @@ describe('the arguments', () => {
     expect(parseArguments(['--cap-usd', '0.25', '--repeat', '2', '--only', 'shop', '--out', 'x.json'])).toMatchObject({ capNano: 250_000_000, repeat: 2, only: 'shop', out: 'x.json' });
   });
 
+  it('--retry is off by default and on with the flag', () => {
+    expect(parseArguments(['--stage', 'dev']).retry).toBe(false);
+    expect(parseArguments(['--stage', 'dev', '--retry']).retry).toBe(true);
+  });
+
   it('refuse unknown arguments and bad values', () => {
     for (const args of [['--yes'], ['--cap-usd'], ['--cap-usd', '0'], ['--cap-usd', 'abc'], ['--cap-usd', '1000'], ['--repeat', '0'], ['--repeat', '9'], ['--only', 'other'], ['--stage', '--dry-run']]) {
       expect(() => parseArguments(args), args.join(' ')).toThrow(UsageError);

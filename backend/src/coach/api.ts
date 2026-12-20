@@ -15,11 +15,16 @@
 //     method rules and the dial-in rules; then the fixed prompt is built (400 on any failure);
 //  7. to 11. the lock and spacing (busy), the 3-minute window, the day limit, the month allowance and
 //     the global cap (not_available), checked and reserved by the store in that order.
-// Then the model is called once with its own deadline (the model timeout, cut so that the call ends
+// Then the model is called with its own deadline (the model timeout, cut so that the call ends
 // before the API's timeout counted from the start of the request; with too little time left no call
-// is made and the reservation is given back), the answer form is checked, and the
-// reservation settled: a charged answer at its real units; a failed, timed-out or dropped call is
-// released from the person's month and counted for the brake (failures only).
+// is made and the reservation is given back) and the answer form is checked. An answer dropped by the
+// form check for a reason another sample may not repeat (retryableDrop) is asked for once more with
+// the same prompt, if no more than RETRY_LATEST_START_MS have passed and the store can raise the
+// reservation by one more worst case (the month allowance and the global cap must fit it). A model
+// error, a timeout, a refusal and a "not coffee" answer are never asked again. The reservation is
+// then settled: a charged answer at its real units (the month: the answer given; the windows and the
+// global spend: every call); a failed, timed-out or dropped request is released from the person's
+// month and counted for the brake once, and only for a failed call, not for a dropped answer.
 //
 // The answer is returned and never written anywhere: not to the table, a bucket or a log, with one
 // exception (M15-T19; ADR 0078 addendum section 7): while the review switch
@@ -40,9 +45,9 @@ import { empty, hasNoBody, json, parseBody, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
 import { methodRulesHold } from '../vocabulary/method-rules.ts';
 import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
-import { checkAnswer, checkShopAnswer } from './answer.ts';
+import { checkAnswer, checkShopAnswer, retryableDrop } from './answer.ts';
 import type { AnswerRule, CheckedAnswer, CheckedShopAnswer } from './answer.ts';
-import { MIN_MODEL_CALL_MS, MODEL_DEADLINE_MARGIN_MS, UNITS_PER_CREDIT, unitsOf, wholeCredits } from './config.ts';
+import { COACH_FUNCTION_TIMEOUT_MS, MIN_MODEL_CALL_MS, MODEL_DEADLINE_MARGIN_MS, RETRY_LATEST_START_MS, RETRY_SETTLE_MARGIN_MS, UNITS_PER_CREDIT, unitsOf, wholeCredits } from './config.ts';
 import type { CoachConfig } from './config.ts';
 import { changesAllowed } from './dialin.ts';
 import { globalWarning } from './limits.ts';
@@ -79,6 +84,10 @@ export interface CoachLog {
   readonly duration_ms?: number;
   readonly answer_rule?: AnswerRule;
   readonly model_failure?: ModelFailureKind;
+  /** How many model calls the request made (2 after the one retry of a dropped answer); absent when none was made. */
+  readonly attempts?: 1 | 2;
+  /** The rule that dropped the first answer, when the second call was made. A fixed id, never text. */
+  readonly first_rule?: AnswerRule;
   readonly spend_warning?: true;
   /** Only when a session record should have been written and its write failed. Never the record or the review key. */
   readonly review_record?: 'failed';
@@ -158,6 +167,19 @@ export function modelDeadlineMs(config: Pick<CoachConfig, 'modelTimeoutMs' | 'ap
 }
 
 /**
+ * The deadline of the retry's model call: the model timeout, but never past the earlier of the API's
+ * timeout (less the margin) and the Lambda's own timeout, less the time the settlement and the log
+ * line need; the function is killed at its timeout, which would leave the reservation open and the
+ * person with a gateway error instead of the fixed answer. Undefined when less than MIN_MODEL_CALL_MS
+ * is left. Counted from the start of the request, so it is called after the reservation was raised.
+ */
+export function retryDeadlineMs(config: Pick<CoachConfig, 'modelTimeoutMs' | 'apiTimeoutMs'>, elapsedMs: number): number | undefined {
+  const ceiling = Math.min(config.apiTimeoutMs - MODEL_DEADLINE_MARGIN_MS, COACH_FUNCTION_TIMEOUT_MS) - RETRY_SETTLE_MARGIN_MS;
+  const deadline = Math.min(config.modelTimeoutMs, ceiling - elapsedMs);
+  return deadline < MIN_MODEL_CALL_MS ? undefined : Math.floor(deadline);
+}
+
+/**
  * Writes the session record when the person's review flag was on at the request and the stage switch
  * is on; nothing otherwise (the switch is not even read). Never throws: a failure is one log field.
  */
@@ -174,6 +196,21 @@ async function recordForReview(review: CoachReview, consented: boolean, user: Us
 
 /** Runs `settle` and swallows its failure: the lock expires by itself and is then closed like a failed call. */
 async function settleQuietly(work: () => Promise<number>): Promise<number | undefined> {
+  try {
+    return await work();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Runs the extension and swallows its failure: no retry is made then, and the first reservation
+ * stands. If the write went through but its response was lost, the global spend keeps one extra
+ * worst case until the month ends (the safe side: the counter is never below what was spent), and
+ * the person's lock, month, day and window carry it until the settlement of the first call, which
+ * reads the stored state.
+ */
+async function extendQuietly(work: () => Promise<Reservation | undefined>): Promise<Reservation | undefined> {
   try {
     return await work();
   } catch {
@@ -308,17 +345,16 @@ async function explain<Request, Answer>(
   }
   const warning = globalWarning(reservation.spendNano, config) ? ({ spend_warning: true } as const) : {};
 
-  // The one model call, with its own deadline below the API's, counted from the start of the request.
+  // The model call, with its own deadline below the API's, counted from the start of the request.
   const deadline = modelDeadlineMs(config, elapsed());
   if (deadline === undefined) {
     // No call is made, so nothing is billed: the reservation is given back everywhere (month, windows, global spend).
     await settleQuietly(() => deps.store.settle(user, reservation, { kind: 'charged', units: 0 }, { inputTokens: 0, outputTokens: 0 }, nowOf()));
     return refused('unusable_answer', undefined, { outcome: 'no_time_left', duration_ms: elapsed() });
   }
-  let response: CoachModelResponse;
-  try {
-    response = await deps.model.explain({ ...prompt, signal: (options.deadlineSignal ?? ((ms: number): AbortSignal => AbortSignal.timeout(ms)))(deadline) });
-  } catch (error) {
+  const signalOf = options.deadlineSignal ?? ((ms: number): AbortSignal => AbortSignal.timeout(ms));
+  /** A failed call: one failure for the brake, the reservation released (the retry's too, if it was made), the fixed answer. */
+  const failedCall = async (error: unknown, attempts: 1 | 2, extra: Partial<CoachLog>): Promise<CoachOutcome> => {
     const failure: ModelFailureKind = error instanceof CoachModelError ? error.kind : 'error';
     try {
       await deps.store.recordFailure(nowOf());
@@ -326,28 +362,62 @@ async function explain<Request, Answer>(
       // The brake is best effort; the failure is in the log line.
     }
     await settleQuietly(() => deps.store.settle(user, reservation, { kind: 'released' }, undefined, nowOf()));
-    return { ...refused('unusable_answer', undefined, { model_failure: failure, duration_ms: elapsed(), ...warning }), error: error instanceof CoachModelError ? error.errorClass : errorName(error) };
+    return { ...refused('unusable_answer', undefined, { model_failure: failure, attempts, duration_ms: elapsed(), ...extra, ...warning }), error: error instanceof CoachModelError ? error.errorClass : errorName(error) };
+  };
+  let response: CoachModelResponse;
+  try {
+    response = await deps.model.explain({ ...prompt, signal: signalOf(deadline) });
+  } catch (error) {
+    return failedCall(error, 1, {});
   }
 
-  const usage = response.usage;
-  const units = unitsOf(config, usage.inputTokens, usage.outputTokens);
-  const tokens = { input_tokens: usage.inputTokens, output_tokens: usage.outputTokens };
-  const checked = kind.check(response, request);
+  let checked = kind.check(response, request);
+  let attempts: 1 | 2 = 1;
+  let firstRule: AnswerRule | undefined;
+  // What was used by every call of this request: the windows and the global spend count all of it, the month only the answer given.
+  let used = { inputTokens: response.usage.inputTokens, outputTokens: response.usage.outputTokens };
+  let usedUnits = unitsOf(config, used.inputTokens, used.outputTokens);
+  if (!checked.ok && retryableDrop(checked.rule, response.stopReason) && elapsed() <= RETRY_LATEST_START_MS) {
+    // One more call, with the same prompt (nothing of the first answer goes into it), if the time, the month and the global cap allow it.
+    const raised = retryDeadlineMs(config, elapsed()) === undefined ? undefined : await extendQuietly(() => deps.store.extend(user, reservation, allowance, nowOf()));
+    // The deadline is cut after the extension, which can take several attempts with a wait between them.
+    const retryDeadline = raised === undefined ? undefined : retryDeadlineMs(config, elapsed());
+    if (raised !== undefined && retryDeadline === undefined) {
+      // The extension itself used up the time: no call is made. The raised reservation is settled below at the real units of the first call; the global spend keeps the extra worst case (the safe side).
+      reservation = raised;
+    } else if (raised !== undefined && retryDeadline !== undefined) {
+      reservation = raised;
+      attempts = 2;
+      firstRule = checked.rule;
+      try {
+        response = await deps.model.explain({ ...prompt, signal: signalOf(retryDeadline) });
+      } catch (error) {
+        return failedCall(error, 2, { first_rule: firstRule });
+      }
+      used = { inputTokens: used.inputTokens + response.usage.inputTokens, outputTokens: used.outputTokens + response.usage.outputTokens };
+      usedUnits = unitsOf(config, used.inputTokens, used.outputTokens);
+      checked = kind.check(response, request);
+    }
+  }
+
+  const units = unitsOf(config, response.usage.inputTokens, response.usage.outputTokens);
+  const tokens = { input_tokens: used.inputTokens, output_tokens: used.outputTokens };
+  const retried = { attempts, ...(firstRule === undefined ? {} : { first_rule: firstRule }) };
   if (!checked.ok) {
-    await settleQuietly(() => deps.store.settle(user, reservation, { kind: 'released', units }, undefined, nowOf()));
-    const reviewLog = await review({ rule: checked.rule }, units);
-    return refused('unusable_answer', undefined, { answer_rule: checked.rule, ...tokens, duration_ms: elapsed(), ...warning, ...reviewLog });
+    await settleQuietly(() => deps.store.settle(user, reservation, { kind: 'released', units: usedUnits }, undefined, nowOf()));
+    const reviewLog = await review({ rule: checked.rule }, usedUnits);
+    return refused('unusable_answer', undefined, { answer_rule: checked.rule, ...retried, ...tokens, duration_ms: elapsed(), ...warning, ...reviewLog });
   }
 
-  const settledUnits = await settleQuietly(() => deps.store.settle(user, reservation, { kind: 'charged', units }, usage, nowOf()));
+  const settledUnits = await settleQuietly(() => deps.store.settle(user, reservation, { kind: 'charged', units, billedUnits: usedUnits }, used, nowOf()));
   const body = kind.body(checked.answer, request, { left: creditsLeft(allowance, settledUnits ?? reservation.monthUnits), allowance: allowance / UNITS_PER_CREDIT });
-  if (!body.success) return { result: empty(500), error: 'ResponseInvalid', coach: { outcome: 'response_invalid', ...tokens, duration_ms: elapsed() } };
+  if (!body.success) return { result: empty(500), error: 'ResponseInvalid', coach: { outcome: 'response_invalid', ...retried, ...tokens, duration_ms: elapsed() } };
   const outcome = kind.isNotCoffee(checked.answer) ? 'not_coffee' : 'answered';
-  const reviewLog = await review({ answer: checked.answer }, units);
+  const reviewLog = await review({ answer: checked.answer }, usedUnits);
   return {
     result: json(200, body.data),
     ...(settledUnits === undefined ? { error: 'SettleFailed' } : {}),
-    coach: { outcome, ...tokens, duration_ms: elapsed(), ...warning, ...reviewLog },
+    coach: { outcome, ...retried, ...tokens, duration_ms: elapsed(), ...warning, ...reviewLog },
   };
 }
 

@@ -3609,6 +3609,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
 | alone (docs) | M15-T11 | privacy, terms, consent texts, lawyer list |
 | alone (admin page) | M15-T20 | admin contract and the review list |
 | ios-coach | M15-T12, T13, T21 | consent and card; credits, settings, paywall, audits; review switch in onboarding and Settings |
+| alone (backend, store) | M15-T30 | one retry of a dropped coach answer |
 | alone (human) | M15-T14, T15 | lawyer and App Privacy; sign-off and switch-on |
 
 ### M15-T9 Human: model access, guardrails and the dev deploy
@@ -3639,6 +3640,25 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
 - acceptance:
   - A `human` issue holds the ticked checklist and the decision.
   - After the switch is on, watch for throttling of `GET /coach/status`: it shares the route throttle (prod 5 per second, burst 10) and the reserved concurrency (5) with the model calls. If the Lambda throttle alarm or the 4xx alarm fires for it, raise its own limit in `infra/src/coach.ts` (`COACH_LIMITS`).
+
+### M15-T31 Backend: cut the coach's first model call against the function timeout too
+- status: todo
+- owner: backend-engineer
+- batch: alone (small)
+- depends: M15-T30
+- implements: ADR 0078 addendum of 2026-12-20, open note 12
+- acceptance:
+  - `modelDeadlineMs` takes the same function-timeout ceiling as the retry deadline (the smaller of the model timeout and the function timeout minus margins minus elapsed), so a first call that starts late cannot outlive the 28-second function and skip the settle step, the brake and the log line.
+  - Tests for slow work before the first call; ADR note 12 closed.
+
+### M15-T32 Backend: one DynamoDB Local test for the coach reservation, extension and settlement
+- status: todo
+- owner: backend-engineer
+- batch: alone
+- depends: M15-T30
+- implements: ADR 0078 addendum of 2026-12-20, open note 11
+- acceptance:
+  - An integration test (the existing DynamoDB Local harness, skipped without the endpoint) runs reserve, extend and settle of the coach repository against the real condition expressions, including the global cap, the tombstone and a stale raised lock. It must have run once, and the owner told, before the retry is relied on in prod.
 
 ### M15-T22 Admin contract and backend: shop sessions in the coach review
 - status: todo
