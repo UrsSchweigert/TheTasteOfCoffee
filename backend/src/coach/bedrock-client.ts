@@ -23,7 +23,7 @@ type ModelSettings = Pick<CoachConfig, 'region' | 'modelId' | 'maxOutputTokens'>
 function assertSettings(config: ModelSettings): void {
   assertApprovedModel(config.region, config.modelId);
   if (!Number.isInteger(config.maxOutputTokens) || config.maxOutputTokens < 1 || config.maxOutputTokens > MAX_OUTPUT_TOKENS_LIMIT) {
-    throw new RangeError('the output cap is above 400 tokens');
+    throw new RangeError(`the output cap is above ${String(MAX_OUTPUT_TOKENS_LIMIT)} tokens`);
   }
 }
 

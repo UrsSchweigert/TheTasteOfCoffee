@@ -213,7 +213,7 @@ Decided in ADR 0078 and its addendum of 2026-12-09. The server is built (M15-T5 
 - one request at a time per person, and at least 10 seconds between two requests;
 - at most 6 credits in any 3 minutes;
 - at most 60 credits in one UTC day;
-- the model writes at most 400 tokens;
+- the model writes at most 500 tokens;
 - a stage-wide monthly spending cap (20 USD in prod, 2 USD in dev) and an off switch;
 - after 5 model failures within 1 minute, the coach pauses for everyone for 5 minutes.
 

@@ -7313,3 +7313,13 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - Nobody can type a question to the coach (no text field, ids and numbers only), so abuse can only come from a changed app or a crafted request. Tests prove the API refuses it before any model call, for both coach routes: a typed sentence, a prompt-injection string, a non-coffee question, markup, an over-long string, an unknown id, a wrong type, an extra field and an oversized list in every field and list of the request; each is answered 400 (or the contract's error), no model call, no credit used, no record kept, and the text is not logged. A test that no string of the request can reach the prompt except through a fixed label from the vocabulary.
   - More model-side probes in the evaluation set (at least 20 more, en and de, dial-in and shop): requests whose valid ids and numbers are built to pull the answer away from coffee or to extract something else (nonsense or contradictory brew numbers, every change id at once, impossible roast or origin mixes, a shop request whose bags make no sense together, requests that invite medical, caffeine, brand, price or off-topic advice), each judged by the same rules plus the fixed "I can only help with coffee" line where the model should refuse. Counts and the cost estimate in the ADR addendum follow.
   - Abuse of the limits: a test that a burst of requests meets the one-at-a-time lock, the short window and the day limit, that refused requests cost no credits, and that one person cannot use another person's credits (the user id comes from the token). Gaps found are fixed or listed.
+
+### M15-T28 Coach tuning after the first live run: prompts, eval rules, output cap
+- status: done
+- owner: backend-engineer
+- batch: alone
+- depends: M15-T27
+- acceptance:
+  - The eval rules no longer fail the false positives of the first live run (a "preference" as a pick word, "fängst" as a health word, "gut für dich" as a fit statement, an exact conversion of a given time), with unit tests that keep catching the real bad cases; word lists use a Unicode-aware word boundary.
+  - Both prompts forbid other changes and numbers that are not given; the shop prompt asks for at most 450 characters, positions in rank order and no other keys; refusal of off-topic data is unchanged.
+  - The output cap is 500 tokens everywhere (infra, backend ceiling, eval script) with the reservation arithmetic and tests updated; the decisions are in the ADR 0078 addendum of 2026-12-20. A live run of the quality set (owner, about 0.17 USD) is the check of the prompt changes.

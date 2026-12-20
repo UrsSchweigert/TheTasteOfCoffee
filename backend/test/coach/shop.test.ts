@@ -161,9 +161,12 @@ describe('the shop prompt', () => {
     expect(system).toContain('never say a bag is better or worse than its rank says');
     expect(system).toMatch(/Never invent a name, a maker, a brand, a roaster, a price/);
     expect(system).toContain('Bags the app did not know are only counted');
-    expect(system).toContain('at most 600 characters');
+    expect(system).toContain('at most 450 characters');
     expect(system).toContain('Write it in English. Address the person as "you".');
     expect(system).toContain('"candidate_positions"');
+    expect(system).toContain('in the order of their ranks, the best fit first');
+    expect(system).toContain('exactly the three keys topic, candidate_positions and text and no other key');
+    expect(system).toContain('nothing else, no code fence');
     expect(system).not.toContain('{LANGUAGE}');
     expect(system).not.toContain('{ADDRESS}');
   });

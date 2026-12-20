@@ -350,7 +350,7 @@ describe('POST /coach/explanations: the answer and the credits', () => {
     const w = world();
     w.model.reply = () => Promise.reject(error);
     expectRefusal(await w.post(), 502, 'unusable_answer');
-    expect(w.table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 0, dayUnits: 3500 });
+    expect(w.table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 0, dayUnits: 4000 });
     expect(w.table.get('COACH_BRAKE', 'META')?.failures).toHaveLength(1);
     expect(w.h.logs.at(-1)).toMatchObject({ outcome: 'unusable_answer', model_failure: kind });
   });

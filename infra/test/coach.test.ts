@@ -110,7 +110,7 @@ describe('the names and the numbers', () => {
       modelId: 'eu.anthropic.claude-haiku-4-5-20251001-v1:0',
       inputNanoPerToken: 1100,
       outputNanoPerToken: 5500,
-      maxOutputTokens: 400,
+      maxOutputTokens: 500,
       allowancePaidCredits: 500,
       allowanceTrialCredits: 150,
       windowCredits: 6,
@@ -157,7 +157,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(variables.COACH_SWITCH_PARAMETER).toBe(`/cupmark/${stage}/coach-enabled`);
       expect(variables.COACH_REVIEW_SWITCH_PARAMETER).toBe(`/cupmark/${stage}/coach-review-enabled`);
       expect(JSON.parse(variables.COACH_CONFIG as string)).toEqual(coachConfig(stage));
-      expect(JSON.parse(variables.COACH_CONFIG as string)).toMatchObject({ max_output_tokens: 400, global_cap_usd_cents: COACH_LIMITS[stage].globalCapUsdCents, warn_percent: 80 });
+      expect(JSON.parse(variables.COACH_CONFIG as string)).toMatchObject({ max_output_tokens: 500, global_cap_usd_cents: COACH_LIMITS[stage].globalCapUsdCents, warn_percent: 80 });
       // No key, no secret: the role signs the model call.
       expect(JSON.stringify(variables)).not.toMatch(/secret|api[_-]?key|token":/i);
     });

@@ -9,7 +9,7 @@ import type { CoachExplanationRequest } from '../../src/generated/contract.ts';
 export const CONFIG_JSON: CoachConfigJson = {
   region: 'eu-central-1',
   model_id: 'eu.anthropic.claude-haiku-4-5-20251001-v1:0',
-  max_output_tokens: 400,
+  max_output_tokens: 500,
   input_token_bound: 1500,
   output_weight: 5,
   allowance_paid_credits: 500,

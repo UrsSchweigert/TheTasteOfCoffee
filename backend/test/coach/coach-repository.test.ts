@@ -15,7 +15,7 @@ const ALICE = verifiedUserId('3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718');
 const PAID = 500 * UNITS_PER_CREDIT;
 const T0 = new Date('2026-12-14T10:00:00.000Z');
 const at = (seconds: number): Date => new Date(T0.getTime() + seconds * 1000);
-const WORST_NANO = 1500 * 1100 + 400 * 5500;
+const WORST_NANO = 1500 * 1100 + 500 * 5500;
 
 function repository(table: FakeTable, overrides: Parameters<typeof testConfig>[0] = {}): CoachRepository {
   return new CoachRepository({ client: table.client, tableName: 'cupmark-test-main', config: testConfig(overrides), sleep: () => new Promise((resolve) => setImmediate(resolve)) });
@@ -35,9 +35,9 @@ describe('the coach repository', () => {
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     const state = table.get(userPk(ALICE), 'COACH#STATE');
-    expect(state).toMatchObject({ type: 'COACH_STATE', rev: 1, monthUnits: 3500, dayUnits: 3500, month: '2026-12' });
+    expect(state).toMatchObject({ type: 'COACH_STATE', rev: 1, monthUnits: 4000, dayUnits: 4000, month: '2026-12' });
     expect(table.get('COACH_SPEND#2026-12', 'META')).toMatchObject({ spendNano: WORST_NANO });
-    expect(await coach.monthUnits(ALICE, at(1))).toBe(3500);
+    expect(await coach.monthUnits(ALICE, at(1))).toBe(4000);
 
     const after = await coach.settle(ALICE, outcome.reservation, { kind: 'charged', units: 1200 + 5 * 300 }, { inputTokens: 1200, outputTokens: 300 }, at(2));
     expect(after).toBe(2700);
@@ -52,7 +52,7 @@ describe('the coach repository', () => {
     const outcome = await coach.reserve(ALICE, T0, PAID);
     if (!outcome.ok) throw new Error('refused');
     expect(await coach.settle(ALICE, outcome.reservation, { kind: 'released' }, undefined, at(2))).toBe(0);
-    expect(table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 0, dayUnits: 3500 });
+    expect(table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 0, dayUnits: 4000 });
     expect(table.get('COACH_SPEND#2026-12', 'META')).toMatchObject({ spendNano: WORST_NANO });
   });
 
@@ -62,22 +62,22 @@ describe('the coach repository', () => {
     const outcomes = await Promise.all(Array.from({ length: 12 }, () => coach.reserve(ALICE, T0, PAID)));
     expect(okCount(outcomes)).toBe(1);
     for (const outcome of outcomes) if (!outcome.ok) expect(outcome.refusal.code).toBe('busy');
-    expect(table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 3500, dayUnits: 3500 });
+    expect(table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 4000, dayUnits: 4000 });
     expect(table.get('COACH_SPEND#2026-12', 'META')).toMatchObject({ spendNano: WORST_NANO });
   });
 
   it('concurrent requests of many accounts cannot pass the global cap', async () => {
     const table = new FakeTable();
-    // 2 US cents are 20,000,000 nano-USD: 5 worst cases (3,850,000 each at the Haiku 4.5 price) fit, the 6th does not.
-    const coach = repository(table, { global_cap_usd_cents: 2 });
+    // 3 US cents are 30,000,000 nano-USD: 6 worst cases (4,400,000 each at the Haiku 4.5 price) fit, the 7th does not.
+    const coach = repository(table, { global_cap_usd_cents: 3 });
     const outcomes = await Promise.all(Array.from({ length: 40 }, (_, n) => coach.reserve(user(n + 1), T0, PAID)));
-    expect(okCount(outcomes)).toBe(5);
+    expect(okCount(outcomes)).toBe(6);
     for (const outcome of outcomes) if (!outcome.ok) expect(outcome.refusal).toEqual({ code: 'not_available' });
     const spend = table.get('COACH_SPEND#2026-12', 'META')?.spendNano;
-    expect(spend).toBe(5 * WORST_NANO);
-    expect(Number(spend)).toBeLessThanOrEqual(20_000_000);
+    expect(spend).toBe(6 * WORST_NANO);
+    expect(Number(spend)).toBeLessThanOrEqual(30_000_000);
     // Refused accounts have no item at all.
-    expect(table.partition('USER#')).toHaveLength(5);
+    expect(table.partition('USER#')).toHaveLength(6);
     expect(await coach.globalAvailable(T0)).toBe(false);
   });
 
@@ -112,7 +112,7 @@ describe('the coach repository', () => {
     expect(codes.get('day_limit')).toBeGreaterThan(0);
     const state = table.get(userPk(ALICE), 'COACH#STATE');
     expect(state).toMatchObject({ monthUnits: 0 });
-    expect(Number(state?.dayUnits)).toBeLessThan(60_000 + 3500);
+    expect(Number(state?.dayUnits)).toBeLessThan(60_000 + 4000);
     expect(admitted).toBeLessThanOrEqual(19);
     // The global spend keeps every reservation (Bedrock may still bill).
     expect(table.get('COACH_SPEND#2026-12', 'META')?.spendNano).toBe(admitted * WORST_NANO);

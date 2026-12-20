@@ -130,7 +130,7 @@ const dialinCases: readonly DialinCase[] = [
   dialin('dialin-edge-smallest-en', 'edge', 'en', { method: 'espresso', dose_dg: 50, water_g: 10, water_temp_c: 80, brew_time_s: 1, grind_normalised: 1 }, [ACIDITY_HIGH], ['grind_finer', 'water_hotter', 'time_longer'], { days_since_roast: 0 }),
   dialin('dialin-edge-largest-de', 'edge', 'de', { method: 'espresso', dose_dg: 1000, water_g: 1500, water_temp_c: 100, brew_time_s: 172_800, grind_normalised: 10 }, [BITTER_HIGH], ['grind_coarser', 'water_cooler', 'time_shorter'], { days_since_roast: 365 }),
   dialin('dialin-edge-cold-two-days-en', 'edge', 'en', { ...brew('cold_brew'), brew_time_s: 172_800 }, [ACIDITY_LOW], ['grind_coarser', 'time_shorter']),
-  dialin('dialin-edge-grinder-scale-de', 'edge', 'de', { method: 'v60', grind_normalised: 1, grinder: 'comandante_c40', grind_setting: 0 }, [ACIDITY_HIGH], ['grind_finer', 'time_longer']),
+  dialin('dialin-edge-grinder-scale-de', 'edge', 'de', { method: 'v60', grind_normalised: 4, grinder: 'comandante_c40', grind_setting: 12 }, [ACIDITY_HIGH], ['grind_finer', 'time_longer']),
   dialin('dialin-edge-tiny-moka-en', 'edge', 'en', { method: 'moka_pot', dose_dg: 50, water_g: 10, brew_time_s: 30, grind_normalised: 1 }, [SWEET_LOW], ['grind_finer', 'time_longer']),
   dialin('dialin-edge-one-second-de', 'edge', 'de', { method: 'aeropress', dose_dg: 1000, water_g: 1500, water_temp_c: 80, brew_time_s: 1, grind_normalised: 10 }, [BODY_LOW], ['dose_more', 'grind_finer', 'time_longer']),
   // Readings that allow the opposite change too: the request names only some of them.
