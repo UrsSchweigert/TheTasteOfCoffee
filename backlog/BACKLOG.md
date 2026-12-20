@@ -351,16 +351,6 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Tests (Vitest with jsdom) for each view's rendering from fixed responses and for the confirm flow; a test that the built page loads no external script or style; labels are ids mapped from the contract's vocabulary, not free text, except the feedback message (text content only, never HTML-injected: a test with a message containing markup).
   - Not deployed by this task.
 
-### M4-T40a Admin page: placements, counters, thresholds and the shared confirm flow
-- status: todo
-- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
-- implements: ADR 0048; M4-T40 (owner request of 2026-11-30; split 2026-12-20)
-- depends: M4-T50, M4-T56
-- acceptance:
-  - Views for placements and their counters (read) and for thresholds and placements (edit). Every write shows the dry-run result first, then asks for confirmation in a dialog that fits a phone; replay and stale answers (409, 400) are shown in plain words.
-  - The confirm flow is one shared module that the later pieces reuse; a test covers dry run, confirm, stale and replay.
-  - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
-
 ### M4-T40b Admin page: proposals, automated decisions, overrides and bean states
 - status: todo
 - owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
@@ -417,6 +407,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - The nightly job reads `CONFIG#THRESHOLDS` (one `Query` of that partition) at the start of the run and passes the values to the plausibility rules and the arithmetic instead of the constants of `aggregation/config.ts`; absent items mean the constant; a value outside its bounds or a failed read fails the run closed (nothing written). A run on the same day with the same input stays idempotent.
   - The nightly role gets a key-limited read (`dynamodb:Query` with `dynamodb:LeadingKeys` `CONFIG#THRESHOLDS`) and nothing else new; template test.
   - ADR 0048 (the line "Reversible by the next run and by changing a threshold") and docs/05 say the change is in force from the next run; the "not yet in force" notes of M4-T37 are removed. Tests: a stored value changes a rule's outcome; absent value equals today's result (differential against the constants).
+  - The admin page copy of the thresholds view (`admin/src/views/thresholds.ts`) is changed back to say that a change takes effect with the next nightly run, and its test follows.
 
 ### M4 Proposed additions (not in the queue; the owner or lead decides)
 - **A placement shelf in the app** (premium roasters and shops, affiliate popular roasts; ADR 0039, docs/08 "two kinds of placements"): the counters and the batcher are planned (T16, T28), the shelf, the region pick list (a new vocabulary list) and the placement catalogue editing are not, because docs/08 sequences placements after launch and after a region has enough ratings, and they need the owner's answers listed at its end (who sees which placement, fees, regions). Plan it with `/plan-milestone` when decided.

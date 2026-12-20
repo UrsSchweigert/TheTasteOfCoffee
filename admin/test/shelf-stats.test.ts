@@ -3,7 +3,7 @@ import { setLanguage } from '../src/labels.ts';
 import { sortRows } from '../src/views/shelf-stats.ts';
 import { parseShelfStatsItem } from '../src/api.ts';
 import type { ShelfStatsItem } from '../src/api.ts';
-import { signedIn, settle } from './helpers.ts';
+import { openView, signedIn, settle } from './helpers.ts';
 import type { Handler } from './helpers.ts';
 
 const ID = (n: number): string => `01HZX3K9Q7M2N4P5R6S8T0V1W${'0123456789'.charAt(n)}`;
@@ -24,13 +24,12 @@ beforeEach(() => {
   window.sessionStorage.clear();
 });
 
-const NAV = 5;
 function routes(body: (url: URL) => unknown): Handler {
   return (url) => (url.pathname === '/admin/shelf_stats' ? { status: 200, body: body(url) } : { status: 404 });
 }
 async function open(handler: Handler): ReturnType<typeof signedIn> {
   const harness = await signedIn(handler);
-  harness.root.querySelectorAll<HTMLButtonElement>('nav button')[NAV]?.click();
+  await openView(harness.root, 'Shelf stats');
   await settle();
   return harness;
 }
@@ -39,7 +38,7 @@ const page = { enabled: true, computed_at: '2026-12-09T03:14:00Z', items: [itemA
 describe('the shelf statistics view', () => {
   it('shows one card per coffee with the counts, the five numbers and n as text', async () => {
     const { root } = await open(routes(() => page));
-    expect(root.querySelector('nav button[aria-current="page"]')?.textContent).toBe('Shelf stats');
+    expect(root.querySelector('[aria-current="page"]')?.textContent).toBe('Shelf stats');
     const rows = root.querySelectorAll('ul.cards > li');
     expect(rows).toHaveLength(3);
     expect(rows[2]?.textContent).toContain('People9');

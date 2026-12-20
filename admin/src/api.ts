@@ -343,7 +343,7 @@ const RECORD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
-const isDay = (v: unknown): v is string => typeof v === 'string' && DAY.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
+const isDay = (v: unknown): v is string => typeof v === 'string' && DAY.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 const isCoachId = (v: unknown): v is string => typeof v === 'string' && COACH_ID.test(v);
 const only = (value: Obj, keys: readonly string[]): boolean => Object.keys(value).every((key) => keys.includes(key));
 const inList = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === 'string' && (list as readonly string[]).includes(v);
@@ -806,6 +806,137 @@ function parseId(field: string): (v: unknown) => string | undefined {
   return (v) => (isObj(v) && typeof v[field] === 'string' && ULID.test(v[field]) ? v[field] : undefined);
 }
 
+// ---- Placements, counters and thresholds (contracts/admin.openapi.yaml, M4-T40a) ----
+
+export type PlacementKind = 'premium' | 'affiliate';
+export const PLACEMENT_KINDS: readonly PlacementKind[] = ['premium', 'affiliate'];
+
+export interface Placement {
+  readonly placement_id: string;
+  readonly kind: PlacementKind;
+  readonly region_id?: string;
+  readonly active: boolean;
+}
+
+export interface PlacementCounterDay {
+  readonly placement_id: string;
+  readonly day: string;
+  readonly counts: { readonly shown: number; readonly tapped: number; readonly opened_in_store: number };
+}
+
+export interface Threshold {
+  readonly setting_id: string;
+  readonly value: number;
+  readonly minimum: number;
+  readonly maximum: number;
+}
+
+export interface ThresholdChange {
+  readonly setting_id: string;
+  readonly value: number;
+  readonly reason_id: string;
+}
+
+export interface DryRunEffect {
+  readonly items_affected: number;
+  readonly from_value?: number;
+  readonly to_value?: number;
+}
+
+export interface DryRun {
+  readonly confirmation_id: string;
+  readonly expires_at: string;
+  readonly effect: DryRunEffect;
+}
+
+export interface Applied {
+  readonly audit_id: string;
+}
+
+const PLACEMENT_ID = /^[a-z][a-z0-9_]{2,39}$/;
+const REGION_ID = /^[a-z][a-z0-9_]{1,31}$/;
+const AUDIT_ID = ULID;
+const THRESHOLD_MAX = 3600000;
+
+export function parsePlacement(value: unknown): Placement | undefined {
+  if (!isObj(value) || Object.keys(value).some((k) => !['placement_id', 'kind', 'region_id', 'active'].includes(k))) return undefined;
+  if (typeof value.placement_id !== 'string' || !PLACEMENT_ID.test(value.placement_id)) return undefined;
+  if (value.kind !== 'premium' && value.kind !== 'affiliate') return undefined;
+  if (typeof value.active !== 'boolean') return undefined;
+  if (value.region_id === undefined) return { placement_id: value.placement_id, kind: value.kind, active: value.active };
+  if (typeof value.region_id !== 'string' || !REGION_ID.test(value.region_id)) return undefined;
+  return { placement_id: value.placement_id, kind: value.kind, region_id: value.region_id, active: value.active };
+}
+
+function parseList<T>(value: unknown, max: number, one: (v: unknown) => T | undefined): { readonly items: readonly T[] } | undefined {
+  if (!isObj(value) || !Array.isArray(value.items) || value.items.length > max) return undefined;
+  const items: T[] = [];
+  for (const raw of value.items as unknown[]) {
+    const parsed = one(raw);
+    if (parsed === undefined) return undefined;
+    items.push(parsed);
+  }
+  return { items };
+}
+
+export function parsePlacementList(value: unknown): readonly Placement[] | undefined {
+  return parseList(value, 500, parsePlacement)?.items;
+}
+
+const COUNTER_MAX = 1_000_000_000;
+const isBounded = (v: unknown): v is number => isCount(v) && v <= COUNTER_MAX;
+
+function parseCounterDay(value: unknown): PlacementCounterDay | undefined {
+  if (!isObj(value) || typeof value.placement_id !== 'string' || !PLACEMENT_ID.test(value.placement_id)) return undefined;
+  if (!only(value, ['placement_id', 'day', 'counts']) || !isDay(value.day) || !isObj(value.counts)) return undefined;
+  const c = value.counts;
+  if (!only(c, ['shown', 'tapped', 'opened_in_store']) || !isBounded(c.shown) || !isBounded(c.tapped) || !isBounded(c.opened_in_store)) return undefined;
+  return { placement_id: value.placement_id, day: value.day, counts: { shown: c.shown, tapped: c.tapped, opened_in_store: c.opened_in_store } };
+}
+
+export function parsePlacementCounters(value: unknown): readonly PlacementCounterDay[] | undefined {
+  return parseList(value, 5000, parseCounterDay)?.items;
+}
+
+const isThresholdValue = (v: unknown): v is number => isCount(v) && v <= THRESHOLD_MAX;
+
+function parseThreshold(value: unknown): Threshold | undefined {
+  if (!isObj(value) || !isId('settings', value.setting_id)) return undefined;
+  if (!only(value, ['setting_id', 'value', 'minimum', 'maximum'])) return undefined;
+  if (!isThresholdValue(value.value) || !isThresholdValue(value.minimum) || !isThresholdValue(value.maximum)) return undefined;
+  if (value.minimum > value.value || value.value > value.maximum) return undefined;
+  return { setting_id: value.setting_id as string, value: value.value, minimum: value.minimum, maximum: value.maximum };
+}
+
+export function parseThresholdList(value: unknown): readonly Threshold[] | undefined {
+  return parseList(value, 64, parseThreshold)?.items;
+}
+
+export function parseDryRun(value: unknown): DryRun | undefined {
+  if (!isObj(value) || !only(value, ['confirmation_id', 'expires_at', 'effect'])) return undefined;
+  if (typeof value.confirmation_id !== 'string' || !ULID.test(value.confirmation_id) || !isTime(value.expires_at) || !isObj(value.effect)) return undefined;
+  const e = value.effect;
+  if (!isBounded(e.items_affected)) return undefined;
+  if (e.from_value !== undefined && !isThresholdValue(e.from_value)) return undefined;
+  if (e.to_value !== undefined && !isThresholdValue(e.to_value)) return undefined;
+  return {
+    confirmation_id: value.confirmation_id,
+    expires_at: value.expires_at,
+    effect: {
+      items_affected: e.items_affected,
+      ...(typeof e.from_value === 'number' ? { from_value: e.from_value } : {}),
+      ...(typeof e.to_value === 'number' ? { to_value: e.to_value } : {}),
+    },
+  };
+}
+
+export function parseApplied(value: unknown): Applied | undefined {
+  if (!isObj(value) || !only(value, ['audit_id', 'created_id', 'run_id'])) return undefined;
+  if (value.created_id !== undefined && !(typeof value.created_id === 'string' && ULID.test(value.created_id))) return undefined;
+  if (value.run_id !== undefined && !(typeof value.run_id === 'string' && ULID.test(value.run_id))) return undefined;
+  return typeof value.audit_id === 'string' && AUDIT_ID.test(value.audit_id) ? { audit_id: value.audit_id } : undefined;
+}
+
 export class AdminApi {
   private readonly fetchFn: typeof fetch;
   private readonly token: string;
@@ -908,6 +1039,42 @@ export class AdminApi {
     } catch {
       return { kind: 'error' };
     }
+  }
+
+  public placements(): Promise<ReadResult<readonly Placement[]>> {
+    return this.get('/admin/placements', {}, parsePlacementList);
+  }
+
+  /** Counters from `from` to `to` (UTC days, `YYYY-MM-DD`), oldest first; one placement when `placementId` is given. */
+  public placementCounters(from: string, to: string, placementId?: string): Promise<ReadResult<readonly PlacementCounterDay[]>> {
+    const query: Record<string, string> = { from, to };
+    if (placementId !== undefined) query.placement_id = placementId;
+    return this.get('/admin/placement_counters', query, parsePlacementCounters);
+  }
+
+  public thresholds(): Promise<ReadResult<readonly Threshold[]>> {
+    return this.get('/admin/thresholds', {}, parseThresholdList);
+  }
+
+  public dryRunPlacement(placement: Placement): Promise<WriteResult<DryRun>> {
+    return this.send('POST', '/admin/placements/dry_run', { placement }, parseDryRun);
+  }
+
+  public editPlacement(placement: Placement, confirmationId: string): Promise<WriteResult<Applied>> {
+    return this.send('POST', '/admin/placements', { placement, confirmation_id: confirmationId }, parseApplied);
+  }
+
+  public dryRunThreshold(change: ThresholdChange): Promise<WriteResult<DryRun>> {
+    return this.send('POST', '/admin/thresholds/dry_run', { setting_id: change.setting_id, value: change.value, reason_id: change.reason_id }, parseDryRun);
+  }
+
+  public changeThreshold(change: ThresholdChange, confirmationId: string): Promise<WriteResult<Applied>> {
+    return this.send(
+      'POST',
+      '/admin/thresholds',
+      { setting_id: change.setting_id, value: change.value, reason_id: change.reason_id, confirmation_id: confirmationId },
+      parseApplied,
+    );
   }
 
   public startVisit(shopKind: string, chainId?: string): Promise<WriteResult<string>> {

@@ -333,10 +333,10 @@ describe('in the page', () => {
     await settle();
     expect(CONFIG.apiUrl).toContain('https');
     const menu = [...root.querySelectorAll('nav button')].map((b) => b.textContent);
-    expect(menu).toEqual(['Health', 'Audit', 'Highlight pool', 'Shop visit', 'Tutorials', 'Sign out']);
+    expect(menu).toEqual(['Health', 'Audit', 'Shop visit', 'More', 'Highlight pool', 'Tutorials', 'Placements', 'Thresholds', 'Sign out']);
     button(root, 'Shop visit').click();
     await settle();
     expect(root.querySelector('.notice')?.textContent).toContain('Packaging only, no people');
-    expect(root.querySelector('nav button[aria-current="page"]')?.textContent).toBe('Shop visit');
+    expect(root.querySelector('[aria-current="page"]')?.textContent).toBe('Shop visit');
   });
 });

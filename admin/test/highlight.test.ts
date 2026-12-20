@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { setLanguage } from '../src/labels.ts';
-import { signedIn, settle } from './helpers.ts';
+import { openView, signedIn, settle } from './helpers.ts';
 import type { Handler } from './helpers.ts';
 
 const COFFEE_A = '01HZX3K9Q7M2N4P5R6S8T0V1WY';
@@ -28,7 +28,7 @@ beforeEach(() => {
 
 function openPool(handler: Handler): ReturnType<typeof signedIn> {
   return signedIn(handler).then(async (harness) => {
-    harness.root.querySelectorAll<HTMLButtonElement>('nav button')[2]?.click();
+    await openView(harness.root, 'Highlight pool');
     await settle();
     return harness;
   });
@@ -39,7 +39,7 @@ describe('the Highlight pool tab', () => {
     const { root } = await openPool((url) =>
       url.pathname === '/admin/highlight_pool' ? { status: 200, body: { items: [itemA, { ...itemB, quality: 'good' }] } } : { status: 404 },
     );
-    expect(root.querySelector('nav button[aria-current="page"]')?.textContent).toBe('Highlight pool');
+    expect(root.querySelector('[aria-current="page"]')?.textContent).toBe('Highlight pool');
     const cards = root.querySelectorAll('ul.cards > li');
     expect(cards).toHaveLength(2);
     const first = cards[0];

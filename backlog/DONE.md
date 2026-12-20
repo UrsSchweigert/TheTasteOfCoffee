@@ -3456,6 +3456,16 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - VoiceOver: each tag one element after its bag ("Community for <coffee>: 4.2 of 5, from 23 raters", a button with expanded or collapsed state where it unfolds; static text otherwise; empty slots hidden); focus moves into the panel and back. Dynamic Type at the largest sizes (tags grow, ranking picture shrinks first); a tappable tag at least 44 by 44 pt; the tag's colour pair in `scripts/check-ios-colours.mjs`; strings en and de with "du".
   - Tests over the tag model (which state for each status; 0, 2 and 3 raters; a body with raters under 3 shows nothing), UI tests with fixtures: a tag unfolds and folds the panel on the title screen with no screen pushed; the rankings card opens the bean page; the existing Explore and shelf UI tests follow the new layout without weakening what they prove. docs/04 F4, `title-screen-look.md` and the design note's "as built" line updated.
 
+### M4-T40a Admin page: placements, counters, thresholds and the shared confirm flow
+- status: done (2026-12-20; `admin/src/views/confirm.ts`, `placements.ts`, `thresholds.ts`; the page edits existing placements only, because a new placement id would need a typed id or a contract list: follow-up for `contract-keeper`, not built. The thresholds copy says the nightly run does not use stored values yet; M4-T51 changes it back.)
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
+- implements: ADR 0048; M4-T40 (owner request of 2026-11-30; split 2026-12-20)
+- depends: M4-T50, M4-T56
+- acceptance:
+  - Views for placements and their counters (read) and for thresholds and placements (edit). Every write shows the dry-run result first, then asks for confirmation in a dialog that fits a phone; replay and stale answers (409, 400) are shown in plain words.
+  - The confirm flow is one shared module that the later pieces reuse; a test covers dry run, confirm, stale and replay.
+  - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
+
 ## M6 Launch
 
 ### M2-T35 Failed saves put edited fields back
