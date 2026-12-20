@@ -45,8 +45,9 @@ import { empty, hasNoBody, json, parseBody, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
 import { methodRulesHold } from '../vocabulary/method-rules.ts';
 import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
-import { checkAnswer, checkShopAnswer, retryableDrop } from './answer.ts';
-import type { AnswerRule, CheckedAnswer, CheckedShopAnswer } from './answer.ts';
+import { isRecordableRule, retryableDrop } from './answer.ts';
+import { checkDialinAnswer, checkShopContent } from './content-checks.ts';
+import type { CheckedAnswer, CheckedShopAnswer, DropRule } from './answer.ts';
 import { COACH_FUNCTION_TIMEOUT_MS, MIN_MODEL_CALL_MS, MODEL_DEADLINE_MARGIN_MS, RETRY_LATEST_START_MS, RETRY_SETTLE_MARGIN_MS, UNITS_PER_CREDIT, unitsOf, wholeCredits } from './config.ts';
 import type { CoachConfig } from './config.ts';
 import { changesAllowed } from './dialin.ts';
@@ -82,12 +83,12 @@ export interface CoachLog {
   readonly input_tokens?: number;
   readonly output_tokens?: number;
   readonly duration_ms?: number;
-  readonly answer_rule?: AnswerRule;
+  readonly answer_rule?: DropRule;
   readonly model_failure?: ModelFailureKind;
   /** How many model calls the request made (2 after the one retry of a dropped answer); absent when none was made. */
   readonly attempts?: 1 | 2;
   /** The rule that dropped the first answer, when the second call was made. A fixed id, never text. */
-  readonly first_rule?: AnswerRule;
+  readonly first_rule?: DropRule;
   readonly spend_warning?: true;
   /** Only when a session record should have been written and its write failed. Never the record or the review key. */
   readonly review_record?: 'failed';
@@ -223,19 +224,20 @@ interface ExplanationKind<Request, Answer> {
   /** The request, or undefined for a 400 (the contract schema, the vocabulary and the rules the schema cannot state). */
   readonly parse: (event: ApiEvent) => Request | undefined;
   readonly prompt: (request: Request, inputTokenBound: number) => CoachPrompt;
-  readonly check: (output: CoachModelResponse, request: Request) => { readonly ok: true; readonly answer: Answer } | { readonly ok: false; readonly rule: AnswerRule };
+  /** `promptUser` is the user text of the prompt that was sent: the numbers of the data the answer may use. */
+  readonly check: (output: CoachModelResponse, request: Request, promptUser: string) => { readonly ok: true; readonly answer: Answer } | { readonly ok: false; readonly rule: DropRule };
   /** The response body, parsed against the contract schema. */
   readonly body: (answer: Answer, request: Request, credits: { readonly left: number; readonly allowance: number }) => { readonly success: true; readonly data: unknown } | { readonly success: false };
   readonly isNotCoffee: (answer: Answer) => boolean;
   /** The session record of an answer or a dropped answer; absent: this route keeps no session record (the switch is not even read). */
-  readonly review?: (request: Request, result: { readonly answer: Answer } | { readonly rule: AnswerRule }, units: number) => CoachReviewEntry;
+  readonly review?: (request: Request, result: { readonly answer: Answer } | { readonly rule: DropRule }, units: number) => CoachReviewEntry | undefined;
 }
 
 const DIALIN: ExplanationKind<CoachExplanationRequest, CheckedAnswer> = {
   parse: (event) =>
     parseQuery(event, [])?.size === 0 ? parseBody(event, CoachExplanationRequestSchema, 'CoachExplanationRequest', (value) => methodRulesHold(value) && changesAllowed(value)) : undefined,
   prompt: buildCoachPrompt,
-  check: checkAnswer,
+  check: (output, request, promptUser) => checkDialinAnswer(output, request, promptUser),
   body: (answer, request, credits) =>
     CoachExplanationSchema.safeParse({
       topic: answer.topic,
@@ -248,7 +250,10 @@ const DIALIN: ExplanationKind<CoachExplanationRequest, CheckedAnswer> = {
   isNotCoffee: (answer) => answer.topic === 'not_coffee',
   review: (request, result, units) =>
     'rule' in result
-      ? { request, outcome: 'unusable_answer', answerRule: result.rule, units }
+      ? // The admin contract's list of rules is closed: a drop by a content rule has no id there and keeps no record (the log line has the rule).
+        isRecordableRule(result.rule)
+        ? { request, outcome: 'unusable_answer', answerRule: result.rule, units }
+        : undefined
       : {
           request,
           outcome: result.answer.topic === 'not_coffee' ? 'not_coffee' : 'answered',
@@ -267,7 +272,7 @@ const DIALIN: ExplanationKind<CoachExplanationRequest, CheckedAnswer> = {
 const SHOP: ExplanationKind<CoachShopRequest, CheckedShopAnswer> = {
   parse: (event) => (parseQuery(event, [])?.size === 0 ? parseBody(event, CoachShopRequestSchema, 'CoachShopRequest', shopRulesHold) : undefined),
   prompt: buildShopPrompt,
-  check: checkShopAnswer,
+  check: (output, request) => checkShopContent(output, request),
   body: (answer, request, credits) =>
     CoachShopExplanationSchema.safeParse({
       topic: answer.topic,
@@ -322,8 +327,9 @@ async function explain<Request, Answer>(
   // 6. validation, then the fixed prompt.
   const request = kind.parse(event);
   if (request === undefined) return { result: empty(400), coach: { outcome: 'bad_request' } };
+  const entryOf = (entry: CoachReviewEntry | undefined): Promise<Partial<CoachLog>> => (entry === undefined ? Promise.resolve({}) : recordForReview(deps.review, reviewConsented, user, entry, nowOf()));
   const review = (result: Parameters<NonNullable<typeof kind.review>>[1], units: number): Promise<Partial<CoachLog>> =>
-    kind.review === undefined ? Promise.resolve({}) : recordForReview(deps.review, reviewConsented, user, kind.review(request, result, units), nowOf());
+    entryOf(kind.review?.(request, result, units));
   let prompt: CoachPrompt;
   try {
     prompt = kind.prompt(request, config.inputTokenBound);
@@ -371,9 +377,9 @@ async function explain<Request, Answer>(
     return failedCall(error, 1, {});
   }
 
-  let checked = kind.check(response, request);
+  let checked = kind.check(response, request, prompt.user);
   let attempts: 1 | 2 = 1;
-  let firstRule: AnswerRule | undefined;
+  let firstRule: DropRule | undefined;
   // What was used by every call of this request: the windows and the global spend count all of it, the month only the answer given.
   let used = { inputTokens: response.usage.inputTokens, outputTokens: response.usage.outputTokens };
   let usedUnits = unitsOf(config, used.inputTokens, used.outputTokens);
@@ -396,7 +402,7 @@ async function explain<Request, Answer>(
       }
       used = { inputTokens: used.inputTokens + response.usage.inputTokens, outputTokens: used.outputTokens + response.usage.outputTokens };
       usedUnits = unitsOf(config, used.inputTokens, used.outputTokens);
-      checked = kind.check(response, request);
+      checked = kind.check(response, request, prompt.user);
     }
   }
 

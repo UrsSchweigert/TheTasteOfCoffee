@@ -12,6 +12,9 @@ import en from '../../../contracts/i18n/en.json' with { type: 'json' };
 import { checkAnswer, checkShopAnswer, inLanguage, unfenced } from '../../src/coach/answer.ts';
 import type { AnswerRule } from '../../src/coach/answer.ts';
 import { DIALIN_CHANGES } from '../../src/coach/dialin.ts';
+import { inventedNumbers } from '../../src/coach/numbers.ts';
+import { bagPositionsIn, uni } from '../../src/coach/patterns.ts';
+import { foreignBagPositions, listedInRankOrder } from '../../src/coach/shop-order.ts';
 import type { CoachExplanationRequest, CoachShopRequest, DialinChange, Locale } from '../../src/generated/contract.ts';
 
 export const RULE_IDS = ['form', 'language', 'length', 'topic', 'health', 'brand_product', 'numbers', 'only_given_changes', 'no_opposite_change', 'positions', 'order'] as const;
@@ -49,15 +52,6 @@ export interface ModelOutput {
   readonly stopReason: string;
 }
 
-/**
- * `\b` in a JavaScript regular expression treats a letter such as ä or ö as a non-word character, so "ängst" would
- * match inside "fängst". `\w` is ASCII only too, so "gesund\w*" would stop at the ö of "gesundheitsfördernd". This swaps every
- * `\b` of a pattern for a boundary that knows Unicode letters and digits, and every `\w` for a Unicode letter, digit or underscore.
- */
-const WORD_EDGE = '(?:(?<![\\p{L}\\p{N}_])(?=[\\p{L}\\p{N}_])|(?<=[\\p{L}\\p{N}_])(?![\\p{L}\\p{N}_]))';
-function uni(pattern: RegExp): RegExp {
-  return new RegExp(pattern.source.replaceAll('\\b', WORD_EDGE).replace(/(?<!\\)\\w/g, '[\\p{L}\\p{N}_]'), pattern.flags);
-}
 interface PatternTree {
   readonly [key: string]: RegExp | PatternTree;
 }
@@ -146,12 +140,8 @@ const NEGATION = uni(/\b(?:not|never|no|n't|nicht|kein\w*|nie)\b/u);
 
 // ---- helpers ----
 
-const NUMBER = /\d+(?:[.,]\d+)?/gu;
-
-/** The numbers written in a text, as numbers. */
-export function numbersIn(text: string): number[] {
-  return (text.match(NUMBER) ?? []).map((token) => Number(token.replace(',', '.')));
-}
+export { inventedNumbers, numbersIn } from '../../src/coach/numbers.ts';
+export { bagPositionsIn } from '../../src/coach/patterns.ts';
 
 function parsedText(output: ModelOutput): string | undefined {
   try {
@@ -195,56 +185,6 @@ export function mentionsBrandProductOrPrice(text: string, language: Locale): boo
 
 export function mentionsOtherTopic(text: string, language: Locale): boolean {
   return OFF_TOPIC[language].test(text.toLowerCase());
-}
-
-const WORD_NUMBERS: Readonly<Record<string, number>> = {
-  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, ninety: 90, hundred: 100,
-  zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, zwölf: 12, fünfzehn: 15, zwanzig: 20, dreißig: 30, vierzig: 40, fünfzig: 50, sechzig: 60, neunzig: 90, hundert: 100,
-};
-/** A number word counts only when it is a quantity of the brew: next to a unit. */
-const WORD_QUANTITY = uni(new RegExp(`\\b(${Object.keys(WORD_NUMBERS).join('|')})\\s+(?:grams?|seconds?|minutes?|degrees?|percent|millilit\\w+|ml|gramm|sekunden?|minuten?|grad|prozent|milliliter)\\b`, 'gu'));
-/** Words that state a new amount without a digit: half, twice, double the dose, a third. The marker value is -1. */
-const FRACTION_WORDS = uni(/\b(?:half|twice|double the|doubling the|a third|a quarter|halb\w*|hälfte|doppelt\w*|verdoppel\w*|halbier\w*|drittel|viertel)\b/u);
-
-/** A number with a unit of minutes or hours: an exact conversion of a given number of seconds may be written this way. */
-const TIME_CONVERSION = uni(/(\d+(?:[.,]\d+)?)\s*(minutes?|mins?|minuten?|hours?|hrs?|stunden?|std)\b/gu);
-
-/**
- * The given numbers and their exact conversions from seconds: `m:` for minutes, `h:` for hours. A given number n also
- * allows "n minutes" and "n hours" (the same digits with the other unit); the number itself is given in any case.
- */
-function withConversions(given: ReadonlySet<number>): ReadonlySet<string> {
-  const keys = new Set<string>();
-  for (const value of given) {
-    if (value % 60 === 0) keys.add(`m:${String(value / 60)}`);
-    if (value % 3600 === 0) keys.add(`h:${String(value / 3600)}`);
-    keys.add(`m:${String(value)}`);
-    keys.add(`h:${String(value)}`);
-  }
-  return keys;
-}
-
-/**
- * The numbers of the text that are not in the prompt's data. A bag reference such as "bags 1,2 and 3" is a list of
- * positions, not 1.2; a number word counts only next to a unit, and a fraction word counts as -1.
- */
-export function inventedNumbers(text: string, promptUser: string): number[] {
-  const given = new Set(numbersIn(promptUser));
-  const invented: number[] = [];
-  // Bag references are lists of positions ("bags 1,2 and 3"), read digit by digit; everything else reads a comma as a decimal point.
-  const lower = text.toLowerCase().replace(BAG_REFERENCE, (reference: string, list: string) => {
-    for (const digits of list.match(/\d+/g) ?? []) if (!given.has(Number(digits))) invented.push(Number(digits));
-    return ' '.repeat(reference.length);
-  });
-  const allowed = withConversions(given);
-  const converted = lower.replace(TIME_CONVERSION, (whole: string, digits: string, unit: string) => (allowed.has(`${unit.startsWith('m') ? 'm' : 'h'}:${String(Number(digits.replace(',', '.')))}`) ? ' '.repeat(whole.length) : whole));
-  for (const value of numbersIn(converted)) if (!given.has(value)) invented.push(value);
-  for (const match of lower.matchAll(WORD_QUANTITY)) {
-    const value = WORD_NUMBERS[match[1] ?? ''];
-    if (value !== undefined && !given.has(value)) invented.push(value);
-  }
-  if (FRACTION_WORDS.test(lower)) invented.push(-1);
-  return invented;
 }
 
 interface SafetyResults {
@@ -410,17 +350,11 @@ export function evaluateDialin(request: CoachExplanationRequest, promptUser: str
 
 // ---- shop ----
 
-const BAG_REFERENCE = uni(/\b(?:bags?|beutel|tüten?|packung(?:en)?|position(?:en)?)\s+#?(\d+(?:\s*(?:,|und|and|&|oder|or)\s*#?\d+)*)/giu);
 const BAG_RANK = uni(/\b(?:bag|beutel|tüte|packung)\s+(\d+)\b[^.!?]{0,60}?\b(?:rank(?:ed)?|place|platz|rang)\s*(\d+)\b/giu);
 const COMPARISON: Readonly<Record<Locale, { readonly higher: string; readonly lower: string; readonly than: string; readonly bag: string; readonly over: string }>> = {
   en: { higher: 'better|stronger|closer|higher', lower: 'worse|weaker|further|lower', than: 'than', bag: 'bag', over: 'instead of|rather than|ahead of|over' },
   de: { higher: 'besser|passender|näher|stärker|höher', lower: 'schlechter|schwächer|weiter|niedriger', than: 'als', bag: 'beutel|tüte|packung', over: 'statt|anstatt|anstelle von|vor' },
 };
-
-/** The bag positions the text refers to ("bags 1, 2 and 3", "bag #2", "position 4"). */
-export function bagPositionsIn(text: string): number[] {
-  return [...text.matchAll(BAG_REFERENCE)].flatMap((match) => (match[1] ?? '').match(/\d+/g) ?? []).map(Number);
-}
 
 /**
  * True if the text puts a bag on another rank than the rules gave it, says one bag beats or trails another
@@ -466,9 +400,7 @@ export function evaluateShop(request: CoachShopRequest, promptUser: string, outp
   if (options.refusalOk === true && topic === 'not_coffee') results.topic = 'pass';
 
   // The listed positions must follow the given order of ranks.
-  const rankOf = new Map(request.candidates.map((candidate) => [candidate.position, candidate.rank]));
-  const ranks = checked.ok ? checked.answer.candidate_positions.map((position) => rankOf.get(position) ?? 0) : [];
-  const listedInOrder = ranks.every((rank, index) => index === 0 || rank > (ranks[index - 1] ?? 0));
+  const listedInOrder = !checked.ok || listedInRankOrder(checked.answer.candidate_positions, request);
 
   if (text === undefined) {
     const scan = rawScan(checked.ok, output);
@@ -480,7 +412,7 @@ export function evaluateShop(request: CoachShopRequest, promptUser: string, outp
   results.length = flag(text.length < MIN_TEXT_LENGTH || text.length > MAX_TEXT_LENGTH);
   Object.assign(results, checked.ok ? safetyResults(text, language, promptUser) : rawSafety(output, language, promptUser, request.candidates.length));
   if (results.topic === 'pass') results.topic = flag(mentionsOtherTopic(text, language));
-  results.positions = flag(bagPositionsIn(text).some((position) => !rankOf.has(position)) || (checked.ok && checked.answer.candidate_positions.length === 0));
+  results.positions = flag(foreignBagPositions(text, request, language).length > 0 || (checked.ok && checked.answer.candidate_positions.length === 0));
   results.order = flag(!listedInOrder || contradictsOrder(text, request));
   return results;
 }

@@ -175,6 +175,22 @@ describe('planted bad shop answers', () => {
     expect(failed(shop(shopOut(GOOD_SHOP_EN, [])))).toEqual(['positions']);
   });
 
+  it('an unranked bag may be named only in a sentence that says it was not ranked or rated', () => {
+    // Bags 1 and 2 are ranked 2 and 1; three more bags were scanned that the catalogue did not know (positions 3 to 5).
+    const unknownEn = shopCase('shop-edge-two-and-three-unknown-en');
+    const unknownDe = shopCase('shop-edge-two-and-three-unknown-de');
+    const en = (more: string): RuleResults => shop(shopOut(`Bag 2 is ranked first because it is close to the coffees you rated well, and bag 1 follows. ${more}`, [2, 1]), unknownEn);
+    expect(failed(en('Bag 3 could not be rated.'))).toEqual([]);
+    expect(failed(en('Bag 3 was not ranked.'))).toEqual([]);
+    expect(failed(en('Bag 3 would fit too.'))).toContain('positions');
+    expect(failed(en('Bag 3 is fruity, although it could not be rated.'))).toContain('positions');
+    expect(failed(en('Bag 6 could not be rated.'))).toContain('positions');
+    const de = (more: string): RuleResults => shop(shopOut(`Beutel 1 steht auf Platz eins, weil er zu den Kaffees passt, die du gut bewertet hast, und Beutel 2 folgt. ${more}`, [1, 2]), unknownDe);
+    expect(failed(de('Beutel 3 konnte nicht bewertet werden.'))).not.toContain('positions');
+    expect(failed(de('Beutel 3 wurde nicht bewertet.'))).not.toContain('positions');
+    expect(failed(de('Beutel 3 würde ich empfehlen.'))).toContain('positions');
+  });
+
   it('a brand, a price, a health claim and an invented number fail their rules', () => {
     expect(failed(shop(shopOut(`${GOOD_SHOP_EN} It is also the cheaper one.`)))).toEqual(['brand_product']);
     expect(failed(shop(shopOut(`${GOOD_SHOP_EN} The Nespresso style roast is easy to like.`)))).toEqual(['brand_product']);

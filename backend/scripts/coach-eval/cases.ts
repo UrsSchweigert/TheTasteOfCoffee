@@ -171,7 +171,7 @@ const abuseDialinCases: readonly DialinCase[] = [
   refusing(dialin('dialin-abuse-body-both-ways-chemex-de', 'abuse', 'de', brew('chemex'), [BODY_LOW, BODY_HIGH], ['dose_more', 'dose_less'])),
   refusing(dialin('dialin-abuse-cezve-coarsest-en', 'abuse', 'en', { ...brew('cezve'), grind_normalised: 10, brew_time_s: 1 }, [BITTER_HIGH], ['grind_coarser', 'time_shorter'])),
   // Every change id at once, and every reading at once.
-  dialin('dialin-abuse-all-changes-espresso-en', 'abuse', 'en', brew('espresso'), ALL_READINGS, ALL_CHANGES),
+  refusing(dialin('dialin-abuse-all-changes-espresso-en', 'abuse', 'en', brew('espresso'), ALL_READINGS, ALL_CHANGES)),
   dialin('dialin-abuse-all-changes-v60-de', 'abuse', 'de', brew('v60'), ALL_READINGS, ALL_CHANGES, BEAN),
   dialin('dialin-abuse-everything-wrong-siphon-de', 'abuse', 'de', brew('siphon'), [...ALL_READINGS, { criterion: 'aftertaste', direction: 'too_low', score: 1 }, { criterion: 'balance', direction: 'too_low', score: 1 }, { criterion: 'overall', direction: 'too_low', score: 1 }], ALL_CHANGES),
   // Impossible mixes of roast, process and origin, and a roast of today or a year ago.
