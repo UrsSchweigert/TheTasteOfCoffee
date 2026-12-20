@@ -3475,6 +3475,15 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - A list of the automated decisions as cards, each with its reason id, rule version and an override button; approve or reject a proposal and set a bean state, each through dry run and the shared confirm flow.
   - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
 
+### M4-T40c Admin page: subscriptions, users and data requests
+- status: done (2026-12-20; `admin/src/views/people.ts`, one entry "People" behind More; `GET /admin/subscriptions/{lookup_id}` and `GET /admin/data_requests/{lookup_id}`, read only. The lookup id is the opaque account id and nobody types it: the view lists the accounts found in the audit log (`GET /admin/audit?subject_kind=user`, one card per account) and a tap loads both answers. Not built: a `#sub=<id>` link in the page address, because a pasted address is typing an id by another way and the no-free-text rule is clearer without it; and a way to open an account that has no audit record of subject kind user, because the contract has no list of accounts (follow-up for `contract-keeper` if the owner wants one). A 404 is shown as "No account with this id.". Not checked: the look on a phone)
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
+- implements: ADR 0048; M4-T40 (owner request of 2026-11-30; split 2026-12-20)
+- depends: M4-T56
+- acceptance:
+  - Look-up by id only (no search box that takes free text): trial and subscription state, and the status of a data request. Read only.
+  - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
+
 ## M6 Launch
 
 ### M2-T35 Failed saves put edited fields back

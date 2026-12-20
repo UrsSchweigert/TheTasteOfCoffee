@@ -351,15 +351,6 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Tests (Vitest with jsdom) for each view's rendering from fixed responses and for the confirm flow; a test that the built page loads no external script or style; labels are ids mapped from the contract's vocabulary, not free text, except the feedback message (text content only, never HTML-injected: a test with a message containing markup).
   - Not deployed by this task.
 
-### M4-T40c Admin page: subscriptions, users and data requests
-- status: todo
-- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
-- implements: ADR 0048; M4-T40 (owner request of 2026-11-30; split 2026-12-20)
-- depends: M4-T56
-- acceptance:
-  - Look-up by id only (no search box that takes free text): trial and subscription state, and the status of a data request. Read only.
-  - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
-
 ### M4-T40d Admin page: aggregates, moderation and the feedback list
 - status: todo
 - owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
@@ -397,6 +388,16 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - acceptance:
   - `contract-keeper`: `POST /admin/overrides` and its dry run document their 400 cases: a record that is not `decided` (an open proposal), an operator record, a brand-link record, an already overridden or closed record. Optionally a `GET /admin/decisions` route, or a filter on `/admin/audit`, that lists decided automated decisions not yet overridden.
   - `backend-engineer`: the Decisions view shows Override only where the server would accept it, and the 400 wording says "outside its range, already decided, or it changes nothing" (neutral), with its own text for a verify on a bean that is no longer unverified; the reasons offered follow the action (`confirmed_abuse` only for hide and block, `restored` only for show and override). Tests follow.
+
+### M4-T60 Contract and admin page: an account list for the People view (optional)
+- status: todo (2026-12-20: optional; found in the review of M4-T40c; not started until the owner wants it)
+- owner: contract-keeper, then backend-engineer
+- depends: M4-T40c
+- implements: ADR 0048; M4-T40 follow-up
+- acceptance:
+  - `contract-keeper`: a paged, read-only `GET /admin/accounts` returning only opaque account ids with the allowed audit-style fields (for example the created day and the entitlement state), no names, emails or feedback text; no link from a feedback message until the feedback list exists (M4-T40d).
+  - The privacy lawyer checklist (`docs/design/privacy-lawyer-checklist.md`) gets a line that the operator can list all account ids; the owner decides before it is built.
+  - `backend-engineer`: the People view lists accounts from it, with paging; tests follow.
 
 ### M4-T51 Backend and infra: the nightly rebuild reads the stored thresholds
 - status: todo
