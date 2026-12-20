@@ -19,11 +19,11 @@ function reserved(state: CoachAccountState, now: Date, lock: number, allowance =
 }
 
 describe('admit', () => {
-  it('reserves the worst case (input bound + 5 x 400 = 3,500 units) everywhere and takes the lock', () => {
+  it('reserves the worst case (input bound + 5 x 500 = 4,000 units) everywhere and takes the lock', () => {
     const state = reserved(EMPTY_ACCOUNT, T0, 1);
-    expect(state).toMatchObject({ monthUnits: 3500, dayUnits: 3500, lastStartMs: T0.getTime(), month: '2026-12', day: '2026-12-14' });
-    expect(state.window).toEqual([{ id: id(1), atMs: T0.getTime(), units: 3500 }]);
-    expect(state.lock).toMatchObject({ id: id(1), reservedUnits: 3500, untilMs: T0.getTime() + config.apiTimeoutMs });
+    expect(state).toMatchObject({ monthUnits: 4000, dayUnits: 4000, lastStartMs: T0.getTime(), month: '2026-12', day: '2026-12-14' });
+    expect(state.window).toEqual([{ id: id(1), atMs: T0.getTime(), units: 4000 }]);
+    expect(state.lock).toMatchObject({ id: id(1), reservedUnits: 4000, untilMs: T0.getTime() + config.apiTimeoutMs });
   });
 
   it('refuses a second request while one is in flight, then within 10 seconds of the last start (busy, with the wait)', () => {
@@ -40,7 +40,7 @@ describe('admit', () => {
     const later = current(crashed, at(30), config);
     expect(later.lock).toBeUndefined();
     expect(later.monthUnits).toBe(0);
-    expect(later.dayUnits).toBe(3500);
+    expect(later.dayUnits).toBe(4000);
     expect(admit(crashed, at(30), config, PAID, id(2)).ok).toBe(true);
   });
 
@@ -60,7 +60,7 @@ describe('admit', () => {
   it('refuses when the worst case no longer fits the month allowance; 150 credits in the trial, 500 paid', () => {
     const nearlyUsed: CoachAccountState = { ...EMPTY_ACCOUNT, month: '2026-12', monthUnits: TRIAL - 3499 };
     expect(admit(nearlyUsed, T0, config, TRIAL, id(1))).toEqual({ ok: false, refusal: { code: 'allowance_used_up' } });
-    expect(admit({ ...nearlyUsed, monthUnits: TRIAL - 3500 }, T0, config, TRIAL, id(1)).ok).toBe(true);
+    expect(admit({ ...nearlyUsed, monthUnits: TRIAL - 4000 }, T0, config, TRIAL, id(1)).ok).toBe(true);
     expect(admit(nearlyUsed, T0, config, PAID, id(1)).ok).toBe(true);
   });
 
@@ -86,8 +86,8 @@ describe('settled', () => {
 
   it('a failed call without token counts is released from the month and keeps the worst case in the windows', () => {
     const state = settled(reserved(EMPTY_ACCOUNT, T0, 1), id(1), { kind: 'released' }, at(2), config);
-    expect(state).toMatchObject({ monthUnits: 0, dayUnits: 3500 });
-    expect(state?.window[0]?.units).toBe(3500);
+    expect(state).toMatchObject({ monthUnits: 0, dayUnits: 4000 });
+    expect(state?.window[0]?.units).toBe(4000);
   });
 
   it('does nothing for a lock that is no longer there', () => {
@@ -104,7 +104,7 @@ describe('settled', () => {
 
 describe('the global cap and the brake', () => {
   it('fits while one more worst case stays at or under the cap; warns at 80 percent', () => {
-    const worst = 1500 * 1100 + 400 * 5500;
+    const worst = 1500 * 1100 + 500 * 5500;
     expect(globalFits(config.globalCapNano - worst, config)).toBe(true);
     expect(globalFits(config.globalCapNano - worst + 1, config)).toBe(false);
     expect(globalWarning(config.globalCapNano * 0.8 - 1, config)).toBe(false);

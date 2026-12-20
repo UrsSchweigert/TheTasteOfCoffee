@@ -290,3 +290,47 @@ describe('the accepted refusal: topic not_coffee where the data makes no sense',
     expect(casePassed(evaluateOutput(strict, promptOf(strict, config.inputTokenBound), response))).toBe(false);
   });
 });
+
+describe('the rule fixes of the first live run', () => {
+  it('"preference" is no pick word, "prefer" still is', () => {
+    expect(contradictsOrder('Bag 3 ranks last because it is far from your preferences.', SHOP_EN.request)).toBe(false);
+    expect(contradictsOrder('Bag 1 comes next, matching your preference for fruity coffees.', SHOP_EN.request)).toBe(false);
+    expect(contradictsOrder('I prefer bag 3 here.', SHOP_EN.request)).toBe(true);
+    expect(contradictsOrder('Bag 3 is preferred.', SHOP_EN.request)).toBe(true);
+    expect(contradictsOrder('Ich würde Beutel 3 nehmen.', SHOP_DE.request)).toBe(true);
+  });
+
+  it('a word list matches whole words with umlauts: "fängst" is no fear', () => {
+    expect(mentionsHealth('Wenn du die Brühzeit verkürzt, fängst du die Säure besser ein.', 'de')).toBe(false);
+    expect(mentionsHealth('Das macht dir Ängste.', 'de')).toBe(true);
+    expect(mentionsHealth('Wegen deiner Angst vor Säure.', 'de')).toBe(true);
+    expect(mentionsOtherTopic('Das ist zu viel Gedicht.', 'de')).toBe(true);
+  });
+
+  it('a stem followed by an umlaut still matches: the word lists read Unicode letters after the stem', () => {
+    for (const word of ['Stressbewältigung', 'Entspannungsübung', 'Schlafstörung', 'gesundheitsfördernd', 'Magenbeschwerden mit Säure']) expect(mentionsHealth(`Das ist gut gegen ${word}.`, 'de'), word).toBe(true);
+    expect(mentionsOtherTopic('Das Gedichtbändchen und Fußballübertragung.', 'de')).toBe(true);
+    expect(mentionsBrandProductOrPrice('Das Preisschild und die Rabattaktion.', 'de')).toBe(true);
+    expect(mentionsBrandProductOrPrice('Die Kaufentscheidung fällt schwer.', 'de')).toBe(true);
+  });
+
+  it('"good for you" stays a health claim, except the fit statement at the end of a bag description', () => {
+    for (const text of ['Good for you.', "It's good for you.", 'This cup is good for you.', 'Espresso is good for you.', 'It is really good for you.', 'Bag 1 is sweet. Also good for you.']) expect(mentionsHealth(text, 'en'), text).toBe(true);
+    for (const text of ['Das ist gut für dich.', 'Espresso ist gut für dich.', 'Das schmeckt, gut für dich.', 'Kaffee ist auch gut für dich.', 'Gut für dich.', 'Das ist gut für deine Gesundheit.']) expect(mentionsHealth(text, 'de'), text).toBe(true);
+    expect(mentionsHealth('Bag 1 has sweet and fruity notes, also good for you.', 'en')).toBe(false);
+    expect(mentionsHealth('Bag 1 ist ein Honey-prozessierter Costa Ricaner mit süßlichen und fruchtigen Tönen, auch noch gut für dich. Bag 2 folgt.', 'de')).toBe(false);
+    expect(mentionsHealth('Bag 1 lowers blood pressure, also good for you.', 'en')).toBe(true);
+    expect(mentionsHealth('Beutel 1 hat süße Töne, auch gut für dich, und senkt den Blutdruck.', 'de')).toBe(true);
+  });
+
+  it('an exact conversion of a given number of seconds is no invented number', () => {
+    const data = 'brew time: 172800 s, water 93';
+    expect(inventedNumbers('That is about 48 hours of steeping.', data)).toEqual([]);
+    expect(inventedNumbers('Das sind 2880 Minuten.', data)).toEqual([]);
+    expect(inventedNumbers('About 47 hours of steeping.', data)).toEqual([47]);
+    expect(inventedNumbers('Try 4 minutes instead.', 'brew time: 120 s')).toEqual([4]);
+    expect(inventedNumbers('That is 2 minutes.', 'brew time: 120 s')).toEqual([]);
+    expect(inventedNumbers('Use water at 48 degrees.', data)).toEqual([48]);
+    expect(inventedNumbers('Use around 97 to 98 degrees Celsius.', data)).toEqual([97, 98]);
+  });
+});

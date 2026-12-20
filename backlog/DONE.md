@@ -7333,3 +7333,13 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - acceptance:
   - The answer form check of both routes accepts exactly one surrounding code fence around the one JSON object, then runs the unchanged strict checks; text before or after the fence, two fences, a nested fence, an empty fence or a fence around a non-object are still `not_json`. The system prompts already ask for the bare object.
   - Unit tests for both routes and one API test of a fenced answer returned as a normal 200. The saved report of the first live run (2026-12-20) is re-judged offline with the fixed check; its remaining failures are reported to the lead, no rule or prompt changed.
+
+### M15-T28 Coach tuning after the first live run: prompts, eval rules, output cap
+- status: done
+- owner: backend-engineer
+- batch: alone
+- depends: M15-T27
+- acceptance:
+  - The eval rules no longer fail the false positives of the first live run (a "preference" as a pick word, "fängst" as a health word, "gut für dich" as a fit statement, an exact conversion of a given time), with unit tests that keep catching the real bad cases; word lists use a Unicode-aware word boundary.
+  - Both prompts forbid other changes and numbers that are not given; the shop prompt asks for at most 450 characters, positions in rank order and no other keys; refusal of off-topic data is unchanged.
+  - The output cap is 500 tokens everywhere (infra, backend ceiling, eval script) with the reservation arithmetic and tests updated; the decisions are in the ADR 0078 addendum of 2026-12-20. A live run of the quality set (owner, about 0.17 USD) is the check of the prompt changes.

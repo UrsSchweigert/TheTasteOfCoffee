@@ -25,7 +25,7 @@ import { CONFIG_JSON, testConfig } from './support.ts';
 describe('the stage configuration', () => {
   it('reads the numbers the owner decided', () => {
     const config = testConfig();
-    expect(config).toMatchObject({ allowancePaidCredits: 500, allowanceTrialCredits: 150, windowCredits: 6, windowMs: 180_000, dayCredits: 60, spacingMs: 10_000, maxOutputTokens: 400, outputWeight: 5 });
+    expect(config).toMatchObject({ allowancePaidCredits: 500, allowanceTrialCredits: 150, windowCredits: 6, windowMs: 180_000, dayCredits: 60, spacingMs: 10_000, maxOutputTokens: 500, outputWeight: 5 });
     expect(coachConfigOf({ ...CONFIG_JSON, global_cap_usd_cents: 2000 }).globalCapNano).toBe(20_000_000_000);
     expect(config.globalCapNano).toBe(2_000_000_000);
   });
@@ -33,9 +33,9 @@ describe('the stage configuration', () => {
   it('computes units, the worst case and money in whole numbers', () => {
     const config = testConfig();
     expect(unitsOf(config, 1500, 300)).toBe(3000);
-    expect(worstCaseUnits(config)).toBe(3500);
+    expect(worstCaseUnits(config)).toBe(4000);
     expect(nanoOf(config, 1500, 300)).toBe(1500 * 1100 + 300 * 5500);
-    expect(worstCaseNano(config)).toBe(1500 * 1100 + 400 * 5500);
+    expect(worstCaseNano(config)).toBe(1500 * 1100 + 500 * 5500);
     expect(wholeCredits(499_999)).toBe(499);
     expect(wholeCredits(-5)).toBe(0);
   });
@@ -51,7 +51,7 @@ describe('the stage configuration', () => {
     ['an ARN', { model_id: 'arn:aws:bedrock:eu-central-1::inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0' }],
     ['a longer id of the approved profile', { model_id: 'eu.anthropic.claude-haiku-4-5-20251001-v1:0-evil' }],
     ['a suffix added to the approved profile', { model_id: 'eu.anthropic.claude-haiku-4-5-20251001-v1:0-20261001-v1:0' }],
-    ['an output cap above 400', { max_output_tokens: 401 }],
+    ['an output cap above 500', { max_output_tokens: 501 }],
     ['a model deadline not below the API timeout', { model_timeout_ms: 28_500 }],
     ['an API timeout above the HTTP API limit', { api_timeout_ms: 31_000 }],
     ['an allowance outside the contract', { allowance_paid_credits: 520 }],
@@ -111,18 +111,18 @@ describe('the Bedrock adapter', () => {
     expect(sender.commands).toHaveLength(1);
     const input = sender.commands[0]?.input;
     expect(input?.modelId).toBe('eu.anthropic.claude-haiku-4-5-20251001-v1:0');
-    expect(input?.inferenceConfig?.maxTokens).toBe(400);
+    expect(input?.inferenceConfig?.maxTokens).toBe(500);
     expect(input?.system).toEqual([{ text: 'SYSTEM PROMPT' }]);
     expect(input?.messages).toEqual([{ role: 'user', content: [{ text: 'USER PROMPT' }] }]);
     expect(sender.signals[0]).toBe(request.signal);
   });
 
-  it('fails before any call if the region or profile is not the approved one, or the output cap is above 400', () => {
+  it('fails before any call if the region or profile is not the approved one, or the output cap is above 500', () => {
     const sender = recordingSender(() => Promise.resolve(output()));
     const config = testConfig();
     expect(() => createCoachBedrockModelClient(sender, { ...config, region: 'eu-west-1' })).toThrow(CoachConfigError);
     expect(() => createCoachBedrockModelClient(sender, { ...config, modelId: 'global.anthropic.claude-haiku-4-5-20251001-v1:0' })).toThrow(CoachConfigError);
-    expect(() => createCoachBedrockModelClient(sender, { ...config, maxOutputTokens: 401 })).toThrow(RangeError);
+    expect(() => createCoachBedrockModelClient(sender, { ...config, maxOutputTokens: 501 })).toThrow(RangeError);
     expect(() => newCoachBedrockClient({ ...config, region: 'us-east-1' })).toThrow(CoachConfigError);
     expect(() => newCoachBedrockClient({ ...config, maxOutputTokens: 4096 })).toThrow(RangeError);
     expect(sender.commands).toHaveLength(0);

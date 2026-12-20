@@ -16,7 +16,7 @@ export const MAX_REPEAT = 3;
 export const EVAL_CONFIG_JSON: CoachConfigJson = {
   region: 'eu-central-1',
   model_id: ACTIVE_COACH_PROFILE_ID,
-  max_output_tokens: 400,
+  max_output_tokens: 500,
   input_token_bound: 1500,
   output_weight: 5,
   allowance_paid_credits: 500,

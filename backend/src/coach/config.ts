@@ -7,7 +7,7 @@
 // default that could work by accident. The checks refuse a model or region other than the one
 // M15-T1 approved (CLAUDE.md invariant 6 and its ADR 0078 exception: the EU inference profile of
 // the active Claude Haiku model, set in model-setting.ts, called from eu-central-1; the global profile is never used), an output cap
-// above 400 tokens, and a model deadline that is not below the API's.
+// above 500 tokens, and a model deadline that is not below the API's.
 import { z } from 'zod';
 import { CoachCreditsAllowanceSchema } from '../generated/contract.ts';
 import { ACTIVE_COACH_PROFILE_ID } from './model-setting.ts';
@@ -20,7 +20,7 @@ export const APPROVED_COACH_REGION = 'eu-central-1';
  */
 export const APPROVED_COACH_MODEL = new RegExp(`^${ACTIVE_COACH_PROFILE_ID.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
 /** The output cap may never be higher than this (addendum section 5). */
-export const MAX_OUTPUT_TOKENS_LIMIT = 400;
+export const MAX_OUTPUT_TOKENS_LIMIT = 500;
 /** 1 coaching credit = 1,000 token units (addendum section 1). A definition, not a setting. */
 export const UNITS_PER_CREDIT = 1000;
 /** The HTTP API's integration timeout cannot be longer than this. */
@@ -154,7 +154,7 @@ export function unitsOf(config: Pick<CoachConfig, 'outputWeight'>, inputTokens: 
   return inputTokens + config.outputWeight * outputTokens;
 }
 
-/** The units reserved before a call: the input bound plus weight x the output cap (about 3.5 credits). */
+/** The units reserved before a call: the input bound plus weight x the output cap (about 4 credits). */
 export function worstCaseUnits(config: Pick<CoachConfig, 'outputWeight' | 'inputTokenBound' | 'maxOutputTokens'>): number {
   return unitsOf(config, config.inputTokenBound, config.maxOutputTokens);
 }

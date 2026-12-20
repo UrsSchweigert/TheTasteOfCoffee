@@ -88,7 +88,7 @@ export function coachConfig(stage: StageName): Readonly<Record<string, string | 
   return {
     region: REGION,
     model_id: COACH_INFERENCE_PROFILE_ID,
-    max_output_tokens: 400,
+    max_output_tokens: 500,
     input_token_bound: 1500,
     output_weight: 5,
     allowance_paid_credits: 500,

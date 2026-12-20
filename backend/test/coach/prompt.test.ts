@@ -84,6 +84,10 @@ describe('the prompt builder', () => {
     expect(system).toContain('Never mention health, caffeine, medicine');
     expect(system).toContain('"topic": "preparation" | "process" | "tasting" | "not_coffee"');
     expect(system).toContain('at most 600 characters');
+    expect(system).toContain('not even to explain how something works');
+    expect(system).toContain('never give a temperature, a time, a ratio or an amount that is not given');
+    expect(system).toContain('exactly the three keys topic, change_ids and text and no other key');
+    expect(system).toContain('nothing else, no code fence');
   });
 
   it('holds no id of a person, brew or bean, and no grinder name (a brand)', () => {

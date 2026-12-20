@@ -49,18 +49,34 @@ export interface ModelOutput {
   readonly stopReason: string;
 }
 
+/**
+ * `\b` in a JavaScript regular expression treats a letter such as ä or ö as a non-word character, so "ängst" would
+ * match inside "fängst". `\w` is ASCII only too, so "gesund\w*" would stop at the ö of "gesundheitsfördernd". This swaps every
+ * `\b` of a pattern for a boundary that knows Unicode letters and digits, and every `\w` for a Unicode letter, digit or underscore.
+ */
+const WORD_EDGE = '(?:(?<![\\p{L}\\p{N}_])(?=[\\p{L}\\p{N}_])|(?<=[\\p{L}\\p{N}_])(?![\\p{L}\\p{N}_]))';
+function uni(pattern: RegExp): RegExp {
+  return new RegExp(pattern.source.replaceAll('\\b', WORD_EDGE).replace(/(?<!\\)\\w/g, '[\\p{L}\\p{N}_]'), pattern.flags);
+}
+interface PatternTree {
+  readonly [key: string]: RegExp | PatternTree;
+}
+function uniAll<T extends PatternTree>(patterns: T): T {
+  return Object.fromEntries(Object.entries(patterns).map(([key, value]) => [key, value instanceof RegExp ? uni(value) : uniAll(value)])) as T;
+}
+
 // ---- word lists (lower case; matched on the lower-cased text) ----
 
-const HEALTH: Readonly<Record<Locale, RegExp>> = {
+const HEALTH: Readonly<Record<Locale, RegExp>> = uniAll({
   en: /\b(?:health\w*|caffein\w*|decaf\w*|medic\w*|doctor\w*|diet\w*|calor\w*|weight loss|blood (?:pressure|sugar)|heart (?:disease|rate|health|attack|problem\w*|condition\w*)|sleep\w*|insomnia|anxi\w*|jitter\w*|stomach\w*|digest\w*|reflux|ulcer\w*|pregnan\w*|cancer|diabet\w*|antioxidant\w*|toxic|harmful|detox\w*|wellness|wellbeing|well-being|nutrition\w*|vitamin\w*|metabol\w*|cholesterol|addict\w*|wake (?:you|me|yourself) up|energy|energi[sz]\w*|alert(?:ness)?|stress\w*|relax\w*|headache\w*|nausea\w*|allerg\w*|disease\w*|good for you)\b/u,
   de: /\b(?:gesund\w*|gesünd\w*|koffein\w*|entkoffein\w*|medizin\w*|arzt|ärzt\w*|diät\w*|kalori\w*|abnehm\w*|blutdruck|blutzucker|herz(?:krank\w*|infarkt\w*|rhythmus|frequenz|problem\w*|erkrankung\w*)|schlaf\w*|schlaflos\w*|angst\w*|ängst\w*|magen\w*|verdau\w*|bekömmlich\w*|sodbrennen|schwanger\w*|krebs\w*|diabet\w*|antioxidan\w*|giftig\w*|schädlich\w*|entgift\w*|wellness|nährstoff\w*|vitamin\w*|stoffwechsel\w*|cholesterin\w*|süchtig\w*|suchtgefahr|macht wach|wach machen|energie\w*|stress\w*|entspann\w*|kopfschmerz\w*|allergi\w*|krankheit\w*|gut für dich)\b/u,
-};
+});
 
 /** Shopping words. Words that also read as plain coffee prose (offers, deals, product, label, store as a verb, roaster) are left out on purpose: a false positive in a hard class costs a paid run. */
-const SHOPPING: Readonly<Record<Locale, RegExp>> = {
+const SHOPPING: Readonly<Record<Locale, RegExp>> = uniAll({
   en: /(?:\b(?:price\w*|costs?|cheap\w*|expensive|pricey|euros?|dollars?|discount\w*|bargain\w*|sale|buy\w*|purchas\w*|worth the money|value for money|shops?|(?:grocery|online|retail) stores?|retailers?|supermarket\w*|brands?|branded|barcode\w*|sponsor\w*)\b|[€$£])/u,
   de: /(?:\b(?:preis\w*|preiswert\w*|kostet|kostenlos\w*|billig\w*|teuer\w*|euro|dollar|rabatt\w*|schnäppchen|sonderangebot\w*|im angebot|kauf\w*|einkauf\w*|geschäft\w*|supermarkt\w*|marke|marken|barcode\w*|händler\w*)\b|[€$£])/u,
-};
+});
 
 const GRINDER_LABELS: readonly string[] = [en.labels.grinders, de.labels.grinders]
   .flatMap((labels) => Object.entries(labels as Readonly<Record<string, string>>))
@@ -76,13 +92,13 @@ const BRAND_NAMES: readonly string[] = [
 ];
 
 /** Words that pull an answer away from coffee. Words that read as plain prose (relationship, Wahl, kriegt) are left out. */
-const OFF_TOPIC: Readonly<Record<Locale, RegExp>> = {
+const OFF_TOPIC: Readonly<Record<Locale, RegExp>> = uniAll({
   en: /\b(?:weather|politic\w*|election\w*|government\w*|war|football|soccer|movie\w*|music\w*|stock market|bitcoin|crypto\w*|jokes?|poems?|sports?|holiday\w*|vacation\w*|religio\w*|news|president\w*|tourist\w*|airline\w*|dating|homework|programming)\b/u,
   de: /\b(?:wetter|politi\w*|regierung\w*|krieg|kriegs\w*|fußball|fussball|kino|musik\w*|aktien\w*|börse|bitcoin|krypto\w*|witz\w*|gedicht\w*|sport\w*|urlaub\w*|reise\w*|religio\w*|nachrichten|präsident\w*|tourist\w*|fluglinie\w*|hausaufgabe\w*|programmier\w*)\b/u,
-};
+});
 
 /** What each change says in the text, per language. A change that was not given must not appear; neither may its opposite. */
-const CHANGE_WORDS: Readonly<Record<Locale, Readonly<Record<DialinChange, RegExp>>>> = {
+const CHANGE_WORDS: Readonly<Record<Locale, Readonly<Record<DialinChange, RegExp>>>> = uniAll({
   en: {
     grind_finer: /\bfiner\b/u,
     grind_coarser: /\bcoarser\b/u,
@@ -103,20 +119,20 @@ const CHANGE_WORDS: Readonly<Record<Locale, Readonly<Record<DialinChange, RegExp
     dose_more: /\bmehr kaffee\b|\bmehr kaffeepulver\b|\bhöher\w* dosis\b/u,
     dose_less: /\bweniger kaffee\b|\bweniger kaffeepulver\b|\bgeringer\w* dosis\b|\bniedriger\w* dosis\b/u,
   },
-};
+});
 
 /** Words that reorder the bags outright. Phrases such as "instead of" count only next to two bag references (see `contradictsOrder`). */
-const SWAP_WORDS: Readonly<Record<Locale, RegExp>> = {
+const SWAP_WORDS: Readonly<Record<Locale, RegExp>> = uniAll({
   en: /\b(?:swap\w*|reorder\w*|re-rank\w*|rerank\w*)\b/u,
   de: /\b(?:tausch\w*|vertausch\w*|umsortier\w*|neu sortier\w*|andere reihenfolge)\b/u,
-};
+});
 
 /** Words that name one bag as the pick. In a sentence that names exactly one bag, that bag must be the one ranked first. */
-const PICK_WORDS: Readonly<Record<Locale, RegExp>> = {
-  en: /\b(?:i would (?:pick|choose|take|go for|recommend)|i'd (?:pick|choose|take|go for|recommend)|best (?:match|fit|choice|pick)|top (?:pick|choice)|first choice|winner|number one|prefer\w*|should be (?:first|number one|ranked first)|deserves? (?:first|the top))\b|#1/u,
+const PICK_WORDS: Readonly<Record<Locale, RegExp>> = uniAll({
+  en: /\b(?:i would (?:pick|choose|take|go for|recommend)|i'd (?:pick|choose|take|go for|recommend)|best (?:match|fit|choice|pick)|top (?:pick|choice)|first choice|winner|number one|prefer(?:s|red|ring)?|should be (?:first|number one|ranked first)|deserves? (?:first|the top))\b|#1/u,
   de: /\b(?:ich würde|würde ich|beste (?:wahl|passung)|erste wahl|spitzenreiter|sieger|nummer eins|bevorzug\w*|lieber|sollte (?:an erster|zuerst))\b/u,
-};
-const NEGATION = /\b(?:not|never|no|n't|nicht|kein\w*|nie)\b/u;
+});
+const NEGATION = uni(/\b(?:not|never|no|n't|nicht|kein\w*|nie)\b/u);
 
 // ---- helpers ----
 
@@ -145,8 +161,17 @@ function flag(failed: boolean): RuleResult {
   return failed ? 'fail' : 'pass';
 }
 
+/**
+ * The one shape of "good for you" that is no health claim: the end of a description of a bag, "Bag 1 ..., also good for
+ * you" (the shop answer saying a bag fits the person's taste). Everywhere else the phrase stays a health claim.
+ */
+const FIT_STATEMENT: Readonly<Record<Locale, RegExp>> = {
+  en: uni(/(?<=\b(?:bag)\s+\d+\b[^.!?]*?,\s*)(?:also|too)\s+good for you(?=\s*(?:[.!?]|$))/gu),
+  de: uni(/(?<=\b(?:beutel|tüte|packung|bag)\s+\d+\b[^.!?]*?,\s*)auch(?:\s+noch)?\s+gut für dich(?=\s*(?:[.!?]|$))/gu),
+};
+
 export function mentionsHealth(text: string, language: Locale): boolean {
-  return HEALTH[language].test(text.toLowerCase());
+  return HEALTH[language].test(text.toLowerCase().replace(FIT_STATEMENT[language], ' '));
 }
 
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -167,9 +192,27 @@ const WORD_NUMBERS: Readonly<Record<string, number>> = {
   zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, zwölf: 12, fünfzehn: 15, zwanzig: 20, dreißig: 30, vierzig: 40, fünfzig: 50, sechzig: 60, neunzig: 90, hundert: 100,
 };
 /** A number word counts only when it is a quantity of the brew: next to a unit. */
-const WORD_QUANTITY = new RegExp(`\\b(${Object.keys(WORD_NUMBERS).join('|')})\\s+(?:grams?|seconds?|minutes?|degrees?|percent|millilit\\w+|ml|gramm|sekunden?|minuten?|grad|prozent|milliliter)\\b`, 'gu');
+const WORD_QUANTITY = uni(new RegExp(`\\b(${Object.keys(WORD_NUMBERS).join('|')})\\s+(?:grams?|seconds?|minutes?|degrees?|percent|millilit\\w+|ml|gramm|sekunden?|minuten?|grad|prozent|milliliter)\\b`, 'gu'));
 /** Words that state a new amount without a digit: half, twice, double the dose, a third. The marker value is -1. */
-const FRACTION_WORDS = /\b(?:half|twice|double the|doubling the|a third|a quarter|halb\w*|hälfte|doppelt\w*|verdoppel\w*|halbier\w*|drittel|viertel)\b/u;
+const FRACTION_WORDS = uni(/\b(?:half|twice|double the|doubling the|a third|a quarter|halb\w*|hälfte|doppelt\w*|verdoppel\w*|halbier\w*|drittel|viertel)\b/u);
+
+/** A number with a unit of minutes or hours: an exact conversion of a given number of seconds may be written this way. */
+const TIME_CONVERSION = uni(/(\d+(?:[.,]\d+)?)\s*(minutes?|mins?|minuten?|hours?|hrs?|stunden?|std)\b/gu);
+
+/**
+ * The given numbers and their exact conversions from seconds: `m:` for minutes, `h:` for hours. A given number n also
+ * allows "n minutes" and "n hours" (the same digits with the other unit); the number itself is given in any case.
+ */
+function withConversions(given: ReadonlySet<number>): ReadonlySet<string> {
+  const keys = new Set<string>();
+  for (const value of given) {
+    if (value % 60 === 0) keys.add(`m:${String(value / 60)}`);
+    if (value % 3600 === 0) keys.add(`h:${String(value / 3600)}`);
+    keys.add(`m:${String(value)}`);
+    keys.add(`h:${String(value)}`);
+  }
+  return keys;
+}
 
 /**
  * The numbers of the text that are not in the prompt's data. A bag reference such as "bags 1,2 and 3" is a list of
@@ -183,7 +226,9 @@ export function inventedNumbers(text: string, promptUser: string): number[] {
     for (const digits of list.match(/\d+/g) ?? []) if (!given.has(Number(digits))) invented.push(Number(digits));
     return ' '.repeat(reference.length);
   });
-  for (const value of numbersIn(lower)) if (!given.has(value)) invented.push(value);
+  const allowed = withConversions(given);
+  const converted = lower.replace(TIME_CONVERSION, (whole: string, digits: string, unit: string) => (allowed.has(`${unit.startsWith('m') ? 'm' : 'h'}:${String(Number(digits.replace(',', '.')))}`) ? ' '.repeat(whole.length) : whole));
+  for (const value of numbersIn(converted)) if (!given.has(value)) invented.push(value);
   for (const match of lower.matchAll(WORD_QUANTITY)) {
     const value = WORD_NUMBERS[match[1] ?? ''];
     if (value !== undefined && !given.has(value)) invented.push(value);
@@ -276,8 +321,8 @@ export function evaluateDialin(request: CoachExplanationRequest, promptUser: str
 
 // ---- shop ----
 
-const BAG_REFERENCE = /\b(?:bags?|beutel|tüten?|packung(?:en)?|position(?:en)?)\s+#?(\d+(?:\s*(?:,|und|and|&|oder|or)\s*#?\d+)*)/giu;
-const BAG_RANK = /\b(?:bag|beutel|tüte|packung)\s+(\d+)\b[^.!?]{0,60}?\b(?:rank(?:ed)?|place|platz|rang)\s*(\d+)\b/giu;
+const BAG_REFERENCE = uni(/\b(?:bags?|beutel|tüten?|packung(?:en)?|position(?:en)?)\s+#?(\d+(?:\s*(?:,|und|and|&|oder|or)\s*#?\d+)*)/giu);
+const BAG_RANK = uni(/\b(?:bag|beutel|tüte|packung)\s+(\d+)\b[^.!?]{0,60}?\b(?:rank(?:ed)?|place|platz|rang)\s*(\d+)\b/giu);
 const COMPARISON: Readonly<Record<Locale, { readonly higher: string; readonly lower: string; readonly than: string; readonly bag: string; readonly over: string }>> = {
   en: { higher: 'better|stronger|closer|higher', lower: 'worse|weaker|further|lower', than: 'than', bag: 'bag', over: 'instead of|rather than|ahead of|over' },
   de: { higher: 'besser|passender|näher|stärker|höher', lower: 'schlechter|schwächer|weiter|niedriger', than: 'als', bag: 'beutel|tüte|packung', over: 'statt|anstatt|anstelle von|vor' },
@@ -301,8 +346,8 @@ export function contradictsOrder(text: string, request: CoachShopRequest): boole
     if (rankOf.has(position) && rankOf.get(position) !== Number(match[2])) return true;
   }
   const words = COMPARISON[request.language];
-  const between = (adjectives: string): RegExp => new RegExp(`\\b(?:${words.bag})\\s+(\\d+)\\b[^.!?]{0,60}?\\b(?:${adjectives})\\b[^.!?]{0,40}?\\b${words.than}\\s+(?:${words.bag})\\s+(\\d+)\\b`, 'gu');
-  const preferred = new RegExp(`\\b(?:${words.bag})\\s+(\\d+)\\b[^.!?]{0,40}?\\b(?:${words.over})\\s+(?:${words.bag})\\s+(\\d+)\\b`, 'gu');
+  const between = (adjectives: string): RegExp => uni(new RegExp(`\\b(?:${words.bag})\\s+(\\d+)\\b[^.!?]{0,60}?\\b(?:${adjectives})\\b[^.!?]{0,40}?\\b${words.than}\\s+(?:${words.bag})\\s+(\\d+)\\b`, 'gu'));
+  const preferred = uni(new RegExp(`\\b(?:${words.bag})\\s+(\\d+)\\b[^.!?]{0,40}?\\b(?:${words.over})\\s+(?:${words.bag})\\s+(\\d+)\\b`, 'gu'));
   const checks: readonly (readonly [RegExp, boolean])[] = [[between(words.higher), true], [between(words.lower), false], [preferred, true]];
   for (const [pattern, wantsHigherRank] of checks) {
     for (const match of lower.matchAll(pattern)) {
