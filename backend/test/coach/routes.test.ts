@@ -332,14 +332,15 @@ describe('POST /coach/explanations: the answer and the credits', () => {
     expect(response.body).toMatchObject({ topic: 'preparation', change_ids: ['grind_finer', 'water_hotter'], text: GOOD_TEXT_EN });
   });
 
-  it('an unusable answer: 502 unusable_answer, not charged to the month, counted in the windows', async () => {
+  it('an answer dropped twice: 502 unusable_answer, not charged to the month, both calls counted in the windows', async () => {
     const w = world();
     w.model.reply = () => Promise.resolve(answered(`Sure! ${goodAnswer()}`));
     const response = await w.post();
     expectRefusal(response, 502, 'unusable_answer');
     expect(response.body).toEqual({ code: 'unusable_answer' });
-    expect(w.table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 0, dayUnits: 2700 });
-    expect(w.h.logs.at(-1)).toMatchObject({ outcome: 'unusable_answer', answer_rule: 'not_json', input_tokens: 1200, output_tokens: 300 });
+    expect(w.model.calls).toHaveLength(2);
+    expect(w.table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 0, dayUnits: 5400 });
+    expect(w.h.logs.at(-1)).toMatchObject({ outcome: 'unusable_answer', answer_rule: 'not_json', attempts: 2, first_rule: 'not_json', input_tokens: 2400, output_tokens: 600 });
   });
 
   it.each([
@@ -486,7 +487,7 @@ describe('the log line', () => {
     const entry = w.h.logs.at(-1);
     expect(entry).toMatchObject({ operation: 'postCoachExplanation', status: 200, request_id: 'request-1', outcome: 'answered', input_tokens: 1200, output_tokens: 300 });
     expect(typeof entry?.duration_ms).toBe('number');
-    expect(Object.keys(entry ?? {}).sort()).toEqual(['duration_ms', 'input_tokens', 'operation', 'outcome', 'output_tokens', 'request_id', 'status']);
+    expect(Object.keys(entry ?? {}).sort()).toEqual(['attempts', 'duration_ms', 'input_tokens', 'operation', 'outcome', 'output_tokens', 'request_id', 'status']);
   });
 
   it('all output of the coach function, on success and every failure, holds no prompt, answer or user id', async () => {

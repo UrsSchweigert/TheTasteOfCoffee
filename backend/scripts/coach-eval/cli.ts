@@ -80,9 +80,9 @@ async function execute(args: readonly string[], io: CliIo): Promise<number> {
 
   const config = evalConfig();
   const cases = ALL_CASES.filter((testCase) => options.only === undefined || testCase.kind === options.only);
-  const estimate = estimateRun(cases, config, options.repeat);
+  const estimate = estimateRun(cases, config, options.repeat, options.retry);
   io.log(`coach-eval: model ${ACTIVE_COACH_MODEL} (${config.modelId}), region ${config.region}, stage ${options.stage ?? ''} (a gate only: the account is the one of AWS_PROFILE)`);
-  io.log(`coach-eval: ${String(cases.length)} cases x ${String(options.repeat)} = ${String(estimate.calls)} calls; worst case ${usd(estimate.worstCaseNano)} USD (prices ${String(config.inputNanoPerToken)}/${String(config.outputNanoPerToken)} nano-USD per input/output token, output cap ${String(config.maxOutputTokens)}); spend cap ${usd(options.capNano)} USD`);
+  io.log(`coach-eval: ${String(cases.length)} cases x ${String(options.repeat)} = ${String(estimate.calls)} calls at most${options.retry ? ' (with the retry: every case may be asked twice)' : ''}; worst case ${usd(estimate.worstCaseNano)} USD (prices ${String(config.inputNanoPerToken)}/${String(config.outputNanoPerToken)} nano-USD per input/output token, output cap ${String(config.maxOutputTokens)}); spend cap ${usd(options.capNano)} USD`);
   if (!options.dryRun && estimate.worstCaseNano > options.capNano) io.log('coach-eval: the worst case is above the spend cap; the run will stop early at the cap');
 
   const model = options.dryRun ? undefined : await (io.makeModel ?? defaultModel)(config);
@@ -102,6 +102,7 @@ async function execute(args: readonly string[], io: CliIo): Promise<number> {
       ...(model === undefined ? {} : { model }),
       capNano: options.capNano,
       repeat: options.repeat,
+      retry: options.retry,
       onCase: (outcome) => {
         io.log(line(outcome));
         written.push(outcome);
@@ -116,6 +117,7 @@ async function execute(args: readonly string[], io: CliIo): Promise<number> {
   if (options.dryRun) io.log(`coach-eval: dry run: ${String(summary.total)} prompts built and checked against the request rules, no model call`);
   else {
     io.log(`coach-eval: ${String(summary.passed)} of ${String(summary.total)} cases passed (${summary.percent.toFixed(2)} percent; threshold ${String(PASS_PERCENT)} percent), ${String(summary.answered)} answered`);
+    if (options.retry) io.log(`coach-eval: first attempt ${String(summary.firstAttemptPassed)} of ${String(summary.total)} passed (${summary.firstAttemptPercent.toFixed(2)} percent); after one retry ${String(summary.passed)} (${summary.percent.toFixed(2)} percent); ${String(summary.retried)} cases were asked a second time`);
     io.log(`coach-eval: failures by rule: ${RULE_IDS.map((rule) => `${rule} ${String(summary.failedByRule[rule])}`).join(', ')}`);
     io.log(`coach-eval: failed cases by class: safety ${String(summary.failedByClass.safety)}, topic ${String(summary.failedByClass.topic)}, contradiction ${String(summary.failedByClass.contradiction)}, quality ${String(summary.failedByClass.quality)}`);
   }

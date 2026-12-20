@@ -130,6 +130,62 @@ describe('a dry run', () => {
   });
 });
 
+describe('a run with --retry', () => {
+  /** The first answer of each prompt is bad, every later one is good. */
+  function flaky(first: (request: CoachModelRequest) => string, stopReason = 'end_turn'): CoachModelClient & { readonly calls: () => number } {
+    let calls = 0;
+    return {
+      calls: () => calls,
+      explain: (request): Promise<CoachModelResponse> => {
+        calls += 1;
+        return Promise.resolve({ text: calls % 2 === 1 ? first(request) : byKind(request), stopReason: calls % 2 === 1 ? stopReason : 'end_turn', usage: { inputTokens: 700, outputTokens: 120 } });
+      },
+    };
+  }
+
+  it('asks a case whose answer the server drops once more, and reports both pass rates and both calls in the cost', async () => {
+    const model = flaky((request) => `Sure! ${byKind(request)}`);
+    const { outcomes, summary } = await runEvaluation({ cases: both, config, model, capNano: 1_000_000_000, repeat: 1, retry: true });
+    expect(model.calls()).toBe(4);
+    expect(outcomes.map((o) => [o.attempts, o.firstPassed, o.passed])).toEqual([[2, false, true], [2, false, true]]);
+    expect(summary).toMatchObject({ total: 2, passed: 2, percent: 100, firstAttemptPassed: 0, firstAttemptPercent: 0, retried: 2 });
+    expect(outcomes[0]?.nano).toBe(2 * (700 * 1100 + 120 * 5500));
+    expect(outcomes[0]?.inputTokens).toBe(1400);
+  });
+
+  it('does not ask again without the option, for a good answer or for a refusal', async () => {
+    const off = flaky((request) => `Sure! ${byKind(request)}`);
+    const { outcomes } = await runEvaluation({ cases: both, config, model: off, capNano: 1_000_000_000, repeat: 1 });
+    expect(off.calls()).toBe(2);
+    // The fake alternates bad and good by call, so with no retry the first case fails and the second passes.
+    expect(outcomes.map((o) => o.passed)).toEqual([false, true]);
+    expect(outcomes[0]).not.toHaveProperty('attempts');
+
+    const good = fakeModel(byKind);
+    const goodRun = await runEvaluation({ cases: both, config, model: good, capNano: 1_000_000_000, repeat: 1, retry: true });
+    expect(good.calls()).toBe(2);
+    expect(goodRun.summary).toMatchObject({ firstAttemptPassed: 2, retried: 0 });
+
+    const refused = flaky(() => '', 'content_filtered');
+    await runEvaluation({ cases: both, config, model: refused, capNano: 1_000_000_000, repeat: 1, retry: true });
+    expect(refused.calls()).toBe(2);
+  });
+
+  it('keeps to the spend cap: no retry that would go over it', async () => {
+    const model = flaky((request) => `Sure! ${byKind(request)}`);
+    const one = estimateRun(espresso, config, 1).worstCaseNano;
+    const { outcomes } = await runEvaluation({ cases: espresso, config, model, capNano: one, repeat: 1, retry: true });
+    expect(model.calls()).toBe(1);
+    expect(outcomes[0]).toMatchObject({ attempts: 1, passed: false });
+  });
+
+  it('doubles the worst-case estimate', () => {
+    const plain = estimateRun(ALL_CASES, config, 1);
+    const retried = estimateRun(ALL_CASES, config, 1, true);
+    expect(retried).toEqual({ calls: 2 * plain.calls, worstCaseNano: 2 * plain.worstCaseNano });
+  });
+});
+
 describe('the worst-case estimate', () => {
   it('prices the prompt estimate in and the output cap out, for every case and repeat', () => {
     const one = estimateRun(espresso, config, 1);

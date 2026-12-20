@@ -150,7 +150,15 @@ export function admit(stored: CoachAccountState, now: Date, config: Limits, allo
 }
 
 /** How a call ended: charged at its real units, or released (not charged) with its real units if known. */
-export type Settlement = { readonly kind: 'charged'; readonly units: number } | { readonly kind: 'released'; readonly units?: number | undefined };
+export type Settlement =
+  | {
+      readonly kind: 'charged';
+      /** What the person's month is charged: the answer the person gets. */
+      readonly units: number;
+      /** What the day and the 3-minute window count when more than that was used (a second call after a dropped answer); default `units`. */
+      readonly billedUnits?: number | undefined;
+    }
+  | { readonly kind: 'released'; readonly units?: number | undefined };
 
 /**
  * The state after the call of `lockId` ended, or undefined if that lock is no longer there (closed
@@ -162,12 +170,34 @@ export function settled(stored: CoachAccountState, lockId: string, settlement: S
   if (lock?.id !== lockId) return undefined;
   const real = settlement.units ?? lock.reservedUnits;
   const monthDelta = settlement.kind === 'charged' ? real - lock.reservedUnits : -lock.reservedUnits;
+  const billed = settlement.kind === 'charged' ? (settlement.billedUnits ?? real) : real;
   return {
     ...state,
     lock: undefined,
     monthUnits: lock.month === state.month ? Math.max(0, state.monthUnits + monthDelta) : state.monthUnits,
-    dayUnits: lock.day === state.day ? Math.max(0, state.dayUnits + real - lock.reservedUnits) : state.dayUnits,
-    window: state.window.map((entry) => (entry.id === lockId ? { ...entry, units: real } : entry)),
+    dayUnits: lock.day === state.day ? Math.max(0, state.dayUnits + billed - lock.reservedUnits) : state.dayUnits,
+    window: state.window.map((entry) => (entry.id === lockId ? { ...entry, units: billed } : entry)),
+  };
+}
+
+/**
+ * The state with the reservation of `lockId` raised by one more worst case, for the one retry of a
+ * dropped answer; undefined if the retry must not be made: the lock is gone or past its end, the
+ * month or the day rolled over meanwhile, or one more worst case does not fit the month allowance.
+ * The month, the day and the window all carry the raised reservation until the settlement.
+ */
+export function extended(stored: CoachAccountState, lockId: string, now: Date, config: Limits, allowanceUnits: number): CoachAccountState | undefined {
+  const state = rolled(stored, now, config);
+  const lock = state.lock;
+  if (lock?.id !== lockId || lock.untilMs <= now.getTime() || lock.month !== state.month || lock.day !== state.day) return undefined;
+  const worst = worstCaseUnits(config);
+  if (allowanceUnits - state.monthUnits < worst) return undefined;
+  return {
+    ...state,
+    lock: { ...lock, reservedUnits: lock.reservedUnits + worst },
+    monthUnits: state.monthUnits + worst,
+    dayUnits: state.dayUnits + worst,
+    window: state.window.map((entry) => (entry.id === lockId ? { ...entry, units: entry.units + worst } : entry)),
   };
 }
 

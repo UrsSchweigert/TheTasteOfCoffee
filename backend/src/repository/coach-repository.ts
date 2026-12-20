@@ -24,7 +24,7 @@ import { z } from 'zod';
 import type { UserId } from '../auth/user-id.ts';
 import { nanoOf, worstCaseNano } from '../coach/config.ts';
 import type { CoachConfig } from '../coach/config.ts';
-import { EMPTY_ACCOUNT, NO_BRAKE, admit, brakeHolds, current, globalFits, monthOf, settled, withFailure } from '../coach/limits.ts';
+import { EMPTY_ACCOUNT, NO_BRAKE, admit, brakeHolds, current, extended, globalFits, monthOf, settled, withFailure } from '../coach/limits.ts';
 import type { BrakeState, CoachAccountState, Settlement } from '../coach/limits.ts';
 import type { CoachStore, Reservation, ReserveOutcome } from '../coach/store.ts';
 import { AccountDeletedError, CorruptItemError, InvalidValuesError, WriteConflictError } from './errors.ts';
@@ -239,7 +239,7 @@ export class CoachRepository implements CoachStore {
             ],
           }),
         );
-        return { ok: true, reservation: { lock: admission.lock, spendMonth: month, spendNano, monthUnits: admission.state.monthUnits } };
+        return { ok: true, reservation: { lock: admission.lock, spendMonth: month, spendNano, monthUnits: admission.state.monthUnits, reservedNano: worstNano } };
       } catch (error) {
         if (!(error instanceof TransactionCanceledException)) throw error;
         if (error.CancellationReasons?.[2]?.Code === 'ConditionalCheckFailed') throw new AccountDeletedError('the account is deleted', { cause: error });
@@ -249,6 +249,42 @@ export class CoachRepository implements CoachStore {
       }
     }
     throw new WriteConflictError('the coach counters kept changing during the write');
+  }
+
+  public async extend(user: UserId, reservation: Reservation, allowanceUnits: number, now: Date): Promise<Reservation | undefined> {
+    const worstNano = worstCaseNano(this.#config);
+    for (let attempt = 1; attempt <= COACH_WRITE_ATTEMPTS; attempt += 1) {
+      const account = await this.#account(user);
+      const next = account.rev === undefined ? undefined : extended(account.value, reservation.lock.id, now, this.#config, allowanceUnits);
+      if (next?.lock === undefined) return undefined;
+      const spend = await this.#spend(reservation.spendMonth);
+      if (!globalFits(spend, this.#config)) return undefined;
+      try {
+        await this.#client.send(
+          new TransactWriteCommand({
+            TransactItems: [
+              { Put: this.#statePut(user, next, account.rev) },
+              { Update: this.#spendUpdate(reservation.spendMonth, worstNano, this.#config.globalCapNano - worstNano) },
+              {
+                ConditionCheck: {
+                  TableName: this.#table,
+                  Key: tombstoneKey(user),
+                  ConditionExpression: 'attribute_not_exists(pk) OR expires_at <= :now',
+                  ExpressionAttributeValues: { ':now': epochSeconds(now.getTime()) },
+                },
+              },
+            ],
+          }),
+        );
+        return { ...reservation, lock: next.lock, spendNano: spend + worstNano, monthUnits: next.monthUnits, reservedNano: reservation.reservedNano + worstNano };
+      } catch (error) {
+        if (!(error instanceof TransactionCanceledException)) throw error;
+        // A deleted account gets no second model call.
+        if (error.CancellationReasons?.[2]?.Code === 'ConditionalCheckFailed') return undefined;
+        await this.#sleep(attempt);
+      }
+    }
+    return undefined;
   }
 
   public async settle(user: UserId, reservation: Reservation, settlement: Settlement, real: { readonly inputTokens: number; readonly outputTokens: number } | undefined, now: Date): Promise<number> {
@@ -273,7 +309,7 @@ export class CoachRepository implements CoachStore {
 
     // A charged call settles the global spend at its real cost; a released one keeps the reservation there.
     if (settlement.kind === 'charged' && real !== undefined) {
-      const delta = nanoOf(this.#config, real.inputTokens, real.outputTokens) - worstCaseNano(this.#config);
+      const delta = nanoOf(this.#config, real.inputTokens, real.outputTokens) - reservation.reservedNano;
       await this.#adjustSpend(reservation.spendMonth, delta);
     }
     return monthUnits;

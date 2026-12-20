@@ -95,6 +95,11 @@ describe('the names and the numbers', () => {
     expect(coachReviewSwitchParameter('prod')).toBe('/cupmark/prod/coach-review-enabled');
   });
 
+  it('keeps the backend retry bound in step with the function timeout', async () => {
+    const backend = await import('../../backend/src/coach/config.ts');
+    expect(backend.COACH_FUNCTION_TIMEOUT_MS).toBe(COACH_FUNCTION_TIMEOUT_S * 1000);
+  });
+
   it('keep the function timeout above the model deadline and below the API timeout, and the global cap at 2 USD dev and 20 USD prod', () => {
     expect(COACH_FUNCTION_TIMEOUT_S * 1000).toBeGreaterThan(COACH_MODEL_TIMEOUT_MS);
     expect(COACH_FUNCTION_TIMEOUT_S * 1000).toBeLessThanOrEqual(COACH_API_TIMEOUT_MS);

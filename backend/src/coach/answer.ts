@@ -40,6 +40,18 @@ export type AnswerCheck = { readonly ok: true; readonly answer: CheckedAnswer } 
 
 /** The one stop reason of a complete answer (Bedrock Converse). */
 export const COMPLETE_STOP_REASON = 'end_turn';
+/** The stop reason of an answer cut off by the output cap (Bedrock Converse). */
+export const CUT_OFF_STOP_REASON = 'max_tokens';
+
+/**
+ * True if a dropped answer is worth one more model call: the model broke the form (not JSON, other
+ * keys, bad or missing ids, a bad text), which another sample may well not. An answer cut off by the
+ * output cap is retried too. Any other incomplete stop reason (a refusal, a content filter, an
+ * unknown one) is not: asking again would only repeat the refusal at the operator's cost.
+ */
+export function retryableDrop(rule: AnswerRule, stopReason: string): boolean {
+  return rule !== 'incomplete' || stopReason === CUT_OFF_STOP_REASON;
+}
 
 const LINK = /(?:[a-z][a-z0-9+.-]*:\/\/|\bhttps?:|\bmailto:|\bwww\.|[^\s@]+@[^\s@]+\.[a-z]{2,}|\b[a-z0-9-]+\.(?:com|net|org|de|eu|at|ch|uk|io|co|info|shop|store|app|coffee|biz|me|ly)\b)/iu;
 /** Markdown, HTML and template characters. A plain explanation needs none of them; `_` also catches an id copied into the text. */

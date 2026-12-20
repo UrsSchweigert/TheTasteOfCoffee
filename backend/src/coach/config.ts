@@ -29,6 +29,12 @@ export const HTTP_API_TIMEOUT_LIMIT_MS = 30_000;
 export const MODEL_DEADLINE_MARGIN_MS = 1000;
 /** The shortest model call worth starting; with less time left before the API's timeout no call is made. */
 export const MIN_MODEL_CALL_MS = 2000;
+/** The one retry of a dropped answer is started only if no more than this has passed since the request began: the call must end before the API's timeout. */
+export const RETRY_LATEST_START_MS = 10_000;
+/** The coach Lambda's own timeout (infra/src/coach.ts, COACH_FUNCTION_TIMEOUT_S): the function is killed at this, before the API's timeout, so a call must end well before it. */
+export const COACH_FUNCTION_TIMEOUT_MS = 28_000;
+/** What the retry leaves before the function's timeout, for the settlement and the log line. */
+export const RETRY_SETTLE_MARGIN_MS = 1000;
 /** 1 US cent in nano-USD: money is counted in whole nano-USD, so a price per token is a whole number. */
 export const NANO_USD_PER_CENT = 10_000_000;
 

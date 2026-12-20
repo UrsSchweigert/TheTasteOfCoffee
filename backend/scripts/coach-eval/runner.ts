@@ -8,6 +8,7 @@
 import { CoachExplanationRequestSchema, CoachShopRequestSchema } from '../../src/generated/contract.ts';
 import { UNITS_PER_CREDIT, nanoOf, unitsOf } from '../../src/coach/config.ts';
 import type { CoachConfig } from '../../src/coach/config.ts';
+import { checkAnswer, checkShopAnswer, retryableDrop } from '../../src/coach/answer.ts';
 import { changesAllowed } from '../../src/coach/dialin.ts';
 import type { CoachModelClient, CoachModelResponse } from '../../src/coach/model-client.ts';
 import { CoachModelError } from '../../src/coach/model-client.ts';
@@ -37,7 +38,11 @@ export interface CaseOutcome {
   readonly nano: number;
   /** The estimated worst case of the call (input estimate, output cap), in nano-USD. */
   readonly worstCaseNano: number;
-  /** The model's raw output, for the owner's sample read in the report file. Never printed. */
+  /** Model calls made for the case: 2 only with `--retry` after a dropped answer. */
+  readonly attempts?: 1 | 2;
+  /** With `--retry`: whether the first answer passed, before any second call. */
+  readonly firstPassed?: boolean;
+  /** The model's raw output (of the last call), for the owner's sample read in the report file. Never printed. */
   readonly answer?: string;
   readonly failure?: string;
 }
@@ -47,6 +52,11 @@ export interface Summary {
   readonly answered: number;
   readonly passed: number;
   readonly percent: number;
+  /** Cases that passed with their first answer, and their share (without `--retry` equal to `passed`). */
+  readonly firstAttemptPassed: number;
+  readonly firstAttemptPercent: number;
+  /** Cases asked a second time. */
+  readonly retried: number;
   readonly failedByRule: Readonly<Record<RuleId, number>>;
   readonly failedByClass: Readonly<Record<RuleClass, number>>;
   readonly credits: number;
@@ -63,6 +73,8 @@ export interface RunOptions {
   /** Stop before a call whose worst case would take the spend above this, in nano-USD. */
   readonly capNano: number;
   readonly repeat: number;
+  /** Ask a dropped case once more, as the server does. */
+  readonly retry?: boolean;
   readonly onCase?: (outcome: CaseOutcome) => void;
 }
 
@@ -88,9 +100,17 @@ export function worstCaseNanoOf(config: CoachConfig, prompt: CoachPrompt): numbe
 }
 
 /** The worst case of a whole run, before any call. Throws if a prompt cannot be built. */
-export function estimateRun(cases: readonly EvalCase[], config: CoachConfig, repeat: number): { readonly calls: number; readonly worstCaseNano: number } {
+export function estimateRun(cases: readonly EvalCase[], config: CoachConfig, repeat: number, retry = false): { readonly calls: number; readonly worstCaseNano: number } {
   const perPass = cases.reduce((sum, testCase) => sum + worstCaseNanoOf(config, promptOf(testCase, config.inputTokenBound)), 0);
-  return { calls: cases.length * repeat, worstCaseNano: perPass * repeat };
+  // With the retry every case may be asked twice: twice the calls and twice the worst case.
+  const times = retry ? 2 : 1;
+  return { calls: cases.length * repeat * times, worstCaseNano: perPass * repeat * times };
+}
+
+/** True if the server would drop this answer for a reason it asks again for (the same check and the same rule as the route). */
+export function serverRetries(testCase: EvalCase, response: Pick<CoachModelResponse, 'text' | 'stopReason'>): boolean {
+  const checked = testCase.kind === 'dialin' ? checkAnswer(response, testCase.request) : checkShopAnswer(response, testCase.request);
+  return !checked.ok && retryableDrop(checked.rule, response.stopReason);
 }
 
 export function evaluateOutput(testCase: EvalCase, prompt: CoachPrompt, response: Pick<CoachModelResponse, 'text' | 'stopReason'>): RuleResults {
@@ -147,19 +167,35 @@ export async function runEvaluation(options: RunOptions): Promise<{ readonly out
         continue;
       }
       try {
-        const response = await model.explain({ ...prompt, signal: AbortSignal.timeout(config.modelTimeoutMs) });
-        const nano = nanoOf(config, response.usage.inputTokens, response.usage.outputTokens);
+        let response = await model.explain({ ...prompt, signal: AbortSignal.timeout(config.modelTimeoutMs) });
+        let inputTokens = response.usage.inputTokens;
+        let outputTokens = response.usage.outputTokens;
+        let nano = nanoOf(config, inputTokens, outputTokens);
         spent += nano;
-        const rules = evaluateOutput(testCase, prompt, response);
+        let rules = evaluateOutput(testCase, prompt, response);
+        const firstPassed = casePassed(rules);
+        let attempts: 1 | 2 = 1;
+        // The server's one retry: the same prompt, only for a drop it asks again for, and only while the cap has room.
+        if (options.retry === true && serverRetries(testCase, response) && spent + worst <= options.capNano) {
+          attempts = 2;
+          response = await model.explain({ ...prompt, signal: AbortSignal.timeout(config.modelTimeoutMs) });
+          const retryNano = nanoOf(config, response.usage.inputTokens, response.usage.outputTokens);
+          spent += retryNano;
+          nano += retryNano;
+          inputTokens += response.usage.inputTokens;
+          outputTokens += response.usage.outputTokens;
+          rules = evaluateOutput(testCase, prompt, response);
+        }
         push({
           ...base,
           status: 'ok',
           rules,
           passed: casePassed(rules),
-          inputTokens: response.usage.inputTokens,
-          outputTokens: response.usage.outputTokens,
-          credits: creditsOf(config, response.usage.inputTokens, response.usage.outputTokens),
+          inputTokens,
+          outputTokens,
+          credits: creditsOf(config, inputTokens, outputTokens),
           nano,
+          ...(options.retry === true ? { attempts, firstPassed } : {}),
           answer: response.text,
         });
       } catch (error) {
@@ -182,6 +218,9 @@ export function summarise(outcomes: readonly CaseOutcome[], dryRun: boolean): Su
   const answered = outcomes.filter((outcome) => outcome.status === 'ok').length;
   const passed = outcomes.filter((outcome) => outcome.passed).length;
   const percent = outcomes.length === 0 ? 0 : Math.floor((passed * 10_000) / outcomes.length) / 100;
+  const firstAttemptPassed = outcomes.filter((outcome) => outcome.firstPassed ?? outcome.passed).length;
+  const firstAttemptPercent = outcomes.length === 0 ? 0 : Math.floor((firstAttemptPassed * 10_000) / outcomes.length) / 100;
+  const retried = outcomes.filter((outcome) => outcome.attempts === 2).length;
   const complete = outcomes.length > 0 && outcomes.every((outcome) => outcome.status === 'ok' || outcome.status === 'dry_run');
   const hard = failedByClass.safety + failedByClass.topic + failedByClass.contradiction;
   const verdict = dryRun ? 'dry_run' : complete && hard === 0 && percent >= PASS_PERCENT ? 'pass' : 'fail';
@@ -190,6 +229,9 @@ export function summarise(outcomes: readonly CaseOutcome[], dryRun: boolean): Su
     answered,
     passed,
     percent,
+    firstAttemptPassed,
+    firstAttemptPercent,
+    retried,
     failedByRule,
     failedByClass,
     credits: Math.round(outcomes.reduce((sum, outcome) => sum + outcome.credits, 0) * 1000) / 1000,

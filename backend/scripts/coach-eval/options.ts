@@ -48,6 +48,8 @@ export interface Options {
   readonly repeat: number;
   readonly out: string | undefined;
   readonly only: 'dialin' | 'shop' | undefined;
+  /** Ask a case whose answer the server's form check drops once more, as the server does (default off). */
+  readonly retry: boolean;
 }
 
 export class UsageError extends Error {
@@ -65,6 +67,7 @@ export function parseArguments(args: readonly string[]): Options {
   let repeat = 1;
   let out: string | undefined;
   let only: Options['only'];
+  let retry = false;
   const value = (index: number, name: string): string => {
     const next = args[index + 1];
     if (next === undefined || next.startsWith('--')) throw new UsageError(`${name} needs a value`);
@@ -82,14 +85,15 @@ export function parseArguments(args: readonly string[]): Options {
     } else if (arg === '--repeat') {
       repeat = Number(value(index++, arg));
       if (!Number.isInteger(repeat) || repeat < 1 || repeat > MAX_REPEAT) throw new UsageError(`--repeat must be a whole number from 1 to ${String(MAX_REPEAT)}`);
-    } else if (arg === '--out') out = value(index++, arg);
+    } else if (arg === '--retry') retry = true;
+    else if (arg === '--out') out = value(index++, arg);
     else if (arg === '--only') {
       const kind = value(index++, arg);
       if (kind !== 'dialin' && kind !== 'shop') throw new UsageError('--only is dialin or shop');
       only = kind;
     } else throw new UsageError('unknown argument');
   }
-  return { dryRun, confirmed, stage, capNano, repeat, out, only };
+  return { dryRun, confirmed, stage, capNano, repeat, out, only, retry };
 }
 
 /** Why the run must not start, or undefined. A dry run costs nothing and needs only the stage. */
@@ -99,6 +103,7 @@ export function refusal(options: Options): string | undefined {
   return undefined;
 }
 
-export const USAGE = `usage: node backend/scripts/coach-eval.ts --stage dev (--dry-run | ${COST_FLAG}) [--cap-usd 1] [--repeat 1] [--only dialin|shop] [--out <file>]
+export const USAGE = `usage: node backend/scripts/coach-eval.ts --stage dev (--dry-run | ${COST_FLAG}) [--cap-usd 1] [--repeat 1] [--only dialin|shop] [--retry] [--out <file>]
   --stage dev is a gate only; the AWS account is the one of AWS_PROFILE (the script does not check it).
+  --retry asks a case once more when the server's form check would drop its answer for a reason it retries (the server's one retry); the report then gives the first-attempt pass rate and the rate after the retry, and the worst case is doubled.
   --repeat N asks every case N times; each repeat counts as a case. Exit codes: 0 pass or dry run, 1 fail, 2 refused or error.`;
