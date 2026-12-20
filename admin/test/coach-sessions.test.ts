@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { COACH_ANSWER_RULES, COACH_CHANGES, COACH_OUTCOMES, COACH_TOPICS, parseCoachSession, parseCoachSessionPage } from '../src/api.ts';
 import { setLanguage } from '../src/labels.ts';
 import { AI_LABEL, filterDays, renderSession } from '../src/views/coach-sessions.ts';
-import { settle, signedIn } from './helpers.ts';
+import { openView, settle, signedIn } from './helpers.ts';
 import type { Handler } from './helpers.ts';
 
 const ID = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -27,13 +27,12 @@ beforeEach(() => {
   window.sessionStorage.clear();
 });
 
-const NAV = 5;
 function routes(body: (url: URL) => unknown, status = 200): Handler {
   return (url) => (url.pathname === '/admin/coach_sessions' ? { status, body: body(url) } : { status: 404 });
 }
 async function open(handler: Handler): ReturnType<typeof signedIn> {
   const harness = await signedIn(handler);
-  harness.root.querySelectorAll<HTMLButtonElement>('nav button')[NAV]?.click();
+  await openView(harness.root, 'Coach sessions');
   await settle();
   return harness;
 }
@@ -42,7 +41,7 @@ const sessionCalls = (calls: { url: string }[]): URL[] => calls.map((call) => ne
 describe('the coach sessions view', () => {
   it('shows each record with the label "Written by AI" next to the text and the day it is deleted', async () => {
     const { root } = await open(routes(() => page));
-    expect(root.querySelector('nav button[aria-current="page"]')?.textContent).toBe('Coach sessions');
+    expect(root.querySelector('[aria-current="page"]')?.textContent).toBe('Coach sessions');
     const rows = root.querySelectorAll('ul.cards > li');
     expect(rows).toHaveLength(3);
     const first = rows[0];

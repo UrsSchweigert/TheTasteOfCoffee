@@ -69,7 +69,7 @@ describe('signed in', () => {
     expect(card?.textContent).toContain('Brews seen12');
     const call = calls.find((c) => c.url.endsWith('/admin/rebuild_status'));
     expect((call?.init?.headers as Record<string, string>).Authorization).toMatch(/^Bearer .+\..+\..+$/);
-    expect(root.querySelector('nav button[aria-current="page"]')?.textContent).toBe('Health');
+    expect(root.querySelector('[aria-current="page"]')?.textContent).toBe('Health');
   });
 
   it('shows a run that needs a look', async () => {
@@ -94,7 +94,7 @@ describe('signed in', () => {
     expect(cards[0]?.querySelector('h3')?.textContent).toBe('Rebuild completed');
     expect(cards[0]?.textContent).toContain(ULID);
     expect(root.querySelector('table')).toBeNull();
-    expect(root.querySelector('nav button[aria-current="page"]')?.textContent).toBe('Audit');
+    expect(root.querySelector('[aria-current="page"]')?.textContent).toBe('Audit');
   });
 
   it('filters by a closed id chosen in a select and sends it as a query parameter', async () => {

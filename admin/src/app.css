@@ -168,3 +168,60 @@ figure { margin: 0 0 0.5rem; }
 .ai-label { margin: 0; font-weight: 700; }
 .ai-text { margin: 0.25rem 0 0; overflow-wrap: anywhere; }
 .request summary { cursor: pointer; margin: 0.75rem 0 0.25rem; min-height: 44px; display: flex; align-items: center; }
+.stepper { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.75rem; }
+.stepper .button { margin-top: 0; width: auto; flex: 0 0 auto; min-width: 56px; }
+.stepper-value { flex: 1 1 0; min-width: 0; text-align: center; font-size: 1.25rem; font-weight: 600; }
+.card select { width: 100%; margin-top: 0.75rem; }
+.days, .effect { margin: 0.5rem 0 0; padding-left: 1.25rem; }
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.5);
+}
+.dialog {
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 1rem 1rem 0 0;
+  padding: 1rem;
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+}
+.dialog-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+.more-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(56px + 3px + env(safe-area-inset-bottom));
+  max-height: 70vh;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+.more-sheet[hidden] { display: none; }
+.more-item {
+  min-height: 48px;
+  min-width: 44px;
+  font: inherit;
+  font-size: 1rem;
+  text-align: left;
+  padding: 0.5rem 1rem;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.menu-item[data-active] { color: var(--text); border-top-color: var(--accent); font-weight: 600; }
+.more-item[aria-current="page"] { font-weight: 600; border-left: 4px solid var(--accent); }

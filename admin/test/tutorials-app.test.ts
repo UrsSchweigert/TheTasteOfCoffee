@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { settle, signedIn } from './helpers.ts';
+import { openView, settle, signedIn } from './helpers.ts';
 import type { Handler } from './helpers.ts';
 import { setLanguage } from '../src/labels.ts';
 
@@ -20,16 +20,16 @@ describe('the Tutorials tab', () => {
     const handler: Handler = (url) => (url.pathname === '/admin/tutorials' ? { status: 200, body: LIST } : { status: 404 });
     const { root } = await signedIn(handler);
     const items = [...root.querySelectorAll<HTMLButtonElement>('nav button')].map((b) => b.textContent);
-    expect(items).toEqual(['Health', 'Audit', 'Highlight pool', 'Shop visit', 'Tutorials', 'Sign out']);
-    root.querySelectorAll<HTMLButtonElement>('nav button')[4]?.click();
+    expect(items).toEqual(['Health', 'Audit', 'Shop visit', 'More', 'Highlight pool', 'Tutorials', 'Placements', 'Thresholds', 'Sign out']);
+    await openView(root, 'Tutorials');
     await settle();
-    expect(root.querySelector('nav button[aria-current="page"]')?.textContent).toBe('Tutorials');
+    expect(root.querySelector('[aria-current="page"]')?.textContent).toBe('Tutorials');
     expect(root.querySelector('[data-method="v60"] h3')?.textContent).toBe('V60');
   });
 
   it('shows the page\'s sign-in again on a 401', async () => {
     const { root } = await signedIn((url) => (url.pathname === '/admin/tutorials' ? { status: 401 } : { status: 404 }));
-    root.querySelectorAll<HTMLButtonElement>('nav button')[4]?.click();
+    await openView(root, 'Tutorials');
     await settle();
     expect(root.querySelector('.sign-in')?.textContent).toContain('Your session ended. Sign in again.');
   });

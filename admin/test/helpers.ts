@@ -124,3 +124,15 @@ export async function signedIn(handler: Handler): Promise<Harness> {
   await settle();
   return back;
 }
+
+/** Opens a view as a person does: a bar entry is tapped directly, any other entry through More. */
+export async function openView(root: ParentNode, name: string): Promise<void> {
+  const find = (): HTMLButtonElement | undefined => [...root.querySelectorAll<HTMLButtonElement>('nav button')].find((b) => b.textContent === name);
+  const entry = find();
+  if (entry !== undefined && !entry.classList.contains('more-item')) entry.click();
+  else {
+    [...root.querySelectorAll<HTMLButtonElement>('nav button')].find((b) => b.textContent === 'More')?.click();
+    find()?.click();
+  }
+  await settle();
+}

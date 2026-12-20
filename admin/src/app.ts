@@ -7,6 +7,8 @@ import { loadConfig } from './config.ts';
 import { clear, el } from './dom.ts';
 import { showAudit } from './views/audit.ts';
 import { showHighlight } from './views/highlight.ts';
+import { showPlacements } from './views/placements.ts';
+import { showThresholds } from './views/thresholds.ts';
 import { showHealth } from './views/health.ts';
 import { probeCoachSessions, showCoachSessions } from './views/coach-sessions.ts';
 import { probeShelfStats, showShelfStats } from './views/shelf-stats.ts';
@@ -52,15 +54,29 @@ export interface AppDeps {
   readonly clearSearch: () => void;
 }
 
-type ViewName = 'health' | 'audit' | 'highlight' | 'capture' | 'tutorials' | 'shelf' | 'coach';
-const VIEWS: readonly { readonly name: ViewName; readonly title: () => string }[] = [
-  { name: 'health', title: () => 'Health' },
-  { name: 'audit', title: () => 'Audit' },
-  { name: 'highlight', title: () => 'Highlight pool' },
-  { name: 'capture', title: () => t('menu') },
-  { name: 'tutorials', title: () => tt('menu') },
-  { name: 'shelf', title: () => 'Shelf stats' },
-  { name: 'coach', title: () => 'Coach sessions' },
+type ViewName = 'health' | 'audit' | 'highlight' | 'capture' | 'tutorials' | 'shelf' | 'coach' | 'placements' | 'thresholds';
+/**
+ * The one list of views. `bar` entries sit in the fixed bottom row (at most MAX_BAR, the More button
+ * included); every other entry is a large row in the sheet behind More. A later view adds one line
+ * with `where: 'more'`. `gated` entries are added to the sheet only while their stage switch is on.
+ */
+interface ViewEntry {
+  readonly name: ViewName;
+  readonly title: () => string;
+  readonly where: 'bar' | 'more';
+  readonly gated?: true;
+}
+export const MAX_BAR = 4;
+const VIEWS: readonly ViewEntry[] = [
+  { name: 'health', title: () => 'Health', where: 'bar' },
+  { name: 'audit', title: () => 'Audit', where: 'bar' },
+  { name: 'capture', title: () => t('menu'), where: 'bar' },
+  { name: 'highlight', title: () => 'Highlight pool', where: 'more' },
+  { name: 'tutorials', title: () => tt('menu'), where: 'more' },
+  { name: 'placements', title: () => 'Placements', where: 'more' },
+  { name: 'thresholds', title: () => 'Thresholds', where: 'more' },
+  { name: 'shelf', title: () => 'Shelf stats', where: 'more', gated: true },
+  { name: 'coach', title: () => 'Coach sessions', where: 'more', gated: true },
 ];
 
 export async function startApp(deps: AppDeps): Promise<void> {
@@ -114,6 +130,15 @@ export async function startApp(deps: AppDeps): Promise<void> {
 
   const content = el('div', { class: 'content', id: 'view' });
   const nav = el('nav', { class: 'menu', 'aria-label': 'Views' });
+  const sheet = el('div', { class: 'more-sheet', id: 'more', hidden: '' });
+  const moreButton = el('button', { type: 'button', class: 'menu-item', 'aria-expanded': 'false', 'aria-controls': 'more' }, 'More');
+  const setSheet = (visible: boolean): void => {
+    sheet.hidden = !visible;
+    moreButton.setAttribute('aria-expanded', String(visible));
+  };
+  moreButton.addEventListener('click', () => {
+    setSheet(sheet.hasAttribute('hidden'));
+  });
   const buttons = new Map<ViewName, HTMLButtonElement>();
   let captureView: Promise<CaptureView> | undefined;
   const openCapture = (into: HTMLElement): void => {
@@ -168,6 +193,8 @@ export async function startApp(deps: AppDeps): Promise<void> {
       if (key === name) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     }
+    setSheet(false);
+    moreButton.toggleAttribute('data-active', VIEWS.some((v) => v.name === name && v.where === 'more'));
     clear(content);
     tutorialsView?.dispose();
     tutorialsView = undefined;
@@ -182,23 +209,27 @@ export async function startApp(deps: AppDeps): Promise<void> {
       const first = coachFirst;
       coachFirst = undefined;
       showCoachSessions(api, content, expired, first, () => new Date(deps.now()));
-    } else if (name === 'highlight') showHighlight(api, content, expired);
+    } else if (name === 'placements') showPlacements(api, content, expired, () => new Date(deps.now()));
+    else if (name === 'thresholds') showThresholds(api, content, expired);
+    else if (name === 'highlight') showHighlight(api, content, expired);
     else showAudit(api, content, expired);
   };
   for (const view of VIEWS) {
-    const button = el('button', { type: 'button', class: 'menu-item' }, view.title());
+    const button = el('button', { type: 'button', class: view.where === 'bar' ? 'menu-item' : 'more-item' }, view.title());
     button.addEventListener('click', () => {
       open(view.name);
     });
     buttons.set(view.name, button);
-    // The shelf statistics and coach session entries are added later, and only while their stage switches are on.
-    if (view.name !== 'shelf' && view.name !== 'coach') nav.append(button);
+    // The gated entries (shelf statistics, coach sessions) are added later, only while their stage switches are on.
+    if (view.gated !== true) (view.where === 'bar' ? nav : sheet).append(button);
   }
-  const out = el('button', { type: 'button', class: 'menu-item' }, 'Sign out');
+  const out = el('button', { type: 'button', class: 'more-item' }, 'Sign out');
   out.addEventListener('click', () => {
     signOut(auth);
   });
-  nav.append(out);
+  sheet.append(out);
+  // The fixed row: its entries, then More. The sheet is a child of the nav so it follows the bar.
+  nav.append(moreButton, sheet);
 
   root.replaceChildren(el('main', { class: 'page' }, content), nav);
   open('health');
