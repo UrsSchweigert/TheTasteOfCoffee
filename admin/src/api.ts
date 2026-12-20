@@ -2,12 +2,14 @@
 // address from config.json (CORS allows this page's origin only). Answers are checked against
 // the contract's shapes and closed lists before anything is shown.
 import { contractIdsOf, isId } from './labels.ts';
+import bean from '../../contracts/vocabulary/v7/bean.json';
 import { MAX_LENGTH } from './tutorials/rules.ts';
 
 export type ReadResult<T> =
   | { readonly kind: 'ok'; readonly value: T }
   | { readonly kind: 'unauthorized' }
   | { readonly kind: 'forbidden' }
+  | { readonly kind: 'not_found' }
   | { readonly kind: 'limited' }
   | { readonly kind: 'error' };
 
@@ -39,6 +41,8 @@ export interface AuditRecord {
   readonly reason_id: string;
   readonly version: string;
   readonly counts?: Counts;
+  /** The audit id of the record this one overrides (only on an override record). */
+  readonly overrides?: string;
 }
 
 export interface AuditPage {
@@ -93,8 +97,10 @@ export function parseRebuildStatus(value: unknown): RebuildStatus | undefined {
   return { healthy: value.healthy, last_run: { run_id: run.run_id, at: run.at, outcome: run.outcome, duration_s: run.duration_s, counts, alarm: run.alarm } };
 }
 
-function parseAuditRecord(value: unknown): AuditRecord | undefined {
-  if (!isObj(value)) return undefined;
+const AUDIT_KEYS = ['audit_id', 'at', 'actor', 'process_id', 'subject_kind', 'subject_id', 'mode', 'decision_id', 'reason_id', 'version', 'counts', 'overrides', 'operator_id', 'shop_kind', 'chain_id'];
+
+export function parseAuditRecord(value: unknown): AuditRecord | undefined {
+  if (!isObj(value) || !only(value, AUDIT_KEYS)) return undefined;
   const v = value;
   if (
     typeof v.audit_id !== 'string' || !ULID.test(v.audit_id) ||
@@ -114,9 +120,11 @@ function parseAuditRecord(value: unknown): AuditRecord | undefined {
     audit_id: v.audit_id, at: v.at, actor: v.actor, process_id: v.process_id, subject_kind: v.subject_kind,
     subject_id: v.subject_id, mode: v.mode, decision_id: v.decision_id, reason_id: v.reason_id, version: v.version,
   };
-  if (v.counts === undefined) return base;
+  if (v.overrides !== undefined && !(typeof v.overrides === 'string' && ULID.test(v.overrides))) return undefined;
+  const withOverrides = typeof v.overrides === 'string' ? { ...base, overrides: v.overrides } : base;
+  if (v.counts === undefined) return withOverrides;
   const counts = parseCounts(v.counts);
-  return counts === undefined ? undefined : { ...base, counts };
+  return counts === undefined ? undefined : { ...withOverrides, counts };
 }
 
 export function parseAuditPage(value: unknown): AuditPage | undefined {
@@ -839,6 +847,8 @@ export interface ThresholdChange {
 
 export interface DryRunEffect {
   readonly items_affected: number;
+  readonly from_state?: string;
+  readonly to_state?: string;
   readonly from_value?: number;
   readonly to_value?: number;
 }
@@ -917,6 +927,8 @@ export function parseDryRun(value: unknown): DryRun | undefined {
   if (typeof value.confirmation_id !== 'string' || !ULID.test(value.confirmation_id) || !isTime(value.expires_at) || !isObj(value.effect)) return undefined;
   const e = value.effect;
   if (!isBounded(e.items_affected)) return undefined;
+  if (e.from_state !== undefined && !isId('bean_states', e.from_state)) return undefined;
+  if (e.to_state !== undefined && !isId('bean_states', e.to_state)) return undefined;
   if (e.from_value !== undefined && !isThresholdValue(e.from_value)) return undefined;
   if (e.to_value !== undefined && !isThresholdValue(e.to_value)) return undefined;
   return {
@@ -924,10 +936,59 @@ export function parseDryRun(value: unknown): DryRun | undefined {
     expires_at: value.expires_at,
     effect: {
       items_affected: e.items_affected,
+      ...(typeof e.from_state === 'string' ? { from_state: e.from_state } : {}),
+      ...(typeof e.to_state === 'string' ? { to_state: e.to_state } : {}),
       ...(typeof e.from_value === 'number' ? { from_value: e.from_value } : {}),
       ...(typeof e.to_value === 'number' ? { to_value: e.to_value } : {}),
     },
   };
+}
+
+// ---- Moderated beans, proposals, overrides (contracts/admin.openapi.yaml, M4-T40b) ----
+
+export interface ModeratedBean {
+  readonly bean_id: string;
+  readonly state: string;
+  readonly audit_id: string;
+  readonly since: string;
+}
+
+export interface ModeratedBeanPage {
+  readonly items: readonly ModeratedBean[];
+  readonly next_cursor?: string;
+}
+
+export interface BeanStateChange {
+  readonly bean_id: string;
+  readonly state: string;
+  readonly reason_id: string;
+}
+
+export interface ProposalDecision {
+  readonly proposal_id: string;
+  readonly confirm: boolean;
+  readonly reason_id: string;
+}
+
+export interface OverrideRequest {
+  readonly overrides: string;
+  readonly reason_id: string;
+}
+
+function parseModeratedBean(value: unknown): ModeratedBean | undefined {
+  if (!isObj(value) || !only(value, ['bean_id', 'state', 'audit_id', 'since'])) return undefined;
+  if (typeof value.bean_id !== 'string' || !ULID.test(value.bean_id)) return undefined;
+  if (!isId('bean_states', value.state) || typeof value.audit_id !== 'string' || !ULID.test(value.audit_id) || !isTime(value.since)) return undefined;
+  return { bean_id: value.bean_id, state: value.state as string, audit_id: value.audit_id, since: value.since };
+}
+
+export function parseModeratedBeanPage(value: unknown): ModeratedBeanPage | undefined {
+  if (!isObj(value) || !only(value, ['items', 'next_cursor'])) return undefined;
+  const list = parseList(value, 100, parseModeratedBean);
+  if (list === undefined) return undefined;
+  if (value.next_cursor === undefined) return list;
+  if (typeof value.next_cursor !== 'string' || !CURSOR.test(value.next_cursor)) return undefined;
+  return { items: list.items, next_cursor: value.next_cursor };
 }
 
 export function parseApplied(value: unknown): Applied | undefined {
@@ -935,6 +996,362 @@ export function parseApplied(value: unknown): Applied | undefined {
   if (value.created_id !== undefined && !(typeof value.created_id === 'string' && ULID.test(value.created_id))) return undefined;
   if (value.run_id !== undefined && !(typeof value.run_id === 'string' && ULID.test(value.run_id))) return undefined;
   return typeof value.audit_id === 'string' && AUDIT_ID.test(value.audit_id) ? { audit_id: value.audit_id } : undefined;
+}
+
+// ---- Accounts: subscription state and data requests (M4-T40c; read only) ----
+// The ids of the closed lists of contracts/admin.openapi.yaml (EntitlementState, SubscriptionProduct,
+// SubscriptionEnvironment, SubscriptionSource, Locale); test/people.test.ts compares them with the contract.
+export const ENTITLEMENT_STATES = ['trial', 'subscribed', 'expired', 'free'] as const;
+export const SUBSCRIPTION_PRODUCTS = ['explore_annual', 'explore_monthly'] as const;
+export const SUBSCRIPTION_ENVIRONMENTS = ['sandbox', 'production'] as const;
+export const SUBSCRIPTION_SOURCES = ['apple_transaction'] as const;
+export const LOCALES = ['de', 'en'] as const;
+export const ITEM_COUNT_KEYS = ['shelf_entries', 'brews', 'recipes', 'label_photos', 'feedback_messages'] as const;
+/** The opaque account id: a lowercase UUID (OpaqueId). */
+export const OPAQUE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export interface SubscriptionRecord {
+  readonly product: string;
+  readonly expires_at: string;
+  readonly environment: string;
+  readonly revoked_at?: string;
+  readonly source: string;
+}
+
+export interface SubscriptionState {
+  readonly state: string;
+  readonly trial_ends_on?: string;
+  readonly profile_created_at?: string;
+  readonly subscription?: SubscriptionRecord;
+  readonly recent: readonly AuditRecord[];
+}
+
+export interface AccountSummary {
+  readonly profile_exists: boolean;
+  readonly locale?: string;
+  readonly consent?: boolean;
+  readonly item_counts?: Readonly<Record<string, number>>;
+  readonly requests: readonly AuditRecord[];
+}
+
+const isCounter = (v: unknown): v is number => isCount(v) && v <= 1_000_000_000;
+
+function parseAuditRecords(value: unknown, max: number): AuditRecord[] | undefined {
+  if (!Array.isArray(value) || value.length > max) return undefined;
+  const out: AuditRecord[] = [];
+  for (const raw of value as unknown[]) {
+    const record = parseAuditRecord(raw);
+    if (record === undefined) return undefined;
+    out.push(record);
+  }
+  return out;
+}
+
+function parseSubscriptionRecord(value: unknown): SubscriptionRecord | undefined {
+  if (!isObj(value) || !only(value, ['product', 'expires_at', 'environment', 'revoked_at', 'source'])) return undefined;
+  if (!inList(SUBSCRIPTION_PRODUCTS, value.product) || !isTime(value.expires_at) || !inList(SUBSCRIPTION_ENVIRONMENTS, value.environment) || !inList(SUBSCRIPTION_SOURCES, value.source)) return undefined;
+  const base = { product: value.product, expires_at: value.expires_at, environment: value.environment, source: value.source };
+  if (value.revoked_at === undefined) return base;
+  return isTime(value.revoked_at) ? { ...base, revoked_at: value.revoked_at } : undefined;
+}
+
+export function parseSubscriptionState(value: unknown): SubscriptionState | undefined {
+  if (!isObj(value) || !only(value, ['state', 'trial_ends_on', 'profile_created_at', 'subscription', 'recent'])) return undefined;
+  if (!inList(ENTITLEMENT_STATES, value.state)) return undefined;
+  const recent = parseAuditRecords(value.recent, 50);
+  if (recent === undefined) return undefined;
+  if (value.trial_ends_on !== undefined && !isDay(value.trial_ends_on)) return undefined;
+  if (value.profile_created_at !== undefined && !isTime(value.profile_created_at)) return undefined;
+  const subscription = value.subscription === undefined ? undefined : parseSubscriptionRecord(value.subscription);
+  if (value.subscription !== undefined && subscription === undefined) return undefined;
+  return {
+    state: value.state,
+    ...(value.trial_ends_on === undefined ? {} : { trial_ends_on: value.trial_ends_on as string }),
+    ...(value.profile_created_at === undefined ? {} : { profile_created_at: value.profile_created_at as string }),
+    ...(subscription === undefined ? {} : { subscription }),
+    recent,
+  };
+}
+
+function parseItemCounts(value: unknown): Readonly<Record<string, number>> | undefined {
+  if (!isObj(value) || !only(value, ITEM_COUNT_KEYS) || !ITEM_COUNT_KEYS.every((key) => isCounter(value[key]))) return undefined;
+  const out: Record<string, number> = {};
+  for (const key of ITEM_COUNT_KEYS) out[key] = value[key] as number;
+  return out;
+}
+
+export function parseAccountSummary(value: unknown): AccountSummary | undefined {
+  if (!isObj(value) || !only(value, ['profile_exists', 'locale', 'consent', 'item_counts', 'requests'])) return undefined;
+  if (typeof value.profile_exists !== 'boolean') return undefined;
+  const requests = parseAuditRecords(value.requests, 100);
+  if (requests === undefined) return undefined;
+  if (value.locale !== undefined && !inList(LOCALES, value.locale)) return undefined;
+  if (value.consent !== undefined && typeof value.consent !== 'boolean') return undefined;
+  const counts = value.item_counts === undefined ? undefined : parseItemCounts(value.item_counts);
+  if (value.item_counts !== undefined && counts === undefined) return undefined;
+  return {
+    profile_exists: value.profile_exists,
+    ...(value.locale === undefined ? {} : { locale: value.locale as string }),
+    ...(value.consent === undefined ? {} : { consent: value.consent as boolean }),
+    ...(counts === undefined ? {} : { item_counts: counts }),
+    requests,
+  };
+}
+
+// ---- Feedback, brands, roasters, contributions, unverified beans (M4-T40d; read only) ----
+// Everything typed or imported (feedback message, brand, roaster name and city, contribution name and
+// maker, Open Food Facts text) is checked for its length and kept as a string; the views set it with
+// textContent only.
+
+export interface FeedbackItem {
+  readonly topic: string;
+  readonly satisfaction?: number;
+  readonly app_version: string;
+  readonly at: string;
+  readonly message: string;
+}
+export interface Page<T> {
+  readonly items: readonly T[];
+  readonly next_cursor?: string;
+}
+export interface AdminRoaster {
+  readonly roaster_id: string;
+  readonly name: string;
+  readonly city?: string;
+  readonly country_id?: string;
+  readonly country_code?: string;
+  readonly coffeedb_url: string;
+}
+export interface BrandProposal {
+  readonly proposal_id: string;
+  readonly roaster_id: string;
+  readonly reason_id: string;
+  readonly roaster?: AdminRoaster;
+}
+export interface AdminBrand {
+  readonly brand_id: string;
+  readonly brand: string;
+  readonly bean_count: number;
+  readonly link?: { readonly roaster_id: string; readonly roaster?: AdminRoaster };
+  readonly proposals: readonly BrandProposal[];
+}
+export interface AdminRoasterCountry {
+  readonly country_id: string;
+  readonly country_code: string;
+  readonly roaster_count: number;
+}
+export type CuratedAttributes = Readonly<Record<string, string>>;
+export interface AdminContribution {
+  readonly contribution_id: string;
+  readonly state: string;
+  readonly created_at: string;
+  readonly contributor_code: string;
+  readonly bean_id?: string;
+  readonly barcode?: string;
+  readonly name?: string;
+  readonly maker?: string;
+  readonly maker_id?: string;
+  readonly vocabulary_version: number;
+  readonly attributes: CuratedAttributes;
+  readonly photo_ids: readonly string[];
+}
+export interface AdminUnverifiedBean {
+  readonly bean_id: string;
+  readonly created_at: string;
+  readonly vocabulary_version: number;
+  readonly barcode?: string;
+  readonly picked_attributes: CuratedAttributes;
+  readonly open_food_facts_match: boolean;
+  readonly open_food_facts?: { readonly name?: string; readonly brand?: string };
+  readonly label_photo_ids: readonly string[];
+}
+
+export const FEEDBACK_MAX = 1000;
+const APP_VERSION = /^[0-9]{1,3}(\.[0-9]{1,3}){0,2}$/;
+const COUNTRY_CODE = /^[a-z]{2}$/;
+const COFFEEDB_ROASTER_URL = /^https:\/\/coffeedb\.pro\/roasters\/[a-z0-9-]{1,120}$/;
+const CONTRIBUTOR_CODE = /^[0-9A-HJKMNP-TV-Z]{10}$/;
+const BARCODE = /^[0-9]{12,13}$/;
+/** The closed list of the contract's ContributionState, in the order the contract has it. */
+export const CONTRIBUTION_STATES: readonly string[] = ['pending', 'accepted', 'rejected'];
+// Published vocabulary versions only add ids, so the newest list holds every id an older version had.
+const ATTRIBUTE_LISTS: Readonly<Record<string, readonly { readonly id: string }[]>> = {
+  process: bean.processes,
+  roast_level: bean.roast_levels,
+  origin: bean.origins,
+  species: bean.species,
+  variety: bean.varieties,
+};
+
+const isUlid26 = (v: unknown): v is string => typeof v === 'string' && ULID.test(v);
+const isText = (v: unknown, max: number): v is string => typeof v === 'string' && [...v].length >= 1 && [...v].length <= max;
+const isOpt = <T>(v: unknown, test: (x: unknown) => x is T): boolean => v === undefined || test(v);
+const isBarcode = (v: unknown): v is string => typeof v === 'string' && BARCODE.test(v);
+
+function parseItemsPage<T>(value: unknown, one: (v: unknown) => T | undefined): Page<T> | undefined {
+  if (!isObj(value) || !only(value, ['items', 'next_cursor'])) return undefined;
+  const list = parseList(value, 100, one);
+  if (list === undefined) return undefined;
+  if (value.next_cursor === undefined) return list;
+  if (typeof value.next_cursor !== 'string' || !CURSOR.test(value.next_cursor)) return undefined;
+  return { items: list.items, next_cursor: value.next_cursor };
+}
+
+function parseFeedbackItem(value: unknown): FeedbackItem | undefined {
+  if (!isObj(value) || !only(value, ['topic', 'satisfaction', 'app_version', 'at', 'message'])) return undefined;
+  if (!isId('feedback_topics', value.topic) || !isTime(value.at) || !isText(value.message, FEEDBACK_MAX)) return undefined;
+  if (typeof value.app_version !== 'string' || !APP_VERSION.test(value.app_version)) return undefined;
+  if (value.satisfaction !== undefined && !isInt(value.satisfaction, 1, 5)) return undefined;
+  return {
+    topic: value.topic,
+    ...(typeof value.satisfaction === 'number' ? { satisfaction: value.satisfaction } : {}),
+    app_version: value.app_version,
+    at: value.at,
+    message: value.message,
+  };
+}
+
+export function parseFeedbackPage(value: unknown): Page<FeedbackItem> | undefined {
+  return parseItemsPage(value, parseFeedbackItem);
+}
+
+export function parseAdminRoaster(value: unknown): AdminRoaster | undefined {
+  if (!isObj(value) || !only(value, ['roaster_id', 'name', 'city', 'country_id', 'country_code', 'coffeedb_url'])) return undefined;
+  if (!isUlid26(value.roaster_id) || !isText(value.name, 120) || !isOpt(value.city, (v): v is string => isText(v, 100))) return undefined;
+  if (typeof value.coffeedb_url !== 'string' || !COFFEEDB_ROASTER_URL.test(value.coffeedb_url)) return undefined;
+  // country_id and country_code come together.
+  if ((value.country_id === undefined) !== (value.country_code === undefined)) return undefined;
+  if (value.country_id !== undefined && (!isUlid26(value.country_id) || typeof value.country_code !== 'string' || !COUNTRY_CODE.test(value.country_code))) return undefined;
+  return {
+    roaster_id: value.roaster_id,
+    name: value.name,
+    ...(typeof value.city === 'string' ? { city: value.city } : {}),
+    ...(typeof value.country_id === 'string' && typeof value.country_code === 'string' ? { country_id: value.country_id, country_code: value.country_code } : {}),
+    coffeedb_url: value.coffeedb_url,
+  };
+}
+
+export function parseRoasterPage(value: unknown): Page<AdminRoaster> | undefined {
+  return parseItemsPage(value, parseAdminRoaster);
+}
+
+function parseBrandProposal(value: unknown): BrandProposal | undefined {
+  if (!isObj(value) || !only(value, ['proposal_id', 'roaster_id', 'reason_id', 'roaster'])) return undefined;
+  if (!isUlid26(value.proposal_id) || !isUlid26(value.roaster_id) || !isId('reasons', value.reason_id)) return undefined;
+  const roaster = value.roaster === undefined ? undefined : parseAdminRoaster(value.roaster);
+  if (value.roaster !== undefined && roaster === undefined) return undefined;
+  return { proposal_id: value.proposal_id, roaster_id: value.roaster_id, reason_id: value.reason_id, ...(roaster === undefined ? {} : { roaster }) };
+}
+
+function parseBrand(value: unknown): AdminBrand | undefined {
+  if (!isObj(value) || !only(value, ['brand_id', 'brand', 'bean_count', 'link', 'proposals'])) return undefined;
+  if (!isUlid26(value.brand_id) || !isText(value.brand, 200) || !isInt(value.bean_count, 0, 1_000_000_000)) return undefined;
+  if (!Array.isArray(value.proposals) || value.proposals.length > 10) return undefined;
+  const proposals: BrandProposal[] = [];
+  for (const raw of value.proposals as unknown[]) {
+    const proposal = parseBrandProposal(raw);
+    if (proposal === undefined) return undefined;
+    proposals.push(proposal);
+  }
+  const base = { brand_id: value.brand_id, brand: value.brand, bean_count: value.bean_count, proposals };
+  if (value.link === undefined) return base;
+  const link = value.link;
+  if (!isObj(link) || !only(link, ['roaster_id', 'roaster']) || !isUlid26(link.roaster_id)) return undefined;
+  const roaster = link.roaster === undefined ? undefined : parseAdminRoaster(link.roaster);
+  if (link.roaster !== undefined && roaster === undefined) return undefined;
+  return { ...base, link: { roaster_id: link.roaster_id, ...(roaster === undefined ? {} : { roaster }) } };
+}
+
+export function parseBrandPage(value: unknown): Page<AdminBrand> | undefined {
+  return parseItemsPage(value, parseBrand);
+}
+
+function parseRoasterCountry(value: unknown): AdminRoasterCountry | undefined {
+  if (!isObj(value) || !only(value, ['country_id', 'country_code', 'roaster_count'])) return undefined;
+  if (!isUlid26(value.country_id) || typeof value.country_code !== 'string' || !COUNTRY_CODE.test(value.country_code)) return undefined;
+  if (!isInt(value.roaster_count, 1, 1_000_000_000)) return undefined;
+  return { country_id: value.country_id, country_code: value.country_code, roaster_count: value.roaster_count };
+}
+
+export function parseRoasterCountryPage(value: unknown): Page<AdminRoasterCountry> | undefined {
+  return parseItemsPage(value, parseRoasterCountry);
+}
+
+function parseAttributes(value: unknown): CuratedAttributes | undefined {
+  if (!isObj(value)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [key, id] of Object.entries(value)) {
+    const list = ATTRIBUTE_LISTS[key];
+    if (list === undefined || typeof id !== 'string' || !list.some((entry) => entry.id === id)) return undefined;
+    out[key] = id;
+  }
+  return out;
+}
+
+const isVocabularyVersion = (v: unknown): v is number => isInt(v, 1, 7);
+function parseIdList(value: unknown, max: number): string[] | undefined {
+  if (!Array.isArray(value) || value.length > max || !value.every(isUlid26)) return undefined;
+  return value as string[];
+}
+
+function parseContribution(value: unknown): AdminContribution | undefined {
+  const keys = ['contribution_id', 'state', 'created_at', 'contributor_code', 'bean_id', 'barcode', 'name', 'maker', 'maker_id', 'vocabulary_version', 'attributes', 'photo_ids'];
+  if (!isObj(value) || !only(value, keys)) return undefined;
+  const attributes = parseAttributes(value.attributes);
+  const photos = parseIdList(value.photo_ids, 3);
+  if (!isUlid26(value.contribution_id) || typeof value.state !== 'string' || !CONTRIBUTION_STATES.includes(value.state) || !isTime(value.created_at)) return undefined;
+  if (typeof value.contributor_code !== 'string' || !CONTRIBUTOR_CODE.test(value.contributor_code)) return undefined;
+  if (!isOpt(value.bean_id, isUlid26) || !isOpt(value.maker_id, isUlid26) || !isOpt(value.barcode, isBarcode)) return undefined;
+  if (!isOpt(value.name, (v): v is string => isText(v, 80)) || !isOpt(value.maker, (v): v is string => isText(v, 60))) return undefined;
+  if (!isVocabularyVersion(value.vocabulary_version) || attributes === undefined || photos === undefined) return undefined;
+  return {
+    contribution_id: value.contribution_id,
+    state: value.state,
+    created_at: value.created_at,
+    contributor_code: value.contributor_code,
+    ...(typeof value.bean_id === 'string' ? { bean_id: value.bean_id } : {}),
+    ...(typeof value.barcode === 'string' ? { barcode: value.barcode } : {}),
+    ...(typeof value.name === 'string' ? { name: value.name } : {}),
+    ...(typeof value.maker === 'string' ? { maker: value.maker } : {}),
+    ...(typeof value.maker_id === 'string' ? { maker_id: value.maker_id } : {}),
+    vocabulary_version: value.vocabulary_version,
+    attributes,
+    photo_ids: photos,
+  };
+}
+
+export function parseContributionPage(value: unknown): Page<AdminContribution> | undefined {
+  return parseItemsPage(value, parseContribution);
+}
+
+function parseUnverifiedBean(value: unknown): AdminUnverifiedBean | undefined {
+  const keys = ['bean_id', 'created_at', 'vocabulary_version', 'barcode', 'picked_attributes', 'open_food_facts_match', 'open_food_facts', 'label_photo_ids'];
+  if (!isObj(value) || !only(value, keys)) return undefined;
+  const attributes = parseAttributes(value.picked_attributes);
+  const photos = parseIdList(value.label_photo_ids, 30);
+  if (!isUlid26(value.bean_id) || !isTime(value.created_at) || !isVocabularyVersion(value.vocabulary_version) || !isOpt(value.barcode, isBarcode)) return undefined;
+  if (attributes === undefined || photos === undefined || typeof value.open_food_facts_match !== 'boolean') return undefined;
+  let off: { name?: string; brand?: string } | undefined;
+  if (value.open_food_facts !== undefined) {
+    const raw = value.open_food_facts;
+    if (!isObj(raw) || !only(raw, ['name', 'brand'])) return undefined;
+    if (!isOpt(raw.name, (v): v is string => isText(v, 150)) || !isOpt(raw.brand, (v): v is string => isText(v, 100))) return undefined;
+    off = { ...(typeof raw.name === 'string' ? { name: raw.name } : {}), ...(typeof raw.brand === 'string' ? { brand: raw.brand } : {}) };
+  }
+  return {
+    bean_id: value.bean_id,
+    created_at: value.created_at,
+    vocabulary_version: value.vocabulary_version,
+    ...(typeof value.barcode === 'string' ? { barcode: value.barcode } : {}),
+    picked_attributes: attributes,
+    open_food_facts_match: value.open_food_facts_match,
+    ...(off === undefined ? {} : { open_food_facts: off }),
+    label_photo_ids: photos,
+  };
+}
+
+export function parseUnverifiedBeanPage(value: unknown): Page<AdminUnverifiedBean> | undefined {
+  return parseItemsPage(value, parseUnverifiedBean);
 }
 
 export class AdminApi {
@@ -948,7 +1365,7 @@ export class AdminApi {
     this.token = token;
   }
 
-  private async get<T>(path: string, query: Readonly<Record<string, string>>, parse: (v: unknown) => T | undefined): Promise<ReadResult<T>> {
+  private async get<T>(path: string, query: Readonly<Record<string, string>>, parse: (v: unknown) => T | undefined, knows404 = false): Promise<ReadResult<T>> {
     const search = new URLSearchParams(query).toString();
     try {
       const response = await this.fetchFn(`${this.base}${path}${search === '' ? '' : `?${search}`}`, {
@@ -958,6 +1375,7 @@ export class AdminApi {
       });
       if (response.status === 401) return { kind: 'unauthorized' };
       if (response.status === 403) return { kind: 'forbidden' };
+      if (response.status === 404 && knows404) return { kind: 'not_found' };
       if (response.status === 429) return { kind: 'limited' };
       if (!response.ok) return { kind: 'error' };
       const value = parse(await response.json());
@@ -983,12 +1401,56 @@ export class AdminApi {
     return this.get('/admin/audit', query, parseAuditPage);
   }
 
+  /** One account's entitlement, trial and subscription record. The id is checked against the contract's pattern first. */
+  public subscription(accountId: string): Promise<ReadResult<SubscriptionState>> {
+    if (!OPAQUE_ID.test(accountId)) return Promise.resolve({ kind: 'error' });
+    return this.get(`/admin/subscriptions/${accountId}`, {}, parseSubscriptionState, true);
+  }
+
+  /** One account's profile summary and the audit records of its deletion, export and consent requests. */
+  public dataRequests(accountId: string): Promise<ReadResult<AccountSummary>> {
+    if (!OPAQUE_ID.test(accountId)) return Promise.resolve({ kind: 'error' });
+    return this.get(`/admin/data_requests/${accountId}`, {}, parseAccountSummary, true);
+  }
+
   public highlightPool(filter: HighlightFilter, cursor?: string): Promise<ReadResult<HighlightPage>> {
     const query: Record<string, string> = {};
     if (filter.quality !== undefined) query.quality = filter.quality;
     if (filter.country_id !== undefined) query.country_id = filter.country_id;
     if (cursor !== undefined) query.cursor = cursor;
     return this.get('/admin/highlight_pool', query, parseHighlightPage);
+  }
+
+  public feedback(cursor?: string): Promise<ReadResult<Page<FeedbackItem>>> {
+    return this.get('/admin/feedback', cursor === undefined ? {} : { cursor }, parseFeedbackPage);
+  }
+
+  public brands(cursor?: string): Promise<ReadResult<Page<AdminBrand>>> {
+    return this.get('/admin/brands', cursor === undefined ? {} : { cursor }, parseBrandPage);
+  }
+
+  /** Imported roasters; one country when `countryId` is given (an id from roasterCountries). */
+  public roasters(countryId?: string, cursor?: string): Promise<ReadResult<Page<AdminRoaster>>> {
+    const query: Record<string, string> = {};
+    if (countryId !== undefined) query.country_id = countryId;
+    if (cursor !== undefined) query.cursor = cursor;
+    return this.get('/admin/roasters', query, parseRoasterPage);
+  }
+
+  public roasterCountries(cursor?: string): Promise<ReadResult<Page<AdminRoasterCountry>>> {
+    return this.get('/admin/roaster_countries', cursor === undefined ? {} : { cursor }, parseRoasterCountryPage);
+  }
+
+  /** Contributors' submissions, oldest first; pending when `state` is left out. */
+  public contributions(state?: string, cursor?: string): Promise<ReadResult<Page<AdminContribution>>> {
+    const query: Record<string, string> = {};
+    if (state !== undefined) query.state = state;
+    if (cursor !== undefined) query.cursor = cursor;
+    return this.get('/admin/contributions', query, parseContributionPage);
+  }
+
+  public unverifiedBeans(cursor?: string): Promise<ReadResult<Page<AdminUnverifiedBean>>> {
+    return this.get('/admin/unverified_beans', cursor === undefined ? {} : { cursor }, parseUnverifiedBeanPage);
   }
 
   public shelfStats(cursor?: string): Promise<ReadResult<ShelfStatsPage>> {
@@ -1050,6 +1512,48 @@ export class AdminApi {
     const query: Record<string, string> = { from, to };
     if (placementId !== undefined) query.placement_id = placementId;
     return this.get('/admin/placement_counters', query, parsePlacementCounters);
+  }
+
+  /** Open rules proposals, newest first (records with mode proposed). */
+  public proposals(cursor?: string): Promise<ReadResult<AuditPage>> {
+    return this.get('/admin/proposals', cursor === undefined ? {} : { cursor }, parseAuditPage);
+  }
+
+  /** Beans that are hidden or blocked; one state when `state` is given. */
+  public moderatedBeans(state?: string, cursor?: string): Promise<ReadResult<ModeratedBeanPage>> {
+    const query: Record<string, string> = {};
+    if (state !== undefined) query.state = state;
+    if (cursor !== undefined) query.cursor = cursor;
+    return this.get('/admin/moderated_beans', query, parseModeratedBeanPage);
+  }
+
+  public dryRunBeanState(change: BeanStateChange): Promise<WriteResult<DryRun>> {
+    return this.send('POST', '/admin/bean_states/dry_run', { bean_id: change.bean_id, state: change.state, reason_id: change.reason_id }, parseDryRun);
+  }
+
+  public setBeanState(change: BeanStateChange, confirmationId: string): Promise<WriteResult<Applied>> {
+    return this.send('POST', '/admin/bean_states', { bean_id: change.bean_id, state: change.state, reason_id: change.reason_id, confirmation_id: confirmationId }, parseApplied);
+  }
+
+  public dryRunProposalDecision(decision: ProposalDecision): Promise<WriteResult<DryRun>> {
+    return this.send('POST', '/admin/proposal_decisions/dry_run', { proposal_id: decision.proposal_id, confirm: decision.confirm, reason_id: decision.reason_id }, parseDryRun);
+  }
+
+  public decideProposal(decision: ProposalDecision, confirmationId: string): Promise<WriteResult<Applied>> {
+    return this.send(
+      'POST',
+      '/admin/proposal_decisions',
+      { proposal_id: decision.proposal_id, confirm: decision.confirm, reason_id: decision.reason_id, confirmation_id: confirmationId },
+      parseApplied,
+    );
+  }
+
+  public dryRunOverride(request: OverrideRequest): Promise<WriteResult<DryRun>> {
+    return this.send('POST', '/admin/overrides/dry_run', { overrides: request.overrides, reason_id: request.reason_id }, parseDryRun);
+  }
+
+  public overrideDecision(request: OverrideRequest, confirmationId: string): Promise<WriteResult<Applied>> {
+    return this.send('POST', '/admin/overrides', { overrides: request.overrides, reason_id: request.reason_id, confirmation_id: confirmationId }, parseApplied);
   }
 
   public thresholds(): Promise<ReadResult<readonly Threshold[]>> {

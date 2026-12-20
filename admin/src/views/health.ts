@@ -7,6 +7,8 @@ export function problemText(result: ReadResult<unknown>): string {
   switch (result.kind) {
     case 'forbidden':
       return 'This account may not read this.';
+    case 'not_found':
+      return 'No account with this id.';
     case 'limited':
       return 'Too many requests. Try again in a moment.';
     default:

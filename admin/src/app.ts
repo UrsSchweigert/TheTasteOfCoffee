@@ -8,7 +8,13 @@ import { clear, el } from './dom.ts';
 import { showAudit } from './views/audit.ts';
 import { showHighlight } from './views/highlight.ts';
 import { showPlacements } from './views/placements.ts';
+import { showProposals } from './views/proposals.ts';
+import { showDecisions } from './views/decisions.ts';
+import { showPeople } from './views/people.ts';
+import { showBeanStates } from './views/bean-states.ts';
 import { showThresholds } from './views/thresholds.ts';
+import { showFeedback } from './views/feedback.ts';
+import { showBrands, showContributions, showRoasters, showUnverifiedBeans } from './views/catalogue.ts';
 import { showHealth } from './views/health.ts';
 import { probeCoachSessions, showCoachSessions } from './views/coach-sessions.ts';
 import { probeShelfStats, showShelfStats } from './views/shelf-stats.ts';
@@ -54,7 +60,7 @@ export interface AppDeps {
   readonly clearSearch: () => void;
 }
 
-type ViewName = 'health' | 'audit' | 'highlight' | 'capture' | 'tutorials' | 'shelf' | 'coach' | 'placements' | 'thresholds';
+type ViewName = 'health' | 'audit' | 'highlight' | 'capture' | 'tutorials' | 'shelf' | 'coach' | 'placements' | 'thresholds' | 'proposals' | 'decisions' | 'beanstates' | 'people' | 'brands' | 'roasters' | 'contributions' | 'unverified' | 'feedback';
 /**
  * The one list of views. `bar` entries sit in the fixed bottom row (at most MAX_BAR, the More button
  * included); every other entry is a large row in the sheet behind More. A later view adds one line
@@ -75,6 +81,15 @@ const VIEWS: readonly ViewEntry[] = [
   { name: 'tutorials', title: () => tt('menu'), where: 'more' },
   { name: 'placements', title: () => 'Placements', where: 'more' },
   { name: 'thresholds', title: () => 'Thresholds', where: 'more' },
+  { name: 'proposals', title: () => 'Proposals', where: 'more' },
+  { name: 'decisions', title: () => 'Decisions', where: 'more' },
+  { name: 'beanstates', title: () => 'Moderated beans', where: 'more' },
+  { name: 'people', title: () => 'People', where: 'more' },
+  { name: 'brands', title: () => 'Brands', where: 'more' },
+  { name: 'roasters', title: () => 'Roasters', where: 'more' },
+  { name: 'contributions', title: () => 'Contributions', where: 'more' },
+  { name: 'unverified', title: () => 'Unverified beans', where: 'more' },
+  { name: 'feedback', title: () => 'Feedback', where: 'more' },
   { name: 'shelf', title: () => 'Shelf stats', where: 'more', gated: true },
   { name: 'coach', title: () => 'Coach sessions', where: 'more', gated: true },
 ];
@@ -211,6 +226,15 @@ export async function startApp(deps: AppDeps): Promise<void> {
       showCoachSessions(api, content, expired, first, () => new Date(deps.now()));
     } else if (name === 'placements') showPlacements(api, content, expired, () => new Date(deps.now()));
     else if (name === 'thresholds') showThresholds(api, content, expired);
+    else if (name === 'proposals') showProposals(api, content, expired);
+    else if (name === 'decisions') showDecisions(api, content, expired);
+    else if (name === 'beanstates') showBeanStates(api, content, expired);
+    else if (name === 'people') showPeople(api, content, expired);
+    else if (name === 'brands') showBrands(api, content, expired);
+    else if (name === 'roasters') showRoasters(api, content, expired);
+    else if (name === 'contributions') showContributions(api, content, expired);
+    else if (name === 'unverified') showUnverifiedBeans(api, content, expired);
+    else if (name === 'feedback') showFeedback(api, content, expired);
     else if (name === 'highlight') showHighlight(api, content, expired);
     else showAudit(api, content, expired);
   };

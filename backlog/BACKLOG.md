@@ -346,37 +346,10 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - implements: ADR 0048; owner request of 2026-11-30
 - acceptance:
   - A failed audit write raises a metric and an alarm on the existing alerts topic (deferred from M4-T35 by the owner on 2026-12-04; ADR 0048 addendum). The log metric filter is a billed custom metric: state the cost in the pull request.
-  - A static page in `admin/` with sign-in through the operator pool, and views: placements and counters, subscriptions and trials, users and data requests, aggregates and moderation, nightly health, the audit log; every write shows the dry-run result and asks for confirmation; every automated decision shows its reason id, version and an override button.
+  - A static page in `admin/` with sign-in through the operator pool, and views: placements and counters, subscriptions and trials, users and data requests, moderation, nightly health, the audit log (2026-12-20 correction: the aggregates view is dropped from this task: the contract has no operator route for aggregates behind the 3-rater rule; the operator's aggregate is the per-coffee shelf statistics of ADR 0086, M16, which has its own view; a new aggregate route would be a privacy decision for the owner); every write shows the dry-run result and asks for confirmation; every automated decision shows its reason id, version and an override button.
   - Phone first (owner, 2026-12-07): the page is built for a phone screen and works as well on a desktop. A viewport meta tag, one column that widens on larger screens, tap targets of at least 44 px, lists as stacked cards instead of wide tables, a bottom or top menu that fits a thumb, confirmation dialogs that fit a small screen, text readable without zooming (16 px minimum for inputs so iOS does not zoom), light and dark mode, safe areas respected, and no horizontal scrolling at 360 px width. Tests check the viewport tag, the absence of fixed widths over 360 px in the built CSS and the card layout; the owner checks it on the phone before M4-T39 goes live.
   - Tests (Vitest with jsdom) for each view's rendering from fixed responses and for the confirm flow; a test that the built page loads no external script or style; labels are ids mapped from the contract's vocabulary, not free text, except the feedback message (text content only, never HTML-injected: a test with a message containing markup).
   - Not deployed by this task.
-
-### M4-T40b Admin page: proposals, automated decisions, overrides and bean states
-- status: todo
-- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
-- implements: ADR 0048; M4-T40 (owner request of 2026-11-30; split 2026-12-20)
-- depends: M4-T40a
-- acceptance:
-  - A list of the automated decisions as cards, each with its reason id, rule version and an override button; approve or reject a proposal and set a bean state, each through dry run and the shared confirm flow.
-  - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
-
-### M4-T40c Admin page: subscriptions, users and data requests
-- status: todo
-- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
-- implements: ADR 0048; M4-T40 (owner request of 2026-11-30; split 2026-12-20)
-- depends: M4-T56
-- acceptance:
-  - Look-up by id only (no search box that takes free text): trial and subscription state, and the status of a data request. Read only.
-  - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
-
-### M4-T40d Admin page: aggregates, moderation and the feedback list
-- status: todo
-- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
-- implements: ADR 0048; M4-T40 (owner request of 2026-11-30; split 2026-12-20)
-- depends: M4-T40a
-- acceptance:
-  - Views for the moderated beans, brands and roasters and the aggregates behind the 3-rater rule, and the feedback list. Feedback text is shown as text content only, never as HTML; a test uses a message that contains markup.
-  - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
 
 ### M4-T40e Infra: alarm for a failed audit write
 - status: todo (2026-12-20: the owner approved the custom metric)
@@ -397,6 +370,25 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Adds the confirmation of a `suggest_verify` proposal to `POST /admin/proposal_decisions` (M4-T37 answers 400 for it, because verifying a bean is a catalogue write): the verify, the closing marker and the audit record in one transaction, tests for dry run, stale and replay.
   - Rules-only validation of unverified beans (catalogue plausibility: ids valid, attribute combinations possible, duplicate barcode) produces decisions with reason ids and a rule version, written as audit records and listed on the admin page; the owner starts a run from the admin page (one button, a dry-run count first); nothing runs on a schedule.
   - If approved: the model step only proposes (a decision id plus reason id), never writes a catalogue change itself; the input is the bean's ids and catalogue strings from Open Food Facts that are not user text; the call goes to the EU region with the AWS SDK (no third-party SDK that sends data), a per-run cap and a stage-configured monthly ceiling that stops runs; a test with a fake model client for cap, ceiling and proposal-only behaviour.
+
+### M4-T59 Contract and admin page: the override rules and the decisions list
+- status: todo (2026-12-20: found in the review of M4-T40b)
+- owner: contract-keeper, then backend-engineer
+- depends: M4-T40b
+- implements: ADR 0048; M4-T40 follow-up
+- acceptance:
+  - `contract-keeper`: `POST /admin/overrides` and its dry run document their 400 cases: a record that is not `decided` (an open proposal), an operator record, a brand-link record, an already overridden or closed record. Optionally a `GET /admin/decisions` route, or a filter on `/admin/audit`, that lists decided automated decisions not yet overridden.
+  - `backend-engineer`: the Decisions view shows Override only where the server would accept it, and the 400 wording says "outside its range, already decided, or it changes nothing" (neutral), with its own text for a verify on a bean that is no longer unverified; the reasons offered follow the action (`confirmed_abuse` only for hide and block, `restored` only for show and override). Tests follow.
+
+### M4-T60 Contract and admin page: an account list for the People view (optional)
+- status: todo (2026-12-20: optional; found in the review of M4-T40c; not started until the owner wants it)
+- owner: contract-keeper, then backend-engineer
+- depends: M4-T40c
+- implements: ADR 0048; M4-T40 follow-up
+- acceptance:
+  - `contract-keeper`: a paged, read-only `GET /admin/accounts` returning only opaque account ids with the allowed audit-style fields (for example the created day and the entitlement state), no names, emails or feedback text; no link from a feedback message until the feedback list exists (M4-T40d).
+  - The privacy lawyer checklist (`docs/design/privacy-lawyer-checklist.md`) gets a line that the operator can list all account ids; the owner decides before it is built.
+  - `backend-engineer`: the People view lists accounts from it, with paging; tests follow.
 
 ### M4-T51 Backend and infra: the nightly rebuild reads the stored thresholds
 - status: todo

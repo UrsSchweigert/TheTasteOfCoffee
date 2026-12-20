@@ -3466,6 +3466,33 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - The confirm flow is one shared module that the later pieces reuse; a test covers dry run, confirm, stale and replay.
   - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
 
+### M4-T40b Admin page: proposals, automated decisions, overrides and bean states
+- status: done (2026-12-20; `admin/src/views/proposals.ts`, `decisions.ts`, `bean-states.ts`, `moderation.ts`; three entries behind More: Proposals, Decisions, Moderated beans. Not built: the contract has no route that lists only automated decisions, so the Decisions view reads `GET /admin/audit` filtered by actor (rule, job, payload); and a bean state action exists on the cards of hidden or blocked beans and of bean proposals only, because the contract has no list of all beans (follow-up for `contract-keeper` if the owner wants a bean look-up by id, which would need a typed or picked id). The 400 for confirming `suggest_verify` is gone from the contract (M4-T41 confirms it); a 400 on any write is shown in the shared plain words. Not checked: the look on a phone)
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
+- implements: ADR 0048; M4-T40 (owner request of 2026-11-30; split 2026-12-20)
+- depends: M4-T40a
+- acceptance:
+  - A list of the automated decisions as cards, each with its reason id, rule version and an override button; approve or reject a proposal and set a bean state, each through dry run and the shared confirm flow.
+  - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
+
+### M4-T40c Admin page: subscriptions, users and data requests
+- status: done (2026-12-20; `admin/src/views/people.ts`, one entry "People" behind More; `GET /admin/subscriptions/{lookup_id}` and `GET /admin/data_requests/{lookup_id}`, read only. The lookup id is the opaque account id and nobody types it: the view lists the accounts found in the audit log (`GET /admin/audit?subject_kind=user`, one card per account) and a tap loads both answers. Not built: a `#sub=<id>` link in the page address, because a pasted address is typing an id by another way and the no-free-text rule is clearer without it; and a way to open an account that has no audit record of subject kind user, because the contract has no list of accounts (follow-up for `contract-keeper` if the owner wants one). A 404 is shown as "No account with this id.". Not checked: the look on a phone)
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
+- implements: ADR 0048; M4-T40 (owner request of 2026-11-30; split 2026-12-20)
+- depends: M4-T56
+- acceptance:
+  - Look-up by id only (no search box that takes free text): trial and subscription state, and the status of a data request. Read only.
+  - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
+
+### M4-T40d Admin page: aggregates, moderation and the feedback list
+- status: done (2026-12-20; `admin/src/views/feedback.ts`, `catalogue.ts`, `paged.ts`; five entries behind More, all read only: Feedback (`GET /admin/feedback`, message set with textContent in a paragraph, no sender, no link), Brands (`GET /admin/brands`, the linked roaster, open proposals and the CoffeeDB credit link), Roasters (`GET /admin/roasters` with a country select filled from `GET /admin/roaster_countries`), Contributions (`GET /admin/contributions`, state select of the closed list, contributor by code only) and Unverified beans (`GET /admin/unverified_beans`, Open Food Facts text shown apart; photos shown as a count only). Moderated beans already existed from T40b and is not duplicated. NOT built: a view of the aggregates behind the 3-rater rule, because the admin contract has no read route for them (`GET /admin/moderated_beans` says aggregates are read only through readAggregate, and the only operator aggregate route is the shelf statistics of ADR 0086, shown by M16); a follow-up for `contract-keeper` if the owner wants one. NOT built: label and contribution photos (`GET /admin/photos/{photo_id}`, which needs an authenticated image fetch; only the count is shown), and any write (approve, reject, link, verify), which belong to the existing Proposals, Decisions and Moderated beans views and to a later task. Not checked: the look on a phone)
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
+- implements: ADR 0048; M4-T40 (owner request of 2026-11-30; split 2026-12-20)
+- depends: M4-T40a
+- acceptance:
+  - Views for the moderated beans, brands and roasters and the aggregates behind the 3-rater rule, and the feedback list. Feedback text is shown as text content only, never as HTML; a test uses a message that contains markup.
+  - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
+
 ## M6 Launch
 
 ### M2-T35 Failed saves put edited fields back

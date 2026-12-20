@@ -225,3 +225,9 @@ figure { margin: 0 0 0.5rem; }
 }
 .menu-item[data-active] { color: var(--text); border-top-color: var(--accent); font-weight: 600; }
 .more-item[aria-current="page"] { font-weight: 600; border-left: 4px solid var(--accent); }
+
+/* Feedback and catalogue review cards (M4-T40d): long untrusted text wraps and never widens the page. */
+.feedback-message { margin: 0.75rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.roaster, .proposal, .source { margin-top: 0.75rem; padding-top: 0.5rem; border-top: 1px solid var(--muted); overflow-wrap: anywhere; min-width: 0; }
+.roaster-name { margin: 0 0 0.25rem; font-weight: 600; }
+.roaster a { display: inline-block; min-height: 44px; line-height: 44px; }
