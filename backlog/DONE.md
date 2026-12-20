@@ -7377,6 +7377,18 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - Tests: accepted and refused forms in both languages on both routes, the same verdict from the server and the script on a table of strings, the retry on both routes. The saved third live report is run through the checks offline: no passing answer is dropped. ADR 0078 addendum and docs/05 updated.
   - Open: the dial-in drop has no id in the admin contract's closed list of answer rules, so it writes no session record (contract-keeper decision).
 
+### M4-T50 Infra: the admin write Lambda and its ten POST routes
+- status: done (2026-12-20: `infra/src/admin-write.ts`, built, tested and synthesised, not deployed. The ten POST routes and the function `cupmark-<stage>-admin-write` with its own role; CORS already allowed POST for the page's origin only (admin-site test). The handler also holds the four M8-T10 curated routes, which have no API route and no S3 grant here, so they are unreachable until their own task routes them)
+- owner: infra-engineer
+- needs: human to deploy only (T31 style approval); building and `cdk synth` need no approval.
+- depends: M4-T37, M4-T38
+- implements: ADR 0048; M4-T37 notes
+- acceptance:
+  - A function `cupmark-<stage>-admin-write` from `backend/dist/admin-write/index.mjs` (`TABLE_NAME`, `OPERATOR_CLIENT_ID`), reserved concurrency set (not provisioned), no access logs beyond what the read function has; the ten POST routes of the admin contract (`/admin/bean_states`, `/admin/thresholds`, `/admin/placements`, `/admin/proposal_decisions`, `/admin/overrides`, each with `/dry_run`) on the admin HTTP API behind the operator authorizer; no route of another task.
+  - Its own role, never the read role widened, on the table ARN only: `dynamodb:GetItem`, `PutItem`, `DeleteItem`, `ConditionCheckItem`; no `Query`, `UpdateItem`, `Scan`, `BatchWriteItem` or index. `dynamodb:LeadingKeys` tightening (`ForAllValues:StringLike`): `PutItem` and `DeleteItem` on `ADMIN_CONFIRM#*`, `ADMIN_CLOSED#*`, `MODERATED_BEANS`, `CONFIG#PLACEMENTS`, `CONFIG#THRESHOLDS`, `AUDIT#*`, `AUDIT_SUBJECT#*`; `GetItem` on those and `BEAN#*`; `ConditionCheckItem` on `BEAN#*` and `MODERATED_BEANS`. Added by M4-T41: `PutItem` on `BEAN#*` too (the confirmation of a `suggest_verify` proposal rewrites the whole bean item, conditional on its status and `updatedAt`); the template test pins it.
+  - The admin API's CORS (`infra/src/admin.ts`, allowed methods GET and OPTIONS since M4-T39) must add POST for the write routes, still for the distribution's origin only; a template test pins it.
+  - Template tests: the read function's role is unchanged and read-only, the write role has exactly these actions and keys, no fixed-fee resource, tags and prefix present.
+
 ### M4-T52 Contract: the admin write answers 409 and 400 in full
 - status: done
 - owner: contract-keeper

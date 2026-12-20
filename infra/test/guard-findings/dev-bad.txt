@@ -97,6 +97,9 @@
 [tag] cupmark-dev-core AdminHighlightAdminHighlightLogsB3EBEB8A: AWS::Logs::LogGroup lacks tag project=cupmark
 [tag] cupmark-dev-core AdminHighlightAdminHighlightRole4081C31A: AWS::IAM::Role lacks tag project=cupmark
 [tag] cupmark-dev-core AdminHighlightAdminHighlightFunctionBB79E3D1: AWS::Lambda::Function lacks tag project=cupmark
+[tag] cupmark-dev-core AdminWriteAdminWriteLogs0BF080F1: AWS::Logs::LogGroup lacks tag project=cupmark
+[tag] cupmark-dev-core AdminWriteAdminWriteRole27B6E89B: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-dev-core AdminWriteAdminWriteFunction45E91751: AWS::Lambda::Function lacks tag project=cupmark
 [tag] cupmark-dev-core SiteBucket978D4AEB: AWS::S3::Bucket lacks tag project=cupmark
 [tag] cupmark-dev-core SiteDistribution390DED28: AWS::CloudFront::Distribution lacks tag project=cupmark
 [tag] cupmark-dev-core ExportRole6F4F1AA9: AWS::IAM::Role lacks tag project=cupmark

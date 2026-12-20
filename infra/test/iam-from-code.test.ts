@@ -66,13 +66,13 @@ const PARTS: readonly BackendHandler[] = [
   'highlight-daily',
   'admin-highlight',
   'admin-tutorials',
+  'admin-write',
   'tutorials-read',
   'coach',
 ];
 
 /** Handler files that no function deploys yet. A handler that is in neither list fails the test. */
 const NOT_DEPLOYED: Readonly<Record<string, string>> = {
-  'admin-write': 'M4-T37 wrote the handler; no admin write route is wired in infra yet',
 };
 
 const SHARED = 'reachable through a shared repository or store file, but not called by this handler; not granted on purpose';
@@ -111,6 +111,16 @@ const NOT_CALLED: Readonly<Partial<Record<BackendHandler, Readonly<Record<string
   },
   'highlight-daily': { DeleteCommand: 'the dev wipe of the look flags (M7-T153) grants DeleteItem on the dev stage only, so prod does not have it' },
   'admin-highlight': { DeleteCommand: SHARED },
+  // The role serves the five actions of the admin contract with their dry runs. The four curated routes of the same handler
+  // (query of the draft lists, photo deletion of a decided submission) have no API route, and the function gets no PHOTO_BUCKET, so the
+  // photo store is not built; each grant comes with the task that routes them.
+  'admin-write': {
+    DeleteObjectCommand: 'only the curated routes (no API route yet) delete photos; the function has no PHOTO_BUCKET',
+    GetObjectCommand: 'only the curated routes (no API route yet) read photos; the function has no PHOTO_BUCKET',
+    ListObjectVersionsCommand: 'only the curated routes (no API route yet) list photo versions; the function has no PHOTO_BUCKET',
+    PutObjectCommand: 'only the curated routes (no API route yet) copy photos; the function has no PHOTO_BUCKET',
+    QueryCommand: 'only the curated routes (no API route yet) list their partitions; the five routed actions use item reads and one transaction',
+  },
   'admin-tutorials': { DeleteObjectCommand: SHARED, ListObjectVersionsCommand: SHARED },
   'tutorials-read': { PutCommand: SHARED, PutObjectCommand: SHARED, TransactWriteCommand: SHARED },
   // The coach's role has no read of a list, no batch and no delete: the session record deletion (CoachReviewRepository.deleteAllOf, Query and

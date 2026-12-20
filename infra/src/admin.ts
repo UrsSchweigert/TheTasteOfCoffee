@@ -31,6 +31,7 @@ import { cupmarkFunction } from './functions.ts';
 import { CupmarkAdminCapture } from './admin-capture.ts';
 import { CupmarkAdminTutorials, TUTORIAL_PHOTO_PREFIX } from './tutorials.ts';
 import { CupmarkAdminHighlight } from './admin-highlight.ts';
+import { CupmarkAdminWrite } from './admin-write.ts';
 import { CupmarkAdminSite } from './admin-site.ts';
 import {
   SHELF_STATS_LEADING_KEYS,
@@ -142,6 +143,8 @@ export class CupmarkAdmin extends Construct {
   public readonly tutorials: CupmarkAdminTutorials;
   /** The Highlight pool routes (ADR 0095, M7-T146). */
   public readonly highlight: CupmarkAdminHighlight;
+  /** The confirmed write routes (ADR 0048). */
+  public readonly write: CupmarkAdminWrite;
   public readonly httpApi: apigwv2.HttpApi;
   public readonly stage: apigwv2.HttpStage;
   public readonly site: CupmarkAdminSite;
@@ -331,6 +334,15 @@ export class CupmarkAdmin extends Construct {
     });
 
     this.highlight = new CupmarkAdminHighlight(this, 'Highlight', {
+      stage,
+      data,
+      httpApi: this.httpApi,
+      authorizer,
+      operatorClientId: this.client.userPoolClientId,
+      concurrency: limits.concurrency,
+    });
+
+    this.write = new CupmarkAdminWrite(this, 'Write', {
       stage,
       data,
       httpApi: this.httpApi,
