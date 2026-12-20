@@ -2,7 +2,7 @@
 import XCTest
 @testable import Cupmark
 
-/// The strip settles with Apple's answer alone (M14-T90). Diagnosis of the blank "Roasters near you" strip (owner report 2026-12-20): the real `NearbyModel` with Apple's search
+/// The strip settles with Apple's answer alone. Diagnosis of the blank "Roasters near you" strip (owner report 2026-12-20): the real `NearbyModel` with Apple's search
 /// answering a roastery 7 km away, a position at Unterumbach, the switch on, and a CoffeeDB directory open as for a trial
 /// account, in each way the directory can behave. Every name and place is made up except the position and the distance.
 @MainActor

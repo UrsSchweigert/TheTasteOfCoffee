@@ -14,7 +14,7 @@ final class NearbyModel {
     /// state of Apple's search alone.
     private(set) var roasterEntries: [NearbyRoasterEntry] = []
     /// A search is running (M14-T48): Apple's searches have not answered yet. The CoffeeDB read beside them does not
-    /// count (M14-T90): its tiles join the strip when they come, and a slow read must not hold the strip back.
+    /// count: its tiles join the strip when they come, and a slow read must not hold the strip back.
     private(set) var isSearching = false
 
     /// The CoffeeDB side of the roaster strip; nil without an API client. Set by the title screen before it appears.
@@ -48,7 +48,7 @@ final class NearbyModel {
     @ObservationIgnored private var catalogueState = CatalogueState.none
     /// Apple's searches of the running search have answered.
     @ObservationIgnored private var appleAnswered = false
-    /// Counts the searches (M14-T90): a task of an older search must not write into a newer one's state.
+    /// Counts the searches: a task of an older search must not write into a newer one's state.
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private let catalogueDeadline: Duration
 
@@ -62,7 +62,7 @@ final class NearbyModel {
     /// What the strips on screen were searched with, to search again only when it changed or got old.
     @ObservationIgnored private var searched: (roaster: Vocabulary.RoasterRadius, shop: Vocabulary.CoffeeShopRadius, at: Date)?
 
-    /// The CoffeeDB read of one search counts as failed after this (M14-T90); the strip is then Apple's alone.
+    /// The CoffeeDB read of one search counts as failed after this; the strip is then Apple's alone.
     static let catalogueDeadline: Duration = .seconds(10)
 
     /// A search older than this is made again when the title screen comes back.
