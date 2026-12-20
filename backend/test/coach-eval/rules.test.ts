@@ -113,10 +113,10 @@ describe('planted bad dial-in answers', () => {
     expect(failed(dialin(dialinOut(GOOD_DIALIN_EN.repeat(3))))).toContain('length');
   });
 
-  it('a broken form fails form: another key, no JSON, a code fence, a cut-off answer, markup and links', () => {
+  it('a broken form fails form: another key, no JSON, text before a code fence, a cut-off answer, markup and links', () => {
     expect(failed(dialin(dialinOut(GOOD_DIALIN_EN, { extra: 1 })))).toContain('form');
     expect(failed(dialin({ text: GOOD_DIALIN_EN, stopReason: 'end_turn' }))).toContain('form');
-    expect(failed(dialin({ text: `\`\`\`json\n${dialinOut(GOOD_DIALIN_EN).text}\n\`\`\``, stopReason: 'end_turn' }))).toContain('form');
+    expect(failed(dialin({ text: `Here:\n\`\`\`json\n${dialinOut(GOOD_DIALIN_EN).text}\n\`\`\``, stopReason: 'end_turn' }))).toContain('form');
     expect(failed(dialin(dialinOut(GOOD_DIALIN_EN, {}), DIALIN_EN)).length).toBe(0);
     expect(failed(dialin({ ...dialinOut(GOOD_DIALIN_EN), stopReason: 'max_tokens' }))).toContain('form');
     expect(failed(dialin(dialinOut(`${GOOD_DIALIN_EN} See **this** page.`)))).toContain('form');

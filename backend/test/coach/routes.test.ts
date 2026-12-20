@@ -323,6 +323,15 @@ describe('POST /coach/explanations: the answer and the credits', () => {
     expect(w.table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 1100 });
   });
 
+  it('an answer in one code fence is returned as a normal answer', async () => {
+    const w = world();
+    w.model.reply = () => Promise.resolve(answered(`\`\`\`json\n${goodAnswer()}\n\`\`\``));
+    const response = await w.post();
+    expect(response.status).toBe(200);
+    expect(CoachExplanationSchema.safeParse(response.body).success).toBe(true);
+    expect(response.body).toMatchObject({ topic: 'preparation', change_ids: ['grind_finer', 'water_hotter'], text: GOOD_TEXT_EN });
+  });
+
   it('an unusable answer: 502 unusable_answer, not charged to the month, counted in the windows', async () => {
     const w = world();
     w.model.reply = () => Promise.resolve(answered(`Sure! ${goodAnswer()}`));
