@@ -21423,6 +21423,42 @@
         }
       }
     },
+    "whats_new.r69.line1" : {
+      "comment" : "What's new, line 1 of release 69.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Hinweis zum Teilen erscheint jetzt zuverlässig und geht nicht mehr verloren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A note about sharing now shows up reliably and no longer gets lost."
+          }
+        }
+      }
+    },
+    "whats_new.r69.line2" : {
+      "comment" : "What's new, line 2 of release 69.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonst ändert sich nichts für dich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing else changes for you."
+          }
+        }
+      }
+    },
     "whats_new.r7.line1" : {
       "comment" : "What's new, line 1 of release 7 (M7-T149): a Highlight coffee whose package photo gives a poor bag is left off the Highlight on this phone.",
       "extractionState" : "manual",
