@@ -13,7 +13,8 @@ final class NearbyModel {
     /// The tiles of the roaster strip: Apple Maps places and CoffeeDB roasters, mixed (M7-T122). `roasters` is the
     /// state of Apple's search alone.
     private(set) var roasterEntries: [NearbyRoasterEntry] = []
-    /// A search is running (M14-T48): Apple's searches, or the CoffeeDB read beside them, have not answered yet.
+    /// A search is running (M14-T48): Apple's searches have not answered yet. The CoffeeDB read beside them does not
+    /// count (M14-T90): its tiles join the strip when they come, and a slow read must not hold the strip back.
     private(set) var isSearching = false
 
     /// The CoffeeDB side of the roaster strip; nil without an API client. Set by the title screen before it appears.
@@ -47,6 +48,9 @@ final class NearbyModel {
     @ObservationIgnored private var catalogueState = CatalogueState.none
     /// Apple's searches of the running search have answered.
     @ObservationIgnored private var appleAnswered = false
+    /// Counts the searches (M14-T90): a task of an older search must not write into a newer one's state.
+    @ObservationIgnored private var generation = 0
+    @ObservationIgnored private let catalogueDeadline: Duration
 
     private enum CatalogueState {
         /// No CoffeeDB side (no client), or not asked yet.
@@ -58,6 +62,9 @@ final class NearbyModel {
     /// What the strips on screen were searched with, to search again only when it changed or got old.
     @ObservationIgnored private var searched: (roaster: Vocabulary.RoasterRadius, shop: Vocabulary.CoffeeShopRadius, at: Date)?
 
+    /// The CoffeeDB read of one search counts as failed after this (M14-T90); the strip is then Apple's alone.
+    static let catalogueDeadline: Duration = .seconds(10)
+
     /// A search older than this is made again when the title screen comes back.
     static let refreshInterval: TimeInterval = 10 * 60
 
@@ -65,8 +72,10 @@ final class NearbyModel {
         settings: NearbySettingsModel,
         makeLocation: @escaping @MainActor () -> NearbyLocationProviding,
         search: NearbyPlaceSearching,
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        catalogueDeadline: Duration = NearbyModel.catalogueDeadline
     ) {
+        self.catalogueDeadline = catalogueDeadline
         self.settings = settings
         self.makeLocation = makeLocation
         self.searcher = search
@@ -144,6 +153,8 @@ final class NearbyModel {
         let roasterRadius = settings.roasterRadius
         let shopRadius = settings.coffeeShopRadius
         searched = (roasterRadius, shopRadius, now())
+        generation += 1
+        let searchGeneration = generation
         isSearching = true
         appleAnswered = false
         catalogueState = .none
@@ -165,11 +176,11 @@ final class NearbyModel {
                 return
             }
             if Task.isCancelled { return }
-            self?.readCatalogue(around: position, radiusMeters: roasterRadius.meters)
+            self?.readCatalogue(around: position, radiusMeters: roasterRadius.meters, generation: searchGeneration)
             async let roasterResult = NearbyModel.run(searcher, .roaster, position, roasterRadius.meters)
             async let shopResult = NearbyModel.run(searcher, .coffeeShop, position, shopRadius.meters)
             let (roasterAnswer, shopAnswer) = await (roasterResult, shopResult)
-            if Task.isCancelled { return }
+            if Task.isCancelled || self?.generation != searchGeneration { return }
             let strips = NearbyStripContent.makePair(
                 roasters: roasterAnswer,
                 roasterRadiusMeters: roasterRadius.meters,
@@ -182,28 +193,39 @@ final class NearbyModel {
         }
     }
 
-    /// CoffeeDB, beside Apple's search: whatever goes wrong (off, offline, 429, 503) leaves the strip as Apple has it.
-    private func readCatalogue(around position: NearbyCoordinate, radiusMeters: Int) {
+    /// CoffeeDB, beside Apple's search: whatever goes wrong (off, offline, 429, 503, no answer within the deadline) leaves
+    /// the strip as Apple has it.
+    private func readCatalogue(around position: NearbyCoordinate, radiusMeters: Int, generation searchGeneration: Int) {
         guard let catalogue else { return }
         catalogueState = .pending
-        catalogueTask = Task { [weak self] in
-            guard let read = try? await catalogue.read(around: position, radiusMeters: Double(radiusMeters)) else {
-                if !Task.isCancelled {
-                    self?.catalogueFailed()
-                }
+        let deadline = catalogueDeadline
+        catalogueTask?.cancel()
+        let reading = Task { [weak self] in
+            let read = try? await catalogue.read(around: position, radiusMeters: Double(radiusMeters))
+            guard !Task.isCancelled, let self, self.generation == searchGeneration else {
                 return
             }
-            guard !Task.isCancelled else {
+            guard let read else {
+                self.catalogueFailed()
                 return
             }
-            self?.directoryRead = (read, position, radiusMeters, [:])
-            await self?.mix()
-            self?.catalogueState = .read
-            self?.updateSearching()
+            self.directoryRead = (read, position, radiusMeters, [:])
+            await self.mix()
+            guard !Task.isCancelled, self.generation == searchGeneration else { return }
+            self.catalogueState = .read
+            self.updateSearching()
             let resolved = await catalogue.resolveTowns(reads: read.reads, table: read.table, ownCountryCode: read.ownCountryCode)
-            guard !resolved.isEmpty, !Task.isCancelled else { return }
-            self?.directoryRead = (read, position, radiusMeters, resolved)
-            await self?.mix()
+            guard !resolved.isEmpty, !Task.isCancelled, self.generation == searchGeneration else { return }
+            self.directoryRead = (read, position, radiusMeters, resolved)
+            await self.mix()
+        }
+        catalogueTask = reading
+        // The deadline: a read that is not in by then is cancelled and counts as failed.
+        Task { [weak self] in
+            try? await Task.sleep(for: deadline)
+            guard let self, self.generation == searchGeneration, self.catalogueState == .pending, !reading.isCancelled else { return }
+            reading.cancel()
+            self.catalogueFailed()
         }
     }
 
@@ -273,7 +295,7 @@ final class NearbyModel {
     }
 
     private func updateSearching() {
-        isSearching = !appleAnswered || catalogueState == .pending
+        isSearching = !appleAnswered
     }
 
     private static func isFailed(_ content: NearbyStripContent) -> Bool {
