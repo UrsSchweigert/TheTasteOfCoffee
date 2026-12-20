@@ -3649,17 +3649,6 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - The admin contract's `AdminCoachSession` item and the stored session record can hold a shop request (candidates by position, rank and fit, taste summary, unknown bags), its answer (topic, candidate positions, text) and outcome, with no user id, name or picture; contract-keeper changes `contracts/admin.openapi.yaml` and the free-text register first.
   - The shop route writes a record under the same rule as the dial-in route (only with `consent.coach_review` and the review switch on, 30 days, no user id, deleted with the flag and the account); the admin list and page show it read-only. Tests with the fake model client. Supersedes decision 1 of the M15-T17 implementation decisions in ADR 0078.
 
-### M15-T18 iOS: "Help me choose" with barcode scanning
-- status: todo
-- owner: ios-engineer
-- batch: alone
-- depends: M15-T13, M15-T17
-- acceptance:
-  - A pure ranking rule over the person's own ratings, with tests; with too few rated brews it says so and ranks nothing.
-  - Scan 2 to 5 barcodes, see the ranked list at once, then the AI explanation with its label; offline, switched off or at any credit limit the ranked list still works; the credits left are shown as on the card. Scanning here adds nothing to the shelf.
-  - Strings en and de; no text field; 44 pt targets; unit and UI tests; `scripts/check-no-free-text.sh` passes.
-- note (from the contract review of M15-T16): say whether the barcode-to-attributes lookup runs on the phone or through the server's existing lookup. If through the server, the server sees those lookups just before the shop request from the same user; M15-T14 (lawyer) must be told, as a candidate's attribute set can often match one catalogue coffee.
-
 ### M16-T15 Human: lawyer check and the owner's go
 - status: blocked (owner action)
 - owner: human
