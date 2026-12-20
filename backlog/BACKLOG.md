@@ -346,19 +346,10 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - implements: ADR 0048; owner request of 2026-11-30
 - acceptance:
   - A failed audit write raises a metric and an alarm on the existing alerts topic (deferred from M4-T35 by the owner on 2026-12-04; ADR 0048 addendum). The log metric filter is a billed custom metric: state the cost in the pull request.
-  - A static page in `admin/` with sign-in through the operator pool, and views: placements and counters, subscriptions and trials, users and data requests, aggregates and moderation, nightly health, the audit log; every write shows the dry-run result and asks for confirmation; every automated decision shows its reason id, version and an override button.
+  - A static page in `admin/` with sign-in through the operator pool, and views: placements and counters, subscriptions and trials, users and data requests, moderation, nightly health, the audit log (2026-12-20 correction: the aggregates view is dropped from this task: the contract has no operator route for aggregates behind the 3-rater rule; the operator's aggregate is the per-coffee shelf statistics of ADR 0086, M16, which has its own view; a new aggregate route would be a privacy decision for the owner); every write shows the dry-run result and asks for confirmation; every automated decision shows its reason id, version and an override button.
   - Phone first (owner, 2026-12-07): the page is built for a phone screen and works as well on a desktop. A viewport meta tag, one column that widens on larger screens, tap targets of at least 44 px, lists as stacked cards instead of wide tables, a bottom or top menu that fits a thumb, confirmation dialogs that fit a small screen, text readable without zooming (16 px minimum for inputs so iOS does not zoom), light and dark mode, safe areas respected, and no horizontal scrolling at 360 px width. Tests check the viewport tag, the absence of fixed widths over 360 px in the built CSS and the card layout; the owner checks it on the phone before M4-T39 goes live.
   - Tests (Vitest with jsdom) for each view's rendering from fixed responses and for the confirm flow; a test that the built page loads no external script or style; labels are ids mapped from the contract's vocabulary, not free text, except the feedback message (text content only, never HTML-injected: a test with a message containing markup).
   - Not deployed by this task.
-
-### M4-T40d Admin page: aggregates, moderation and the feedback list
-- status: todo
-- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
-- implements: ADR 0048; M4-T40 (owner request of 2026-11-30; split 2026-12-20)
-- depends: M4-T40a
-- acceptance:
-  - Views for the moderated beans, brands and roasters and the aggregates behind the 3-rater rule, and the feedback list. Feedback text is shown as text content only, never as HTML; a test uses a message that contains markup.
-  - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
 
 ### M4-T40e Infra: alarm for a failed audit write
 - status: todo (2026-12-20: the owner approved the custom metric)

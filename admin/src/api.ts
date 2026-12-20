@@ -2,6 +2,7 @@
 // address from config.json (CORS allows this page's origin only). Answers are checked against
 // the contract's shapes and closed lists before anything is shown.
 import { contractIdsOf, isId } from './labels.ts';
+import bean from '../../contracts/vocabulary/v7/bean.json';
 import { MAX_LENGTH } from './tutorials/rules.ts';
 
 export type ReadResult<T> =
@@ -1097,6 +1098,262 @@ export function parseAccountSummary(value: unknown): AccountSummary | undefined 
   };
 }
 
+// ---- Feedback, brands, roasters, contributions, unverified beans (M4-T40d; read only) ----
+// Everything typed or imported (feedback message, brand, roaster name and city, contribution name and
+// maker, Open Food Facts text) is checked for its length and kept as a string; the views set it with
+// textContent only.
+
+export interface FeedbackItem {
+  readonly topic: string;
+  readonly satisfaction?: number;
+  readonly app_version: string;
+  readonly at: string;
+  readonly message: string;
+}
+export interface Page<T> {
+  readonly items: readonly T[];
+  readonly next_cursor?: string;
+}
+export interface AdminRoaster {
+  readonly roaster_id: string;
+  readonly name: string;
+  readonly city?: string;
+  readonly country_id?: string;
+  readonly country_code?: string;
+  readonly coffeedb_url: string;
+}
+export interface BrandProposal {
+  readonly proposal_id: string;
+  readonly roaster_id: string;
+  readonly reason_id: string;
+  readonly roaster?: AdminRoaster;
+}
+export interface AdminBrand {
+  readonly brand_id: string;
+  readonly brand: string;
+  readonly bean_count: number;
+  readonly link?: { readonly roaster_id: string; readonly roaster?: AdminRoaster };
+  readonly proposals: readonly BrandProposal[];
+}
+export interface AdminRoasterCountry {
+  readonly country_id: string;
+  readonly country_code: string;
+  readonly roaster_count: number;
+}
+export type CuratedAttributes = Readonly<Record<string, string>>;
+export interface AdminContribution {
+  readonly contribution_id: string;
+  readonly state: string;
+  readonly created_at: string;
+  readonly contributor_code: string;
+  readonly bean_id?: string;
+  readonly barcode?: string;
+  readonly name?: string;
+  readonly maker?: string;
+  readonly maker_id?: string;
+  readonly vocabulary_version: number;
+  readonly attributes: CuratedAttributes;
+  readonly photo_ids: readonly string[];
+}
+export interface AdminUnverifiedBean {
+  readonly bean_id: string;
+  readonly created_at: string;
+  readonly vocabulary_version: number;
+  readonly barcode?: string;
+  readonly picked_attributes: CuratedAttributes;
+  readonly open_food_facts_match: boolean;
+  readonly open_food_facts?: { readonly name?: string; readonly brand?: string };
+  readonly label_photo_ids: readonly string[];
+}
+
+export const FEEDBACK_MAX = 1000;
+const APP_VERSION = /^[0-9]{1,3}(\.[0-9]{1,3}){0,2}$/;
+const COUNTRY_CODE = /^[a-z]{2}$/;
+const COFFEEDB_ROASTER_URL = /^https:\/\/coffeedb\.pro\/roasters\/[a-z0-9-]{1,120}$/;
+const CONTRIBUTOR_CODE = /^[0-9A-HJKMNP-TV-Z]{10}$/;
+const BARCODE = /^[0-9]{12,13}$/;
+/** The closed list of the contract's ContributionState, in the order the contract has it. */
+export const CONTRIBUTION_STATES: readonly string[] = ['pending', 'accepted', 'rejected'];
+// Published vocabulary versions only add ids, so the newest list holds every id an older version had.
+const ATTRIBUTE_LISTS: Readonly<Record<string, readonly { readonly id: string }[]>> = {
+  process: bean.processes,
+  roast_level: bean.roast_levels,
+  origin: bean.origins,
+  species: bean.species,
+  variety: bean.varieties,
+};
+
+const isUlid26 = (v: unknown): v is string => typeof v === 'string' && ULID.test(v);
+const isText = (v: unknown, max: number): v is string => typeof v === 'string' && [...v].length >= 1 && [...v].length <= max;
+const isOpt = <T>(v: unknown, test: (x: unknown) => x is T): boolean => v === undefined || test(v);
+const isBarcode = (v: unknown): v is string => typeof v === 'string' && BARCODE.test(v);
+
+function parseItemsPage<T>(value: unknown, one: (v: unknown) => T | undefined): Page<T> | undefined {
+  if (!isObj(value) || !only(value, ['items', 'next_cursor'])) return undefined;
+  const list = parseList(value, 100, one);
+  if (list === undefined) return undefined;
+  if (value.next_cursor === undefined) return list;
+  if (typeof value.next_cursor !== 'string' || !CURSOR.test(value.next_cursor)) return undefined;
+  return { items: list.items, next_cursor: value.next_cursor };
+}
+
+function parseFeedbackItem(value: unknown): FeedbackItem | undefined {
+  if (!isObj(value) || !only(value, ['topic', 'satisfaction', 'app_version', 'at', 'message'])) return undefined;
+  if (!isId('feedback_topics', value.topic) || !isTime(value.at) || !isText(value.message, FEEDBACK_MAX)) return undefined;
+  if (typeof value.app_version !== 'string' || !APP_VERSION.test(value.app_version)) return undefined;
+  if (value.satisfaction !== undefined && !isInt(value.satisfaction, 1, 5)) return undefined;
+  return {
+    topic: value.topic,
+    ...(typeof value.satisfaction === 'number' ? { satisfaction: value.satisfaction } : {}),
+    app_version: value.app_version,
+    at: value.at,
+    message: value.message,
+  };
+}
+
+export function parseFeedbackPage(value: unknown): Page<FeedbackItem> | undefined {
+  return parseItemsPage(value, parseFeedbackItem);
+}
+
+export function parseAdminRoaster(value: unknown): AdminRoaster | undefined {
+  if (!isObj(value) || !only(value, ['roaster_id', 'name', 'city', 'country_id', 'country_code', 'coffeedb_url'])) return undefined;
+  if (!isUlid26(value.roaster_id) || !isText(value.name, 120) || !isOpt(value.city, (v): v is string => isText(v, 100))) return undefined;
+  if (typeof value.coffeedb_url !== 'string' || !COFFEEDB_ROASTER_URL.test(value.coffeedb_url)) return undefined;
+  // country_id and country_code come together.
+  if ((value.country_id === undefined) !== (value.country_code === undefined)) return undefined;
+  if (value.country_id !== undefined && (!isUlid26(value.country_id) || typeof value.country_code !== 'string' || !COUNTRY_CODE.test(value.country_code))) return undefined;
+  return {
+    roaster_id: value.roaster_id,
+    name: value.name,
+    ...(typeof value.city === 'string' ? { city: value.city } : {}),
+    ...(typeof value.country_id === 'string' && typeof value.country_code === 'string' ? { country_id: value.country_id, country_code: value.country_code } : {}),
+    coffeedb_url: value.coffeedb_url,
+  };
+}
+
+export function parseRoasterPage(value: unknown): Page<AdminRoaster> | undefined {
+  return parseItemsPage(value, parseAdminRoaster);
+}
+
+function parseBrandProposal(value: unknown): BrandProposal | undefined {
+  if (!isObj(value) || !only(value, ['proposal_id', 'roaster_id', 'reason_id', 'roaster'])) return undefined;
+  if (!isUlid26(value.proposal_id) || !isUlid26(value.roaster_id) || !isId('reasons', value.reason_id)) return undefined;
+  const roaster = value.roaster === undefined ? undefined : parseAdminRoaster(value.roaster);
+  if (value.roaster !== undefined && roaster === undefined) return undefined;
+  return { proposal_id: value.proposal_id, roaster_id: value.roaster_id, reason_id: value.reason_id, ...(roaster === undefined ? {} : { roaster }) };
+}
+
+function parseBrand(value: unknown): AdminBrand | undefined {
+  if (!isObj(value) || !only(value, ['brand_id', 'brand', 'bean_count', 'link', 'proposals'])) return undefined;
+  if (!isUlid26(value.brand_id) || !isText(value.brand, 200) || !isInt(value.bean_count, 0, 1_000_000_000)) return undefined;
+  if (!Array.isArray(value.proposals) || value.proposals.length > 10) return undefined;
+  const proposals: BrandProposal[] = [];
+  for (const raw of value.proposals as unknown[]) {
+    const proposal = parseBrandProposal(raw);
+    if (proposal === undefined) return undefined;
+    proposals.push(proposal);
+  }
+  const base = { brand_id: value.brand_id, brand: value.brand, bean_count: value.bean_count, proposals };
+  if (value.link === undefined) return base;
+  const link = value.link;
+  if (!isObj(link) || !only(link, ['roaster_id', 'roaster']) || !isUlid26(link.roaster_id)) return undefined;
+  const roaster = link.roaster === undefined ? undefined : parseAdminRoaster(link.roaster);
+  if (link.roaster !== undefined && roaster === undefined) return undefined;
+  return { ...base, link: { roaster_id: link.roaster_id, ...(roaster === undefined ? {} : { roaster }) } };
+}
+
+export function parseBrandPage(value: unknown): Page<AdminBrand> | undefined {
+  return parseItemsPage(value, parseBrand);
+}
+
+function parseRoasterCountry(value: unknown): AdminRoasterCountry | undefined {
+  if (!isObj(value) || !only(value, ['country_id', 'country_code', 'roaster_count'])) return undefined;
+  if (!isUlid26(value.country_id) || typeof value.country_code !== 'string' || !COUNTRY_CODE.test(value.country_code)) return undefined;
+  if (!isInt(value.roaster_count, 1, 1_000_000_000)) return undefined;
+  return { country_id: value.country_id, country_code: value.country_code, roaster_count: value.roaster_count };
+}
+
+export function parseRoasterCountryPage(value: unknown): Page<AdminRoasterCountry> | undefined {
+  return parseItemsPage(value, parseRoasterCountry);
+}
+
+function parseAttributes(value: unknown): CuratedAttributes | undefined {
+  if (!isObj(value)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [key, id] of Object.entries(value)) {
+    const list = ATTRIBUTE_LISTS[key];
+    if (list === undefined || typeof id !== 'string' || !list.some((entry) => entry.id === id)) return undefined;
+    out[key] = id;
+  }
+  return out;
+}
+
+const isVocabularyVersion = (v: unknown): v is number => isInt(v, 1, 7);
+function parseIdList(value: unknown, max: number): string[] | undefined {
+  if (!Array.isArray(value) || value.length > max || !value.every(isUlid26)) return undefined;
+  return value as string[];
+}
+
+function parseContribution(value: unknown): AdminContribution | undefined {
+  const keys = ['contribution_id', 'state', 'created_at', 'contributor_code', 'bean_id', 'barcode', 'name', 'maker', 'maker_id', 'vocabulary_version', 'attributes', 'photo_ids'];
+  if (!isObj(value) || !only(value, keys)) return undefined;
+  const attributes = parseAttributes(value.attributes);
+  const photos = parseIdList(value.photo_ids, 3);
+  if (!isUlid26(value.contribution_id) || typeof value.state !== 'string' || !CONTRIBUTION_STATES.includes(value.state) || !isTime(value.created_at)) return undefined;
+  if (typeof value.contributor_code !== 'string' || !CONTRIBUTOR_CODE.test(value.contributor_code)) return undefined;
+  if (!isOpt(value.bean_id, isUlid26) || !isOpt(value.maker_id, isUlid26) || !isOpt(value.barcode, isBarcode)) return undefined;
+  if (!isOpt(value.name, (v): v is string => isText(v, 80)) || !isOpt(value.maker, (v): v is string => isText(v, 60))) return undefined;
+  if (!isVocabularyVersion(value.vocabulary_version) || attributes === undefined || photos === undefined) return undefined;
+  return {
+    contribution_id: value.contribution_id,
+    state: value.state,
+    created_at: value.created_at,
+    contributor_code: value.contributor_code,
+    ...(typeof value.bean_id === 'string' ? { bean_id: value.bean_id } : {}),
+    ...(typeof value.barcode === 'string' ? { barcode: value.barcode } : {}),
+    ...(typeof value.name === 'string' ? { name: value.name } : {}),
+    ...(typeof value.maker === 'string' ? { maker: value.maker } : {}),
+    ...(typeof value.maker_id === 'string' ? { maker_id: value.maker_id } : {}),
+    vocabulary_version: value.vocabulary_version,
+    attributes,
+    photo_ids: photos,
+  };
+}
+
+export function parseContributionPage(value: unknown): Page<AdminContribution> | undefined {
+  return parseItemsPage(value, parseContribution);
+}
+
+function parseUnverifiedBean(value: unknown): AdminUnverifiedBean | undefined {
+  const keys = ['bean_id', 'created_at', 'vocabulary_version', 'barcode', 'picked_attributes', 'open_food_facts_match', 'open_food_facts', 'label_photo_ids'];
+  if (!isObj(value) || !only(value, keys)) return undefined;
+  const attributes = parseAttributes(value.picked_attributes);
+  const photos = parseIdList(value.label_photo_ids, 30);
+  if (!isUlid26(value.bean_id) || !isTime(value.created_at) || !isVocabularyVersion(value.vocabulary_version) || !isOpt(value.barcode, isBarcode)) return undefined;
+  if (attributes === undefined || photos === undefined || typeof value.open_food_facts_match !== 'boolean') return undefined;
+  let off: { name?: string; brand?: string } | undefined;
+  if (value.open_food_facts !== undefined) {
+    const raw = value.open_food_facts;
+    if (!isObj(raw) || !only(raw, ['name', 'brand'])) return undefined;
+    if (!isOpt(raw.name, (v): v is string => isText(v, 150)) || !isOpt(raw.brand, (v): v is string => isText(v, 100))) return undefined;
+    off = { ...(typeof raw.name === 'string' ? { name: raw.name } : {}), ...(typeof raw.brand === 'string' ? { brand: raw.brand } : {}) };
+  }
+  return {
+    bean_id: value.bean_id,
+    created_at: value.created_at,
+    vocabulary_version: value.vocabulary_version,
+    ...(typeof value.barcode === 'string' ? { barcode: value.barcode } : {}),
+    picked_attributes: attributes,
+    open_food_facts_match: value.open_food_facts_match,
+    ...(off === undefined ? {} : { open_food_facts: off }),
+    label_photo_ids: photos,
+  };
+}
+
+export function parseUnverifiedBeanPage(value: unknown): Page<AdminUnverifiedBean> | undefined {
+  return parseItemsPage(value, parseUnverifiedBean);
+}
+
 export class AdminApi {
   private readonly fetchFn: typeof fetch;
   private readonly token: string;
@@ -1162,6 +1419,38 @@ export class AdminApi {
     if (filter.country_id !== undefined) query.country_id = filter.country_id;
     if (cursor !== undefined) query.cursor = cursor;
     return this.get('/admin/highlight_pool', query, parseHighlightPage);
+  }
+
+  public feedback(cursor?: string): Promise<ReadResult<Page<FeedbackItem>>> {
+    return this.get('/admin/feedback', cursor === undefined ? {} : { cursor }, parseFeedbackPage);
+  }
+
+  public brands(cursor?: string): Promise<ReadResult<Page<AdminBrand>>> {
+    return this.get('/admin/brands', cursor === undefined ? {} : { cursor }, parseBrandPage);
+  }
+
+  /** Imported roasters; one country when `countryId` is given (an id from roasterCountries). */
+  public roasters(countryId?: string, cursor?: string): Promise<ReadResult<Page<AdminRoaster>>> {
+    const query: Record<string, string> = {};
+    if (countryId !== undefined) query.country_id = countryId;
+    if (cursor !== undefined) query.cursor = cursor;
+    return this.get('/admin/roasters', query, parseRoasterPage);
+  }
+
+  public roasterCountries(cursor?: string): Promise<ReadResult<Page<AdminRoasterCountry>>> {
+    return this.get('/admin/roaster_countries', cursor === undefined ? {} : { cursor }, parseRoasterCountryPage);
+  }
+
+  /** Contributors' submissions, oldest first; pending when `state` is left out. */
+  public contributions(state?: string, cursor?: string): Promise<ReadResult<Page<AdminContribution>>> {
+    const query: Record<string, string> = {};
+    if (state !== undefined) query.state = state;
+    if (cursor !== undefined) query.cursor = cursor;
+    return this.get('/admin/contributions', query, parseContributionPage);
+  }
+
+  public unverifiedBeans(cursor?: string): Promise<ReadResult<Page<AdminUnverifiedBean>>> {
+    return this.get('/admin/unverified_beans', cursor === undefined ? {} : { cursor }, parseUnverifiedBeanPage);
   }
 
   public shelfStats(cursor?: string): Promise<ReadResult<ShelfStatsPage>> {

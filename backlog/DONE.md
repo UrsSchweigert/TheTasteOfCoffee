@@ -3484,6 +3484,15 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - Look-up by id only (no search box that takes free text): trial and subscription state, and the status of a data request. Read only.
   - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
 
+### M4-T40d Admin page: aggregates, moderation and the feedback list
+- status: done (2026-12-20; `admin/src/views/feedback.ts`, `catalogue.ts`, `paged.ts`; five entries behind More, all read only: Feedback (`GET /admin/feedback`, message set with textContent in a paragraph, no sender, no link), Brands (`GET /admin/brands`, the linked roaster, open proposals and the CoffeeDB credit link), Roasters (`GET /admin/roasters` with a country select filled from `GET /admin/roaster_countries`), Contributions (`GET /admin/contributions`, state select of the closed list, contributor by code only) and Unverified beans (`GET /admin/unverified_beans`, Open Food Facts text shown apart; photos shown as a count only). Moderated beans already existed from T40b and is not duplicated. NOT built: a view of the aggregates behind the 3-rater rule, because the admin contract has no read route for them (`GET /admin/moderated_beans` says aggregates are read only through readAggregate, and the only operator aggregate route is the shelf statistics of ADR 0086, shown by M16); a follow-up for `contract-keeper` if the owner wants one. NOT built: label and contribution photos (`GET /admin/photos/{photo_id}`, which needs an authenticated image fetch; only the count is shown), and any write (approve, reject, link, verify), which belong to the existing Proposals, Decisions and Moderated beans views and to a later task. Not checked: the look on a phone)
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
+- implements: ADR 0048; M4-T40 (owner request of 2026-11-30; split 2026-12-20)
+- depends: M4-T40a
+- acceptance:
+  - Views for the moderated beans, brands and roasters and the aggregates behind the 3-rater rule, and the feedback list. Feedback text is shown as text content only, never as HTML; a test uses a message that contains markup.
+  - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
+
 ## M6 Launch
 
 ### M2-T35 Failed saves put edited fields back
