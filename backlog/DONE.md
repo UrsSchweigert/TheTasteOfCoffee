@@ -7343,3 +7343,14 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - The eval rules no longer fail the false positives of the first live run (a "preference" as a pick word, "fängst" as a health word, "gut für dich" as a fit statement, an exact conversion of a given time), with unit tests that keep catching the real bad cases; word lists use a Unicode-aware word boundary.
   - Both prompts forbid other changes and numbers that are not given; the shop prompt asks for at most 450 characters, positions in rank order and no other keys; refusal of off-topic data is unchanged.
   - The output cap is 500 tokens everywhere (infra, backend ceiling, eval script) with the reservation arithmetic and tests updated; the decisions are in the ADR 0078 addendum of 2026-12-20. A live run of the quality set (owner, about 0.17 USD) is the check of the prompt changes.
+
+### M15-T30 Backend: the coach asks the model once more when its answer is dropped by the form check
+- status: done
+- owner: backend-engineer
+- batch: alone (store: the reservation changes)
+- depends: M15-T28
+- implements: ADR 0078 addendum of 2026-12-20 (one retry; owner, cost accepted)
+- acceptance:
+  - Both routes (dial-in and shop) ask the model one more time, with the same prompt, when the form check drops the first answer for a rule other than `incomplete` (or `incomplete` with the stop reason `max_tokens`); never after `not_coffee`, a refusal stop reason, a model error, a timeout, or when more than 10 seconds have passed.
+  - The store raises the reservation by one more worst case before the second call (month allowance and global cap must fit it, else no retry); the month is charged only for the answer given, the windows, the day and the global spend count both calls; the brake counts one failure per request and never a dropped answer.
+  - The log line has `attempts` and `first_rule`; no contract change; tests for both routes; `--retry` in the eval script; ADR 0078, docs/05 and docs/06 updated.

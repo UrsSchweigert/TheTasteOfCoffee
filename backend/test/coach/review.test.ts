@@ -193,7 +193,7 @@ describe('a session record is written only with the switch on and the review fla
     w.model.text = answerText({ topic: 'not_coffee', change_ids: [], text: 'Something about football.' });
     expect(await w.ask(ALICE_SUB)).toBe(200);
     const byOutcome = Object.fromEntries(w.reviewItems().map((item) => [String(item.outcome), item]));
-    expect(byOutcome.unusable_answer).toMatchObject({ answer_rule: 'not_json', units: 2700 });
+    expect(byOutcome.unusable_answer).toMatchObject({ answer_rule: 'not_json', units: 5400 });
     expect(byOutcome.unusable_answer).not.toHaveProperty('text');
     expect(byOutcome.unusable_answer).not.toHaveProperty('topic');
     expect(byOutcome.not_coffee).toMatchObject({ topic: 'not_coffee', change_ids: [] });

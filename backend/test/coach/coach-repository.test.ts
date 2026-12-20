@@ -3,6 +3,8 @@
 // concurrent requests of one account cannot pass the lock, concurrent requests of many accounts
 // cannot pass the global cap, a refusal writes nothing, every item has a TTL, and account deletion
 // removes the account's counters and lock.
+import { TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { describe, expect, it } from 'vitest';
 import { UNITS_PER_CREDIT } from '../../src/coach/config.ts';
 import type { ReserveOutcome } from '../../src/coach/store.ts';
@@ -134,6 +136,68 @@ describe('the coach repository', () => {
     await expect(repository(table).reserve(ALICE, T0, PAID)).rejects.toBeInstanceOf(AccountDeletedError);
     expect(table.get(userPk(ALICE), 'COACH#STATE')).toBeUndefined();
     expect(table.get('COACH_SPEND#2026-12', 'META')).toBeUndefined();
+  });
+
+  describe('extend (the one retry of a dropped answer)', () => {
+    async function reserved(table: FakeTable, coach: CoachRepository): Promise<Extract<ReserveOutcome, { ok: true }>['reservation']> {
+      const outcome = await coach.reserve(ALICE, T0, PAID);
+      if (!outcome.ok) throw new Error('refused');
+      expect(table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 4000 });
+      return outcome.reservation;
+    }
+
+    it('raises the account and the spend by one more worst case', async () => {
+      const table = new FakeTable();
+      const coach = repository(table);
+      const raised = await coach.extend(ALICE, await reserved(table, coach), PAID, at(5));
+      expect(raised).toMatchObject({ monthUnits: 8000, reservedNano: 2 * WORST_NANO, lock: { reservedUnits: 8000 } });
+      expect(table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 8000, dayUnits: 8000 });
+      expect(table.get('COACH_SPEND#2026-12', 'META')).toMatchObject({ spendNano: 2 * WORST_NANO });
+    });
+
+    it('gives no retry after the account deletion began, and writes nothing', async () => {
+      const table = new FakeTable();
+      const coach = repository(table);
+      const reservation = await reserved(table, coach);
+      table.put({ ...tombstoneKey(ALICE), deletedAt: T0.toISOString(), expires_at: Math.floor(T0.getTime() / 1000) + 7200 });
+      const before = structuredClone([...table.items.entries()]);
+      expect(await coach.extend(ALICE, reservation, PAID, at(5))).toBeUndefined();
+      expect([...table.items.entries()]).toEqual(before);
+    });
+
+    it('the conditional addition decides when another account moved the spend after the read: no retry, nothing written', async () => {
+      const table = new FakeTable();
+      const config = testConfig({ global_cap_usd_cents: 1 });
+      let moved = false;
+      const client = {
+        send: (command: unknown): Promise<unknown> => {
+          if (command instanceof TransactWriteCommand && !moved && (command.input.TransactItems ?? []).length === 3 && command.input.TransactItems?.[0]?.Put?.Item?.rev === 2) {
+            moved = true;
+            table.put({ ...coachSpendKey('2026-12'), type: 'COACH_SPEND', spendNano: 5_700_000, expires_at: 1 });
+          }
+          return (table.client.send as (command: unknown) => Promise<unknown>)(command);
+        },
+      } as unknown as DynamoDBDocumentClient;
+      const coach = new CoachRepository({ client, tableName: 'cupmark-test-main', config, sleep: () => Promise.resolve() });
+      const reservation = await reserved(table, coach);
+      expect(await coach.extend(ALICE, reservation, PAID, at(5))).toBeUndefined();
+      expect(moved).toBe(true);
+      expect(table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 4000, dayUnits: 4000 });
+      expect(table.get('COACH_SPEND#2026-12', 'META')).toMatchObject({ spendNano: 5_700_000 });
+    });
+
+    it('a later request closes a raised lock that never settled: 8,000 back to the month, 8,000 kept in the day and the window', async () => {
+      const table = new FakeTable();
+      // A wide window, so that the raised reservation does not itself refuse the next request.
+      const coach = repository(table, { window_credits: 100 });
+      const reservation = await reserved(table, coach);
+      expect(await coach.extend(ALICE, reservation, PAID, at(5))).toBeDefined();
+      const next = await coach.reserve(ALICE, at(40), PAID);
+      expect(next.ok).toBe(true);
+      const state = table.get(userPk(ALICE), 'COACH#STATE');
+      expect(state).toMatchObject({ monthUnits: 4000, dayUnits: 12_000 });
+      expect((state?.window as { units: number }[]).map((entry) => entry.units).sort()).toEqual([4000, 8000]);
+    });
   });
 
   it('account deletion removes the counters and the lock; the stage items hold no user', async () => {

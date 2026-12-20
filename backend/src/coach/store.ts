@@ -13,6 +13,8 @@ export interface Reservation {
   readonly spendNano: number;
   /** The account's month units with the reservation (the credits shown if the settlement fails). */
   readonly monthUnits: number;
+  /** The cost held on the global spend for this reservation, nano-USD: one worst case, two after an extension. */
+  readonly reservedNano: number;
 }
 
 export type ReserveOutcome = { readonly ok: true; readonly reservation: Reservation } | { readonly ok: false; readonly refusal: Refusal };
@@ -28,6 +30,14 @@ export interface CoachStore {
    * conditional transaction. A refusal writes nothing.
    */
   reserve(user: UserId, now: Date, allowanceUnits: number): Promise<ReserveOutcome>;
+  /**
+   * Raises the open reservation by one more worst case, for the one retry of a dropped answer: the
+   * month, the day, the window and the global spend carry it, under the same conditions as a
+   * reservation (the month allowance must fit it, the global cap must have room). Returns the raised
+   * reservation, or undefined when it does not fit, the lock is gone or the write kept racing: then
+   * no retry is made and the first reservation stands.
+   */
+  extend(user: UserId, reservation: Reservation, allowanceUnits: number, now: Date): Promise<Reservation | undefined>;
   /**
    * Settles the account's reservation. A charged call also settles the global spend at the real
    * token counts in `real`; for a released call the global counter keeps the reservation (Bedrock
