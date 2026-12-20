@@ -3733,15 +3733,6 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
   - Figures to write (ESTIMATE, Haiku 4.5, 1 credit = 0.0011 USD): planning figure at the size of one explanation (3 credits a step, 7 steps) 21 credits, 0.023 USD a brew, about 0.025 USD with the retry (+6 to 10 percent); at 6 to 8 steps 18 to 24 credits, 0.020 to 0.026 USD (0.021 to 0.028 with the retry); a lean step prompt (about 700 input and 100 output tokens, about 1.2 credits a step) would be about 8 to 10 credits, about 0.010 USD a brew; reserved worst case per request 4 credits (0.0044 USD), with a retry 8; worst case of one brew at the cap of 12 steps 48 credits reserved over the brew (36 typical). The prod cap of 20 USD covers about 700 to 950 brews a month at the planning figure (about 800 at 7 steps), fewer next to explanations and shop answers (the cap is shared); one paying person's 500 credits cover about 20 to 27 brews, a trial person's 150 about 6 to 8; the dev cap of 2 USD covers about 70 to 95 brews. The day limit of 60 credits is about 2 to 3 brews a day; the 3-minute window of 6 credits allows only 2 steps (conflict: M15-T36).
   - `scripts/check-no-free-text.sh` and the doc checks pass; no code changes.
 
-### M15-T36 Human: confirm the limits of the brew route
-- status: done (2026-12-20: the owner decided yes: the brew route gets its own windows of 12 credits per 3 minutes and 100 credits a day, at most 12 coach steps per brew; the month allowance, the 10-second spacing and one request in flight stay as they are; the numbers go into stage configuration, T39 reads them; T35 writes the decision into the ADR addendum)
-- owner: human
-- batch: alone (human)
-- depends: M15-T35
-- needs: human, one decision at a time. The existing limits allow one request at least 10 seconds apart, 6 credits in 3 minutes and 60 credits a day. At 3 credits a step that is 2 steps in 3 minutes and about 20 steps (under 3 brews) a day, so the coach would stop in the middle of a brew. The lead recommends: (1) a lean step prompt and a step answer of at most 300 characters (output cap 250 tokens), which makes a step about 1.2 credits; (2) for the brew route only, a 3-minute window of 12 credits and a day limit of 100 credits, the month allowance unchanged (500 and 150), the 10-second spacing and one-in-flight unchanged (a step asked sooner than that shows its fixed text); (3) at most 12 step requests per brew session. Decide, or give other numbers. If the owner declines the higher windows, the brew coach speaks on the first steps only until a window is full and the rest of the brew shows fixed text; the tasks still work.
-- acceptance:
-  - The decision and the numbers are in the issue and in the ADR addendum of M15-T35; stage configuration takes them (no numbers in code).
-
 ### M15-T37 Contract: the brew step route
 - status: todo
 - owner: contract-keeper
