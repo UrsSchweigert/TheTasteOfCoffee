@@ -373,14 +373,6 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - The nightly role gets a key-limited read (`dynamodb:Query` with `dynamodb:LeadingKeys` `CONFIG#THRESHOLDS`) and nothing else new; template test.
   - ADR 0048 (the line "Reversible by the next run and by changing a threshold") and docs/05 say the change is in force from the next run; the "not yet in force" notes of M4-T37 are removed. Tests: a stored value changes a rule's outcome; absent value equals today's result (differential against the constants).
 
-### M4-T52 Contract: the admin write answers 409 and 400 in full
-- status: todo
-- owner: contract-keeper
-- depends: M4-T37
-- implements: M4-T37 review
-- acceptance:
-  - `ConfirmationRefused` (409) of `contracts/admin.openapi.yaml` also says "the state moved since the dry run" (a stale confirmation), and the write routes document that a write that changes nothing (the same bean state, threshold value or placement) is 400. Description only, no schema change; admin API version bumped as `contracts/README.md` asks.
-
 ### M4 Proposed additions (not in the queue; the owner or lead decides)
 - **A placement shelf in the app** (premium roasters and shops, affiliate popular roasts; ADR 0039, docs/08 "two kinds of placements"): the counters and the batcher are planned (T16, T28), the shelf, the region pick list (a new vocabulary list) and the placement catalogue editing are not, because docs/08 sequences placements after launch and after a region has enough ratings, and they need the owner's answers listed at its end (who sees which placement, fees, regions). Plan it with `/plan-milestone` when decided.
 - **Family Sharing, lifetime purchase and a tip jar** are deferred by docs/08; not planned.
