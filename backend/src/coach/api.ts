@@ -112,6 +112,7 @@ const STATUS_OF: Readonly<Record<CoachErrorCode, number>> = {
   allowance_used_up: 429,
   unusable_answer: 502,
   not_available: 503,
+  brew_cap_reached: 409,
 };
 
 /** A CoachError answer; the log's outcome is the code unless `log` names another. */
@@ -295,6 +296,15 @@ export function postCoachShopExplanation(deps: CoachDependencies | undefined, pr
   return explain(SHOP, deps, profiles, event, user, options);
 }
 
+/**
+ * POST /coach/brew_steps (contract 0.46.0): a stub until the handler is built. It answers the closed code
+ * not_available (503, nothing charged, nothing read from the request), so the route table matches the contract and the app
+ * shows the fixed step texts. No handler logic: no check, no model call, no store access.
+ */
+export function postCoachBrewStep(): Promise<CoachOutcome> {
+  return Promise.resolve(NOT_AVAILABLE());
+}
+
 async function explain<Request, Answer>(
   kind: ExplanationKind<Request, Answer>,
   deps: CoachDependencies | undefined,
@@ -471,6 +481,7 @@ export interface CoachApiDependencies extends CoachRequestOptions {
 const ROUTES = [
   { method: 'POST', path: '/coach/explanations', operation: 'postCoachExplanation', handle: postCoachExplanation },
   { method: 'POST', path: '/coach/shop_explanations', operation: 'postCoachShopExplanation', handle: postCoachShopExplanation },
+  { method: 'POST', path: '/coach/brew_steps', operation: 'postCoachBrewStep', handle: postCoachBrewStep },
   { method: 'GET', path: '/coach/status', operation: 'getCoachStatus', handle: getCoachStatus },
 ] as const;
 

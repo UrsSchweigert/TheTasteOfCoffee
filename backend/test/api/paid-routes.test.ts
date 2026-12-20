@@ -43,7 +43,7 @@ describe('the route table and the contract agree on the paid tier', () => {
   });
 
   it('only the coach routes decide in their handler, and only the community route has a paidUnless', () => {
-    expect(ROUTES.filter((route) => route.paidInHandler === true).map((route) => route.operation).sort()).toEqual(['getCoachStatus', 'postCoachExplanation', 'postCoachShopExplanation']);
+    expect(ROUTES.filter((route) => route.paidInHandler === true).map((route) => route.operation).sort()).toEqual(['getCoachStatus', 'postCoachBrewStep', 'postCoachExplanation', 'postCoachShopExplanation']);
     expect(ROUTES.filter((route) => route.paidUnless !== undefined).map((route) => route.operation)).toEqual(['getBeanCommunity']);
     for (const route of ROUTES) if (route.paidUnless !== undefined || route.paidInHandler === true) expect(route.paid).toBe(true);
   });

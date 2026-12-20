@@ -3688,23 +3688,13 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
 | --- | --- | --- |
 | alone (docs, done) | M15-T35 | ADR addendum, docs/04, 05, 06, lawyer note |
 | alone (human) | M15-T36 | owner confirms the brew-route limits |
-| alone (contract) | M15-T37 | contract-keeper first |
+| alone (contract, done) | M15-T37 | contract-keeper first |
 | alone (backend) | M15-T38 | prompt, answer form, content checks, route |
 | alone (backend, store) | M15-T39 | brew-session cap and brew windows; store change, on its own |
 | alone (infra) | M15-T40 | serve the route on the coach function |
 | alone (eval) | M15-T41 | quality case set, never run by CI |
 | ios-brew | M15-T42, T43 | model, then screen |
 | alone (human) | M15-T44 | dev deploy, live run, phone check |
-
-### M15-T37 Contract: the brew step route
-- status: todo
-- owner: contract-keeper
-- batch: alone (contract)
-- depends: M15-T35
-- implements: ADR 0078 addendum of 2026-12-20 (Help me brew)
-- acceptance:
-  - `contracts/openapi.yaml` (minor version) gains `POST /coach/brew_steps` (`postCoachBrewStep`, paid) with the error codes of `POST /coach/explanations` plus a closed `brew_cap_reached` code. Request, `additionalProperties: false`: `method` (vocabulary id), `step` (an id from the method's list in `tutorials.v1.json`), `step_index` and `step_count` (integers, step_count 1 to 12, index below count), `elapsed_seconds` (integer 0 to 7,200), the recipe numbers the method has (dose, water, temperature, grind or machine steps, target time; ranges as in the dial-in request), optional `brew_session` (a server-generated id), and `language`. Response: `topic` (closed list, as the other routes), `text` (schema `CoachAnswerText`, at most 600 characters, model-generated, response only), `brew_session`, `steps_left`, and the credits as the other routes. No name, bean, brew or roaster field, no picture.
-  - The free-text register entry `coach_answer_text` names `CoachBrewStep.text` (no new exception); the openapi checks, the generated zod schemas and the free-text check pass; contract tests reject an unknown field, an unknown step id for the method, an index out of range and a typed string.
 
 ### M15-T38 Backend: the brew step prompt, answer form and content checks
 - status: todo

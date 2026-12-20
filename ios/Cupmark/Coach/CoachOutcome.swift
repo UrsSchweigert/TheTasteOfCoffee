@@ -40,6 +40,8 @@ enum CoachRefusal: Equatable, Sendable {
             case .allowanceUsedUp: self = .allowanceUsedUp
             case .notAvailable: self = .notAvailable
             case .unusableAnswer: self = .unusableAnswer
+            // The per-brew cap of the brew route: the brew goes on with the fixed step texts, so it reads like "not available".
+            case .brewCapReached: self = .notAvailable
             }
             return
         }

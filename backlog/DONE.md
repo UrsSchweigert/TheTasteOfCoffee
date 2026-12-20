@@ -7434,6 +7434,16 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - Figures to write (ESTIMATE, Haiku 4.5, 1 credit = 0.0011 USD): planning figure at the size of one explanation (3 credits a step, 7 steps) 21 credits, 0.023 USD a brew, about 0.025 USD with the retry (+6 to 10 percent); at 6 to 8 steps 18 to 24 credits, 0.020 to 0.026 USD (0.021 to 0.028 with the retry); a lean step prompt (about 700 input and 100 output tokens, about 1.2 credits a step) would be about 8 to 10 credits, about 0.010 USD a brew; reserved worst case per request 4 credits (0.0044 USD), with a retry 8; worst case of one brew at the cap of 12 steps 48 credits reserved over the brew (36 typical). The prod cap of 20 USD covers about 700 to 950 brews a month at the planning figure (about 800 at 7 steps), fewer next to explanations and shop answers (the cap is shared); one paying person's 500 credits cover about 20 to 27 brews, a trial person's 150 about 6 to 8; the dev cap of 2 USD covers about 70 to 95 brews. The day limit of 60 credits is about 2 to 3 brews a day; the 3-minute window of 6 credits allows only 2 steps (conflict: M15-T36).
   - `scripts/check-no-free-text.sh` and the doc checks pass; no code changes.
 
+### M15-T37 Contract: the brew step route
+- status: done
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M15-T35
+- implements: ADR 0078 addendum of 2026-12-20 (Help me brew)
+- acceptance:
+  - `contracts/openapi.yaml` (minor version) gains `POST /coach/brew_steps` (`postCoachBrewStep`, paid) with the error codes of `POST /coach/explanations` plus a closed `brew_cap_reached` code. Request, `additionalProperties: false`: `method` (vocabulary id), `step` (an id from the method's list in `tutorials.v1.json`), `step_index` and `step_total` (integers, step_total 1 to 12, index below count), `elapsed_seconds` (integer 0 to 7,200), the recipe numbers the method has (dose, water, temperature, grind or machine steps, target time; ranges as in the dial-in request), optional `brew_session` (a server-generated id), and `language`. Response: `topic` (closed list, as the other routes), `text` (schema `CoachAnswerText`, at most 600 characters, model-generated, response only), `brew_session`, `steps_left`, and the credits as the other routes. No name, bean, brew or roaster field, no picture.
+  - The free-text register entry `coach_answer_text` names `CoachBrewStep.text` (no new exception); the openapi checks, the generated zod schemas and the free-text check pass; contract tests reject an unknown field, an unknown step id for the method, an index out of range and a typed string.
+
 ### M15-T36 Human: confirm the limits of the brew route
 - status: done (2026-12-20: the owner decided yes: the brew route gets its own windows of 12 credits per 3 minutes and 100 credits a day, at most 12 coach steps per brew; the month allowance, the 10-second spacing and one request in flight stay as they are; the numbers go into stage configuration, T39 reads them; T35 writes the decision into the ADR addendum)
 - owner: human

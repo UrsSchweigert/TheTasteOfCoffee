@@ -118,7 +118,7 @@ describe('the route list', () => {
     expect(UNAUTHENTICATED_ROUTES).toEqual(['GET /health', 'POST /apple/notifications']);
   });
 
-  it('sends GET /health to the health function, GET /catalogue_pictures/{image_id} to the picture function and the three coach routes to the coach function and everything else to the API function', () => {
+  it('sends GET /health to the health function, GET /catalogue_pictures/{image_id} to the picture function and the four coach routes to the coach function and everything else to the API function', () => {
     for (const r of API_ROUTES) expect(r.target, routeKey(r)).toBe(
         r.path === '/health'
           ? 'health'
@@ -126,7 +126,7 @@ describe('the route list', () => {
             ? 'pictures'
             : r.path === '/tutorials' || r.path === '/tutorial_pictures/{picture_id}'
               ? 'tutorials'
-              : r.path === '/coach/explanations' || r.path === '/coach/status' || r.path === '/coach/shop_explanations'
+              : r.path === '/coach/explanations' || r.path === '/coach/status' || r.path === '/coach/shop_explanations' || r.path === '/coach/brew_steps'
                 ? 'coach'
                 : 'api',
       );
@@ -210,6 +210,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         'POST /coach/explanations': { ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst },
         'GET /coach/status': { ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst },
         'POST /coach/shop_explanations': { ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst },
+        'POST /coach/brew_steps': { ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst },
       });
       expect(NOTIFICATION_THROTTLE[stage].rate).toBeLessThan(STAGE_LIMITS[stage].throttleRate);
       // No override for the transactions route: the stage default (above) applies to it.
@@ -275,7 +276,7 @@ describe.each(STAGES)('stage %s', (stage) => {
                   ? picturesFnId
                   : key === 'GET /tutorials' || key === 'GET /tutorial_pictures/{picture_id}'
                     ? tutorialsFnId
-                    : key === 'POST /coach/explanations' || key === 'GET /coach/status' || key === 'POST /coach/shop_explanations'
+                    : key === 'POST /coach/explanations' || key === 'GET /coach/status' || key === 'POST /coach/shop_explanations' || key === 'POST /coach/brew_steps'
                       ? coachFnId
                       : apiFnId,
               'Arn',
@@ -718,7 +719,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::SQS::QueuePolicy': 2,
         'AWS::Lambda::EventSourceMapping': 1,
       });
-      expect(API_ROUTES).toHaveLength(47);
+      expect(API_ROUTES).toHaveLength(48);
     });
 
     it('runs the lookup outside any VPC (no NAT gateway; the outbound host is documented only)', () => {

@@ -29,7 +29,7 @@ const COFFEEDB = {
 // Every operation that has a 403 at all: the CoffeeDB ones above and the routes that had one before 0.43.0.
 const OTHER_403 = [
   'getBeanCommunity', 'getBeanTopRecipes', 'listRankings', 'putCatalogueCoffeeLookResult', 'putContributorConsent',
-  'createContribution', 'createContributionPhotoUpload', 'postCoachExplanation', 'postCoachShopExplanation', 'getCoachStatus', 'putProfile',
+  'createContribution', 'createContributionPhotoUpload', 'postCoachExplanation', 'postCoachShopExplanation', 'postCoachBrewStep', 'getCoachStatus', 'putProfile',
 ];
 
 test('every CoffeeDB route has the 403 and no other route gains one', () => {

@@ -72,6 +72,7 @@ final class CoachClientTests: XCTestCase {
             (429, API.CoachError(code: .allowanceUsedUp), .allowanceUsedUp),
             (503, API.CoachError(code: .notAvailable), .notAvailable),
             (502, API.CoachError(code: .unusableAnswer), .unusableAnswer),
+            (409, API.CoachError(code: .brewCapReached), .notAvailable),
         ]
         for (status, error, expected) in cases {
             let server = try StubServer { _ in StubResponse(status: status, body: try JSONEncoder().encode(error)) }
