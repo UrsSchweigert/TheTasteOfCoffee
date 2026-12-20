@@ -191,5 +191,13 @@ final class NearbyStripSettlingTests: XCTestCase {
         XCTAssertFalse(nearby.roasterEntries.map(\.name).contains("Stale Roaster"))
         assertShowsTheRoastery(nearby, "newer search")
     }
+
+    /// The end of a search always moves `settledCount`, which the title screen watches because `isSettled` can be true before and after.
+    func testTheEndOfASearchMovesTheSettledCount() async throws {
+        let nearby = try model(.answers([]), apple: Apple(place: roastery()))
+        XCTAssertEqual(nearby.settledCount, 0)
+        await wait { nearby.settledCount == 1 }
+        XCTAssertEqual(nearby.settledCount, 1)
+    }
 }
 #endif

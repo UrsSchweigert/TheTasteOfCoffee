@@ -132,6 +132,10 @@ extension ShelfScreen {
         .onChange(of: nearby.isSettled) { _, _ in
             reportNearbyIfSettled()
         }
+        // A search that ends between two draws leaves `isSettled` true before and after; this count still moves.
+        .onChange(of: nearby.settledCount) { _, _ in
+            reportNearbyIfSettled()
+        }
         .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
             Task {
                 // CoffeeDB follows the entitlement: the lists, the highlight and the globe come or go.

@@ -16,6 +16,9 @@ final class NearbyModel {
     /// A search is running (M14-T48): Apple's searches have not answered yet. The CoffeeDB read beside them does not
     /// count: its tiles join the strip when they come, and a slow read must not hold the strip back.
     private(set) var isSearching = false
+    /// Counts the times a search ended. `isSearching` can go true and back to false between two draws of the
+    /// title screen (a fast answer), so a view that watches only `isSettled` can miss the end; this number always moves.
+    private(set) var settledCount = 0
 
     /// The CoffeeDB side of the roaster strip; nil without an API client. Set by the title screen before it appears.
     @ObservationIgnored var catalogue: NearbyRoasterDirectory?
@@ -118,6 +121,7 @@ final class NearbyModel {
         task = nil
         catalogueTask?.cancel()
         catalogueTask = nil
+        if isSearching { settledCount += 1 }
         isSearching = false
     }
 
@@ -295,7 +299,9 @@ final class NearbyModel {
     }
 
     private func updateSearching() {
+        let wasSearching = isSearching
         isSearching = !appleAnswered
+        if wasSearching && !isSearching { settledCount += 1 }
     }
 
     private static func isFailed(_ content: NearbyStripContent) -> Bool {
