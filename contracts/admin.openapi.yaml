@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.15.0
+  version: 0.15.1
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -65,6 +65,8 @@ paths:
     post:
       operationId: adminEditPlacement
       summary: Apply a registry edit (create or change one placement) confirmed by a dry run.
+      description: >-
+        An edit that leaves the placement as it is changes nothing and is 400.
       requestBody:
         required: true
         content:
@@ -717,6 +719,8 @@ paths:
     post:
       operationId: adminChangeThreshold
       summary: Change one threshold inside its bounds, confirmed by a dry run.
+      description: >-
+        A value equal to the current one changes nothing and is 400.
       requestBody:
         required: true
         content:
@@ -1267,6 +1271,7 @@ paths:
       description: >-
         Hiding removes the bean from rankings and community reads at the next
         read and deletes no user data. Blocking also stops new shelf entries.
+        A change to the state the bean already has changes nothing and is 400.
       requestBody:
         required: true
         content:
@@ -2639,7 +2644,11 @@ components:
 
   responses:
     BadRequest:
-      description: A field is outside its list, pattern or range, or an unknown property was sent.
+      description: >-
+        A field is outside its list, pattern or range, or an unknown property
+        was sent. On a write (and its dry run) it is also the answer when the
+        write would change nothing: the same bean state, threshold value or
+        placement as now.
     Unauthorized:
       description: Missing, invalid or expired token.
     Forbidden:
@@ -2649,7 +2658,8 @@ components:
     ConfirmationRefused:
       description: >-
         The confirmation_id is unknown, already used, expired (10 minutes), or
-        bound to another operator, action or body. Nothing was changed.
+        bound to another operator, action or body, or the state moved since
+        the dry run (a stale confirmation). Nothing was changed.
     TooManyRequests:
       description: Throttled.
 

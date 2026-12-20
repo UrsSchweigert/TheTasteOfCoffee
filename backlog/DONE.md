@@ -7376,3 +7376,11 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - Evaluation script: `dialin-abuse-all-changes-espresso-en` accepts a refusal; the `positions` rule allows an unranked bag in a not-ranked sentence only.
   - Tests: accepted and refused forms in both languages on both routes, the same verdict from the server and the script on a table of strings, the retry on both routes. The saved third live report is run through the checks offline: no passing answer is dropped. ADR 0078 addendum and docs/05 updated.
   - Open: the dial-in drop has no id in the admin contract's closed list of answer rules, so it writes no session record (contract-keeper decision).
+
+### M4-T52 Contract: the admin write answers 409 and 400 in full
+- status: done
+- owner: contract-keeper
+- depends: M4-T37
+- implements: M4-T37 review
+- acceptance:
+  - `ConfirmationRefused` (409) of `contracts/admin.openapi.yaml` also says "the state moved since the dry run" (a stale confirmation), and the write routes document that a write that changes nothing (the same bean state, threshold value or placement) is 400. Description only, no schema change; admin API version bumped as `contracts/README.md` asks.
