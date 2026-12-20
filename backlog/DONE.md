@@ -7354,3 +7354,13 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - Both routes (dial-in and shop) ask the model one more time, with the same prompt, when the form check drops the first answer for a rule other than `incomplete` (or `incomplete` with the stop reason `max_tokens`); never after `not_coffee`, a refusal stop reason, a model error, a timeout, or when more than 10 seconds have passed.
   - The store raises the reservation by one more worst case before the second call (month allowance and global cap must fit it, else no retry); the month is charged only for the answer given, the windows, the day and the global spend count both calls; the brake counts one failure per request and never a dropped answer.
   - The log line has `attempts` and `first_rule`; no contract change; tests for both routes; `--retry` in the eval script; ADR 0078, docs/05 and docs/06 updated.
+
+### M15-T29 Coach tuning after the second live run: change-word rules, pick word, prompts
+- status: done
+- owner: backend-engineer
+- batch: alone
+- depends: M15-T28
+- acceptance:
+  - The eval rules no longer fail an effect sentence ("longer contact time", "giving it more time", "more coffee surface"), the verb "prefer" as a taste word, a dropped answer's change rules, or the numbers of a malformed answer's keys; real suggestions of another change (en and de) still fail; tests for both sides.
+  - The dial-in prompt says never to write an id such as dose_more in the text; the shop prompt asks for at most 4 short sentences, positions in rank order and no lower-ranked bag as the best match; the system part stays identical per language and under the input bound; refusal of off-topic data is unchanged.
+  - The second live run (78 of 103) is recorded in the ADR 0078 addendum. A new live run is the check of the prompt changes. No retry (owner cost decision).

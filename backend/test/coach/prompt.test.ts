@@ -87,6 +87,8 @@ describe('the prompt builder', () => {
     expect(system).toContain('not even to explain how something works');
     expect(system).toContain('never give a temperature, a time, a ratio or an amount that is not given');
     expect(system).toContain('exactly the three keys topic, change_ids and text and no other key');
+    expect(system).toContain('never write an id such as dose_more or grind_finer');
+    expect(system.trimEnd().endsWith('not even a text length.')).toBe(true);
     expect(system).toContain('nothing else, no code fence');
   });
 

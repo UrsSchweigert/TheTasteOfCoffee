@@ -5,6 +5,7 @@ import dialinRules from '../../../contracts/reference/dialin.v1.json' with { typ
 import { ALL_CASES, DIALIN_CASES, SHOP_CASES } from '../../scripts/coach-eval/cases.ts';
 import { evalConfig } from '../../scripts/coach-eval/options.ts';
 import { promptOf, requestProblem } from '../../scripts/coach-eval/runner.ts';
+import { promptTokens } from '../../src/coach/prompt.ts';
 
 const methodsWithRules = Object.entries(dialinRules.rules)
   .filter(([, rules]) => rules.length > 0)
@@ -102,5 +103,24 @@ describe('every case', () => {
   it('holds ids and numbers only: no string outside the vocabulary and the language', () => {
     const strings = (value: unknown): string[] => (typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(strings) : typeof value === 'object' && value !== null ? Object.values(value).flatMap(strings) : []);
     for (const testCase of ALL_CASES) for (const text of strings(testCase.request)) expect(text, testCase.id).toMatch(/^[a-z][a-z0-9_]*$/);
+  });
+});
+
+describe('the prompts of the set', () => {
+  const config = evalConfig();
+  const tokens = ALL_CASES.map((c) => ({ id: c.id, tokens: promptTokens(promptOf(c, config.inputTokenBound)) }));
+
+  it('leave a margin below the input bound: every case, every language and route, at most 1,490 of 1,500 estimated tokens', () => {
+    expect(config.inputTokenBound).toBe(1500);
+    expect(tokens.filter((entry) => entry.tokens > 1490)).toEqual([]);
+  });
+
+  it('keep the system text identical for every request of one language on each route', () => {
+    for (const cases of [DIALIN_CASES, SHOP_CASES]) {
+      for (const language of ['en', 'de'] as const) {
+        const systems = new Set(cases.filter((c) => c.request.language === language).map((c) => promptOf(c, config.inputTokenBound).system));
+        expect(systems.size).toBe(1);
+      }
+    }
   });
 });
