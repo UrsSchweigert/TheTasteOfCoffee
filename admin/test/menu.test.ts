@@ -28,7 +28,7 @@ describe('the bottom menu and More', () => {
     more?.click();
     expect(sheet?.hidden).toBe(false);
     expect(more?.getAttribute('aria-expanded')).toBe('true');
-    expect(texts(sheet?.querySelectorAll('button') ?? [])).toEqual(['Highlight pool', 'Tutorials', 'Placements', 'Thresholds', 'Proposals', 'Decisions', 'Moderated beans', 'People', 'Sign out']);
+    expect(texts(sheet?.querySelectorAll('button') ?? [])).toEqual(['Highlight pool', 'Tutorials', 'Placements', 'Thresholds', 'Proposals', 'Decisions', 'Moderated beans', 'People', 'Brands', 'Roasters', 'Contributions', 'Unverified beans', 'Feedback', 'Sign out']);
     expect([...(sheet?.querySelectorAll('button') ?? [])].every((b) => b.classList.contains('more-item'))).toBe(true);
     more?.click();
     expect(sheet?.hidden).toBe(true);

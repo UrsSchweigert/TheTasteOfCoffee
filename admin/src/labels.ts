@@ -4,7 +4,7 @@
 import audit from '../../contracts/audit/v7/audit.json';
 import contractIds from './contract-ids.json';
 
-export type AuditList = 'actors' | 'processes' | 'subject_kinds' | 'modes' | 'decisions' | 'reasons' | 'count_keys' | 'shop_kinds' | 'chains' | 'settings' | 'placement_kinds' | 'bean_states';
+export type AuditList = 'actors' | 'processes' | 'subject_kinds' | 'modes' | 'decisions' | 'reasons' | 'count_keys' | 'shop_kinds' | 'chains' | 'settings' | 'placement_kinds' | 'bean_states' | 'feedback_topics';
 
 export function idsOf(list: AuditList): readonly string[] {
   return audit.lists[list].map((entry) => entry.id);
