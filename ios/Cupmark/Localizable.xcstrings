@@ -26660,6 +26660,42 @@
           }
         }
       }
+    },
+    "whats_new.r71.line1" : {
+      "comment" : "What's new, line 1 of release 71.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Fenster zum Brühen hat keinen Holzrahmen mehr: nur noch dunkler Marmor."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The brew window has no wooden frame any more: just dark marble."
+          }
+        }
+      }
+    },
+    "whats_new.r71.line2" : {
+      "comment" : "What's new, line 2 of release 71.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es öffnet sich jetzt bis ganz nach oben auf dem Bildschirm."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It now opens all the way to the top of the screen."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

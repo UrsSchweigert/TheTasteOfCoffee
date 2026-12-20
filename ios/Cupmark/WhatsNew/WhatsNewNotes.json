@@ -420,6 +420,12 @@
       "date": "2026-12-20",
       "tasks": ["M15-T18"],
       "lines": ["whats_new.r70.line1", "whats_new.r70.line2"]
+    },
+    {
+      "release": 71,
+      "date": "2026-12-20",
+      "tasks": ["M14-T89"],
+      "lines": ["whats_new.r71.line1", "whats_new.r71.line2"]
     }
   ]
 }

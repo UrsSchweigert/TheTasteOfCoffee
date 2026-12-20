@@ -178,10 +178,6 @@ export const IMAGES = {
   pillAmber: { darkest: [201, 124, 45], lightest: [252, 212, 99] },
   bagLabel: { darkest: [213, 196, 153], lightest: [244, 231, 199] },
   bagArt: { lightest: [251, 244, 218] },
-  // The brew drawer's light birch wood (M14-T69, replaced by M14-T79, ADR 0032 addendum 2026-12-13): the whole picture
-  // `DrawerWood` (1024x1024), measured with numpy over every pixel of the saved JPEG (darkest and lightest by luminance).
-  // Text on it sits on the espresso note plate (`marblePlate`); dark text on the bare wood is checked on its darkest pixel.
-  drawerWood: { darkest: [163, 140, 106], lightest: [254, 235, 202] },
 };
 /** The plain backgrounds a section header's plate can sit on (M2-T56a): forms, lists and cards. */
 export const FORM_BACKGROUNDS = ['FormBackground', 'ListBackground', 'Surface'];
@@ -256,12 +252,7 @@ export function imagePairings(sets, opacities = readOpacities()) {
     for (const [name, pixel] of [['bag art', IMAGES.bagArt.lightest], ['marble', IMAGES.marble.lightest]]) {
       out.push({ label: `Cream default-bag star on its marble plate, lightest ${name} pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], unit(pixel), opacities.marblePlateOpacity)) });
     }
-    // The brew drawer (M14-T69, light wood since M14-T79): cream text on the espresso note plate over the wood (the worst pixel
-    // is the lightest), and espresso on the bare wood (the worst pixel is the darkest), which the drawer never writes on
-    // (checked for any text that might).
-    out.push({ label: `Cream on the espresso note plate over the drawer wood, lightest pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], unit(IMAGES.drawerWood.lightest), opacities.marblePlateOpacity)) });
-    out.push({ label: `Espresso on the bare drawer wood, darkest pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.drawerWood.darkest)) });
-    // The drawer's floor (M14-T86): the title screen's marble inside the birch frame. Text there sits only on the espresso
+    // The brew drawer (M14-T69, marble only since 2026-12-20): the title screen's marble edge to edge. Text there sits only on the espresso
     // note plate (the worst marble pixel of each end), and with Reduce Transparency the plate is opaque and the floor is flat
     // espresso. The form's rows are opaque Surface cards (the TextPrimary pairings); nothing is written on the bare marble.
     for (const pixel of ['darkest', 'lightest']) {

@@ -1394,6 +1394,8 @@ enum L10n {
     static var whatsNewR7Line2: LocalizedStringKey { "whats_new.r7.line2" }
     static var whatsNewR70Line1: LocalizedStringKey { "whats_new.r70.line1" }
     static var whatsNewR70Line2: LocalizedStringKey { "whats_new.r70.line2" }
+    static var whatsNewR71Line1: LocalizedStringKey { "whats_new.r71.line1" }
+    static var whatsNewR71Line2: LocalizedStringKey { "whats_new.r71.line2" }
     static var whatsNewR8Line1: LocalizedStringKey { "whats_new.r8.line1" }
     static var whatsNewR8Line2: LocalizedStringKey { "whats_new.r8.line2" }
     static var whatsNewR9Line1: LocalizedStringKey { "whats_new.r9.line1" }

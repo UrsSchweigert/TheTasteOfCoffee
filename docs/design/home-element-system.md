@@ -187,3 +187,7 @@ Above these, unchanged in kind: the shelf scene, then `( Add Brew )` as the one 
 
 - Add Brew opens the form as a wooden drawer that slides up: the wood of ADR 0032 (addendum 2026-12-13) in a frame, a transparent band at the top of the screen (the title screen shows through), and the form's cards on it as before. It is not a title-screen element: the home screen, its pills and its order are unchanged, and no tap count changes.
 - Pieces: `DrawerWoodBackground` (the sheet's presentation background), `drawerScreen()` (no list background, espresso bar), `BrewDrawerPresentation` (detent and background, only while the form is open). The text rules of the drawer are the note plates of ADR 0032's addendum.
+
+## Addendum 2026-12-20 (M14-T89): the drawer is marble only
+
+- The wooden frame is gone (owner request): the drawer's sheet background is `MarbleBackground` edge to edge, and the sheet has one `.large` detent, so it opens to the top of the screen with no band. `drawerScreen()` and `drawerBarButton()` are unchanged; the pieces of the 2026-12-13 addendum named `DrawerWoodBackground` and the 0.9 detent no longer exist. No tap count changes.

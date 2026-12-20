@@ -76,8 +76,8 @@ final class BrewNumberSheetUITests: XCTestCase {
         let app = try openEspressoForm(extraArguments: extra)
         let stepper = app.steppers["brew-dose"]
         // At the largest text the list builds only the rows near the window: swipe until the row is there, then bring its
-        // middle into the band and tap its label side. The brew form is a drawer since M14-T69 (detent 0.9): it opens about
-        // 90 pt lower, so the row starts just below the band, and a run of swipes up only carried it past the band and above
+        // middle into the band and tap its label side. The brew form is a drawer since M14-T69 (it opened below a band until 2026-12-20; now it
+        // opens to the top): the row could start below the band, and a run of swipes up only carried it past the band and above
         // the window, where the list no longer builds it. A row above the band is scrolled back down; a slow drag near the
         // band. Only the middle counts, not `isHittable` (at the largest text the stepper does not report hittable).
         _ = stepper.waitForExistence(timeout: 5)
