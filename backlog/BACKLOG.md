@@ -363,18 +363,6 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Rules-only validation of unverified beans (catalogue plausibility: ids valid, attribute combinations possible, duplicate barcode) produces decisions with reason ids and a rule version, written as audit records and listed on the admin page; the owner starts a run from the admin page (one button, a dry-run count first); nothing runs on a schedule.
   - If approved: the model step only proposes (a decision id plus reason id), never writes a catalogue change itself; the input is the bean's ids and catalogue strings from Open Food Facts that are not user text; the call goes to the EU region with the AWS SDK (no third-party SDK that sends data), a per-run cap and a stage-configured monthly ceiling that stops runs; a test with a fake model client for cap, ceiling and proposal-only behaviour.
 
-### M4-T50 Infra: the admin write Lambda and its ten POST routes
-- status: todo
-- owner: infra-engineer
-- needs: human to deploy only (T31 style approval); building and `cdk synth` need no approval.
-- depends: M4-T37, M4-T38
-- implements: ADR 0048; M4-T37 notes
-- acceptance:
-  - A function `cupmark-<stage>-admin-write` from `backend/dist/admin-write/index.mjs` (`TABLE_NAME`, `OPERATOR_CLIENT_ID`), reserved concurrency set (not provisioned), no access logs beyond what the read function has; the ten POST routes of the admin contract (`/admin/bean_states`, `/admin/thresholds`, `/admin/placements`, `/admin/proposal_decisions`, `/admin/overrides`, each with `/dry_run`) on the admin HTTP API behind the operator authorizer; no route of another task.
-  - Its own role, never the read role widened, on the table ARN only: `dynamodb:GetItem`, `PutItem`, `DeleteItem`, `ConditionCheckItem`; no `Query`, `UpdateItem`, `Scan`, `BatchWriteItem` or index. `dynamodb:LeadingKeys` tightening (`ForAllValues:StringLike`): `PutItem` and `DeleteItem` on `ADMIN_CONFIRM#*`, `ADMIN_CLOSED#*`, `MODERATED_BEANS`, `CONFIG#PLACEMENTS`, `CONFIG#THRESHOLDS`, `AUDIT#*`, `AUDIT_SUBJECT#*`; `GetItem` on those and `BEAN#*`; `ConditionCheckItem` on `BEAN#*` and `MODERATED_BEANS`. Added by M4-T41: `PutItem` on `BEAN#*` too (the confirmation of a `suggest_verify` proposal rewrites the whole bean item, conditional on its status and `updatedAt`); the template test pins it.
-  - The admin API's CORS (`infra/src/admin.ts`, allowed methods GET and OPTIONS since M4-T39) must add POST for the write routes, still for the distribution's origin only; a template test pins it.
-  - Template tests: the read function's role is unchanged and read-only, the write role has exactly these actions and keys, no fixed-fee resource, tags and prefix present.
-
 ### M4-T51 Backend and infra: the nightly rebuild reads the stored thresholds
 - status: todo
 - owner: backend-engineer (with infra-engineer for the role)

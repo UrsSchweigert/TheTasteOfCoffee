@@ -1,0 +1,111 @@
+// The admin write routes (ADR 0048 point 2): one Lambda `cupmark-<stage>-admin-write` with its own role,
+// behind the operator authorizer and nowhere else. The read function's role is never widened for it.
+// The role holds only the item actions the write repository sends, each limited to the partitions it
+// touches with `dynamodb:LeadingKeys`: no Query, UpdateItem, Scan, BatchWriteItem, index, bucket or parameter.
+
+import { Duration } from 'aws-cdk-lib';
+import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
+import type { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
+import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import type * as lambda from 'aws-cdk-lib/aws-lambda';
+import { Construct } from 'constructs';
+import type { StageName } from './config.ts';
+import type { CupmarkData } from './data.ts';
+import { cupmarkFunction } from './functions.ts';
+
+/** The partitions a confirmed write reads, writes and deletes: confirmations, closed decisions, the moderation list, two config items and the audit log. */
+export const ADMIN_WRITE_OWN_KEYS: readonly string[] = [
+  'ADMIN_CONFIRM#*',
+  'ADMIN_CLOSED#*',
+  'MODERATED_BEANS',
+  'CONFIG#PLACEMENTS',
+  'CONFIG#THRESHOLDS',
+  'AUDIT#*',
+  'AUDIT_SUBJECT#*',
+];
+/** The bean items: read, checked in a transaction, and rewritten whole by the confirmation of a `suggest_verify` proposal. Never deleted. */
+export const ADMIN_WRITE_BEAN_KEYS: readonly string[] = ['BEAN#*'];
+/** The keys a `ConditionCheckItem` in a transaction names: the bean (it must exist) and the moderation list. */
+export const ADMIN_WRITE_CHECK_KEYS: readonly string[] = ['BEAN#*', 'MODERATED_BEANS'];
+
+const onKeys = (keys: readonly string[]): Record<string, Record<string, string[]>> => ({
+  'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...keys] },
+});
+
+/** The five actions of the admin contract, each with its `/dry_run` twin (test/admin-write.test.ts checks them against the contract). */
+export const ADMIN_WRITE_ROUTES: readonly string[] = [
+  '/admin/bean_states',
+  '/admin/thresholds',
+  '/admin/placements',
+  '/admin/proposal_decisions',
+  '/admin/overrides',
+].flatMap((path) => [path, `${path}/dry_run`]);
+
+export interface CupmarkAdminWriteProps {
+  readonly stage: StageName;
+  readonly data: CupmarkData;
+  readonly httpApi: apigwv2.HttpApi;
+  readonly authorizer: HttpUserPoolAuthorizer;
+  readonly operatorClientId: string;
+  readonly concurrency: number;
+}
+
+export class CupmarkAdminWrite extends Construct {
+  public readonly writeFunction: lambda.Function;
+
+  public constructor(scope: Construct, id: string, props: CupmarkAdminWriteProps) {
+    super(scope, id);
+    const tableArn = props.data.table.tableArn;
+    this.writeFunction = cupmarkFunction(this, {
+      stage: props.stage,
+      part: 'admin-write',
+      id: 'AdminWrite',
+      description: 'Cupmark admin write routes (contracts/admin.openapi.yaml)',
+      memorySize: 256,
+      timeout: Duration.seconds(10),
+      concurrency: props.concurrency,
+      environment: {
+        TABLE_NAME: props.data.table.tableName,
+        OPERATOR_CLIENT_ID: props.operatorClientId,
+      },
+      statements: [
+        new iam.PolicyStatement({
+          sid: 'TableGet',
+          actions: ['dynamodb:GetItem'],
+          resources: [tableArn],
+          conditions: onKeys([...ADMIN_WRITE_OWN_KEYS, ...ADMIN_WRITE_BEAN_KEYS]),
+        }),
+        new iam.PolicyStatement({
+          sid: 'TableWrite',
+          actions: ['dynamodb:PutItem', 'dynamodb:DeleteItem'],
+          resources: [tableArn],
+          conditions: onKeys(ADMIN_WRITE_OWN_KEYS),
+        }),
+        new iam.PolicyStatement({
+          sid: 'TableBeanPut',
+          actions: ['dynamodb:PutItem'],
+          resources: [tableArn],
+          conditions: onKeys(ADMIN_WRITE_BEAN_KEYS),
+        }),
+        new iam.PolicyStatement({
+          sid: 'TableCheck',
+          actions: ['dynamodb:ConditionCheckItem'],
+          resources: [tableArn],
+          conditions: onKeys(ADMIN_WRITE_CHECK_KEYS),
+        }),
+      ],
+    });
+    const integration = new HttpLambdaIntegration('AdminWriteIntegration', this.writeFunction, {
+      payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,
+    });
+    for (const path of ADMIN_WRITE_ROUTES) {
+      new apigwv2.HttpRoute(this, `Route POST ${path}`, {
+        httpApi: props.httpApi,
+        routeKey: apigwv2.HttpRouteKey.with(path, apigwv2.HttpMethod.POST),
+        integration,
+        authorizer: props.authorizer,
+      });
+    }
+  }
+}

@@ -1,0 +1,171 @@
+// The admin write function and its ten POST routes: contract match, own role with exact actions and keys,
+// the operator authorizer on every route, CORS for the page's origin, no fixed-fee resource.
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { Template } from 'aws-cdk-lib/assertions';
+import { describe, expect, it } from 'vitest';
+import { ADMIN_LIMITS } from '../src/admin.ts';
+import { ADMIN_WRITE_BEAN_KEYS, ADMIN_WRITE_CHECK_KEYS, ADMIN_WRITE_OWN_KEYS, ADMIN_WRITE_ROUTES } from '../src/admin-write.ts';
+import { STAGES } from '../src/config.ts';
+import type { StageName } from '../src/config.ts';
+import { checkApp, formatViolations } from '../src/guards.ts';
+import { testApp } from './helpers.ts';
+
+type Json = Record<string, unknown>;
+interface Resource {
+  Type: string;
+  Properties: Json;
+}
+interface Statement {
+  Sid?: string;
+  Effect: string;
+  Action: string | string[];
+  Resource: unknown;
+  Condition?: Json;
+}
+
+const requireFromBackend = createRequire(new URL('../../backend/package.json', import.meta.url));
+const yaml = requireFromBackend('yaml') as { parse: (text: string) => unknown };
+const contract = yaml.parse(readFileSync(fileURLToPath(new URL('../../contracts/admin.openapi.yaml', import.meta.url)), 'utf8')) as {
+  paths: Record<string, Record<string, unknown>>;
+};
+
+const FIXED_FEE_TYPES = /WAF|NatGateway|VPCEndpoint|RDS|OpenSearch|Elasticsearch|ElastiCache|KMS::Key|SecretsManager|ProvisionedConcurrency/i;
+
+describe('the admin write routes and the contract', () => {
+  it('are the five actions with their dry runs, ten POST routes, each in contracts/admin.openapi.yaml', () => {
+    expect(ADMIN_WRITE_ROUTES).toHaveLength(10);
+    expect(new Set(ADMIN_WRITE_ROUTES).size).toBe(10);
+    for (const path of ADMIN_WRITE_ROUTES) expect(contract.paths[path]?.post, `POST ${path}`).toBeDefined();
+  });
+
+  it('names the write handler\'s own route table for each path', () => {
+    const source = readFileSync(fileURLToPath(new URL('../../backend/src/admin/write-api.ts', import.meta.url)), 'utf8');
+    for (const path of ADMIN_WRITE_ROUTES) expect(source, path).toContain(`'${path.replace(/\/dry_run$/, '')}'`);
+  });
+});
+
+describe.each(STAGES)('stage %s', (stage: StageName) => {
+  const { stages, app } = testApp({ context: { stage } });
+  const core = stages[0]?.core;
+  if (core === undefined) throw new Error('stage missing');
+  const t = Template.fromStack(core).toJSON() as { Resources: Record<string, Resource> };
+  const all = Object.entries(t.Resources);
+  const ofType = (type: string): [string, Resource][] => all.filter(([, r]) => r.Type === type);
+  const named = (type: string, prop: string, name: string): [string, Resource] => {
+    const hit = ofType(type).filter(([, r]) => r.Properties[prop] === name);
+    expect(hit, `${type} ${name}`).toHaveLength(1);
+    const first = hit[0];
+    if (first === undefined) throw new Error('missing');
+    return first;
+  };
+  const fnName = `cupmark-${stage}-admin-write`;
+  const [fnId, fn] = named('AWS::Lambda::Function', 'FunctionName', fnName);
+  const [, role] = named('AWS::IAM::Role', 'RoleName', fnName);
+  const [apiId] = named('AWS::ApiGatewayV2::Api', 'Name', `cupmark-${stage}-admin-api`);
+  const [, readRole] = named('AWS::IAM::Role', 'RoleName', `cupmark-${stage}-admin-read`);
+  const statementsOf = (r: Resource): Statement[] =>
+    (r.Properties.Policies as { PolicyDocument: { Statement: Statement[] } }[]).flatMap((p) => p.PolicyDocument.Statement);
+  const actionsOf = (s: Statement): string[] => (Array.isArray(s.Action) ? s.Action : [s.Action]);
+  const keysOf = (s: Statement | undefined): string[] =>
+    ((s?.Condition?.['ForAllValues:StringLike'] as Json | undefined)?.['dynamodb:LeadingKeys'] as string[] | undefined) ?? [];
+  const own = statementsOf(role).filter((s) => s.Sid !== 'Logs');
+
+  it('passes the guards (names, tags, region, no fixed-fee resource)', () => {
+    expect(formatViolations(checkApp(app))).toBe('');
+  });
+
+  it('is a function with the cupmark prefix, arm64, Node 22, a reserved concurrency cap and no provisioned concurrency', () => {
+    expect(fn.Properties.Runtime).toBe('nodejs22.x');
+    expect(fn.Properties.Architectures).toEqual(['arm64']);
+    expect(fn.Properties.ReservedConcurrentExecutions).toBe(ADMIN_LIMITS[stage].concurrency);
+    expect(Object.keys(t.Resources).filter((id) => /Alias|Version|ProvisionedConcurrency/.test(t.Resources[id]?.Type ?? ''))).toEqual([]);
+    expect(JSON.stringify(t.Resources)).not.toContain('ProvisionedConcurrencyConfig');
+  });
+
+  it('has TABLE_NAME and OPERATOR_CLIENT_ID in its environment, no bucket, no parameter, nothing else', () => {
+    const env = (fn.Properties.Environment as { Variables: Json }).Variables;
+    expect(Object.keys(env).sort()).toEqual(['NODE_OPTIONS', 'OPERATOR_CLIENT_ID', 'TABLE_NAME']);
+  });
+
+  it('has a log group with 14-day retention, as the read function, and no access log on the API', () => {
+    const [, group] = named('AWS::Logs::LogGroup', 'LogGroupName', `/aws/lambda/${fnName}`);
+    expect(group.Properties.RetentionInDays).toBe(14);
+    const stageRes = ofType('AWS::ApiGatewayV2::Stage').filter(([, s]) => (s.Properties.ApiId as Json).Ref === apiId);
+    for (const [, s] of stageRes) expect(s.Properties.AccessLogSettings).toBeUndefined();
+  });
+
+  it('has a role of the same name under the permissions boundary (the project=cupmark tag on all three resources is checked by the guards above)', () => {
+    expect(role.Properties.RoleName).toBe(fnName);
+    expect(role.Properties.PermissionsBoundary).toBeDefined();
+  });
+
+  it('has a role with exactly the item actions, each on the table ARN only and limited by LeadingKeys', () => {
+    expect(own.map((s) => [s.Sid, actionsOf(s)])).toEqual([
+      ['TableGet', ['dynamodb:GetItem']],
+      ['TableWrite', ['dynamodb:DeleteItem', 'dynamodb:PutItem']],
+      ['TableBeanPut', ['dynamodb:PutItem']],
+      ['TableCheck', ['dynamodb:ConditionCheckItem']],
+    ]);
+    for (const s of own) {
+      expect(s.Effect).toBe('Allow');
+      expect(s.Resource, s.Sid).toEqual(own[0]?.Resource);
+      expect(JSON.stringify(s.Resource), s.Sid).toContain('GetAtt');
+      expect(JSON.stringify(s.Resource), s.Sid).not.toContain('/index/');
+    }
+    const by = (sid: string): Statement | undefined => own.find((s) => s.Sid === sid);
+    expect(keysOf(by('TableGet'))).toEqual(['ADMIN_CONFIRM#*', 'ADMIN_CLOSED#*', 'MODERATED_BEANS', 'CONFIG#PLACEMENTS', 'CONFIG#THRESHOLDS', 'AUDIT#*', 'AUDIT_SUBJECT#*', 'BEAN#*']);
+    expect(keysOf(by('TableWrite'))).toEqual(['ADMIN_CONFIRM#*', 'ADMIN_CLOSED#*', 'MODERATED_BEANS', 'CONFIG#PLACEMENTS', 'CONFIG#THRESHOLDS', 'AUDIT#*', 'AUDIT_SUBJECT#*']);
+    expect(keysOf(by('TableBeanPut'))).toEqual(['BEAN#*']);
+    expect(keysOf(by('TableCheck'))).toEqual(['BEAN#*', 'MODERATED_BEANS']);
+    expect([...ADMIN_WRITE_OWN_KEYS, ...ADMIN_WRITE_BEAN_KEYS]).toEqual(keysOf(by('TableGet')));
+    expect([...ADMIN_WRITE_CHECK_KEYS]).toEqual(keysOf(by('TableCheck')));
+  });
+
+  it('never gives the write role Query, UpdateItem, Scan, a batch action, an index, S3, SSM, Cognito or anything else', () => {
+    const actions = own.flatMap(actionsOf);
+    for (const bad of ['dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:Scan', 'dynamodb:BatchWriteItem', 'dynamodb:BatchGetItem', 'dynamodb:TransactWriteItems']) {
+      expect(actions).not.toContain(bad);
+    }
+    expect(actions.every((a) => /^dynamodb:(GetItem|PutItem|DeleteItem|ConditionCheckItem)$/.test(a))).toBe(true);
+    expect(JSON.stringify(role.Properties.Policies)).not.toContain('"*"');
+    // The Put on a bean is its own statement: BEAN#* is not among the delete keys.
+    expect(keysOf(own.find((s) => s.Sid === 'TableWrite'))).not.toContain('BEAN#*');
+  });
+
+  it('leaves the read function\'s role read-only and as narrow as before', () => {
+    const actions = statementsOf(readRole).flatMap(actionsOf);
+    expect(actions.filter((a) => a.startsWith('dynamodb:')).sort()).toEqual(['dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query']);
+    for (const bad of ['dynamodb:PutItem', 'dynamodb:DeleteItem', 'dynamodb:ConditionCheckItem', 'dynamodb:UpdateItem']) expect(actions).not.toContain(bad);
+  });
+
+  it('puts every write route behind the operator authorizer, and exactly the ten POST routes on the admin API', () => {
+    const authorizers = ofType('AWS::ApiGatewayV2::Authorizer').filter(([, a]) => (a.Properties.ApiId as Json).Ref === apiId);
+    expect(authorizers).toHaveLength(1);
+    const posts = ofType('AWS::ApiGatewayV2::Route').filter(([, r]) => (r.Properties.ApiId as Json).Ref === apiId && String(r.Properties.RouteKey).startsWith('POST '));
+    // The capture, tutorial and other routes are not these: only the ten paths of the write routes are claimed here.
+    const mine = posts.filter(([, r]) => ADMIN_WRITE_ROUTES.includes(String(r.Properties.RouteKey).slice(5)));
+    expect(mine.map(([, r]) => r.Properties.RouteKey).sort()).toEqual(ADMIN_WRITE_ROUTES.map((p) => `POST ${p}`).sort());
+    for (const [, r] of mine) {
+      expect(r.Properties.AuthorizationType, String(r.Properties.RouteKey)).toBe('JWT');
+      expect((r.Properties.AuthorizerId as Json).Ref).toBe(authorizers[0]?.[0]);
+    }
+    const integrations = ofType('AWS::ApiGatewayV2::Integration').filter(([, i]) => JSON.stringify(i.Properties.IntegrationUri).includes(fnId));
+    expect(integrations).toHaveLength(1);
+  });
+
+  it('answers CORS for the one origin of the page and allows POST', () => {
+    const [, api] = named('AWS::ApiGatewayV2::Api', 'Name', `cupmark-${stage}-admin-api`);
+    const cors = api.Properties.CorsConfiguration as Json;
+    expect(cors.AllowOrigins).toHaveLength(1);
+    expect(JSON.stringify(cors.AllowOrigins)).not.toContain('*');
+    expect(cors.AllowMethods).toContain('POST');
+    expect(cors.AllowCredentials).toBeUndefined();
+  });
+
+  it('adds no fixed-fee resource type anywhere in the stage', () => {
+    const bad = all.filter(([, r]) => FIXED_FEE_TYPES.test(r.Type)).map(([id, r]) => `${id} ${r.Type}`);
+    expect(bad).toEqual([]);
+  });
+});

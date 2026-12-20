@@ -18,6 +18,7 @@ import {
 import { ADMIN_READ_ROUTES } from '../src/admin.ts';
 import { HIGHLIGHT_ADMIN_ROUTES } from '../src/admin-highlight.ts';
 import { COACH_LIMITS } from '../src/coach.ts';
+import { ADMIN_WRITE_ROUTES } from '../src/admin-write.ts';
 import { TUTORIALS_ADMIN_ROUTES } from '../src/tutorials.ts';
 import { CAPTURE_ROUTES } from '../src/admin-capture.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, UPLOAD_PHOTO_PREFIX } from '../src/data.ts';
@@ -450,6 +451,8 @@ describe.each(STAGES)('stage %s', (stage) => {
       [`cupmark-${stage}-highlight-daily`]: stage === 'dev' ? ['dynamodb:DeleteItem'] : [],
       [`cupmark-${stage}-highlight-scheduler`]: [],
       [`cupmark-${stage}-admin-highlight`]: [],
+      // The confirmed writes: one transaction deletes the spent confirmation (and a stale one) on the confirmation, closed and moderation keys.
+      [`cupmark-${stage}-admin-write`]: ['dynamodb:DeleteItem'],
       // ADR 0078: the coach puts and updates items; it deletes nothing (records are deleted by the API function).
       [`cupmark-${stage}-coach`]: [],
     };
@@ -694,9 +697,9 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::Cognito::UserPoolDomain': 2,
         'AWS::Cognito::UserPoolClient': 2,
         'AWS::Cognito::UserPoolGroup': 1,
-        'AWS::Logs::LogGroup': 13,
-        'AWS::IAM::Role': 16,
-        'AWS::Lambda::Function': 13,
+        'AWS::Logs::LogGroup': 14,
+        'AWS::IAM::Role': 17,
+        'AWS::Lambda::Function': 14,
         // The tutorials, sharing, shelf statistics, coach and coach review switches, created off (M10-T18, ADR 0102, ADR 0086, ADR 0078).
         'AWS::SSM::Parameter': 5,
         'Custom::CupmarkAppleIdentityProvider': 1,
@@ -704,9 +707,9 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::ApiGatewayV2::Authorizer': 2,
         'AWS::ApiGatewayV2::Stage': 2,
         // The pick-flow routes use the existing API integration; the capture function adds one (M11-T10).
-        'AWS::ApiGatewayV2::Integration': 9,
-        'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length,
-        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length,
+        'AWS::ApiGatewayV2::Integration': 10,
+        'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length + ADMIN_WRITE_ROUTES.length,
+        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length + ADMIN_WRITE_ROUTES.length,
         'AWS::Scheduler::ScheduleGroup': 1,
         'AWS::Scheduler::Schedule': 3,
         'AWS::Lambda::EventInvokeConfig': 2,
