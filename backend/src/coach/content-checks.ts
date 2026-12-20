@@ -4,6 +4,8 @@
 //
 //  - dial-in: a number in the text that is not in the request's data (the prompt's data text) and no exact
 //    conversion of one ("90 °C instead of 94 °C" when only 94 was given);
+//  - brew step: a number of the text that is not one of the request's numbers (or an exact conversion), or a text that
+//    names another step of the method (an id or a distinctive action word, brew.ts);
 //  - shop: the positions listed out of the order of the ranks, or a bag named in the text that the request does
 //    not have.
 //
@@ -12,13 +14,15 @@
 // fixed id, never the text.
 //
 // Pure. Nothing here logs.
-import type { CoachShopRequest } from '../generated/contract.ts';
-import { checkAnswer, checkShopAnswer } from './answer.ts';
-import type { AnswerCheck, CheckedAnswer, CheckedShopAnswer, DropRule } from './answer.ts';
+import type { CoachBrewStepRequest, CoachShopRequest } from '../generated/contract.ts';
+import { checkAnswer, checkBrewAnswer, checkShopAnswer } from './answer.ts';
+import type { AnswerCheck, CheckedAnswer, CheckedBrewAnswer, CheckedShopAnswer, DropRule } from './answer.ts';
+import { brewNumbersInvented, namesAnotherStep } from './brew.ts';
 import { inventedNumbers } from './numbers.ts';
 import { foreignBagPositions, listedInRankOrder } from './shop-order.ts';
 
 export type DialinContentCheck = { readonly ok: true; readonly answer: CheckedAnswer } | { readonly ok: false; readonly rule: DropRule };
+export type BrewContentCheck = { readonly ok: true; readonly answer: CheckedBrewAnswer } | { readonly ok: false; readonly rule: DropRule };
 export type ShopContentCheck = { readonly ok: true; readonly answer: CheckedShopAnswer } | { readonly ok: false; readonly rule: DropRule };
 
 /** The dial-in answer: the form check, then the numbers of the text against the prompt's data. `promptUser` is the user text of the prompt that was sent. */
@@ -35,5 +39,15 @@ export function checkShopContent(output: { readonly text: string; readonly stopR
   if (!checked.ok) return checked;
   if (!listedInRankOrder(checked.answer.candidate_positions, request)) return { ok: false, rule: 'positions_out_of_order' };
   if (checked.answer.text !== undefined && foreignBagPositions(checked.answer.text, request, request.language).length > 0) return { ok: false, rule: 'bag_not_in_request' };
+  return checked;
+}
+
+/** The brew step's answer: the form check, then the numbers against the request's own, then the other steps of the method. */
+export function checkBrewContent(output: { readonly text: string; readonly stopReason: string }, request: CoachBrewStepRequest): BrewContentCheck {
+  const checked = checkBrewAnswer(output, request);
+  if (!checked.ok) return checked;
+  if (checked.answer.text === undefined) return checked;
+  if (brewNumbersInvented(checked.answer.text, request)) return { ok: false, rule: 'invented_numbers' };
+  if (namesAnotherStep(checked.answer.text, request)) return { ok: false, rule: 'other_step' };
   return checked;
 }

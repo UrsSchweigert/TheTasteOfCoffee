@@ -35,8 +35,7 @@ const coachRoutesTable: RouteDef[] = [
     operation: 'postCoachBrewStep',
     paid: true,
     paidInHandler: true,
-    // A stub for now (see coach/api.ts): answers not_available.
-    handle: async () => coachOutcome(await postCoachBrewStep()),
+    handle: async ({ event, user, deps }) => coachOutcome(await postCoachBrewStep(deps.coach, deps.store, event, user, deps.now === undefined ? {} : { now: deps.now })),
   },
   {
     method: 'GET',
