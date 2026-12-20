@@ -26732,6 +26732,42 @@
           }
         }
       }
+    },
+    "whats_new.r73.line1" : {
+      "comment" : "What's new, line 1 of release 73.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Coach bereitet sich darauf vor, dich Schritt für Schritt durch eine Zubereitung zu führen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The coach is getting ready to guide you step by step through a brew."
+          }
+        }
+      }
+    },
+    "whats_new.r73.line2" : {
+      "comment" : "What's new, line 2 of release 73.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du siehst es in einem späteren Update. An deinen Bildschirmen ändert sich noch nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You will see it in a later update. Nothing changes on your screens yet."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
