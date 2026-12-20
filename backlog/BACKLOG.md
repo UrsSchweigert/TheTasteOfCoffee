@@ -3734,7 +3734,7 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
   - `scripts/check-no-free-text.sh` and the doc checks pass; no code changes.
 
 ### M15-T36 Human: confirm the limits of the brew route
-- status: blocked (owner decision; the protection set of ADR 0078 addendum 2026-12-09 section 5 does not fit one request per step)
+- status: done (2026-12-20: the owner decided yes: the brew route gets its own windows of 12 credits per 3 minutes and 100 credits a day, at most 12 coach steps per brew; the month allowance, the 10-second spacing and one request in flight stay as they are; the numbers go into stage configuration, T39 reads them; T35 writes the decision into the ADR addendum)
 - owner: human
 - batch: alone (human)
 - depends: M15-T35
