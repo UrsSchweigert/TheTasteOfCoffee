@@ -4404,6 +4404,19 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Contrast at 4.5:1 or more in both appearances and with Reduce Transparency: `scripts/check-ios-colours.mjs`, `scripts/ios-colours.test.mjs`; `DrawerThemeTests.testTheDrawerWoodIsLight` keeps the picture and the hard-coded extremes in step.
   - `BrewDrawerUITests`, `BrewPathUITests` and the brew form audit stay green; no tap count changes.
 
+### M14-T90 iOS: the nearby strips no longer wait for CoffeeDB (owner report, 2026-12-20)
+- status: needs-mac-verification (branch `task/nearby-strips-diagnosis`; What's new release 72)
+- owner: ios-engineer
+- depends: M14-T48
+- implements: the owner's report of 2026-12-20: with paid access the "Roasters near you" strip on the title screen showed nothing.
+- cause: `NearbyModel.isSearching` stayed true while the CoffeeDB read (country list and every roaster page, 30 s per request) was out, so the Home load gate kept the strip on its invisible placeholder although Apple's places were in.
+- notes: `isSearching` follows Apple's searches alone; the CoffeeDB tiles join through `mix()`; the CoffeeDB read has a deadline (`NearbyModel.catalogueDeadline`, 10 s) and then counts as failed; a search generation stops a cancelled search's late writes. Tests: `NearbyStripSettlingTests`.
+- acceptance:
+  - With a CoffeeDB read that is slow or never answers, the strip shows Apple's roasters as soon as Apple has answered.
+  - The CoffeeDB tiles are mixed in when the read comes in; a failed or timed-out read leaves Apple's strip.
+  - A cancelled search cannot change the state of a newer one.
+  - `NearbyModelTests`, `RoasterMixingTests` and the nearby UI tests pass unchanged.
+
 ### M14-T89 iOS: the brew drawer is marble only and opens to the top (owner, 2026-12-20)
 - status: needs-mac-verification (branch `task/drawer-marble-only`; What's new release 71)
 - owner: ios-engineer
