@@ -157,7 +157,7 @@ struct ScannerScreen: View {
         .accessibilityIdentifier("scanner-open-settings")
     }
 
-    private static func title(for reason: ScannerUnavailableReason) -> LocalizedStringKey {
+    static func title(for reason: ScannerUnavailableReason) -> LocalizedStringKey {
         switch reason {
         case .unsupported: L10n.scannerUnsupportedTitle
         case .permissionDenied: L10n.scannerPermissionDeniedTitle
@@ -165,7 +165,7 @@ struct ScannerScreen: View {
         }
     }
 
-    private static func message(for reason: ScannerUnavailableReason) -> LocalizedStringKey {
+    static func message(for reason: ScannerUnavailableReason) -> LocalizedStringKey {
         switch reason {
         case .unsupported: L10n.scannerUnsupportedMessage
         case .permissionDenied: L10n.scannerPermissionDeniedMessage

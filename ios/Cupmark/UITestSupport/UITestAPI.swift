@@ -193,12 +193,13 @@ final class UITestStubURLProtocol: URLProtocol {
         let request = self.request
         if UITestCoach.failsOffline(method: method, path: path) {
             // The coach's request alone fails like a lost connection; the status before it was answered.
-            UITestTraffic.note("/coach/explanations#asked")
+            UITestTraffic.note("\(path)#asked")
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
             UITestTraffic.ended(path: path)
             return
         }
         let sharing = UITestSharingNetwork.answer(method: method, path: path, body: { UITestSharingNetwork.bodyData(of: request) })
+            ?? UITestShopScan.answer(method: method, path: path)
             ?? UITestCoach.answer(method: method, path: path, body: { UITestSharingNetwork.bodyData(of: request) })
         let answer = UITestFixtures.failsDaily(path: path) ? (status: 503, body: Data()) : sharing ?? UITestAPI.answer(method: method, path: path, query: query)
         guard let response = HTTPURLResponse(

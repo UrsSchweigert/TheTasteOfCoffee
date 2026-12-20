@@ -7281,3 +7281,14 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 | shelf-stats-backend-2 | M16-T11, T12 | nightly pass, route and structural test |
 | alone (admin page) | M16-T13 | view |
 | alone (human) | M16-T14, T15 | wording; lawyer and go |
+
+### M15-T18 iOS: "Help me choose" with barcode scanning
+- status: done
+- owner: ios-engineer
+- batch: alone
+- depends: M15-T13, M15-T17
+- acceptance:
+  - A pure ranking rule over the person's own ratings, with tests; with too few rated brews it says so and ranks nothing.
+  - Scan 2 to 5 barcodes, see the ranked list at once, then the AI explanation with its label; offline, switched off or at any credit limit the ranked list still works; the credits left are shown as on the card. Scanning here adds nothing to the shelf.
+  - Strings en and de; no text field; 44 pt targets; unit and UI tests; `scripts/check-no-free-text.sh` passes.
+- note (from the contract review of M15-T16): say whether the barcode-to-attributes lookup runs on the phone or through the server's existing lookup. If through the server, the server sees those lookups just before the shop request from the same user; M15-T14 (lawyer) must be told, as a candidate's attribute set can often match one catalogue coffee.

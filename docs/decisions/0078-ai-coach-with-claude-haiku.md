@@ -211,3 +211,9 @@ Taken while building the card, the consent, the Settings row, the paywall line a
 5. **Onboarding sends a review yes only.** Off, and "Skip", send no `coach_review`, so a person who never chose reads as off and a value the server holds is never overwritten by a device that did not ask.
 6. **Paywall line.** The coach is named on the paywall and in the trial banner only while the last status read of this run said available. The status is a paid route, so a free phone that never read it names nothing.
 7. **Memory only.** The answer is held in the card's state and nowhere else. The card does not close by itself once the coach is used.
+
+## Implementation decisions of M15-T18 (2026-12-20, lead per ADR 0014)
+
+1. **The barcode lookup goes through the server's existing catalogue route.** The phone has no catalogue, so each scanned barcode is looked up with `GET /barcodes/{barcode}` (beans already on the person's shelf are read locally first and send nothing). Open Food Facts is never asked for this feature. The consequence the lawyer check (M15-T14) must know: just before a shop request the server sees, from the same user, up to five barcode lookups, and a bag's attribute set can often match one catalogue coffee, so the server could infer which bags were scanned. The shop request itself still carries only positions, attribute ids and numbers.
+2. **Entry point.** A row on the title screen, only for paid or trial access while the coach status says available. The ranked list itself does not need the coach.
+3. **One consent text.** `coach.consent.message` and `coach.settings.full` name both uses (the brew and Help me choose); the consent flag is the same.
