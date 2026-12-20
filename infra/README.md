@@ -150,6 +150,12 @@ The function has Lambda's own asynchronous retries turned off (`MaximumRetryAtte
 
 The topic policy lets only `cloudwatch.amazonaws.com` publish, for this account and alarms named `cupmark-<stage>-*`. The stack never subscribes anyone and holds no address (invariant 8; an `AWS::SNS::Subscription` fails the guard). **Owner, one time per stage after the flag is on:** subscribe your own address (console, or `aws sns subscribe --topic-arn <topic arn> --protocol email --notification-endpoint <address> --region eu-central-1`) and confirm the mail. To test, `aws cloudwatch set-alarm-state --alarm-name cupmark-<stage>-nightly-aggregates-errors --state-value ALARM --state-reason test`; the alarm returns to `OK` at its next evaluation. Cost: alarms are about 0.10 USD per alarm per month, the topic and a few mails are free tier.
 
+**Alarm for a failed audit write (M4-T40e, flag-gated like the others).**
+
+| Alarm | Watches | Cost |
+| --- | --- | --- |
+| `cupmark-<stage>-audit-write-failed` | Sum >= 1 in 5 minutes of the custom metric `Cupmark/<stage>/Audit` `AuditWriteFailed`, fed by four log metric filters (api, nightly-aggregates, admin-capture, admin-capture-worker) on the line `{"operation":"audit","status":"FAILED",...}`; to the alerts topic | ONE billed custom metric, about 0.30 USD a month (ESTIMATE, owner approved 2026-12-20), plus about 0.10 USD for the alarm |
+
 **Owner, before the deploy (M3-T9, M3-T14).** The boundary `scripts/aws/cupmark-boundary-policy.json` gets two new narrow statements: `NightlyAggregatesScan` (`dynamodb:Scan` on `table/cupmark-*-main` only, so not on an index or a stream) and `NightlySchedulerInvokesCupmarkFunctions` (`lambda:InvokeFunction` on `function:cupmark-*` of this account and region). Review that diff, then run `scripts/aws/apply-guardrails.sh` (dry run) and `scripts/aws/apply-guardrails.sh --apply` with an admin or SSO identity, not root. Agents never run it. The execution policy already allows the alarms and the topic (`cloudwatch:*`, `sns:*` on `cupmark-*`).
 
 ## Identity (`src/identity.ts`)

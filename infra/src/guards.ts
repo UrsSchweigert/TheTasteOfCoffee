@@ -256,7 +256,7 @@ export const ALLOWED_RESOURCE_TYPES: Readonly<Record<string, ResourceRule>> = {
     // The policy allows schedule/cupmark-*/*: the default group would be denied.
     names: [requiredName('GroupName'), optionalName('Name')],
   },
-  'AWS::Logs::MetricFilter': { why: 'counts the coach\'s spend warning lines for its 80 percent alarm (ADR 0078 addendum section 2, flag-gated with the alarms)', names: [requiredName('FilterName')] },
+  'AWS::Logs::MetricFilter': { why: 'counts the coach\'s spend warning lines for its 80 percent alarm (ADR 0078 addendum section 2) and the failed-audit-write lines of four functions into one metric for its alarm (ADR 0048 addendum, M4-T40e); flag-gated with the alarms', names: [requiredName('FilterName')] },
   'AWS::CloudWatch::Alarm': { why: 'job failure and operational alarms (ADR 0035, M19-T10, flag-gated)', names: [optionalName('AlarmName')] },
   'AWS::SNS::Topic': { why: 'alarm notifications', names: [optionalName('TopicName')] },
   // No AWS::SNS::Subscription: the owner subscribes by hand (invariant 8, ADR 0035).

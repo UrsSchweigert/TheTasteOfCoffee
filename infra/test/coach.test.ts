@@ -359,7 +359,8 @@ describe.each(STAGES)('stage %s, failure alarms flag on', (stage) => {
   const entries = Object.entries(all);
 
   it('counts the coach log lines that carry spend_warning: true in a custom metric of this stage only, with a plain-text pattern', () => {
-    const filters = entries.filter(([, r]) => r.Type === 'AWS::Logs::MetricFilter');
+    // The audit filters (M4-T40e, test/alarms.test.ts) are other filters of the same type.
+    const filters = entries.filter(([, r]) => r.Type === 'AWS::Logs::MetricFilter' && r.Properties.FilterName === `cupmark-${stage}-coach-spend-warning`);
     expect(filters).toHaveLength(1);
     const props = filters[0]?.[1].Properties as Json;
     // The exact text JSON.stringify makes of the field: matches whatever Lambda puts before the line.
