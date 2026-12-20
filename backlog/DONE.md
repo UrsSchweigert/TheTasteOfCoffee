@@ -7377,6 +7377,15 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - Tests: accepted and refused forms in both languages on both routes, the same verdict from the server and the script on a table of strings, the retry on both routes. The saved third live report is run through the checks offline: no passing answer is dropped. ADR 0078 addendum and docs/05 updated.
   - Open: the dial-in drop has no id in the admin contract's closed list of answer rules, so it writes no session record (contract-keeper decision).
 
+### M15-T36 Human: confirm the limits of the brew route
+- status: done (2026-12-20: the owner decided yes: the brew route gets its own windows of 12 credits per 3 minutes and 100 credits a day, at most 12 coach steps per brew; the month allowance, the 10-second spacing and one request in flight stay as they are; the numbers go into stage configuration, T39 reads them; T35 writes the decision into the ADR addendum)
+- owner: human
+- batch: alone (human)
+- depends: M15-T35
+- needs: human, one decision at a time. The existing limits allow one request at least 10 seconds apart, 6 credits in 3 minutes and 60 credits a day. At 3 credits a step that is 2 steps in 3 minutes and about 20 steps (under 3 brews) a day, so the coach would stop in the middle of a brew. The lead recommends: (1) a lean step prompt and a step answer of at most 300 characters (output cap 250 tokens), which makes a step about 1.2 credits; (2) for the brew route only, a 3-minute window of 12 credits and a day limit of 100 credits, the month allowance unchanged (500 and 150), the 10-second spacing and one-in-flight unchanged (a step asked sooner than that shows its fixed text); (3) at most 12 step requests per brew session. Decide, or give other numbers. If the owner declines the higher windows, the brew coach speaks on the first steps only until a window is full and the rest of the brew shows fixed text; the tasks still work.
+- acceptance:
+  - The decision and the numbers are in the issue and in the ADR addendum of M15-T35; stage configuration takes them (no numbers in code).
+
 ### M4-T50 Infra: the admin write Lambda and its ten POST routes
 - status: done (2026-12-20: `infra/src/admin-write.ts`, built, tested and synthesised, not deployed. The ten POST routes and the function `cupmark-<stage>-admin-write` with its own role; CORS already allowed POST for the page's origin only (admin-site test). The handler also holds the four M8-T10 curated routes, which have no API route and no S3 grant here, so they are unreachable until their own task routes them)
 - owner: infra-engineer

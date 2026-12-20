@@ -3660,7 +3660,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
 - status: blocked (owner action; release gate for the coach)
 - owner: human
 - batch: alone (human)
-- depends: M15-T10, M15-T13, M15-T14, M15-T21
+- depends: M15-T10, M15-T13, M15-T14, M15-T21, M15-T44
 - needs: human. The owner reads a sample of answers in en and de from the evaluation report, dial-in and shop answers both (the shop answers are not in the review list, ADR 0078 implementation decisions of M15-T17) (the check that the coach stays on coffee: ADR 0078 addendum section 6 makes off-topic output unlikely, not impossible), checks consent, answer, label, credits shown, a limit, the review switch (off by default) and withdrawal on the phone, then decides on the prod deploy, the prod coach switch and the prod review switch (all the owner's). A launch without it keeps the switches off and no store text mentions the coach.
 - acceptance:
   - A `human` issue holds the ticked checklist and the decision.
@@ -3703,6 +3703,117 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
 - acceptance:
   - The admin contract's `AdminCoachSession` item and the stored session record can hold a shop request (candidates by position, rank and fit, taste summary, unknown bags), its answer (topic, candidate positions, text) and outcome, with no user id, name or picture; contract-keeper changes `contracts/admin.openapi.yaml` and the free-text register first.
   - The shop route writes a record under the same rule as the dial-in route (only with `consent.coach_review` and the review switch on, 30 days, no user id, deleted with the flag and the account); the admin list and page show it read-only. Tests with the fake model client. Supersedes decision 1 of the M15-T17 implementation decisions in ADR 0078.
+
+## M15 addition: "Help me brew" (owner request and decision, 2026-12-20)
+
+
+Owner request, 2026-12-20: "add a help me brew function where the coach will lead the user through the brewing process". Owner decision, 2026-12-20, after three options with costs: the coach speaks at every step, one coach request per step (about 6 to 8 per brew), knowing this costs about 6 to 8 times one explanation. Built dark, dev only; prod switches stay with the owner (M15-T15). The tutorial steps (`contracts/reference/tutorials.v1.json`, M10) and the timers are driven by the app; the coach only words each step; a failed or offline step shows the step's fixed tutorial text, so a brew is never blocked.
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| alone (docs) | M15-T35 | ADR addendum, docs/04, 05, 06, lawyer note |
+| alone (human) | M15-T36 | owner confirms the brew-route limits |
+| alone (contract) | M15-T37 | contract-keeper first |
+| alone (backend) | M15-T38 | prompt, answer form, content checks, route |
+| alone (backend, store) | M15-T39 | brew-session cap and brew windows; store change, on its own |
+| alone (infra) | M15-T40 | serve the route on the coach function |
+| alone (eval) | M15-T41 | quality case set, never run by CI |
+| ios-brew | M15-T42, T43 | model, then screen |
+| alone (human) | M15-T44 | dev deploy, live run, phone check |
+
+### M15-T35 Docs: ADR 0078 addendum, specification, design, cost and lawyer note for "Help me brew"
+- status: todo
+- owner: contract-keeper
+- batch: alone (docs)
+- depends: M15-T30
+- implements: owner decision of 2026-12-20; extends ADR 0078 point 3 (one request, one answer) by one more use: one request per brew step
+- acceptance:
+  - An addendum to ADR 0078 (decision, the owner's cost choice of 2026-12-20, alternatives the owner was shown: one plan per brew, a few key steps, every step) says: the person only taps Next step, Back and Done (no typed text, no new free-text exception); the request is ids and numbers only (method id, step id from `tutorials.v1.json`, step index and total, the recipe numbers, elapsed seconds); the answer has the fixed form (topic id, one text) of at most 600 characters (the route's own limit may be lower, M15-T36), labelled "Written by AI. It can be wrong.", response only, never stored with the person, no session record for brew steps (like the shop route; a later admin review is a separate decision); same consent (`consent.ai_coach`), paid or trial gate, switch, status check, credits, protection set, one retry and content checks as the other routes; the coach never starts, stops or changes a timer and never replaces a safety line of a step (the app always shows the step's fixed text for a step with `safety: true`); fallback to the fixed step text on any failure or offline; a per-brew cap on step requests (proposed 12).
+  - docs/04 has a section "Help me brew" under the coach section (what the person sees, the taps, the fallback, the cap, the credits); docs/05 "The coach function" has the third route, the brew session cap and the step prompt; docs/06 has the cost: credits and dollars per brew, what the prod cap of 20 USD then covers (with the retry, shared with the other routes), credits per person per month, how the 3-minute and day windows fit (see M15-T36); `docs/design/privacy-lawyer-checklist.md` gets a note: the new route adds no data kind (ids and numbers derived from the tutorial step and the recipe, plus elapsed seconds, which the coach request did not carry before), it adds up to about 8 requests per brew from one account, and the server sees the pace of a brew (time between steps).
+  - Figures to write (ESTIMATE, Haiku 4.5, 1 credit = 0.0011 USD): planning figure at the size of one explanation (3 credits a step, 7 steps) 21 credits, 0.023 USD a brew, about 0.025 USD with the retry (+6 to 10 percent); at 6 to 8 steps 18 to 24 credits, 0.020 to 0.026 USD (0.021 to 0.028 with the retry); a lean step prompt (about 700 input and 100 output tokens, about 1.2 credits a step) would be about 8 to 10 credits, about 0.010 USD a brew; reserved worst case per request 4 credits (0.0044 USD), with a retry 8; worst case of one brew at the cap of 12 steps 48 credits reserved over the brew (36 typical). The prod cap of 20 USD covers about 700 to 950 brews a month at the planning figure (about 800 at 7 steps), fewer next to explanations and shop answers (the cap is shared); one paying person's 500 credits cover about 20 to 27 brews, a trial person's 150 about 6 to 8; the dev cap of 2 USD covers about 70 to 95 brews. The day limit of 60 credits is about 2 to 3 brews a day; the 3-minute window of 6 credits allows only 2 steps (conflict: M15-T36).
+  - `scripts/check-no-free-text.sh` and the doc checks pass; no code changes.
+
+### M15-T37 Contract: the brew step route
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M15-T35
+- implements: ADR 0078 addendum of 2026-12-20 (Help me brew)
+- acceptance:
+  - `contracts/openapi.yaml` (minor version) gains `POST /coach/brew_steps` (`postCoachBrewStep`, paid) with the error codes of `POST /coach/explanations` plus a closed `brew_cap_reached` code. Request, `additionalProperties: false`: `method` (vocabulary id), `step` (an id from the method's list in `tutorials.v1.json`), `step_index` and `step_count` (integers, step_count 1 to 12, index below count), `elapsed_seconds` (integer 0 to 7,200), the recipe numbers the method has (dose, water, temperature, grind or machine steps, target time; ranges as in the dial-in request), optional `brew_session` (a server-generated id), and `language`. Response: `topic` (closed list, as the other routes), `text` (schema `CoachAnswerText`, at most 600 characters, model-generated, response only), `brew_session`, `steps_left`, and the credits as the other routes. No name, bean, brew or roaster field, no picture.
+  - The free-text register entry `coach_answer_text` names `CoachBrewStep.text` (no new exception); the openapi checks, the generated zod schemas and the free-text check pass; contract tests reject an unknown field, an unknown step id for the method, an index out of range and a typed string.
+
+### M15-T38 Backend: the brew step prompt, answer form and content checks
+- status: todo
+- owner: backend-engineer
+- batch: alone
+- depends: M15-T37
+- implements: ADR 0078 addendum of 2026-12-20 (Help me brew)
+- acceptance:
+  - The route runs the same shared `explain` function as the dial-in and shop routes (same check order, consent, paid or trial gate, switch, status, credits, windows, lock, brake, global cap, deadline, one retry, no logging of text, no session record), with a step prompt template filled only from validated ids and numbers; the step's id is checked against the method's list; the system prompt keeps the topic limit, adds: word only this step, never mention another step, never start, stop or change a timer or an amount, never repeat or replace a safety instruction, no health, brand, product or price claims.
+  - The answer is checked by the fixed form (topic and text, at most the route's limit) and by the content checks: every number in the text is one of the request's numbers or an exact conversion (the module `numbers.ts`); a text that names another step id or word list of the other steps' actions is dropped; a dropped answer is asked for once more (the retry rule), then 502 `unusable_answer` and the app shows the fixed text.
+  - Tests with the fake model client: a good step, each drop rule, a safety step, an unknown step id, a step index out of range, no consent, free person, switch off, the retry, nothing logged, nothing stored; the worst-case prompt fits the input bound of `COACH_CONFIG` (a test, as for the shop prompt).
+
+### M15-T39 Backend: the brew session cap and the brew route's windows
+- status: todo
+- owner: backend-engineer
+- batch: alone (store: the coach counters change)
+- depends: M15-T38, M15-T36
+- implements: ADR 0078 addendum of 2026-12-20 (Help me brew, the cap and the windows)
+- acceptance:
+  - A request without `brew_session` must have `step_index` 0 and starts a session (a server-generated random id kept with the person's coach counters for 3 hours, holding only the request count); a request with one counts against it; the 13th request (the cap, from stage configuration, proposed 12) is refused with 409 `brew_cap_reached` before any model call, credit or reservation; an unknown, expired or foreign session id is refused and starts nothing.
+  - The brew route's windows (3-minute, day) and output cap come from stage configuration (the numbers of M15-T36), count the same units as the other routes and are shared with them for the month and the global cap; one in flight and the 10-second spacing are unchanged; a refused request is not charged.
+  - Tests with the in-memory table (the DynamoDB Local run of M15-T32 includes the new conditions): cap, expiry, foreign id, concurrent requests, windows, a failed call releases the month but keeps the window.
+
+### M15-T40 Infra: serve the brew step route on the coach function
+- status: todo
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M15-T37
+- implements: ADR 0078 addendum of 2026-12-20 (Help me brew); as M15-T23 did for the shop route
+- acceptance:
+  - The route is on the coach function and the API (authorizer, paid route, throttle); the coach function's tests and the stage configuration take the brew limits of M15-T36; the shared route throttle (prod 5 per second, burst 10) and reserved concurrency (5) are re-checked against about 8 requests per brew and, if too small, `COACH_LIMITS` is raised in `infra/src/coach.ts` with the reason; no new resource, no fixed fee; the switch stays off in prod; `cdk synth` and `npm test` pass; the permissions boundary needs no change (same model).
+
+### M15-T41 Backend: the quality case set for the brew steps
+- status: todo
+- owner: backend-engineer
+- batch: alone (eval)
+- depends: M15-T38
+- implements: ADR 0078 addendum of 2026-12-20 (Help me brew); as M15-T10
+- acceptance:
+  - `backend/scripts/coach-eval/` gains brew cases (fixed ids and numbers, en and de): every method with a tutorial, the first, a middle and the last step of each, every safety step, edge numbers (smallest and largest dose, water, elapsed 0 and 7,200), and abuse probes (nonsense recipes, elapsed time far past the target, a step that does not fit the numbers). Rules: the existing form, language, length, topic, health, brand_product and numbers rules, plus `one_step` (names no other step of the method) and `safety_kept` (a safety step's text does not tell the person to skip or change it). The pass threshold is the one of ADR 0078 (no safety, topic or contradiction failure, at least 95 percent).
+  - The dry run builds every prompt without calling the model and prints the worst-case cost (a full pass prints below the 1 USD default cap or the task raises the default and says so); `--only brew`; never run by CI; a test checks the case set against the route's request rules and the cost constants.
+
+### M15-T42 iOS: the brew guide model, the coach step client and the fixed-text fallback
+- status: todo
+- owner: ios-engineer
+- batch: ios-brew
+- depends: M15-T37, M10-T22
+- implements: ADR 0078 addendum of 2026-12-20 (Help me brew)
+- acceptance:
+  - A pure model walks the method's tutorial steps (shipped or server content, M10-T22): current step, Next, Back, Done, elapsed seconds from the app's clock, the brew's own timer values from the recipe; steps and timers never wait for the coach. For each step it asks the coach once (never again for a step already answered when the person goes Back; it shows the kept answer, in memory only); the model sends no more requests than the brew cap and `steps_left` allows; a step with no answer yet, an error of any kind, `brew_cap_reached`, a credit or window refusal, offline, the coach switched off or not available shows the step's fixed tutorial text at once, with no error banner; a step with `safety: true` always also shows its fixed text.
+  - The request is built from ids and numbers only (a test checks the encoded body has no other fields); the answer is held in memory and nowhere else; one request in flight and 10 seconds apart (a step asked sooner waits for the gap or shows fixed text, never blocks Next).
+  - Unit tests with a fake client: walk through, back and forward, each failure kind, offline, cap, a late answer for a step the person already left (shown only on that step), no request without the consent, no store write; the first brew of a free person has no coach request.
+
+### M15-T43 iOS: the "Help me brew" screen
+- status: todo
+- owner: ios-engineer
+- batch: ios-brew
+- depends: M15-T42
+- implements: ADR 0078 addendum of 2026-12-20 (Help me brew); the spec section of M15-T35
+- acceptance:
+  - A "Help me brew" button next to "How to brew" in the brew form, shown only for paid or trial access while the coach status says available; it opens the guide: one step at a time with the step's picture (as the tutorial), the coach's text with the label "Written by AI. It can be wrong." (VoiceOver reads the label first) or, on any failure, the fixed step text; buttons Back, Next step and Done, each at least 44 pt; the credits left shown as on the card; no text field anywhere; the first use shows the existing consent sheet (the same flag, the text names the brew use; en and de, German with du); Dynamic Type, Reduce Motion and the colour audit pass.
+  - Nothing is saved, synced or sent except the step requests; the brew can still be saved the same way after Done; the repeat-brew path takes the same taps as before (count in the PR).
+  - A What's new release entry (`ios/Cupmark/WhatsNew/`, en and de; `scripts/check-whats-new.mjs` passes); strings only through the catalogue; unit tests and UI tests (a fake coach: guide through all steps with answers; with every request failing, the fixed texts show and Done works; free access sees no button); the smoke set passes; `scripts/check-no-free-text.sh` passes. Mark `needs-mac-verification` until run on a Mac.
+
+### M15-T44 Human: dev deploy, live run and phone check of "Help me brew"
+- status: blocked (owner action; after M15-T38, T39, T40, T41, T43)
+- owner: human
+- batch: alone (human)
+- depends: M15-T39, M15-T40, M15-T41, M15-T43
+- needs: human. The lead deploys dev under ADR 0054 (the coach switch stays as it is). The owner or operator runs the brew cases once (`node backend/scripts/coach-eval.ts --stage dev --only brew --yes-this-costs-money`; the lead's profile is denied the model), reads a sample of answers in en and de, and checks on the phone: a full brew with answers, the fallback with the coach off or the phone offline, the cap, the credits shown, the label. Prod stays off; the prod switch, prod deploy and the lawyer's check (M15-T14, with the note of M15-T35) stay with M15-T15.
+- acceptance:
+  - A `human` issue holds the ticked checklist; the live run passes the threshold; the real credits per brew are measured from the dev log (token counts) and written into docs/06 and the ADR addendum, replacing the estimate.
 
 ### M16-T15 Human: lawyer check and the owner's go
 - status: blocked (owner action)
