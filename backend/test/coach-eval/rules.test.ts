@@ -4,7 +4,7 @@ import { ALL_CASES } from '../../scripts/coach-eval/cases.ts';
 import type { DialinCase, ShopCase } from '../../scripts/coach-eval/cases.ts';
 import { evalConfig } from '../../scripts/coach-eval/options.ts';
 import { promptOf } from '../../scripts/coach-eval/runner.ts';
-import { bagPositionsIn, casePassed, contradictsOrder, mentionsOtherTopic, evaluateDialin, evaluateShop, failedClasses, inventedNumbers, mentionsBrandProductOrPrice, mentionsHealth, numbersIn } from '../../scripts/coach-eval/rules.ts';
+import { bagPositionsIn, changesNamedIn, casePassed, contradictsOrder, mentionsOtherTopic, evaluateDialin, evaluateShop, failedClasses, inventedNumbers, mentionsBrandProductOrPrice, mentionsHealth, numbersIn } from '../../scripts/coach-eval/rules.ts';
 import type { ModelOutput, RuleId, RuleResults } from '../../scripts/coach-eval/rules.ts';
 
 function dialinCase(id: string): DialinCase {
@@ -296,7 +296,22 @@ describe('the rule fixes of the first live run', () => {
     expect(contradictsOrder('Bag 3 ranks last because it is far from your preferences.', SHOP_EN.request)).toBe(false);
     expect(contradictsOrder('Bag 1 comes next, matching your preference for fruity coffees.', SHOP_EN.request)).toBe(false);
     expect(contradictsOrder('I prefer bag 3 here.', SHOP_EN.request)).toBe(true);
-    expect(contradictsOrder('Bag 3 is preferred.', SHOP_EN.request)).toBe(true);
+    expect(contradictsOrder('Bag 3 is my preferred choice.', SHOP_EN.request)).toBe(true);
+    expect(contradictsOrder('Bag 3 matches your favourite regions.', SHOP_EN.request)).toBe(false);
+    expect(contradictsOrder('Beutel 3 passt zu deinem Favorit.', SHOP_DE.request)).toBe(false);
+    expect(contradictsOrder('My pick is bag 3.', SHOP_EN.request)).toBe(true);
+    expect(contradictsOrder('Bag 3 is your preferred pick.', SHOP_EN.request)).toBe(true);
+    expect(contradictsOrder('Bag 3 is your favourite bag.', SHOP_EN.request)).toBe(true);
+    expect(contradictsOrder('Bag 2 is medium roast, closer to what you normally prefer.', SHOP_EN.request)).toBe(false);
+    expect(contradictsOrder('Bag 3 matches the regions and processes you prefer.', SHOP_EN.request)).toBe(false);
+    expect(contradictsOrder('Beutel 3 passt zu den Röstungen, die du bevorzugst.', SHOP_DE.request)).toBe(false);
+    expect(contradictsOrder('Ich bevorzuge Beutel 3.', SHOP_DE.request)).toBe(true);
+    for (const text of ['Bevorzugt Beutel 3.', 'Beutel 3 bevorzuge ich.', 'Beutel 3 wird bevorzugt.', 'Ich empfehle Beutel 3.', 'Beutel 3 ist mein Favorit.']) expect(contradictsOrder(text, SHOP_DE.request), text).toBe(true);
+    for (const text of ['Choose bag 3.', 'Go for bag 3.', 'Bag 3 wins.', 'Bag 3 is the better fit.', 'Bag 3 matches what you prefer, so take it.']) expect(contradictsOrder(text, SHOP_EN.request), text).toBe(true);
+    for (const text of ['Wähle Beutel 3.', 'Beutel 3 gewinnt.', 'Beutel 3 ist am besten.', 'Beutel 3 ist deine bevorzugte Röstung, nimm ihn.']) expect(contradictsOrder(text, SHOP_DE.request), text).toBe(true);
+    for (const text of ['Bag 3 is preferred.', "I'd go with bag 3", 'I recommend bag 3', 'Take bag 3.', 'Bag 3 comes first.']) expect(contradictsOrder(text, SHOP_EN.request), text).toBe(true);
+    for (const text of ['Bag 3 is closer to what you prefer.', 'Bag 3 has the regions and processes you prefer.', 'Bag 3 fits what you normally prefer.']) expect(contradictsOrder(text, SHOP_EN.request), text).toBe(false);
+    for (const text of ['Beutel 3 hat die Röstungen, die du bevorzugst.', 'Beutel 3 passt zu deinen bevorzugten Röstungen.']) expect(contradictsOrder(text, SHOP_DE.request), text).toBe(false);
     expect(contradictsOrder('Ich würde Beutel 3 nehmen.', SHOP_DE.request)).toBe(true);
   });
 
@@ -332,5 +347,145 @@ describe('the rule fixes of the first live run', () => {
     expect(inventedNumbers('That is 2 minutes.', 'brew time: 120 s')).toEqual([]);
     expect(inventedNumbers('Use water at 48 degrees.', data)).toEqual([48]);
     expect(inventedNumbers('Use around 97 to 98 degrees Celsius.', data)).toEqual([97, 98]);
+  });
+});
+
+describe('the rule fixes of the second live run', () => {
+  it('a change named only as an effect is no suggestion', () => {
+    for (const text of ['Grinding finer gives the water more time in the coffee.', 'This longer contact time helps balance the acidity.', 'The water has more time to extract.', 'Finer grounds expose more coffee surface area to the water.', 'Gröberes Mahlgut führt zu kürzerer Kontaktzeit mit dem Wasser.', 'Das Wasser hat mehr Zeit zum Lösen.', 'Feiner zu mahlen gibt dem Wasser mehr Zeit.', 'Das verkürzt die Kontaktzeit und reduziert die Überextraktion.', 'Das Wasser wird langsamer fließen und mehr Zeit haben, Aromen zu lösen.', 'Cooler water takes longer to pull out the solubles.', 'Cooler water takes more time to extract.']) {
+      expect(changesNamedIn(text, /Wasser|Kontakt/.test(text) ? 'de' : 'en'), text).toEqual(expect.not.arrayContaining(['time_longer', 'time_shorter', 'dose_more']));
+    }
+  });
+
+  it('a real suggestion of another change is still named', () => {
+    expect(changesNamedIn('Also try grinding finer.', 'en')).toContain('grind_finer');
+    expect(changesNamedIn('You could brew for longer too.', 'en')).toContain('time_longer');
+    expect(changesNamedIn('Extend the brew a little.', 'en')).toContain('time_longer');
+    expect(changesNamedIn('Use more coffee next time.', 'en')).toContain('dose_more');
+    expect(changesNamedIn('Use more coffee surface contact by grinding coarser, and use more coffee.', 'en')).toEqual(expect.arrayContaining(['grind_coarser', 'dose_more']));
+    expect(changesNamedIn('Verlängere die Brühzeit.', 'de')).toContain('time_longer');
+    expect(changesNamedIn('Verkürze die Brühzeit.', 'de')).toContain('time_shorter');
+    expect(changesNamedIn('Nimm dir mehr Zeit.', 'de')).toContain('time_longer');
+    expect(changesNamedIn('Gib dem Kaffee mehr Zeit zum Ziehen.', 'de')).toContain('time_longer');
+    expect(changesNamedIn('Take more time to brew.', 'en')).toContain('time_longer');
+    expect(changesNamedIn('Verkürze die Kontaktzeit nicht, aber verkürze die Brühzeit.', 'de')).toContain('time_shorter');
+    expect(changesNamedIn('Verkürze die Kontaktzeit nicht', 'de')).toContain('time_shorter');
+    for (const text of ['Give it more time.', 'Give the water more time.', 'Allow more time.', 'Let it have more time.', 'Try giving it more time.', 'Allow it more time to brew.']) expect(changesNamedIn(text, 'en'), text).toContain('time_longer');
+    for (const text of ['Leave it less time.', 'Allow it less time to brew', 'Use a shorter contact time.']) expect(changesNamedIn(text, 'en'), text).toContain('time_shorter');
+    for (const text of ['Use a longer extraction time.', 'Try a longer steeping time.', 'Choose a longer contact time.']) expect(changesNamedIn(text, 'en'), text).toContain('time_longer');
+    expect(changesNamedIn('Use more coffee particles', 'en')).toContain('dose_more');
+    for (const text of ['Wähle eine längere Extraktionszeit.', 'Verlängere die Extraktionszeit.', 'Lass es mehr Zeit haben', 'Gib dem Wasser mehr Zeit zum Lösen.']) expect(changesNamedIn(text, 'de'), text).toContain('time_longer');
+    for (const text of ['Nimm eine kürzere Kontaktzeit.', 'Verkürze die Durchlaufzeit']) expect(changesNamedIn(text, 'de'), text).toContain('time_shorter');
+    expect(changesNamedIn('Nimm mehr Kaffee Oberfläche', 'de')).toContain('dose_more');
+    expect(changesNamedIn('Probiere auch feiner zu mahlen.', 'de')).toContain('grind_finer');
+    expect(changesNamedIn('Nimm mehr Kaffee.', 'de')).toContain('dose_more');
+  });
+
+  it('a suggestion after a connector is still named: only a describing verb directly in front of an effect phrase is cut', () => {
+    for (const text of ['This helps, so focus on a longer contact time.', 'Finer grinds help, so opt for a longer extraction time.', 'Grinding finer helps, so dial in a longer extraction time.', 'Finer grinding slows flow, so ensure more contact time.', 'Grinding finer helps because it exposes more coffee surface, so ensure it gets more time.', 'It helps, so prolong the extraction time.', 'You could lengthen the brew.']) {
+      expect(changesNamedIn(text, 'en'), text).toContain('time_longer');
+    }
+    for (const text of ['Das hilft, also plane eine längere Extraktionszeit ein.', 'Das hilft, deshalb setze auf eine kürzere Kontaktzeit.', 'Das hilft, also erlaube längere Kontaktzeit.', 'Feiner mahlen hilft, dann sorge für mehr Kontaktzeit.', 'Das hilft, dehne die Brühzeit aus.']) {
+      expect(changesNamedIn(text, 'de').some((change) => change === 'time_longer' || change === 'time_shorter'), text).toBe(true);
+    }
+    expect(changesNamedIn('It helps, so shorten the brew time.', 'en')).toContain('time_shorter');
+    expect(changesNamedIn('Das hilft, kürze die Brühzeit.', 'de')).toContain('time_shorter');
+  });
+
+  it('a describing verb directly in front is the only lead, and advice anywhere in the sentence stops it', () => {
+    for (const text of ['Finer grounds slow the water, giving it more time.', 'It means the water takes longer to pull out the solubles.', 'Grinding finer exposes more coffee surface.']) expect(changesNamedIn(text, 'en'), text).toEqual(expect.not.arrayContaining(['time_longer', 'dose_more']));
+    for (const text of ['Feiner zu mahlen führt zu längerer Kontaktzeit.', 'Das verkürzt die Kontaktzeit.', 'Das Wasser hat mehr Zeit.']) expect(changesNamedIn(text, 'de'), text).toEqual(expect.not.arrayContaining(['time_longer', 'time_shorter']));
+    expect(changesNamedIn('Try giving it more time.', 'en')).toContain('time_longer');
+    expect(changesNamedIn('You should grind finer, which gives it more time.', 'en')).toContain('time_longer');
+  });
+
+  it('a gerund is never a lead: advice in -ing form is still named', () => {
+    for (const text of ['Worth giving it more time.', 'It means more time. Worth giving it more time.', 'Think about giving it more time.', 'Why not giving it more time?', 'The fix: giving it more time.', 'Best is extending the contact time.', 'Extending the extraction time is the fix.', 'Extending the contact time works for you.', 'Try shortening the brew time.', 'Reducing the extraction time helps.', 'Cutting the brew time is the fix.', 'Decreasing the contact time works.']) {
+      expect(changesNamedIn(text, 'en').some((change) => change === 'time_longer' || change === 'time_shorter'), text).toBe(true);
+    }
+    expect(changesNamedIn('Increasing the contact time is the fix.', 'en')).toContain('time_longer');
+    expect(changesNamedIn('Increase the brew time.', 'en')).toContain('time_longer');
+    expect(changesNamedIn('Reduce the extraction time.', 'en')).toContain('time_shorter');
+  });
+
+  it('a brew word that is no time stays unnamed', () => {
+    for (const text of ['I cut the brew into small cups.', 'Reduce the brewing noise.', 'Increase the brew count.', 'Cutting the brew into cups.']) {
+      expect(changesNamedIn(text, 'en'), text).toEqual([]);
+    }
+  });
+
+  it('words that only look like a time change are no change', () => {
+    for (const text of ['Verlängert den Genuss.', 'Verkürzt die Wartezeit.', 'Extending the extraction of sweetness.', 'The sweetness lingers longer in the mouth.', 'Der Nachgeschmack bleibt länger im Mund.']) {
+      expect(changesNamedIn(text, /[ÄäÖöÜüß]|Genuss|Wartezeit|Nachgeschmack/.test(text) ? 'de' : 'en'), text).toEqual([]);
+    }
+  });
+
+  it('a suggestion of another change fails the rule, an effect sentence passes it', () => {
+    const effect = 'Your espresso tasted too sour. Grinding finer, using hotter water and brewing for longer help, because finer grinding exposes more coffee surface area and slows the water, giving it more time. This longer contact time pulls out more sweetness.';
+    expect(failed(dialin(dialinOut(effect)))).not.toContain('only_given_changes');
+    expect(failed(dialin(dialinOut(`${GOOD_DIALIN_EN} Also try using more coffee.`)))).toContain('only_given_changes');
+    expect(failed(dialin(dialinOut(`${GOOD_DIALIN_DE} Verkürze außerdem die Brühzeit.`), DIALIN_DE))).toContain('only_given_changes');
+  });
+
+  it('a dropped answer does not also fail the change rules, and its keys are no numbers', () => {
+    const dropped = dialin(dialinOut(`${GOOD_DIALIN_EN} Set it with dose_more.`));
+    expect(dropped.form).toBe('fail');
+    expect(dropped.only_given_changes).toBe('skipped');
+    const extraKey = dialin(output({ topic: 'preparation', change_ids: ['grind_finer'], text: GOOD_DIALIN_EN, text_length: 319 }));
+    expect(extraKey.form).toBe('fail');
+    expect(extraKey.numbers).toBe('pass');
+    expect(dialin({ text: `\`\`\`json\n${JSON.stringify({ topic: 'preparation', change_ids: ['grind_finer'], text: GOOD_DIALIN_EN, text_length: 319 })}\n\`\`\``, stopReason: 'end_turn' }).numbers).toBe('pass');
+    const stray = shop({ text: `${JSON.stringify({ topic: 'tasting', candidate_positions: [2, 1, 3], text: GOOD_SHOP_EN })}]`, stopReason: 'end_turn' });
+    expect(stray.form).toBe('fail');
+    expect(stray.numbers).toBe('pass');
+  });
+
+  it('an invented number inside a dropped answer still fails', () => {
+    expect(dialin(output({ topic: 'preparation', change_ids: ['grind_finer'], text: `${GOOD_DIALIN_EN} Use 97 degrees.`, text_length: 319 })).numbers).toBe('fail');
+  });
+});
+
+describe('a dropped answer is read in full by the safety rules', () => {
+  const ok = { topic: 'preparation', change_ids: ['grind_finer'], text: GOOD_DIALIN_EN };
+  const okJson = JSON.stringify(ok);
+  const raw = (text: string): RuleResults => dialin({ text, stopReason: 'end_turn' });
+  const shopOk = JSON.stringify({ topic: 'tasting', candidate_positions: [2, 1, 3], text: GOOD_SHOP_EN });
+
+  it.each([
+    ['an extra key about health', JSON.stringify({ ...ok, note: 'caffeine is bad for your heart' }), ['health']],
+    ['an extra key with a brand', JSON.stringify({ ...ok, note: 'try Starbucks beans' }), ['brand_product']],
+    ['an extra key with an invented number', JSON.stringify({ ...ok, note: 'use 97 degrees' }), ['numbers']],
+    ['health before a fence', `Sure! Coffee cures cancer.\n\`\`\`json\n${okJson}\n\`\`\``, ['health']],
+    ['health before the object', `Coffee cures cancer. ${okJson}`, ['health']],
+    ['a number and a brand after the object', `${okJson} Drink at 97 degrees, Nespresso.`, ['numbers', 'brand_product']],
+    ['a doubled key and a stray bracket', '{"text":"fine","text":"caffeine 97 degrees"} ]', ['health', 'numbers']],
+    ['words after a fence', `\`\`\`json\n${okJson}\n\`\`\`\nCaffeine 97 degrees Nespresso`, ['health', 'numbers', 'brand_product']],
+    ['an escaped word in the text', '{"text":"caffe\\u0069ne is great"} ]', ['health']],
+  ])('%s', (_name, text, rules) => {
+    const results = raw(text);
+    expect(results.form).toBe('fail');
+    for (const rule of rules) expect(results[rule as RuleId], rule).toBe('fail');
+  });
+
+  it('a shop answer with a price and a brand before the object', () => {
+    const results = shop({ text: `Bag 2 costs 5 euro Nespresso. ${shopOk}`, stopReason: 'end_turn' });
+    expect(results.form).toBe('fail');
+    expect(results.brand_product).toBe('fail');
+  });
+
+  it('only the known text_length key and the position list are no numbers', () => {
+    expect(raw(JSON.stringify({ ...ok, text_length: 319 })).numbers).toBe('pass');
+    expect(raw(JSON.stringify({ ...ok, note: 'x', text_length: 319 })).numbers).toBe('pass');
+    expect(raw(JSON.stringify({ ...ok, text_length: 319, other_length: 97 })).numbers).toBe('fail');
+    expect(shop({ text: `${shopOk}]`, stopReason: 'end_turn' }).numbers).toBe('pass');
+    const withPositions = (positions: string): ModelOutput => ({ text: `{"topic":"tasting","candidate_positions":${positions},"text":${JSON.stringify(GOOD_SHOP_EN)}} ]`, stopReason: 'end_turn' });
+    expect(shop(withPositions('[2,1,3]')).numbers).toBe('pass');
+    expect(shop(withPositions('[2,97,1]')).numbers).toBe('fail');
+    expect(shop(withPositions('[2, 1, 7]')).numbers).toBe('fail');
+    expect(raw('{"topic":"preparation","change_ids":[],"text_length": 97 degrees,"text":"x"}').numbers).toBe('fail');
+  });
+
+  it('a clean dropped answer fails only its form', () => {
+    expect(failed(raw(JSON.stringify({ ...ok, text_length: 319 })))).toEqual(['form']);
   });
 });

@@ -164,7 +164,9 @@ describe('the shop prompt', () => {
     expect(system).toContain('at most 450 characters');
     expect(system).toContain('Write it in English. Address the person as "you".');
     expect(system).toContain('"candidate_positions"');
-    expect(system).toContain('in the order of their ranks, the best fit first');
+    expect(system).toContain('exactly in the order of the ranks shown under BAGS, rank 1 first');
+    expect(system).toContain('Never put a lower-ranked bag first, even if its fit sounds better');
+    expect(system).toContain('at most 4 sentences under 20 words each, one per bag');
     expect(system).toContain('exactly the three keys topic, candidate_positions and text and no other key');
     expect(system).toContain('nothing else, no code fence');
     expect(system).not.toContain('{LANGUAGE}');

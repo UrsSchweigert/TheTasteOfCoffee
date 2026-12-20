@@ -7343,3 +7343,13 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - The eval rules no longer fail the false positives of the first live run (a "preference" as a pick word, "fängst" as a health word, "gut für dich" as a fit statement, an exact conversion of a given time), with unit tests that keep catching the real bad cases; word lists use a Unicode-aware word boundary.
   - Both prompts forbid other changes and numbers that are not given; the shop prompt asks for at most 450 characters, positions in rank order and no other keys; refusal of off-topic data is unchanged.
   - The output cap is 500 tokens everywhere (infra, backend ceiling, eval script) with the reservation arithmetic and tests updated; the decisions are in the ADR 0078 addendum of 2026-12-20. A live run of the quality set (owner, about 0.17 USD) is the check of the prompt changes.
+
+### M15-T29 Coach tuning after the second live run: change-word rules, pick word, prompts
+- status: done
+- owner: backend-engineer
+- batch: alone
+- depends: M15-T28
+- acceptance:
+  - The eval rules no longer fail an effect sentence ("longer contact time", "giving it more time", "more coffee surface"), the verb "prefer" as a taste word, a dropped answer's change rules, or the numbers of a malformed answer's keys; real suggestions of another change (en and de) still fail; tests for both sides.
+  - The dial-in prompt says never to write an id such as dose_more in the text; the shop prompt asks for at most 4 short sentences, positions in rank order and no lower-ranked bag as the best match; the system part stays identical per language and under the input bound; refusal of off-topic data is unchanged.
+  - The second live run (78 of 103) is recorded in the ADR 0078 addendum. A new live run is the check of the prompt changes. No retry (owner cost decision).

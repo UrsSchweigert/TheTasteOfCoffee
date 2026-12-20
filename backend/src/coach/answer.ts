@@ -102,7 +102,7 @@ type FormCheck<T> = { readonly ok: true; readonly topic: CoachTopic; readonly it
  * case) from a trimmed text. Anything else is returned as it is: text outside the fence, a second
  * fence or a fence inside the object leaves the text that the strict checks then refuse.
  */
-function unfenced(trimmed: string): string {
+export function unfenced(trimmed: string): string {
   const match = /^```(?:json)?[ \t]{0,8}\r?\n?([\s\S]*?)\r?\n?```$/i.exec(trimmed);
   if (match?.[1] === undefined) return trimmed;
   const inner = match[1].trim();
