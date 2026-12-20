@@ -351,15 +351,6 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Tests (Vitest with jsdom) for each view's rendering from fixed responses and for the confirm flow; a test that the built page loads no external script or style; labels are ids mapped from the contract's vocabulary, not free text, except the feedback message (text content only, never HTML-injected: a test with a message containing markup).
   - Not deployed by this task.
 
-### M4-T40b Admin page: proposals, automated decisions, overrides and bean states
-- status: todo
-- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
-- implements: ADR 0048; M4-T40 (owner request of 2026-11-30; split 2026-12-20)
-- depends: M4-T40a
-- acceptance:
-  - A list of the automated decisions as cards, each with its reason id, rule version and an override button; approve or reject a proposal and set a bean state, each through dry run and the shared confirm flow.
-  - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
-
 ### M4-T40c Admin page: subscriptions, users and data requests
 - status: todo
 - owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
@@ -397,6 +388,15 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Adds the confirmation of a `suggest_verify` proposal to `POST /admin/proposal_decisions` (M4-T37 answers 400 for it, because verifying a bean is a catalogue write): the verify, the closing marker and the audit record in one transaction, tests for dry run, stale and replay.
   - Rules-only validation of unverified beans (catalogue plausibility: ids valid, attribute combinations possible, duplicate barcode) produces decisions with reason ids and a rule version, written as audit records and listed on the admin page; the owner starts a run from the admin page (one button, a dry-run count first); nothing runs on a schedule.
   - If approved: the model step only proposes (a decision id plus reason id), never writes a catalogue change itself; the input is the bean's ids and catalogue strings from Open Food Facts that are not user text; the call goes to the EU region with the AWS SDK (no third-party SDK that sends data), a per-run cap and a stage-configured monthly ceiling that stops runs; a test with a fake model client for cap, ceiling and proposal-only behaviour.
+
+### M4-T59 Contract and admin page: the override rules and the decisions list
+- status: todo (2026-12-20: found in the review of M4-T40b)
+- owner: contract-keeper, then backend-engineer
+- depends: M4-T40b
+- implements: ADR 0048; M4-T40 follow-up
+- acceptance:
+  - `contract-keeper`: `POST /admin/overrides` and its dry run document their 400 cases: a record that is not `decided` (an open proposal), an operator record, a brand-link record, an already overridden or closed record. Optionally a `GET /admin/decisions` route, or a filter on `/admin/audit`, that lists decided automated decisions not yet overridden.
+  - `backend-engineer`: the Decisions view shows Override only where the server would accept it, and the 400 wording says "outside its range, already decided, or it changes nothing" (neutral), with its own text for a verify on a bean that is no longer unverified; the reasons offered follow the action (`confirmed_abuse` only for hide and block, `restored` only for show and override). Tests follow.
 
 ### M4-T51 Backend and infra: the nightly rebuild reads the stored thresholds
 - status: todo

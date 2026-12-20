@@ -39,6 +39,8 @@ export interface AuditRecord {
   readonly reason_id: string;
   readonly version: string;
   readonly counts?: Counts;
+  /** The audit id of the record this one overrides (only on an override record). */
+  readonly overrides?: string;
 }
 
 export interface AuditPage {
@@ -93,8 +95,10 @@ export function parseRebuildStatus(value: unknown): RebuildStatus | undefined {
   return { healthy: value.healthy, last_run: { run_id: run.run_id, at: run.at, outcome: run.outcome, duration_s: run.duration_s, counts, alarm: run.alarm } };
 }
 
+const AUDIT_KEYS = ['audit_id', 'at', 'actor', 'process_id', 'subject_kind', 'subject_id', 'mode', 'decision_id', 'reason_id', 'version', 'counts', 'overrides', 'operator_id', 'shop_kind', 'chain_id'];
+
 function parseAuditRecord(value: unknown): AuditRecord | undefined {
-  if (!isObj(value)) return undefined;
+  if (!isObj(value) || !only(value, AUDIT_KEYS)) return undefined;
   const v = value;
   if (
     typeof v.audit_id !== 'string' || !ULID.test(v.audit_id) ||
@@ -114,9 +118,11 @@ function parseAuditRecord(value: unknown): AuditRecord | undefined {
     audit_id: v.audit_id, at: v.at, actor: v.actor, process_id: v.process_id, subject_kind: v.subject_kind,
     subject_id: v.subject_id, mode: v.mode, decision_id: v.decision_id, reason_id: v.reason_id, version: v.version,
   };
-  if (v.counts === undefined) return base;
+  if (v.overrides !== undefined && !(typeof v.overrides === 'string' && ULID.test(v.overrides))) return undefined;
+  const withOverrides = typeof v.overrides === 'string' ? { ...base, overrides: v.overrides } : base;
+  if (v.counts === undefined) return withOverrides;
   const counts = parseCounts(v.counts);
-  return counts === undefined ? undefined : { ...base, counts };
+  return counts === undefined ? undefined : { ...withOverrides, counts };
 }
 
 export function parseAuditPage(value: unknown): AuditPage | undefined {
@@ -839,6 +845,8 @@ export interface ThresholdChange {
 
 export interface DryRunEffect {
   readonly items_affected: number;
+  readonly from_state?: string;
+  readonly to_state?: string;
   readonly from_value?: number;
   readonly to_value?: number;
 }
@@ -917,6 +925,8 @@ export function parseDryRun(value: unknown): DryRun | undefined {
   if (typeof value.confirmation_id !== 'string' || !ULID.test(value.confirmation_id) || !isTime(value.expires_at) || !isObj(value.effect)) return undefined;
   const e = value.effect;
   if (!isBounded(e.items_affected)) return undefined;
+  if (e.from_state !== undefined && !isId('bean_states', e.from_state)) return undefined;
+  if (e.to_state !== undefined && !isId('bean_states', e.to_state)) return undefined;
   if (e.from_value !== undefined && !isThresholdValue(e.from_value)) return undefined;
   if (e.to_value !== undefined && !isThresholdValue(e.to_value)) return undefined;
   return {
@@ -924,10 +934,59 @@ export function parseDryRun(value: unknown): DryRun | undefined {
     expires_at: value.expires_at,
     effect: {
       items_affected: e.items_affected,
+      ...(typeof e.from_state === 'string' ? { from_state: e.from_state } : {}),
+      ...(typeof e.to_state === 'string' ? { to_state: e.to_state } : {}),
       ...(typeof e.from_value === 'number' ? { from_value: e.from_value } : {}),
       ...(typeof e.to_value === 'number' ? { to_value: e.to_value } : {}),
     },
   };
+}
+
+// ---- Moderated beans, proposals, overrides (contracts/admin.openapi.yaml, M4-T40b) ----
+
+export interface ModeratedBean {
+  readonly bean_id: string;
+  readonly state: string;
+  readonly audit_id: string;
+  readonly since: string;
+}
+
+export interface ModeratedBeanPage {
+  readonly items: readonly ModeratedBean[];
+  readonly next_cursor?: string;
+}
+
+export interface BeanStateChange {
+  readonly bean_id: string;
+  readonly state: string;
+  readonly reason_id: string;
+}
+
+export interface ProposalDecision {
+  readonly proposal_id: string;
+  readonly confirm: boolean;
+  readonly reason_id: string;
+}
+
+export interface OverrideRequest {
+  readonly overrides: string;
+  readonly reason_id: string;
+}
+
+function parseModeratedBean(value: unknown): ModeratedBean | undefined {
+  if (!isObj(value) || !only(value, ['bean_id', 'state', 'audit_id', 'since'])) return undefined;
+  if (typeof value.bean_id !== 'string' || !ULID.test(value.bean_id)) return undefined;
+  if (!isId('bean_states', value.state) || typeof value.audit_id !== 'string' || !ULID.test(value.audit_id) || !isTime(value.since)) return undefined;
+  return { bean_id: value.bean_id, state: value.state as string, audit_id: value.audit_id, since: value.since };
+}
+
+export function parseModeratedBeanPage(value: unknown): ModeratedBeanPage | undefined {
+  if (!isObj(value) || !only(value, ['items', 'next_cursor'])) return undefined;
+  const list = parseList(value, 100, parseModeratedBean);
+  if (list === undefined) return undefined;
+  if (value.next_cursor === undefined) return list;
+  if (typeof value.next_cursor !== 'string' || !CURSOR.test(value.next_cursor)) return undefined;
+  return { items: list.items, next_cursor: value.next_cursor };
 }
 
 export function parseApplied(value: unknown): Applied | undefined {
@@ -1050,6 +1109,48 @@ export class AdminApi {
     const query: Record<string, string> = { from, to };
     if (placementId !== undefined) query.placement_id = placementId;
     return this.get('/admin/placement_counters', query, parsePlacementCounters);
+  }
+
+  /** Open rules proposals, newest first (records with mode proposed). */
+  public proposals(cursor?: string): Promise<ReadResult<AuditPage>> {
+    return this.get('/admin/proposals', cursor === undefined ? {} : { cursor }, parseAuditPage);
+  }
+
+  /** Beans that are hidden or blocked; one state when `state` is given. */
+  public moderatedBeans(state?: string, cursor?: string): Promise<ReadResult<ModeratedBeanPage>> {
+    const query: Record<string, string> = {};
+    if (state !== undefined) query.state = state;
+    if (cursor !== undefined) query.cursor = cursor;
+    return this.get('/admin/moderated_beans', query, parseModeratedBeanPage);
+  }
+
+  public dryRunBeanState(change: BeanStateChange): Promise<WriteResult<DryRun>> {
+    return this.send('POST', '/admin/bean_states/dry_run', { bean_id: change.bean_id, state: change.state, reason_id: change.reason_id }, parseDryRun);
+  }
+
+  public setBeanState(change: BeanStateChange, confirmationId: string): Promise<WriteResult<Applied>> {
+    return this.send('POST', '/admin/bean_states', { bean_id: change.bean_id, state: change.state, reason_id: change.reason_id, confirmation_id: confirmationId }, parseApplied);
+  }
+
+  public dryRunProposalDecision(decision: ProposalDecision): Promise<WriteResult<DryRun>> {
+    return this.send('POST', '/admin/proposal_decisions/dry_run', { proposal_id: decision.proposal_id, confirm: decision.confirm, reason_id: decision.reason_id }, parseDryRun);
+  }
+
+  public decideProposal(decision: ProposalDecision, confirmationId: string): Promise<WriteResult<Applied>> {
+    return this.send(
+      'POST',
+      '/admin/proposal_decisions',
+      { proposal_id: decision.proposal_id, confirm: decision.confirm, reason_id: decision.reason_id, confirmation_id: confirmationId },
+      parseApplied,
+    );
+  }
+
+  public dryRunOverride(request: OverrideRequest): Promise<WriteResult<DryRun>> {
+    return this.send('POST', '/admin/overrides/dry_run', { overrides: request.overrides, reason_id: request.reason_id }, parseDryRun);
+  }
+
+  public overrideDecision(request: OverrideRequest, confirmationId: string): Promise<WriteResult<Applied>> {
+    return this.send('POST', '/admin/overrides', { overrides: request.overrides, reason_id: request.reason_id, confirmation_id: confirmationId }, parseApplied);
   }
 
   public thresholds(): Promise<ReadResult<readonly Threshold[]>> {
