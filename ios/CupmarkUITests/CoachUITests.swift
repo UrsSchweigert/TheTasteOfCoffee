@@ -123,37 +123,64 @@ final class CoachUITests: XCTestCase {
         XCTAssertFalse(UITestKit.element("coach-answer", in: app).exists)
     }
 
-    /// Each limit and failure is one plain sentence; the rules stay and nothing crashes.
+    /// Each refusal is one plain sentence, in a launch of its own so that no single test runs long.
     @MainActor
-    func testEachRefusalIsOnePlainSentence() throws {
-        let cases: [(mode: String, sentence: String, buttonStays: Bool)] = [
-            ("busy", "The coach is busy. Wait a few seconds and try again.", true),
-            ("short_window", "You have asked a lot just now. Try again later.", true),
-            ("day_limit", "You have asked a lot just now. Try again later.", true),
-            ("allowance_used_up", "Your coaching credits for this month are used up.", false),
-            ("not_available", "The coach is not available right now.", false),
-            ("unusable", "No explanation is available this time.", true),
-            ("offline", "The coach needs an internet connection.", true),
-            ("bad_text", "No explanation is available this time.", true),
-        ]
-        for item in cases {
-            let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments(item.mode))
-            rateTooSour(app)
-            XCTAssertTrue(explain(app).waitForExistence(timeout: 15), "\(item.mode): no button")
-            explain(app).tap()
-            let notice = UITestKit.element("coach-notice", in: app)
-            XCTAssertTrue(notice.waitForExistence(timeout: 30), "\(item.mode): no sentence")
-            XCTAssertEqual(notice.label, item.sentence, item.mode)
-            XCTAssertTrue(UITestKit.element("rating-next-time", in: app).exists, "\(item.mode): the rules stay")
-            XCTAssertFalse(UITestKit.element("coach-answer", in: app).exists, item.mode)
-            if item.buttonStays {
-                XCTAssertTrue(explain(app).waitForExistence(timeout: 5), "\(item.mode): the button is gone")
-            } else {
-                XCTAssertFalse(explain(app).exists, "\(item.mode): the button stays although the coach said no")
-            }
-            XCTAssertTrue(app.buttons["rating-result-done"].exists, item.mode)
-            app.terminate()
+    func testRefusalBusy() throws {
+        try checkRefusal("busy", "The coach is busy. Wait a few seconds and try again.", buttonStays: true)
+    }
+
+    @MainActor
+    func testRefusalShortWindow() throws {
+        try checkRefusal("short_window", "You have asked a lot just now. Try again later.", buttonStays: true)
+    }
+
+    @MainActor
+    func testRefusalDayLimit() throws {
+        try checkRefusal("day_limit", "You have asked a lot just now. Try again later.", buttonStays: true)
+    }
+
+    @MainActor
+    func testRefusalAllowanceUsedUp() throws {
+        try checkRefusal("allowance_used_up", "Your coaching credits for this month are used up.", buttonStays: false)
+    }
+
+    @MainActor
+    func testRefusalNotAvailable() throws {
+        try checkRefusal("not_available", "The coach is not available right now.", buttonStays: false)
+    }
+
+    @MainActor
+    func testRefusalUnusableAnswer() throws {
+        try checkRefusal("unusable", "No explanation is available this time.", buttonStays: true)
+    }
+
+    @MainActor
+    func testRefusalOffline() throws {
+        try checkRefusal("offline", "The coach needs an internet connection.", buttonStays: true)
+    }
+
+    @MainActor
+    func testRefusalBadText() throws {
+        try checkRefusal("bad_text", "No explanation is available this time.", buttonStays: true)
+    }
+
+    @MainActor
+    private func checkRefusal(_ mode: String, _ sentence: String, buttonStays: Bool) throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments(mode))
+        rateTooSour(app)
+        XCTAssertTrue(explain(app).waitForExistence(timeout: 15), "\(mode): no button")
+        explain(app).tap()
+        let notice = UITestKit.element("coach-notice", in: app)
+        XCTAssertTrue(notice.waitForExistence(timeout: 30), "\(mode): no sentence")
+        XCTAssertEqual(notice.label, sentence, mode)
+        XCTAssertTrue(UITestKit.element("rating-next-time", in: app).exists, "\(mode): the rules stay")
+        XCTAssertFalse(UITestKit.element("coach-answer", in: app).exists, mode)
+        if buttonStays {
+            XCTAssertTrue(explain(app).waitForExistence(timeout: 5), "\(mode): the button is gone")
+        } else {
+            XCTAssertFalse(explain(app).exists, "\(mode): the button stays although the coach said no")
         }
+        XCTAssertTrue(app.buttons["rating-result-done"].exists, mode)
     }
 
     /// When the status says not available there is no button and no error.

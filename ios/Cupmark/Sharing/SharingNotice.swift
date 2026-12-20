@@ -64,9 +64,28 @@ final class SharingNoticeModel {
 
     @ObservationIgnored private let marker: SharingNoticeMarker
 
+    @ObservationIgnored private var observers: NotificationObservers?
+
     init(store: AccountStore, marker: SharingNoticeMarker = .standard) {
         self.store = store
         self.marker = marker
+    }
+
+    /// Reads the state again whenever the sync's state or the store changes, for as long as the model lives (also while
+    /// the shelf is covered by another screen). Safe to call twice.
+    func startObserving() {
+        guard observers == nil else {
+            return
+        }
+        let center = NotificationCenter.default
+        observers = NotificationObservers([
+            center.addObserver(forName: SharingSyncState.didChangeNotification, object: store.shared.sharing, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refresh() }
+            },
+            center.addObserver(forName: AccountStore.didSaveNotification, object: store, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refresh() }
+            },
+        ])
     }
 
     /// Reads the state again and sets `current` when a notice is due. Called at the start of the screen, when the app
@@ -170,18 +189,14 @@ private struct SharingNoticeModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task {
+                // The observers are in place before the first read, so a change that lands between the two is not lost.
+                model.startObserving()
                 model.refresh()
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     model.refresh()
                 }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: SharingSyncState.didChangeNotification, object: model.store.shared.sharing).receive(on: DispatchQueue.main)) { _ in
-                model.refresh()
-            }
-            .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: model.store)) { _ in
-                model.refresh()
             }
             .sheet(item: Binding(get: { model.current.map(SharingNoticeItem.init) }, set: { _ in }), onDismiss: {
                 // After the dismissal finished, so a second sheet (the shelf statistics choice) is not dropped.
@@ -203,5 +218,19 @@ extension View {
     /// The one-time sharing notice of `store`'s account (ADR 0102). It is built only while both switches are on.
     func sharingNotice(store: AccountStore, marker: SharingNoticeMarker = .standard) -> some View {
         modifier(SharingNoticeModifier(store: store, marker: marker))
+    }
+}
+
+/// Holds notification observers and removes them when it goes away. A plain `deinit` is enough here: removing an
+/// observer is thread safe, and the older Swift of the CI toolchain has no `isolated deinit`.
+private final class NotificationObservers: @unchecked Sendable {
+    private let tokens: [any NSObjectProtocol]
+
+    init(_ tokens: [any NSObjectProtocol]) {
+        self.tokens = tokens
+    }
+
+    deinit {
+        tokens.forEach { NotificationCenter.default.removeObserver($0) }
     }
 }
