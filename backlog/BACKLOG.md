@@ -3689,23 +3689,12 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
 | alone (docs, done) | M15-T35 | ADR addendum, docs/04, 05, 06, lawyer note |
 | alone (human) | M15-T36 | owner confirms the brew-route limits |
 | alone (contract, done) | M15-T37 | contract-keeper first |
-| alone (backend) | M15-T38 | prompt, answer form, content checks, route |
+| alone (backend, done) | M15-T38 | prompt, answer form, content checks, route |
 | alone (backend, store) | M15-T39 | brew-session cap and brew windows; store change, on its own |
 | alone (infra) | M15-T40 | serve the route on the coach function |
 | alone (eval) | M15-T41 | quality case set, never run by CI |
 | ios-brew | M15-T42, T43 | model, then screen |
 | alone (human) | M15-T44 | dev deploy, live run, phone check |
-
-### M15-T38 Backend: the brew step prompt, answer form and content checks
-- status: todo
-- owner: backend-engineer
-- batch: alone
-- depends: M15-T37
-- implements: ADR 0078 addendum of 2026-12-20 (Help me brew)
-- acceptance:
-  - The route runs the same shared `explain` function as the dial-in and shop routes (same check order, consent, paid or trial gate, switch, status, credits, windows, lock, brake, global cap, deadline, one retry, no logging of text, no session record), with a step prompt template filled only from validated ids and numbers; the step's id is checked against the method's list; the system prompt keeps the topic limit, adds: word only this step, never mention another step, never start, stop or change a timer or an amount, never repeat or replace a safety instruction, no health, brand, product or price claims.
-  - The answer is checked by the fixed form (topic and text, at most the route's limit) and by the content checks: every number in the text is one of the request's numbers or an exact conversion (the module `numbers.ts`); a text that names another step id or word list of the other steps' actions is dropped; a dropped answer is asked for once more (the retry rule), then 502 `unusable_answer` and the app shows the fixed text.
-  - Tests with the fake model client: a good step, each drop rule, a safety step, an unknown step id, a step index out of range, no consent, free person, switch off, the retry, nothing logged, nothing stored; the worst-case prompt fits the input bound of `COACH_CONFIG` (a test, as for the shop prompt).
 
 ### M15-T39 Backend: the brew session cap and the brew route's windows
 - status: todo

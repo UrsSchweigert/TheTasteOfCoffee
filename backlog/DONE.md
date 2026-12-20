@@ -7434,6 +7434,17 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - Figures to write (ESTIMATE, Haiku 4.5, 1 credit = 0.0011 USD): planning figure at the size of one explanation (3 credits a step, 7 steps) 21 credits, 0.023 USD a brew, about 0.025 USD with the retry (+6 to 10 percent); at 6 to 8 steps 18 to 24 credits, 0.020 to 0.026 USD (0.021 to 0.028 with the retry); a lean step prompt (about 700 input and 100 output tokens, about 1.2 credits a step) would be about 8 to 10 credits, about 0.010 USD a brew; reserved worst case per request 4 credits (0.0044 USD), with a retry 8; worst case of one brew at the cap of 12 steps 48 credits reserved over the brew (36 typical). The prod cap of 20 USD covers about 700 to 950 brews a month at the planning figure (about 800 at 7 steps), fewer next to explanations and shop answers (the cap is shared); one paying person's 500 credits cover about 20 to 27 brews, a trial person's 150 about 6 to 8; the dev cap of 2 USD covers about 70 to 95 brews. The day limit of 60 credits is about 2 to 3 brews a day; the 3-minute window of 6 credits allows only 2 steps (conflict: M15-T36).
   - `scripts/check-no-free-text.sh` and the doc checks pass; no code changes.
 
+### M15-T38 Backend: the brew step prompt, answer form and content checks
+- status: done
+- owner: backend-engineer
+- batch: alone
+- depends: M15-T37
+- implements: ADR 0078 addendum of 2026-12-20 (Help me brew)
+- acceptance:
+  - The route runs the same shared `explain` function as the dial-in and shop routes (same check order, consent, paid or trial gate, switch, status, credits, windows, lock, brake, global cap, deadline, one retry, no logging of text, no session record), with a step prompt template filled only from validated ids and numbers; the step's id is checked against the method's list; the system prompt keeps the topic limit, adds: word only this step, never mention another step, never start, stop or change a timer or an amount, never repeat or replace a safety instruction, no health, brand, product or price claims.
+  - The answer is checked by the fixed form (topic and text, at most the route's limit) and by the content checks: every number in the text is one of the request's numbers or an exact conversion (the module `numbers.ts`); a text that names another step id or word list of the other steps' actions is dropped; a dropped answer is asked for once more (the retry rule), then 502 `unusable_answer` and the app shows the fixed text.
+  - Tests with the fake model client: a good step, each drop rule, a safety step, an unknown step id, a step index out of range, no consent, free person, switch off, the retry, nothing logged, nothing stored; the worst-case prompt fits the input bound of `COACH_CONFIG` (a test, as for the shop prompt).
+
 ### M15-T37 Contract: the brew step route
 - status: done
 - owner: contract-keeper

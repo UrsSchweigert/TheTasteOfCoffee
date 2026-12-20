@@ -34,7 +34,7 @@ export type AnswerRule = (typeof ANSWER_RULES)[number];
  * not in the admin contract's closed list of answer rules (CoachAnswerRule): they reach the log line, and the
  * session record only for the ids of ANSWER_RULES.
  */
-export const CONTENT_RULES = ['invented_numbers', 'positions_out_of_order', 'bag_not_in_request'] as const;
+export const CONTENT_RULES = ['invented_numbers', 'positions_out_of_order', 'bag_not_in_request', 'other_step'] as const;
 export type ContentRule = (typeof CONTENT_RULES)[number];
 /** Why an answer was dropped by the form check or by a content check. */
 export type DropRule = AnswerRule | ContentRule;
@@ -113,7 +113,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** What differs between the two answer forms: the key of the list that names what the text talks about, and how one item of it is read. */
+/** What differs between the list answer forms: the key of the list that names what the text talks about, and how one item of it is read. The brew step's form has no list. */
 interface ListForm<T> {
   readonly key: string;
   readonly maxItems: number;
@@ -137,11 +137,11 @@ export function unfenced(trimmed: string): string {
 }
 
 /**
- * The one check of the fixed form: one JSON object with exactly the keys `topic`, the list and `text`
+ * The one check of the fixed form: one JSON object with exactly the keys `topic`, the list (none in the brew step's form) and `text`
  * (the text may be left out only with the topic not_coffee). The list rules keep the ids
  * `bad_change_ids` and `change_not_in_request` for both forms (they are the admin contract's closed list).
  */
-function checkForm<T>(output: { readonly text: string; readonly stopReason: string }, language: Locale, form: ListForm<T>): FormCheck<T> {
+function checkForm<T>(output: { readonly text: string; readonly stopReason: string }, language: Locale, form: ListForm<T> | undefined): FormCheck<T> {
   if (output.stopReason !== COMPLETE_STOP_REASON) return { ok: false, rule: 'incomplete' };
   const raw = unfenced(output.text.trim());
   if (!raw.startsWith('{') || !raw.endsWith('}')) return { ok: false, rule: 'not_json' };
@@ -153,19 +153,22 @@ function checkForm<T>(output: { readonly text: string; readonly stopReason: stri
   }
   if (!isRecord(value)) return { ok: false, rule: 'not_json' };
   const keys = Object.keys(value);
-  if (keys.some((key) => !(key === 'topic' || key === 'text' || key === form.key)) || !keys.includes('topic') || !keys.includes(form.key)) return { ok: false, rule: 'other_keys' };
+  const listKey = form?.key;
+  if (keys.some((key) => !(key === 'topic' || key === 'text' || key === listKey)) || !keys.includes('topic') || (listKey !== undefined && !keys.includes(listKey))) return { ok: false, rule: 'other_keys' };
 
   const topic = CoachTopicSchema.safeParse(value.topic);
   if (!topic.success) return { ok: false, rule: 'unknown_topic' };
 
-  const ids = value[form.key];
-  if (!Array.isArray(ids) || ids.length > form.maxItems) return { ok: false, rule: 'bad_change_ids' };
   const items: T[] = [];
-  for (const id of ids as unknown[]) {
-    const parsed = form.parse(id);
-    if (parsed === undefined || items.includes(parsed)) return { ok: false, rule: 'bad_change_ids' };
-    if (!form.allowed.includes(parsed)) return { ok: false, rule: 'change_not_in_request' };
-    items.push(parsed);
+  if (form !== undefined) {
+    const ids = value[form.key];
+    if (!Array.isArray(ids) || ids.length > form.maxItems) return { ok: false, rule: 'bad_change_ids' };
+    for (const id of ids as unknown[]) {
+      const parsed = form.parse(id);
+      if (parsed === undefined || items.includes(parsed)) return { ok: false, rule: 'bad_change_ids' };
+      if (!form.allowed.includes(parsed)) return { ok: false, rule: 'change_not_in_request' };
+      items.push(parsed);
+    }
   }
 
   // not_coffee: the model's text, if any, is dropped and never returned.
@@ -221,4 +224,19 @@ export function checkShopAnswer(output: { readonly text: string; readonly stopRe
   });
   if (!checked.ok) return checked;
   return { ok: true, answer: { topic: checked.topic, candidate_positions: checked.items, ...(checked.text === undefined ? {} : { text: checked.text }) } };
+}
+
+export interface CheckedBrewAnswer {
+  readonly topic: CoachTopic;
+  /** Absent when the topic is `not_coffee`. */
+  readonly text?: string;
+}
+
+export type BrewAnswerCheck = { readonly ok: true; readonly answer: CheckedBrewAnswer } | { readonly ok: false; readonly rule: AnswerRule };
+
+/** The same check for the brew step's answer: exactly the keys `topic` and `text`, no list. Never throws. */
+export function checkBrewAnswer(output: { readonly text: string; readonly stopReason: string }, request: { readonly language: Locale }): BrewAnswerCheck {
+  const checked = checkForm<never>(output, request.language, undefined);
+  if (!checked.ok) return checked;
+  return { ok: true, answer: { topic: checked.topic, ...(checked.text === undefined ? {} : { text: checked.text }) } };
 }

@@ -1,8 +1,8 @@
 // The coach routes (M15-T7; ADR 0078 points 2, 3, 6, 10 and the addendum of 2026-12-09,
 // sections 1, 3, 5, 6): POST /coach/explanations, POST /coach/shop_explanations (addendum of
-// 2026-12-19) and GET /coach/status (contracts/openapi.yaml, postCoachExplanation,
-// postCoachShopExplanation and getCoachStatus). The two explanation routes run the same code below
-// with their own request, prompt and answer form.
+// 2026-12-19), POST /coach/brew_steps (addendum of 2026-12-20) and GET /coach/status (contracts/openapi.yaml,
+// postCoachExplanation, postCoachShopExplanation, postCoachBrewStep and getCoachStatus). The three explanation
+// routes run the same code below with their own request, prompt and answer form.
 //
 // Order of checks before any model call, each refusal before any credit is touched:
 //  1. token: the user id is the token's subject only (the router or createCoachApi reads it);
@@ -37,17 +37,19 @@
 import type { UserId } from '../auth/user-id.ts';
 import { userIdFromEvent } from '../auth/user-id.ts';
 import { computeEntitlement, isPaid } from '../entitlement/entitlement.ts';
-import { CoachExplanationRequestSchema, CoachExplanationSchema, CoachShopExplanationSchema, CoachShopRequestSchema, CoachStatusSchema } from '../generated/contract.ts';
-import type { CoachErrorCode, CoachExplanationRequest, CoachShopRequest, Entitlement } from '../generated/contract.ts';
+import { CoachBrewStepRequestSchema, CoachBrewStepSchema, CoachExplanationRequestSchema, CoachExplanationSchema, CoachShopExplanationSchema, CoachShopRequestSchema, CoachStatusSchema } from '../generated/contract.ts';
+import type { CoachBrewStepRequest, CoachErrorCode, CoachExplanationRequest, CoachShopRequest, Entitlement } from '../generated/contract.ts';
 import { AccountDeletedError, WriteConflictError } from '../repository/errors.ts';
 import type { ProfileRecord } from '../repository/repository.ts';
 import { empty, hasNoBody, json, parseBody, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
 import { methodRulesHold } from '../vocabulary/method-rules.ts';
+import { newUlid } from '../ids/ulid.ts';
 import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import { isRecordableRule, retryableDrop } from './answer.ts';
-import { checkDialinAnswer, checkShopContent } from './content-checks.ts';
-import type { CheckedAnswer, CheckedShopAnswer, DropRule } from './answer.ts';
+import { buildBrewPrompt, brewRulesHold } from './brew.ts';
+import { checkBrewContent, checkDialinAnswer, checkShopContent } from './content-checks.ts';
+import type { CheckedAnswer, CheckedBrewAnswer, CheckedShopAnswer, DropRule } from './answer.ts';
 import { COACH_FUNCTION_TIMEOUT_MS, MIN_MODEL_CALL_MS, MODEL_DEADLINE_MARGIN_MS, RETRY_LATEST_START_MS, RETRY_SETTLE_MARGIN_MS, UNITS_PER_CREDIT, unitsOf, wholeCredits } from './config.ts';
 import type { CoachConfig } from './config.ts';
 import { changesAllowed } from './dialin.ts';
@@ -153,6 +155,8 @@ export interface CoachRequestOptions {
   readonly clock?: () => number;
   /** The signal that fires after `ms`; for tests. Default AbortSignal.timeout. */
   readonly deadlineSignal?: (ms: number) => AbortSignal;
+  /** The brew session id the brew route returns when the request carried none; for tests. Default a new ULID. */
+  readonly newId?: () => string;
 }
 
 /**
@@ -228,7 +232,7 @@ interface ExplanationKind<Request, Answer> {
   /** `promptUser` is the user text of the prompt that was sent: the numbers of the data the answer may use. */
   readonly check: (output: CoachModelResponse, request: Request, promptUser: string) => { readonly ok: true; readonly answer: Answer } | { readonly ok: false; readonly rule: DropRule };
   /** The response body, parsed against the contract schema. */
-  readonly body: (answer: Answer, request: Request, credits: { readonly left: number; readonly allowance: number }) => { readonly success: true; readonly data: unknown } | { readonly success: false };
+  readonly body: (answer: Answer, request: Request, credits: { readonly left: number; readonly allowance: number }, context: { readonly now: Date; readonly newId?: () => string }) => { readonly success: true; readonly data: unknown } | { readonly success: false };
   readonly isNotCoffee: (answer: Answer) => boolean;
   /** The session record of an answer or a dropped answer; absent: this route keeps no session record (the switch is not even read). */
   readonly review?: (request: Request, result: { readonly answer: Answer } | { readonly rule: DropRule }, units: number) => CoachReviewEntry | undefined;
@@ -297,12 +301,31 @@ export function postCoachShopExplanation(deps: CoachDependencies | undefined, pr
 }
 
 /**
- * POST /coach/brew_steps (contract 0.46.0): a stub until the handler is built. It answers the closed code
- * not_available (503, nothing charged, nothing read from the request), so the route table matches the contract and the app
- * shows the fixed step texts. No handler logic: no check, no model call, no store access.
+ * The brew step: the same flow with its own request, prompt and answer form `{topic, text}`, and no session record
+ * (the review switch is not even read). The numbers of the response that depend on the brew session cap are not
+ * counted yet: `brew_session` is the request's id, or a new id when it had none, and `steps_left` is the steps of the
+ * brew after this one (the count the request gives); nothing is kept per session, so the id is neither remembered nor checked.
  */
-export function postCoachBrewStep(): Promise<CoachOutcome> {
-  return Promise.resolve(NOT_AVAILABLE());
+const BREW: ExplanationKind<CoachBrewStepRequest, CheckedBrewAnswer> = {
+  parse: (event) => (parseQuery(event, [])?.size === 0 ? parseBody(event, CoachBrewStepRequestSchema, 'CoachBrewStepRequest', brewRulesHold) : undefined),
+  prompt: buildBrewPrompt,
+  check: (output, request) => checkBrewContent(output, request),
+  body: (answer, request, credits, context) =>
+    CoachBrewStepSchema.safeParse({
+      topic: answer.topic,
+      ...(answer.text === undefined ? {} : { text: answer.text }),
+      brew_session: request.brew_session ?? (context.newId ?? ((): string => newUlid(context.now.getTime())))(),
+      steps_left: request.step_total - request.step_index - 1,
+      language: request.language,
+      credits_left_this_month: credits.left,
+      credits_allowance_this_month: credits.allowance,
+    }),
+  isNotCoffee: (answer) => answer.topic === 'not_coffee',
+};
+
+/** POST /coach/brew_steps: the same checks in the same order, with its own request, prompt and answer form. */
+export function postCoachBrewStep(deps: CoachDependencies | undefined, profiles: CoachProfiles, event: ApiEvent, user: UserId, options: CoachRequestOptions = {}): Promise<CoachOutcome> {
+  return explain(BREW, deps, profiles, event, user, options);
 }
 
 async function explain<Request, Answer>(
@@ -426,7 +449,7 @@ async function explain<Request, Answer>(
   }
 
   const settledUnits = await settleQuietly(() => deps.store.settle(user, reservation, { kind: 'charged', units, billedUnits: usedUnits }, used, nowOf()));
-  const body = kind.body(checked.answer, request, { left: creditsLeft(allowance, settledUnits ?? reservation.monthUnits), allowance: allowance / UNITS_PER_CREDIT });
+  const body = kind.body(checked.answer, request, { left: creditsLeft(allowance, settledUnits ?? reservation.monthUnits), allowance: allowance / UNITS_PER_CREDIT }, { now, ...(options.newId === undefined ? {} : { newId: options.newId }) });
   if (!body.success) return { result: empty(500), error: 'ResponseInvalid', coach: { outcome: 'response_invalid', ...retried, ...tokens, duration_ms: elapsed() } };
   const outcome = kind.isNotCoffee(checked.answer) ? 'not_coffee' : 'answered';
   const reviewLog = await review({ answer: checked.answer }, usedUnits);
