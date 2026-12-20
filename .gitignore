@@ -23,3 +23,6 @@ xcuserdata/
 
 # os
 .DS_Store
+
+# coach quality evaluation reports (hold model answers; never committed)
+backend/.coach-eval/
