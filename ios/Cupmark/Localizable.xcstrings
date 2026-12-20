@@ -21430,13 +21430,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Hinweis zum Teilen erscheint jetzt zuverlässig, auch wenn die Synchronisierung schneller war als der Bildschirm."
+            "value" : "Ein Hinweis zum Teilen erscheint jetzt zuverlässig und geht nicht mehr verloren."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A note about sharing now shows up reliably, even when syncing was faster than the screen."
+            "value" : "A note about sharing now shows up reliably and no longer gets lost."
           }
         }
       }
