@@ -8,6 +8,7 @@ export type ReadResult<T> =
   | { readonly kind: 'ok'; readonly value: T }
   | { readonly kind: 'unauthorized' }
   | { readonly kind: 'forbidden' }
+  | { readonly kind: 'not_found' }
   | { readonly kind: 'limited' }
   | { readonly kind: 'error' };
 
@@ -97,7 +98,7 @@ export function parseRebuildStatus(value: unknown): RebuildStatus | undefined {
 
 const AUDIT_KEYS = ['audit_id', 'at', 'actor', 'process_id', 'subject_kind', 'subject_id', 'mode', 'decision_id', 'reason_id', 'version', 'counts', 'overrides', 'operator_id', 'shop_kind', 'chain_id'];
 
-function parseAuditRecord(value: unknown): AuditRecord | undefined {
+export function parseAuditRecord(value: unknown): AuditRecord | undefined {
   if (!isObj(value) || !only(value, AUDIT_KEYS)) return undefined;
   const v = value;
   if (
@@ -996,6 +997,106 @@ export function parseApplied(value: unknown): Applied | undefined {
   return typeof value.audit_id === 'string' && AUDIT_ID.test(value.audit_id) ? { audit_id: value.audit_id } : undefined;
 }
 
+// ---- Accounts: subscription state and data requests (M4-T40c; read only) ----
+// The ids of the closed lists of contracts/admin.openapi.yaml (EntitlementState, SubscriptionProduct,
+// SubscriptionEnvironment, SubscriptionSource, Locale); test/people.test.ts compares them with the contract.
+export const ENTITLEMENT_STATES = ['trial', 'subscribed', 'expired', 'free'] as const;
+export const SUBSCRIPTION_PRODUCTS = ['explore_annual', 'explore_monthly'] as const;
+export const SUBSCRIPTION_ENVIRONMENTS = ['sandbox', 'production'] as const;
+export const SUBSCRIPTION_SOURCES = ['apple_transaction'] as const;
+export const LOCALES = ['de', 'en'] as const;
+export const ITEM_COUNT_KEYS = ['shelf_entries', 'brews', 'recipes', 'label_photos', 'feedback_messages'] as const;
+/** The opaque account id: a lowercase UUID (OpaqueId). */
+export const OPAQUE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export interface SubscriptionRecord {
+  readonly product: string;
+  readonly expires_at: string;
+  readonly environment: string;
+  readonly revoked_at?: string;
+  readonly source: string;
+}
+
+export interface SubscriptionState {
+  readonly state: string;
+  readonly trial_ends_on?: string;
+  readonly profile_created_at?: string;
+  readonly subscription?: SubscriptionRecord;
+  readonly recent: readonly AuditRecord[];
+}
+
+export interface AccountSummary {
+  readonly profile_exists: boolean;
+  readonly locale?: string;
+  readonly consent?: boolean;
+  readonly item_counts?: Readonly<Record<string, number>>;
+  readonly requests: readonly AuditRecord[];
+}
+
+const isCounter = (v: unknown): v is number => isCount(v) && v <= 1_000_000_000;
+
+function parseAuditRecords(value: unknown, max: number): AuditRecord[] | undefined {
+  if (!Array.isArray(value) || value.length > max) return undefined;
+  const out: AuditRecord[] = [];
+  for (const raw of value as unknown[]) {
+    const record = parseAuditRecord(raw);
+    if (record === undefined) return undefined;
+    out.push(record);
+  }
+  return out;
+}
+
+function parseSubscriptionRecord(value: unknown): SubscriptionRecord | undefined {
+  if (!isObj(value) || !only(value, ['product', 'expires_at', 'environment', 'revoked_at', 'source'])) return undefined;
+  if (!inList(SUBSCRIPTION_PRODUCTS, value.product) || !isTime(value.expires_at) || !inList(SUBSCRIPTION_ENVIRONMENTS, value.environment) || !inList(SUBSCRIPTION_SOURCES, value.source)) return undefined;
+  const base = { product: value.product, expires_at: value.expires_at, environment: value.environment, source: value.source };
+  if (value.revoked_at === undefined) return base;
+  return isTime(value.revoked_at) ? { ...base, revoked_at: value.revoked_at } : undefined;
+}
+
+export function parseSubscriptionState(value: unknown): SubscriptionState | undefined {
+  if (!isObj(value) || !only(value, ['state', 'trial_ends_on', 'profile_created_at', 'subscription', 'recent'])) return undefined;
+  if (!inList(ENTITLEMENT_STATES, value.state)) return undefined;
+  const recent = parseAuditRecords(value.recent, 50);
+  if (recent === undefined) return undefined;
+  if (value.trial_ends_on !== undefined && !isDay(value.trial_ends_on)) return undefined;
+  if (value.profile_created_at !== undefined && !isTime(value.profile_created_at)) return undefined;
+  const subscription = value.subscription === undefined ? undefined : parseSubscriptionRecord(value.subscription);
+  if (value.subscription !== undefined && subscription === undefined) return undefined;
+  return {
+    state: value.state,
+    ...(value.trial_ends_on === undefined ? {} : { trial_ends_on: value.trial_ends_on as string }),
+    ...(value.profile_created_at === undefined ? {} : { profile_created_at: value.profile_created_at as string }),
+    ...(subscription === undefined ? {} : { subscription }),
+    recent,
+  };
+}
+
+function parseItemCounts(value: unknown): Readonly<Record<string, number>> | undefined {
+  if (!isObj(value) || !only(value, ITEM_COUNT_KEYS) || !ITEM_COUNT_KEYS.every((key) => isCounter(value[key]))) return undefined;
+  const out: Record<string, number> = {};
+  for (const key of ITEM_COUNT_KEYS) out[key] = value[key] as number;
+  return out;
+}
+
+export function parseAccountSummary(value: unknown): AccountSummary | undefined {
+  if (!isObj(value) || !only(value, ['profile_exists', 'locale', 'consent', 'item_counts', 'requests'])) return undefined;
+  if (typeof value.profile_exists !== 'boolean') return undefined;
+  const requests = parseAuditRecords(value.requests, 100);
+  if (requests === undefined) return undefined;
+  if (value.locale !== undefined && !inList(LOCALES, value.locale)) return undefined;
+  if (value.consent !== undefined && typeof value.consent !== 'boolean') return undefined;
+  const counts = value.item_counts === undefined ? undefined : parseItemCounts(value.item_counts);
+  if (value.item_counts !== undefined && counts === undefined) return undefined;
+  return {
+    profile_exists: value.profile_exists,
+    ...(value.locale === undefined ? {} : { locale: value.locale as string }),
+    ...(value.consent === undefined ? {} : { consent: value.consent as boolean }),
+    ...(counts === undefined ? {} : { item_counts: counts }),
+    requests,
+  };
+}
+
 export class AdminApi {
   private readonly fetchFn: typeof fetch;
   private readonly token: string;
@@ -1007,7 +1108,7 @@ export class AdminApi {
     this.token = token;
   }
 
-  private async get<T>(path: string, query: Readonly<Record<string, string>>, parse: (v: unknown) => T | undefined): Promise<ReadResult<T>> {
+  private async get<T>(path: string, query: Readonly<Record<string, string>>, parse: (v: unknown) => T | undefined, knows404 = false): Promise<ReadResult<T>> {
     const search = new URLSearchParams(query).toString();
     try {
       const response = await this.fetchFn(`${this.base}${path}${search === '' ? '' : `?${search}`}`, {
@@ -1017,6 +1118,7 @@ export class AdminApi {
       });
       if (response.status === 401) return { kind: 'unauthorized' };
       if (response.status === 403) return { kind: 'forbidden' };
+      if (response.status === 404 && knows404) return { kind: 'not_found' };
       if (response.status === 429) return { kind: 'limited' };
       if (!response.ok) return { kind: 'error' };
       const value = parse(await response.json());
@@ -1040,6 +1142,18 @@ export class AdminApi {
     for (const [key, value] of Object.entries(filter)) if (typeof value === 'string' && value !== '') query[key] = value;
     if (cursor !== undefined) query.cursor = cursor;
     return this.get('/admin/audit', query, parseAuditPage);
+  }
+
+  /** One account's entitlement, trial and subscription record. The id is checked against the contract's pattern first. */
+  public subscription(accountId: string): Promise<ReadResult<SubscriptionState>> {
+    if (!OPAQUE_ID.test(accountId)) return Promise.resolve({ kind: 'error' });
+    return this.get(`/admin/subscriptions/${accountId}`, {}, parseSubscriptionState, true);
+  }
+
+  /** One account's profile summary and the audit records of its deletion, export and consent requests. */
+  public dataRequests(accountId: string): Promise<ReadResult<AccountSummary>> {
+    if (!OPAQUE_ID.test(accountId)) return Promise.resolve({ kind: 'error' });
+    return this.get(`/admin/data_requests/${accountId}`, {}, parseAccountSummary, true);
   }
 
   public highlightPool(filter: HighlightFilter, cursor?: string): Promise<ReadResult<HighlightPage>> {

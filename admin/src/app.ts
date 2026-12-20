@@ -10,6 +10,7 @@ import { showHighlight } from './views/highlight.ts';
 import { showPlacements } from './views/placements.ts';
 import { showProposals } from './views/proposals.ts';
 import { showDecisions } from './views/decisions.ts';
+import { showPeople } from './views/people.ts';
 import { showBeanStates } from './views/bean-states.ts';
 import { showThresholds } from './views/thresholds.ts';
 import { showHealth } from './views/health.ts';
@@ -57,7 +58,7 @@ export interface AppDeps {
   readonly clearSearch: () => void;
 }
 
-type ViewName = 'health' | 'audit' | 'highlight' | 'capture' | 'tutorials' | 'shelf' | 'coach' | 'placements' | 'thresholds' | 'proposals' | 'decisions' | 'beanstates';
+type ViewName = 'health' | 'audit' | 'highlight' | 'capture' | 'tutorials' | 'shelf' | 'coach' | 'placements' | 'thresholds' | 'proposals' | 'decisions' | 'beanstates' | 'people';
 /**
  * The one list of views. `bar` entries sit in the fixed bottom row (at most MAX_BAR, the More button
  * included); every other entry is a large row in the sheet behind More. A later view adds one line
@@ -81,6 +82,7 @@ const VIEWS: readonly ViewEntry[] = [
   { name: 'proposals', title: () => 'Proposals', where: 'more' },
   { name: 'decisions', title: () => 'Decisions', where: 'more' },
   { name: 'beanstates', title: () => 'Moderated beans', where: 'more' },
+  { name: 'people', title: () => 'People', where: 'more' },
   { name: 'shelf', title: () => 'Shelf stats', where: 'more', gated: true },
   { name: 'coach', title: () => 'Coach sessions', where: 'more', gated: true },
 ];
@@ -220,6 +222,7 @@ export async function startApp(deps: AppDeps): Promise<void> {
     else if (name === 'proposals') showProposals(api, content, expired);
     else if (name === 'decisions') showDecisions(api, content, expired);
     else if (name === 'beanstates') showBeanStates(api, content, expired);
+    else if (name === 'people') showPeople(api, content, expired);
     else if (name === 'highlight') showHighlight(api, content, expired);
     else showAudit(api, content, expired);
   };

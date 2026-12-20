@@ -20,7 +20,7 @@ describe('the Tutorials tab', () => {
     const handler: Handler = (url) => (url.pathname === '/admin/tutorials' ? { status: 200, body: LIST } : { status: 404 });
     const { root } = await signedIn(handler);
     const items = [...root.querySelectorAll<HTMLButtonElement>('nav button')].map((b) => b.textContent);
-    expect(items).toEqual(['Health', 'Audit', 'Shop visit', 'More', 'Highlight pool', 'Tutorials', 'Placements', 'Thresholds', 'Proposals', 'Decisions', 'Moderated beans', 'Sign out']);
+    expect(items).toEqual(['Health', 'Audit', 'Shop visit', 'More', 'Highlight pool', 'Tutorials', 'Placements', 'Thresholds', 'Proposals', 'Decisions', 'Moderated beans', 'People', 'Sign out']);
     await openView(root, 'Tutorials');
     await settle();
     expect(root.querySelector('[aria-current="page"]')?.textContent).toBe('Tutorials');
