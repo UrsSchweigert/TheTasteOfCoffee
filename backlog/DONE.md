@@ -7324,3 +7324,12 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - Scan 2 to 5 barcodes, see the ranked list at once, then the AI explanation with its label; offline, switched off or at any credit limit the ranked list still works; the credits left are shown as on the card. Scanning here adds nothing to the shelf.
   - Strings en and de; no text field; 44 pt targets; unit and UI tests; `scripts/check-no-free-text.sh` passes.
 - note (from the contract review of M15-T16): say whether the barcode-to-attributes lookup runs on the phone or through the server's existing lookup. If through the server, the server sees those lookups just before the shop request from the same user; M15-T14 (lawyer) must be told, as a candidate's attribute set can often match one catalogue coffee.
+
+### M15-T27 Coach answer check: accept one surrounding code fence
+- status: done
+- owner: backend-engineer
+- batch: alone
+- depends: M15-T10
+- acceptance:
+  - The answer form check of both routes accepts exactly one surrounding code fence around the one JSON object, then runs the unchanged strict checks; text before or after the fence, two fences, a nested fence, an empty fence or a fence around a non-object are still `not_json`. The system prompts already ask for the bare object.
+  - Unit tests for both routes and one API test of a fenced answer returned as a normal 200. The saved report of the first live run (2026-12-20) is re-judged offline with the fixed check; its remaining failures are reported to the lead, no rule or prompt changed.

@@ -8,6 +8,39 @@ import { GOOD_TEXT_DE, GOOD_TEXT_EN, answerText, espressoRequest, goodAnswer } f
 const request = espressoRequest();
 const end = (text: string, stopReason = 'end_turn'): { text: string; stopReason: string } => ({ text, stopReason });
 
+describe('a surrounding code fence', () => {
+  const fence = '```';
+  const good = goodAnswer();
+  it.each([
+    ['json fence', `${fence}json\n${good}\n${fence}`],
+    ['json fence, trailing newline', `${fence}json\n${good}\n${fence}\n`],
+    ['plain fence', `${fence}\n${good}\n${fence}`],
+    ['plain fence, trailing newline', `${fence}\n${good}\n${fence}\n`],
+    ['upper case tag', `${fence}JSON\n${good}\n${fence}`],
+  ])('accepts %s', (_name, text) => {
+    expect(checkAnswer(end(text), request)).toEqual(checkAnswer(end(good), request));
+    expect(checkAnswer(end(text), request)).toMatchObject({ ok: true });
+  });
+
+  it.each([
+    ['prose before', `Here you go:\n${fence}json\n${good}\n${fence}`],
+    ['prose after', `${fence}json\n${good}\n${fence}\nHope this helps.`],
+    ['two objects', `${fence}json\n${good}\n${good}\n${fence}`],
+    ['two fences', `${fence}json\n${good}\n${fence}\n${fence}json\n${good}\n${fence}`],
+    ['a nested fence', `${fence}json\n${fence}json\n${good}\n${fence}\n${fence}`],
+    ['an empty fence', `${fence}json\n${fence}`],
+    ['a fence around a non-object', `${fence}json\n[1, 2]\n${fence}`],
+    ['an unclosed fence', `${fence}json\n${good}`],
+  ])('refuses %s', (_name, text) => {
+    expect(checkAnswer(end(text), request)).toEqual({ ok: false, rule: 'not_json' });
+  });
+
+  it('still runs the strict checks on the unfenced object', () => {
+    expect(checkAnswer(end(`${fence}json\n${goodAnswer({ extra: 1 })}\n${fence}`), request)).toEqual({ ok: false, rule: 'other_keys' });
+    expect(checkAnswer(end(`${fence}json\n${good}\n${fence}`, 'max_tokens'), request)).toEqual({ ok: false, rule: 'incomplete' });
+  });
+});
+
 describe('the answer form check', () => {
   it('passes a good answer in the fixed form', () => {
     expect(checkAnswer(end(goodAnswer()), request)).toEqual({ ok: true, answer: { topic: 'preparation', change_ids: ['grind_finer', 'water_hotter'], text: GOOD_TEXT_EN } });
@@ -34,7 +67,6 @@ describe('the answer form check', () => {
     ['incomplete', goodAnswer(), 'guardrail_intervened'],
     ['incomplete', goodAnswer(), 'content_filtered'],
     ['not_json', `Sure! ${goodAnswer()}`],
-    ['not_json', `\`\`\`json\n${goodAnswer()}\n\`\`\``],
     ['not_json', GOOD_TEXT_EN],
     ['not_json', '{"topic": "preparation", '],
     ['not_json', `${goodAnswer()} ${goodAnswer()}`],

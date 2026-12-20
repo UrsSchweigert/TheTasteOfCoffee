@@ -208,6 +208,29 @@ describe('the shop answer form check', () => {
     expect(check(shopAnswer({ candidate_positions: [] }))).toMatchObject({ ok: true });
   });
 
+  const fence = '```';
+  it.each([
+    ['json fence', `${fence}json\n${shopAnswer()}\n${fence}`],
+    ['json fence, trailing newline', `${fence}json\n${shopAnswer()}\n${fence}\n`],
+    ['plain fence', `${fence}\n${shopAnswer()}\n${fence}`],
+    ['plain fence, trailing newline', `${fence}\n${shopAnswer()}\n${fence}\n`],
+  ])('accepts one surrounding code fence: %s', (_name, text) => {
+    expect(check(text)).toEqual(check(shopAnswer()));
+    expect(check(text)).toMatchObject({ ok: true });
+  });
+
+  it.each([
+    ['prose before', `Here:\n${fence}json\n${shopAnswer()}\n${fence}`],
+    ['prose after', `${fence}json\n${shopAnswer()}\n${fence}\nDone.`],
+    ['two objects', `${fence}json\n${shopAnswer()}\n${shopAnswer()}\n${fence}`],
+    ['two fences', `${fence}json\n${shopAnswer()}\n${fence}\n${fence}json\n${shopAnswer()}\n${fence}`],
+    ['a nested fence', `${fence}json\n${fence}json\n${shopAnswer()}\n${fence}\n${fence}`],
+    ['an empty fence', `${fence}json\n${fence}`],
+    ['a non-object', `${fence}json\n"x"\n${fence}`],
+  ])('refuses %s around the object', (_name, text) => {
+    expect(check(text)).toEqual({ ok: false, rule: 'not_json' });
+  });
+
   it('accepts German for a German request', () => {
     expect(check(shopAnswer({ text: SHOP_TEXT_DE }), 'end_turn', shopRequest({ language: 'de' }))).toMatchObject({ ok: true });
   });
@@ -219,7 +242,6 @@ describe('the shop answer form check', () => {
   it.each([
     ['a stop reason other than a complete answer', shopAnswer(), 'max_tokens', 'incomplete'],
     ['text around the object', `Sure: ${shopAnswer()}`, 'end_turn', 'not_json'],
-    ['a code fence', `\`\`\`json\n${shopAnswer()}\n\`\`\``, 'end_turn', 'not_json'],
     ['the dial-in key change_ids', answerText({ topic: 'tasting', change_ids: [], text: SHOP_TEXT_EN }), 'end_turn', 'other_keys'],
     ['an extra key', shopAnswer({ extra: 1 }), 'end_turn', 'other_keys'],
     ['no list', answerText({ topic: 'tasting', text: SHOP_TEXT_EN }), 'end_turn', 'other_keys'],

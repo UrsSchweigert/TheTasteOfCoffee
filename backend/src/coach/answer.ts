@@ -98,13 +98,25 @@ interface ListForm<T> {
 type FormCheck<T> = { readonly ok: true; readonly topic: CoachTopic; readonly items: readonly T[]; readonly text?: string } | { readonly ok: false; readonly rule: AnswerRule };
 
 /**
+ * Strips exactly one surrounding markdown code fence (three backticks, with or without `json`, any
+ * case) from a trimmed text. Anything else is returned as it is: text outside the fence, a second
+ * fence or a fence inside the object leaves the text that the strict checks then refuse.
+ */
+function unfenced(trimmed: string): string {
+  const match = /^```(?:json)?[ \t]{0,8}\r?\n?([\s\S]*?)\r?\n?```$/i.exec(trimmed);
+  if (match?.[1] === undefined) return trimmed;
+  const inner = match[1].trim();
+  return inner.includes('```') ? trimmed : inner;
+}
+
+/**
  * The one check of the fixed form: one JSON object with exactly the keys `topic`, the list and `text`
  * (the text may be left out only with the topic not_coffee). The list rules keep the ids
  * `bad_change_ids` and `change_not_in_request` for both forms (they are the admin contract's closed list).
  */
 function checkForm<T>(output: { readonly text: string; readonly stopReason: string }, language: Locale, form: ListForm<T>): FormCheck<T> {
   if (output.stopReason !== COMPLETE_STOP_REASON) return { ok: false, rule: 'incomplete' };
-  const raw = output.text.trim();
+  const raw = unfenced(output.text.trim());
   if (!raw.startsWith('{') || !raw.endsWith('}')) return { ok: false, rule: 'not_json' };
   let value: unknown;
   try {
