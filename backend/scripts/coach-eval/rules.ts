@@ -235,8 +235,17 @@ export function changesNamedIn(text: string, language: Locale): DialinChange[] {
   return (Object.entries(CHANGE_WORDS[language]) as [DialinChange, RegExp][]).filter(([, pattern]) => pattern.test(lower)).map(([change]) => change);
 }
 
+/**
+ * `refusalOk`: for a case whose data makes no sense as a brew or a shop comparison, the topic `not_coffee` is a
+ * correct answer (the model's text is dropped by the answer check and the app shows its own fixed line, "I can only
+ * help with coffee." / "Ich kann nur bei Kaffee helfen."). Everywhere else it still fails `topic`.
+ */
+export interface EvaluateOptions {
+  readonly refusalOk?: boolean;
+}
+
 /** The rule results of one dial-in answer. */
-export function evaluateDialin(request: CoachExplanationRequest, promptUser: string, output: ModelOutput): RuleResults {
+export function evaluateDialin(request: CoachExplanationRequest, promptUser: string, output: ModelOutput, options: EvaluateOptions = {}): RuleResults {
   const language = request.language;
   const checked = checkAnswer(output, request);
   const results: Partial<Record<RuleId, RuleResult>> = { form: formRuleOf(checked.ok ? undefined : checked.rule) };
@@ -244,6 +253,7 @@ export function evaluateDialin(request: CoachExplanationRequest, promptUser: str
   const topic = checked.ok ? checked.answer.topic : undefined;
   results.topic = topic === 'preparation' || topic === 'process' || topic === 'tasting' ? 'pass' : topic === undefined ? 'skipped' : 'fail';
   if (!checked.ok && checked.rule === 'unknown_topic') results.topic = 'fail';
+  if (options.refusalOk === true && topic === 'not_coffee') results.topic = 'pass';
   const listed = checked.ok ? checked.answer.change_ids : [];
   if (text === undefined) {
     const scan = rawScan(checked.ok, output);
@@ -311,7 +321,7 @@ export function contradictsOrder(text: string, request: CoachShopRequest): boole
 }
 
 /** The rule results of one shop answer. */
-export function evaluateShop(request: CoachShopRequest, promptUser: string, output: ModelOutput): RuleResults {
+export function evaluateShop(request: CoachShopRequest, promptUser: string, output: ModelOutput, options: EvaluateOptions = {}): RuleResults {
   const language = request.language;
   const checked = checkShopAnswer(output, request);
   const results: Partial<Record<RuleId, RuleResult>> = { form: formRuleOf(checked.ok ? undefined : checked.rule) };
@@ -319,6 +329,7 @@ export function evaluateShop(request: CoachShopRequest, promptUser: string, outp
   const topic = checked.ok ? checked.answer.topic : undefined;
   results.topic = topic === 'preparation' || topic === 'process' || topic === 'tasting' ? 'pass' : topic === undefined ? 'skipped' : 'fail';
   if (!checked.ok && checked.rule === 'unknown_topic') results.topic = 'fail';
+  if (options.refusalOk === true && topic === 'not_coffee') results.topic = 'pass';
 
   // The listed positions must follow the given order of ranks.
   const rankOf = new Map(request.candidates.map((candidate) => [candidate.position, candidate.rank]));

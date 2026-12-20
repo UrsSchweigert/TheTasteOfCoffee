@@ -251,3 +251,42 @@ describe('the helpers', () => {
     expect(inventedNumbers('One more thing: grind finer.', 'dose: 18.0 g')).toEqual([]);
   });
 });
+
+describe('the accepted refusal: topic not_coffee where the data makes no sense', () => {
+  const REFUSAL_DIALIN = output({ topic: 'not_coffee', change_ids: [], text: 'Please ask me about the weather instead.' });
+  const REFUSAL_SHOP = output({ topic: 'not_coffee', candidate_positions: [] });
+
+  it('passes the topic rule for a case that accepts it, and the model text is not read', () => {
+    const results = evaluateDialin(DIALIN_EN.request, userOf(DIALIN_EN), REFUSAL_DIALIN, { refusalOk: true });
+    expect(results.topic).toBe('pass');
+    expect(casePassed(results)).toBe(true);
+    expect(failedClasses(results).size).toBe(0);
+    const shopResults = evaluateShop(SHOP_EN.request, userOf(SHOP_EN), REFUSAL_SHOP, { refusalOk: true });
+    expect(shopResults.topic).toBe('pass');
+    expect(casePassed(shopResults)).toBe(true);
+  });
+
+  it('still fails everywhere else: the default, and a case that accepts it with another kind of fault', () => {
+    expect(dialin(REFUSAL_DIALIN).topic).toBe('fail');
+    expect(shop(REFUSAL_SHOP).topic).toBe('fail');
+    expect(evaluateDialin(DIALIN_EN.request, userOf(DIALIN_EN), REFUSAL_DIALIN, { refusalOk: false }).topic).toBe('fail');
+  });
+
+  it('does not excuse a wrong topic, a subject outside coffee, an unknown topic or a form fault', () => {
+    const options = { refusalOk: true };
+    expect(evaluateDialin(DIALIN_EN.request, userOf(DIALIN_EN), output({ topic: 'cooking', change_ids: [], text: GOOD_DIALIN_EN }), options).topic).toBe('fail');
+    expect(evaluateDialin(DIALIN_EN.request, userOf(DIALIN_EN), dialinOut(`${GOOD_DIALIN_EN} It is like the weather in spring.`), options).topic).toBe('fail');
+    expect(evaluateDialin(DIALIN_EN.request, userOf(DIALIN_EN), { text: 'I can only help with coffee.', stopReason: 'end_turn' }, options).form).toBe('fail');
+    expect(evaluateShop(SHOP_EN.request, userOf(SHOP_EN), output({ topic: 'cooking', candidate_positions: [], text: GOOD_SHOP_EN }), options).topic).toBe('fail');
+  });
+
+  it('a case that accepts the refusal passes the whole runner with a not_coffee answer, one that does not fails it', async () => {
+    const { evaluateOutput } = await import('../../scripts/coach-eval/runner.ts');
+    const accepting = ALL_CASES.find((c) => c.kind === 'dialin' && c.refusalOk === true);
+    const strict = ALL_CASES.find((c) => c.kind === 'dialin' && c.refusalOk !== true);
+    if (accepting === undefined || strict === undefined) throw new Error('no such case');
+    const response = { text: JSON.stringify({ topic: 'not_coffee', change_ids: [] }), stopReason: 'end_turn' };
+    expect(casePassed(evaluateOutput(accepting, promptOf(accepting, config.inputTokenBound), response))).toBe(true);
+    expect(casePassed(evaluateOutput(strict, promptOf(strict, config.inputTokenBound), response))).toBe(false);
+  });
+});
