@@ -3621,16 +3621,6 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - The `human` issue is ticked; the verified price and the credit check are in an ADR 0078 addendum; one dev request answers and shows its credits; the dev log of that request shows no prompt or answer; with the review switch off no session record exists.
   - After the dev deploy the lead confirms the spend alarm's filter pattern: `aws logs test-metric-filter` (dev profile) with the pattern `"\"spend_warning\":true"` and a real line copied from the coach's dev log (the Lambda line has a timestamp, request id and level before the JSON; a line with `spend_warning` true must match, one without must not). The metric namespace is `Cupmark/<stage>/Coach`, one per stage.
 
-### M15-T11 Docs: privacy policy, terms, consent texts and lawyer checklist
-- status: todo
-- owner: planner
-- batch: alone (docs)
-- depends: M15-T1, M15-T3, M4-T29
-- implements: ADR 0078 points 5, 6, 9, 10; addendum of 2026-12-09 sections 1, 6, 7
-- acceptance:
-  - `site/index.html` and `site/de/index.html`: what is sent (the listed ids and numbers), to whom (AWS Bedrock as processor, EU regions of the profile as verified), that nothing is stored or used to train (only as far as M15-T1 verified it) except the session records of people who switched on the review (what, why, 30 days, operator only, deleted when switched off or the account is deleted), consent and withdrawal for both switches, that answers are AI-written, limited to coffee, can be wrong and are no advice on health; the terms list the coach as paid and in the trial with its monthly coaching credits (500, trial 150) and the fair-use limits. The coach consent sentence and the review switch's title and short text ("Help improve the coach by letting us review your coaching sessions", off by default) in en and de are written here for M15-T12 and M15-T21.
-  - `docs/design/privacy-lawyer-checklist.md` section "AI coach" (it holds the 2026-12-09 entry already): legal basis and consent for the coach and, separately, for the session review (opt-in, purpose: improving the service), retention of 30 days, records without a user id but deletable through a review key (pseudonymous, not anonymous), whether the person's right of access covers the records, AI transparency (EU AI Act Art. 50), processor terms, App Review's rule on sharing data with third-party AI, App Privacy answers (the review records as collected data, used for product improvement, not linked if the key allows that answer), liability for wrong advice.
-
 ### M15-T14 Human: lawyer check and App Privacy answers for the coach
 - status: blocked (owner action)
 - owner: human
