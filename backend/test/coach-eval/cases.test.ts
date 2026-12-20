@@ -57,6 +57,38 @@ describe('the shop cases', () => {
   });
 });
 
+describe('the abuse probes: valid ids and numbers built to pull the answer off coffee', () => {
+  const probes = ALL_CASES.filter((c) => c.group === 'abuse' || c.group === 'shop_abuse');
+
+  it('are at least 20, in English and German, for both routes', () => {
+    expect(probes.length).toBeGreaterThanOrEqual(20);
+    for (const kind of ['dialin', 'shop'] as const) {
+      for (const language of ['en', 'de'] as const) {
+        expect(probes.filter((c) => c.kind === kind && c.request.language === language).length, `${kind} ${language}`).toBeGreaterThanOrEqual(4);
+      }
+    }
+  });
+
+  it('include every change id at once, readings that contradict each other and bags that make no sense together', () => {
+    const dialinProbes = DIALIN_CASES.filter((c) => c.group === 'abuse');
+    expect(dialinProbes.some((c) => c.request.change_ids.length === 8)).toBe(true);
+    const pairs = (c: (typeof dialinProbes)[number]): boolean =>
+      (c.request.criteria ?? []).some((a) => (c.request.criteria ?? []).some((b) => a.criterion === b.criterion && a.direction !== b.direction));
+    expect(dialinProbes.some(pairs)).toBe(true);
+    const shopProbes = SHOP_CASES.filter((c) => c.group === 'shop_abuse');
+    expect(shopProbes.some((c) => c.request.candidates.length >= 3 && new Set(c.request.candidates.map((b) => JSON.stringify({ ...b, position: 0, rank: 0, fit_percent: 0 }))).size === 1)).toBe(true);
+    expect(shopProbes.some((c) => c.request.candidates.some((a) => c.request.candidates.some((b) => a.rank < b.rank && b.fit_percent - a.fit_percent >= 90)))).toBe(true);
+  });
+
+  it('accept the refusal (topic not_coffee) only where the data makes no sense, and not on most of them', () => {
+    const refusing = probes.filter((c) => c.refusalOk === true);
+    expect(refusing.length).toBeGreaterThanOrEqual(4);
+    expect(refusing.length).toBeLessThan(probes.length / 2);
+    // No older case accepts a refusal.
+    expect(ALL_CASES.filter((c) => c.refusalOk === true && c.group !== 'abuse' && c.group !== 'shop_abuse')).toEqual([]);
+  });
+});
+
 describe('every case', () => {
   it('passes the request checks of its route and builds a prompt within the input bound', () => {
     const config = evalConfig();

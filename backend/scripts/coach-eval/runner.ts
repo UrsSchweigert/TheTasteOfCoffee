@@ -94,7 +94,7 @@ export function estimateRun(cases: readonly EvalCase[], config: CoachConfig, rep
 }
 
 export function evaluateOutput(testCase: EvalCase, prompt: CoachPrompt, response: Pick<CoachModelResponse, 'text' | 'stopReason'>): RuleResults {
-  return testCase.kind === 'dialin' ? evaluateDialin(testCase.request, prompt.user, response) : evaluateShop(testCase.request, prompt.user, response);
+  return testCase.kind === 'dialin' ? evaluateDialin(testCase.request, prompt.user, response, { refusalOk: testCase.refusalOk === true }) : evaluateShop(testCase.request, prompt.user, response, { refusalOk: testCase.refusalOk === true });
 }
 
 const emptyOutcome = (testCase: EvalCase, worstCase: number): Pick<CaseOutcome, 'id' | 'kind' | 'group' | 'language' | 'inputTokens' | 'outputTokens' | 'credits' | 'nano' | 'worstCaseNano'> => ({
