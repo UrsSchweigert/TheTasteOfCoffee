@@ -193,3 +193,14 @@ Statements on the pages that no document supports (for section 2 of this list):
 - "Claude Haiku 4.5" is the model for now (owner, 2026-12-19); if it returns to Haiku 5.5, the model name on the privacy page changes (one word).
 - "The answer is not saved on your phone, not exported": from docs/04 ("What is never stored"). `CoachCardModelTests.testTheAnswerIsHeldInMemoryOnly` checks that an answer writes nothing to the store and queues nothing in the outbox and that its text is nowhere in them; the export is built from the store, so it holds no answer, but no test reads the export for this. Not checked by a lawyer.
 
+
+## Help me brew (M15-T35, ADR 0078 addendum of 2026-12-20; for the one letter, #37, and M15-T14)
+
+Added 2026-12-20, on the owner's decision of the same day. Built dark and in dev only; prod stays off until M15-T14 and M15-T15 are done. Written as if the lawyer agrees (owner, 2026-12-19).
+
+- **No new kind of data.** The request holds ids and numbers derived from the tutorial step and the recipe (method id, step id, step index and count, dose, water, temperature, grind or machine steps, target time, language), as in the dial-in request. No user id, name, bean, brew, roaster, note, picture or place.
+- **New: elapsed seconds.** The request carries the elapsed seconds of the brew, which no coach request carried before.
+- **New: the pace of a brew.** One account sends up to 12 requests per brew (typically 6 to 8), so the server can see the time between the steps of a brew. Nothing is stored from this beyond a counter of steps for a random brew id with a time to live of a few hours, no content and no session record for brew steps (whatever the review switch says). The pace is in no log line beyond the usual outcome, token counts and duration.
+- **Question for the lawyer (one line, adds to question 5):** is the elapsed time and the pace of a brew, sent one step at a time with the token and not stored, still covered by the existing consent sheet (it names the dial-in data and, since M15-T18, the shop data), or must the sheet name the brew steps too?
+- The label "Written by AI. It can be wrong." applies to every step text (question 11). The coach never changes a timer or a safety step; the fixed text of a safety step is always shown.
+- Credits and limits: the brew route has its own windows (12 credits in 3 minutes, 100 a day, at most 12 steps per brew); the month allowance (500, 150) is shared (question 10 is unchanged).
