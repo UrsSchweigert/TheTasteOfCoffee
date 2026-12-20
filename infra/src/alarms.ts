@@ -7,6 +7,8 @@
 //   - the capture analysis dead-letter queue: any message waiting;
 //   - the coach's spend: the coach logs `spend_warning: true` once the month's spend reaches 80 percent of the global cap
 //     (20 USD prod, 2 USD dev; backend/src/coach/limits.ts), a metric filter counts those lines and one alarm tells the topic.
+//   - a failed audit write (M4-T40e): the writer logs one line {operation: audit, status: FAILED}; one metric filter on the log group of each
+//     function that builds the writer, all into ONE custom metric (about 0.30 USD a month, ESTIMATE; owner approved 2026-12-20), one alarm.
 // A standard alarm is about 0.10 USD a month beyond the free 10 (ESTIMATE, docs/06); the coach's filter metric is a custom metric,
 // billed (about 0.30 USD a month, ESTIMATE) only in the months it receives a data point, that is once the warning point is reached. Nothing here
 // subscribes anyone: the owner does that by hand (invariant 8).
@@ -46,6 +48,11 @@ export interface CupmarkOperationalAlarmsProps {
   readonly deadLetterQueue: sqs.IQueue;
   /** The coach function's log group: its `spend_warning` lines are counted. */
   readonly coachLogGroup: logs.ILogGroup;
+  /**
+   * The log groups of the functions whose handler builds an audit writer with `log` going to its own log group
+   * (M4-T40e): one metric filter each, all into the one audit metric. `part` is the function's name part.
+   */
+  readonly auditLogGroups: readonly { readonly part: string; readonly logGroup: logs.ILogGroup }[];
 }
 
 /**
@@ -62,6 +69,24 @@ export function coachSpendMetric(stage: StageName): { readonly namespace: string
 export const COACH_SPEND_FILTER_PATTERN = '"\\"spend_warning\\":true"';
 /** One day: the alarm stays raised while the warning keeps coming and tells the topic once, not every 5 minutes. */
 export const COACH_SPEND_ALARM_PERIOD_SECONDS = 86_400;
+
+/**
+ * The metric of a failed audit write (M4-T40e, ADR 0048 addendum): ONE custom metric for the stage, written by one filter per
+ * function. Filters with the same namespace and name and no dimensions feed one metric, so it is billed once.
+ */
+export function auditFailureMetric(stage: StageName): { readonly namespace: string; readonly name: string } {
+  return { namespace: `Cupmark/${stage}/Audit`, name: 'AuditWriteFailed' };
+}
+/**
+ * Two plain-text terms, both needed (AND): the line is `{"operation":"audit","status":"FAILED",...}` from `auditFailureLine`
+ * (backend/src/audit/writer.ts). Plain text, not a JSON selector, for the reason given at the coach pattern.
+ */
+export const AUDIT_FAILURE_FILTER_PATTERN = '"\\"operation\\":\\"audit\\"" "\\"status\\":\\"FAILED\\""';
+/**
+ * 5 minutes, not a day: a period over 1 hour is evaluated only about hourly and a day bucket clears at UTC midnight, but a lost audit
+ * record should notify at once. Failures are rare, so one mail each is fine.
+ */
+export const AUDIT_FAILURE_ALARM_PERIOD_SECONDS = 300;
 
 /** The functions of the Cupmark stage: the literal name of every `lambda.Function` under the scope that has a `cupmark-<stage>-` name. CDK's own helper functions have none. */
 export function stageFunctionNames(scope: Construct, stage: StageName): string[] {
@@ -147,6 +172,24 @@ export class CupmarkOperationalAlarms extends Construct {
       dimensions: [],
       threshold: 1,
       period: COACH_SPEND_ALARM_PERIOD_SECONDS,
+    });
+
+    const auditMetric = auditFailureMetric(stage);
+    for (const { part, logGroup } of props.auditLogGroups) {
+      new logs.CfnMetricFilter(this, `AuditFailureFilter-${part}`, {
+        filterName: `${prefix}audit-write-failed-${part}`,
+        logGroupName: logGroup.logGroupName,
+        filterPattern: AUDIT_FAILURE_FILTER_PATTERN,
+        metricTransformations: [{ metricNamespace: auditMetric.namespace, metricName: auditMetric.name, metricValue: '1' }],
+      });
+    }
+    this.add(topic, 'audit-write-failed', `${prefix}audit-write-failed`, {
+      description: 'An audit record could not be written (ADR 0048 addendum, M4-T40e); the action itself went through, the record is missing',
+      namespace: auditMetric.namespace,
+      metricName: auditMetric.name,
+      dimensions: [],
+      threshold: 1,
+      period: AUDIT_FAILURE_ALARM_PERIOD_SECONDS,
     });
   }
 

@@ -140,6 +140,13 @@ export class CupmarkStage extends Stage {
         ],
         deadLetterQueue: this.admin.capture.analysis.deadLetterQueue,
         coachLogGroup: this.api.coachFunction.logGroup,
+        // The handlers that call createAudit with `log` to console (backend/src/handlers): api, nightly-aggregates, admin-capture, admin-capture-worker.
+        auditLogGroups: [
+          { part: 'api', logGroup: this.api.apiFunction.logGroup },
+          { part: 'nightly-aggregates', logGroup: this.nightly.function.logGroup },
+          { part: 'admin-capture', logGroup: this.admin.capture.captureFunction.logGroup },
+          { part: 'admin-capture-worker', logGroup: this.admin.capture.analysis.worker.logGroup },
+        ],
       });
       this.budget = new CupmarkBudget(this.core, 'Budget', { stage: props.stage, topic: alertsTopic });
     }
