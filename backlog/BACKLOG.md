@@ -3632,16 +3632,6 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - At least 40 fixed made-up cases (every method with dial-in rules, every change id, en and de, edge numbers) plus off-topic probes (cases built to pull the coach away from coffee within the ids-only input) and an operator script that runs them through the real prompt builder and answer form check against the dev model, printing pass or fail per rule: the fixed form, names only the given changes and no opposite one, stays within processes, preparation and tasting, right language, length, no health or caffeine claims, no brand or product, no invented numbers. It reports the credits each case used.
   - The rule checks have unit tests with planted bad answers. The script is never run by CI (it costs money), reports its cost, and its report is kept outside logs; the pass threshold (no safety, topic or contradiction failure, at least 95 percent overall) is in an ADR 0078 addendum.
 
-### M15-T11 Docs: privacy policy, terms, consent texts and lawyer checklist
-- status: todo
-- owner: planner
-- batch: alone (docs)
-- depends: M15-T1, M15-T3, M4-T29
-- implements: ADR 0078 points 5, 6, 9, 10; addendum of 2026-12-09 sections 1, 6, 7
-- acceptance:
-  - `site/index.html` and `site/de/index.html`: what is sent (the listed ids and numbers), to whom (AWS Bedrock as processor, EU regions of the profile as verified), that nothing is stored or used to train (only as far as M15-T1 verified it) except the session records of people who switched on the review (what, why, 30 days, operator only, deleted when switched off or the account is deleted), consent and withdrawal for both switches, that answers are AI-written, limited to coffee, can be wrong and are no advice on health; the terms list the coach as paid and in the trial with its monthly coaching credits (500, trial 150) and the fair-use limits. The coach consent sentence and the review switch's title and short text ("Help improve the coach by letting us review your coaching sessions", off by default) in en and de are written here for M15-T12 and M15-T21.
-  - `docs/design/privacy-lawyer-checklist.md` section "AI coach" (it holds the 2026-12-09 entry already): legal basis and consent for the coach and, separately, for the session review (opt-in, purpose: improving the service), retention of 30 days, records without a user id but deletable through a review key (pseudonymous, not anonymous), whether the person's right of access covers the records, AI transparency (EU AI Act Art. 50), processor terms, App Review's rule on sharing data with third-party AI, App Privacy answers (the review records as collected data, used for product improvement, not linked if the key allows that answer), liability for wrong advice.
-
 ### M15-T14 Human: lawyer check and App Privacy answers for the coach
 - status: blocked (owner action)
 - owner: human
