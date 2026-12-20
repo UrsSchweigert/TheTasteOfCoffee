@@ -73,6 +73,9 @@ final class CoachCardModel {
     @ObservationIgnored private let service: (any CoachService)?
     @ObservationIgnored private let store: AccountStore?
     @ObservationIgnored private let request: API.CoachExplanationRequest?
+    /// The request of "Help me choose" (ADR 0078 addendum of 2026-12-19): the same consent, button, credits and answer, one
+    /// request of a different shape. A model has the dial-in request or this one, never both.
+    @ObservationIgnored private let shopRequest: API.CoachShopRequest?
     @ObservationIgnored private let pause: Pause
     @ObservationIgnored private var asking: Task<Void, Never>?
     /// How long a fresh consent may take to reach the server before the request goes anyway (it is refused then, and the
@@ -84,18 +87,23 @@ final class CoachCardModel {
         service: (any CoachService)?,
         store: AccountStore?,
         request: API.CoachExplanationRequest?,
+        shopRequest: API.CoachShopRequest? = nil,
         pause: @escaping Pause = { try await Task.sleep(for: $0) }
     ) {
         self.service = service
         self.store = store
         self.request = request
+        self.shopRequest = shopRequest
         self.pause = pause
     }
+
+    /// There is a request to send: the dial-in's or the shop's.
+    private var hasRequest: Bool { request != nil || shopRequest != nil }
 
     /// The button shows while the coach is available: not under the consent sheet and not after an answer (one request,
     /// one answer; no follow-up).
     var showsButton: Bool {
-        guard case .available = availability, request != nil else {
+        guard case .available = availability, hasRequest else {
             return false
         }
         switch phase {
@@ -109,7 +117,7 @@ final class CoachCardModel {
 
     /// The credits left this month, while the button shows or an answer stands.
     var creditsLeft: Int? {
-        if case .available(let left, _) = availability, request != nil {
+        if case .available(let left, _) = availability, hasRequest {
             return left
         }
         return nil
@@ -125,7 +133,7 @@ final class CoachCardModel {
 
     /// Reads the status once the entitlement is known. Without paid access nothing is asked at all.
     func loadStatus(hasPaidAccess: Bool) async {
-        guard hasPaidAccess, request != nil, let service else {
+        guard hasPaidAccess, hasRequest, let service else {
             availability = .unavailable
             return
         }
@@ -146,7 +154,7 @@ final class CoachCardModel {
 
     /// The tap on "Explain this". The first one shows the consent sheet; once the person has agreed it asks at once.
     func explainTapped() {
-        guard case .available = availability, request != nil, phase != .loading, phase != .consent else {
+        guard case .available = availability, hasRequest, phase != .loading, phase != .consent else {
             return
         }
         if hasConsent {
@@ -189,7 +197,7 @@ final class CoachCardModel {
     }
 
     private func ask(afterConsent: Bool) {
-        guard phase != .loading, let request, let service else {
+        guard phase != .loading, hasRequest, let service else {
             return
         }
         phase = .loading
@@ -199,7 +207,14 @@ final class CoachCardModel {
             }
             guard !Task.isCancelled else { return }
             do {
-                let outcome = try await service.explainDialIn(request)
+                let outcome: CoachOutcome
+                if let shopRequest = self?.shopRequest {
+                    outcome = try await service.explainShop(shopRequest).asOutcome
+                } else if let request = self?.request {
+                    outcome = try await service.explainDialIn(request)
+                } else {
+                    return
+                }
                 guard !Task.isCancelled else { return }
                 self?.finish(outcome)
             } catch is CancellationError {

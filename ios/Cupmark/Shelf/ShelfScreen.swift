@@ -58,6 +58,8 @@ struct ShelfScreen: View {
     /// The day's counts of the Highlight's looks live in `UserDefaults`.
     let highlightLedger = HighlightDayLedger()
     @State var communityShelf = CommunityShelfModel()
+    /// The row that opens "Help me choose": shown for paid or trial access while the coach is available.
+    @State var shopEntry = ShopEntryModel()
     /// The community numbers under the shelf's bags and the open panel: in memory for the life of the title screen.
     @State var shelfCommunity = ShelfCommunityModel()
     @Environment(\.accessibilityReduceMotion) var systemReduceMotion
@@ -76,6 +78,7 @@ struct ShelfScreen: View {
     /// The root stack's path, to push the gallery from the photo section's header (M2-T59).
     @Environment(\.rootNavigationPath) var rootPath
     @Environment(\.apiClient) var apiClient
+    @Environment(\.resolvedCoachService) var coachService
     @Environment(SyncHost.self) var sync: SyncHost?
     @Environment(AuthModel.self) var auth: AuthModel?
     @Environment(\.scenePhase) var scenePhase

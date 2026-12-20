@@ -19,6 +19,7 @@ enum UITestCoach {
     /// The credits left at the start of a launch.
     static let startingCredits = 42
     /// The text of the stub's answer.
+    static let shopAnswerText = "The first bag shares the process and the roast of the coffees you rated highest, so it comes first."
     static let answerText = "A finer grind slows the water down, so it pulls out more sweetness and the sourness settles."
 
     private static let lock = NSLock()
@@ -52,7 +53,7 @@ enum UITestCoach {
 
     /// Whether the explanation request fails like a lost connection (the `offline` mode).
     static func failsOffline(method: String, path: String, arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
-        mode(arguments: arguments) == "offline" && method == "POST" && path == "/coach/explanations"
+        mode(arguments: arguments) == "offline" && method == "POST" && (path == "/coach/explanations" || path == "/coach/shop_explanations")
     }
 
     private static func json<Value: Encodable>(_ value: Value, status: Int = 200) -> (status: Int, body: Data) {
@@ -104,6 +105,30 @@ enum UITestCoach {
                 topic: mode == "not_coffee" ? .notCoffee : .preparation,
                 changeIds: request?.changeIds ?? [],
                 text: text,
+                language: request?.language ?? .en,
+                creditsLeftThisMonth: creditsLeft,
+                creditsAllowanceThisMonth: allowance
+            ))
+        case ("POST", "/coach/shop_explanations"):
+            UITestTraffic.note("/coach/shop_explanations#asked")
+            guard paid else {
+                return refusal(.notEntitled, status: 403)
+            }
+            let request = body().flatMap { try? JSONDecoder().decode(API.CoachShopRequest.self, from: $0) }
+            switch mode {
+            case "busy": return refusal(.busy, status: 409, retryAfter: 10)
+            case "short_window": return refusal(.shortWindowLimit, status: 429, retryAfter: 120)
+            case "day_limit": return refusal(.dayLimit, status: 429, retryAfter: 3_600)
+            case "allowance_used_up": return refusal(.allowanceUsedUp, status: 429)
+            case "not_available", "unavailable": return refusal(.notAvailable, status: 503)
+            case "unusable": return refusal(.unusableAnswer, status: 502)
+            default: break
+            }
+            creditsLeft = max(0, creditsLeft - 1)
+            return json(API.CoachShopExplanation(
+                topic: mode == "not_coffee" ? .notCoffee : .tasting,
+                candidatePositions: request?.candidates.map(\.position) ?? [],
+                text: mode == "not_coffee" ? nil : shopAnswerText,
                 language: request?.language ?? .en,
                 creditsLeftThisMonth: creditsLeft,
                 creditsAllowanceThisMonth: allowance

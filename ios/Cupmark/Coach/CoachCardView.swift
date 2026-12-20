@@ -5,6 +5,8 @@ import SwiftUI
 /// `coach-answer`, `coach-not-coffee`, `coach-notice`.
 struct CoachCardView: View {
     @Bindable var model: CoachCardModel
+    /// The card of "Help me choose": the button and the consent speak of the order of the bags, not of a brew's changes.
+    var isForShop = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -15,13 +17,13 @@ struct CoachCardView: View {
                 } label: {
                     ThemePillLabel(
                         kind: .dark,
-                        title: model.isButtonDisabled ? L10n.coachLoading : L10n.coachExplainButton,
+                        title: model.isButtonDisabled ? L10n.coachLoading : (isForShop ? L10n.shopExplainButton : L10n.coachExplainButton),
                         showsProgress: model.isButtonDisabled
                     )
                 }
                 .buttonStyle(.titlePill(.dark))
                 .disabled(model.isButtonDisabled)
-                .accessibilityHint(Text(L10n.coachExplainHint))
+                .accessibilityHint(Text(isForShop ? L10n.shopExplainHint : L10n.coachExplainHint))
                 .accessibilityIdentifier("coach-explain")
             }
             if let notice = noticeText {
@@ -45,7 +47,10 @@ struct CoachCardView: View {
         .sheet(isPresented: Binding(get: { model.isShowingConsent }, set: { shown in
             if !shown { model.decline() }
         })) {
-            CoachConsentSheet(agree: { model.agree() }, decline: { model.decline() })
+            CoachConsentSheet(
+                agree: { model.agree() },
+                decline: { model.decline() }
+            )
         }
     }
 
@@ -114,6 +119,7 @@ enum CoachCreditsText {
 /// The consent sheet of the coach: what is sent, to whom and how to withdraw. "Agree and explain" asks once; "Not now"
 /// sends and stores nothing. It is not a text field.
 struct CoachConsentSheet: View {
+    var message: LocalizedStringKey = L10n.coachConsentMessage
     let agree: () -> Void
     let decline: () -> Void
 
@@ -124,7 +130,7 @@ struct CoachConsentSheet: View {
                     .themeTitle(.title2)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text(L10n.coachConsentMessage)
+                Text(message)
                     .foregroundStyle(Theme.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("coach-consent-message")

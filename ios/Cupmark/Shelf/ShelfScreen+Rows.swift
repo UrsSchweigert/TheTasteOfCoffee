@@ -171,6 +171,16 @@ extension ShelfScreen {
                     rootPath?.wrappedValue.append(AllBagsRoute())
                 }
             }
+            if shopEntry.isShown, blocks.contains(.allBags) {
+                HomeLinkRow(
+                    title: L10n.shopEntryTitle,
+                    icon: .scan,
+                    identifier: "shelf-help-choose"
+                ) {
+                    rootPath?.wrappedValue.append(ShopRoute())
+                }
+                .accessibilityHint(Text(L10n.shopEntryHint))
+            }
         }
     }
 

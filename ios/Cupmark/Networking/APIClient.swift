@@ -541,6 +541,23 @@ final class APIClient: Sendable {
         return .refused(CoachRefusal(status: response.status, error: error, retryAfterHeader: response.retryAfterSeconds))
     }
 
+    /// `POST /coach/shop_explanations`: the ids and numbers of 2 to 5 ranked bags, one answer. The same rules as
+    /// `explainDialIn`: a refusal is an answer, a success body that does not decode is an unusable answer.
+    func explainShop(_ request: API.CoachShopRequest) async throws -> CoachShopOutcome {
+        let response = try await exchange(.postCoachShopExplanation, body: encode(request))
+        if response.status == API.Endpoint.postCoachShopExplanation.successStatus {
+            guard let explanation = try? JSONDecoder().decode(API.CoachShopExplanation.self, from: response.data) else {
+                return .refused(.unusableAnswer)
+            }
+            return .explanation(explanation)
+        }
+        if response.status == 401 {
+            throw APIError.unauthorized
+        }
+        let error = try? JSONDecoder().decode(API.CoachError.self, from: response.data)
+        return .refused(CoachRefusal(status: response.status, error: error, retryAfterHeader: response.retryAfterSeconds))
+    }
+
     /// `GET /export`: the CSV file, as received.
     func exportData() async throws -> Data {
         try await send(.exportData)
