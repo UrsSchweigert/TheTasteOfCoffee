@@ -4273,6 +4273,16 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Contrast at 4.5:1 or more in both appearances and with Reduce Transparency: `scripts/check-ios-colours.mjs`, `scripts/ios-colours.test.mjs`; `DrawerThemeTests.testTheDrawerWoodIsLight` keeps the picture and the hard-coded extremes in step.
   - `BrewDrawerUITests`, `BrewPathUITests` and the brew form audit stay green; no tap count changes.
 
+### M14-T89 iOS: the brew drawer is marble only and opens to the top (owner, 2026-12-20)
+- status: needs-mac-verification (branch `task/drawer-marble-only`; What's new release 71)
+- owner: ios-engineer
+- depends: M14-T86
+- implements: the owner's request of 2026-12-20, "remove the wood from the add brew drawer. just marble in the back and open all the way to the top of the screen."
+- notes: `BrewDrawerPresentation` uses one `.large` detent and `MarbleBackground` as the sheet background; the wood frame, `Theme.Drawer`, `Theme.Art.drawerWood`, the `DrawerWood` asset, `make-drawer-wood.sh` and the wood's colour pairings are removed; ADR 0032 and `docs/design/home-element-system.md` have a dated addendum.
+- acceptance:
+  - The drawer shows the dark marble edge to edge, no frame, no hairline, no band at the top; Reduce Transparency keeps the flat espresso floor.
+  - `DrawerThemeTests`, `BrewDrawerUITests`, `BrewPathUITests` and `scripts/check-ios-colours.mjs` pass; no tap count changes.
+
 ### M14-T86 iOS: the brew drawer's floor is the brown marble, the birch wood stays as its outer frame (owner, 2026-12-14)
 - status: needs-mac-verification (`DrawerWoodBackground`: the light birch wood as the outer frame, not darkened (`frameShade` removed), the title screen's marble (`MarbleBackground`, flat espresso with Reduce Transparency) as the floor inside it, a cream hairline at 0.35 where they meet; the frame picture is now sized by the sheet, which also fixes a frame that the scaled-to-fill picture had pushed off the screen; three new pairings per appearance in `scripts/check-ios-colours.mjs` (cream on the note plate over the darkest and lightest marble pixel, the opaque plate with Reduce Transparency); `DrawerThemeTests` updated; `BrewDrawerUITests` passed in light and dark (screenshots `brew-drawer-open` in the builder's scratchpad), `BrewPathUITests` and the brew form audit run on the Mac simulator; the phone check is the owner's)
 - owner: ios-engineer

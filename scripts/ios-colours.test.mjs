@@ -198,17 +198,13 @@ test('the title screen art: text on the plates, the pills and the bag labels pas
   assert.equal(backdrop.length, 2);
   for (const { label, ratio } of backdrop) assert.ok(ratio >= colours.MIN_CONTRAST, `${label}: ${ratio}`);
   // M14-T51 adds the white signature on the marble plate over the lightest and darkest pixels (four).
-  // M14-T69 adds the brew drawer's wood: cream on the note plate over its lightest pixel, and text on the bare wood (two each
-  // per appearance, four); M14-T79 made the wood light, so the bare-wood text is espresso on its darkest pixel.
-  // M14-T86 makes the drawer's floor the marble inside the wood frame: cream on the note plate over the darkest and the
-  // lightest marble pixel, and the opaque plate with Reduce Transparency (three per appearance, six).
-  assert.equal(pairings.length, 84);
+  // The brew drawer is marble only (2026-12-20; the wood's four pairings of M14-T69 and M14-T79 are gone): cream on the note
+  // plate over the darkest and the lightest marble pixel, and the opaque plate with Reduce Transparency (three per appearance, six).
+  assert.equal(pairings.length, 80);
   const floor = pairings.filter(({ label }) => label.includes("drawer's marble floor") || label.includes("drawer's floor with Reduce Transparency"));
   assert.equal(floor.length, 6);
   for (const { label, ratio } of floor) assert.ok(ratio >= colours.MIN_CONTRAST, `${label}: ${ratio}`);
-  const frame = pairings.filter(({ label }) => label.includes('drawer wood'));
-  assert.equal(frame.length, 4, 'the frame keeps its wood extremes');
-  for (const { label, ratio } of frame) assert.ok(ratio >= colours.MIN_CONTRAST, `${label}: ${ratio}`);
+  assert.equal(pairings.filter(({ label }) => label.includes('drawer wood')).length, 0, 'the wood is gone');
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream on the nearby tile')).length, 0);
   // (the icons on the two pills are the pill text pairings: no second entry)
   assert.equal(pairings.filter(({ label }) => label.includes('function icon on the')).length, 0);

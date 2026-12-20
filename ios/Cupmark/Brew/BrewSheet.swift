@@ -56,17 +56,16 @@ struct BrewSheet: View {
     }
 }
 
-/// The drawer's sheet (M14-T69): a detent that leaves a transparent band at the top, and the light birch wood in a frame as
-/// the sheet's background. Applied only while the brew form shows; the rating sheet keeps the system's presentation.
+/// The drawer's sheet (M14-T69): one `.large` detent (the sheet opens to the top of the screen) and the dark marble, edge to edge, as
+/// the sheet's background (ADR 0032 addendum 2026-12-20). Applied only while the brew form shows; the rating sheet keeps the system's presentation.
 private struct BrewDrawerPresentation: ViewModifier {
     let isDrawer: Bool
 
     func body(content: Content) -> some View {
         if isDrawer {
             content
-                .presentationDetents([.fraction(Theme.Drawer.detentFraction), .large])
-                .presentationBackground { DrawerWoodBackground() }
-                .presentationCornerRadius(Theme.Drawer.cornerRadius)
+                .presentationDetents([.large])
+                .presentationBackground { MarbleBackground() }
         } else {
             content
         }
