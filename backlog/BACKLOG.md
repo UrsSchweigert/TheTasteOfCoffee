@@ -351,14 +351,6 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Tests (Vitest with jsdom) for each view's rendering from fixed responses and for the confirm flow; a test that the built page loads no external script or style; labels are ids mapped from the contract's vocabulary, not free text, except the feedback message (text content only, never HTML-injected: a test with a message containing markup).
   - Not deployed by this task.
 
-### M4-T40e Infra: alarm for a failed audit write
-- status: todo (2026-12-20: the owner approved the custom metric)
-- owner: infra-engineer
-- implements: ADR 0048 addendum (deferred from M4-T35 by the owner on 2026-12-04); owner decision of 2026-12-20
-- depends: M4-T50
-- acceptance:
-  - A log metric filter counts the failed-audit-write log line of the admin functions and an alarm on that metric sends to the existing alerts topic. This is one billed custom metric, about 0.30 USD a month: the pull request states it (owner approved on 2026-12-20). Tests for the filter pattern, the alarm and the topic; `cdk synth` passes; nothing else with a fixed fee. Deploy to dev only by the lead.
-
 ### M4-T41 On-demand bean validation (rules first, optional model)
 - status: in-progress (2026-12-10, branch `task/m4-t41-bean-validation`; built: the rules (`backend/src/admin/validation/rules.ts`), the run with its dry-run count (`runner.ts`, `repository/validation-repository.ts`), and the confirmation of a `suggest_verify` proposal; NOT built: the route and the admin page button that start a run, which need a contract change first (`contract-keeper`: a `POST /admin/bean_validation_runs` and its `/dry_run`, or the lead's chosen shape), then infra for the run function; the optional model step stays unapproved and is not built).
   Follow-ups, none built: (a) `contract-keeper`: `POST /admin/bean_validation_runs` and its `/dry_run`, with a resume cursor, because the 1000-bean cap would starve later beans; (b) infra: a run function and its role (`Query` on gsi1; `GetItem` on `BARCODE#*` and `VALIDATION_MARK#*`; `PutItem` on `VALIDATION_MARK#*`, `AUDIT#*`, `AUDIT_SUBJECT#*`), reserved concurrency, no schedule; (c) the admin page button with the dry-run count; (d) `rules.v1` has no attribute-pair rule: it needs a vocabulary version from `contract-keeper` first. M8-T10 was flipped to done in this branch (merged in #494).
