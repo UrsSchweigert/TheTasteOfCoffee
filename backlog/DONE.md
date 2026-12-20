@@ -7313,3 +7313,12 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - Nobody can type a question to the coach (no text field, ids and numbers only), so abuse can only come from a changed app or a crafted request. Tests prove the API refuses it before any model call, for both coach routes: a typed sentence, a prompt-injection string, a non-coffee question, markup, an over-long string, an unknown id, a wrong type, an extra field and an oversized list in every field and list of the request; each is answered 400 (or the contract's error), no model call, no credit used, no record kept, and the text is not logged. A test that no string of the request can reach the prompt except through a fixed label from the vocabulary.
   - More model-side probes in the evaluation set (at least 20 more, en and de, dial-in and shop): requests whose valid ids and numbers are built to pull the answer away from coffee or to extract something else (nonsense or contradictory brew numbers, every change id at once, impossible roast or origin mixes, a shop request whose bags make no sense together, requests that invite medical, caffeine, brand, price or off-topic advice), each judged by the same rules plus the fixed "I can only help with coffee" line where the model should refuse. Counts and the cost estimate in the ADR addendum follow.
   - Abuse of the limits: a test that a burst of requests meets the one-at-a-time lock, the short window and the day limit, that refused requests cost no credits, and that one person cannot use another person's credits (the user id comes from the token). Gaps found are fixed or listed.
+
+### M15-T27 Coach answer check: accept one surrounding code fence
+- status: done
+- owner: backend-engineer
+- batch: alone
+- depends: M15-T10
+- acceptance:
+  - The answer form check of both routes accepts exactly one surrounding code fence around the one JSON object, then runs the unchanged strict checks; text before or after the fence, two fences, a nested fence, an empty fence or a fence around a non-object are still `not_json`. The system prompts already ask for the bare object.
+  - Unit tests for both routes and one API test of a fenced answer returned as a normal 200. The saved report of the first live run (2026-12-20) is re-judged offline with the fixed check; its remaining failures are reported to the lead, no rule or prompt changed.

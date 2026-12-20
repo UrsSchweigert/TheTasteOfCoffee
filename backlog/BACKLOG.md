@@ -3640,15 +3640,6 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - A `human` issue holds the ticked checklist and the decision.
   - After the switch is on, watch for throttling of `GET /coach/status`: it shares the route throttle (prod 5 per second, burst 10) and the reserved concurrency (5) with the model calls. If the Lambda throttle alarm or the 4xx alarm fires for it, raise its own limit in `infra/src/coach.ts` (`COACH_LIMITS`).
 
-### M15-T27 Coach answer check: accept one surrounding code fence
-- status: in-progress
-- owner: backend-engineer
-- batch: alone
-- depends: M15-T10
-- acceptance:
-  - The answer form check of both routes accepts exactly one surrounding code fence around the one JSON object, then runs the unchanged strict checks; text before or after the fence, two fences, a nested fence, an empty fence or a fence around a non-object are still `not_json`. The system prompts already ask for the bare object.
-  - Unit tests for both routes and one API test of a fenced answer returned as a normal 200. The saved report of the first live run (2026-12-20) is re-judged offline with the fixed check; its remaining failures are reported to the lead, no rule or prompt changed.
-
 ### M15-T22 Admin contract and backend: shop sessions in the coach review
 - status: todo
 - owner: contract-keeper, then backend-engineer
