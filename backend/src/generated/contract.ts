@@ -1101,6 +1101,7 @@ export const CoachErrorCodeSchema = z.enum([
   'allowance_used_up',
   'not_available',
   'unusable_answer',
+  'brew_cap_reached',
 ]);
 export type CoachErrorCode = z.infer<typeof CoachErrorCodeSchema>;
 
@@ -1206,6 +1207,48 @@ export const CoachShopExplanationSchema = z.strictObject({
   credits_allowance_this_month: CoachCreditsAllowanceSchema,
 });
 export type CoachShopExplanation = z.infer<typeof CoachShopExplanationSchema>;
+
+export const CoachBrewStepIndexSchema = z.int().min(0).max(11);
+export type CoachBrewStepIndex = z.infer<typeof CoachBrewStepIndexSchema>;
+
+export const CoachBrewStepCountSchema = z.int().min(1).max(12);
+export type CoachBrewStepCount = z.infer<typeof CoachBrewStepCountSchema>;
+
+export const CoachBrewElapsedSecondsSchema = z.int().min(0).max(7200);
+export type CoachBrewElapsedSeconds = z.infer<typeof CoachBrewElapsedSecondsSchema>;
+
+export const CoachBrewStepsLeftSchema = z.int().min(0).max(12);
+export type CoachBrewStepsLeft = z.infer<typeof CoachBrewStepsLeftSchema>;
+
+export const CoachBrewStepRequestSchema = z.strictObject({
+  vocabulary_version: VocabularyVersionSchema,
+  language: LocaleSchema,
+  method: MethodSchema,
+  step: TutorialStepIdSchema,
+  step_index: CoachBrewStepIndexSchema,
+  step_total: CoachBrewStepCountSchema,
+  elapsed_seconds: CoachBrewElapsedSecondsSchema,
+  brew_session: IdSchema.optional(),
+  dose_dg: DoseDgSchema.optional(),
+  water_g: WaterGSchema.optional(),
+  water_temp_c: WaterTempCSchema.optional(),
+  grind_normalised: GrindNormalisedSchema.optional(),
+  brew_time_s: BrewTimeSSchema.optional(),
+  machine_strength: MachineStrengthSchema.optional(),
+  machine_amount: MachineAmountSchema.optional(),
+});
+export type CoachBrewStepRequest = z.infer<typeof CoachBrewStepRequestSchema>;
+
+export const CoachBrewStepSchema = z.strictObject({
+  topic: CoachTopicSchema,
+  text: CoachAnswerTextSchema.optional(),
+  brew_session: IdSchema,
+  steps_left: CoachBrewStepsLeftSchema,
+  language: LocaleSchema,
+  credits_left_this_month: CoachCreditsLeftSchema,
+  credits_allowance_this_month: CoachCreditsAllowanceSchema,
+});
+export type CoachBrewStep = z.infer<typeof CoachBrewStepSchema>;
 
 export const CoachStatusSchema = z.strictObject({
   available: z.boolean(),
@@ -1385,6 +1428,12 @@ export const componentSchemas = {
   CoachShopTaste: CoachShopTasteSchema,
   CoachShopRequest: CoachShopRequestSchema,
   CoachShopExplanation: CoachShopExplanationSchema,
+  CoachBrewStepIndex: CoachBrewStepIndexSchema,
+  CoachBrewStepCount: CoachBrewStepCountSchema,
+  CoachBrewElapsedSeconds: CoachBrewElapsedSecondsSchema,
+  CoachBrewStepsLeft: CoachBrewStepsLeftSchema,
+  CoachBrewStepRequest: CoachBrewStepRequestSchema,
+  CoachBrewStep: CoachBrewStepSchema,
   CoachStatus: CoachStatusSchema,
   CoachRetryAfterSeconds: CoachRetryAfterSecondsSchema,
   CoachError: CoachErrorSchema,

@@ -55,6 +55,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
   { method: 'POST', path: '/coach/explanations', target: 'coach', auth: 'jwt' },
   { method: 'GET', path: '/coach/status', target: 'coach', auth: 'jwt' },
   { method: 'POST', path: '/coach/shop_explanations', target: 'coach', auth: 'jwt' },
+  { method: 'POST', path: '/coach/brew_steps', target: 'coach', auth: 'jwt' },
   api('GET', '/shelf'),
   api('POST', '/shelf'),
   api('GET', '/shelf/{shelf_entry_id}'),

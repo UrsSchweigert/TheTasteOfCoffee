@@ -1,6 +1,6 @@
 // The AI coach (ADR 0078): paid and trial, with consent; the order of checks is in coach/api.ts. The user is the
 // token's subject only.
-import { getCoachStatus, postCoachExplanation, postCoachShopExplanation } from '../../coach/api.ts';
+import { getCoachStatus, postCoachBrewStep, postCoachExplanation, postCoachShopExplanation } from '../../coach/api.ts';
 import type { CoachOutcome } from '../../coach/api.ts';
 import type { Outcome, RouteDef } from './kit.ts';
 
@@ -27,6 +27,16 @@ const coachRoutesTable: RouteDef[] = [
     paid: true,
     paidInHandler: true,
     handle: async ({ event, user, deps }) => coachOutcome(await postCoachShopExplanation(deps.coach, deps.store, event, user, deps.now === undefined ? {} : { now: deps.now })),
+  },
+  {
+    method: 'POST',
+    path: '/coach/brew_steps',
+    parameters: {},
+    operation: 'postCoachBrewStep',
+    paid: true,
+    paidInHandler: true,
+    // A stub for now (see coach/api.ts): answers not_available.
+    handle: async () => coachOutcome(await postCoachBrewStep()),
   },
   {
     method: 'GET',

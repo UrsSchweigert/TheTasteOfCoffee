@@ -1,6 +1,6 @@
 // The AI coach of a stage (ADR 0078 and its addenda of 2026-12-08 and 2026-12-09; docs/05, "The coach
 // function"): one function, `cupmark-<stage>-coach`, with its own role, behind the app's API and authorizer,
-// serving POST /coach/explanations, GET /coach/status and POST /coach/shop_explanations (routes.ts).
+// serving POST /coach/explanations, GET /coach/status, POST /coach/shop_explanations and POST /coach/brew_steps (routes.ts).
 //
 // Pay per use only (invariant 5): Bedrock is on demand, the function has a reserved concurrency cap and no
 // provisioned concurrency, the two switches are standard parameters. No agent, knowledge base, guardrail,
@@ -166,7 +166,7 @@ export function coachFunction(scope: Construct, props: CoachFunctionProps): lamb
     stage,
     part: 'coach',
     id: 'Coach',
-    description: 'Cupmark AI coach (ADR 0078): POST /coach/explanations, GET /coach/status and POST /coach/shop_explanations',
+    description: 'Cupmark AI coach (ADR 0078): POST /coach/explanations, GET /coach/status, POST /coach/shop_explanations and POST /coach/brew_steps',
     memorySize: COACH_MEMORY_MB,
     timeout: Duration.seconds(COACH_FUNCTION_TIMEOUT_S),
     concurrency: limits.concurrency,

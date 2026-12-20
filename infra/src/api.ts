@@ -32,6 +32,7 @@ import type { RouteTarget } from './routes.ts';
 const COACH_EXPLANATIONS_ROUTE = 'POST /coach/explanations';
 const COACH_STATUS_ROUTE = 'GET /coach/status';
 const COACH_SHOP_ROUTE = 'POST /coach/shop_explanations';
+const COACH_BREW_ROUTE = 'POST /coach/brew_steps';
 
 /** Prefix of every object the API may read and write in the photo bucket (ADR 0011). */
 export const CATALOGUE_IMAGE_PREFIX = 'catalogue/';
@@ -221,7 +222,7 @@ export class CupmarkApi extends Construct {
   public readonly picturesFunction: lambda.Function;
   /** The tutorials read function: GET /tutorials and GET /tutorial_pictures/{picture_id} only (M10-T18, ADR 0092). */
   public readonly tutorialsFunction: lambda.Function;
-  /** The AI coach: POST /coach/explanations, GET /coach/status and POST /coach/shop_explanations only; the one function with the model permission (ADR 0078). */
+  /** The AI coach: POST /coach/explanations, GET /coach/status, POST /coach/shop_explanations and POST /coach/brew_steps only; the one function with the model permission (ADR 0078). */
   public readonly coachFunction: lambda.Function;
 
   public constructor(scope: Construct, id: string, props: CupmarkApiProps) {
@@ -499,6 +500,7 @@ export class CupmarkApi extends Construct {
       [COACH_EXPLANATIONS_ROUTE]: { ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst },
       [COACH_STATUS_ROUTE]: { ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst },
       [COACH_SHOP_ROUTE]: { ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst },
+      [COACH_BREW_ROUTE]: { ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst },
     };
 
     const integrations: Record<RouteTarget, HttpLambdaIntegration> = {

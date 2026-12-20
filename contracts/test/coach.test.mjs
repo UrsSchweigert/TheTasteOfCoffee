@@ -66,13 +66,14 @@ test('POST /coach/explanations: a token route with a closed request and its own 
   assert.match(op.description, /no picture field/);
   // Every code of the closed list is its own code, and the codes are carried by a body, not by the status alone.
   assert.deepEqual(app.components.schemas.CoachErrorCode.enum, [
-    'not_entitled', 'no_consent', 'busy', 'short_window_limit', 'day_limit', 'allowance_used_up', 'not_available', 'unusable_answer',
+    'not_entitled', 'no_consent', 'busy', 'short_window_limit', 'day_limit', 'allowance_used_up', 'not_available', 'unusable_answer', 'brew_cap_reached',
   ]);
   for (const name of ['CoachForbidden', 'CoachBusy', 'CoachLimited', 'CoachUnusableAnswer', 'CoachNotAvailable']) {
     assert.equal(app.components.responses[name].content['application/json'].schema.$ref, '#/components/schemas/CoachError', name);
   }
   // No code names the global reason: the three reasons are one code, and no description lists them as codes.
-  assert.ok(!app.components.schemas.CoachErrorCode.enum.some((c) => /switch|cap|brake|global/.test(c)));
+  // brew_cap_reached is the per-brew step cap (0.46.0), not the global cap, and is answered by the brew route only.
+  assert.ok(!app.components.schemas.CoachErrorCode.enum.filter((c) => c !== 'brew_cap_reached').some((c) => /switch|cap|brake|global/.test(c)));
   assert.match(app.components.responses.CoachNotAvailable.description, /never says which/);
   const error = app.components.schemas.CoachError;
   assert.deepEqual(error.required, ['code']);
@@ -301,4 +302,158 @@ test('the marker lint also holds for the shop answer: a third reference, a reque
   })), 'only POST /coach/explanations');
   assertProblem(checkCoachText(broken((d) => { d.components.schemas.CoachShopExplanation.required.push('text'); })), 'must stay optional');
   assertProblem(checkOpenApi(broken((d) => { d.components.schemas.CoachShopRequest.properties.question = { type: 'string', maxLength: 600 }; }), context), 'string');
+});
+
+// ---- Help me brew (openapi.yaml 0.46.0, ADR 0078 addendum of 2026-12-20) ----
+
+const tutorials = JSON.parse(readFileSync(join(CONTRACTS_DIR, 'reference', 'tutorials.v1.json'), 'utf8')).tutorials;
+const stepIds = (method) => tutorials[method].map((step) => step.id);
+
+/**
+ * The rules a schema cannot say, as the server applies them (the same check the backend route makes in M15-T38): the step
+ * id is one of the method's list in tutorials.v1.json, the step_index is below step_total, and a request without
+ * brew_session is step 0. There is no earlier pattern for a cross reference into
+ * tutorials.v1.json in a request (TutorialStep.step_id is only a pattern), so the check lives here.
+ */
+const brewStepProblems = (body) => {
+  const problems = validate('CoachBrewStepRequest', body);
+  const ids = tutorials[body.method] ? stepIds(body.method) : [];
+  if (!ids.includes(body.step)) problems.push('step is not in the list of the method');
+  if (body.step_index >= body.step_total) problems.push('step_index is not below step_total');
+  if (body.brew_session === undefined && body.step_index !== 0) problems.push('a request without brew_session must be step 0');
+  return problems;
+};
+const brewRequest = {
+  vocabulary_version: 7, language: 'en', method: 'v60', step: 'bloom', step_index: 3, step_total: tutorials.v60.length, elapsed_seconds: 45,
+  brew_session: '01HZX3Q5N7M2K8R4T6V9W0ABCD', dose_dg: 150, water_g: 250, water_temp_c: 94, grind_normalised: 5, brew_time_s: 170,
+};
+const brewAnswer = {
+  topic: 'preparation', text: 'Pour just enough water to wet all the grounds.', brew_session: '01HZX3Q5N7M2K8R4T6V9W0ABCD', steps_left: 9,
+  language: 'en', credits_left_this_month: 400, credits_allowance_this_month: 500,
+};
+const firstStepOf = (method) => ({ ...brewRequest, method, step: stepIds(method)[0], step_index: 0, step_total: stepIds(method).length, brew_session: undefined });
+
+test('POST /coach/brew_steps: a paid token route with the coach error codes, a brew conflict answer and the same text schema', () => {
+  const op = app.paths['/coach/brew_steps'].post;
+  assert.equal(op.operationId, 'postCoachBrewStep');
+  assert.equal(op['x-cupmark-entitlement'], 'paid');
+  assert.equal(op.security, undefined);
+  assert.equal(op.parameters, undefined);
+  assert.deepEqual(Object.keys(op.responses).sort(), ['200', '400', '401', '403', '409', '429', '502', '503']);
+  for (const code of ['400', '401', '403', '429', '502', '503']) assert.deepEqual(op.responses[code], app.paths['/coach/explanations'].post.responses[code], code);
+  assert.equal(op.responses['409'].$ref, '#/components/responses/CoachBrewConflict');
+  assert.match(app.components.responses.CoachBrewConflict.description, /busy/);
+  assert.match(app.components.responses.CoachBrewConflict.description, /brew_cap_reached/);
+  assert.equal(app.components.responses.CoachBrewConflict.content['application/json'].schema.$ref, '#/components/schemas/CoachError');
+  assert.equal(op.requestBody.content['application/json'].schema.$ref, '#/components/schemas/CoachBrewStepRequest');
+  assert.equal(op.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/CoachBrewStep');
+  assert.deepEqual(op.responses['200'].headers, { 'Cache-Control': { $ref: '#/components/headers/NoStore' } });
+  assert.equal(app.components.schemas.CoachBrewStep.properties.text.$ref, '#/components/schemas/CoachAnswerText');
+  assert.ok(!app.components.schemas.CoachBrewStep.required.includes('text'));
+  assert.match(op.description, /written by AI/);
+  assert.match(op.description, /no picture field/);
+  assert.match(op.description, /brew_cap_reached/);
+  assert.deepEqual(findRequestFreeText(app), []);
+  assert.deepEqual(checkCoachText(app), []);
+  assert.deepEqual(checkOpenApi(app, context), []);
+});
+
+test('the brew step request: the fields, closed, ids and bounded numbers only', () => {
+  const schema = app.components.schemas.CoachBrewStepRequest;
+  assert.equal(schema.additionalProperties, false);
+  assert.deepEqual(Object.keys(schema.properties), [
+    'vocabulary_version', 'language', 'method', 'step', 'step_index', 'step_total', 'elapsed_seconds', 'brew_session',
+    'dose_dg', 'water_g', 'water_temp_c', 'grind_normalised', 'brew_time_s', 'machine_strength', 'machine_amount',
+  ]);
+  assert.deepEqual(schema.required, ['vocabulary_version', 'language', 'method', 'step', 'step_index', 'step_total', 'elapsed_seconds']);
+  assert.deepEqual(brewStepProblems(brewRequest), []);
+  assert.deepEqual(brewStepProblems(firstStepOf('v60')), []);
+  assert.deepEqual(brewStepProblems({ ...firstStepOf('fully_automatic'), machine_strength: 'strong', machine_amount: 'coffee', dose_dg: undefined, water_g: undefined, grind_normalised: undefined }), []);
+  const names = JSON.stringify([schema.properties, app.components.schemas.CoachBrewStep.properties]);
+  assert.doesNotMatch(names, /"(user|brew_id|bean_id|shelf_entry_id|photo|picture|image|name|maker|roaster|barcode|note|price|date|grinder)[a-z_]*":/);
+  const bounds = (name) => [app.components.schemas[name].minimum, app.components.schemas[name].maximum];
+  assert.deepEqual(bounds('CoachBrewStepIndex'), [0, 11]);
+  assert.deepEqual(bounds('CoachBrewStepCount'), [1, 12]);
+  assert.deepEqual(bounds('CoachBrewElapsedSeconds'), [0, 7200]);
+});
+
+test('every method of tutorials.v1.json fits the brew step request: its step ids, at most 12 steps, first step valid without a session', () => {
+  for (const method of Object.keys(tutorials)) {
+    assert.ok(stepIds(method).length >= 1 && stepIds(method).length <= 12, method);
+    stepIds(method).forEach((step, index) => {
+      assert.deepEqual(validate('CoachBrewStepRequest', { ...brewRequest, method, step, step_index: index, step_total: stepIds(method).length }), [], `${method} ${step}`);
+    });
+    assert.deepEqual(brewStepProblems(firstStepOf(method)), [], method);
+  }
+});
+
+test('the brew step request refuses an unknown field, an unknown step id for the method, an index out of range and a typed string', () => {
+  // An unknown field (and the names that would carry a person, a bean or a picture).
+  for (const extra of [{ user_id: 'u' }, { bean_id: '01HZX3Q5N7M2K8R4T6V9W0ABCD' }, { picture: 'abc' }, { name: 'My bag' }, { note: 'hi' }, { grinder: 'comandante' }, { change_ids: ['grind_finer'] }]) {
+    assert.notDeepEqual(validate('CoachBrewStepRequest', { ...brewRequest, ...extra }), [], JSON.stringify(extra));
+  }
+  // An unknown step id for the method: a step of another method, an id nobody has, a typed string.
+  assert.ok(!stepIds('v60').includes('fill_beans'));
+  assert.ok(stepIds('fully_automatic').includes('fill_beans'));
+  assert.notDeepEqual(brewStepProblems({ ...brewRequest, step: 'fill_beans' }), []);
+  assert.notDeepEqual(brewStepProblems({ ...brewRequest, step: 'no_such_step' }), []);
+  assert.notDeepEqual(brewStepProblems({ ...brewRequest, method: 'no_such_method' }), []);
+  // The index and the count out of range.
+  for (const bad of [
+    { step_index: -1 }, { step_index: 12 }, { step_total: 0 }, { step_total: 13 }, { step_index: 1.5 }, { step_index: 99, step_total: 99 },
+    { elapsed_seconds: -1 }, { elapsed_seconds: 7201 }, { elapsed_seconds: 1.5 },
+  ]) {
+    assert.notDeepEqual(brewStepProblems({ ...brewRequest, ...bad }), [], JSON.stringify(bad));
+  }
+  assert.notDeepEqual(brewStepProblems({ ...brewRequest, step_index: 7, step_total: 7 }), []);
+  assert.notDeepEqual(brewStepProblems({ ...brewRequest, brew_session: undefined }), [], 'a session starts at step 0');
+  // A typed string where an id belongs: not an id of any list, not a pattern match, too long.
+  for (const bad of [
+    { step: 'Pour slowly, please!' }, { step: 'x'.repeat(41) }, { step: '' }, { step: 'Bloom' }, { language: 'fr' }, { language: 'Please be kind' },
+    { method: 'my favourite' }, { brew_session: 'my brew' }, { brew_session: '01hzx3q5n7m2k8r4t6v9w0abcd' }, { brew_session: '' },
+    { dose_dg: '15 g' }, { water_g: 'some' }, { machine_strength: 'very strong' }, { machine_amount: 'a bit' },
+  ]) {
+    assert.notDeepEqual(validate('CoachBrewStepRequest', { ...brewRequest, ...bad }), [], JSON.stringify(bad));
+  }
+  // The recipe numbers keep the ranges of the dial-in request.
+  for (const bad of [{ dose_dg: 49 }, { dose_dg: 1001 }, { water_g: 9 }, { water_g: 1501 }, { water_temp_c: 79 }, { water_temp_c: 101 }, { grind_normalised: 0.5 }, { grind_normalised: 10.5 }, { grind_normalised: 5.25 }, { brew_time_s: 0 }, { brew_time_s: 172801 }]) {
+    assert.notDeepEqual(validate('CoachBrewStepRequest', { ...brewRequest, ...bad }), [], JSON.stringify(bad));
+  }
+  for (const key of ['vocabulary_version', 'language', 'method', 'step', 'step_index', 'step_total', 'elapsed_seconds']) {
+    assert.notDeepEqual(validate('CoachBrewStepRequest', { ...brewRequest, [key]: undefined }), [], key);
+  }
+});
+
+test('the brew step answer: the fixed form, text read only and at most 600 characters, absent for not_coffee, a session and the steps left', () => {
+  assert.equal(app.components.schemas.CoachBrewStep.additionalProperties, false);
+  assert.deepEqual(validate('CoachBrewStep', brewAnswer), []);
+  assert.deepEqual(validate('CoachBrewStep', { ...brewAnswer, topic: 'not_coffee', text: undefined }), []);
+  assert.deepEqual(validate('CoachBrewStep', { ...brewAnswer, text: 'x'.repeat(600) }), []);
+  for (const bad of [
+    { text: 'x'.repeat(601) }, { text: '' }, { topic: 'health' }, { steps_left: -1 }, { steps_left: 13 }, { steps_left: 1.5 }, { brew_session: 'x' },
+    { brew_session: undefined }, { steps_left: undefined }, { language: 'fr' }, { credits_left_this_month: 501 }, { credits_allowance_this_month: 100 },
+    { extra: 1 }, { change_ids: ['grind_finer'] },
+  ]) {
+    assert.notDeepEqual(validate('CoachBrewStep', { ...brewAnswer, ...bad }), [], JSON.stringify(bad));
+  }
+});
+
+test('brew_cap_reached is one closed code, answered with a body, and the register names CoachBrewStep.text', () => {
+  assert.deepEqual(validate('CoachError', { code: 'brew_cap_reached' }), []);
+  assert.notDeepEqual(validate('CoachError', { code: 'brew_cap' }), []);
+  assert.equal(API_ENUMS.coach_error_code.at(-1), 'brew_cap_reached');
+  const register = JSON.parse(readFileSync(join(CONTRACTS_DIR, 'free-text-exceptions.json'), 'utf8'));
+  const entry = register.entries.find((e) => e.id === 'coach_answer_text');
+  assert.match(entry.subject, /CoachBrewStep\.text/);
+  assert.deepEqual(entry.contract_paths.filter((p) => p.contract === 'openapi').map((p) => p.pointer), ['#/components/schemas/CoachAnswerText']);
+});
+
+test('the marker lint also holds for the brew step: another reference, a request that reaches the text, another route, a required text', () => {
+  assertProblem(checkCoachText(broken((d) => { d.components.schemas.CoachBrewStepRequest.properties.question = { $ref: '#/components/schemas/CoachAnswerText' }; })), 'is referenced only by');
+  assertProblem(checkCoachText(broken((d) => {
+    d.paths['/coach/brew_steps'].post.requestBody.content['application/json'].schema = { $ref: '#/components/schemas/CoachBrewStep' };
+  })), 'a request reaches CoachAnswerText');
+  assertProblem(checkCoachText(broken((d) => { d.paths['/shelf'].get.responses['200'].content['application/json'].schema = { $ref: '#/components/schemas/CoachBrewStep' }; })), 'only POST /coach/explanations');
+  assertProblem(checkCoachText(broken((d) => { d.components.schemas.CoachBrewStep.required.push('text'); })), 'must stay optional');
+  assertProblem(checkOpenApi(broken((d) => { d.components.schemas.CoachBrewStepRequest.properties.question = { type: 'string', maxLength: 600 }; }), context), 'string');
 });

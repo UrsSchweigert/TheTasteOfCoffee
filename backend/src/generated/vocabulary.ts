@@ -4494,6 +4494,84 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       }
     }
   },
+  "CoachBrewStepIndex": {},
+  "CoachBrewStepCount": {},
+  "CoachBrewElapsedSeconds": {},
+  "CoachBrewStepsLeft": {},
+  "CoachBrewStepRequest": {
+    "properties": {
+      "vocabulary_version": {
+        "ref": "VocabularyVersion"
+      },
+      "language": {
+        "ref": "Locale"
+      },
+      "method": {
+        "ref": "Method"
+      },
+      "step": {
+        "ref": "TutorialStepId"
+      },
+      "step_index": {
+        "ref": "CoachBrewStepIndex"
+      },
+      "step_total": {
+        "ref": "CoachBrewStepCount"
+      },
+      "elapsed_seconds": {
+        "ref": "CoachBrewElapsedSeconds"
+      },
+      "brew_session": {
+        "ref": "Id"
+      },
+      "dose_dg": {
+        "ref": "DoseDg"
+      },
+      "water_g": {
+        "ref": "WaterG"
+      },
+      "water_temp_c": {
+        "ref": "WaterTempC"
+      },
+      "grind_normalised": {
+        "ref": "GrindNormalised"
+      },
+      "brew_time_s": {
+        "ref": "BrewTimeS"
+      },
+      "machine_strength": {
+        "ref": "MachineStrength"
+      },
+      "machine_amount": {
+        "ref": "MachineAmount"
+      }
+    }
+  },
+  "CoachBrewStep": {
+    "properties": {
+      "topic": {
+        "ref": "CoachTopic"
+      },
+      "text": {
+        "ref": "CoachAnswerText"
+      },
+      "brew_session": {
+        "ref": "Id"
+      },
+      "steps_left": {
+        "ref": "CoachBrewStepsLeft"
+      },
+      "language": {
+        "ref": "Locale"
+      },
+      "credits_left_this_month": {
+        "ref": "CoachCreditsLeft"
+      },
+      "credits_allowance_this_month": {
+        "ref": "CoachCreditsAllowance"
+      }
+    }
+  },
   "CoachStatus": {
     "properties": {
       "available": {},

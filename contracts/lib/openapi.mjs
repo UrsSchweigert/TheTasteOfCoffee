@@ -205,7 +205,7 @@ export const API_ENUMS = {
   // The AI coach (M15-T4, ADR 0078). The topic of an answer (addendum section 6).
   coach_topic: ['preparation', 'process', 'tasting', 'not_coffee'],
   // Why a coach request got no answer. One code each; none says which global reason applied (addendum section 5).
-  coach_error_code: ['not_entitled', 'no_consent', 'busy', 'short_window_limit', 'day_limit', 'allowance_used_up', 'not_available', 'unusable_answer'],
+  coach_error_code: ['not_entitled', 'no_consent', 'busy', 'short_window_limit', 'day_limit', 'allowance_used_up', 'not_available', 'unusable_answer', 'brew_cap_reached'],
   // The change ids of contracts/reference/dialin.v1.json; test/coach.test.mjs pins this list to that file.
   dialin_change: ['grind_finer', 'grind_coarser', 'water_hotter', 'water_cooler', 'time_longer', 'time_shorter', 'dose_more', 'dose_less'],
   // Which way a criterion was rated off, the direction ids of dialin.v1.json (pinned the same way).
@@ -2120,8 +2120,8 @@ export function checkTutorialTexts(doc, maxLength = loadTutorialMaxLength()) {
  * 6. The AI coach's answer text (ADR 0078 and its addendum of 2026-12-09, section 4; M15-T4, since 0.35.0):
  *    written by the model on the server from ids and numbers, response only. It is the string schema
  *    CoachAnswerText, marked `x-free-text-from: model_generated`, readOnly, at most COACH_TEXT_MAX_LENGTH
- *    characters. It is referenced only by CoachExplanation.text and, since 0.45.0, CoachShopExplanation.text, and only the
- *    answers of POST /coach/explanations and POST /coach/shop_explanations reach it (no request, no other response, no component response). The marker value and a property
+ *    characters. It is referenced only by CoachExplanation.text and, since 0.45.0, CoachShopExplanation.text and, since 0.46.0, CoachBrewStep.text, and only the
+ *    answers of POST /coach/explanations, POST /coach/shop_explanations and POST /coach/brew_steps reach it (no request, no other response, no component response). The marker value and a property
  *    called `text` on CoachExplanation only exist there. checkCoachText fails on a copy where any of this is
  *    different. The generic rules of lintSchemas (readOnly, bounded maxLength) and findRequestFreeText
  *    (nothing a request reaches) apply as well.
@@ -2135,7 +2135,11 @@ export const COACH_TEXT = {
   method: 'post',
   operationId: 'postCoachExplanation',
   // Since 0.45.0 (the coach in a shop): the same text schema in a second answer, on a second route.
-  more: [{ holder: 'CoachShopExplanation', route: '/coach/shop_explanations', method: 'post', operationId: 'postCoachShopExplanation' }],
+  more: [
+    { holder: 'CoachShopExplanation', route: '/coach/shop_explanations', method: 'post', operationId: 'postCoachShopExplanation' },
+    // Since 0.46.0 (Help me brew): the third answer.
+    { holder: 'CoachBrewStep', route: '/coach/brew_steps', method: 'post', operationId: 'postCoachBrewStep' },
+  ],
 };
 
 export function checkCoachText(doc) {

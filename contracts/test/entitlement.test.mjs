@@ -26,6 +26,7 @@ const PAID = {
   getCataloguePicture: 'api/router.ts (after the pictures switch)',
   postCoachExplanation: 'coach/api.ts',
   postCoachShopExplanation: 'coach/api.ts',
+  postCoachBrewStep: 'coach/api.ts',
   getCoachStatus: 'coach/api.ts',
 };
 
