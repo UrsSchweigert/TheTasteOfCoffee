@@ -3466,6 +3466,15 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - The confirm flow is one shared module that the later pieces reuse; a test covers dry run, confirm, stale and replay.
   - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
 
+### M4-T40b Admin page: proposals, automated decisions, overrides and bean states
+- status: done (2026-12-20; `admin/src/views/proposals.ts`, `decisions.ts`, `bean-states.ts`, `moderation.ts`; three entries behind More: Proposals, Decisions, Moderated beans. Not built: the contract has no route that lists only automated decisions, so the Decisions view reads `GET /admin/audit` filtered by actor (rule, job, payload); and a bean state action exists on the cards of hidden or blocked beans and of bean proposals only, because the contract has no list of all beans (follow-up for `contract-keeper` if the owner wants a bean look-up by id, which would need a typed or picked id). The 400 for confirming `suggest_verify` is gone from the contract (M4-T41 confirms it); a 400 on any write is shown in the shared plain words. Not checked: the look on a phone)
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no third-party script, invariant 7)
+- implements: ADR 0048; M4-T40 (owner request of 2026-11-30; split 2026-12-20)
+- depends: M4-T40a
+- acceptance:
+  - A list of the automated decisions as cards, each with its reason id, rule version and an override button; approve or reject a proposal and set a bean state, each through dry run and the shared confirm flow.
+  - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
+
 ## M6 Launch
 
 ### M2-T35 Failed saves put edited fields back
