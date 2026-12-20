@@ -29,6 +29,21 @@ export const ANSWER_RULES = [
 ] as const;
 export type AnswerRule = (typeof ANSWER_RULES)[number];
 
+/**
+ * The rules of the content checks (content-checks.ts), which read what the text says against the request. They are
+ * not in the admin contract's closed list of answer rules (CoachAnswerRule): they reach the log line, and the
+ * session record only for the ids of ANSWER_RULES.
+ */
+export const CONTENT_RULES = ['invented_numbers', 'positions_out_of_order', 'bag_not_in_request'] as const;
+export type ContentRule = (typeof CONTENT_RULES)[number];
+/** Why an answer was dropped by the form check or by a content check. */
+export type DropRule = AnswerRule | ContentRule;
+
+/** True for the ids the admin contract's closed list (and so the session record) can hold. */
+export function isRecordableRule(rule: DropRule): rule is AnswerRule {
+  return (ANSWER_RULES as readonly string[]).includes(rule);
+}
+
 export interface CheckedAnswer {
   readonly topic: CoachTopic;
   readonly change_ids: readonly DialinChange[];
@@ -49,7 +64,7 @@ export const CUT_OFF_STOP_REASON = 'max_tokens';
  * output cap is retried too. Any other incomplete stop reason (a refusal, a content filter, an
  * unknown one) is not: asking again would only repeat the refusal at the operator's cost.
  */
-export function retryableDrop(rule: AnswerRule, stopReason: string): boolean {
+export function retryableDrop(rule: DropRule, stopReason: string): boolean {
   return rule !== 'incomplete' || stopReason === CUT_OFF_STOP_REASON;
 }
 

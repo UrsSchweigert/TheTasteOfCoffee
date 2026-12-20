@@ -184,6 +184,14 @@ describe('a session record is written only with the switch on and the review fla
     expect(w.reviewItems()).toEqual([]);
   });
 
+  it('an answer dropped by a content rule is not in the admin contract\'s closed list: no record, the rule only in the log', async () => {
+    const w = world();
+    await w.profile(ALICE_SUB, { ai_coach: true, coach_review: true });
+    w.model.text = goodAnswer({ text: 'Try 90 degrees instead of 93 degrees and grind finer, so the water takes more out of the coffee and the sourness fades.' });
+    expect(await w.ask(ALICE_SUB)).toBe(502);
+    expect(w.reviewItems()).toEqual([]);
+  });
+
   it('a dropped answer is recorded with its rule and without text; not_coffee with its topic and without text', async () => {
     const w = world();
     await w.profile(ALICE_SUB, { ai_coach: true, coach_review: true });

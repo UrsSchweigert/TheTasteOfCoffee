@@ -3660,6 +3660,16 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
 - acceptance:
   - An integration test (the existing DynamoDB Local harness, skipped without the endpoint) runs reserve, extend and settle of the coach repository against the real condition expressions, including the global cap, the tombstone and a stale raised lock. It must have run once, and the owner told, before the retry is relied on in prod.
 
+### M15-T34 Contract and backend: show the coach's content drops on the admin review page
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract first, then backend-engineer and the admin page)
+- depends: M15-T33
+- implements: ADR 0078 addendum of 2026-12-20 (server content checks)
+- acceptance:
+  - `CoachAnswerRule` in `contracts/admin.openapi.yaml` gains the ids `invented_numbers`, `positions_out_of_order` and `bag_not_in_request` (a new vocabulary-style closed list entry, decided by the owner if the operator should see these drops at all); the dial-in review writer records them; the admin page shows them with their plain labels.
+  - Tests in contracts, backend and the admin page; no model text is stored for a dropped answer beyond what the review record holds today.
+
 ### M15-T22 Admin contract and backend: shop sessions in the coach review
 - status: todo
 - owner: contract-keeper, then backend-engineer

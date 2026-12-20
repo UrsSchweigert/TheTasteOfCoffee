@@ -338,6 +338,34 @@ describe.each<Route>(['dialin', 'shop'])('the retry on the %s route', (route) =>
   });
 });
 
+describe.each<[Route, () => string]>([
+  ['dialin', () => answerText({ topic: 'preparation', change_ids: ['grind_finer', 'water_hotter'], text: 'Try 90 °C instead of 93 °C and grind finer, so the water takes more out of the coffee and the sourness fades.' })],
+  ['shop', () => answerText({ topic: 'tasting', candidate_positions: [1, 2, 3], text: SHOP_TEXT })],
+])('a content drop on the %s route', (route, dropped) => {
+  const { good } = ROUTES[route];
+  const rule = route === 'dialin' ? 'invented_numbers' : 'positions_out_of_order';
+
+  it('is asked again once, and a good second answer is given', async () => {
+    const w = world();
+    w.script(answered(dropped()), answered(good()));
+    expect((await w.ask(route)).status).toBe(200);
+    expect(w.requests).toHaveLength(2);
+    expect(state(w)).toMatchObject({ monthUnits: REAL_UNITS });
+    expect(w.logs.at(-1)).toMatchObject({ outcome: 'answered', attempts: 2, first_rule: rule });
+  });
+
+  it('twice: the fixed fallback, nothing charged to the month, the rule in the log and never the text', async () => {
+    const w = world();
+    w.script(answered(dropped()));
+    expect(await w.ask(route)).toEqual({ status: 502, body: { code: 'unusable_answer' } });
+    expect(w.requests).toHaveLength(2);
+    expect(state(w)).toMatchObject({ monthUnits: 0 });
+    expect(w.table.get('COACH_BRAKE', 'META')).toBeUndefined();
+    expect(w.logs.at(-1)).toMatchObject({ outcome: 'unusable_answer', attempts: 2, answer_rule: rule });
+    expect(JSON.stringify(w.logs)).not.toContain('instead of');
+  });
+});
+
 describe('what a retried request holds while it is open', () => {
   it('the month, the day, the window and the lock carry two worst cases between the calls, and the spend two worst-case costs', async () => {
     const w = world();

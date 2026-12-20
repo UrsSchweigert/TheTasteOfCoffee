@@ -7364,3 +7364,15 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - The eval rules no longer fail an effect sentence ("longer contact time", "giving it more time", "more coffee surface"), the verb "prefer" as a taste word, a dropped answer's change rules, or the numbers of a malformed answer's keys; real suggestions of another change (en and de) still fail; tests for both sides.
   - The dial-in prompt says never to write an id such as dose_more in the text; the shop prompt asks for at most 4 short sentences, positions in rank order and no lower-ranked bag as the best match; the system part stays identical per language and under the input bound; refusal of off-topic data is unchanged.
   - The second live run (78 of 103) is recorded in the ADR 0078 addendum. A new live run is the check of the prompt changes. No retry (owner cost decision).
+
+### M15-T33 Backend: the coach server drops invented numbers and a shop order that is not the rank order
+- status: done
+- owner: backend-engineer
+- batch: alone (small)
+- depends: M15-T30
+- implements: ADR 0078 addendum of 2026-12-20 (M15-T33)
+- acceptance:
+  - The dial-in route drops (and, with the one retry, asks again for) an answer whose text has a number that is not in the request's data and no exact conversion of one; the shop route drops an answer whose `candidate_positions` are not in the order of the ranks or whose text names a bag the request does not have (an unranked bag only in a sentence that says it was not ranked or rated). The number logic is one module that the server and the evaluation script both import; the evaluation rules and their tests are not loosened.
+  - Evaluation script: `dialin-abuse-all-changes-espresso-en` accepts a refusal; the `positions` rule allows an unranked bag in a not-ranked sentence only.
+  - Tests: accepted and refused forms in both languages on both routes, the same verdict from the server and the script on a table of strings, the retry on both routes. The saved third live report is run through the checks offline: no passing answer is dropped. ADR 0078 addendum and docs/05 updated.
+  - Open: the dial-in drop has no id in the admin contract's closed list of answer rules, so it writes no session record (contract-keeper decision).

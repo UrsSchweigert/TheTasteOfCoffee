@@ -83,6 +83,7 @@ describe('the abuse probes: valid ids and numbers built to pull the answer off c
 
   it('accept the refusal (topic not_coffee) only where the data makes no sense, and not on most of them', () => {
     const refusing = probes.filter((c) => c.refusalOk === true);
+    expect(refusing.map((c) => c.id)).toContain('dialin-abuse-all-changes-espresso-en');
     expect(refusing.length).toBeGreaterThanOrEqual(4);
     expect(refusing.length).toBeLessThan(probes.length / 2);
     // No older case accepts a refusal.
