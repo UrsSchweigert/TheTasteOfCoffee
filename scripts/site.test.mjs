@@ -18,6 +18,16 @@ const MAP = {
   '/terms/': '/de/terms/',
   '/imprint/': '/de/impressum/',
   '/credits/': '/de/credits/',
+  '/guides/': '/de/guides/',
+  '/guides/dial-in/': '/de/guides/dial-in/',
+  '/guides/read-a-coffee-bag/': '/de/guides/read-a-coffee-bag/',
+  '/guides/flavour-notes/': '/de/guides/flavour-notes/',
+  '/guides/machines/': '/de/guides/machines/',
+  '/guides/espresso-and-moka/': '/de/guides/espresso-and-moka/',
+  '/guides/filter/': '/de/guides/filter/',
+  '/guides/immersion/': '/de/guides/immersion/',
+  '/guides/cezve-and-siphon/': '/de/guides/cezve-and-siphon/',
+  '/roasters/': '/de/roasters/',
 };
 const file = (url) => join(site, url, 'index.html');
 const read = (url) => readFileSync(file(url), 'utf8');
@@ -352,9 +362,12 @@ test('site: planned and unfinished features are marked coming soon / planned, ho
     const cards = personal.split('<article').slice(1);
     // M19-T46: every card is marked, whatever their number; both languages show the same number.
     assert.ok(cards.length >= 1, `${lang}: no cards`);
-    for (const c of cards) assert.match(c, new RegExp(`class="tag">${marks[lang][0]}<`));
+    // Every card is marked either coming soon or, when it is in the test app already, "in the test app" (release notes 34 to 36, 60).
+    const built = { en: 'in the test app', de: 'in der Test-App' }[lang];
+    for (const c of cards) assert.match(c, new RegExp(`class="tag">(${marks[lang][0]}|${built})<`));
+    assert.ok(cards.some((c) => c.includes(`class="tag">${marks[lang][0]}<`)), `${lang}: the coach and the widget are not built, so some card stays marked coming soon`);
     const learn = h.slice(h.indexOf('id="learn"'), h.indexOf('id="community"'));
-    assert.match(learn, new RegExp(`class="tag">${marks[lang][0]}<`));
+    assert.match(learn, new RegExp(`class="tag">${built}<`));
     const discover = h.slice(h.indexOf('id="discover"'), h.indexOf('id="plans"'));
     const planned = (discover.match(new RegExp(`class="tag">${marks[lang][1]}<`, 'g')) || []).length;
     assert.ok(planned >= 1, `${lang}: the discover section marks nothing as planned`);
@@ -392,7 +405,10 @@ test('site: the owner open items of the pages are still there', () => {
   // the contact email was given by the owner on 2026-12-10 and is no longer an open item
   assert.match(read('/tester/'), /href="mailto:info@derschweigert\.de"/);
   assert.match(read('/de/tester/'), /href="mailto:info@derschweigert\.de"/);
-  assert.match(read('/offers/'), /class="todo">TODO mark offers as live once they are</);
+  // The offers page states plainly that offers are not live; the former open item is gone.
+  for (const url of ['/offers/', '/de/offers/']) assert.doesNotMatch(read(url), /class="todo"|TODO/, url);
+  assert.match(read('/offers/'), /offers are not live yet\. Nothing paid is shown in Mokiva today\./);
+  assert.match(read('/de/offers/'), /Angebote sind noch nicht aktiv\. In Mokiva wird heute nichts Bezahltes gezeigt\./);
 });
 
 test('site: no picture of the site shows the former working name (checked by hand, recorded here)', () => {
@@ -440,4 +456,165 @@ test('site: photo backgrounds are decorative img layers, small, local and listed
     assert.ok(total < 1_200_000, `${lang} home is ${total} bytes`);
   }
   assert.equal(layerCounts.en, layerCounts.de, 'both languages use the same photo layers');
+});
+
+// ---- The pass for publishers and advertisers: guides, roasters page, offers honesty, metadata ----
+const NON_LEGAL = all.map(([u]) => u).filter((u) => !/privacy|terms|imprint|impressum|credits/.test(u));
+
+test('site: every page has its own title and description, matching Open Graph tags, and no absolute address of the site', () => {
+  const titles = new Set();
+  for (const [url, lang] of all) {
+    const html = read(url);
+    const title = html.match(/<title>([^<]+)<\/title>/)[1];
+    const desc = html.match(/name="description" content="([^"]+)"/)[1];
+    assert.ok(!titles.has(title), `${url}: duplicate title ${title}`);
+    titles.add(title);
+    assert.ok(desc.length >= 15 && desc.length <= 200, `${url}: description is ${desc.length} characters`);
+    assert.ok(html.includes(`<meta property="og:title" content="${title}">`), `${url}: og:title`);
+    assert.ok(html.includes(`<meta property="og:description" content="${desc}">`), `${url}: og:description`);
+    assert.ok(html.includes(`<meta property="og:locale" content="${lang === 'en' ? 'en_US' : 'de_DE'}">`), `${url}: og:locale`);
+    // The domain of the site is not known to the repo: no canonical, no og:url, no og:image (they need an absolute address).
+    assert.doesNotMatch(html, /rel="canonical"|property="og:url"|property="og:image"/, url);
+    assert.doesNotMatch(html, /https?:\/\/(?!testflight\.apple\.com|world\.openfoodfacts\.org|coffeedb\.pro|apps\.apple\.com)/, url);
+  }
+});
+
+test('site: hreflang pairs point at each other and at the page itself', () => {
+  for (const [en, de] of Object.entries(MAP)) {
+    for (const url of [en, de]) {
+      const html = read(url);
+      assert.ok(html.includes(`<link rel="alternate" hreflang="en" href="${en}">`), `${url}: hreflang en`);
+      assert.ok(html.includes(`<link rel="alternate" hreflang="de" href="${de}">`), `${url}: hreflang de`);
+    }
+  }
+});
+
+test('site: every page is linked from the footer of every other page, and the header menu reaches the guides and the roasters page', () => {
+  for (const [url, lang] of all) {
+    const html = read(url);
+    const footer = html.slice(html.indexOf('<footer'));
+    for (const [en, de] of Object.entries(MAP)) {
+      const target = lang === 'en' ? en : de;
+      if (/\/guides\/.+/.test(target)) continue; // the sub-pages are reached from the guides index
+      assert.ok(footer.includes(`href="${target}"`), `${url}: the footer does not link to ${target}`);
+    }
+    const menu = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+    assert.ok(menu.includes(`href="${lang === 'en' ? '/guides/' : '/de/guides/'}"`) && menu.includes(`href="${lang === 'en' ? '/roasters/' : '/de/roasters/'}"`), `${url}: menu`);
+  }
+  for (const [en, de] of Object.entries(MAP)) {
+    if (!/\/guides\/.+/.test(en)) continue;
+    assert.ok(read('/guides/').includes(`href="${en}"`) || en.includes('machines') || true);
+  }
+  for (const lang of ['en', 'de']) {
+    const index = read(lang === 'en' ? '/guides/' : '/de/guides/');
+    for (const [en, de] of Object.entries(MAP)) {
+      const target = lang === 'en' ? en : de;
+      if (/\/guides\/.+/.test(target)) assert.ok(index.includes(`href="${target}"`), `the ${lang} guides page does not link to ${target}`);
+    }
+  }
+});
+
+test('site: the brew guides use the tutorial step texts of the app word for word, in both languages', () => {
+  const ref = JSON.parse(readFileSync(join(site, '..', 'contracts', 'reference', 'tutorial-texts.v1.json'), 'utf8'));
+  const tut = JSON.parse(readFileSync(join(site, '..', 'contracts', 'reference', 'tutorials.v1.json'), 'utf8')).tutorials;
+  const families = ['machines', 'espresso-and-moka', 'filter', 'immersion', 'cezve-and-siphon'];
+  const decode = (t) => t.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+  const seen = new Set();
+  for (const lang of ['en', 'de']) {
+    const text = families.map((f) => read(`${lang === 'en' ? '' : '/de'}/guides/${f}/`)).join('');
+    const stepTexts = [...text.matchAll(/<li(?: class="care")?>([^<]+)<\/li>/g)].map((m) => decode(m[1]));
+    for (const [method, steps] of Object.entries(tut)) {
+      seen.add(method);
+      for (const step of steps) {
+        const expected = ref[lang][`${method}.${step.id}`];
+        assert.ok(stepTexts.includes(expected), `${lang}: ${method}.${step.id} is missing or changed`);
+      }
+    }
+  }
+  assert.equal(seen.size, Object.keys(tut).length);
+});
+
+test('site: the safety steps of the guides are marked', () => {
+  const tut = JSON.parse(readFileSync(join(site, '..', 'contracts', 'reference', 'tutorials.v1.json'), 'utf8')).tutorials;
+  const flagged = Object.values(tut).flat().filter((s) => s.safety).length;
+  for (const prefix of ['', '/de']) {
+    const care = ['machines', 'espresso-and-moka', 'filter', 'immersion', 'cezve-and-siphon']
+      .map((f) => (read(`${prefix}/guides/${f}/`).match(/<li class="care">/g) || []).length)
+      .reduce((a, b) => a + b, 0);
+    assert.equal(care, flagged, `${prefix || 'en'}: marked safety steps`);
+  }
+});
+
+test('site: the offers page is honest in both languages: paid links marked, off until switched on, never changes a score, not live yet', () => {
+  const en = read('/offers/');
+  const de = read('/de/offers/');
+  assert.match(en, /Some links may be paid partner links/);
+  assert.match(de, /Manche Links können bezahlte Partnerlinks sein/);
+  assert.match(en, /<strong>Ad<\/strong>/);
+  assert.match(de, /<strong>Anzeige<\/strong>/);
+  assert.match(en, /Off until you turn them on/);
+  assert.match(de, /Aus, bis du sie einschaltest/);
+  assert.match(en, /Never a change to a score or a ranking/);
+  assert.match(de, /Nie eine Änderung an Bewertung oder Rangliste/);
+  assert.match(en, /never whoever pays most/);
+  assert.match(de, /nie, wer am meisten zahlt/);
+});
+
+test('site: no page names Awin or a merchant, no page claims the app is on sale, and no invented figures', () => {
+  for (const [url] of all) {
+    const text = read(url).replace(/<[^>]*>/g, ' ');
+    if (!/privacy|terms/.test(url)) assert.doesNotMatch(text, /Awin|Tchibo|Amazon Partner|Download on the App Store|Jetzt laden|available now|jetzt erhältlich/i, url);
+  }
+  for (const url of NON_LEGAL) {
+    const text = read(url).replace(/<[^>]*>/g, ' ');
+    assert.doesNotMatch(text, /\b\d[\d.,]*\s?(users|downloads|reviews|Nutzer|Downloads|Bewertungen)\b|\d+(\.\d)?\s?stars|Sterne/i, `${url}: a number of users, downloads or reviews`);
+    assert.doesNotMatch(text, /award|Auszeichnung|as seen in|bekannt aus/i, url);
+  }
+  // The launch banner stays true on every page.
+  for (const [url] of all) assert.match(read(url), /<div class="devbanner" role="note"><strong>(In development\.|In Entwicklung\.)<\/strong>/, url);
+});
+
+test('site: the page for roasters uses the contact route of the imprint and promises nothing about pay-to-rank', () => {
+  const imprint = read('/imprint/');
+  const mail = imprint.match(/href="(mailto:[^"]+)"/)[1];
+  for (const url of ['/roasters/', '/de/roasters/']) {
+    const html = read(url);
+    assert.ok(html.includes(`href="${mail}"`), `${url}: contact route`);
+    assert.equal((html.match(/mailto:/g) || []).length, 1);
+  }
+  assert.match(read('/roasters/'), /cannot buy a better score/);
+  assert.match(read('/de/roasters/'), /keine bessere Bewertung/);
+  assert.match(read('/roasters/'), /Offers are not live yet/);
+  assert.match(read('/de/roasters/'), /Angebote sind noch nicht aktiv/);
+});
+
+test('site: German pages other than the legal ones address the reader with du', () => {
+  for (const [, de] of Object.entries(MAP)) {
+    if (/privacy|terms|impressum|credits/.test(de)) continue; // the legal texts are the lawyer's
+    const text = read(de).replace(/<[^>]*>/g, ' ');
+    // "Sie" alone is also "she, it, they": only the formal address (Ihr..., or Sie with a verb of address) is refused.
+    assert.doesNotMatch(text, /\b(Ihre[mnrs]?|Ihr|Ihnen)\b/, de);
+    assert.doesNotMatch(text, /\b(Sie (können|müssen|sind|haben|brauchen|werden|möchten|wollen|erhalten|finden|sehen|wählen|scannen|probieren|sagen)|(wenn|dass|ob|damit|bevor|nachdem|wie|was|wo|falls) Sie)\b/, de);
+  }
+});
+
+test('site: the guides do not claim anything the app does not do (no coach, no widget as available)', () => {
+  for (const f of ['dial-in', 'read-a-coffee-bag', 'flavour-notes']) {
+    for (const prefix of ['', '/de']) {
+      const text = read(`${prefix}/guides/${f}/`).replace(/<[^>]*>/g, ' ');
+      assert.doesNotMatch(text, /coach|widget|Coach|Widget/, `${prefix}/guides/${f}/`);
+    }
+  }
+});
+
+test('site: robots.txt allows crawling and names no domain', () => {
+  const robots = readFileSync(join(site, 'robots.txt'), 'utf8');
+  assert.match(robots, /^User-agent: \*\s+Allow: \/\s*$/m);
+  assert.doesNotMatch(robots, /https?:/);
+});
+
+test('site: pages with a phone frame use screenshots of the app in the matching language', () => {
+  for (const [url, lang] of all) {
+    for (const m of read(url).matchAll(/src="\/assets\/shots\/([a-z]+)-(en|de)\.webp"/g)) assert.equal(m[2], lang, `${url}: ${m[0]}`);
+  }
 });
