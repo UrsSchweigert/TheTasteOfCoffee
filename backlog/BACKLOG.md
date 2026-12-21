@@ -4862,7 +4862,7 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 - depends: M22-T7, M22-T9
 - implements: ADR 0113; ADR 0093, 0110 (the Deals row); docs/04 (Deals)
 - acceptance:
-  - A tap on the Deals row sets the offers answer to true (shown through the same sheet text as T12, one tap to confirm, so the row cannot silently opt a person in; the owner decision "the tap turns offers on" is met by the confirm, which ADR 0113 records) and opens the list; with offers off no offer or placement card of any kind is shown on the shelf or elsewhere, and the row is the only entry.
+  - A tap on the Deals row sets the offers answer to true at once, with no confirm sheet (owner decision 2026-12-21: the tap turns offers on directly; ADR 0113 records it) and opens the list; the Settings switch shows the new state, and the same stored answer, date and text version are written as for the onboarding switch; with offers off no offer or placement card of any kind is shown on the shelf or elsewhere, and the row is the only entry.
   - One reusable label view "Werbung" (en and de both read "Werbung", as the owner's text says) is on every offer card the app has at build time (search for each card type and list them in the task note) and on every Deals list entry; the commission note is reachable from the list. A test fails when an offer card type has no label. If the Deals list is not built yet (M12-T56 and later), only the label view and the existing placement offer cards are done and the note says so.
   - Unit and UI tests offers off and on; smoke set; strings through the catalogue.
 
