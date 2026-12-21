@@ -3691,19 +3691,10 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
 | alone (contract, done) | M15-T37 | contract-keeper first |
 | alone (backend, done) | M15-T38 | prompt, answer form, content checks, route |
 | alone (backend, store, done) | M15-T39 | brew-session cap and brew windows; store change, on its own |
-| alone (infra) | M15-T40 | serve the route on the coach function |
+| alone (infra, done) | M15-T40 | serve the route on the coach function |
 | alone (eval) | M15-T41 | quality case set, never run by CI |
 | ios-brew | M15-T42, T43 | model, then screen |
 | alone (human) | M15-T44 | dev deploy, live run, phone check |
-
-### M15-T40 Infra: serve the brew step route on the coach function
-- status: todo
-- owner: infra-engineer
-- batch: alone (infra)
-- depends: M15-T37
-- implements: ADR 0078 addendum of 2026-12-20 (Help me brew); as M15-T23 did for the shop route
-- acceptance:
-  - The route is on the coach function and the API (authorizer, paid route, throttle); the coach function's tests and the stage configuration take the brew limits of M15-T36; the shared route throttle (prod 5 per second, burst 10) and reserved concurrency (5) are re-checked against about 8 requests per brew and, if too small, `COACH_LIMITS` is raised in `infra/src/coach.ts` with the reason; no new resource, no fixed fee; the switch stays off in prod; `cdk synth` and `npm test` pass; the permissions boundary needs no change (same model).
 
 ### M15-T41 Backend: the quality case set for the brew steps
 - status: todo

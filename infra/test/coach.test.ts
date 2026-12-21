@@ -464,3 +464,56 @@ describe('the guardrail policy files of scripts/aws (applied by the owner before
     expect(file('cupmark-cfn-execution-policy.json')).toContain('lambda:PutProvisionedConcurrencyConfig');
   });
 });
+
+describe('the stage limits of the coach, pinned per stage', () => {
+  it('are exactly the owner numbers: dev 2 slots, 2 per second, burst 5, 2 USD; prod 5 slots, 5 per second, burst 10, 20 USD', () => {
+    expect(COACH_LIMITS.dev).toEqual({ concurrency: 2, routeRate: 2, routeBurst: 5, globalCapUsdCents: 200 });
+    expect(COACH_LIMITS.prod).toEqual({ concurrency: 5, routeRate: 5, routeBurst: 10, globalCapUsdCents: 2000 });
+  });
+
+  it.each(STAGES)('keep a person at one request every 10 seconds within the route throttle, stage %s', (stage) => {
+    const config = coachConfig(stage);
+    expect(config.spacing_seconds).toBe(10);
+    expect(config.brew_window_credits).toBe(12);
+    expect(config.brew_window_seconds).toBe(180);
+    expect(config.brew_day_credits).toBe(100);
+    expect(config.brew_step_cap).toBe(12);
+    expect(config.brew_session_seconds).toBe(10_800);
+    // One person makes at most 6 requests a minute (0.1 per second): the route throttle serves at least 20 of them.
+    expect(COACH_LIMITS[stage].routeRate / (60 / (config.spacing_seconds as number) / 60)).toBeGreaterThanOrEqual(20);
+  });
+});
+
+describe.each(STAGES)('the brew step route, stage %s', (stage) => {
+  const template = templateOf(stage);
+  const resources = Object.entries(template.Resources as Record<string, Json>);
+  const ofType = (type: string): [string, Json][] => resources.filter(([, r]) => r.Type === type);
+  const route = (key: string): Json | undefined => ofType('AWS::ApiGatewayV2::Route').find(([, r]) => r.Properties.RouteKey === key)?.[1];
+
+  it('is behind the app JWT authorizer, on the coach function only, with the same throttle as the other coach routes', () => {
+    const brew = route('POST /coach/brew_steps');
+    const shop = route('POST /coach/shop_explanations');
+    expect(brew).toBeDefined();
+    expect(brew?.Properties.AuthorizationType).toBe('JWT');
+    expect(brew?.Properties.AuthorizerId).toEqual(shop?.Properties.AuthorizerId);
+    expect(brew?.Properties.Target).toEqual(shop?.Properties.Target);
+    const fnId = ofType('AWS::Lambda::Function').find(([, r]) => r.Properties.FunctionName === `cupmark-${stage}-coach`)?.[0] as string;
+    const integration = ofType('AWS::ApiGatewayV2::Integration').find(([id]) => JSON.stringify(brew?.Properties.Target).includes(`"${id}"`));
+    expect(JSON.stringify(integration?.[1].Properties.IntegrationUri)).toContain(fnId);
+    const [, s] = ofType('AWS::ApiGatewayV2::Stage').find(([, r]) => JSON.stringify(r.Properties.RouteSettings ?? {}).includes('brew_steps')) as [string, Json];
+    expect(s.Properties.RouteSettings['POST /coach/brew_steps']).toEqual(s.Properties.RouteSettings['POST /coach/shop_explanations']);
+    expect(s.Properties.RouteSettings['POST /coach/brew_steps']).toEqual({ ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst });
+  });
+
+  it('adds no resource of a fixed-fee kind and keeps the coach switch off', () => {
+    const types = new Set(resources.map(([, r]) => r.Type as string));
+    for (const bad of ['AWS::KMS::Key', 'AWS::SecretsManager::Secret', 'AWS::WAFv2::WebACL', 'AWS::EC2::NatGateway', 'AWS::EC2::VPCEndpoint', 'AWS::RDS::DBInstance', 'AWS::OpenSearchService::Domain', 'AWS::ElastiCache::CacheCluster', 'AWS::Lambda::Alias', 'AWS::Lambda::Version', 'AWS::Bedrock::Agent', 'AWS::Bedrock::Guardrail', 'AWS::Bedrock::KnowledgeBase']) {
+      expect(types.has(bad), bad).toBe(false);
+    }
+    const sw = ofType('AWS::SSM::Parameter').find(([, r]) => r.Properties.Name === `/cupmark/${stage}/coach-enabled`)?.[1];
+    expect(sw?.Properties.Value).toBe('off');
+    // The coach function's reserved concurrency stays the one cap, with no provisioned concurrency.
+    const fn = ofType('AWS::Lambda::Function').find(([, r]) => r.Properties.FunctionName === `cupmark-${stage}-coach`)?.[1];
+    expect(fn?.Properties.ReservedConcurrentExecutions).toBe(COACH_LIMITS[stage].concurrency);
+  });
+});
