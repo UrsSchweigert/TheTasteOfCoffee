@@ -319,6 +319,12 @@ test('site: the legal pages say what the closed test lacks: a status sentence an
   assert.match(read('/de/privacy/'), /Anonyme Anzeigen-Zähler: 24 Monate/);
   assert.match(read('/privacy/'), /legitimate interest in knowing whether offers are used/);
   assert.match(read('/de/privacy/'), /berechtigtes Interesse zu wissen, ob Angebote genutzt werden/);
+  assert.match(read('/privacy/'), /ids, numbers and your typed question, which is never kept/);
+  assert.match(read('/de/privacy/'), /Kennungen, Zahlen und deine getippte Frage, die nie gespeichert wird/);
+  assert.match(read('/privacy/'), /Roasters near you" screen[^]*trusted contributor/);
+  assert.match(read('/de/privacy/'), /Röstereien in deiner Nähe“[^]*vertrauenswürdiger Beitragender/);
+  assert.match(read('/privacy/'), /kept for 12 months at most, like the feedback message/);
+  assert.match(read('/de/privacy/'), /höchstens 12 Monate aufbewahrt, wie die Rückmeldung/);
   // The coach rating replaces the session review; the minimum is five.
   assert.match(read('/privacy/'), /After a coaching conversation the app asks you to rate it/);
   assert.match(read('/de/privacy/'), /Nach einem Coaching-Gespräch bittet dich die App, es zu bewerten/);
