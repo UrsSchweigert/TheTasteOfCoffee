@@ -79,6 +79,10 @@ export const OPERATOR_SOURCE = 'operator';
  */
 export const OPERATOR_TEXT = [
   { schema: 'OfferCode', minLength: 4, maxLength: 20, pattern: '^[A-Z0-9]{4,20}$' },
+  // Since 0.49.0 (M12-T51, ADR 0093; the eighth exception of invariant 1): a curated deal's texts, no pattern.
+  { schema: 'DealShopName', minLength: 1, maxLength: 40 },
+  { schema: 'DealTitle', minLength: 1, maxLength: 60 },
+  { schema: 'DealShortText', minLength: 1, maxLength: 140 },
 ];
 const OPERATOR_TEXT_BY_POINTER = () => Object.fromEntries(OPERATOR_TEXT.map((f) => [`${SCHEMAS_PREFIX}${f.schema}`, f]));
 export const FREE_TEXT_MAX_LENGTH = 200;

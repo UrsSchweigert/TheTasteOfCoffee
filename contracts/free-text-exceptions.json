@@ -262,13 +262,29 @@
       ],
       "exception_number": 8,
       "direction": "response",
-      "status": "planned",
+      "status": "in_contract",
       "subject": "A curated deal's shop name, title and short text, written by the operator on the admin page",
       "limit": {
-        "max_characters": null,
-        "note": "Not in either contract yet (ADR 0093 point 11, M12-T72 and later) and no limit set; the task that adds them sets the limit and the register entry. The texts get a length limit."
+        "max_characters": 140,
+        "note": "Shop name at most 40, title at most 60, short text at most 140 characters, response only, marked x-free-text-from: operator on DealShopName, DealTitle and DealShortText (ADR 0093 point 11, M12-T51)."
       },
-      "contract_paths": [],
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/DealShopName",
+          "max_length": 40
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/DealTitle",
+          "max_length": 60
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/DealShortText",
+          "max_length": 140
+        }
+      ],
       "files": [],
       "visible_to": "People who switched offers on or opened the Deals list; never typed in the app, never accepted from an app user, never in an aggregate"
     },

@@ -240,7 +240,7 @@ test('generate-ios-api: every user-facing route is covered, the health route is 
   assert.deepEqual(structs, [
     'Bean', 'BeanAttributes', 'BeanCatalogueCoffee', 'BeanCreate', 'BeanCurated', 'BeanOffers', 'Brew', 'BrewInput', 'BrewPage', 'BrewParameters', 'BrewTimeRange', 'CatalogueCoffee', 'CatalogueCoffeeDetail', 'CatalogueCoffeePage', 'CatalogueDaily', 'CatalogueDailyItem', 'CoachBrewStep', 'CoachBrewStepRequest', 'CoachCriterionReading', 'CoachError', 'CoachExplanation', 'CoachExplanationRequest', 'CoachIntensityReading', 'CoachShopCandidate', 'CoachShopExplanation', 'CoachShopRequest', 'CoachShopTaste', 'CoachStatus', 'Community',
     'CommunityCriteria', 'CommunityIntensities', 'Consent', 'Contribution', 'ContributionInput', 'ContributionPage', 'ContributorConsent', 'ContributorStatus', 'CriterionStats',
-    'CuratedCoffeePage', 'CuratedMaker', 'CuratedMakerPage',
+    'CuratedCoffeePage', 'CuratedMaker', 'CuratedMakerPage', 'Deal', 'Deals',
     'Entitlement', 'FeedbackRequest', 'GrindRange', 'HighlightLookCandidate', 'Intensities', 'IntensityShares', 'LabelPhotoUpload', 'LabelPhotoUploadFields', 'LabelPhotoUploadForm', 'LookResultReport', 'MethodOverall', 'Offer', 'OffersStatus', 'OpenFoodFactsProduct',
     'PlacementEventItem', 'PlacementEventsRequest', 'Profile', 'ProfileInput', 'RankingItem', 'RankingPage', 'Rating', 'RatioRange', 'Recipe', 'RecipeInput', 'RecipePage', 'Roaster', 'RoasterCountry', 'RoasterCountryList', 'RoasterPage', 'RoasterSummary', 'Scores', 'Sharing', 'ShelfCommunity', 'ShelfCommunityItem', 'ShelfEntry', 'ShelfEntryInput',
     'ShelfEntryPage', 'Subscription', 'SubscriptionTransactionRequest', 'TemperatureRange', 'TopRecipes', 'TutorialMethod', 'TutorialStep', 'Tutorials',

@@ -69,8 +69,36 @@ export type BeanOffers = z.infer<typeof BeanOffersSchema>;
 
 export const OffersStatusSchema = z.strictObject({
   available: z.boolean(),
+  deals_available: z.boolean(),
 });
 export type OffersStatus = z.infer<typeof OffersStatusSchema>;
+
+export const DealShopNameSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 40, { error: 'Too long' });
+export type DealShopName = z.infer<typeof DealShopNameSchema>;
+
+export const DealTitleSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 60, { error: 'Too long' });
+export type DealTitle = z.infer<typeof DealTitleSchema>;
+
+export const DealShortTextSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 140, { error: 'Too long' });
+export type DealShortText = z.infer<typeof DealShortTextSchema>;
+
+export const DealSchema = z.strictObject({
+  placement_id: PlacementIdSchema,
+  offer_kind: OfferKindSchema,
+  source: OfferSourceSchema,
+  discount: OfferDiscountSchema.optional(),
+  code: OfferCodeSchema.optional(),
+  valid_until: CalendarDateSchema.optional(),
+  shop_name: DealShopNameSchema,
+  title: DealTitleSchema,
+  short_text: DealShortTextSchema,
+});
+export type Deal = z.infer<typeof DealSchema>;
+
+export const DealsSchema = z.strictObject({
+  deals: z.array(DealSchema).max(50),
+});
+export type Deals = z.infer<typeof DealsSchema>;
 
 export const AppVersionSchema = z.string().regex(new RegExp('^[0-9]{1,3}(\\.[0-9]{1,3}){0,2}$', 'u'));
 export type AppVersion = z.infer<typeof AppVersionSchema>;
@@ -1320,6 +1348,11 @@ export const componentSchemas = {
   Offer: OfferSchema,
   BeanOffers: BeanOffersSchema,
   OffersStatus: OffersStatusSchema,
+  DealShopName: DealShopNameSchema,
+  DealTitle: DealTitleSchema,
+  DealShortText: DealShortTextSchema,
+  Deal: DealSchema,
+  Deals: DealsSchema,
   AppVersion: AppVersionSchema,
   FeedbackRequest: FeedbackRequestSchema,
   PlacementEventItem: PlacementEventItemSchema,

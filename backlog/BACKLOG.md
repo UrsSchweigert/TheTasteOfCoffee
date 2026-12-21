@@ -2711,18 +2711,6 @@ What must exist at the end (traced):
 
 Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once T50 is merged), T68. Owner answers T72 and T73 should come early; they block only the deal texts and the switch-on.
 
-### M12-T51 Contract: the offer source and the curated deals list
-- status: todo (the shop name, title and short text fields wait for M12-T72)
-- owner: contract-keeper
-- batch: alone (contract)
-- depends: M12-T49, M12-T5
-- implements: ADR 0093 points 7 and 8; ADR 0081 points (c), (d); ADR 0084; CLAUDE.md invariants 1, 2
-- acceptance:
-  - `source` (`operator_curated`, `coffeedb`) on the offer schema of M12-T5, as a closed list in the same new vocabulary version as `offer_kinds` if that version is not published yet, else the next one (published versions untouched; a test pins them).
-  - `GET /offers/status` gains `deals_available` (boolean; true only when the offers switch is on and at least one curated deal is active).
-  - `GET /deals` (authenticated): at most 50 active curated deals, each with `placement_id`, `offer_kind`, `source` (always `operator_curated`), optional `discount` (vocabulary id), optional `code` (the pattern of M12-T5, marked as operator text), optional `valid_until` (a date). After M12-T72 says yes, and only then: `shop_name`, `title`, `short_text`, read-only, `maxLength` 40, 60 and 140, marked as operator text like the editorial lists of M12-T30.
-  - Lint and tests: no request field; no picture, CoffeeDB id, catalogue coffee id, price, count, aggregate or ranking field on a deal (test); the redirect target never appears in a schema; version noted.
-
 ### M12-T52 Contract: curated deals in the admin placement registry
 - status: todo (dropped from this contract; to be re-planned: deals come from a daily Awin scan, owner 2026-12-21)
 - owner: contract-keeper
@@ -2746,6 +2734,7 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - No deal answer holds a CoffeeDB id, name, picture or text (test over the answer); the user id is used for authentication only, not stored or logged (test).
   - The repository grep test of M12-T7 covers the deals module (no aggregate, ranking or rebuild code imports it).
   - Tests: `backend/test/offers/deals.test.ts`.
+  - Follow-up from the contract (0.49.0): `Deal.source` is the `OfferSource` list, so the server never sends `coffeedb` in a deal (test); `GET /deals` is oldest placement id first; the placement id is operator-chosen and public in `/go/`, so no partner names in it.
 
 ### M12-T57 Backend: the admin curated deals and the Awin link maker
 - status: todo (the text fields wait for M12-T72; real merchants wait for M12-T70)
@@ -2758,6 +2747,7 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - The admin write of a `partner_link` deal stores the composed link as the target; the dry run returns it; a deal with `source: coffeedb` or with a catalogue coffee id is refused for any link kind (test); with the stage's publisher id empty a `partner_link` deal cannot be set active (test).
   - Dry run, confirm and an audit record with ids only; the code, link and texts never in an audit record or a log (test).
   - Tests: `backend/test/admin/deals.test.ts` with made-up merchant ids and hosts only.
+  - Follow-up from the contract: there are no deal write routes in the admin contract (re-plan, daily Awin scan). Mandatory tests for whatever fills deals: it never writes `source` `coffeedb` into a deal, refuses a target with user information (`https://user:pass@host/`), keeps to the stage host allow-list, and puts no text, code or target in an audit record or log.
 
 ### M12-T59 Infra: the deals routes and the Awin publisher id setting
 - status: todo

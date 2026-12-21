@@ -337,6 +337,8 @@ final class APIClientTests: XCTestCase {
         // Contract 0.48.0: the offers reads, used by the app from the offers screens on.
         .getOffersStatus,
         .getBeanOffers,
+        // Contract 0.49.0: the curated deals list, used by the app from the Deals list on.
+        .listDeals,
     ]
 
     func testEveryRouteIsCoveredOnce() throws {

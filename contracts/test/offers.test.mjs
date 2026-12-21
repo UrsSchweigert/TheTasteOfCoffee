@@ -125,14 +125,15 @@ test('GET /offers/status and GET /beans/{bean_id}/offers are token routes, free,
   assert.equal(offers.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/BeanOffers');
 });
 
-test('OffersStatus is exactly { available: boolean }, nothing else', () => {
+test('OffersStatus is exactly { available, deals_available }, two booleans, nothing else', () => {
   const s = schemas().OffersStatus;
-  assert.deepEqual(Object.keys(s.properties), ['available']);
-  assert.deepEqual(s.required, ['available']);
+  assert.deepEqual(Object.keys(s.properties), ['available', 'deals_available']);
+  assert.deepEqual(s.required, ['available', 'deals_available']);
   assert.equal(s.properties.available.type, 'boolean');
+  assert.equal(s.properties.deals_available.type, 'boolean');
   assert.equal(s.additionalProperties, false);
-  assert.deepEqual(validate('OffersStatus', { available: true }), []);
-  assert.notDeepEqual(validate('OffersStatus', { available: true, count: 2 }), []);
+  assert.deepEqual(validate('OffersStatus', { available: true, deals_available: false }), []);
+  assert.notDeepEqual(validate('OffersStatus', { available: true, deals_available: true, count: 2 }), []);
   assert.notDeepEqual(validate('OffersStatus', {}), []);
 });
 
@@ -168,7 +169,7 @@ test('the offers answer has no aggregate, count, price, ranking, link, target, s
   };
   for (const root of ['OffersStatus', 'BeanOffers']) walk(root);
   assert.deepEqual([...seen].sort(), ['BeanOffers', 'Offer', 'OfferCode', 'OfferDiscount', 'OfferKind', 'OfferSource', 'OffersStatus', 'PlacementId'].sort());
-  assert.deepEqual(names.sort(), ['available', 'code', 'discount', 'offer_kind', 'offers', 'placement_id', 'source']);
+  assert.deepEqual(names.sort(), ['available', 'code', 'deals_available', 'discount', 'offer_kind', 'offers', 'placement_id', 'source']);
   for (const name of names) {
     assert.doesNotMatch(name, /(^|_)(count|sum|price|cost|rank|ranking|score|rating|raters|url|link|target|href|shop|user|owner|device)(_|$)/, name);
   }
@@ -246,7 +247,7 @@ test('OfferCode: 4 to 20 upper-case letters and digits, readOnly, marked x-free-
   });
   for (const good of ['MOKIVA10', 'ABCD', 'A1B2C3D4E5F6G7H8J9K0']) assert.deepEqual(validate('OfferCode', good), [], good);
   for (const bad of ['ABC', 'A'.repeat(21), 'mokiva10', 'MOKIVA 10', 'MOKIVA-10', 'MOKIVA10\n', '', 'ÄBCD']) assert.notDeepEqual(validate('OfferCode', bad), [], JSON.stringify(bad));
-  assert.deepEqual(OPERATOR_TEXT.map((f) => f.schema), ['OfferCode']);
+  assert.deepEqual(OPERATOR_TEXT.map((f) => f.schema), ['OfferCode', 'DealShopName', 'DealTitle', 'DealShortText']);
   assert.deepEqual(checkOperatorText(app), []);
 });
 
@@ -273,12 +274,12 @@ test('no request reaches the code: a body, a parameter or a response header that
   assertProblem(findRequestFreeText(viaParameter), 'free text from operator is reachable from');
 });
 
-test('the code is in exactly the two answer schemas: Offer, and nothing that a request, the export or a shelf entry holds', () => {
+test('the code is in exactly the two answer schemas: Offer and Deal, and nothing that a request, the export or a shelf entry holds', () => {
   const holders = Object.entries(schemas()).filter(([, s]) => JSON.stringify(s.properties ?? {}).includes('OfferCode')).map(([name]) => name);
-  assert.deepEqual(holders, ['Offer']);
+  assert.deepEqual(holders, ['Offer', 'Deal']);
   const found = [];
   forEachSchema(app, (schema, path) => { if (schema?.['x-free-text-from'] === 'operator') found.push(path.join('/')); });
-  assert.deepEqual([...new Set(found)], ['#/components/schemas/OfferCode']);
+  assert.deepEqual([...new Set(found)], ['OfferCode', 'DealShopName', 'DealTitle', 'DealShortText'].map((n) => `#/components/schemas/${n}`));
 });
 
 test('the register lists the code under the fourth exception, in the contract', () => {
@@ -301,4 +302,71 @@ test('the README names 0.48.0, vocabulary v8, the three routes and the code', ()
   for (const needle of ['0.48.0', 'v8', 'offers.json', '/offers/status', '/beans/{bean_id}/offers', '/go/{placement_id}', 'OfferCode']) {
     assert.ok(readme.includes(needle), needle);
   }
+});
+
+// ---- Curated deals (M12-T51, ADR 0093; openapi.yaml 0.49.0) ----
+
+test('GET /deals: authenticated, no parameter and no body, one 200 of Deals, at most 50', () => {
+  const op = app.paths['/deals'].get;
+  assert.equal(op.operationId, 'listDeals');
+  assert.equal(op.parameters, undefined);
+  assert.equal(op.requestBody, undefined);
+  assert.equal(op.security, undefined);
+  assert.equal(op['x-cupmark-entitlement'], undefined);
+  assert.deepEqual(Object.keys(op.responses).sort(), ['200', '401', '429']);
+  assert.equal(op.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/Deals');
+  assert.equal(schemas().Deals.properties.deals.maxItems, 50);
+  assert.equal(schemas().Deals.properties.deals.items.$ref, '#/components/schemas/Deal');
+});
+
+test('Deal: the named fields only, texts bounded 40, 60 and 140 and marked operator text, source from the offer sources', () => {
+  const deal = schemas().Deal;
+  assert.deepEqual(Object.keys(deal.properties).sort(), ['code', 'discount', 'offer_kind', 'placement_id', 'shop_name', 'short_text', 'source', 'title', 'valid_until']);
+  assert.deepEqual([...deal.required].sort(), ['offer_kind', 'placement_id', 'shop_name', 'short_text', 'source', 'title']);
+  assert.equal(deal.additionalProperties, false);
+  assert.equal(deal.properties.valid_until.$ref, '#/components/schemas/CalendarDate');
+  assert.equal(deal.properties.source.$ref, '#/components/schemas/OfferSource');
+  for (const [name, max] of [['DealShopName', 40], ['DealTitle', 60], ['DealShortText', 140]]) {
+    const s = schemas()[name];
+    assert.equal(s.maxLength, max);
+    assert.equal(s.minLength, 1);
+    assert.equal(s.readOnly, true);
+    assert.equal(s['x-free-text-from'], 'operator');
+    assert.equal(s.pattern, undefined);
+  }
+  assert.deepEqual(checkOperatorText(app), []);
+  assertProblem(checkOperatorText(broken((d) => { schemas(d).DealTitle.maxLength = 80; })), 'maxLength must be 60');
+});
+
+test('a deal has no picture, CoffeeDB id, catalogue coffee id, bean, price, count, aggregate, ranking, link or target field, and no request carries one', () => {
+  const seen = new Set();
+  const names = [];
+  const walk = (name) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    for (const [prop, child] of Object.entries(schemas()[name].properties ?? {})) {
+      names.push(prop);
+      if (child.$ref) walk(child.$ref.split('/').pop());
+      if (child.items?.$ref) walk(child.items.$ref.split('/').pop());
+    }
+  };
+  walk('Deals');
+  assert.deepEqual([...seen].sort(), ['CalendarDate', 'Deal', 'DealShopName', 'DealShortText', 'DealTitle', 'Deals', 'OfferCode', 'OfferDiscount', 'OfferKind', 'OfferSource', 'PlacementId']);
+  for (const name of names) {
+    assert.doesNotMatch(name, /(^|_)(count|sum|price|cost|rank|ranking|score|rating|raters|url|link|target|href|picture|photo|image|bean|coffee|coffeedb|catalogue|roaster|user|owner|device)(_|$)/, name);
+  }
+});
+
+test('the redirect target and the deal texts appear in no request and no other response', () => {
+  const text = JSON.stringify(app.paths['/deals']);
+  assert.doesNotMatch(text, /https?:\/\//);
+  const holders = Object.entries(app.paths).flatMap(([route, item]) => Object.entries(item)
+    .filter(([, op]) => JSON.stringify(op).includes('DealTitle') || JSON.stringify(op).includes('#/components/schemas/Deals') || JSON.stringify(op).includes('#/components/schemas/Deal'))
+    .map(([method]) => `${method.toUpperCase()} ${route}`));
+  assert.deepEqual(holders, ['GET /deals']);
+});
+
+test('the README names 0.49.0, GET /deals and deals_available', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  for (const needle of ['0.49.0', '/deals', 'deals_available', 'DealShopName']) assert.ok(readme.includes(needle), needle);
 });
