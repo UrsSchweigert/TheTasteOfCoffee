@@ -3736,17 +3736,6 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
   - One view model and one card for both places (no copy of the coach card code); no change to the consent, the credits, the notices or the label "Written by AI".
   - Unit tests of the shown/hidden rule for the second place; a UI test with the stub that opens a rated brew and asks; a What's new entry; `scripts/local-check.sh --ui-smoke` and the UI tests of the card pass.
 
-### M15-T50 Coach: tune the brew step rules and prompts after the first live run of the brew cases
-- status: done
-- owner: backend-engineer
-- batch: alone (backend)
-- depends: M15-T41, M15-T47
-- implements: the live run of the brew cases on dev, 2026-12-21 (89.8 percent with one retry, bar 95 percent, safety class clean)
-- acceptance:
-  - Each failing case is diagnosed as real drift or as a check that was too strict, with the offending phrase; the word list of the other-step check (server and eval rule alike) is narrowed only where a case showed a false alarm, and each narrowed word is still caught when it is an instruction for another step, in both languages.
-  - The prompt says to end when the step's action is worded, and treats a short question without a subject, or a long one that tells of the day but asks about the brew, as a question about the step; off-topic, personal, rule and order questions still get no answer. The worst-case input stays under 1,500 tokens and the question rules under 250.
-  - New eval cases for the drift patterns and the question cases; none removed; the dry-run worst case stays under 1 USD. Unit tests in both directions. The owner runs the brew cases again with `--retry --cap-usd 2`.
-
 ### M14-T91 iOS: the "Next time" title looks like a heading
 - status: todo
 - owner: ios-engineer
