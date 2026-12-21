@@ -183,6 +183,37 @@ final class CoachUITests: XCTestCase {
         XCTAssertTrue(app.buttons["rating-result-done"].exists, mode)
     }
 
+    /// The brew that was just rated is opened again from the bag's brew list: its "Next time" card has the same button,
+    /// and asking is a new request (nothing was kept from the first visit).
+    @MainActor
+    func testARatedBrewOpenedLaterHasTheButtonAndAsksAgain() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments("available"))
+        rateTooSour(app)
+        app.buttons["rating-result-done"].tap()
+        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
+        let rows = app.buttons.matching(identifier: "shelf-entry-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
+        XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 0), in: app), "a bag card did not come into view")
+        rows.element(boundBy: 0).tap()
+        let brews = app.buttons["shelf-entry-brews"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(brews, in: app), "the bag has no link to its brews")
+        brews.tap()
+        let first = app.buttons["brew-list-row"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "no brew in the list")
+        first.tap()
+        XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 10), "the rating did not open")
+        let button = explain(app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(button, in: app), "no Explain this on the rated brew")
+        XCTAssertTrue(UITestKit.element("rating-next-time-title", in: app).exists, "no Next time card")
+        XCTAssertFalse(UITestKit.element("coach-answer", in: app).exists, "an answer was kept")
+        XCTAssertFalse(traffic(app).contains("/coach/explanations"), "a request went out before the tap: \(traffic(app))")
+        button.tap()
+        let answer = UITestKit.element("coach-answer", in: app)
+        XCTAssertTrue(answer.waitForExistence(timeout: 30), "no answer")
+        XCTAssertTrue(answer.label.hasPrefix("Written by AI. It can be wrong."), answer.label)
+        XCTAssertTrue(traffic(app).contains("/coach/explanations"), traffic(app))
+    }
+
     /// When the status says not available there is no button and no error.
     @MainActor
     func testNotAvailableShowsNoButtonAtAll() throws {

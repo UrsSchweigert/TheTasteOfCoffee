@@ -613,6 +613,294 @@
         }
       }
     },
+    "brew_guide.back" : {
+      "comment" : "Help me brew, button to the step before.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        }
+      }
+    },
+    "brew_guide.button" : {
+      "comment" : "Brew form, next to How to brew. Opens Help me brew, the step-by-step guide worded by the AI coach; shown only for paid or trial access while the coach is available.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilf mir beim Brühen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help me brew"
+          }
+        }
+      }
+    },
+    "brew_guide.button.hint" : {
+      "comment" : "Brew form. VoiceOver hint of the Help me brew button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet eine Anleitung Schritt für Schritt. Der KI-Coach formuliert jeden Schritt. Es wird nichts gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens a step-by-step guide. The AI coach words each step. Nothing is saved."
+          }
+        }
+      }
+    },
+    "brew_guide.consent.agree" : {
+      "comment" : "Consent sheet of Help me brew. Gives the consent and starts the guide.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zustimmen und starten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agree and start"
+          }
+        }
+      }
+    },
+    "brew_guide.consent.message" : {
+      "comment" : "Consent sheet of Help me brew: what is sent, to whom, and how to withdraw. The same consent flag as the coach card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um jeden Schritt deines Brews zu formulieren, sendet die App kaum mehr als Kennungen und Zahlen an Amazon Bedrock in der EU: die Methode, den Schritt und seine Stelle in der Liste, die Sekunden seit dem Öffnen der Anleitung, deine Brew-Werte (Dosis, Wasser, Temperatur, Mahlgrad und Zeit) und die Sprache. Wenn du eine Frage zu einem Schritt eintippst, geht dieser eine Text dazu, und nur zu diesem Zweck; er wird nicht gespeichert. Gib darin keine Namen oder persönlichen Angaben ein. Sonst sendet die App nie Text, nie deinen Namen, Packungsnamen, Notizen, Fotos oder dein Ort. Die Schritte und Timer bleiben deine: Der Coach startet, stoppt oder ändert sie nie. Die Antwort gibt keinen Rat zur Gesundheit. Sie wird von einer KI geschrieben und kann falsch sein. Es wird nichts gespeichert. Du kannst deine Zustimmung jederzeit in den Einstellungen zurücknehmen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To word each step of your brew, the app sends little more than ids and numbers to Amazon Bedrock in the EU: the method, the step and its place in the list, the seconds since you opened the guide, your brew numbers (dose, water, temperature, grind and time) and the language. If you type a question about a step, that one text goes along, for that purpose only, and is not saved. Do not put names or personal details in it. Otherwise the app never sends text, and never your name, bag names, notes, photos or place. The steps and timers stay yours: the coach never starts, stops or changes them. The answer gives no health advice. It is written by an AI and can be wrong. Nothing is saved. You can withdraw your consent any time in Settings."
+          }
+        }
+      }
+    },
+    "brew_guide.consent.title" : {
+      "comment" : "Consent sheet of Help me brew, title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soll der KI-Coach dich durch das Brühen führen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let the AI coach guide your brew?"
+          }
+        }
+      }
+    },
+    "brew_guide.done" : {
+      "comment" : "Help me brew, button on the last step; closes the guide. Nothing was saved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "brew_guide.next" : {
+      "comment" : "Help me brew, button to the next step.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächster Schritt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next step"
+          }
+        }
+      }
+    },
+    "brew_guide.title" : {
+      "comment" : "Help me brew screen, navigation title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilf mir beim Brühen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help me brew"
+          }
+        }
+      }
+    },
+    "brew_question.label" : {
+      "comment" : "Field of the question at a brew step in Help me brew (placeholder and VoiceOver label).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frage zu diesem Schritt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask about this step"
+          }
+        }
+      }
+    },
+    "brew_question.hint" : {
+      "comment" : "Shown under the question field before the person types, and as its VoiceOver hint (ADR 0109): the text goes to the AI service and is not saved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Frage geht an den KI-Dienst und wird nicht gespeichert. Bitte gib keine Namen oder persönlichen Angaben ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your question goes to the AI service and is not saved. Please do not type names or personal details."
+          }
+        }
+      }
+    },
+    "brew_question.count %@ %@" : {
+      "comment" : "Counter under the question field: characters typed and the limit. VoiceOver reads it near the limit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ von %@ Zeichen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of %@ characters"
+          }
+        }
+      }
+    },
+    "brew_question.ask" : {
+      "comment" : "Button that sends the typed question at a brew step.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fragen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask"
+          }
+        }
+      }
+    },
+    "brew_question.ask.hint" : {
+      "comment" : "VoiceOver hint of the Ask button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendet deine Frage zu diesem Schritt an den KI-Coach."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sends your question about this step to the AI coach."
+          }
+        }
+      }
+    },
+    "brew_question.limit_reached" : {
+      "comment" : "Announced when the question field reaches its limit of 300 characters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grenze von 300 Zeichen erreicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limit of 300 characters reached"
+          }
+        }
+      }
+    },
+    "brew_question.not_coffee" : {
+      "comment" : "Fixed line shown when the question was not about coffee (never model text).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich kann nur bei Kaffee helfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I can only help with coffee."
+          }
+        }
+      }
+    },
     "coach.answer.label" : {
       "comment" : "Coach card. The label above every answer; VoiceOver reads it before the answer.",
       "extractionState" : "manual",
@@ -26765,6 +27053,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You will see it in a later update. Nothing changes on your screens yet."
+          }
+        }
+      }
+    },
+    "whats_new.r74.line1" : {
+      "comment" : "What's new, line 1 of release 74.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Hilf mir beim Brühen“ führt dich Schritt für Schritt durch eine Zubereitung, mit den Worten des KI-Coachs bei jedem Schritt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help me brew guides you through a brew step by step, with the AI coach's words on every step."
+          }
+        }
+      }
+    },
+    "whats_new.r74.line2" : {
+      "comment" : "What's new, line 2 of release 74.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei einem Schritt kannst du dem Coach eine kurze Frage stellen. Sie wird nirgends gespeichert, und du kannst sie auch weglassen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At a step you can ask the coach one short question. It is not saved anywhere, and you can leave it out."
+          }
+        }
+      }
+    },
+    "whats_new.r74.line3" : {
+      "comment" : "What's new, line 3 of release 74.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei einer bewerteten Zubereitung kannst du dir die Tipps fürs nächste Mal vom Coach noch einmal erklären lassen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On a rated brew you can ask the coach to explain the Next time tips again, and the title is easier to see."
           }
         }
       }

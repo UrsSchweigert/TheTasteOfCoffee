@@ -166,7 +166,9 @@
           "max_length": 300
         }
       ],
-      "files": [],
+      "files": [
+        "ios/Cupmark/Coach/BrewQuestionField.swift"
+      ],
       "ios_controls": [
         "TextField"
       ],

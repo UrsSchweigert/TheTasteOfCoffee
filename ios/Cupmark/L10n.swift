@@ -171,6 +171,15 @@ enum L10n {
     static var brewWaterCup: LocalizedStringKey { "brew.water.cup" }
     static var brewWaterCupClear: LocalizedStringKey { "brew.water.cup.clear" }
     static var brewWaterType: LocalizedStringKey { "brew.water_type" }
+    static var brewGuideBack: LocalizedStringKey { "brew_guide.back" }
+    static var brewGuideButton: LocalizedStringKey { "brew_guide.button" }
+    static var brewGuideButtonHint: LocalizedStringKey { "brew_guide.button.hint" }
+    static var brewGuideConsentAgree: LocalizedStringKey { "brew_guide.consent.agree" }
+    static var brewGuideConsentMessage: LocalizedStringKey { "brew_guide.consent.message" }
+    static var brewGuideConsentTitle: LocalizedStringKey { "brew_guide.consent.title" }
+    static var brewGuideDone: LocalizedStringKey { "brew_guide.done" }
+    static var brewGuideNext: LocalizedStringKey { "brew_guide.next" }
+    static var brewGuideTitle: LocalizedStringKey { "brew_guide.title" }
     static func brewListAverage(_ mean: String) -> String { String(localized: "brew_list.average \(mean)") }
     static func brewListAverageSpoken(_ mean: String) -> String { String(localized: "brew_list.average_spoken \(mean)") }
     static var brewListDelete: LocalizedStringKey { "brew_list.delete" }
@@ -208,6 +217,13 @@ enum L10n {
     static var brewPhotosPick: LocalizedStringKey { "brew_photos.pick" }
     static func brewPhotosSummary(_ count: String, of limit: String, bundle: Bundle = .main) -> String { String(localized: "brew_photos.summary \(count) \(limit)", bundle: bundle) }
     static var brewPhotosTake: LocalizedStringKey { "brew_photos.take" }
+    static var brewQuestionAsk: LocalizedStringKey { "brew_question.ask" }
+    static var brewQuestionAskHint: LocalizedStringKey { "brew_question.ask.hint" }
+    static func brewQuestionCount(_ typed: String, _ limit: String, bundle: Bundle = .main) -> String { String(localized: "brew_question.count \(typed) \(limit)", bundle: bundle) }
+    static var brewQuestionHint: LocalizedStringKey { "brew_question.hint" }
+    static var brewQuestionLabel: LocalizedStringKey { "brew_question.label" }
+    static var brewQuestionLimitReached: String { String(localized: "brew_question.limit_reached") }
+    static var brewQuestionNotCoffee: LocalizedStringKey { "brew_question.not_coffee" }
     static func buttonOffValue(_ reason: LocalizedStringKey) -> Text { Text("button.off.value \(Text(reason))") }
     static var catalogueCoffee: LocalizedStringKey { "catalogue.coffee" }
     static var catalogueCoffeeAddToShelf: LocalizedStringKey { "catalogue.coffee.add_to_shelf" }
@@ -1400,6 +1416,9 @@ enum L10n {
     static var whatsNewR72Line2: LocalizedStringKey { "whats_new.r72.line2" }
     static var whatsNewR73Line1: LocalizedStringKey { "whats_new.r73.line1" }
     static var whatsNewR73Line2: LocalizedStringKey { "whats_new.r73.line2" }
+    static var whatsNewR74Line1: LocalizedStringKey { "whats_new.r74.line1" }
+    static var whatsNewR74Line2: LocalizedStringKey { "whats_new.r74.line2" }
+    static var whatsNewR74Line3: LocalizedStringKey { "whats_new.r74.line3" }
     static var whatsNewR8Line1: LocalizedStringKey { "whats_new.r8.line1" }
     static var whatsNewR8Line2: LocalizedStringKey { "whats_new.r8.line2" }
     static var whatsNewR9Line1: LocalizedStringKey { "whats_new.r9.line1" }

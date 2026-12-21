@@ -19,8 +19,8 @@
 #   `question` of CoachBrewStepRequest, `x-free-text: brew_question`, 1 to 300 code
 #   points with its pinned pattern, request only. contracts/lib/openapi.mjs
 #   (TYPED_TEXT_FIELDS, checkBrewQuestion) allows exactly that field and nothing
-#   else; the app's one input file is listed in the register by M15-T48 (no
-#   Swift file yet, so no new iOS allowance here).
+#   else; the app's one input file, ios/Cupmark/Coach/BrewQuestionField.swift (TextField
+#   only), is listed in the register by M15-T48.
 # - The app's typed curated fields (ADR 0060, ADR 0069) are allowed in the
 #   contract since 0.23.0; their one input directory in ios/
 #   (ios/Cupmark/ContributorText/, one file, TextField only) is added here with
