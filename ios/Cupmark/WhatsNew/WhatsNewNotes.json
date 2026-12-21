@@ -444,6 +444,12 @@
       "date": "2026-12-21",
       "tasks": ["M15-T42", "M15-T43", "M15-T48", "M15-T49", "M14-T91"],
       "lines": ["whats_new.r74.line1", "whats_new.r74.line2", "whats_new.r74.line3"]
+    },
+    {
+      "release": 75,
+      "date": "2026-12-21",
+      "tasks": ["M12-T5"],
+      "lines": ["whats_new.r75.line1", "whats_new.r75.line2"]
     }
   ]
 }
