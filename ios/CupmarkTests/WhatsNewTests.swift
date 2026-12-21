@@ -126,14 +126,14 @@ final class WhatsNewTests: XCTestCase {
 
     /// What the sharing release says is true and promises nothing is lost: no "need", "stop" or "only works".
     func testTheSharingLinesSayOnlyWhatIsTrue() throws {
-        let sharing = try XCTUnwrap(WhatsNewLines.releases(bundle: appBundle).last { $0.requires == WhatsNewLines.sharingAlwaysOnFeature })
+        let sharing = try XCTUnwrap(WhatsNewLines.releases(bundle: appBundle).first { $0.requires == WhatsNewLines.sharingAlwaysOnFeature })
         let english = try XCTUnwrap(appBundle.path(forResource: "en", ofType: "lproj").flatMap(Bundle.init(path:)))
         let german = try XCTUnwrap(appBundle.path(forResource: "de", ofType: "lproj").flatMap(Bundle.init(path:)))
         let en = WhatsNewLines.lines(keys: sharing.lines, strings: english)
         let de = WhatsNewLines.lines(keys: sharing.lines, strings: german)
-        XCTAssertTrue(en[0].contains("community numbers") && en[0].contains("at least 3 people"), en[0])
+        XCTAssertTrue(en[0].contains("community numbers") && en[0].contains("at least \(CommunityState.minimumRaters) people"), en[0])
         XCTAssertTrue(en[1].contains("Subscribers can switch sharing off"), en[1])
-        XCTAssertTrue(de[0].contains("Community-Werte") && de[0].contains("ab 3 Personen"), de[0])
+        XCTAssertTrue(de[0].contains("Community-Werte") && de[0].contains("ab \(CommunityState.minimumRaters) Personen"), de[0])
         XCTAssertTrue(de[1].contains("ausschalten"), de[1])
         for line in en + de {
             for word in ["need", "stop", "only works", "ohne Teilen", "sonst", "funktioniert nur", "consent", "agree", "Zustimmung"] {

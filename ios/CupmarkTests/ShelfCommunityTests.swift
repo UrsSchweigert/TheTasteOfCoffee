@@ -43,7 +43,7 @@ final class ShelfCommunityTests: XCTestCase {
         XCTAssertEqual(numbers.buyAgainShare, 0.64)
         XCTAssertEqual(numbers.flavourNotes, Array(Vocabulary.FlavourNote.allCases.prefix(2)))
 
-        let overallOnly = ShelfCommunityTag.tag(from: item(first, .overallOnly, overall: 3.8, raters: 4), paid: false)
+        let overallOnly = ShelfCommunityTag.tag(from: item(first, .overallOnly, overall: 3.8, raters: CommunityState.minimumRaters), paid: false)
         guard case .numbers(let narrow)? = overallOnly else {
             return XCTFail("overall_only gives numbers")
         }
@@ -56,16 +56,16 @@ final class ShelfCommunityTests: XCTestCase {
         XCTAssertNil(ShelfCommunityTag.tag(from: item(first, .notAvailable), paid: true), "numbers too old are an empty slot")
     }
 
-    func testRatersBelowThreeShowNoTag() {
-        for raters in [0, 1, 2] {
+    func testRatersBelowTheMinimumShowNoTag() {
+        for raters in [0, 1, CommunityState.minimumRaters - 1] {
             for status in [API.ShelfCommunityStatus.ok, .overallOnly] {
                 XCTAssertNil(ShelfCommunityTag.tag(from: item(first, status, overall: 4.0, raters: raters), paid: true), "\(raters) raters, \(status): an empty slot, nothing to show or speak")
             }
         }
-        guard case .numbers(let numbers)? = ShelfCommunityTag.tag(from: item(first, .ok, overall: 4.0, raters: 3), paid: true) else {
-            return XCTFail("3 raters show the numbers")
+        guard case .numbers(let numbers)? = ShelfCommunityTag.tag(from: item(first, .ok, overall: 4.0, raters: CommunityState.minimumRaters), paid: true) else {
+            return XCTFail("the minimum of raters shows the numbers")
         }
-        XCTAssertEqual(numbers.raters, 3)
+        XCTAssertEqual(numbers.raters, CommunityState.minimumRaters)
     }
 
     func testABodyThatBreaksTheContractShowsNothing() {
@@ -175,7 +175,7 @@ final class ShelfCommunityTests: XCTestCase {
     func testAnAnswerWithoutTheOpenBeansNumbersClosesThePanel() async {
         let reader = FakeShelfReader([
             .success(API.ShelfCommunity(items: [item(first, .ok, overall: 4.2, raters: 23)])),
-            .success(API.ShelfCommunity(items: [item(first, .notEnoughRatings), item(second, .ok, overall: 4, raters: 4)])),
+            .success(API.ShelfCommunity(items: [item(first, .notEnoughRatings), item(second, .ok, overall: 4, raters: CommunityState.minimumRaters)])),
         ])
         let model = ShelfCommunityModel()
         model.setPaid(true)
@@ -228,16 +228,16 @@ final class ShelfCommunityTests: XCTestCase {
 
     // MARK: - Rankings carry the raters, never the person's own score
 
-    func testARankingRowKeepsTheServersRatersAndDropsAPlaceBelowThree() async {
+    func testARankingRowKeepsTheServersRatersAndDropsAPlaceBelowTheMinimum() async {
         let reader = FakeRankingReader(page: API.RankingPage(status: .ok, items: [
             API.RankingItem(beanId: first, overall: 4.2, raters: 23),
-            API.RankingItem(beanId: second, overall: 3.9, raters: 2),
+            API.RankingItem(beanId: second, overall: 3.9, raters: CommunityState.minimumRaters - 1),
             API.RankingItem(beanId: third, overall: 3.5),
         ]))
         let model = ExploreRankingsModel(reader: reader, names: ExploreNames())
         await model.load(entitlement: Entitlement(state: .subscribed))
         XCTAssertEqual(model.rows.map(\.raters), [23, nil])
-        XCTAssertEqual(model.rows.map(\.rank), [1, 3], "the place under three raters is not shown and the others keep their ranks")
+        XCTAssertEqual(model.rows.map(\.rank), [1, 3], "the place under the minimum of raters is not shown and the others keep their ranks")
     }
 
     private struct FakeRankingReader: ExploreReading {
