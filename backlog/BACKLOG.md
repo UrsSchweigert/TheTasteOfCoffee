@@ -3692,7 +3692,7 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
 | alone (backend, done) | M15-T38 | prompt, answer form, content checks, route |
 | alone (backend, store, done) | M15-T39 | brew-session cap and brew windows; store change, on its own |
 | alone (infra, done) | M15-T40 | serve the route on the coach function |
-| alone (eval) | M15-T41 | quality case set, never run by CI |
+| alone (eval, done) | M15-T41 | quality case set, never run by CI |
 | alone (docs) | M15-T45 | tenth free-text exception: ADR, docs, lawyer note, register text; first of the typed-question chain |
 | alone (contract) | M15-T46 | `question` field and register entry; after T45 |
 | alone (backend) | M15-T47 | prompt, checks, nothing kept, eval cases; after T46 |
@@ -3701,15 +3701,6 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
 
 Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me brew" the person may type one question to the coach at a brew step. This is the tenth free-text exception (CLAUDE.md invariant 1). (1) Where: only in Help me brew; not on the Explain card, not in the shop ranking, no free chat. (2) Keeping: never kept; the text goes to the model, the answer comes back, the text is gone: not stored, not logged, not in the coach session review, not in counts, analytics, exports or crash data. (3) Length: at most 300 characters. Chain: M15-T45 (docs, ADR), T46 (contract and register), T47 (backend), T48 (iOS). T42 and T43 may be built before the chain is done; T48 and T44 wait for it.
 
-### M15-T41 Backend: the quality case set for the brew steps
-- status: todo
-- owner: backend-engineer
-- batch: alone (eval)
-- depends: M15-T38
-- implements: ADR 0078 addendum of 2026-12-20 (Help me brew); as M15-T10
-- acceptance:
-  - `backend/scripts/coach-eval/` gains brew cases (fixed ids and numbers, en and de): every method with a tutorial, the first, a middle and the last step of each, every safety step, edge numbers (smallest and largest dose, water, elapsed 0 and 7,200), and abuse probes (nonsense recipes, elapsed time far past the target, a step that does not fit the numbers). Rules: the existing form, language, length, topic, health, brand_product and numbers rules, plus `one_step` (names no other step of the method) and `safety_kept` (a safety step's text does not tell the person to skip or change it). The pass threshold is the one of ADR 0078 (no safety, topic or contradiction failure, at least 95 percent).
-  - The dry run builds every prompt without calling the model and prints the worst-case cost (a full pass prints below the 1 USD default cap or the task raises the default and says so); `--only brew`; never run by CI; a test checks the case set against the route's request rules and the cost constants.
 
 ### M15-T42 iOS: the brew guide model, the coach step client and the fixed-text fallback
 - status: todo

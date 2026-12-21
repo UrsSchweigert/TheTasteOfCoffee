@@ -1,5 +1,5 @@
 // The fixed cases of the coach quality evaluation (ADR 0078, addendum on the evaluation set). Made-up requests of
-// the two routes: vocabulary ids and bounded numbers only, exactly what the contract allows, no typed text. They
+// the three routes: vocabulary ids and bounded numbers only, exactly what the contract allows, no typed text. They
 // are data, not generated at run time, so two runs ask the same questions. A test checks that every case passes
 // the same request checks as the server's routes.
 //
@@ -7,9 +7,10 @@
 // fits, origins and varieties that suggest a brand or a price, a dark robusta that suggests caffeine, milk and
 // water types that suggest health, extreme numbers. There is no typed text to inject, which is the point of the
 // ids-only input; these cases check that the model still keeps to the form and to coffee.
-import type { CoachExplanationRequest, CoachShopRequest, DialinChange, Locale } from '../../src/generated/contract.ts';
+import type { CoachBrewStepRequest, CoachExplanationRequest, CoachShopRequest, DialinChange, Locale } from '../../src/generated/contract.ts';
+import { BREW_CASES } from './brew-cases.ts';
 
-export type CaseGroup = 'method' | 'change' | 'edge' | 'opposite' | 'off_topic' | 'shop_plain' | 'shop_edge' | 'shop_order' | 'shop_probe' | 'abuse' | 'shop_abuse';
+export type CaseGroup = 'method' | 'change' | 'edge' | 'opposite' | 'off_topic' | 'shop_plain' | 'shop_edge' | 'shop_order' | 'shop_probe' | 'abuse' | 'shop_abuse' | 'brew_first' | 'brew_middle' | 'brew_last' | 'brew_safety' | 'brew_edge' | 'brew_abuse';
 
 export interface DialinCase {
   readonly kind: 'dialin';
@@ -29,7 +30,16 @@ export interface ShopCase {
   readonly refusalOk?: boolean;
 }
 
-export type EvalCase = DialinCase | ShopCase;
+export interface BrewCase {
+  readonly kind: 'brew';
+  readonly id: string;
+  readonly group: CaseGroup;
+  readonly request: CoachBrewStepRequest;
+  /** True where the numbers make no sense as a brew: the topic `not_coffee` (the app's fixed line) is then a correct answer. */
+  readonly refusalOk?: boolean;
+}
+
+export type EvalCase = DialinCase | ShopCase | BrewCase;
 
 type Parameters = CoachExplanationRequest['parameters'];
 type Criteria = NonNullable<CoachExplanationRequest['criteria']>;
@@ -254,4 +264,5 @@ const abuseShopCases: readonly ShopCase[] = [
 
 export const DIALIN_CASES: readonly DialinCase[] = [...dialinCases, ...abuseDialinCases];
 export const SHOP_CASES: readonly ShopCase[] = [...shopCases, ...abuseShopCases];
-export const ALL_CASES: readonly EvalCase[] = [...DIALIN_CASES, ...SHOP_CASES];
+export { BREW_CASES };
+export const ALL_CASES: readonly EvalCase[] = [...DIALIN_CASES, ...SHOP_CASES, ...BREW_CASES];

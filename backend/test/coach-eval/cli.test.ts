@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { CoachModelClient, CoachModelRequest, CoachModelResponse } from '../../src/coach/model-client.ts';
 import { runCli } from '../../scripts/coach-eval/cli.ts';
+import { BREW_CASES } from '../../scripts/coach-eval/cases.ts';
 import { COST_FLAG } from '../../scripts/coach-eval/options.ts';
 
 const SECRET_WORDS = 'Your espresso tasted too sour and PLANTEDMARKER, which usually means the coffee was under-extracted. Grinding finer, using hotter water and brewing for longer all let the water pull more out of the coffee.';
@@ -36,6 +37,22 @@ describe('the command with a fake model', () => {
     expect(readFileSync(out, 'utf8')).toContain('PLANTEDMARKER');
     expect(statSync(out).mode & 0o777).toBe(0o600);
     expect(statSync(join(dir, 'sub')).mode & 0o777).toBe(0o700);
+  });
+
+  it('runs only the brew cases with --only brew, in a dry run that builds every prompt and calls no model', async () => {
+    let made = false;
+    const { log, io } = capture(() => {
+      made = true;
+      return Promise.resolve(answering);
+    });
+    const code = await runCli(['--stage', 'dev', '--dry-run', '--only', 'brew'], io);
+    expect(code).toBe(0);
+    expect(made).toBe(false);
+    const lines = log.join('\n');
+    expect(lines).toContain(`${String(BREW_CASES.length)} cases x 1 = ${String(BREW_CASES.length)} calls at most`);
+    expect(lines).toMatch(/worst case 0\.\d{4} USD/);
+    expect(lines).toContain(`dry run: ${String(BREW_CASES.length)} prompts built`);
+    expect(lines).not.toMatch(/dialin-|shop-/);
   });
 
   it('tightens the mode of an existing report file', async () => {

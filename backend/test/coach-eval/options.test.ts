@@ -28,6 +28,7 @@ describe('the arguments', () => {
 
   it('default to a cap of 1 USD, one pass and no other filter', () => {
     expect(parseArguments(['--stage', 'dev'])).toMatchObject({ capNano: 1_000_000_000, repeat: 1, only: undefined, out: undefined });
+    expect(parseArguments(['--only', 'brew'])).toMatchObject({ only: 'brew' });
     expect(parseArguments(['--cap-usd', '0.25', '--repeat', '2', '--only', 'shop', '--out', 'x.json'])).toMatchObject({ capNano: 250_000_000, repeat: 2, only: 'shop', out: 'x.json' });
   });
 
