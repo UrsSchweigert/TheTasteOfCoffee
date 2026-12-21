@@ -10,6 +10,7 @@ import { AggregateRepository } from '../../src/repository/index.ts';
 import { scanForRebuild } from '../../src/repository/scan.ts';
 import { harness as apiHarness } from '../api/helpers.ts';
 import { FakeStore } from '../api/fake-store.ts';
+import { MIN_RATERS } from '../../src/aggregation/config.ts';
 import { BEAN, DAY, RUN_MS, runNight, seedCrowd, sub } from '../repository/aggregate-fixtures.ts';
 import { FakeTable } from '../repository/fake-table.ts';
 
@@ -142,20 +143,19 @@ describe('switch on', () => {
     expect(line).toMatchObject({ users_seen: 4, brews_counted: 3 });
   });
 
-  it('a subscriber opting out takes a bean from 3 raters to 2: nothing is served (invariant 4)', async () => {
-    const three = (optOut: boolean): FakeTable =>
+  it('a subscriber opting out takes a bean from the minimum of raters to one short: nothing is served (invariant 4)', async () => {
+    const atMinimum = (optOut: boolean): FakeTable =>
       withProfiles([
-        { n: 1, contribute: true },
-        { n: 2, contribute: true },
-        { n: 3, contribute: true, optOut, subscription: subscription(RUN_MS + 100 * DAY) },
+        ...Array.from({ length: MIN_RATERS - 1 }, (_, i) => ({ n: i + 1, contribute: true })),
+        { n: MIN_RATERS, contribute: true, optOut, subscription: subscription(RUN_MS + 100 * DAY) },
       ]);
-    const served = three(false);
+    const served = atMinimum(false);
     const a = night(served, { sharing: true });
     await a.run();
     expect((await a.repo.readAggregate(BEAN)).kind).toBe('served');
-    const dropped = three(true);
+    const dropped = atMinimum(true);
     const b = night(dropped, { sharing: true });
-    expect(await b.run()).toMatchObject({ brews_counted: 2 });
+    expect(await b.run()).toMatchObject({ brews_counted: MIN_RATERS - 1 });
     expect((await b.repo.readAggregate(BEAN)).kind).not.toBe('served');
   });
 

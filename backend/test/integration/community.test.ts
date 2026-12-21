@@ -5,6 +5,7 @@
 // checks the DynamoDB expressions. Run with `npm run test:integration`.
 import { PutCommand } from '@aws-sdk/lib-dynamodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { MIN_RATERS } from '../../src/aggregation/config.ts';
 import { createApi } from '../../src/api/router.ts';
 import type { LogEntry } from '../../src/api/router.ts';
 import { aggregateAllKey, AggregateRepository, Repository } from '../../src/repository/index.ts';
@@ -70,7 +71,7 @@ describe.skipIf(!local.reachable)('GET /beans/{bean_id}/community on DynamoDB Lo
     clock = new Date(NOW);
     expect((await call('PUT', '/profile', { sub: DAVE_SUB, json: PROFILE })).status).toBe(200);
 
-    await put(storedAggregate(aggItem({ bean: beanId, raters: 2 })));
+    await put(storedAggregate(aggItem({ bean: beanId, raters: MIN_RATERS - 1 })));
     expect(await call('GET', path, { sub: DAVE_SUB })).toEqual({ status: 200, body: { status: 'not_enough_ratings' } });
     expect(await call('GET', path, { sub: CAROL_SUB })).toEqual({ status: 403, body: undefined });
 
@@ -82,18 +83,18 @@ describe.skipIf(!local.reachable)('GET /beans/{bean_id}/community on DynamoDB Lo
     expect((await call('POST', '/brews', { sub: CAROL_SUB, json: brewBody(other.shelf_entry_id) })).status).toBe(201);
     expect((await call('GET', path, { sub: CAROL_SUB })).status).toBe(403);
 
-    // A rated brew of the bean unlocks the overall only, and nothing below 3 raters.
+    // A rated brew of the bean unlocks the overall only, and nothing below MIN_RATERS raters.
     const rated = (await call('POST', '/brews', { sub: CAROL_SUB, json: brewBody(shelf.shelf_entry_id) })).body as { brew_id: string };
     expect(await call('GET', path, { sub: CAROL_SUB })).toEqual({ status: 200, body: { status: 'not_enough_ratings' } });
     expect(await new Repository({ client: documentClient, tableName }).hasRatedBrewOfBean(verifiedUserId(DAVE_SUB), beanId)).toBe(false);
 
-    await put(storedAggregate(aggItem({ bean: beanId, raters: 3 })));
-    await put(storedAggregate(aggItem({ bean: beanId, method: 'v60', raters: 3 })));
-    await put(storedAggregate(aggItem({ bean: beanId, method: 'espresso', raters: 2 })));
-    expect(await call('GET', path, { sub: CAROL_SUB })).toEqual({ status: 200, body: { status: 'overall_only', verified: false, overall: 4, raters: 3 } });
+    await put(storedAggregate(aggItem({ bean: beanId, raters: MIN_RATERS })));
+    await put(storedAggregate(aggItem({ bean: beanId, method: 'v60', raters: MIN_RATERS })));
+    await put(storedAggregate(aggItem({ bean: beanId, method: 'espresso', raters: MIN_RATERS - 1 })));
+    expect(await call('GET', path, { sub: CAROL_SUB })).toEqual({ status: 200, body: { status: 'overall_only', verified: false, overall: 4, raters: MIN_RATERS } });
     const full = await call('GET', path, { sub: DAVE_SUB });
     expect(full.status).toBe(200);
-    expect(full.body).toMatchObject({ status: 'ok', verified: false, overall: 4, raters: 3, methods: [{ method: 'v60', overall: 4 }] });
+    expect(full.body).toMatchObject({ status: 'ok', verified: false, overall: 4, raters: MIN_RATERS, methods: [{ method: 'v60', overall: 4 }] });
 
     // Removing the rated brew locks again.
     expect((await call('DELETE', `/brews/${rated.brew_id}`, { sub: CAROL_SUB })).status).toBe(204);

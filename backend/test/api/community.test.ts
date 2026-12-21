@@ -130,7 +130,7 @@ describe('the exact key set of each status (invariant 4: no field leaks below th
     const w = world();
     w.entitle('trial');
     w.put(withParts(9, { buyAgain: 5, notes: 5, acidity: 5, body: 5, bitterness: 5 }));
-    w.put(aggItem({ method: 'v60', raters: 5 }));
+    w.put(aggItem({ method: 'v60', raters: MIN_RATERS }));
     const response = await w.get();
     expect(response.status).toBe(200);
     expect(sortedKeys(response.body)).toEqual(['buy_again_share', 'criteria', 'flavour_notes', 'intensities', 'methods', 'overall', 'raters', 'status', 'verified']);
@@ -166,7 +166,7 @@ describe('the exact key set of each status (invariant 4: no field leaks below th
     const w = world();
     w.entitle(state);
     await w.brew(await w.shelf());
-    w.put(withParts(MIN_RATERS - 1, { buyAgain: 4, notes: 4, acidity: 4 }));
+    w.put(withParts(MIN_RATERS - 1, { buyAgain: MIN_RATERS - 1, notes: MIN_RATERS - 1, acidity: MIN_RATERS - 1 }));
     const few = await w.get();
     expect(few.body).toEqual({ status: 'not_enough_ratings' });
     w.put({ ...withParts(9, { buyAgain: 9, notes: 9, acidity: 9 }), run_day: '2026-11-01' });
@@ -179,14 +179,14 @@ describe('the exact key set of each status (invariant 4: no field leaks below th
   });
 });
 
-describe('boundaries at 2, 3 and 4 raters', () => {
+describe('boundaries at MIN_RATERS - 1, MIN_RATERS and MIN_RATERS + 1 raters', () => {
   it.each<[Entitlement, number, string]>([
-    ['trial', 2, 'not_enough_ratings'],
-    ['trial', 3, 'ok'],
-    ['trial', 4, 'ok'],
-    ['free', 2, 'not_enough_ratings'],
-    ['free', 3, 'overall_only'],
-    ['free', 4, 'overall_only'],
+    ['trial', MIN_RATERS - 1, 'not_enough_ratings'],
+    ['trial', MIN_RATERS, 'ok'],
+    ['trial', MIN_RATERS + 1, 'ok'],
+    ['free', MIN_RATERS - 1, 'not_enough_ratings'],
+    ['free', MIN_RATERS, 'overall_only'],
+    ['free', MIN_RATERS + 1, 'overall_only'],
   ])('%s, %i distinct raters overall: %s', async (state, raters, status) => {
     const w = world();
     w.entitle(state);
@@ -204,22 +204,24 @@ describe('boundaries at 2, 3 and 4 raters', () => {
     }
   });
 
+  /** A part's own rater count, as the name of the part and the counts one short of the minimum and at it. */
   const PARTS = [
-    ['buy_again_share', { buyAgain: 1 }, { buyAgain: 2 }, { buyAgain: 3 }, { buyAgain: 4 }],
-    ['flavour_notes', { notes: 1 }, { notes: 2 }, { notes: 3 }, { notes: 4 }],
-    ['intensities.acidity', { acidity: 1 }, { acidity: 2 }, { acidity: 3 }, { acidity: 4 }],
-    ['intensities.body', { body: 1 }, { body: 2 }, { body: 3 }, { body: 4 }],
-    ['intensities.bitterness', { bitterness: 1 }, { bitterness: 2 }, { bitterness: 3 }, { bitterness: 4 }],
+    ['buy_again_share', 'buyAgain'],
+    ['flavour_notes', 'notes'],
+    ['intensities.acidity', 'acidity'],
+    ['intensities.body', 'body'],
+    ['intensities.bitterness', 'bitterness'],
   ] as const;
 
-  it.each(PARTS)('%s: withheld at 1 and 2 raters of the part, served at 3 and 4', async (part, one, two, three, four) => {
+  it.each(PARTS)('%s: withheld below MIN_RATERS raters of the part, served at and above it', async (part, field) => {
     const has = (body: Community): boolean => {
       const [top, sub] = part.split('.') as [keyof Community, string | undefined];
       const value = body[top];
       if (sub === undefined) return value !== undefined;
       return value !== undefined && typeof value === 'object' && sub in value;
     };
-    for (const [parts, served] of [[one, false], [two, false], [three, true], [four, true]] as const) {
+    for (const [count, served] of [[1, false], [MIN_RATERS - 1, false], [MIN_RATERS, true], [MIN_RATERS + 1, true]] as const) {
+      const parts = { [field]: count };
       const w = world();
       w.entitle('trial');
       w.put(withParts(MIN_RATERS + 1, parts));
@@ -230,7 +232,7 @@ describe('boundaries at 2, 3 and 4 raters', () => {
     }
   });
 
-  it('methods: each method is withheld at 1 and 2 raters of that method and served at 3', async () => {
+  it('methods: each method is withheld below MIN_RATERS raters of that method and served at it', async () => {
     const w = world();
     w.entitle('trial');
     w.put(aggItem({ raters: 20 }));
@@ -241,10 +243,10 @@ describe('boundaries at 2, 3 and 4 raters', () => {
     expect(body.methods).toEqual([{ method: 'v60', overall: 4 }]);
   });
 
-  it('methods: absent when no method has 3 raters; never read for overall_only', async () => {
+  it('methods: absent when no method has MIN_RATERS raters; never read for overall_only', async () => {
     const w = world();
     w.entitle('trial');
-    w.put(aggItem({ raters: 5 }));
+    w.put(aggItem({ raters: MIN_RATERS }));
     w.put(aggItem({ method: 'v60', raters: MIN_RATERS - 1 }));
     expect(community(await w.get()).methods).toBeUndefined();
     // The aggregate of all methods is served, so one moderation check follows (M4-T37).
@@ -253,8 +255,8 @@ describe('boundaries at 2, 3 and 4 raters', () => {
     const free = world();
     free.entitle('free');
     await free.brew(await free.shelf());
-    free.put(aggItem({ raters: 5 }));
-    free.put(aggItem({ method: 'v60', raters: 5 }));
+    free.put(aggItem({ raters: MIN_RATERS }));
+    free.put(aggItem({ method: 'v60', raters: MIN_RATERS }));
     expect(community(await free.get()).status).toBe('overall_only');
     // The aggregate of all methods, then the moderation check (M4-T37); no method is read.
     expect(free.table.getCalls).toBe(2);
@@ -334,7 +336,7 @@ describe('what is served: rounded means and spreads, shares and note ids', () =>
     w.entitle('subscribed');
     w.put(aggItem({ raters: 30 }));
     const withOverall = (method: Method, units: number): AggregateItem => {
-      const item = aggItem({ method, raters: 5 });
+      const item = aggItem({ method, raters: MIN_RATERS });
       const weight = 5 * 2520;
       return { ...item, criteria: { ...item.criteria, overall: { weighted_count: weight, sum: weight * units, sum_of_squares: weight * units * units } } };
     };
@@ -413,7 +415,7 @@ describe('entitlement and give-to-get (ADR 0046 points 4 and 6)', () => {
   it('a rated brew unlocks at once, and removing it locks again', async () => {
     const w = world();
     w.entitle('free');
-    w.put(aggItem({ raters: 5 }));
+    w.put(aggItem({ raters: MIN_RATERS }));
     expect((await w.get()).status).toBe(403);
     const brew = await w.brew(await w.shelf());
     expect(community(await w.get()).status).toBe('overall_only');
@@ -424,8 +426,8 @@ describe('entitlement and give-to-get (ADR 0046 points 4 and 6)', () => {
   it('give-to-get follows the bag: after its bean changes, its rated brews unlock the new bean and not the old (ADR 0064)', async () => {
     const w = world();
     w.entitle('free');
-    w.put(aggItem({ raters: 5 }));
-    w.put(aggItem({ bean: OTHER_BEAN, raters: 5 }));
+    w.put(aggItem({ raters: MIN_RATERS }));
+    w.put(aggItem({ bean: OTHER_BEAN, raters: MIN_RATERS }));
     const other = `/beans/${OTHER_BEAN}/community`;
     const shelf = await w.shelf();
     await w.brew(shelf);
@@ -440,7 +442,7 @@ describe('entitlement and give-to-get (ADR 0046 points 4 and 6)', () => {
   it('a paid user is not asked about their brews; a free user is, from their own partition only', async () => {
     const paid = world();
     paid.entitle('trial');
-    paid.put(aggItem({ raters: 5 }));
+    paid.put(aggItem({ raters: MIN_RATERS }));
     await paid.get();
     expect(paid.store.calls).toEqual(['getBean', 'getProfileRecord']);
 
@@ -460,13 +462,13 @@ describe('entitlement and give-to-get (ADR 0046 points 4 and 6)', () => {
   it('a client claim is never read: a query or a body is 400, a header changes nothing', async () => {
     const w = world();
     w.entitle('free');
-    w.put(aggItem({ raters: 5 }));
+    w.put(aggItem({ raters: MIN_RATERS }));
     // The central paid check runs first (M19-T18): a free caller is refused before the request is looked at.
     expect((await w.get({ query: 'rated=true' })).status).toBe(403);
     expect((await w.get({ json: { rated: true } })).status).toBe(403);
     const paid = world();
     paid.entitle('trial');
-    paid.put(aggItem({ raters: 5 }));
+    paid.put(aggItem({ raters: MIN_RATERS }));
     expect((await paid.get({ query: 'rated=true' })).status).toBe(400);
     expect((await paid.get({ json: { rated: true } })).status).toBe(400);
     expect((await w.get({ headers: { 'x-rated': 'true', 'x-entitlement': 'subscribed' } })).status).toBe(403);
@@ -476,7 +478,7 @@ describe('entitlement and give-to-get (ADR 0046 points 4 and 6)', () => {
     const w = world();
     w.entitle('free');
     w.entitle('subscribed', BOB_SUB);
-    w.put(aggItem({ raters: 5 }));
+    w.put(aggItem({ raters: MIN_RATERS }));
     expect((await w.get()).status).toBe(403);
     expect(community(await w.get({ sub: BOB_SUB })).status).toBe('ok');
     expect(BOB.value).toBe(BOB_SUB);
@@ -492,7 +494,7 @@ describe('verified and unverified beans (ADR 0046 point 3b)', () => {
       const w = world({ status });
       w.entitle(state);
       await w.brew(await w.shelf());
-      w.put(aggItem({ raters: 5 }));
+      w.put(aggItem({ raters: MIN_RATERS }));
       const body = community(await w.get());
       expect(body.verified).toBe(verified);
       expect(body.overall).toBe(4);
@@ -529,10 +531,10 @@ describe('404 before the entitlement, and no oracle', () => {
     expect(w.store.calls).toEqual([]);
   });
 
-  it('not_enough_ratings is the same response, with the same reads, for no item, 1 rater and 2 raters', async () => {
+  it('not_enough_ratings is the same response, with the same reads, for no item, 1 rater and one rater short of the minimum', async () => {
     for (const state of ['trial', 'free'] as const) {
       const seen: { result: string; calls: string; gets: number }[] = [];
-      for (const raters of [undefined, 1, 2]) {
+      for (const raters of [undefined, 1, MIN_RATERS - 1]) {
         const w = world();
         w.entitle(state);
         await w.brew(await w.shelf());
@@ -546,7 +548,7 @@ describe('404 before the entitlement, and no oracle', () => {
     }
   });
 
-  it('the 403 is the same whatever the bean holds (no item, 2 raters, 50 raters, a stale item)', async () => {
+  it('the 403 is the same whatever the bean holds (no item, one rater short, 50 raters, a stale item)', async () => {
     const results = new Set<string>();
     for (const item of [undefined, aggItem({ raters: MIN_RATERS - 1 }), aggItem({ raters: 50 }), aggItem({ raters: 50, runDay: '2026-10-01' })]) {
       const w = world();
@@ -634,7 +636,7 @@ describe('the served answer is checked against the bean bounds: mean 1 to 5, spr
   const W = 5 * 2520;
   /** An item whose stored sums for one criterion no rating in beans can produce. */
   function offScale(criterion: 'aroma' | 'overall', totals: { weighted_count: number; sum: number; sum_of_squares: number }): AggregateItem {
-    const item = aggItem({ raters: 5 });
+    const item = aggItem({ raters: MIN_RATERS });
     return { ...item, criteria: { ...item.criteria, [criterion]: totals } };
   }
   // In quarter beans: every cup at 30 is a mean of 7.5 beans; half at 4 and half at 21 is a mean of 3.1 and a spread of 2.1.
@@ -647,7 +649,7 @@ describe('the served answer is checked against the bean bounds: mean 1 to 5, spr
       status: 'ok',
       verified: true,
       overall: 3,
-      raters: 5,
+      raters: MIN_RATERS,
       criteria: { aroma, flavour: one, aftertaste: one, acidity: one, body: one, sweetness: one, balance: one, overall: one },
     });
     expect(CommunitySchema.safeParse(body({ mean: 1, spread: 0 })).success).toBe(true);
@@ -687,13 +689,17 @@ describe('beans, from brews of both scales through the nightly rebuild (M2-T134)
   }
   const night = (w: World): Promise<unknown> => runNight(new AggregateRepository({ client: w.table.client, tableName: 'cupmark-test-main', sleep: () => Promise.resolve() }), NOW.getTime());
 
-  it('2 raters give nothing, 3 and 4 give means of at most 5, for the full view and for give-to-get', async () => {
+  it('one rater short of the minimum gives nothing, the minimum and one more give means of at most 5, for the full view and for give-to-get', async () => {
     const w = world();
     w.entitle('trial');
     w.entitle('free', BOB_SUB);
     await w.brew(await w.shelf(BEAN, BOB_SUB), true, BOB_SUB);
-    raters(w, 1, 1, 5, 10);
-    raters(w, 2, 1, 6, 4);
+    // Raters 1 to MIN_RATERS - 1: odd numbers rate 10 on the 1 to 10 scale (5 beans), even numbers 4 on the beans scale.
+    const beans: number[] = [];
+    for (let user = 1; user < MIN_RATERS; user += 1) {
+      raters(w, user, 1, user % 2 === 1 ? 5 : 6, user % 2 === 1 ? 10 : 4);
+      beans.push(user % 2 === 1 ? 5 : 4);
+    }
     // The same user rating again counts once.
     w.table.put(brewItem(sub(2), ulid(2900), ulid(1002), BEAN, BREWED_MS + 600_000));
     await night(w);
@@ -701,20 +707,28 @@ describe('beans, from brews of both scales through the nightly rebuild (M2-T134)
     expect((await w.get({ sub: BOB_SUB })).body).toEqual({ status: 'not_enough_ratings' });
     w.table.items.delete([...w.table.items.keys()].find((key) => key.includes(ulid(2900))) ?? '');
 
-    raters(w, 3, 1, 5, 9);
+    // The next rater rates 9 on the 1 to 10 scale: 4.5 beans.
+    raters(w, MIN_RATERS, 1, 5, 9);
+    beans.push(4.5);
     await night(w);
-    // v5 10 and 9 are 5 and 4.5 beans; v6 4: mean 13.5 / 3 = 4.5.
+    const figures = (list: readonly number[]): { mean: number; spread: number } => {
+      const mean = list.reduce((a, b) => a + b, 0) / list.length;
+      const variance = list.reduce((a, b) => a + (b - mean) ** 2, 0) / list.length;
+      return { mean: Math.round(mean * 10) / 10, spread: Math.round(Math.sqrt(variance) * 10) / 10 };
+    };
+    const expected = figures(beans);
     const full = community(await w.get());
-    expect(full).toMatchObject({ status: 'ok', overall: 4.5, raters: 3, methods: [{ method: 'v60', overall: 4.5 }] });
-    for (const figures of Object.values(full.criteria ?? {})) {
-      expect(figures.mean).toBe(4.5);
-      expect(figures.spread).toBe(0.4);
+    expect(full).toMatchObject({ status: 'ok', overall: expected.mean, raters: MIN_RATERS, methods: [{ method: 'v60', overall: expected.mean }] });
+    for (const criterion of Object.values(full.criteria ?? {})) {
+      expect(criterion.mean).toBe(expected.mean);
+      expect(criterion.spread).toBe(expected.spread);
     }
-    expect((await w.get({ sub: BOB_SUB })).body).toEqual({ status: 'overall_only', verified: true, overall: 4.5, raters: 3 });
+    expect((await w.get({ sub: BOB_SUB })).body).toEqual({ status: 'overall_only', verified: true, overall: expected.mean, raters: MIN_RATERS });
 
-    raters(w, 4, 1, 5, 9);
+    raters(w, MIN_RATERS + 1, 1, 5, 9);
+    beans.push(4.5);
     await night(w);
-    expect(community(await w.get())).toMatchObject({ status: 'ok', overall: 4.5, raters: 4 });
+    expect(community(await w.get())).toMatchObject({ status: 'ok', overall: figures(beans).mean, raters: MIN_RATERS + 1 });
   });
 
   it('an item without the score unit is not available, in the full view, for give-to-get and per method', async () => {

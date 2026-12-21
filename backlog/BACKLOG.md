@@ -4541,30 +4541,6 @@ ADRs: new ADR 0111 (check the highest number at the start; 0109 on 2026-12-21) s
 
 What a person sees: a coffee that had 3 or 4 raters shows the existing "not enough ratings" state, with no number, no count and no ring, because the server never sends a count below the minimum (ADR 0098) and the app guard (`minimumRaters`) also hides an older cached answer. Under the bags on the shelf nothing shows (owner 2026-12-18, `ShelfCommunity`). Wording of the sentence (proposed, en/de, du form): "Community numbers appear once 5 people have rated this coffee." / "Community-Werte erscheinen, sobald 5 Personen diesen Kaffee bewertet haben." The footers: "Shown when at least 5 people rated." / "Gezeigt, sobald mindestens 5 Personen bewertet haben." In the first weeks fewer coffees have numbers and each appears later, so the community feels emptier at the start (ADR 0083 already treats "empty at launch" as the normal case, "community data is growing").
 
-### M21-T3 Backend: MIN_RATERS is 5 and the aggregation tests follow the constant
-- status: todo
-- owner: backend-engineer
-- batch: alone (touches aggregation and the nightly)
-- depends: M21-T2
-- implements: ADR 0111; docs/05 (aggregation); `backend/src/aggregation/config.ts`
-- acceptance:
-  - `MIN_RATERS = 5` in `config.ts` (comment names ADR 0111 and 0079); `TOP_MIN_METHOD_RATERS` stays 20; no other file under `backend/src/` writes the number (the existing grep test is extended to MIN_RATERS).
-  - Tests under `backend/test/aggregation/` (config, beans, brew-move, rebuild, rebuild-oracle-examples, top-groups, `support/oracle.ts`, `oracle-fixture.ts`) import `MIN_RATERS` and use `MIN_RATERS - 1` / `MIN_RATERS` for the edge; the oracle fixtures are rebuilt for the new edge and agree with the rebuild; `config.test` asserts the value 5 once (that is the one place a literal 5 is allowed).
-  - The rebuild writes no item with 3 or 4 raters; a stale stored item with 3 or 4 raters is not deleted by the rebuild (test) and is withheld by the read side (task T4).
-  - `npm test` in `backend/` and `infra/` pass; `cdk synth` succeeds.
-
-### M21-T4 Backend: read side, rankings and API tests at the new edge
-- status: todo
-- owner: backend-engineer
-- batch: with M21-T3 only if the diff stays reviewable; else alone
-- depends: M21-T3
-- implements: ADR 0111; docs/05 (read path, rankings, community); ADR 0098
-- acceptance:
-  - Tests under `backend/test/repository/` (aggregate-batch-read, aggregate-repository, aggregate-structure, top-aggregate), `backend/test/api/` (community, rankings, shelf-community, top-recipes), `backend/test/integration/community.test.ts`, `backend/test/handlers/nightly-sharing.test.ts` and `backend/test/replay/` use `MIN_RATERS`, never a literal 3, 4 or 5 for this rule.
-  - A stored bean item and a stored method item with `MIN_RATERS - 1` raters (including 3 and 4 written by the old rule) are `not_enough_ratings` on `GET /beans/{id}/community` and absent from the rankings, with no number and no count; each optional part (buy-again, each intensity, notes, each recipe parameter) is left out below `MIN_RATERS` while the rest is served; a top recipe part follows the same rule.
-  - A ranking list written before the deploy (items with 3 or 4 raters) is served without those beans.
-  - `npm test` in `backend/`; `scripts/check-no-free-text.sh` passes.
-
 ### M21-T5 Dev seed tool and made-up raters (ADR 0085)
 - status: todo
 - owner: backend-engineer

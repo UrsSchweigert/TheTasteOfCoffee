@@ -7764,3 +7764,27 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - The generated schemas and `ios/Cupmark/Generated/API.swift` are regenerated, not edited by hand; `contracts/test/*.test.mjs` that assert a number assert 5 (read from the one place the check script uses, or the schema), and a response example with `raters` 3 or 4 is rejected by the schema test.
   - Search of `contracts/` for "3 raters", "three raters" and "at least 3" finds only unrelated hits (for example "at most 3 notes").
   - Tests: `npm test` in `contracts/`, the openapi check, `scripts/ios-api.test.mjs`.
+
+### M21-T3 Backend: MIN_RATERS is 5 and the aggregation tests follow the constant
+- status: done
+- owner: backend-engineer
+- batch: alone (touches aggregation and the nightly)
+- depends: M21-T2
+- implements: ADR 0111; docs/05 (aggregation); `backend/src/aggregation/config.ts`
+- acceptance:
+  - `MIN_RATERS = 5` in `config.ts` (comment names ADR 0111 and 0079); `TOP_MIN_METHOD_RATERS` stays 20; no other file under `backend/src/` writes the number (the existing grep test is extended to MIN_RATERS).
+  - Tests under `backend/test/aggregation/` (config, beans, brew-move, rebuild, rebuild-oracle-examples, top-groups, `support/oracle.ts`, `oracle-fixture.ts`) import `MIN_RATERS` and use `MIN_RATERS - 1` / `MIN_RATERS` for the edge; the oracle fixtures are rebuilt for the new edge and agree with the rebuild; `config.test` asserts the value 5 once (that is the one place a literal 5 is allowed).
+  - The rebuild writes no item with 3 or 4 raters; a stale stored item with 3 or 4 raters is not deleted by the rebuild (test) and is withheld by the read side (task T4).
+  - `npm test` in `backend/` and `infra/` pass; `cdk synth` succeeds.
+
+### M21-T4 Backend: read side, rankings and API tests at the new edge
+- status: done
+- owner: backend-engineer
+- batch: with M21-T3 only if the diff stays reviewable; else alone
+- depends: M21-T3
+- implements: ADR 0111; docs/05 (read path, rankings, community); ADR 0098
+- acceptance:
+  - Tests under `backend/test/repository/` (aggregate-batch-read, aggregate-repository, aggregate-structure, top-aggregate), `backend/test/api/` (community, rankings, shelf-community, top-recipes), `backend/test/integration/community.test.ts`, `backend/test/handlers/nightly-sharing.test.ts` and `backend/test/replay/` use `MIN_RATERS`, never a literal 3, 4 or 5 for this rule.
+  - A stored bean item and a stored method item with `MIN_RATERS - 1` raters (including 3 and 4 written by the old rule) are `not_enough_ratings` on `GET /beans/{id}/community` and absent from the rankings, with no number and no count; each optional part (buy-again, each intensity, notes, each recipe parameter) is left out below `MIN_RATERS` while the rest is served; a top recipe part follows the same rule.
+  - A ranking list written before the deploy (items with 3 or 4 raters) is served without those beans.
+  - `npm test` in `backend/`; `scripts/check-no-free-text.sh` passes.

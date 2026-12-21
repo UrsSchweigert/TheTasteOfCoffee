@@ -103,11 +103,13 @@ describe('golden numbers on the 1 to 5 scale', () => {
 });
 
 describe('the rater minimum counts users of both versions together', () => {
-  it('2 raters give nothing, 3 and 4 give numbers', async () => {
-    expect(MIN_RATERS).toBe(3);
-    expect(await served([...v5(8), ...v6(4)])).toBe('not_enough_raters');
-    expect(await served([...v5(8, 8), ...v6(4)])).toEqual([40, 0]);
-    expect(await served([...v5(8), ...v6(4, 4, 4)])).toEqual([40, 0]);
+  /** `n` raters, the first one on the 1 to 10 scale and the rest on the beans scale, all at the same 4 beans. */
+  const mixed = (n: number): Stored[] => [...v5(8), ...v6(...Array.from({ length: n - 1 }, () => 4))];
+
+  it('one rater fewer than the minimum gives nothing, the minimum gives numbers', async () => {
+    expect(await served(mixed(MIN_RATERS - 1))).toBe('not_enough_raters');
+    expect(await served(mixed(MIN_RATERS))).toEqual([40, 0]);
+    expect(await served([...v5(...Array.from({ length: MIN_RATERS - 1 }, () => 8)), ...v6(4)])).toEqual([40, 0]);
   });
 });
 
