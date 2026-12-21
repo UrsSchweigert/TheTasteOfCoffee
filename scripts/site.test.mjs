@@ -71,7 +71,9 @@ for (const [url, lang] of all) {
         assert.ok(u === '#' || html.includes(`id="${u.slice(1)}"`), `${tag}: no anchor ${u}`);
       } else {
         assert.ok(u.startsWith('/') && !u.startsWith('//'), `${tag}: ${u} must be root-relative`);
-        assert.ok(existsSync(u.endsWith('/') ? file(u) : join(site, u)), `${tag}: ${u} does not exist`);
+        const [path, frag] = u.split('#');
+        assert.ok(existsSync(path.endsWith('/') ? file(path) : join(site, path)), `${tag}: ${u} does not exist`);
+        if (frag) assert.ok(read(path).includes(`id="${frag}"`), `${tag}: no anchor ${u}`);
       }
     }
     assert.equal([...html.matchAll(/<link [^>]*rel="stylesheet"/g)].length, 1);
@@ -545,25 +547,37 @@ test('site: the safety steps of the guides are marked', () => {
   }
 });
 
-test('site: the offers page is honest in both languages: paid links marked, off until switched on, never changes a score, not live yet', () => {
+test('site: the offers page is honest in both languages: Highlights and Deals marked Ad, never changes a score, not live yet, and no promise that offers wait for a switch', () => {
   const en = read('/offers/');
   const de = read('/de/offers/');
-  assert.match(en, /Some links may be paid partner links/);
-  assert.match(de, /Manche Links können bezahlte Partnerlinks sein/);
+  assert.match(en, /Highlights and Deals/);
+  assert.match(de, /Highlights und Deals/);
+  assert.match(en, /Offers may contain affiliate links/);
+  assert.match(de, /Angebote können Affiliate-Links enthalten/);
+  assert.match(en, /<ol class="guide-steps"><li>.*<\/li><li>.*<\/li><li>.*<\/li><\/ol>/);
+  assert.match(de, /<ol class="guide-steps"><li>.*<\/li><li>.*<\/li><li>.*<\/li><\/ol>/);
+  assert.match(en, /Mokiva passes nothing about you on/);
+  assert.match(de, /Mokiva gibt nichts über dich weiter/);
+  assert.match(en, /setting named "Offers"/);
+  assert.match(de, /Einstellung namens „Angebote“/);
+  // The old promise that offers show only if switched on is gone from every page.
+  for (const [url] of all) {
+    if (/privacy|terms/.test(url)) continue; // the legal pages are checked on their own
+    const text = read(url).replace(/<[^>]*>/g, ' ');
+    assert.doesNotMatch(text, /off until you (turn|switch)|only if you switch (them|offers|deals) on|aus, bis du sie einschaltest|nur,? wenn du sie einschaltest|Show offers|Angebote zeigen/i, url);
+  }
   assert.match(en, /<strong>Ad<\/strong>/);
   assert.match(de, /<strong>Anzeige<\/strong>/);
-  assert.match(en, /Off until you turn them on/);
-  assert.match(de, /Aus, bis du sie einschaltest/);
   assert.match(en, /Never a change to a score or a ranking/);
   assert.match(de, /Nie eine Änderung an Bewertung oder Rangliste/);
-  assert.match(en, /never whoever pays most/);
-  assert.match(de, /nie, wer am meisten zahlt/);
 });
 
 test('site: no page names Awin or a merchant, no page claims the app is on sale, and no invented figures', () => {
   for (const [url] of all) {
     const text = read(url).replace(/<[^>]*>/g, ' ');
-    if (!/privacy|terms/.test(url)) assert.doesNotMatch(text, /Awin|Tchibo|Amazon Partner|Download on the App Store|Jetzt laden|available now|jetzt erhältlich/i, url);
+    // Awin may be named only where the offers are explained (the offers and roasters pages), always as planned.
+    if (!/privacy|terms|offers|roasters/.test(url)) assert.doesNotMatch(text, /Awin/, url);
+    if (!/privacy|terms/.test(url)) assert.doesNotMatch(text, /Tchibo|Amazon Partner|Download on the App Store|Jetzt laden|available now|jetzt erhältlich/i, url);
   }
   for (const url of NON_LEGAL) {
     const text = read(url).replace(/<[^>]*>/g, ' ');
@@ -584,8 +598,17 @@ test('site: the page for roasters uses the contact route of the imprint and prom
   }
   assert.match(read('/roasters/'), /cannot buy a better score/);
   assert.match(read('/de/roasters/'), /keine bessere Bewertung/);
-  assert.match(read('/roasters/'), /Offers are not live yet/);
-  assert.match(read('/de/roasters/'), /Angebote sind noch nicht aktiv/);
+  assert.match(read('/roasters/'), /Highlights and Deals are not live yet, and our application to the Awin network has not been approved/);
+  assert.match(read('/de/roasters/'), /Highlights und Deals sind noch nicht aktiv, und unsere Bewerbung beim Awin-Netzwerk ist noch nicht angenommen/);
+  // The QR link, the three-rater rule and the planned wording are on the page; no claim of being a partner.
+  assert.match(read('/roasters/'), /at least three different people/);
+  assert.match(read('/de/roasters/'), /mindestens drei verschiedene Personen/);
+  assert.match(read('/roasters/'), /Planned: a link and QR code/);
+  assert.match(read('/de/roasters/'), /Geplant: ein Link und QR-Code/);
+  for (const url of ['/roasters/', '/de/roasters/', '/offers/', '/de/offers/']) {
+    const text = read(url).replace(/<[^>]*>/g, ' ');
+    assert.doesNotMatch(text, /we are an Awin partner|Awin partner\b|Awin-Partner\b|operator|Betreiber/i, url);
+  }
 });
 
 test('site: German pages other than the legal ones address the reader with du', () => {
