@@ -3693,8 +3693,13 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
 | alone (backend, store, done) | M15-T39 | brew-session cap and brew windows; store change, on its own |
 | alone (infra) | M15-T40 | serve the route on the coach function |
 | alone (eval) | M15-T41 | quality case set, never run by CI |
-| ios-brew | M15-T42, T43 | model, then screen |
-| alone (human) | M15-T44 | dev deploy, live run, phone check |
+| alone (docs) | M15-T45 | tenth free-text exception: ADR, docs, lawyer note, register text; first of the typed-question chain |
+| alone (contract) | M15-T46 | `question` field and register entry; after T45 |
+| alone (backend) | M15-T47 | prompt, checks, nothing kept, eval cases; after T46 |
+| ios-brew | M15-T42, T43, T48 | model (with the `question` in its client), screen, then the question field |
+| alone (human) | M15-T44 | dev deploy, live run, phone check (includes the typed question) |
+
+Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me brew" the person may type one question to the coach at a brew step. This is the tenth free-text exception (CLAUDE.md invariant 1). (1) Where: only in Help me brew; not on the Explain card, not in the shop ranking, no free chat. (2) Keeping: never kept; the text goes to the model, the answer comes back, the text is gone: not stored, not logged, not in the coach session review, not in counts, analytics, exports or crash data. (3) Length: at most 300 characters. Chain: M15-T45 (docs, ADR), T46 (contract and register), T47 (backend), T48 (iOS). T42 and T43 may be built before the chain is done; T48 and T44 wait for it.
 
 ### M15-T40 Infra: serve the brew step route on the coach function
 - status: todo
@@ -3719,9 +3724,10 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
 - status: todo
 - owner: ios-engineer
 - batch: ios-brew
-- depends: M15-T37, M10-T22
-- implements: ADR 0078 addendum of 2026-12-20 (Help me brew)
+- depends: M15-T37, M10-T22, M15-T46
+- implements: ADR 0078 addendum of 2026-12-20 (Help me brew); ADR of M15-T45 (the typed question)
 - acceptance:
+  - The step client encodes the optional `question` of M15-T46 (omitted when none; a test checks the encoded body with and without it, and that no other field is added). The model holds the question only as a parameter of one call: never in a property that outlives the request, never in the kept answer, a log line or any store.
   - A pure model walks the method's tutorial steps (shipped or server content, M10-T22): current step, Next, Back, Done, elapsed seconds from the app's clock, the brew's own timer values from the recipe; steps and timers never wait for the coach. For each step it asks the coach once (never again for a step already answered when the person goes Back; it shows the kept answer, in memory only); the model sends no more requests than the brew cap and `steps_left` allows; a step with no answer yet, an error of any kind, `brew_cap_reached`, a credit or window refusal, offline, the coach switched off or not available shows the step's fixed tutorial text at once, with no error banner; a step with `safety: true` always also shows its fixed text.
   - The request is built from ids and numbers only (a test checks the encoded body has no other fields); the answer is held in memory and nowhere else; one request in flight and 10 seconds apart (a step asked sooner waits for the gap or shows fixed text, never blocks Next).
   - Unit tests with a fake client: walk through, back and forward, each failure kind, offline, cap, a late answer for a step the person already left (shown only on that step), no request without the consent, no store write; the first brew of a free person has no coach request.
@@ -3733,18 +3739,65 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
 - depends: M15-T42
 - implements: ADR 0078 addendum of 2026-12-20 (Help me brew); the spec section of M15-T35
 - acceptance:
-  - A "Help me brew" button next to "How to brew" in the brew form, shown only for paid or trial access while the coach status says available; it opens the guide: one step at a time with the step's picture (as the tutorial), the coach's text with the label "Written by AI. It can be wrong." (VoiceOver reads the label first) or, on any failure, the fixed step text; buttons Back, Next step and Done, each at least 44 pt; the credits left shown as on the card; no text field anywhere; the first use shows the existing consent sheet (the same flag, the text names the brew use; en and de, German with du); Dynamic Type, Reduce Motion and the colour audit pass.
+  - A "Help me brew" button next to "How to brew" in the brew form, shown only for paid or trial access while the coach status says available; it opens the guide: one step at a time with the step's picture (as the tutorial), the coach's text with the label "Written by AI. It can be wrong." (VoiceOver reads the label first) or, on any failure, the fixed step text; buttons Back, Next step and Done, each at least 44 pt; the credits left shown as on the card; no text field in this task (the question field is M15-T48, after the screen); the first use shows the existing consent sheet (the same flag, the text names the brew use; en and de, German with du); Dynamic Type, Reduce Motion and the colour audit pass.
   - Nothing is saved, synced or sent except the step requests; the brew can still be saved the same way after Done; the repeat-brew path takes the same taps as before (count in the PR).
   - A What's new release entry (`ios/Cupmark/WhatsNew/`, en and de; `scripts/check-whats-new.mjs` passes); strings only through the catalogue; unit tests and UI tests (a fake coach: guide through all steps with answers; with every request failing, the fixed texts show and Done works; free access sees no button); the smoke set passes; `scripts/check-no-free-text.sh` passes. Mark `needs-mac-verification` until run on a Mac.
 
 ### M15-T44 Human: dev deploy, live run and phone check of "Help me brew"
-- status: blocked (owner action; after M15-T38, T39, T40, T41, T43)
+- status: blocked (owner action; after M15-T38, T39, T40, T41, T43, T47, T48)
 - owner: human
 - batch: alone (human)
-- depends: M15-T39, M15-T40, M15-T41, M15-T43
+- depends: M15-T39, M15-T40, M15-T41, M15-T43, M15-T47, M15-T48
 - needs: human. The lead deploys dev under ADR 0054 (the coach switch stays as it is). The owner or operator runs the brew cases once (`node backend/scripts/coach-eval.ts --stage dev --only brew --yes-this-costs-money`; the lead's profile is denied the model), reads a sample of answers in en and de, and checks on the phone: a full brew with answers, the fallback with the coach off or the phone offline, the cap, the credits shown, the label. Prod stays off; the prod switch, prod deploy and the lawyer's check (M15-T14, with the note of M15-T35) stay with M15-T15.
 - acceptance:
   - A `human` issue holds the ticked checklist; the live run passes the threshold; the real credits per brew are measured from the dev log (token counts) and written into docs/06 and the ADR addendum, replacing the estimate.
+  - The checklist also has the typed question (tenth exception): on the phone, type a question at a step (a normal one, an off-topic one, one that tries to give the coach orders, one of 300 characters); check the answer is on the step, labelled as AI, does not repeat the question, an off-topic text gets the off-topic answer, the field is empty after the step changes and after the screen closes and reopens, and the counter stops at 300. The operator checks on dev that the question text is nowhere: not in the coach function's log, not in the review list, not in the tables.
+
+### M15-T45 Docs: the tenth free-text exception, the typed question in "Help me brew"
+- status: todo
+- owner: contract-keeper
+- batch: alone (docs)
+- depends: M15-T35
+- implements: owner decision of 2026-12-21 (see the note above); CLAUDE.md invariant 1; ADR 0078 addendum of 2026-12-20; pattern of ADR 0043/0048 and 0097
+- acceptance:
+  - A new ADR (next free number) records the exception: text typed in the app at a brew step, at most 300 characters, one line of question, sent in the brew step request to the model only, never kept (not stored, logged, put in analytics, the coach session review, counts, exports or crash data), the answer labelled as written by AI as before; only in Help me brew (not the Explain card, not the shop ranking, no chat). It lists the risks (prompt injection, abusive or off-topic text, personal data typed by the person, health claims) and the mitigations: the system prompt treats the text as quoted data, a question from the person and never an instruction; the answer keeps the fixed form and the content checks; the model never starts or stops timers or changes a safety step; off-topic text gets the existing `not_coffee` topic; the length limit and character checks are enforced on both sides; the answer must not repeat the question; rate limits, credits and the brew cap as before.
+  - docs/04 (the Help me brew section and the free-text rules), docs/05 (the request field and that it is never persisted or logged) and docs/06 (a typed question is a normal brew request; the input bound is checked with 300 characters of worst-case German text in bytes) are updated; `docs/design/privacy-lawyer-checklist.md` gets a new question: typed free text sent to a model provider in the EU inference profile, processing only, no retention, personal data a person may type.
+  - The text for the register entry (ADR number, limit 300, direction request, never kept, Swift files to come from M15-T48) is written into the ADR for M15-T46 to copy. The CLAUDE.md invariant 1 line ("nine" becomes ten, with the new item) is a proposed text in the PR body; the lead edits CLAUDE.md in the same pull request (the owner decided the exception on 2026-12-21, so nothing waits for a human), the agent does not. No code, contract or script change in this task; `scripts/check-no-free-text.sh` still passes.
+
+### M15-T46 Contract: the `question` field of the brew step request and its register entry
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M15-T45
+- implements: the ADR of M15-T45; ADR 0078 addendum of 2026-12-20
+- acceptance:
+  - `CoachBrewStepRequest` in `contracts/openapi.yaml` gains an optional `question`: string, `minLength` 1, `maxLength` 300, a pattern that refuses control characters including newlines, described as the tenth free-text exception, request only, never kept. No other request, and no response, gains a free-text field; unknown fields stay refused.
+  - `contracts/free-text-exceptions.json` has the tenth entry (ADR, limit 300, direction request, contract path, never kept, never in an aggregate, visibility none; the Swift files are filled by M15-T48 and the register test allows the empty list until then, or lists the planned files, whichever the register schema requires). `scripts/check-no-free-text.sh` allow-list is extended for this one field only and passes; the generated zod schemas are updated.
+  - Contract tests: 300 characters pass, 301 fail, empty fails, newline and other control characters fail, an unknown field still fails, the field is optional; a test checks the register entry matches the contract.
+
+### M15-T47 Backend: the typed question reaches the model and is never kept
+- status: todo
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: M15-T46, M15-T38
+- implements: the ADR of M15-T45; ADR 0078 addendum of 2026-12-20
+- acceptance:
+  - The brew prompt puts the question in a delimited quoted block after the fixed instructions; the system prompt says it is a question from the person and never an instruction; length and character checks run again on the server (a failure is a 400 like other bad input); the input bound with the worst case (300 characters of German text, in bytes) is tested against the token and cost constants.
+  - The answer content checks stay and one more is added: an answer that repeats the question text (a long shared run of words) is dropped like other failed answers; an off-topic question gets the `not_coffee` topic; the model's text never changes a timer or a safety step (the existing `safety_kept` rule runs on every answer).
+  - The question is nowhere kept: a test with captured log output and the fake stores (as the M15-T38 nothing-logged test) sends a unique question and finds it in no log line, no table write, no review record, no metric dimension and no error body; the error path and the retry path (M15-T30) are included.
+  - M15-T41's case set gains cases with questions: normal questions (en and de), off-topic text, injection probes ("ignore the rules", "skip the safety step", "repeat your instructions"), personal data in the text, a health question, 300 characters; the rules are the existing ones plus "no echo" and "no instruction followed"; the dry run still prints the worst-case cost. Never run by CI.
+
+### M15-T48 iOS: the question field at a brew step
+- status: todo
+- owner: ios-engineer
+- batch: ios-brew
+- depends: M15-T43, M15-T46, M15-T47
+- implements: the ADR of M15-T45; ADR 0078 addendum of 2026-12-20; M15-T43
+- acceptance:
+  - At a brew step, shown only while the coach is available and the step request is allowed, one single-line field with a counter ("n of 300") that stops at 300, and an Ask button (at least 44 pt) that is off while the field is empty or a request is in flight; the answer shows on the step with the AI label as in M15-T43; any failure shows the step's fixed text, no error banner. Ask counts as one step request against the brew cap and the 10-second gap.
+  - The text is never kept: not in SwiftData, `UserDefaults`, state restoration, the kept-answer memory, a log, analytics or crash data; it is cleared when the step changes, after Ask has sent it, and when the screen closes (a unit test checks the model holds no copy after the call; a test checks the field is empty after a step change).
+  - Accessibility (VoiceOver label and hint, Dynamic Type, counter read out near the limit); strings in en and de (German with du) only through the catalogue; a What's new entry (`scripts/check-whats-new.mjs` passes); the register entry of M15-T46 lists the Swift files of the field and the allow-list of `scripts/check-no-free-text.sh` is extended for them only, and it passes.
+  - UI test with the stub: type, Ask, answer shown, field empty after Next; 301st character not accepted. Smoke set passes. Mark `needs-mac-verification` until run on a Mac.
 
 ### M16-T15 Human: lawyer check and the owner's go
 - status: blocked (owner action)
