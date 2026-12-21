@@ -4690,3 +4690,237 @@ What a person sees: a coffee that had 3 or 4 raters shows the existing "not enou
   - Dev server deployed (lead approves the dev deploy); the nightly rebuild run once; on dev a coffee with 3 or 4 raters is served as not enough ratings and is out of the rankings, one with 5 shows numbers (checked with the seed tool at `--raters` 4 and 5, then `--remove --apply` as ADR 0085 allows).
   - The made-up raters on dev below 5 are removed or topped up with the tool; the result is written in the task note.
   - The issues of the owner list are created or updated, none duplicated.
+
+
+---
+
+## M22 Lawyer preview in dev: sharing, offers and AI terms screens (owner decision 2026-12-21; supersedes the sharing-always-on rule of ADR 0102 and the mandatory-sharing decision of 2026-12-21 for the preview)
+
+Goal: the lawyer sees the proposed texts in the real app, in context, in a dev-stage build. Prod and every App Store build stay as today. Everything is built dark behind a build switch in the app (new `lawyerPreviewConsent`, false in App Store builds, true in Debug, UI-test and dev TestFlight builds; ADR 0091 pattern) and the existing server switch `/cupmark/<stage>/sharing-enabled` (M20-T2; reused, on in dev, off in prod; no new infra resource, so no infra task). With either switch off nothing changes. Owner rule of 2026-12-10 applies: dev is built and tested as if the lawyer said yes; prod waits for the lawyer (M20-T11 stays the gate; M22-T18 is the dev walkthrough, not the go).
+
+What a person sees (traced to the owner's decision of 2026-12-21 and the coach first-use decision): (1) before Sign in with Apple, one screen "Coffee gets better together" / "Kaffee wird gemeinsam besser": mission text, five explanation lines (What you add, Your shelf, Who sees what (at least 5 different people), What it is used for, Change your mind), three separate unticked boxes (community numbers; shelf statistics seen by the Mokiva Team; combined numbers used in talks with roasters), a separate unticked switch "Special offers and curated discounts", and a Continue button that is always enabled. Fewer than 3 boxes = local only: no upload of coffees, ratings or shelf, no community numbers, no rankings, no community on your bags. All 3 = community features. (2) Settings: each answer and the offers switch changeable at any time; turning one on shows the same text again, turning one off stops new sharing at once; the Deals row tap turns offers on; offer cards carry "Werbung". (3) AI usage terms sheet before the first coach use (box plus "Agree and continue" disabled until ticked; "Not now" leaves the coach off with a short note); Settings row "AI coach terms" with the terms, the date and a switch; without consent the coach words and the typed question in Help me brew, the Explain card and the coach shop ranking are off.
+
+Decision on enforcement (recommended minimum, honest in dev, recorded in ADR 0112): the SERVER enforces what can enter any number: the nightly rebuild counts a person only with all three answers true, the operator shelf statistics (ADR 0086) only with answer 2, roaster combined numbers only with answer 3, the coach routes only with the AI-terms answer (already today via `consent.ai_coach`). The APP enforces local-only mode (no upload, no community screens). The server does not refuse uploads or community reads in the preview (a modified client could upload, but the data counts nowhere); this is stated plainly to the lawyer, and refusing them on the server is follow-up M22-F1 before any prod go. Stored on the profile: the three answers, the offers answer, the AI-terms answer, a text version (an integer) for each text, and a server-set date; user id only from the token (invariant 3). No new string field: versions are integers, dates are server-generated.
+
+Reuse and supersede from M20 (ADR 0102): `contribute_to_aggregates` becomes answer 1 (its old "deprecated, ignored" status ends while the new switch is on) and `contribute_shelf_statistics` (ADR 0086, M16) becomes answer 2, no new meaning, no stored value rewritten; `ai_coach` (ADR 0078) becomes the AI-terms answer; new: `contribute_roaster_talks`, `offers`, the versions. Superseded while the new switch is on and removed only by follow-up M22-F3 (not here): `sharing_opt_out`, the computed `sharing` object, the entitlement-based nightly rule (M20-T4), the paid opt-out row (M20-T9), the lapse and tester notice (M20-T10), onboarding screen two of M20-T8, `SharingSyncState` and the `sharingAlwaysOn` build switch. Reused unchanged: the `sharing-enabled` parameter and its two read grants, the consent store record and its migration path (M20-T6, new schema step), the profile PUT sync path (M20-T7), the audit line for consent changes (M20-T3), the phone-only marker pattern. M20-T11 and M20-T13 (lawyer go, pages, App Privacy, prod switch) stay blocked and now also cover this text.
+
+Depends on M21 for the number: the texts say "at least 5 different people", so the iOS text tasks wait for M21-T3 (server `MIN_RATERS` 5) and M21-T7 (`CommunityState.minimumRaters` 5); contract, backend and store tasks do not wait.
+
+ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 0112 three separate answers, local-only mode, the screen before sign-in, enforcement split, supersedes ADR 0102 in the preview and the mandatory-sharing decision of 2026-12-21 for dev; ADR 0113 the offers answer, the "Werbung" label, the Deals row turning offers on (touches ADR 0093, 0110); ADR 0114 the AI usage terms (consent box, version, date, withdraw, which features are off; touches ADR 0078, 0109, 0088). Addendum lines (one line each): 0102 ("superseded in the preview by 0112"), 0086, 0078.
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| alone (docs) | M22-T1 | the three ADRs |
+| alone (docs) | M22-T2 | texts en and de, docs/04 |
+| alone (contract) | M22-T3 | profile answers and versions |
+| backend-consent | M22-T4, T5, T6 | store, rebuild gate, coach gate test |
+| alone (store) | M22-T7 | local store |
+| alone (sync) | M22-T8 | local-only mode, profile PUT |
+| consent-screens-ios | M22-T9, T10, T11 | onboarding screen, flow, community gating (one macOS run) |
+| consent-settings-ios | M22-T12, T13, T14, T15 | Settings answers, offers label, AI terms, AI gating (one macOS run) |
+| alone (ios) | M22-T16 | What's new and flow test |
+| alone (dev rollout) | M22-T17 | lead, dev only |
+| alone (human) | M22-T18 | lawyer walkthrough |
+
+### M22-T1 Decision records: the three answers, offers and the AI terms
+- status: todo
+- owner: contract-keeper (docs only)
+- batch: alone (docs)
+- depends: none
+- implements: owner decision 2026-12-21; ADR 0102, 0086, 0078, 0093, 0109; CLAUDE.md invariants 1, 3, 4
+- acceptance:
+  - `docs/decisions/0112-*.md`, `0113-*.md`, `0114-*.md` (numbers checked) exist, status accepted, decided by owner 2026-12-21, each with context, decision, alternatives, consequences, privacy trade-off. 0112 records the enforcement split above, "ratings made while local-only are held on the phone and sent only when all three are on again" (lead recommendation, open for the owner), that data already shared stays until account deletion unless the lawyer says otherwise, and the build and server switches. 0113 records: offers off by default, a Deals row tap turns offers on, "Werbung" on every offer card, commission sentence, never changes a rating or ranking. 0114 records: the box, "Agree and continue" disabled until ticked, "Not now" leaves the coach off, the four features that need the answer (Help me brew coach words and typed question, Explain card, coach shop ranking), withdrawal at any time in Settings, text version and date stored.
+  - Addendum lines in 0102, 0086, 0078; `docs/decisions/README.md` index updated; no CLAUDE.md or `.claude/` change (none needed: no invariant changes; the typed question of ADR 0109 is unchanged and only gated).
+  - `scripts/check-no-free-text.sh` and `scripts/backlog.test.mjs` pass.
+
+### M22-T2 Texts (en and de, du form) as a proposal, and docs/04
+- status: todo
+- owner: contract-keeper (docs only)
+- batch: alone (docs)
+- depends: M22-T1
+- implements: owner decision 2026-12-21; docs/04 (Onboarding, Settings, Deals, Coach); `docs/design/sharing-always-on-texts.md` (replaced for the preview)
+- needs: human (owner): the lead has only the rules, not the lawyer's Outlook draft. The owner compares the file with the Outlook draft and says "matches" or sends the differences; no iOS text task (T9 onward) starts before that. Wording rule: "Mokiva Team", never "operator".
+- acceptance:
+  - New `docs/design/lawyer-preview-texts.md`, every line marked "proposal, the lawyer approves": title ("Coffee gets better together" / "Kaffee wird gemeinsam besser"), the mission text as given by the owner, the five explanation lines, the three box sentences, the offers switch label and the offers note ("Offers are marked Werbung. Mokiva may earn a commission if you buy. This never changes a rating or a ranking." and German), the local-only note for community screens, the sheet text shown when a switch is turned on again, the AI terms (no health data or personal data, coffee only, labelled as written by AI), "Agree and continue", "Not now", the short note after "Not now", the Settings rows and the "Werbung" label. Each text has a stable key name that T9 to T15 use as the catalogue key.
+  - A checklist at the top: honest-wording rule (no text says a function breaks without sharing except the named community features), the number 5, "Mokiva Team", du form, no health data; a test (`scripts/` test or the existing docs test) checks that every key in the file has en and de.
+  - `docs/04-specification.md` Onboarding, Settings (group "Privacy" and "AI coach terms"), Deals and Coach paragraphs describe the preview behind the two switches; the old paragraphs stay marked "today, prod".
+  - `scripts/check-no-free-text.sh` passes.
+
+### M22-T3 Contract: the answers, the offers and the AI terms on the profile
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M22-T1
+- implements: ADR 0112, 0113, 0114; docs/04 (Profile); `contracts/openapi.yaml`
+- acceptance:
+  - `Consent` gets optional booleans `contribute_roaster_talks` and `offers` (default false; a PUT that omits them sets false, the safe direction, like `contribute_shelf_statistics`) and optional integers `agreements_version` and `ai_terms_version` (minimum 1, from the text file; never a string). `contribute_to_aggregates`, `contribute_shelf_statistics` and `ai_coach` descriptions say which answer they are and that with the sharing switch on the server counts a person only with all three. The profile response gets a read-only `agreements` object: `answered_at` and `ai_terms_at` (server-set date-times; a client cannot write them, a body with them is 400), plus the two versions echoed back.
+  - `sharing_opt_out` and the computed `sharing` stay in the contract, described "superseded in the preview by ADR 0112, removed in M22-F3"; nothing is deleted.
+  - API minor version rises; export columns for the new fields; generated zod schemas, export columns and `ios/Cupmark/Generated/API.swift` regenerated, not edited by hand; no new string field.
+  - Tests: contract tests for optional fields, absent means false, a string version is refused, a client-written date is 400; `scripts/ios-api.test.mjs`; `scripts/check-no-free-text.sh`.
+
+### M22-T4 Backend: store the answers, versions and dates
+- status: todo
+- owner: backend-engineer
+- batch: backend-consent (T4, T5, T6)
+- depends: M22-T3
+- implements: ADR 0112, 0113, 0114; invariant 3; docs/05 (profile)
+- acceptance:
+  - `PUT /profile` stores the new booleans and versions; the user id comes only from the token (a body with a user id is 400); `answered_at` is set by the server when any of the four answers changes, `ai_terms_at` when `ai_coach` or `ai_terms_version` changes; the answer carries the `agreements` object. With the sharing switch off the route behaves as today (a test over the old fixtures).
+  - The consent audit line (M20-T3) covers each new flag and the versions, ids and booleans only, no text; the export carries the columns; account deletion removes the fields with the profile (existing deletion test extended).
+  - Tests on a fake store and DynamoDB Local where available: first write, change one answer, omit a field, replayed PUT, a body with `answered_at` (400); `npm test` in `backend/`; `scripts/check-no-free-text.sh`.
+
+### M22-T5 Backend: a person counts only with all three answers
+- status: todo
+- owner: backend-engineer
+- batch: backend-consent (T4, T5, T6)
+- depends: M22-T4, M21-T3
+- implements: ADR 0112 (enforcement split); ADR 0079 and 0111 (minimum); ADR 0086; docs/05 (aggregation)
+- acceptance:
+  - With the sharing switch on, the rebuild's consent input is true only for a user whose profile has `contribute_to_aggregates`, `contribute_shelf_statistics` and `contribute_roaster_talks` all true; the entitlement rule and `sharing_opt_out` of M20-T4 are not used (one function, `countsInAggregates`, used by the rebuild and by the tests; a test proves it). A person with two of three counts nowhere (a bean falling from `MIN_RATERS` to `MIN_RATERS - 1` raters through one withdrawal is a test). With the switch off the rebuild is unchanged.
+  - The admin shelf statistics (ADR 0086) include only people with answer 2; any roaster-facing combined number code path (ADR 0081, if present at build time; search) uses answer 3 and is covered by a test; no new Scan and no user id in a log line.
+  - The change shows at the next nightly rebuild (ADR 0035), and a test says so; the text file says "from the next nightly update".
+  - `npm test` in `backend/` and `infra/`; `cdk synth`.
+
+### M22-T6 Backend: every coach route is closed without the AI-terms answer
+- status: todo
+- owner: backend-engineer
+- batch: backend-consent (T4, T5, T6)
+- depends: M22-T4
+- implements: ADR 0114; ADR 0078; ADR 0109
+- acceptance:
+  - A test table over every coach route (dial-in advice, Explain card, shop ranking, brew step with and without `question`): no `ai_coach` true on the profile means the existing refusal (no model call, nothing charged, nothing stored, the typed question never logged); a withdrawal takes effect on the next request. If a route does not check it today, this task adds the check.
+  - The terms version stored by T4 is not compared on the server in the preview (a newer text version only makes the app ask again); stated in a code comment and the ADR.
+  - `npm test` in `backend/`; `scripts/check-no-free-text.sh`.
+
+### M22-T7 iOS store: answers, offers, AI terms and the build switch
+- status: todo
+- owner: ios-engineer
+- batch: alone (store)
+- depends: M22-T3
+- implements: ADR 0112, 0113, 0114; ADR 0091 pattern; M20-T6 pattern
+- acceptance:
+  - New schema step (lightweight migration) on the consent record: `contributeRoasterTalks`, `offers`, `agreementsVersion`, `aiTermsVersion`, `answeredAt`, `aiTermsAt`, all absent for existing records and read as false; every existing stored value (`contributeToAggregates`, `contributeShelfStatistics`, `aiCoach`, `sharingOptOut`) unchanged by the migration, proved by tests.
+  - Build switch `lawyerPreviewConsent`, false in App Store builds, true in Debug, UI-test and dev TestFlight builds, read in one place; one derived value `SharingMode` (`localOnly` unless all three answers are true, then `community`) and one `OffersState`, with unit tests for 0, 1, 2, 3 answers; with the switch off the mode is `community` as today (nothing changes). "Remove local data" and account deletion clear the new fields.
+  - What's new entry neutral until M22-T16 (repo rule); unit tests; `scripts/check-no-free-text.sh`. Mac: the `ios` job and the smoke set; `needs-mac-verification` on Linux.
+
+### M22-T8 iOS sync: local-only mode and the answers in the profile PUT
+- status: todo
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M22-T4, M22-T7
+- implements: ADR 0112 (what is uploaded), ADR 0025 (rules otherwise unchanged)
+- acceptance:
+  - In `localOnly` the sync engine sends no coffee, rating, brew, bag or shelf change and starts no community pull; the pending changes stay in the outbox and are sent when the mode becomes `community` (or are kept until then, per ADR 0112); the profile PUT (the answers, the versions) is the only write and is sent after sign-in and on every change of an answer. The pull adopts the server's answers only when no local edit waits; a conflict keeps the more private answer (false wins). Turning an answer off stops new uploads at once (test: the next outbox run sends nothing).
+  - With the switch off the engine is as today. Replay, conflict and offline tests; a PUT that fails queues the answer and never sends an upload meanwhile; `scripts/check-no-free-text.sh`. Mac as in T7.
+
+### M22-T9 iOS: the consent screen (title, mission, five lines, three boxes, offers switch)
+- status: todo
+- owner: ios-engineer
+- batch: consent-screens-ios (T9, T10, T11)
+- depends: M22-T2, M22-T7, M21-T7
+- implements: owner decision 2026-12-21; docs/04 (Onboarding); ADR 0112, 0113
+- needs: human (owner confirms the file of M22-T2 matches the lawyer's Outlook draft before this task starts)
+- acceptance:
+  - A screen with the title, the mission, the five lines, three separate boxes (all unticked at first), the offers switch (off), the offers note, and a Continue button that is always enabled; no preselected answer, no combined "agree all" control, no Skip. Boxes are tappable controls with their own text; ticking one never ticks another; Continue with fewer than three stores the answers and leaves local-only mode on. Every string comes from the catalogue under the keys of T2, en and de (du form), none hard-coded; the number in the text equals `CommunityState.minimumRaters` (a test).
+  - VoiceOver reads title, mission, lines, then each box with its state; 44 pt targets; Dynamic Type up to the largest accessibility size without cut-off on the smallest phone in en and de; no typed-text control (invariant 1; `scripts/check-no-free-text.sh`).
+  - Unit tests of the screen model (answers, Continue always enabled, no cross-ticking) and UI tests for nothing ticked, one ticked, all three ticked; the smoke set. `needs-mac-verification` on Linux.
+
+### M22-T10 iOS: the flow, the screen comes before Sign in with Apple
+- status: todo
+- owner: ios-engineer
+- batch: consent-screens-ios (T9, T10, T11)
+- depends: M22-T8, M22-T9
+- implements: docs/04 (Onboarding); ADR 0112
+- acceptance:
+  - With the build switch on, the order is: onboarding page one, the consent screen of T9, then Sign in with Apple; no sign-in request is made before the screen is left; answers are kept on the phone and sent in the profile PUT after sign-in (T8); a person who closes the app on the screen sees it again at the next start before the shelf; a person already signed in with no stored answers sees it once with the same Continue. M20 onboarding screen two does not show while the new switch is on; with the switch off the flow is as today.
+  - UI tests: the order, nothing ticked then Continue gives a working local-only app (log and rate work), the stub server sees no coffee or rating upload; all three ticked then uploads start; the smoke set.
+
+### M22-T11 iOS: community features follow the mode
+- status: todo
+- owner: ios-engineer
+- batch: consent-screens-ios (T9, T10, T11)
+- depends: M22-T7, M22-T9
+- implements: owner decision 2026-12-21; docs/04 (Explore, bean page, shelf); ADR 0098
+- acceptance:
+  - One rule (`SharingMode`) hides, in `localOnly`: community numbers on the bean page and the confirm screen, the give-to-get score, Explore rankings and top recipes, and community on your bags; each place shows the short local-only note of T2 with a button to the Settings answers instead of an empty state. Log, rate, statistics, notes, export and coach (if its own terms are agreed) keep working; nothing says a function broke. A search test lists the community call sites and proves each reads the rule; the app makes no community request in `localOnly` (stub server test).
+  - Unit tests for each place in both modes; UI tests for the Explore tab and a bean page in both modes; the smoke set; strings en and de only through the catalogue; VoiceOver.
+
+### M22-T12 iOS Settings: change each answer and the offers switch at any time
+- status: todo
+- owner: ios-engineer
+- batch: consent-settings-ios (T12, T13, T14, T15)
+- depends: M22-T10, M22-T11
+- implements: owner decision 2026-12-21; docs/04 (Settings, group "Privacy"); ADR 0112, 0113
+- acceptance:
+  - In the group "Privacy" three switches (community numbers; shelf statistics; combined numbers in roaster talks) and the offers switch, stored state shown. Turning one on shows the same text of that box again in a sheet with a confirm and a cancel button; confirm stores the answer, the new text version and sends the profile PUT; turning one off applies at once (no sheet), stops new uploads at the next outbox run (T8) and shows "from the next nightly update the numbers change" only where T2 says so. Dropping below three answers switches to local-only mode immediately and the community screens follow (T11). The row stands once in `SettingsLayout`, replaces the M20 sharing row and the shelf statistics switch of M16 while the build switch is on; as today with the switch off.
+  - Unit and UI tests for each switch on and off, cancel leaves the answer unchanged, a failed PUT snaps the switch back and shows the existing offline note; VoiceOver states state and action; smoke set.
+
+### M22-T13 iOS: the Deals row turns offers on, "Werbung" on offer cards
+- status: todo
+- owner: ios-engineer
+- batch: consent-settings-ios (T12, T13, T14, T15)
+- depends: M22-T7, M22-T9
+- implements: ADR 0113; ADR 0093, 0110 (the Deals row); docs/04 (Deals)
+- acceptance:
+  - A tap on the Deals row sets the offers answer to true (shown through the same sheet text as T12, one tap to confirm, so the row cannot silently opt a person in; the owner decision "the tap turns offers on" is met by the confirm, which ADR 0113 records) and opens the list; with offers off no offer or placement card of any kind is shown on the shelf or elsewhere, and the row is the only entry.
+  - One reusable label view "Werbung" (en and de both read "Werbung", as the owner's text says) is on every offer card the app has at build time (search for each card type and list them in the task note) and on every Deals list entry; the commission note is reachable from the list. A test fails when an offer card type has no label. If the Deals list is not built yet (M12-T56 and later), only the label view and the existing placement offer cards are done and the note says so.
+  - Unit and UI tests offers off and on; smoke set; strings through the catalogue.
+
+### M22-T14 iOS: the AI usage terms sheet and the Settings row
+- status: todo
+- owner: ios-engineer
+- batch: consent-settings-ios (T12, T13, T14, T15)
+- depends: M22-T2, M22-T7, M22-T6
+- implements: ADR 0114; ADR 0078; docs/04 (Coach, Settings)
+- acceptance:
+  - Before the first coach use (any of the four features) a sheet shows the terms, one unticked box and "Agree and continue", disabled until the box is ticked, and a second button "Not now" that closes the sheet, leaves the coach off and shows the short note of T2. Agreeing stores `ai_coach` true, the terms version and the date and sends the profile PUT. A newer text version asks again once. The sheet does not appear again after "Not now" until the person taps a coach feature or the Settings row.
+  - Settings row "AI coach terms": shows the terms, the date of agreement (formatted locally) and a switch to agree or withdraw; withdrawing sets `ai_coach` false at once. Strings en and de, VoiceOver, 44 pt.
+  - Unit and UI tests: disabled until ticked, "Not now", agree, withdraw, version change; smoke set.
+
+### M22-T15 iOS: the four coach features are off without the AI-terms answer
+- status: todo
+- owner: ios-engineer
+- batch: consent-settings-ios (T12, T13, T14, T15)
+- depends: M22-T14
+- implements: ADR 0114; ADR 0109 (the typed question stays only in Help me brew); invariant 1
+- acceptance:
+  - Without the answer: no coach request is built or sent by Help me brew (coach words and the typed question field are not shown; the plain, non-AI step text stays), the Explain card, or the coach shop ranking; the coach entry points show the terms sheet (T14) on tap. A test over the request builders proves nothing is sent without the answer and that the typed question is never held in a variable outside `BrewQuestionField` when the answer is false. With the answer the features are as today.
+  - Unit tests per feature in both states; UI tests for Help me brew with and without the answer; the exceptions register `contracts/free-text-exceptions.json` is unchanged and `scripts/check-no-free-text.sh` passes; smoke set.
+
+### M22-T16 iOS: What's new entry and one flow test for the lawyer walkthrough
+- status: todo
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: M22-T12, M22-T13, M22-T15
+- implements: CLAUDE.md rule "every app PR carries a What's new entry"; owner decision 2026-12-21
+- acceptance:
+  - A What's new entry (en and de, `scripts/check-whats-new.mjs` passes) shown only while the build switch is on; says only what is true (you choose what you share; offers are marked Werbung; the coach asks for your agreement), never that something stops working.
+  - One UI test with a stubbed network walks: first start, nothing ticked, Continue, log and rate locally, no upload; Settings: tick all three, confirm sheets, uploads start; turn one off, no further upload; Deals row, offers on, "Werbung" visible; first coach tap, terms sheet, "Not now", then agree, coach works; withdraw, coach off. Marked `needs-mac-verification` on Linux; the smoke set and `scripts/check-no-free-text.sh` pass.
+
+### M22-T17 Dev rollout and walkthrough build
+- status: todo
+- owner: backend-engineer (dev only, run by the lead session under ADR 0054)
+- batch: alone (dev rollout)
+- depends: M22-T5, M22-T6, M22-T8, M22-T16, M21-T10
+- implements: ADR 0054; ADR 0112
+- needs: human (owner): the owner creates the dev-stage TestFlight build when the lead says so (only with app code worth testing and the newest nightly full UI run green, `scripts/nightly/full-ui-run.sh --status`); the full UI suite (`scripts/local-check.sh --ui-full`) runs first. Nothing here touches prod: no prod deploy, the prod `sharing-enabled` stays `off`, the App Store build switch stays false.
+- acceptance:
+  - Dev server deployed (lead approves the dev deploy); `sharing-enabled` is `on` in dev; a dev check with two test accounts shows: three answers true counts at the next nightly run, two do not, and withdrawing one removes the person at the next run; the result is written in the task note.
+  - The build configuration check: the TestFlight build for the lawyer points at dev and has the switch on; an App Store configuration has it off (a script test pins both).
+
+### M22-T18 Human: the lawyer meets the dev build
+- status: blocked (waits for M22-T17; owner action)
+- owner: human
+- batch: alone (human)
+- depends: M22-T17
+- needs: human (owner). A `human` issue (one, no duplicate; link M22 and the pull requests) with the checklist: (1) the owner confirms the T2 texts match the lawyer's Outlook draft; (2) the owner creates the dev TestFlight build when the lead says so and invites the lawyer; (3) the lawyer walks the screens (onboarding, Settings, Deals, AI terms) in context and sends comments; (4) each change request becomes a text version bump task (a new `agreements_version`, not an edit of a shown text); (5) the lawyer questions are added to `docs/design/privacy-lawyer-checklist.md` section 5 (legal basis for three separate answers, "Werbung" and the commission note, what happens to data already shared when a box is turned off, whether server-side refusal of uploads is required, AI terms and no health data). No prod switch, no App Store build, no site change; M20-T11 and M20-T13 stay the prod gate.
+- acceptance:
+  - The lawyer's answer or comments are recorded in the issue; the owner's go for prod is a separate decision.
+
+### Not in this milestone (follow-ups, ids reserved, not queued tasks)
+- M22-F1 Server-side refusal: refuse uploads and community reads for a person without all three answers (403 `consent_required`); needs a decision (cost: one profile read per request, small) and the lawyer's view; before any prod go.
+- M22-F2 Coach credits on the plans page and top-ups: needs its own ADR and the owner's cost decision.
+- M22-F3 Remove the superseded M20 parts: `sharing_opt_out`, the computed `sharing` object, the entitlement-based rule, the paid opt-out row, the lapse and tester notices, onboarding screen two, `SharingSyncState`, the `sharingAlwaysOn` switch; a contract change (major or deprecation step) and a migration; after the lawyer's answer.
+- M22-F4 The rating plus typed reason that replaces the opt-in coach session review (`consent.coach_review`): a new text exception, needs an owner decision, an ADR and a register entry in one change (invariant 1).
+- M22-F5 The 5-rater change is M21 (not repeated here; M22 text tasks depend on it).
+- M22-F6 Prod: pages, App Privacy answers, both switches (M20-T13, extended to this text).
