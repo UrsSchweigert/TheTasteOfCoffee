@@ -2,7 +2,7 @@
 // what it prints. ../coach-eval.ts only calls it. Printing: ids, rule results, tokens, credits and cost, never
 // an answer text. The report file (with the answers) is written after every case, so a crash loses nothing paid.
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CoachConfig } from '../../src/coach/config.ts';
@@ -10,9 +10,9 @@ import type { CoachModelClient } from '../../src/coach/model-client.ts';
 import { ACTIVE_COACH_MODEL } from '../../src/coach/model-setting.ts';
 import { ALL_CASES } from './cases.ts';
 import { USAGE, UsageError, evalConfig, parseArguments, refusal } from './options.ts';
-import { PASS_PERCENT, estimateRun, runEvaluation, summarise } from './runner.ts';
+import { PASS_PERCENT, estimateRun, evaluateOutput, promptOf, runEvaluation, summarise } from './runner.ts';
 import type { CaseOutcome } from './runner.ts';
-import { RULE_IDS } from './rules.ts';
+import { RULE_IDS, casePassed } from './rules.ts';
 
 const BACKEND_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const DEFAULT_REPORT_DIR = join(BACKEND_DIR, '.coach-eval');
@@ -64,6 +64,33 @@ export async function runCli(args: readonly string[], io: CliIo): Promise<number
   }
 }
 
+/** The outcomes of a saved report, judged again: an answered case with its saved answer gets the current rules; any other outcome stays as it was. */
+function rescoredOutcomes(path: string): CaseOutcome[] {
+  const saved: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  const list = typeof saved === 'object' && saved !== null && 'outcomes' in saved && Array.isArray(saved.outcomes) ? (saved.outcomes as CaseOutcome[]) : undefined;
+  if (list === undefined) throw new UsageError('the file is not a report of this command');
+  const config = evalConfig();
+  return list.map((outcome) => {
+    const testCase = ALL_CASES.find((candidate) => candidate.id === outcome.id.replace(/#\d+$/u, ''));
+    if (outcome.status !== 'ok' || outcome.answer === undefined || testCase === undefined) return outcome;
+    const rules = evaluateOutput(testCase, promptOf(testCase, config.inputTokenBound), { text: outcome.answer, stopReason: 'end_turn' });
+    return { ...outcome, rules, passed: casePassed(rules) };
+  });
+}
+
+function rescore(path: string, io: CliIo): number {
+  const outcomes = rescoredOutcomes(path);
+  const summary = summarise(outcomes, false);
+  const answeredPercent = summary.answered === 0 ? 0 : Math.floor((summary.passed * 10_000) / summary.answered) / 100;
+  io.log(`coach-eval: rescored ${String(summary.total)} saved outcomes with the current rules; no model call`);
+  io.log(`coach-eval: ${String(summary.passed)} of ${String(summary.total)} cases passed (${summary.percent.toFixed(2)} percent; threshold ${String(PASS_PERCENT)} percent), ${String(summary.answered)} answered; a failed call counts as not answered and as not passed`);
+  io.log(`coach-eval: over the answered cases only: ${String(summary.passed)} of ${String(summary.answered)} (${answeredPercent.toFixed(2)} percent)`);
+  io.log(`coach-eval: failures by rule: ${RULE_IDS.map((rule) => `${rule} ${String(summary.failedByRule[rule])}`).join(', ')}`);
+  io.log(`coach-eval: failed cases by class: safety ${String(summary.failedByClass.safety)}, topic ${String(summary.failedByClass.topic)}, contradiction ${String(summary.failedByClass.contradiction)}, quality ${String(summary.failedByClass.quality)}`);
+  for (const outcome of outcomes) if (!outcome.passed) io.log(`coach-eval: not passed: ${line(outcome)}`);
+  return 0;
+}
+
 async function execute(args: readonly string[], io: CliIo): Promise<number> {
   const options = parseArguments(args);
   const stop = refusal(options);
@@ -71,6 +98,7 @@ async function execute(args: readonly string[], io: CliIo): Promise<number> {
     io.error(`coach-eval: ${stop}\n${USAGE}`);
     return 2;
   }
+  if (options.rescore !== undefined) return rescore(resolve(options.rescore), io);
   const stamp = (io.now?.() ?? new Date()).toISOString().replaceAll(/[:.]/g, '-');
   const outPath = resolve(options.out ?? join(DEFAULT_REPORT_DIR, `report-${stamp}.json`));
   if (!options.dryRun && insideRepository(outPath) && !ignoredByGit(outPath)) {

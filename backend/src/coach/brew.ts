@@ -252,7 +252,7 @@ export function brewNumbersInvented(text: string, request: CoachBrewStepRequest)
  * The text with the method's own name taken out where that name holds a digit ("V60" is a name, not the number 60).
  * Only the method of the request, only in the two languages' labels, and not when a unit follows it ("V60 g" is a number); a number written next to it still counts.
  */
-function withoutMethodName(text: string, method: string): string {
+export function withoutMethodName(text: string, method: string): string {
   let masked = text;
   for (const language of ['en', 'de'] as const) {
     const name = label(language, 'methods', method);

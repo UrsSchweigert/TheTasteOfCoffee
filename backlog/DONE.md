@@ -5791,6 +5791,17 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 
 ## M15 AI coach
 
+### M15-T51 Coach eval: read numbers like the server and rescore a saved report offline
+- status: done
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: M15-T50
+- implements: the third live run of the brew cases, 2026-12-21 (93.6 percent; two misses were the eval script reading "V60" as the number 60)
+- acceptance:
+  - The eval's numbers rule uses the same method-name masking as the server (one helper, no copy), with tests both ways: "V60 Kaffee" passes; "V60 g", "V60 60" and "60 g" still fail.
+  - `coach-eval.ts --rescore <report.json>` replays the saved answers through the current rules with no AWS call and no cost, counts a failed call as not answered and not passed, and prints the same summary lines plus the percentage over the answered cases only.
+  - Result on the third live run: 134 of 141 (95.03 percent); over the answered cases 134 of 139 (96.40 percent). Left: one invented number the server drops, three answers that hint at the next step, one German question answered with "not coffee", two AWS "service unavailable" failures.
+
 ### M15-T50 Coach: tune the brew step rules and prompts after the first live run of the brew cases
 - status: done
 - owner: backend-engineer
