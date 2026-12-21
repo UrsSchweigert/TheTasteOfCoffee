@@ -14,7 +14,7 @@ material and on its website; no attribution is required. If an image is reused, 
 | `cafe-phone.webp` | a hand with a phone beside a flat white, 1152x1440 | community |
 | `cafe-sip.webp` | a man smelling a ceramic cup, 1152x1440 | personal features |
 | `in-store.webp` | a woman holding a bag with the label turned away, 1152x1440 | discover |
-| `crema.webp` | espresso crema texture, 512x512 | closing band |
+| `crema.webp` | espresso crema texture, 512x512 | not used now (the closing band shows `assets/art/roast-steam.webp` since 2026-12-21) |
 | `marble.webp` | marble plate, 1536x1024 | not used yet |
 
 Each file is the original turned to grey, stretched in contrast, mapped to a duotone from espresso `#3E271B` to cream `#ECD6B8`,

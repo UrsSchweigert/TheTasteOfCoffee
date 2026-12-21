@@ -313,3 +313,31 @@ table.quick tbody th { font-weight: 600; width: 40%; }
 .strip { grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); }
 #what .cards, #guides .cards { margin-top: 1.75rem; }
 #guides .actions { margin-top: 1.5rem; }
+
+/* Pictures in the lower halves: card pictures, guide figures, the strip of app screens, the closing band.
+   All are img elements with width and height, so nothing shifts while they load. */
+.card.pic { padding-top: 0; overflow: hidden; }
+.card-img { display: block; width: calc(100% + 2.5rem); max-width: none; margin: 0 -1.25rem 1rem; aspect-ratio: 16 / 10; object-fit: cover; border-bottom: 1px solid var(--line); }
+.fgrid.head { align-items: center; }
+.fgrid.head .sect { margin-bottom: 1rem; }
+.learn-art { width: 100%; max-width: 26rem; justify-self: center; }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin: 0 0 .6rem; }
+.trio img { display: block; width: 100%; border-radius: 12px; }
+.fig { margin: 1.5rem 0; max-width: 26rem; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); box-shadow: 0 .5rem 1.25rem rgba(0, 0, 0, .12); }
+.fig img { display: block; width: 100%; }
+.fig.wide { max-width: 42rem; }
+.guide > .fig:first-child { margin-top: 0; }
+.gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: center; max-width: 52rem; margin: 2rem 0; }
+.gallery .phone { width: 100%; margin: 0; padding: .35rem; border-radius: 1.6rem; }
+.gallery .phone img { border-radius: 1.3rem; }
+@media (min-width: 40rem) { .gallery { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Wide screens: the text column is 42rem, so a guide figure sits in the free space to its right. */
+@media (min-width: 72rem) {
+  .guide > .fig:not(.wide) { float: right; clear: right; width: 21rem; max-width: none; margin: .25rem 0 1.5rem 2rem; }
+  .guide > h2 + .fig { margin-top: 1rem; }
+}
+.band.pic > .art { opacity: .7; }
+.band.pic::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; background: radial-gradient(ellipse at center, rgba(42, 24, 16, .78) 0%, rgba(42, 24, 16, .3) 100%); }
+main > .band { margin-top: 3rem; }
+main > section + .band, main > .band:first-child { margin-top: 0; }
+@media print { .fig, .gallery, .card-img, .trio { display: none; } }
