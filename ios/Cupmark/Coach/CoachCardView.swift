@@ -121,7 +121,7 @@ enum CoachCreditsText {
 struct CoachConsentSheet: View {
     var title: LocalizedStringKey = L10n.coachConsentTitle
     var message: LocalizedStringKey = L10n.coachConsentMessage
-    var agreeTitle: LocalizedStringKey = L10n.coachConsentAgree
+    var agreeTitle = L10n.coachConsentAgree
     let agree: () -> Void
     let decline: () -> Void
 
