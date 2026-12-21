@@ -1404,15 +1404,17 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Text keeps at least the contrast the audits require on light and dark bags, in light and dark appearance (test over the lightest and darkest package colours).
   - With Reduce Transparency or Increase Contrast the cards are solid as today.
 
-### M7-T131 "New today" shows only coffees with a roaster's description
+### M7-T131c iOS: "New today" hides its section on an empty answer
 - status: todo
-- owner: planner first, then contract-keeper, backend-engineer, ios-engineer
-- depends: M7-T119
+- owner: ios-engineer
+- needs: Mac (smoke set), What's new entry
+- notes: server parts T131a (daily source reads the description when the switch is on) and T131b (filter: only coffees with a picture and a description; ADR 0095 addendum) are done in DONE.md. Until this task, the app retries an empty 200 up to four times and then shows its calm line.
+- depends: M7-T131b
 - implements: owner request of 2026-12-08 ("only include coffees that have one in the today shelf"; read as: that have a roaster's description) and, owner 2026-12-09 (phone check #448): every coffee on the shelf has a picture and a text
 - notes: the planner checks first how "New today" gets its coffees and whether the description is known there without extra CoffeeDB reads. If it needs more CoffeeDB reads than today or any cost, the owner is told before it is built.
 - acceptance:
   - Every coffee on the "New today" shelf has a picture and a description that its page shows; coffees without either are left out (owner, 2026-12-09).
-  - With none that qualify, the shelf is hidden and no error shows (test).
+  - With none that qualify (an empty 200), the shelf is hidden, with no retry and no error (test).
   - The description rules of ADR 0076 stay (not stored on the phone; the switch off means no descriptions, and then the planner's recorded fallback applies: show the shelf unfiltered).
 
 ### M7-T134 iOS: "Community" with positive numbers, top coffees and bags on a shelf

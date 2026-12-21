@@ -7613,3 +7613,13 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - implements: M4-T37 review
 - acceptance:
   - `ConfirmationRefused` (409) of `contracts/admin.openapi.yaml` also says "the state moved since the dry run" (a stale confirmation), and the write routes document that a write that changes nothing (the same bean state, threshold value or placement) is 400. Description only, no schema change; admin API version bumped as `contracts/README.md` asks.
+
+### M7-T131a Daily source reads a coffee's description when the switch is on
+- status: done
+- owner: backend-engineer
+- notes: part of the owner request "New today shows only coffees with a roaster's description" (the iOS part is M7-T131c).
+
+### M7-T131b "Highlight of the day" keeps only coffees with a picture and a description
+- status: done
+- owner: backend-engineer
+- notes: ADR 0095 addendum; per-day job cap and the 13-check cap hold; spent cap gives a short or empty 200 when look candidates exist.
