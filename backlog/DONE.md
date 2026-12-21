@@ -7691,3 +7691,41 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - status: done
 - owner: backend-engineer
 - notes: ADR 0095 addendum; per-day job cap and the 13-check cap hold; spent cap gives a short or empty 200 when look candidates exist.
+
+### M22-T1 Decision records: the three answers, offers and the AI terms
+- status: done
+- owner: contract-keeper (docs only)
+- batch: alone (docs)
+- depends: none
+- implements: owner decision 2026-12-21; ADR 0102, 0086, 0078, 0093, 0109; CLAUDE.md invariants 1, 3, 4
+- acceptance:
+  - `docs/decisions/0112-*.md`, `0113-*.md`, `0114-*.md` (numbers checked) exist, status accepted, decided by owner 2026-12-21, each with context, decision, alternatives, consequences, privacy trade-off. 0112 records the enforcement split above, "ratings made while local-only are held on the phone and sent only when all three are on again" (lead recommendation, open for the owner), that data already shared stays until account deletion unless the lawyer says otherwise, and the build and server switches. 0113 records: offers off by default, a Deals row tap turns offers on, "Werbung" on every offer card, commission sentence, never changes a rating or ranking. 0114 records: the box, "Agree and continue" disabled until ticked, "Not now" leaves the coach off, the four features that need the answer (Help me brew coach words and typed question, Explain card, coach shop ranking), withdrawal at any time in Settings, text version and date stored.
+  - Addendum lines in 0102, 0086, 0078; `docs/decisions/README.md` index updated; no CLAUDE.md or `.claude/` change (none needed: no invariant changes; the typed question of ADR 0109 is unchanged and only gated).
+  - `scripts/check-no-free-text.sh` and `scripts/backlog.test.mjs` pass.
+
+### M22-T2 Texts (en and de, du form) as a proposal, and docs/04
+- status: done
+- owner: contract-keeper (docs only)
+- batch: alone (docs)
+- depends: M22-T1
+- implements: owner decision 2026-12-21; docs/04 (Onboarding, Settings, Deals, Coach); `docs/design/sharing-always-on-texts.md` (replaced for the preview)
+- needs: nothing open. The owner confirmed on 2026-12-21 that the texts in the Outlook drafts (the onboarding screen and the AI terms sheet) are the source ('text confirmed'): the file of this task copies them as written, with the changes of the same day (offers switch, 5 people, Deals tap turns offers on). Wording rule: "Mokiva Team", no "operator"; German uses du.
+- acceptance:
+  - New `docs/design/lawyer-preview-texts.md`, every line marked "proposal, the lawyer approves": title ("Coffee gets better together" / "Kaffee wird gemeinsam besser"), the mission text as given by the owner, the five explanation lines, the three box sentences, the offers switch label and the offers note ("Offers are marked Werbung. Mokiva may earn a commission if you buy. This never changes a rating or a ranking." and German), the local-only note for community screens, the sheet text shown when a switch is turned on again, the AI terms (no health data or personal data, coffee only, labelled as written by AI), "Agree and continue", "Not now", the short note after "Not now", the Settings rows and the "Werbung" label. Each text has a stable key name that T9 to T15 use as the catalogue key.
+  - A checklist at the top: honest-wording rule (no text says a function breaks without sharing except the named community features), the number 5, "Mokiva Team", du form, no health data; a test (`scripts/` test or the existing docs test) checks that every key in the file has en and de.
+  - `docs/04-specification.md` Onboarding, Settings (group "Privacy" and "AI coach terms"), Deals and Coach paragraphs describe the preview behind the two switches; the old paragraphs stay marked "today, prod".
+  - `scripts/check-no-free-text.sh` passes.
+
+### M21-T1 Decision record and wording proposal for the invariant
+- status: done
+- owner: contract-keeper (docs only)
+- batch: alone
+- depends: none
+- implements: owner decision 2026-12-21; ADR 0079; CLAUDE.md invariant 4
+- needs: human (owner): the owner's go for the text of CLAUDE.md invariant 4 and of the two `.claude/agents/` lines (agents never edit CLAUDE.md or `.claude/` on their own; the lead commits the owner's change when asked). The ADR may merge before that go.
+- note (2026-12-21): done. The owner approved the number and the wording on 2026-12-21; the lead committed the CLAUDE.md invariant 4 and `.claude/agents/` edits in this pull request.
+- acceptance:
+  - `docs/decisions/0111-minimum-of-5-distinct-raters.md` (number checked at the start): status accepted, date 2026-12-21, decided by owner; context, decision (5 distinct raters for every aggregate endpoint, item and part, no exception except the operator-only shelf statistics of ADR 0086), what does not change (the 20 of ADR 0047, the burst rule, ADR 0086), privacy trade-off, alternatives (stay at 3), consequences (fewer coffees with numbers at the start, no cloud cost), transition (read side hides 3 and 4 at once, no stored data is deleted, rankings follow after the next nightly run).
+  - ADR 0079 status line reads "superseded in part by ADR 0111 (the number)"; the one-line addenda listed in the milestone header are added to 0081, 0083, 0085, 0086, 0093, 0094, 0098, 0102; `docs/decisions/README.md` index updated.
+  - The exact proposal for the owner, written into the task note and the pull request body, not applied: CLAUDE.md invariant 4 first sentence "**Aggregates need 5 distinct raters** before any endpoint returns them. One exception, decided by the owner on 2026-12-09 (ADR 0086): the operator-only per-coffee shelf statistics on the admin panel, exact numbers also below 5 people, ..." (rest unchanged; ADR 0111 named after 0079); `.claude/agents/backend-engineer.md` line 18 "nothing below 5 distinct raters"; `.claude/agents/reviewer.md` line 21 "Any aggregate returned below 5 raters".
+  - `scripts/check-no-free-text.sh` and `scripts/backlog.test.mjs` pass.

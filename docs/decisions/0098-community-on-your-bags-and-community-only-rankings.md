@@ -44,3 +44,6 @@ The Explore screen lists "Your coffees" and the rankings as text rows. The owner
 ## Consequences
 
 M4-T46 (contract), M4-T47 (server and the route line), M4-T48 (app), M12-T18 (empty state) and M4-T49 (phone check) follow this ADR; their acceptance was adjusted in the backlog on 2026-12-14. A free person keeps everything (give-to-get moves from Explore's own list to the title tags and stays on the bag screen).
+
+## Addendum (2026-12-21): ADR 0111
+The number is 5 since ADR 0111 (owner, 2026-12-21).

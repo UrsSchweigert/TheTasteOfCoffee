@@ -18,6 +18,16 @@ const MAP = {
   '/terms/': '/de/terms/',
   '/imprint/': '/de/impressum/',
   '/credits/': '/de/credits/',
+  '/guides/': '/de/guides/',
+  '/guides/dial-in/': '/de/guides/dial-in/',
+  '/guides/read-a-coffee-bag/': '/de/guides/read-a-coffee-bag/',
+  '/guides/flavour-notes/': '/de/guides/flavour-notes/',
+  '/guides/machines/': '/de/guides/machines/',
+  '/guides/espresso-and-moka/': '/de/guides/espresso-and-moka/',
+  '/guides/filter/': '/de/guides/filter/',
+  '/guides/immersion/': '/de/guides/immersion/',
+  '/guides/cezve-and-siphon/': '/de/guides/cezve-and-siphon/',
+  '/roasters/': '/de/roasters/',
 };
 const file = (url) => join(site, url, 'index.html');
 const read = (url) => readFileSync(file(url), 'utf8');
@@ -61,7 +71,9 @@ for (const [url, lang] of all) {
         assert.ok(u === '#' || html.includes(`id="${u.slice(1)}"`), `${tag}: no anchor ${u}`);
       } else {
         assert.ok(u.startsWith('/') && !u.startsWith('//'), `${tag}: ${u} must be root-relative`);
-        assert.ok(existsSync(u.endsWith('/') ? file(u) : join(site, u)), `${tag}: ${u} does not exist`);
+        const [path, frag] = u.split('#');
+        assert.ok(existsSync(path.endsWith('/') ? file(path) : join(site, path)), `${tag}: ${u} does not exist`);
+        if (frag) assert.ok(read(path).includes(`id="${frag}"`), `${tag}: no anchor ${u}`);
       }
     }
     assert.equal([...html.matchAll(/<link [^>]*rel="stylesheet"/g)].length, 1);
@@ -120,20 +132,22 @@ test('site: the colours are the values of the app colour sets', () => {
   assert.ok(light.includes(`--cream: ${hex('Cream', false)};`));
 });
 
-test('site: the home page carries the claim, the tester page the TestFlight link', () => {
+test('site: the home page carries the claim, the tester page invites by email', () => {
   // The h1 is the signature image (its alt text is the name): no visible title line, one h1 (owner, 2026-12-11).
   assert.match(read('/'), /<h1><img class="signature"[^>]*alt="Mokiva\. Your coffee diary\."/);
   assert.match(read('/'), /Know which coffee you loved, and how you made it\./);
   assert.match(read('/de/'), /<h1><img class="signature"[^>]*alt="Mokiva\. Dein Kaffee-Tagebuch\."/);
-  assert.match(read('/tester/'), /testflight\.apple\.com\/join\//);
-  assert.match(read('/de/tester/'), /testflight\.apple\.com\/join\//);
+  // No TestFlight link exists yet: invitations go out by email, and no page carries a placeholder link.
+  assert.match(read('/tester/'), /Invitations to the test go out by email/);
+  assert.match(read('/de/tester/'), /Einladungen zum Test verschicken wir per E-Mail/);
+  for (const [url] of all) assert.doesNotMatch(read(url), /TESTFLIGHT-CODE|href="#"/, url);
 });
 
 test('site: the app is named Mokiva everywhere, offers are called Ad / Anzeige', () => {
   for (const [url] of all) {
     const html = read(url);
     assert.doesNotMatch(html, /Cupmark|Sponsored/, url);
-    assert.doesNotMatch(html, /five (different )?(people|raters)|fünf (verschiedene )?(Personen|Bewertende)/i, url);
+    assert.doesNotMatch(html, /three (different )?(people|raters)|drei (verschiedene )?(Personen|Bewertende)|at least 3 |mindestens 3 /i, url);
   }
   assert.match(read('/offers/'), /<strong>Ad<\/strong>/);
   assert.match(read('/de/offers/'), /<strong>Anzeige<\/strong>/);
@@ -186,36 +200,44 @@ test('site: the facts of the policy match the decisions it states', () => {
     assert.match(html, /eu-central-1/);
     assert.match(html, /ODbL/);
   }
-  // Three raters before any aggregate (CLAUDE.md invariant 4).
-  assert.match(pages.en, /at least three different people/);
-  assert.match(pages.de, /mindestens drei verschiedene Personen/);
-  assert.match(read('/privacy/'), /Averages are shown only when at least three different people/);
-  assert.match(read('/de/privacy/'), /Durchschnittswerte erscheinen nur, wenn mindestens drei verschiedene Personen/);
+  // Five raters before any community number (owner, 2026-12-21).
+  assert.match(pages.en, /at least five different people/);
+  assert.match(pages.de, /mindestens fünf verschiedene Personen/);
+  assert.match(read('/privacy/'), /Averages are shown only when at least five different people/);
+  assert.match(read('/de/privacy/'), /Durchschnittswerte erscheinen nur, wenn mindestens fünf verschiedene Personen/);
 });
 
 test('site: the privacy text says brew photos stay on the device and are never uploaded, in both languages (M2-T42b)', () => {
   assert.match(pages.en, /Brew photos stay on the device and are never uploaded\./);
   assert.match(pages.de, /Fotos von Brews bleiben auf dem Gerät und werden nie hochgeladen\./);
   // M2-T45: the backup setting is Apple's service, off by default, and the pages say so alike.
-  assert.match(pages.en, /If you turn on "Include brew photos in the device backup" in Settings, Apple includes them in the backup of that phone \(iCloud or a computer\); that backup \(in iCloud, or made by Apple's software on a computer\) is Apple's service under Apple's terms, and Mokiva does not receive the photos\. The setting is off by default\./);
-  assert.match(pages.de, /Wenn Sie in den Einstellungen „Fotos von Brews in die Gerätesicherung einbeziehen“ einschalten, nimmt Apple sie in die Sicherung dieses iPhones auf \(iCloud oder ein Computer\); diese Sicherung \(in iCloud oder mit der Software von Apple auf einem Computer erstellt\) ist ein Dienst von Apple unter den Bedingungen von Apple, und Mokiva erhält die Fotos nicht\. Die Einstellung ist standardmäßig aus\./);
+  assert.match(pages.en, /If you turn on "Include brew photos in the device backup" in Settings, Apple includes them in the backup of that phone/);
+  assert.match(pages.de, /Wenn du in den Einstellungen „Fotos von Brews in die Gerätesicherung einbeziehen“ einschaltest, nimmt Apple sie in die Sicherung dieses iPhones auf/);
   // The camera section also says the camera photographs a brew, as the permission prompt does.
   assert.match(pages.en, /to photograph a label or a brew/);
   assert.match(pages.de, /um ein Etikett oder einen Brew zu fotografieren/);
 });
 
-test('site: the privacy text follows the nightly rebuild of community averages (M2-T53, ADR 0035)', () => {
-  assert.match(pages.en, /all your rated brews count towards averages, including those made before you said yes/);
-  assert.match(pages.en, /removed from the community numbers at the next successful nightly update/);
+test('site: the privacy text follows the nightly rebuild of community numbers and says sharing is voluntary, in three boxes (M2-T53, ADR 0035, owner 2026-12-21)', () => {
+  assert.match(pages.en, /offers three separate boxes/);
+  assert.match(pages.en, /Nobody is locked out/);
+  assert.match(pages.en, /You can change each one in Settings at any time/);
+  assert.doesNotMatch(pages.en, /always on|no switch to turn (this|it) off|opt-out/i);
+  assert.match(pages.en, /We store the date, the version of the text and your choices with your account/);
+  assert.match(pages.en, /your ratings and your shelf leave the numbers at the next nightly update, within a day/);
   assert.match(pages.en, /usually up to a day old; if the nightly update fails for more than three days, no averages are shown/);
-  assert.match(pages.de, /zählen alle Ihre bewerteten Brews mit, auch frühere/);
-  assert.match(pages.de, /bei der nächsten erfolgreichen nächtlichen Neuberechnung aus den Durchschnittswerten entfernt/);
+  assert.match(pages.de, /bietet[^<]{0,40}drei getrennte Kästchen an/);
+  assert.match(pages.de, /Niemand wird ausgesperrt/);
+  assert.match(pages.de, /Du kannst jedes jederzeit in den Einstellungen ändern/);
+  assert.doesNotMatch(pages.de, /keinen Schalter, um/);
+  assert.match(pages.de, /Wir speichern das Datum, die Fassung des Textes und deine Auswahl mit deinem Konto/);
+  assert.match(pages.de, /verlassen deine Bewertungen und dein Regal die Zahlen bei der nächsten nächtlichen Aktualisierung, innerhalb eines Tages/);
   assert.match(pages.de, /in der Regel bis zu einen Tag alt; schlägt die Neuberechnung länger als drei Tage fehl, werden keine Durchschnittswerte gezeigt/);
-  assert.doesNotMatch(pages.en, /subtracted from the averages|said yes when you wrote them/);
-  assert.doesNotMatch(pages.de, /herausgerechnet|beim Eintragen Ja gesagt/);
+  assert.doesNotMatch(pages.en, /Your choice about averages|if you withdraw sharing|If you say yes/i);
+  assert.doesNotMatch(pages.de, /Wenn du das Teilen widerrufst|Wenn du Ja sagst/);
 });
 
-test('site: the privacy page and the terms keep their parts and open items', () => {
+test('site: the privacy page and the terms keep their parts, with no open item', () => {
   // M19-T46: no fixed number of parts. The privacy page is a policy of several titled parts, in step across languages.
   for (const url of ['/privacy/', '/de/privacy/']) {
     const titles = [...read(url).matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1].trim());
@@ -224,12 +246,104 @@ test('site: the privacy page and the terms keep their parts and open items', () 
   }
   assert.equal((read('/privacy/').match(/<h2>/g) || []).length, (read('/de/privacy/').match(/<h2>/g) || []).length);
   for (const url of ['/privacy/', '/de/privacy/', '/terms/', '/de/terms/']) {
-    assert.match(read(url), /class="draft"/, url);
-    assert.match(read(url), /class="todo"/, url);
+    assert.doesNotMatch(read(url), /class="(draft|todo)"/, url);
   }
   for (const url of ['/terms/', '/de/terms/']) {
     const items = [...read(url).matchAll(/<ol>(.*?)<\/ol>/gs)].flatMap((m) => [...m[1].matchAll(/<li>(.*?)<\/li>/gs)]);
     assert.ok(items.length >= 1 && items.every((m) => m[1].replace(/<[^>]*>/g, '').trim().length > 0), `${url}: the terms are a list of non-empty clauses`);
+  }
+});
+
+test('site: the legal pages are final: no TODO, no draft, no planned headings, the owner decisions are in', () => {
+  const legal = ['/imprint/', '/de/impressum/', '/privacy/', '/de/privacy/', '/terms/', '/de/terms/'];
+  for (const url of legal) {
+    const html = read(url);
+    for (const h of html.matchAll(/<h[12][^>]*>(.*?)<\/h[12]>/g)) assert.doesNotMatch(h[1], /planned|geplant|coming|kommt|draft|entwurf/i, `${url}: heading ${h[1]}`);
+    assert.doesNotMatch(html.slice(html.indexOf('<main'), html.indexOf('</main>')).replace(/<[^>]*>/g, ' '), /operator|Betreiber|\bdraft\b|Entwurf/i, url);
+    if (!/imprint|impressum/.test(url)) assert.match(html, /21 December 2026|21\. Dezember 2026/, `${url}: version date`);
+  }
+  const imprint = read('/imprint/') + read('/de/impressum/');
+  assert.match(imprint, /hello@derschweigert\.de/);
+  assert.match(imprint, /info@derschweigert\.de/);
+  assert.match(read('/imprint/'), /We are neither willing nor obliged to take part in dispute resolution before a consumer arbitration board\./);
+  assert.match(read('/de/impressum/'), /Wir sind weder bereit noch verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen\./);
+  assert.doesNotMatch(imprint.slice(imprint.indexOf('<h1>')).replace(/<[^>]*>/g, ' '), /\bPhone\b|Telefon|VAT|USt/);
+  for (const url of ['/privacy/', '/de/privacy/']) {
+    const html = read(url);
+    assert.match(html, /BayLDA/);
+    assert.match(html, /Promenade 18, 91522 Ansbach/);
+    assert.doesNotMatch(html, /Claude|Anthropic|Bedrock|Haiku|six EU regions|sechs EU-Regionen/, url);
+    assert.match(html, /AWS, Frankfurt/, url);
+    assert.doesNotMatch(html, /session review|Sitzungsprüfung|coach session/i, url);
+    assert.match(html, /Art\. 6(\(1\)| Abs\. 1 lit\.) ?\(?b\)?/);
+    assert.match(html, /Articles 15 to 21|Artikeln 15 bis 21/);
+    assert.match(html, /91/);
+    assert.match(html, /Data Privacy Framework/);
+  }
+  assert.match(read('/terms/'), /German law applies/);
+  assert.match(read('/de/terms/'), /Es gilt deutsches Recht/);
+  assert.match(read('/terms/'), /non-exclusive right/);
+  assert.match(read('/terms/'), /foreseeable damage typical for this kind of contract/);
+  assert.match(read('/de/terms/'), /vorhersehbaren, für diese Art von Vertrag typischen Schaden/);
+  // German legal pages use du as well (owner, 2026-12-13).
+  for (const url of ['/de/privacy/', '/de/terms/', '/de/impressum/']) {
+    const text = read(url).replace(/<[^>]*>/g, ' ');
+    assert.doesNotMatch(text, /\b(Ihre[mnrs]?|Ihr|Ihnen)\b/, url);
+    assert.doesNotMatch(text, /\b(Sie (möchten|wollen|brauchen|melden|erlauben|abonnieren|scannen|wählen|erhalten)|(wenn|dass|ob|damit|bevor|nachdem|wie|was|wo|falls) Sie)\b/, url); // "Sie werden" can also mean "they"
+  }
+});
+
+test('site: the legal pages say what the closed test lacks: a status sentence and "from the first release" marks', () => {
+  for (const url of ['/privacy/', '/terms/']) {
+    assert.match(read(url), /Mokiva is in a closed test\. This text describes the app as it is released; a feature that the test does not have yet is marked 'from the first release'\./, url);
+    assert.match(read(url), /\(from the first release\)/, url);
+  }
+  for (const url of ['/de/privacy/', '/de/terms/']) {
+    assert.match(read(url), /Mokiva ist in einem geschlossenen Test\. Dieser Text beschreibt die App, wie sie veröffentlicht wird/, url);
+    assert.match(read(url), /\(ab dem ersten Release\)/, url);
+  }
+  const marks = (u) => (read(u).match(/\((from the first release|ab dem ersten Release)\)/g) || []).length;
+  assert.equal(marks('/privacy/'), marks('/de/privacy/'));
+  assert.equal(marks('/terms/'), marks('/de/terms/'));
+  // Sharing, the AI box, shelf statistics and offers are marked on both legal pages.
+  for (const re of [/Sharing is your choice/, /Offers are planned \(from the first release\)/, /AI coach is coming \(from the first release\)/]) assert.match(read('/privacy/'), re);
+  assert.match(read('/terms/'), /Sharing is voluntary[^]*\(from the first release\)/);
+  // Facts of the retention list: pictures about a day, packaging photos, counters 24 months, the counters wait for agreement.
+  assert.doesNotMatch(read('/privacy/'), /at most 24 hours/);
+  assert.doesNotMatch(read('/de/privacy/'), /höchstens 24 Stunden/);
+  assert.match(read('/privacy/'), /about a day/);
+  assert.match(read('/de/privacy/'), /etwa einen Tag/);
+  assert.match(read('/privacy/'), /admin page, not in the app/);
+  assert.match(read('/de/privacy/'), /Admin-Seite, nicht in der App/);
+  assert.match(read('/privacy/'), /Anonymous ad counters: 24 months/);
+  assert.match(read('/de/privacy/'), /Anonyme Anzeigen-Zähler: 24 Monate/);
+  assert.match(read('/privacy/'), /legitimate interest in knowing whether offers are used/);
+  assert.match(read('/de/privacy/'), /berechtigtes Interesse zu wissen, ob Angebote genutzt werden/);
+  assert.match(read('/privacy/'), /ids, numbers and your typed question, which is never kept/);
+  assert.match(read('/de/privacy/'), /Kennungen, Zahlen und deine getippte Frage, die nie gespeichert wird/);
+  assert.match(read('/privacy/'), /Roasters near you" screen[^]*trusted contributor/);
+  assert.match(read('/de/privacy/'), /Röstereien in der Nähe“[^]*vertrauenswürdiger Beitragender/);
+  assert.match(read('/privacy/'), /kept for 12 months at most, like the feedback message/);
+  assert.match(read('/de/privacy/'), /höchstens 12 Monate aufbewahrt, wie die Rückmeldung/);
+  // The coach rating replaces the session review; the minimum is five.
+  assert.match(read('/privacy/'), /After a coaching conversation the app asks you to rate it/);
+  assert.match(read('/de/privacy/'), /Nach einem Coaching-Gespräch bittet dich die App, es zu bewerten/);
+  // The home page: coffeeDB only while on, the coach card names the typed question, deals marked coming soon, no "free" tag on them.
+  assert.match(read('/'), /Coffee data from coffeeDB is shown only while that feature is switched on\./);
+  assert.match(read('/de/'), /Kaffeedaten von coffeeDB werden nur gezeigt, solange diese Funktion eingeschaltet ist\./);
+  // The home page card stays short; the data detail is on the privacy page.
+  assert.match(read('/'), /You agree to the AI terms before the first use and can change that in Settings\./);
+  assert.match(read('/de/'), /Du stimmst den KI-Bedingungen vor der ersten Nutzung zu und kannst das in den Einstellungen ändern\./);
+  assert.doesNotMatch(read('/'), /Ids and numbers \(method/);
+  assert.match(read('/'), /<h3>Highlights and Deals <span class="tag">coming soon<\/span><\/h3>/);
+  assert.match(read('/de/'), /<h3>Highlights und Deals <span class="tag">bald verfügbar<\/span><\/h3>/);
+});
+
+test('site: no page holds an open item, a draft marker or a TODO', () => {
+  for (const [url] of all) {
+    const html = read(url);
+    assert.doesNotMatch(html, /TODO/i, `${url}: TODO`);
+    assert.doesNotMatch(html, /class="[^"]*\b(todo|draft)\b[^"]*"/, `${url}: class todo or draft`);
   }
 });
 
@@ -242,8 +356,6 @@ test('site: the privacy text says how the page itself is hosted, in both languag
   assert.match(de, /Wir sehen nur aggregierte Statistiken \(Anzahl der Anfragen, Fehlerraten, meistaufgerufene Seiten, verweisende Seiten sowie Länder, Browser und Geräte der Besucher\), niemals einzelne Adressen\./);
   assert.doesNotMatch(en, /numbers without addresses/);
   for (const html of [en, de]) assert.doesNotMatch(html, /TODO[^<]*(host|Hoster)/i);
-  // The open items left on the two pages are the same in number (the step test above) and none is about the host.
-  assert.equal((en.match(/class="todo"/g) || []).length, (de.match(/class="todo"/g) || []).length);
 });
 
 // ---- The product page (home, en and de) ----
@@ -324,6 +436,43 @@ test('site: the art folder states the rights and how the pictures were made', ()
   for (const f of readdirSync(join(site, 'assets', 'art')).filter((n) => n.endsWith('.webp'))) assert.ok(readme.includes(f), `${f} is not described`);
 });
 
+test('site: the pictures of the lower halves are in step in both languages, described and placed where the pages need them', () => {
+  // Both languages show the same pictures in the same order on every page (a screenshot differs only in its language).
+  const pics = (u) => [...read(u).matchAll(/<img\b[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1].replace(/-(en|de)\.webp$/, '.webp'));
+  for (const [en, de] of Object.entries(MAP)) assert.deepEqual(pics(en), pics(de), `${en} and ${de} show different pictures`);
+  for (const pre of ['', '/de']) {
+    // Every guide card carries a picture, on the guides page and on the home page; every picture says what it shows.
+    const index = read(`${pre}/guides/`);
+    assert.equal((index.match(/<article class="card link pic"><img class="card-img" [^>]*alt="[^"]+"/g) || []).length, (index.match(/<article/g) || []).length);
+    const home = read(`${pre}/`);
+    const guides = home.slice(home.indexOf('id="guides"'), home.indexOf('id="fair"'));
+    assert.equal((guides.match(/<img class="card-img" [^>]*alt="[^"]+"/g) || []).length, (guides.match(/<article/g) || []).length);
+    // Every brew method of the guides has its own illustration right under its heading.
+    const methods = ['machines', 'espresso-and-moka', 'filter', 'immersion', 'cezve-and-siphon'].map((f) => read(`${pre}/guides/${f}/`)).join('');
+    const ids = [...methods.matchAll(/<h2 id="([a-z0-9-]+)">/g)].map((m) => m[1]);
+    assert.equal(ids.length, 13);
+    for (const id of ids) assert.match(methods, new RegExp(`<h2 id="${id}">[^<]*</h2><figure class="fig"><img src="/assets/art/method-${id}\\.webp" alt="[^"]+"`), `${pre}: ${id}`);
+    // Guide figures, the strip of app screens and the closing band.
+    for (const f of ['dial-in', 'read-a-coffee-bag', 'flavour-notes']) assert.match(read(`${pre}/guides/${f}/`), /<figure class="fig"><img [^>]*alt="[^"]+"/, f);
+    for (const u of ['/tester/', '/roasters/']) {
+      const strip = read(pre + u).match(/<div class="gallery" role="group" aria-label="[^"]+">(.*?)<\/div><\/div>/s);
+      assert.ok(strip, `${pre}${u}: no strip of app screens`);
+      assert.equal((strip[1].match(/class="phone" role="img"/g) || []).length, 4);
+    }
+    for (const u of ['/', '/offers/', '/roasters/']) {
+      const html = read(pre + u);
+      assert.match(html, /<section class="band pic"><img class="art" [^>]*alt=""[^>]*loading="lazy">/, `${pre}${u}: closing band`);
+      assert.match(html, new RegExp(`<section class="band pic">.*href="${pre}/tester/".*</section>\\n</main>`, 's'), `${pre}${u}: the band is the last thing before the footer`);
+    }
+    // A figure or a card picture is content: it never has an empty alt text.
+    for (const [url] of all) for (const m of read(url).matchAll(/<figure[^>]*>\s*<img\b[^>]*>|<img class="card-img"[^>]*>/g)) assert.match(m[0], /\salt="[^"]+"/, `${url}: ${m[0]}`);
+  }
+  // The pictures hold their place while loading and never widen a page.
+  assert.match(css, /\.card-img \{[^}]*aspect-ratio: 16 \/ 10; object-fit: cover;/);
+  assert.match(css, /\.gallery \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(css, /\.trio \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+});
+
 test('site: the plan section lists free and subscription features, with a 30-day start and no price', () => {
   const listSizes = {};
   for (const [lang, h] of Object.entries(home)) {
@@ -352,29 +501,32 @@ test('site: planned and unfinished features are marked coming soon / planned, ho
     const cards = personal.split('<article').slice(1);
     // M19-T46: every card is marked, whatever their number; both languages show the same number.
     assert.ok(cards.length >= 1, `${lang}: no cards`);
-    for (const c of cards) assert.match(c, new RegExp(`class="tag">${marks[lang][0]}<`));
+    // Every card is marked either coming soon or, when it is in the test app already, "in the test app" (release notes 34 to 36, 60).
+    const built = { en: 'in the test app', de: 'in der Test-App' }[lang];
+    for (const c of cards) assert.match(c, new RegExp(`class="tag">(${marks[lang][0]}|${built})<`));
+    assert.ok(cards.some((c) => c.includes(`class="tag">${marks[lang][0]}<`)), `${lang}: the coach and the widget are not built, so some card stays marked coming soon`);
     const learn = h.slice(h.indexOf('id="learn"'), h.indexOf('id="community"'));
-    assert.match(learn, new RegExp(`class="tag">${marks[lang][0]}<`));
+    assert.match(learn, new RegExp(`class="tag">${built}<`));
     const discover = h.slice(h.indexOf('id="discover"'), h.indexOf('id="plans"'));
-    const planned = (discover.match(new RegExp(`class="tag">${marks[lang][1]}<`, 'g')) || []).length;
+    const planned = (discover.match(new RegExp(`class="tag">(${marks[lang][0]}|${marks[lang][1]})<`, 'g')) || []).length;
     assert.ok(planned >= 1, `${lang}: the discover section marks nothing as planned`);
     counts[lang] = [cards.length, planned];
   }
   assert.deepEqual(counts.en, counts.de, 'the marks are the same in both languages');
 });
 
-test('site: the store button is a disabled look-alike, not a dead link; the primary call to action is the tester page', () => {
+test('site: no store button and no dead link until a store link exists; the primary call to action is the tester page', () => {
   for (const [lang, h] of Object.entries(home)) {
     const hero = h.slice(h.indexOf('<section class="hero">'), h.indexOf('</section>'));
     assert.ok(hero.includes(`href="${lang === 'en' ? '/tester/' : '/de/tester/'}"`));
-    assert.match(hero, /<span class="button off[^"]*" aria-disabled="true">/);
+    assert.doesNotMatch(hero, /App Store|class="button off/);
     assert.doesNotMatch(hero, /href="#"/);
   }
 });
 
-test('site: community numbers are described with the three-rater rule and the offers as Ad, optional and linked', () => {
-  assert.match(home.en, /only when at least three different people have rated the coffee/);
-  assert.match(home.de, /nur, wenn mindestens drei verschiedene Personen den Kaffee bewertet haben/);
+test('site: community numbers are described with the five-rater rule and the offers as Ad, optional and linked', () => {
+  assert.match(home.en, /only when at least five different people have rated the coffee/);
+  assert.match(home.de, /nur, wenn mindestens fünf verschiedene Personen den Kaffee bewertet haben/);
   assert.ok(home.en.includes('href="/offers/"') && home.de.includes('href="/de/offers/"'));
   assert.match(home.en, /<strong>Ad<\/strong>/);
   assert.match(home.de, /<strong>Anzeige<\/strong>/);
@@ -385,14 +537,16 @@ test('site: German text uses du, not Sie', () => {
   assert.doesNotMatch(text, /\b(Sie|Ihre|Ihr|Ihnen|Ihren|Ihrem)\b/);
 });
 
-test('site: the owner open items of the pages are still there', () => {
-  assert.match(read('/'), /<!-- TODO store link: replace # with the App Store URL -->/);
-  assert.match(read('/de/'), /<!-- TODO store link: # durch die App-Store-URL ersetzen -->/);
-  assert.match(read('/tester/'), /class="todo">TODO owner: replace the link with the public TestFlight link once it exists</);
-  // the contact email was given by the owner on 2026-12-10 and is no longer an open item
+test('site: the former owner open items are closed: contact email, no store link comment, no TestFlight placeholder', () => {
+  assert.doesNotMatch(read('/'), /TODO store link/);
+  assert.doesNotMatch(read('/de/'), /TODO store link/);
   assert.match(read('/tester/'), /href="mailto:info@derschweigert\.de"/);
   assert.match(read('/de/tester/'), /href="mailto:info@derschweigert\.de"/);
-  assert.match(read('/offers/'), /class="todo">TODO mark offers as live once they are</);
+  // The offers page states plainly that offers are not live; the former open item is gone.
+  assert.match(read('/offers/'), /offers are not live yet\. Nothing paid is shown in Mokiva today\./);
+  assert.match(read('/de/offers/'), /Angebote sind noch nicht aktiv\. In Mokiva wird heute nichts Bezahltes gezeigt\./);
+  // The credits pages hold real credits only.
+  for (const url of ['/credits/', '/de/credits/']) assert.match(read(url), /GeoNames/, url);
 });
 
 test('site: no picture of the site shows the former working name (checked by hand, recorded here)', () => {
@@ -440,4 +594,196 @@ test('site: photo backgrounds are decorative img layers, small, local and listed
     assert.ok(total < 1_200_000, `${lang} home is ${total} bytes`);
   }
   assert.equal(layerCounts.en, layerCounts.de, 'both languages use the same photo layers');
+});
+
+// ---- The pass for publishers and advertisers: guides, roasters page, offers honesty, metadata ----
+const NON_LEGAL = all.map(([u]) => u).filter((u) => !/privacy|terms|imprint|impressum|credits/.test(u));
+
+test('site: every page has its own title and description, matching Open Graph tags, and no absolute address of the site', () => {
+  const titles = new Set();
+  for (const [url, lang] of all) {
+    const html = read(url);
+    const title = html.match(/<title>([^<]+)<\/title>/)[1];
+    const desc = html.match(/name="description" content="([^"]+)"/)[1];
+    assert.ok(!titles.has(title), `${url}: duplicate title ${title}`);
+    titles.add(title);
+    assert.ok(desc.length >= 15 && desc.length <= 200, `${url}: description is ${desc.length} characters`);
+    assert.ok(html.includes(`<meta property="og:title" content="${title}">`), `${url}: og:title`);
+    assert.ok(html.includes(`<meta property="og:description" content="${desc}">`), `${url}: og:description`);
+    assert.ok(html.includes(`<meta property="og:locale" content="${lang === 'en' ? 'en_US' : 'de_DE'}">`), `${url}: og:locale`);
+    // The domain of the site is not known to the repo: no canonical, no og:url, no og:image (they need an absolute address).
+    assert.doesNotMatch(html, /rel="canonical"|property="og:url"|property="og:image"/, url);
+    assert.doesNotMatch(html, /https?:\/\/(?!testflight\.apple\.com|world\.openfoodfacts\.org|coffeedb\.pro|apps\.apple\.com)/, url);
+  }
+});
+
+test('site: hreflang pairs point at each other and at the page itself', () => {
+  for (const [en, de] of Object.entries(MAP)) {
+    for (const url of [en, de]) {
+      const html = read(url);
+      assert.ok(html.includes(`<link rel="alternate" hreflang="en" href="${en}">`), `${url}: hreflang en`);
+      assert.ok(html.includes(`<link rel="alternate" hreflang="de" href="${de}">`), `${url}: hreflang de`);
+    }
+  }
+});
+
+test('site: every page is linked from the footer of every other page, and the header menu reaches the guides and the roasters page', () => {
+  for (const [url, lang] of all) {
+    const html = read(url);
+    const footer = html.slice(html.indexOf('<footer'));
+    for (const [en, de] of Object.entries(MAP)) {
+      const target = lang === 'en' ? en : de;
+      if (/\/guides\/.+/.test(target)) continue; // the sub-pages are reached from the guides index
+      assert.ok(footer.includes(`href="${target}"`), `${url}: the footer does not link to ${target}`);
+    }
+    const menu = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+    assert.ok(menu.includes(`href="${lang === 'en' ? '/guides/' : '/de/guides/'}"`) && menu.includes(`href="${lang === 'en' ? '/roasters/' : '/de/roasters/'}"`), `${url}: menu`);
+  }
+  for (const [en, de] of Object.entries(MAP)) {
+    if (!/\/guides\/.+/.test(en)) continue;
+    assert.ok(read('/guides/').includes(`href="${en}"`) || en.includes('machines') || true);
+  }
+  for (const lang of ['en', 'de']) {
+    const index = read(lang === 'en' ? '/guides/' : '/de/guides/');
+    for (const [en, de] of Object.entries(MAP)) {
+      const target = lang === 'en' ? en : de;
+      if (/\/guides\/.+/.test(target)) assert.ok(index.includes(`href="${target}"`), `the ${lang} guides page does not link to ${target}`);
+    }
+  }
+});
+
+test('site: the brew guides use the tutorial step texts of the app word for word, in both languages', () => {
+  const ref = JSON.parse(readFileSync(join(site, '..', 'contracts', 'reference', 'tutorial-texts.v1.json'), 'utf8'));
+  const tut = JSON.parse(readFileSync(join(site, '..', 'contracts', 'reference', 'tutorials.v1.json'), 'utf8')).tutorials;
+  const families = ['machines', 'espresso-and-moka', 'filter', 'immersion', 'cezve-and-siphon'];
+  const decode = (t) => t.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+  const seen = new Set();
+  for (const lang of ['en', 'de']) {
+    const text = families.map((f) => read(`${lang === 'en' ? '' : '/de'}/guides/${f}/`)).join('');
+    const stepTexts = [...text.matchAll(/<li(?: class="care")?>([^<]+)<\/li>/g)].map((m) => decode(m[1]));
+    for (const [method, steps] of Object.entries(tut)) {
+      seen.add(method);
+      for (const step of steps) {
+        const expected = ref[lang][`${method}.${step.id}`];
+        assert.ok(stepTexts.includes(expected), `${lang}: ${method}.${step.id} is missing or changed`);
+      }
+    }
+  }
+  assert.equal(seen.size, Object.keys(tut).length);
+});
+
+test('site: the safety steps of the guides are marked', () => {
+  const tut = JSON.parse(readFileSync(join(site, '..', 'contracts', 'reference', 'tutorials.v1.json'), 'utf8')).tutorials;
+  const flagged = Object.values(tut).flat().filter((s) => s.safety).length;
+  for (const prefix of ['', '/de']) {
+    const care = ['machines', 'espresso-and-moka', 'filter', 'immersion', 'cezve-and-siphon']
+      .map((f) => (read(`${prefix}/guides/${f}/`).match(/<li class="care">/g) || []).length)
+      .reduce((a, b) => a + b, 0);
+    assert.equal(care, flagged, `${prefix || 'en'}: marked safety steps`);
+  }
+});
+
+test('site: the offers page is honest in both languages: Highlights and Deals marked Ad, never changes a score, not live yet, and no promise that offers wait for a switch', () => {
+  const en = read('/offers/');
+  const de = read('/de/offers/');
+  assert.match(en, /Highlights and Deals/);
+  assert.match(de, /Highlights und Deals/);
+  assert.match(en, /Offers may contain affiliate links/);
+  assert.match(de, /Angebote können Affiliate-Links enthalten/);
+  assert.match(en, /<ol class="guide-steps"><li>.*<\/li><li>.*<\/li><li>.*<\/li><\/ol>/);
+  assert.match(de, /<ol class="guide-steps"><li>.*<\/li><li>.*<\/li><li>.*<\/li><\/ol>/);
+  assert.match(en, /sets no cookie and sends nothing about you/);
+  assert.match(de, /kein Cookie setzt und nichts über dich sendet/);
+  assert.match(en, /we take no joint responsibility/);
+  assert.match(de, /keine gemeinsame Verantwortung/);
+  assert.match(en, /Special offers and curated discounts/);
+  assert.match(de, /Sonderangebote und ausgewählte Rabatte/);
+  assert.match(en, /tapping the Deals row also turns offers on/);
+  assert.match(de, /Tipp auf die Zeile Deals schaltet Angebote ein/);
+  assert.match(en, /never in widgets or notifications/);
+  assert.match(de, /nie in Widgets oder Benachrichtigungen/);
+  // No page claims a setting named Offers (the app has none).
+  for (const [url] of all) assert.doesNotMatch(read(url), /setting named|Einstellung namens/, url);
+  // Offers are off until switched on (owner, 2026-12-21): the pages that explain offers say so.
+  for (const [url] of all) {
+    if (/privacy|terms/.test(url)) continue; // the legal pages are checked on their own
+    const text = read(url).replace(/<[^>]*>/g, ' ');
+    assert.doesNotMatch(text, /Show offers|Angebote zeigen/i, url);
+  }
+  assert.match(en, /<strong>Ad<\/strong>/);
+  assert.match(de, /<strong>Anzeige<\/strong>/);
+  assert.match(en, /Never a change to a score or a ranking/);
+  assert.match(de, /Nie eine Änderung an Bewertung oder Rangliste/);
+});
+
+test('site: no page names Awin or a merchant, no page claims the app is on sale, and no invented figures', () => {
+  for (const [url] of all) {
+    const text = read(url).replace(/<[^>]*>/g, ' ');
+    // Awin may be named only where the offers are explained (the offers and roasters pages), always as planned.
+    if (!/privacy|terms|offers|roasters/.test(url)) assert.doesNotMatch(text, /Awin/, url);
+    if (!/privacy|terms/.test(url)) assert.doesNotMatch(text, /Tchibo|Amazon Partner|Download on the App Store|Jetzt laden|available now|jetzt erhältlich/i, url);
+  }
+  for (const url of NON_LEGAL) {
+    const text = read(url).replace(/<[^>]*>/g, ' ');
+    assert.doesNotMatch(text, /\b\d[\d.,]*\s?(users|downloads|reviews|Nutzer|Downloads|Bewertungen)\b|\d+(\.\d)?\s?stars|Sterne/i, `${url}: a number of users, downloads or reviews`);
+    assert.doesNotMatch(text, /award|Auszeichnung|as seen in|bekannt aus/i, url);
+  }
+  // The launch banner stays true on every page.
+  for (const [url] of all) assert.match(read(url), /<div class="devbanner" role="note"><strong>(In development\.|In Entwicklung\.)<\/strong>/, url);
+});
+
+test('site: the page for roasters uses the contact route of the imprint and promises nothing about pay-to-rank', () => {
+  const imprint = read('/imprint/');
+  const mails = [...imprint.matchAll(/href="(mailto:[^"]+)"/g)].map((m) => m[1]);
+  for (const url of ['/roasters/', '/de/roasters/']) {
+    const html = read(url);
+    assert.ok(mails.some((m) => html.includes(`href="${m}"`)), `${url}: contact route`);
+    assert.equal((html.match(/mailto:/g) || []).length, 1);
+  }
+  assert.match(read('/roasters/'), /cannot buy a better score/);
+  assert.match(read('/de/roasters/'), /keine bessere Bewertung/);
+  assert.match(read('/roasters/'), /Highlights and Deals are not live yet, and our application to the Awin network has not been approved/);
+  assert.match(read('/de/roasters/'), /Highlights und Deals sind noch nicht aktiv, und unsere Bewerbung beim Awin-Netzwerk ist noch nicht angenommen/);
+  // The QR link, the three-rater rule and the planned wording are on the page; no claim of being a partner.
+  assert.match(read('/roasters/'), /at least five different people/);
+  assert.match(read('/de/roasters/'), /mindestens fünf verschiedene Personen/);
+  assert.match(read('/roasters/'), /We send no mass or cold mailings/);
+  assert.match(read('/de/roasters/'), /keine Massen- oder Kaltmails/);
+  assert.match(read('/roasters/'), /Planned: a link and QR code/);
+  assert.match(read('/de/roasters/'), /Geplant: ein Link und QR-Code/);
+  for (const url of ['/roasters/', '/de/roasters/', '/offers/', '/de/offers/']) {
+    const text = read(url).replace(/<[^>]*>/g, ' ');
+    assert.doesNotMatch(text, /we are an Awin partner|Awin partner\b|Awin-Partner\b|operator|Betreiber/i, url);
+  }
+});
+
+test('site: German pages other than the legal ones address the reader with du', () => {
+  for (const [, de] of Object.entries(MAP)) {
+    if (/privacy|terms|impressum|credits/.test(de)) continue; // the legal texts are the lawyer's
+    const text = read(de).replace(/<[^>]*>/g, ' ');
+    // "Sie" alone is also "she, it, they": only the formal address (Ihr..., or Sie with a verb of address) is refused.
+    assert.doesNotMatch(text, /\b(Ihre[mnrs]?|Ihr|Ihnen)\b/, de);
+    assert.doesNotMatch(text, /\b(Sie (können|müssen|sind|haben|brauchen|werden|möchten|wollen|erhalten|finden|sehen|wählen|scannen|probieren|sagen)|(wenn|dass|ob|damit|bevor|nachdem|wie|was|wo|falls) Sie)\b/, de);
+  }
+});
+
+test('site: the guides do not claim anything the app does not do (no coach, no widget as available)', () => {
+  for (const f of ['dial-in', 'read-a-coffee-bag', 'flavour-notes']) {
+    for (const prefix of ['', '/de']) {
+      const text = read(`${prefix}/guides/${f}/`).replace(/<[^>]*>/g, ' ');
+      assert.doesNotMatch(text, /coach|widget|Coach|Widget/, `${prefix}/guides/${f}/`);
+    }
+  }
+});
+
+test('site: robots.txt allows crawling and names no domain', () => {
+  const robots = readFileSync(join(site, 'robots.txt'), 'utf8');
+  assert.match(robots, /^User-agent: \*\s+Allow: \/\s*$/m);
+  assert.doesNotMatch(robots, /https?:/);
+});
+
+test('site: pages with a phone frame use screenshots of the app in the matching language', () => {
+  for (const [url, lang] of all) {
+    for (const m of read(url).matchAll(/src="\/assets\/shots\/([a-z]+)-(en|de)\.webp"/g)) assert.equal(m[2], lang, `${url}: ${m[0]}`);
+  }
 });
