@@ -14,12 +14,19 @@ import Foundation
 /// available), `offline` (the status answers, the explanation fails like a lost connection), `busy`,
 /// `short_window`, `day_limit`, `allowance_used_up`, `not_available` (the status says available, the explanation 503s),
 /// `unusable` (502), `bad_text` (an answer text longer than the contract allows, which the app must refuse).
+///
+/// `POST /coach/brew_steps` (Help me brew, M15-T43) answers by the same modes: every mode that refuses an explanation
+/// refuses the step the same way, `offline` fails it like a lost connection, `not_coffee` answers without text, and the
+/// others answer `brewAnswerText` and use 3 credits. Every request is noted as `/coach/brew_steps#asked`. The guide waits
+/// 10 seconds between two requests; a UI test cannot, so `-CupmarkUITestBrewGuideGap <seconds>` shortens the gap.
 enum UITestCoach {
     static let argument = "-CupmarkUITestCoach"
     /// The credits left at the start of a launch.
     static let startingCredits = 42
     /// The text of the stub's answer.
     static let shopAnswerText = "The first bag shares the process and the roast of the coffees you rated highest, so it comes first."
+    /// The text of the stub's answer to a brew step.
+    static let brewAnswerText = "Take your time with this step and keep the movement slow and even."
     static let answerText = "A finer grind slows the water down, so it pulls out more sweetness and the sourness settles."
 
     private static let lock = NSLock()
@@ -53,7 +60,15 @@ enum UITestCoach {
 
     /// Whether the explanation request fails like a lost connection (the `offline` mode).
     static func failsOffline(method: String, path: String, arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
-        mode(arguments: arguments) == "offline" && method == "POST" && (path == "/coach/explanations" || path == "/coach/shop_explanations")
+        mode(arguments: arguments) == "offline" && method == "POST" && (path == "/coach/explanations" || path == "/coach/shop_explanations" || path == "/coach/brew_steps")
+    }
+
+    /// The shortened gap between two guide requests of a launch (`-CupmarkUITestBrewGuideGap <seconds>`), or nil.
+    static func guideGap(arguments: [String] = ProcessInfo.processInfo.arguments) -> TimeInterval? {
+        guard let index = arguments.firstIndex(of: "-CupmarkUITestBrewGuideGap"), index + 1 < arguments.endIndex else {
+            return nil
+        }
+        return TimeInterval(arguments[index + 1])
     }
 
     private static func json<Value: Encodable>(_ value: Value, status: Int = 200) -> (status: Int, body: Data) {
@@ -129,6 +144,33 @@ enum UITestCoach {
                 topic: mode == "not_coffee" ? .notCoffee : .tasting,
                 candidatePositions: request?.candidates.map(\.position) ?? [],
                 text: mode == "not_coffee" ? nil : shopAnswerText,
+                language: request?.language ?? .en,
+                creditsLeftThisMonth: creditsLeft,
+                creditsAllowanceThisMonth: allowance
+            ))
+        case ("POST", "/coach/brew_steps"):
+            UITestTraffic.note("/coach/brew_steps#asked")
+            guard paid else {
+                return refusal(.notEntitled, status: 403)
+            }
+            let request = body().flatMap { try? JSONDecoder().decode(API.CoachBrewStepRequest.self, from: $0) }
+            switch mode {
+            case "busy": return refusal(.busy, status: 409, retryAfter: 10)
+            case "short_window": return refusal(.shortWindowLimit, status: 429, retryAfter: 120)
+            case "day_limit": return refusal(.dayLimit, status: 429, retryAfter: 3_600)
+            case "allowance_used_up": return refusal(.allowanceUsedUp, status: 429)
+            case "not_available", "unavailable": return refusal(.notAvailable, status: 503)
+            case "brew_cap": return refusal(.brewCapReached, status: 409)
+            case "unusable": return refusal(.unusableAnswer, status: 502)
+            default: break
+            }
+            creditsLeft = max(0, creditsLeft - 3)
+            let left = max(0, (request?.stepTotal ?? 1) - (request?.stepIndex ?? 0) - 1)
+            return json(API.CoachBrewStep(
+                topic: mode == "not_coffee" ? .notCoffee : .process,
+                text: mode == "not_coffee" ? nil : (mode == "bad_text" ? String(repeating: "a", count: 601) : brewAnswerText),
+                brewSession: "01HZX0000000000000000000A",
+                stepsLeft: min(12, left),
                 language: request?.language ?? .en,
                 creditsLeftThisMonth: creditsLeft,
                 creditsAllowanceThisMonth: allowance

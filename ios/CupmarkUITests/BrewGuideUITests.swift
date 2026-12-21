@@ -1,0 +1,212 @@
+import XCTest
+
+/// "Help me brew" from the brew form (M15-T43, ADR 0078 addendum of 2026-12-20). The stub API answers the coach's routes by
+/// `-CupmarkUITestCoach <mode>`; `-CupmarkUITestCoachConsent on` seeds the person's yes and
+/// `-CupmarkUITestBrewGuideGap` shortens the 10 seconds between two requests. Methods are picked from the menu by their
+/// English label; nothing is typed (invariant 1). Taps of the guided brew: Add Brew, the menu, the method, Help me brew, six
+/// Next step, Done, Save. The repeat-brew path (Add Brew, Save, rate, save) does not change: the button is an extra row.
+final class BrewGuideUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    private func arguments(
+        _ mode: String,
+        entitlement: String = "trial",
+        consent: Bool = true,
+        extra: [String] = []
+    ) -> [String] {
+        var arguments = [
+            "-CupmarkUITestEntitlement", entitlement, "-CupmarkUITestCoach", mode, UITestKit.trafficArgument,
+            "-CupmarkUITestBrewGuideGap", "0.3",
+        ] + extra
+        if consent {
+            arguments += ["-CupmarkUITestCoachConsent", "on"]
+        }
+        return arguments
+    }
+
+    /// Add Brew, Espresso chosen from the menu.
+    @MainActor
+    private func openEspressoForm(_ app: XCUIApplication) {
+        let addBrew = app.buttons["home-add-brew"]
+        XCTAssertTrue(addBrew.waitForExistence(timeout: 30), "the home screen did not appear")
+        addBrew.tap()
+        XCTAssertTrue(app.buttons["brew-save"].waitForExistence(timeout: 15), "the brew form did not open")
+        let picker = UITestKit.element("brew-method", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(picker, in: app), "the method is not in reach")
+        picker.tap()
+        let espresso = app.buttons["Espresso (portafilter)"].firstMatch
+        XCTAssertTrue(espresso.waitForExistence(timeout: 10), "the method menu did not open")
+        espresso.tap()
+        XCTAssertTrue(app.buttons["brew-how-to"].waitForExistence(timeout: 10), "How to brew is not offered")
+    }
+
+    @MainActor
+    private func waitForStepCount(_ expected: String, in app: XCUIApplication) -> Bool {
+        let counter = UITestKit.element("guide-step-count", in: app)
+        let shown = NSPredicate(format: "label == %@", expected)
+        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: shown, object: counter)], timeout: 10) == .completed
+    }
+
+    @MainActor
+    private func tapWhenHittable(_ identifier: String, in app: XCUIApplication) {
+        let button = app.buttons[identifier]
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "no \(identifier)")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(button, in: app), "\(identifier) is not in reach")
+        XCTAssertGreaterThanOrEqual(button.frame.height, 44, "\(identifier) is smaller than 44 pt")
+        button.tap()
+    }
+
+    @MainActor
+    private func traffic(_ app: XCUIApplication) -> String {
+        UITestKit.element("ui-test-stub-traffic", in: app).label
+    }
+
+    @MainActor
+    private func waitForCoachText(in app: XCUIApplication) -> XCUIElement {
+        let text = UITestKit.element("guide-coach-text", in: app)
+        XCTAssertTrue(text.waitForExistence(timeout: 20), "no coach text on this step")
+        return text
+    }
+
+    // MARK: - With answers
+
+    /// The guide walks all seven steps of Espresso with the coach's text under its label, the credits fall by one answer
+    /// each, the fixed text stays on the safety steps, and after Done the brew is saved the same way.
+    @MainActor
+    func testTheGuideWalksEveryStepWithTheCoachsWordsAndTheBrewStillSaves() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: arguments("available"))
+        openEspressoForm(app)
+        XCTAssertTrue(app.buttons["brew-help"].waitForExistence(timeout: 10), "no Help me brew for a person in the trial")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["brew-help"], in: app))
+        app.buttons["brew-help"].tap()
+        XCTAssertTrue(waitForStepCount("Step 1 of 7", in: app), "the guide did not open at its first step")
+        XCTAssertFalse(app.buttons["coach-consent-agree"].exists, "the consent was seeded: no sheet")
+        XCTAssertFalse(app.buttons["guide-back"].exists, "no Back on the first step")
+        let first = waitForCoachText(in: app)
+        XCTAssertTrue(first.label.hasPrefix("Written by AI. It can be wrong."), "the label comes first: \(first.label)")
+        XCTAssertTrue(first.label.contains("Take your time with this step"), first.label)
+        XCTAssertTrue(UITestKit.element("tutorial-step-text", in: app).exists, "the first step is a safety step: its fixed text stays")
+        XCTAssertEqual(UITestKit.element("guide-credits", in: app).label, "39 coaching credits left this month")
+        for step in 2...7 {
+            tapWhenHittable("guide-next", in: app)
+            XCTAssertTrue(waitForStepCount("Step \(step) of 7", in: app), "the guide did not reach step \(step)")
+            _ = waitForCoachText(in: app)
+        }
+        XCTAssertFalse(app.buttons["guide-next"].exists, "the last step has Done, not Next")
+        // Back shows the kept answer at once and asks nothing: the traffic does not grow.
+        let asked = traffic(app)
+        tapWhenHittable("guide-back", in: app)
+        XCTAssertTrue(waitForStepCount("Step 6 of 7", in: app))
+        XCTAssertTrue(UITestKit.element("guide-coach-text", in: app).exists, "the kept answer shows on Back")
+        XCTAssertEqual(traffic(app), asked, "going back sent a request")
+        tapWhenHittable("guide-next", in: app)
+        tapWhenHittable("guide-done", in: app)
+        XCTAssertTrue(app.buttons["brew-save"].waitForExistence(timeout: 10), "Done did not return to the brew form")
+        app.buttons["brew-save"].tap()
+        XCTAssertTrue(app.buttons["rating-fold"].waitForExistence(timeout: 15), "the brew was not saved after Done")
+    }
+
+    /// The first use shows the consent sheet and sends nothing before the yes.
+    @MainActor
+    func testTheFirstUseShowsTheConsentAndSendsNothingBeforeTheYes() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: arguments("available", consent: false))
+        openEspressoForm(app)
+        tapWhenHittable("brew-help", in: app)
+        let agree = app.buttons["coach-consent-agree"]
+        XCTAssertTrue(agree.waitForExistence(timeout: 10), "no consent sheet at the first use")
+        XCTAssertFalse(traffic(app).contains("/coach/brew_steps"), "a request went out before a yes: \(traffic(app))")
+        agree.tap()
+        _ = waitForCoachText(in: app)
+    }
+
+    /// A no sends nothing and the guide goes on with the fixed texts.
+    @MainActor
+    func testANoSendsNothingAndTheGuideGoesOnWithTheFixedTexts() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: arguments("available", consent: false))
+        openEspressoForm(app)
+        tapWhenHittable("brew-help", in: app)
+        let decline = app.buttons["coach-consent-decline"]
+        XCTAssertTrue(decline.waitForExistence(timeout: 10), "no consent sheet")
+        decline.tap()
+        XCTAssertTrue(waitForStepCount("Step 1 of 7", in: app))
+        XCTAssertTrue(UITestKit.element("tutorial-step-text", in: app).waitForExistence(timeout: 5))
+        tapWhenHittable("guide-next", in: app)
+        XCTAssertTrue(waitForStepCount("Step 2 of 7", in: app))
+        XCTAssertFalse(UITestKit.element("guide-coach-text", in: app).exists)
+        XCTAssertFalse(traffic(app).contains("/coach/brew_steps"), traffic(app))
+    }
+
+    // MARK: - Every failure
+
+    /// With every request failing the fixed texts show on every step, with no error, and Done works.
+    @MainActor
+    func testWithEveryRequestFailingTheFixedTextsShowAndDoneWorks() throws {
+        for mode in ["not_available", "offline", "brew_cap"] {
+            let app = UITestKit.launch(screen: "shelf", extraArguments: arguments(mode))
+            openEspressoForm(app)
+            tapWhenHittable("brew-help", in: app)
+            XCTAssertTrue(waitForStepCount("Step 1 of 7", in: app), "\(mode): the guide did not open")
+            for step in 1...7 {
+                XCTAssertTrue(waitForStepCount("Step \(step) of 7", in: app), "\(mode): step \(step)")
+                XCTAssertTrue(UITestKit.element("tutorial-step-text", in: app).waitForExistence(timeout: 5), "\(mode): no fixed text on step \(step)")
+                XCTAssertFalse(UITestKit.element("guide-coach-text", in: app).exists, "\(mode): coach text on step \(step)")
+                XCTAssertFalse(UITestKit.element("brew-error", in: app).exists)
+                if step < 7 {
+                    tapWhenHittable("guide-next", in: app)
+                }
+            }
+            tapWhenHittable("guide-done", in: app)
+            XCTAssertTrue(app.buttons["brew-save"].waitForExistence(timeout: 10), "\(mode): Done did not return to the form")
+            app.terminate()
+        }
+    }
+
+    // MARK: - Who sees it
+
+    /// Free access sees How to brew and no Help me brew, and the coach is never asked.
+    @MainActor
+    func testFreeAccessSeesNoHelpMeBrewButton() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: arguments("available", entitlement: "free"))
+        openEspressoForm(app)
+        // Let the status read finish before looking for what must not be there.
+        XCTAssertTrue(UITestKit.element("brew-how-to", in: app).exists)
+        sleep(2)
+        XCTAssertFalse(app.buttons["brew-help"].exists, "a free person sees Help me brew")
+        XCTAssertFalse(traffic(app).contains("/coach/"), traffic(app))
+    }
+
+    /// A coach that says it is not available shows no button and no error.
+    @MainActor
+    func testACoachThatIsNotAvailableShowsNoButton() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: arguments("unavailable"))
+        openEspressoForm(app)
+        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["/coach/status": 1], in: app), "the status was not read")
+        XCTAssertFalse(app.buttons["brew-help"].exists)
+        XCTAssertFalse(UITestKit.element("brew-error", in: app).exists)
+    }
+
+    // MARK: - Text size and colour
+
+    /// At the largest accessibility size the buttons scroll with the card, stay at least 44 pt, and the colours of the
+    /// screen pass the contrast audit.
+    @MainActor
+    func testTheGuideKeepsItsButtonsAndPassesTheContrastAuditAtTheLargestTextSize() throws {
+        let app = UITestKit.launch(
+            screen: "shelf",
+            extraArguments: arguments("available", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        )
+        openEspressoForm(app)
+        tapWhenHittable("brew-help", in: app)
+        XCTAssertTrue(UITestKit.element("guide-step-count", in: app).waitForExistence(timeout: 15), "the guide did not open")
+        _ = waitForCoachText(in: app)
+        try app.performAccessibilityAudit(for: .contrast) { issue in
+            // Text the audit cannot place (no frame) is not judged.
+            issue.element?.frame == .zero
+        }
+        tapWhenHittable("guide-next", in: app)
+        XCTAssertTrue(waitForStepCount("Step 2 of 7", in: app))
+        XCTAssertTrue(app.buttons["guide-back"].waitForExistence(timeout: 5), "no Back on step 2")
+    }
+}

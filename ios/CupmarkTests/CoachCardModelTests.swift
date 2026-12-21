@@ -68,6 +68,10 @@ final class FakeCoachService: CoachService, Sendable {
         return try (next ?? .failure(.invalidResponse)).get()
     }
 
+    func explainBrewStep(_ request: API.CoachBrewStepRequest) async throws -> CoachBrewOutcome {
+        .refused(.notAvailable)
+    }
+
     func explainShop(_ request: API.CoachShopRequest) async throws -> CoachShopOutcome {
         state.change { $0.shopRequests.append(request) }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in

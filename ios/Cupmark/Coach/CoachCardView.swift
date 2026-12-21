@@ -119,14 +119,16 @@ enum CoachCreditsText {
 /// The consent sheet of the coach: what is sent, to whom and how to withdraw. "Agree and explain" asks once; "Not now"
 /// sends and stores nothing. It is not a text field.
 struct CoachConsentSheet: View {
+    var title: LocalizedStringKey = L10n.coachConsentTitle
     var message: LocalizedStringKey = L10n.coachConsentMessage
+    var agreeTitle: LocalizedStringKey = L10n.coachConsentAgree
     let agree: () -> Void
     let decline: () -> Void
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(L10n.coachConsentTitle)
+                Text(title)
                     .themeTitle(.title2)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
@@ -137,7 +139,7 @@ struct CoachConsentSheet: View {
                 Button {
                     agree()
                 } label: {
-                    ThemePillLabel(kind: .amber, title: L10n.coachConsentAgree)
+                    ThemePillLabel(kind: .amber, title: agreeTitle)
                 }
                 .buttonStyle(.titlePill(.amber))
                 .accessibilityIdentifier("coach-consent-agree")

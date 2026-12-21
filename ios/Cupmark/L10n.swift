@@ -171,6 +171,15 @@ enum L10n {
     static var brewWaterCup: LocalizedStringKey { "brew.water.cup" }
     static var brewWaterCupClear: LocalizedStringKey { "brew.water.cup.clear" }
     static var brewWaterType: LocalizedStringKey { "brew.water_type" }
+    static var brewGuideBack: LocalizedStringKey { "brew_guide.back" }
+    static var brewGuideButton: LocalizedStringKey { "brew_guide.button" }
+    static var brewGuideButtonHint: LocalizedStringKey { "brew_guide.button.hint" }
+    static var brewGuideConsentAgree: LocalizedStringKey { "brew_guide.consent.agree" }
+    static var brewGuideConsentMessage: LocalizedStringKey { "brew_guide.consent.message" }
+    static var brewGuideConsentTitle: LocalizedStringKey { "brew_guide.consent.title" }
+    static var brewGuideDone: LocalizedStringKey { "brew_guide.done" }
+    static var brewGuideNext: LocalizedStringKey { "brew_guide.next" }
+    static var brewGuideTitle: LocalizedStringKey { "brew_guide.title" }
     static func brewListAverage(_ mean: String) -> String { String(localized: "brew_list.average \(mean)") }
     static func brewListAverageSpoken(_ mean: String) -> String { String(localized: "brew_list.average_spoken \(mean)") }
     static var brewListDelete: LocalizedStringKey { "brew_list.delete" }

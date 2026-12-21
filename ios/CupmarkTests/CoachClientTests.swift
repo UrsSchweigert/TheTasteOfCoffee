@@ -157,6 +157,89 @@ final class CoachClientTests: XCTestCase {
         }
     }
 
+    private func brewStepRequest(question: String? = nil) throws -> API.CoachBrewStepRequest {
+        API.CoachBrewStepRequest(
+            vocabularyVersion: Vocabulary.version,
+            language: .de,
+            method: try XCTUnwrap(Vocabulary.Method(rawValue: "espresso")),
+            step: "pull_shot",
+            stepIndex: 5,
+            stepTotal: 7,
+            elapsedSeconds: 61,
+            brewSession: "01HZX0000000000000000000A",
+            doseDg: 180,
+            waterG: 360,
+            waterTempC: 93,
+            grindNormalised: 4.5,
+            brewTimeS: 28,
+            question: question
+        )
+    }
+
+    private func brewStepAnswer() -> API.CoachBrewStep {
+        API.CoachBrewStep(
+            topic: .process, text: "Start the timer with the pump.", brewSession: "01HZX0000000000000000000A",
+            stepsLeft: 6, language: .de, creditsLeftThisMonth: 30, creditsAllowanceThisMonth: 150
+        )
+    }
+
+    func testTheBrewStepRequestIsAPostToItsRouteWithIdsAndNumbersOnly() async throws {
+        let answer = brewStepAnswer()
+        let server = try StubServer { _ in StubResponse(status: 200, body: try JSONEncoder().encode(answer)) }
+        let outcome = try await client(server).explainBrewStep(try brewStepRequest())
+        XCTAssertEqual(outcome, .step(answer))
+        let sent = try XCTUnwrap(server.requests.first)
+        XCTAssertEqual(sent.method, "POST")
+        XCTAssertEqual(sent.path, "/coach/brew_steps")
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(sent.body)) as? [String: Any])
+        let allowed: Set<String> = ["vocabulary_version", "language", "method", "step", "step_index", "step_total", "elapsed_seconds", "brew_session", "dose_dg", "water_g", "water_temp_c", "grind_normalised", "brew_time_s", "machine_strength", "machine_amount"]
+        XCTAssertEqual(Set(object.keys), allowed.subtracting(["machine_strength", "machine_amount"]), "exactly the fields set, no question, nothing else")
+        XCTAssertNil(object["question"])
+        XCTAssertEqual(object["step"] as? String, "pull_shot")
+        XCTAssertEqual(object["step_index"] as? Int, 5)
+        XCTAssertEqual(object["brew_session"] as? String, "01HZX0000000000000000000A")
+    }
+
+    func testTheBrewStepQuestionIsEncodedOnlyWhenThereIsOneAndAddsNoOtherField() async throws {
+        let answer = brewStepAnswer()
+        let server = try StubServer { _ in StubResponse(status: 200, body: try JSONEncoder().encode(answer)) }
+        _ = try await client(server).explainBrewStep(try brewStepRequest())
+        _ = try await client(server).explainBrewStep(try brewStepRequest(question: "Wie fein?"))
+        let without = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(server.requests[0].body)) as? [String: Any])
+        let with = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(server.requests[1].body)) as? [String: Any])
+        XCTAssertNil(without["question"])
+        XCTAssertEqual(with["question"] as? String, "Wie fein?")
+        XCTAssertEqual(Set(with.keys).subtracting(["question"]), Set(without.keys), "the question is the only difference")
+    }
+
+    func testTheBrewStepRouteReadsRefusalsLikeTheOtherRoutesAndTheCapAsNotAvailable() async throws {
+        let cases: [(Int, API.CoachError, CoachRefusal)] = [
+            (409, API.CoachError(code: .brewCapReached), .notAvailable),
+            (409, API.CoachError(code: .busy, retryAfterSeconds: 7), .busy(retryAfterSeconds: 7)),
+            (429, API.CoachError(code: .shortWindowLimit, retryAfterSeconds: 90), .shortWindowLimit(retryAfterSeconds: 90)),
+            (429, API.CoachError(code: .dayLimit, retryAfterSeconds: 3_600), .dayLimit(retryAfterSeconds: 3_600)),
+            (429, API.CoachError(code: .allowanceUsedUp), .allowanceUsedUp),
+            (403, API.CoachError(code: .noConsent), .noConsent),
+            (503, API.CoachError(code: .notAvailable), .notAvailable),
+            (502, API.CoachError(code: .unusableAnswer), .unusableAnswer),
+        ]
+        for (status, error, expected) in cases {
+            let server = try StubServer { _ in StubResponse(status: status, body: try JSONEncoder().encode(error)) }
+            let outcome = try await client(server).explainBrewStep(try brewStepRequest())
+            XCTAssertEqual(outcome, .refused(expected), "\(status) \(error.code)")
+        }
+        let broken = try StubServer { _ in StubResponse(status: 200, body: Data("{}".utf8)) }
+        let unusable = try await client(broken).explainBrewStep(try brewStepRequest())
+        XCTAssertEqual(unusable, .refused(.unusableAnswer))
+        let offline = try StubServer { _ in throw URLError(.notConnectedToInternet) }
+        do {
+            _ = try await client(offline).explainBrewStep(try brewStepRequest())
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertEqual(error as? APIError, .transport(.notConnectedToInternet))
+        }
+    }
+
     func testTheTextRulesFollowTheContract() {
         XCTAssertEqual(CoachAnswerText.usable("  Grind finer. "), "Grind finer.")
         XCTAssertNil(CoachAnswerText.usable(nil))

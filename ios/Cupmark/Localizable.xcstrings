@@ -613,6 +613,168 @@
         }
       }
     },
+    "brew_guide.back" : {
+      "comment" : "Help me brew, button to the step before.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        }
+      }
+    },
+    "brew_guide.button" : {
+      "comment" : "Brew form, next to How to brew. Opens Help me brew, the step-by-step guide worded by the AI coach; shown only for paid or trial access while the coach is available.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilf mir beim Brühen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help me brew"
+          }
+        }
+      }
+    },
+    "brew_guide.button.hint" : {
+      "comment" : "Brew form. VoiceOver hint of the Help me brew button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet eine Anleitung Schritt für Schritt. Der KI-Coach formuliert jeden Schritt. Es wird nichts gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens a step-by-step guide. The AI coach words each step. Nothing is saved."
+          }
+        }
+      }
+    },
+    "brew_guide.consent.agree" : {
+      "comment" : "Consent sheet of Help me brew. Gives the consent and starts the guide.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zustimmen und starten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agree and start"
+          }
+        }
+      }
+    },
+    "brew_guide.consent.message" : {
+      "comment" : "Consent sheet of Help me brew: what is sent, to whom, and how to withdraw. The same consent flag as the coach card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um jeden Schritt deines Brews zu formulieren, sendet die App nur Kennungen und Zahlen an Amazon Bedrock in der EU: die Methode, den Schritt und seine Stelle in der Liste, die Sekunden seit dem Öffnen der Anleitung, deine Brew-Werte (Dosis, Wasser, Temperatur, Mahlgrad und Zeit) und die Sprache. Nie dein Name, Packungsnamen, Notizen, Fotos oder dein Ort. Die Schritte und Timer bleiben deine: Der Coach startet, stoppt oder ändert sie nie. Die Antwort gibt keinen Rat zur Gesundheit. Sie wird von einer KI geschrieben und kann falsch sein. Es wird nichts gespeichert. Du kannst deine Zustimmung jederzeit in den Einstellungen zurücknehmen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To word each step of your brew, the app sends only ids and numbers to Amazon Bedrock in the EU: the method, the step and its place in the list, the seconds since you opened the guide, your brew numbers (dose, water, temperature, grind and time) and the language. It never sends your name, bag names, notes, photos or place. The steps and timers stay yours: the coach never starts, stops or changes them. The answer gives no health advice. It is written by an AI and can be wrong. Nothing is saved. You can withdraw your consent any time in Settings."
+          }
+        }
+      }
+    },
+    "brew_guide.consent.title" : {
+      "comment" : "Consent sheet of Help me brew, title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soll der KI-Coach dich durch das Brühen führen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let the AI coach guide your brew?"
+          }
+        }
+      }
+    },
+    "brew_guide.done" : {
+      "comment" : "Help me brew, button on the last step; closes the guide. Nothing was saved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "brew_guide.next" : {
+      "comment" : "Help me brew, button to the next step.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächster Schritt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next step"
+          }
+        }
+      }
+    },
+    "brew_guide.title" : {
+      "comment" : "Help me brew screen, navigation title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilf mir beim Brühen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help me brew"
+          }
+        }
+      }
+    },
     "coach.answer.label" : {
       "comment" : "Coach card. The label above every answer; VoiceOver reads it before the answer.",
       "extractionState" : "manual",

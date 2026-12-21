@@ -184,11 +184,17 @@ struct TutorialScreen: View {
 /// One step: a card with the picture (when the step has one) above the step's text. The page around it scrolls when the
 /// text is long. The card is on `Surface`, as the onboarding's steps are: text drawn straight on the marble sits on its
 /// light veins and failed the contrast audit.
-private struct TutorialCard: View {
+///
+/// "Help me brew" (M15-T43) uses the same card: `coachText` is the coach's words for the step, shown above the fixed
+/// text with the AI label (VoiceOver reads the label first), and `showsText` is false when the coach's text stands in
+/// place of the fixed text.
+struct TutorialCard: View {
     let text: TutorialStepText
     let picture: TutorialPictureSource?
     let remoteImage: (String) -> UIImage?
     let maxPictureHeight: CGFloat
+    var coachText: String?
+    var showsText = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -202,12 +208,29 @@ private struct TutorialCard: View {
                     .accessibilityHidden(true)
                     .accessibilityIdentifier("tutorial-picture")
             }
-            stepText
-                .font(.title3)
-                .foregroundStyle(Theme.textPrimary)
+            if let coachText {
+                // The label first, then the text: VoiceOver reads them in this order as one element.
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.coachAnswerLabel)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                    Text(verbatim: coachText)
+                        .font(.title3)
+                        .foregroundStyle(Theme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("tutorial-step-text")
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("guide-coach-text")
+            }
+            if showsText {
+                stepText
+                    .font(coachText == nil ? .title3 : .body)
+                    .foregroundStyle(Theme.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("tutorial-step-text")
+            }
         }
         .themeCardPanel()
     }
