@@ -4644,18 +4644,6 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 | alone (dev rollout) | M22-T17 | lead, dev only |
 | alone (human) | M22-T18 | lawyer walkthrough |
 
-### M22-T3 Contract: the answers, the offers and the AI terms on the profile
-- status: todo
-- owner: contract-keeper
-- batch: alone (contract)
-- depends: M22-T1
-- implements: ADR 0112, 0113, 0114; docs/04 (Profile); `contracts/openapi.yaml`
-- acceptance:
-  - `Consent` gets optional booleans `contribute_roaster_talks` and `offers` (default false; a PUT that omits them sets false, the safe direction, like `contribute_shelf_statistics`) and optional integers `agreements_version` and `ai_terms_version` (minimum 1, from the text file; never a string). `contribute_to_aggregates`, `contribute_shelf_statistics` and `ai_coach` descriptions say which answer they are and that with the sharing switch on the server counts a person only with all three. The profile response gets a read-only `agreements` object: `answered_at` and `ai_terms_at` (server-set date-times; a client cannot write them, a body with them is 400), plus the two versions echoed back.
-  - `sharing_opt_out` and the computed `sharing` stay in the contract, described "superseded in the preview by ADR 0112, removed in M22-F3"; nothing is deleted.
-  - API minor version rises; export columns for the new fields; generated zod schemas, export columns and `ios/Cupmark/Generated/API.swift` regenerated, not edited by hand; no new string field.
-  - Tests: contract tests for optional fields, absent means false, a string version is refused, a client-written date is 400; `scripts/ios-api.test.mjs`; `scripts/check-no-free-text.sh`.
-
 ### M22-T4 Backend: store the answers, versions and dates
 - status: todo
 - owner: backend-engineer
@@ -4666,6 +4654,7 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
   - `PUT /profile` stores the new booleans and versions; the user id comes only from the token (a body with a user id is 400); `answered_at` is set by the server when any of the four answers changes, `ai_terms_at` when `ai_coach` or `ai_terms_version` changes; the answer carries the `agreements` object. With the sharing switch off the route behaves as today (a test over the old fixtures).
   - The consent audit line (M20-T3) covers each new flag and the versions, ids and booleans only, no text; the export carries the columns; account deletion removes the fields with the profile (existing deletion test extended).
   - Tests on a fake store and DynamoDB Local where available: first write, change one answer, omit a field, replayed PUT, a body with `answered_at` (400); `npm test` in `backend/`; `scripts/check-no-free-text.sh`.
+  - From the review of the contract: the PUT omits `contribute_roaster_talks` and `offers` means false, implemented and tested in `repository-profile.ts`; a client-written `agreements` object or date is a 400 over HTTP (a handler test); the two server-set dates are stored personal data, so the export gets `agreements_answered_at` and `ai_terms_at` columns (an additive minor bump), or an ADR note says why not.
 
 ### M22-T5 Backend: a person counts only with all three answers
 - status: todo

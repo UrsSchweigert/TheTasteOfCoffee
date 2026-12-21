@@ -916,6 +916,10 @@ export const ConsentSchema = z.strictObject({
   coach_review: z.boolean().optional(),
   sharing_opt_out: z.boolean().optional(),
   contribute_shelf_statistics: z.boolean().optional(),
+  contribute_roaster_talks: z.boolean().optional(),
+  offers: z.boolean().optional(),
+  agreements_version: z.int().min(1).max(1000).optional(),
+  ai_terms_version: z.int().min(1).max(1000).optional(),
 });
 export type Consent = z.infer<typeof ConsentSchema>;
 
@@ -959,11 +963,20 @@ export const SharingSchema = z.strictObject({
 });
 export type Sharing = z.infer<typeof SharingSchema>;
 
+export const AgreementsSchema = z.strictObject({
+  answered_at: TimestampSchema.optional(),
+  ai_terms_at: TimestampSchema.optional(),
+  agreements_version: z.int().min(1).max(1000).optional(),
+  ai_terms_version: z.int().min(1).max(1000).optional(),
+});
+export type Agreements = z.infer<typeof AgreementsSchema>;
+
 export const ProfileSchema = z.strictObject({
   locale: LocaleSchema,
   consent: ConsentSchema,
   entitlement: EntitlementSchema.optional(),
   sharing: SharingSchema.optional(),
+  agreements: AgreementsSchema.optional(),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
@@ -1472,6 +1485,7 @@ export const componentSchemas = {
   Consent: ConsentSchema,
   ProfileInput: ProfileInputSchema,
   Profile: ProfileSchema,
+  Agreements: AgreementsSchema,
   Sharing: SharingSchema,
   EntitlementState: EntitlementStateSchema,
   SubscriptionProduct: SubscriptionProductSchema,
