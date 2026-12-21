@@ -30,7 +30,7 @@ enum BrewGuideQuestionText {
     /// The text to send, or nil when it does not fit. The caller keeps nothing of it afterwards.
     static func usable(_ text: String) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed.count <= maximumLength else {
+        guard !trimmed.isEmpty, trimmed.unicodeScalars.count <= maximumLength else {
             return nil
         }
         for scalar in trimmed.unicodeScalars {
@@ -323,6 +323,12 @@ final class BrewGuideModel {
     var canAskQuestion: Bool {
         coachIsOffered && consent == .ready && hasRoom && attempted.contains(index) && !isRequesting
             && gapRemaining() <= 0 && !questionAsked.contains(index)
+    }
+
+    /// The question field is shown on the current step: the coach is on for this brew, the cap leaves room and this step
+    /// has not asked a question yet (one question per step; the field closes after its answer).
+    var offersQuestion: Bool {
+        coachIsOffered && consent == .ready && hasRoom && index < Self.maximumRequests && !questionAsked.contains(index)
     }
 
     /// Sends the typed question of the current step as one request. The question is a parameter of this call alone: it

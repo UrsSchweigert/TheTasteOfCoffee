@@ -14,8 +14,9 @@ struct BrewGuideLaunch: Identifiable {
 /// Each step shows its picture (as the tutorial does) and, when the coach has worded it, the coach's text with the label
 /// "Written by AI. It can be wrong." (VoiceOver reads the label first). On any failure the step shows its fixed tutorial
 /// text, with no error sentence; a safety step shows its fixed text as well. Back, Next step and Done are at least 44 pt
-/// and never wait for the coach. The credits left show as on the card. The first use shows the consent sheet. There is no
-/// text field here (the question field is M15-T48). Nothing is saved or synced; the brew is saved the same way after Done.
+/// and never wait for the coach. The credits left show as on the card. The first use shows the consent sheet. The question
+/// field (M15-T48, ADR 0109) is `BrewQuestionField`; its text is cleared when the step changes, after Ask, on Done, in the
+/// background and when the screen closes. Nothing is saved or synced; the brew is saved the same way after Done.
 ///
 /// Text never sits straight on the marble: the method's name is on a plate, the step on a card, the counter and the buttons
 /// on a solid strip. At the accessibility text sizes the name, the counter and the buttons scroll with the card.
@@ -27,6 +28,9 @@ struct BrewGuideScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
+    /// The typed question of the step on screen (ADR 0109): in memory here only, cleared as the type says.
+    @State private var question = BrewQuestionDraft()
 
     private var guide: BrewGuideModel { launch.guide }
     private var tutorial: TutorialModel { launch.tutorial }
@@ -47,6 +51,7 @@ struct BrewGuideScreen: View {
                             methodHeader
                         }
                         card
+                        questionBlock
                         if scrollsControls {
                             strip
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -84,9 +89,61 @@ struct BrewGuideScreen: View {
         .onAppear {
             guide.start()
         }
+        .onChange(of: guide.index) {
+            question.clear()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active {
+                question.clear()
+            }
+        }
         .onDisappear {
+            question.clear()
             guide.stop()
         }
+    }
+
+    /// The step's answer to the typed question, or the field while this step may still ask one.
+    @ViewBuilder
+    private var questionBlock: some View {
+        if let answer = guide.questionAnswers[guide.index] {
+            VStack(alignment: .leading, spacing: 4) {
+                switch answer {
+                case .text(let text):
+                    Text(L10n.coachAnswerLabel)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                    Text(verbatim: text)
+                        .font(.body)
+                        .foregroundStyle(Theme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                case .notCoffee:
+                    Text(L10n.brewQuestionNotCoffee)
+                        .font(.body)
+                        .foregroundStyle(Theme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("guide-question-answer")
+            .themeCardPanel()
+        } else if guide.offersQuestion {
+            // The Ask button's state depends on the clock (the 10 second gap), so it is looked at once a second.
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                BrewQuestionField(draft: question, canAsk: guide.canAskQuestion) {
+                    sendQuestion()
+                }
+            }
+            .themeCardPanel()
+        }
+    }
+
+    /// Sends the question and clears it at once: the guide keeps only the answer.
+    private func sendQuestion() {
+        guard let text = question.take() else { return }
+        guide.askQuestion(text)
+        question.clear()
     }
 
     private var card: some View {
@@ -159,6 +216,7 @@ struct BrewGuideScreen: View {
             Spacer()
             if guide.isLast {
                 Button {
+                    question.clear()
                     guide.done()
                     dismiss()
                 } label: {

@@ -217,6 +217,13 @@ enum L10n {
     static var brewPhotosPick: LocalizedStringKey { "brew_photos.pick" }
     static func brewPhotosSummary(_ count: String, of limit: String, bundle: Bundle = .main) -> String { String(localized: "brew_photos.summary \(count) \(limit)", bundle: bundle) }
     static var brewPhotosTake: LocalizedStringKey { "brew_photos.take" }
+    static var brewQuestionAsk: LocalizedStringKey { "brew_question.ask" }
+    static var brewQuestionAskHint: LocalizedStringKey { "brew_question.ask.hint" }
+    static func brewQuestionCount(_ typed: String, _ limit: String, bundle: Bundle = .main) -> String { String(localized: "brew_question.count \(typed) \(limit)", bundle: bundle) }
+    static var brewQuestionHint: LocalizedStringKey { "brew_question.hint" }
+    static var brewQuestionLabel: LocalizedStringKey { "brew_question.label" }
+    static var brewQuestionLimitReached: String { String(localized: "brew_question.limit_reached") }
+    static var brewQuestionNotCoffee: LocalizedStringKey { "brew_question.not_coffee" }
     static func buttonOffValue(_ reason: LocalizedStringKey) -> Text { Text("button.off.value \(Text(reason))") }
     static var catalogueCoffee: LocalizedStringKey { "catalogue.coffee" }
     static var catalogueCoffeeAddToShelf: LocalizedStringKey { "catalogue.coffee.add_to_shelf" }

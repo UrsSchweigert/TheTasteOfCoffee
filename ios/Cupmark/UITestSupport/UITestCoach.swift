@@ -27,6 +27,8 @@ enum UITestCoach {
     static let shopAnswerText = "The first bag shares the process and the roast of the coffees you rated highest, so it comes first."
     /// The text of the stub's answer to a brew step.
     static let brewAnswerText = "Take your time with this step and keep the movement slow and even."
+    /// The text of the stub's answer to a typed question at a brew step (ADR 0109).
+    static let brewQuestionAnswerText = "A slightly finer grind will slow the flow."
     static let answerText = "A finer grind slows the water down, so it pulls out more sweetness and the sourness settles."
 
     private static let lock = NSLock()
@@ -168,7 +170,7 @@ enum UITestCoach {
             let left = max(0, (request?.stepTotal ?? 1) - (request?.stepIndex ?? 0) - 1)
             return json(API.CoachBrewStep(
                 topic: mode == "not_coffee" ? .notCoffee : .process,
-                text: mode == "not_coffee" ? nil : (mode == "bad_text" ? String(repeating: "a", count: 601) : brewAnswerText),
+                text: mode == "not_coffee" ? nil : (mode == "bad_text" ? String(repeating: "a", count: 601) : (request?.question != nil ? brewQuestionAnswerText : brewAnswerText)),
                 brewSession: "01HZX0000000000000000000A",
                 stepsLeft: min(12, left),
                 language: request?.language ?? .en,

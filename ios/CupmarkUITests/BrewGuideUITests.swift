@@ -209,4 +209,90 @@ final class BrewGuideUITests: XCTestCase {
         XCTAssertTrue(waitForStepCount("Step 2 of 7", in: app))
         XCTAssertTrue(app.buttons["guide-back"].waitForExistence(timeout: 5), "no Back on step 2")
     }
+
+    // MARK: - The typed question (M15-T48, ADR 0109)
+
+    /// Opens the guide on step 1 of Espresso with the first step answered and the Ask button's gap passed.
+    @MainActor
+    private func openGuideReadyToAsk(_ app: XCUIApplication, coachWordsStep: Bool = true) {
+        openEspressoForm(app)
+        tapWhenHittable("brew-help", in: app)
+        XCTAssertTrue(waitForStepCount("Step 1 of 7", in: app))
+        if coachWordsStep {
+            _ = waitForCoachText(in: app)
+        } else {
+            XCTAssertTrue(UITestKit.poll(timeout: 15) { self.traffic(app).contains("/coach/brew_steps") }, "the step was not asked")
+        }
+    }
+
+    @MainActor
+    private func waitUntilEnabled(_ element: XCUIElement) -> Bool {
+        let enabled = NSPredicate(format: "isEnabled == true")
+        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: enabled, object: element)], timeout: 15) == .completed
+    }
+
+    /// Type, Ask, the answer shows under its AI label, the field is gone for the step, and after Next the field is empty.
+    @MainActor
+    func testTypeAskAnswerShownAndTheFieldIsEmptyAfterNext() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: arguments("available"))
+        openGuideReadyToAsk(app)
+        let field = app.textFields["guide-question"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(field, in: app), "no question field")
+        let ask = app.buttons["guide-question-ask"]
+        XCTAssertFalse(ask.isEnabled, "Ask is on while the field is empty")
+        XCTAssertGreaterThanOrEqual(ask.frame.height, 44)
+        field.tap()
+        field.typeText("Is my grind too fine?")
+        XCTAssertEqual(UITestKit.element("guide-question-count", in: app).label, "21 of 300 characters")
+        XCTAssertTrue(waitUntilEnabled(ask), "Ask did not turn on")
+        ask.tap()
+        let answer = UITestKit.element("guide-question-answer", in: app)
+        XCTAssertTrue(answer.waitForExistence(timeout: 20), "no answer to the question")
+        XCTAssertTrue(answer.label.hasPrefix("Written by AI. It can be wrong."), answer.label)
+        XCTAssertTrue(answer.label.contains("A slightly finer grind"), answer.label)
+        XCTAssertFalse(app.textFields["guide-question"].exists, "one question per step: the field closes")
+        tapWhenHittable("guide-next", in: app)
+        XCTAssertTrue(waitForStepCount("Step 2 of 7", in: app))
+        let next = app.textFields["guide-question"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(next, in: app), "the next step has its own field")
+        XCTAssertEqual(UITestKit.element("guide-question-count", in: app).label, "0 of 300 characters")
+    }
+
+    /// The 301st character is not accepted, and a typed text is gone after the step changes.
+    @MainActor
+    func testTheFieldStopsAt300AndIsEmptyAfterTheStepChanges() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: arguments("available"))
+        openGuideReadyToAsk(app)
+        let field = app.textFields["guide-question"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(field, in: app))
+        field.tap()
+        field.typeText(String(repeating: "a", count: 305))
+        let counter = UITestKit.element("guide-question-count", in: app)
+        XCTAssertEqual(counter.label, "300 of 300 characters")
+        XCTAssertEqual((field.value as? String)?.count, 300, "the 301st character was accepted")
+        tapWhenHittable("guide-next", in: app)
+        XCTAssertTrue(waitForStepCount("Step 2 of 7", in: app))
+        XCTAssertEqual(UITestKit.element("guide-question-count", in: app).label, "0 of 300 characters")
+        tapWhenHittable("guide-back", in: app)
+        XCTAssertTrue(waitForStepCount("Step 1 of 7", in: app))
+        XCTAssertEqual(UITestKit.element("guide-question-count", in: app).label, "0 of 300 characters", "the text came back with Back")
+    }
+
+    /// A refused question leaves the fixed text and no error banner.
+    @MainActor
+    func testAQuestionThatFailsLeavesTheFixedTextAndNoError() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: arguments("not_coffee"))
+        openGuideReadyToAsk(app, coachWordsStep: false)
+        let field = app.textFields["guide-question"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(field, in: app))
+        field.tap()
+        field.typeText("What is the capital of France?")
+        let ask = app.buttons["guide-question-ask"]
+        XCTAssertTrue(waitUntilEnabled(ask))
+        ask.tap()
+        XCTAssertTrue(UITestKit.element("guide-question-answer", in: app).waitForExistence(timeout: 20))
+        XCTAssertEqual(UITestKit.element("guide-question-answer", in: app).label, "I can only help with coffee.")
+        XCTAssertTrue(UITestKit.element("tutorial-step-text", in: app).exists)
+        XCTAssertFalse(UITestKit.element("brew-error", in: app).exists)
+    }
 }

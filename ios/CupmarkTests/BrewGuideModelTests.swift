@@ -583,4 +583,29 @@ final class BrewGuideModelTests: XCTestCase {
         XCTAssertFalse(rig.model.askQuestion("Hello?"))
         XCTAssertEqual(rig.service.requests.count, 0)
     }
+
+    func testTheFieldIsOfferedOnlyWhileTheStepMayAskAQuestion() async throws {
+        let rig = try makeRig([answer("Step text."), answer("About the grind.")])
+        XCTAssertFalse(rig.model.canAskQuestion)
+        rig.model.start()
+        try await eventually { rig.model.answers[0] != nil }
+        XCTAssertTrue(rig.model.offersQuestion)
+        rig.clock.advance(by: 10)
+        XCTAssertTrue(rig.model.askQuestion("Finer?"))
+        XCTAssertFalse(rig.model.offersQuestion, "one question per step")
+        XCTAssertFalse(rig.model.canAskQuestion, "a request is on its way")
+        try await eventually { rig.model.questionAnswers[0] != nil }
+        let off = try makeRig(availability: .unavailable)
+        off.model.start()
+        XCTAssertFalse(off.model.offersQuestion)
+    }
+
+    func testTheCountsTheEmojiOfTheQuestionAsCodePoints() async throws {
+        let rig = try makeRig([answer()])
+        rig.model.start()
+        try await eventually { rig.model.answers[0] != nil }
+        rig.clock.advance(by: 10)
+        XCTAssertFalse(rig.model.askQuestion(String(repeating: "\u{1F468}\u{200D}\u{1F469}", count: 200)), "600 code points")
+        XCTAssertTrue(rig.model.askQuestion(String(repeating: "\u{1F600}", count: 300)))
+    }
 }
