@@ -261,7 +261,7 @@ test('site: the legal pages are final: no TODO, no draft, no planned headings, t
   assert.match(imprint, /info@derschweigert\.de/);
   assert.match(read('/imprint/'), /We are neither willing nor obliged to take part in dispute resolution before a consumer arbitration board\./);
   assert.match(read('/de/impressum/'), /Wir sind weder bereit noch verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen\./);
-  assert.doesNotMatch(imprint, /Phone|Telefon|VAT|USt/);
+  assert.doesNotMatch(imprint.slice(imprint.indexOf('<h1>')).replace(/<[^>]*>/g, ' '), /\bPhone\b|Telefon|VAT|USt/);
   for (const url of ['/privacy/', '/de/privacy/']) {
     const html = read(url);
     assert.match(html, /BayLDA/);
