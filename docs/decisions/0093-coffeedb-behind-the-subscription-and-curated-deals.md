@@ -187,3 +187,6 @@ ADR 0046 gets an addendum with the new rows of its matrix. docs/04 (F1 step 4, "
 1. The dev-only entitlement override of point 12, only if trial and sandbox purchases prove too slow for testers.
 2. A shop's own mark on a deal card (a picture the operator uploads), not wanted now: no picture on deals.
 3. A free sample: one CoffeeDB coffee a day for free people, if CoffeeDB's agreement allows it.
+
+## Addendum (2026-12-21): ADR 0111
+The number is 5 since ADR 0111 (owner, 2026-12-21).

@@ -4556,3 +4556,345 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
 - needs: human. After the lawyer's go: the approved words go into the privacy and terms pages (`site/index.html`, `site/de/index.html`, a pull request the lead prepares), the owner enters the App Privacy answers in App Store Connect, and the owner agrees to turn the server switch on in prod (parameter value, owner's prod approval as for any prod deploy) and to build the app with the build switch on. The retired opt-in text stays on the pages until then. A `human` issue lists these steps.
 - acceptance:
   - The pages, the App Privacy answers and both switches match the approved text on the same day; the owner has read the dev run first; a test in `scripts/site.test.mjs` pins the changed page text if the counts there change.
+
+
+---
+
+## M21 Minimum of 5 distinct raters (owner decision 2026-12-21: invariant 4 goes from 3 to 5; supersedes the number of ADR 0079)
+
+Goal: every aggregate, community number, ranking and top recipe needs 5 distinct raters, in the contract, the backend, the app, the docs and the site. `MIN_RATERS` in `backend/src/aggregation/config.ts` is the one source on the server; `CommunityState.minimumRaters` is the one copy in the app; no test or document invents a new hard-coded 5 (tests import the constant or use `MIN_RATERS - 1`). Not changed: `TOP_MIN_METHOD_RATERS` = 20 (quality floor, ADR 0047), the burst rule (5 brews in 60 seconds, ADR 0035, anti-abuse), `STRAIGHT_LINING_MIN_BREWS`, and the operator-only shelf statistics of ADR 0086 (exact numbers below the minimum, admin panel only).
+
+Reading (checked by search on 2026-12-21; do not trust it, search again at the start of each task): server: `config.ts` (MIN_RATERS), used by `rebuild/rebuild.ts` (an item below it is not written), `repository/aggregate-read.ts` (the read side: "withheld below MIN_RATERS", so stored items with 3 or 4 raters are hidden at once on deploy), `aggregate-repository.ts`, `ranking-read.ts`, `api/community.ts`, `api/rankings.ts`, `api/top-recipes.ts`. The nightly rebuild does not need to delete stored items: it stops writing items below the minimum, old ones age out after `MAX_AGE_DAYS` (3) and the read side already withholds them. No data is deleted. Ranking lists (written by the rebuild) filter through `readAggregate`, so a bean with 3 or 4 raters leaves the list at once on the read side and for good after the next nightly run. Tests with 3 or 4 hard-coded: `backend/test/aggregation/{config,beans,brew-move,rebuild,rebuild-oracle-examples,top-groups}.test.ts`, `support/oracle.ts`, `oracle-fixture.ts`, `backend/test/api/{community,rankings,shelf-community,top-recipes}.test.ts`, `backend/test/repository/{aggregate-batch-read,aggregate-repository,aggregate-structure,top-aggregate}.test.ts`, `backend/test/integration/community.test.ts`, `backend/test/handlers/nightly-sharing.test.ts`, `backend/test/replay/{history.ts,replay.test.ts}`, `backend/test/seed-dev-test-data.test.ts`. Contract: `contracts/openapi.yaml` (`RaterTotal.minimum: 3` and about 14 descriptions "3 raters"), `contracts/admin.openapi.yaml` (the sentence about the exception), `contracts/README.md`, `contracts/test/{openapi,shelf-community,admin,shelf-stats}.test.mjs`, generated schemas and `ios/Cupmark/Generated/API.swift`. Dev: `scripts/seed-dev-test-data.mjs` has its own `MIN_RATERS = 3` (a second copy; `--raters` must be 3 to MAX) and ADR 0085 says 3. App: `CommunityState.swift` (`minimumRaters = 3`, used by `ShelfCommunity`, `ExploreBeanModel`, `ExploreRankingsModel`), comments in `ExploreBeanScreen`, `ExploreScreen`, `ShelfCommunityPanel`; `Localizable.xcstrings` (about 29 hits: "at least 3 people/raters", "Gezeigt, sobald mindestens 3 Personen bewertet haben", the two consent texts and the roaster sentence, the ranges footnote, the explore footer, the sharing-agreement strings), `ios/README.md`, tests `NotEnoughRatersTests`, `CommunityNumbersTests`, `ShelfCommunityTests`, `CoffeeAveragesDiagramTests`, `WhatsNewTests`, UI tests `ExploreUITests`, `CommunityNumbersUITests`, `CommunityBeforeRatingUITests`, `SmallPhoneLayoutUITests`, `RoastersNearMeUITests`. Docs: `CLAUDE.md` (invariant 4), `.claude/agents/backend-engineer.md` line 18, `.claude/agents/reviewer.md` line 21, `docs/02-usp.md`, `docs/04-specification.md` (about 15 lines), `docs/05-system-design.md` (about 6), `docs/08-monetization-strategy.md` (coverage gate and ranking rule), `docs/design/{community-on-your-bags,sharing-always-on-texts,privacy-lawyer-checklist}.md`, `backend/README.md`, `admin/README.md`, `ios/README.md`, `contracts/README.md`. Site: `site/{index,privacy,terms}` and `site/de/...` (say "three different people") and `scripts/site.test.mjs` (asserts "three"). Old What's new text of release 1 ("once three of them have rated", `whats_new.r1.*`) is history and stays.
+
+ADRs: new ADR 0111 (check the highest number at the start; 0109 on 2026-12-21) supersedes the number in ADR 0079 (0079 stays, status line "superseded in part by 0111"; the privacy trade-off section is repeated for 5, which is safer than 3, so the trade-off gets weaker, not worse). Addendum (one line, "the number is 5 since ADR 0111"): 0086 (its exception reads "below 3 people"; it stays an exception to the new minimum), 0098 (3 quoted three times), 0081 (roaster combined numbers "at least 3"), 0083 (the launch text "from 3 distinct raters"), 0093 and 0094 (invariant list "3 raters. Unchanged"), 0085 (made-up raters), 0102 (quotes 3 four times). No addendum (a pointer in ADR 0079 is enough, they already say "ADR 0079 supersedes"): 0053, 0087 (superseded by 0102), 0073, 0089, 0104, 0105 and the ten ADRs named in 0079's "supersedes in part" line.
+
+What a person sees: a coffee that had 3 or 4 raters shows the existing "not enough ratings" state, with no number, no count and no ring, because the server never sends a count below the minimum (ADR 0098) and the app guard (`minimumRaters`) also hides an older cached answer. Under the bags on the shelf nothing shows (owner 2026-12-18, `ShelfCommunity`). Wording of the sentence (proposed, en/de, du form): "Community numbers appear once 5 people have rated this coffee." / "Community-Werte erscheinen, sobald 5 Personen diesen Kaffee bewertet haben." The footers: "Shown when at least 5 people rated." / "Gezeigt, sobald mindestens 5 Personen bewertet haben." In the first weeks fewer coffees have numbers and each appears later, so the community feels emptier at the start (ADR 0083 already treats "empty at launch" as the normal case, "community data is growing").
+
+### M21-T2 Contract: the minimum of 5 in the API description
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract change)
+- depends: M21-T1
+- implements: ADR 0111; docs/04 (community numbers); `contracts/openapi.yaml`
+- acceptance:
+  - `RaterTotal.minimum` is 5 and every description in `contracts/openapi.yaml` that says "3 raters" or "at least 3 distinct raters" (about 14 places: bean community, top recipes, rankings, shelf community, intensities, status texts) says 5; `contracts/admin.openapi.yaml` keeps its exception sentence ("also below 5 people"); API version bumped (minor); `contracts/README.md` updated.
+  - The generated schemas and `ios/Cupmark/Generated/API.swift` are regenerated, not edited by hand; `contracts/test/*.test.mjs` that assert a number assert 5 (read from the one place the check script uses, or the schema), and a response example with `raters` 3 or 4 is rejected by the schema test.
+  - Search of `contracts/` for "3 raters", "three raters" and "at least 3" finds only unrelated hits (for example "at most 3 notes").
+  - Tests: `npm test` in `contracts/`, the openapi check, `scripts/ios-api.test.mjs`.
+
+### M21-T3 Backend: MIN_RATERS is 5 and the aggregation tests follow the constant
+- status: todo
+- owner: backend-engineer
+- batch: alone (touches aggregation and the nightly)
+- depends: M21-T2
+- implements: ADR 0111; docs/05 (aggregation); `backend/src/aggregation/config.ts`
+- acceptance:
+  - `MIN_RATERS = 5` in `config.ts` (comment names ADR 0111 and 0079); `TOP_MIN_METHOD_RATERS` stays 20; no other file under `backend/src/` writes the number (the existing grep test is extended to MIN_RATERS).
+  - Tests under `backend/test/aggregation/` (config, beans, brew-move, rebuild, rebuild-oracle-examples, top-groups, `support/oracle.ts`, `oracle-fixture.ts`) import `MIN_RATERS` and use `MIN_RATERS - 1` / `MIN_RATERS` for the edge; the oracle fixtures are rebuilt for the new edge and agree with the rebuild; `config.test` asserts the value 5 once (that is the one place a literal 5 is allowed).
+  - The rebuild writes no item with 3 or 4 raters; a stale stored item with 3 or 4 raters is not deleted by the rebuild (test) and is withheld by the read side (task T4).
+  - `npm test` in `backend/` and `infra/` pass; `cdk synth` succeeds.
+
+### M21-T4 Backend: read side, rankings and API tests at the new edge
+- status: todo
+- owner: backend-engineer
+- batch: with M21-T3 only if the diff stays reviewable; else alone
+- depends: M21-T3
+- implements: ADR 0111; docs/05 (read path, rankings, community); ADR 0098
+- acceptance:
+  - Tests under `backend/test/repository/` (aggregate-batch-read, aggregate-repository, aggregate-structure, top-aggregate), `backend/test/api/` (community, rankings, shelf-community, top-recipes), `backend/test/integration/community.test.ts`, `backend/test/handlers/nightly-sharing.test.ts` and `backend/test/replay/` use `MIN_RATERS`, never a literal 3, 4 or 5 for this rule.
+  - A stored bean item and a stored method item with `MIN_RATERS - 1` raters (including 3 and 4 written by the old rule) are `not_enough_ratings` on `GET /beans/{id}/community` and absent from the rankings, with no number and no count; each optional part (buy-again, each intensity, notes, each recipe parameter) is left out below `MIN_RATERS` while the rest is served; a top recipe part follows the same rule.
+  - A ranking list written before the deploy (items with 3 or 4 raters) is served without those beans.
+  - `npm test` in `backend/`; `scripts/check-no-free-text.sh` passes.
+
+### M21-T5 Dev seed tool and made-up raters (ADR 0085)
+- status: todo
+- owner: backend-engineer
+- batch: alone
+- depends: M21-T3
+- implements: ADR 0085; ADR 0111; `scripts/seed-dev-test-data.mjs`
+- acceptance:
+  - The tool has no second copy of the number: it reads `MIN_RATERS` from `backend/src/aggregation/config.ts` (if Node 22 cannot import the file from a script, a test asserts the script's value equals the config's and the script says so); `--raters` is refused below the minimum; the default and the help text follow.
+  - `backend/test/seed-dev-test-data.test.ts` covers `MIN_RATERS - 1` refused and `MIN_RATERS` accepted.
+  - ADR 0085 text says "5 distinct raters" (addendum already in T1) and the tool's header comment too.
+  - Tests only; the tool is not run against AWS in this task.
+
+### M21-T6 Docs and READMEs: the number in the product documents
+- status: todo
+- owner: contract-keeper (docs only)
+- batch: alone
+- depends: M21-T1
+- implements: ADR 0111; docs/02, docs/04, docs/05, docs/08
+- acceptance:
+  - `docs/02-usp.md`, `docs/04-specification.md`, `docs/05-system-design.md`, `docs/design/community-on-your-bags.md`, `docs/design/sharing-always-on-texts.md`, `backend/README.md`, `admin/README.md`, `ios/README.md`, `contracts/README.md` say 5 where they mean this rule; `docs/04` keeps the sentence "so one user cannot be read out of a part" correct for 5; the ADR-0086 exception sentences say "below 5".
+  - `docs/08-monetization-strategy.md`: the ranking rule and the coverage-gate figures are NOT changed here (a product decision, see Proposed additions); only the plain statement of the rule is.
+  - Historical task text, ADR bodies and `backlog/DONE.md` are not edited.
+  - A search of `docs/` (without `docs/decisions/` and `backlog/`) for "3 distinct", "three raters", "at least 3" finds only unrelated hits.
+
+### M21-T7 iOS: the one constant, the texts and the empty states
+- status: todo
+- owner: ios-engineer
+- batch: with M21-T8 (one macOS run)
+- depends: M21-T2, M21-T3
+- implements: ADR 0111; docs/04 (community numbers); ADR 0098
+- acceptance:
+  - `CommunityState.minimumRaters` is the only number in the app for this rule: it equals `RaterTotal.minimum` of the contract (a unit test reads `contracts/openapi.yaml` or the generated value and fails on a mismatch); `ShelfCommunity`, `ExploreBeanModel` and `ExploreRankingsModel` keep using it; no other `>= 3` for this rule (search).
+  - Every string and comment that names the number says 5 in en and de (du form): the not-enough-ratings sentence, "Shown when at least 5 people rated.", the recipe-range footnote, the roaster sentence, the consent and sharing-agreement texts; the string audit passes; the strings are changed together, none is left saying 3. The release 1 What's new lines stay.
+  - A coffee served with `raters` 3 or 4 (an old cached or stubbed body) shows the not-enough-ratings state with no number; 5 shows the numbers; unit tests at `minimumRaters - 1` and `minimumRaters` for the bean page, the confirm screen, the give-to-get overall-only state, the ranking list and the shelf panel (nothing under the bag).
+  - What's new entry for the release; `scripts/check-whats-new.mjs` passes; VoiceOver sentence checked by the accessibility audit.
+  - Mac: the `ios` job, the unit tests named above and the smoke set (`scripts/local-check.sh --ui-smoke`). Status `needs-mac-verification` on Linux.
+
+### M21-T8 iOS UI tests and fixtures at the new edge
+- status: todo
+- owner: ios-engineer
+- batch: with M21-T7
+- depends: M21-T7
+- implements: ADR 0111; docs/04
+- acceptance:
+  - `ExploreUITests`, `CommunityNumbersUITests`, `CommunityBeforeRatingUITests`, `SmallPhoneLayoutUITests`, `RoastersNearMeUITests` and the stub-server fixtures they use are changed to the new number (not weakened): a coffee with 4 raters shows the empty state, one with 5 shows numbers; the footer fits on the smallest phone in en and de.
+  - `ios/README.md` states the number once, pointing at `minimumRaters`.
+  - Mac: the touched UI tests and the smoke set.
+
+### M21-T9 Site pages, site test and lawyer checklist
+- status: todo
+- owner: contract-keeper (text only)
+- batch: alone
+- depends: M21-T1
+- implements: ADR 0111; `site/` (en and de); M2-T187 (this task replaces its site and checklist part; M2-T187 stays as the lawyer check)
+- needs: human (owner): the lawyer check of the changed number is an owner action (one line in the lawyer letter, not blocking, owner 2026-12-10: build and test as if ok). Upload of the site to prod is the lead's own call (owner 2026-12-10); no domain name is written in the backlog or pull request.
+- acceptance:
+  - `site/index.html`, `site/privacy/`, `site/terms/` and the `site/de/` pages say "at least five different people" / "mindestens fünf verschiedene Personen" where they said three; `scripts/site.test.mjs` asserts the new text (the three places that match "three different people"); the privacy and terms text otherwise unchanged.
+  - `docs/design/privacy-lawyer-checklist.md`: the roaster line and the entry of M2-T187 say 5, with the question "is a mean of 5 pseudonymous ratings anonymous enough" and the old rules (5, then 3, then 5) for comparison; status "open, lawyer check, not blocking".
+  - Tests: `scripts/site.test.mjs`, `scripts/check-no-free-text.sh`.
+
+### M21-T10 Dev rollout and owner list
+- status: todo
+- owner: backend-engineer (dev only, by the lead session under ADR 0054)
+- batch: alone
+- depends: M21-T3, M21-T4, M21-T5, M21-T7
+- implements: ADR 0111; ADR 0054; ADR 0085
+- needs: human (owner) for prod only: the prod deploy of the server and the app (`deploy.yml -f stage=prod`) is approved by the owner each time; nothing in this task touches prod. A GitHub issue with label `human` carries: the CLAUDE.md and agent-file go (T1), the lawyer line (T9), the prod deploy.
+- acceptance:
+  - Dev server deployed (lead approves the dev deploy); the nightly rebuild run once; on dev a coffee with 3 or 4 raters is served as not enough ratings and is out of the rankings, one with 5 shows numbers (checked with the seed tool at `--raters` 4 and 5, then `--remove --apply` as ADR 0085 allows).
+  - The made-up raters on dev below 5 are removed or topped up with the tool; the result is written in the task note.
+  - The issues of the owner list are created or updated, none duplicated.
+
+
+---
+
+## M22 Lawyer preview in dev: sharing, offers and AI terms screens (owner decision 2026-12-21; supersedes the sharing-always-on rule of ADR 0102 and the mandatory-sharing decision of 2026-12-21 for the preview)
+
+Goal: the lawyer sees the proposed texts in the real app, in context, in a dev-stage build. Prod and every App Store build stay as today. Everything is built dark behind a build switch in the app (new `lawyerPreviewConsent`, false in App Store builds, true in Debug, UI-test and dev TestFlight builds; ADR 0091 pattern) and the existing server switch `/cupmark/<stage>/sharing-enabled` (M20-T2; reused, on in dev, off in prod; no new infra resource, so no infra task). With either switch off nothing changes. Owner rule of 2026-12-10 applies: dev is built and tested as if the lawyer said yes; prod waits for the lawyer (M20-T11 stays the gate; M22-T18 is the dev walkthrough, not the go).
+
+What a person sees (traced to the owner's decision of 2026-12-21 and the coach first-use decision): (1) before Sign in with Apple, one screen "Coffee gets better together" / "Kaffee wird gemeinsam besser": mission text, five explanation lines (What you add, Your shelf, Who sees what (at least 5 different people), What it is used for, Change your mind), three separate unticked boxes (community numbers; shelf statistics seen by the Mokiva Team; combined numbers used in talks with roasters), a separate unticked switch "Special offers and curated discounts", and a Continue button that is always enabled. Fewer than 3 boxes = local only: no upload of coffees, ratings or shelf, no community numbers, no rankings, no community on your bags. All 3 = community features. (2) Settings: each answer and the offers switch changeable at any time; turning one on shows the same text again, turning one off stops new sharing at once; the Deals row tap turns offers on; offer cards carry "Werbung". (3) AI usage terms sheet before the first coach use (box plus "Agree and continue" disabled until ticked; "Not now" leaves the coach off with a short note); Settings row "AI coach terms" with the terms, the date and a switch; without consent the coach words and the typed question in Help me brew, the Explain card and the coach shop ranking are off.
+
+Decision on enforcement (recommended minimum, honest in dev, recorded in ADR 0112): the SERVER enforces what can enter any number: the nightly rebuild counts a person only with all three answers true, the operator shelf statistics (ADR 0086) only with answer 2, roaster combined numbers only with answer 3, the coach routes only with the AI-terms answer (already today via `consent.ai_coach`). The APP enforces local-only mode (no upload, no community screens). The server does not refuse uploads or community reads in the preview (a modified client could upload, but the data counts nowhere); this is stated plainly to the lawyer, and refusing them on the server is follow-up M22-F1 before any prod go. Stored on the profile: the three answers, the offers answer, the AI-terms answer, a text version (an integer) for each text, and a server-set date; user id only from the token (invariant 3). No new string field: versions are integers, dates are server-generated.
+
+Reuse and supersede from M20 (ADR 0102): `contribute_to_aggregates` becomes answer 1 (its old "deprecated, ignored" status ends while the new switch is on) and `contribute_shelf_statistics` (ADR 0086, M16) becomes answer 2, no new meaning, no stored value rewritten; `ai_coach` (ADR 0078) becomes the AI-terms answer; new: `contribute_roaster_talks`, `offers`, the versions. Superseded while the new switch is on and removed only by follow-up M22-F3 (not here): `sharing_opt_out`, the computed `sharing` object, the entitlement-based nightly rule (M20-T4), the paid opt-out row (M20-T9), the lapse and tester notice (M20-T10), onboarding screen two of M20-T8, `SharingSyncState` and the `sharingAlwaysOn` build switch. Reused unchanged: the `sharing-enabled` parameter and its two read grants, the consent store record and its migration path (M20-T6, new schema step), the profile PUT sync path (M20-T7), the audit line for consent changes (M20-T3), the phone-only marker pattern. M20-T11 and M20-T13 (lawyer go, pages, App Privacy, prod switch) stay blocked and now also cover this text.
+
+Depends on M21 for the number: the texts say "at least 5 different people", so the iOS text tasks wait for M21-T3 (server `MIN_RATERS` 5) and M21-T7 (`CommunityState.minimumRaters` 5); contract, backend and store tasks do not wait.
+
+ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 0112 three separate answers, local-only mode, the screen before sign-in, enforcement split, supersedes ADR 0102 in the preview and the mandatory-sharing decision of 2026-12-21 for dev; ADR 0113 the offers answer, the "Werbung" label, the Deals row turning offers on (touches ADR 0093, 0110); ADR 0114 the AI usage terms (consent box, version, date, withdraw, which features are off; touches ADR 0078, 0109, 0088). Addendum lines (one line each): 0102 ("superseded in the preview by 0112"), 0086, 0078.
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| alone (docs) | M22-T1 | the three ADRs |
+| alone (docs) | M22-T2 | texts en and de, docs/04 |
+| alone (contract) | M22-T3 | profile answers and versions |
+| backend-consent | M22-T4, T5, T6 | store, rebuild gate, coach gate test |
+| alone (store) | M22-T7 | local store |
+| alone (sync) | M22-T8 | local-only mode, profile PUT |
+| consent-screens-ios | M22-T9, T10, T11 | onboarding screen, flow, community gating (one macOS run) |
+| consent-settings-ios | M22-T12, T13, T14, T15 | Settings answers, offers label, AI terms, AI gating (one macOS run) |
+| alone (ios) | M22-T16 | What's new and flow test |
+| alone (dev rollout) | M22-T17 | lead, dev only |
+| alone (human) | M22-T18 | lawyer walkthrough |
+
+### M22-T3 Contract: the answers, the offers and the AI terms on the profile
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M22-T1
+- implements: ADR 0112, 0113, 0114; docs/04 (Profile); `contracts/openapi.yaml`
+- acceptance:
+  - `Consent` gets optional booleans `contribute_roaster_talks` and `offers` (default false; a PUT that omits them sets false, the safe direction, like `contribute_shelf_statistics`) and optional integers `agreements_version` and `ai_terms_version` (minimum 1, from the text file; never a string). `contribute_to_aggregates`, `contribute_shelf_statistics` and `ai_coach` descriptions say which answer they are and that with the sharing switch on the server counts a person only with all three. The profile response gets a read-only `agreements` object: `answered_at` and `ai_terms_at` (server-set date-times; a client cannot write them, a body with them is 400), plus the two versions echoed back.
+  - `sharing_opt_out` and the computed `sharing` stay in the contract, described "superseded in the preview by ADR 0112, removed in M22-F3"; nothing is deleted.
+  - API minor version rises; export columns for the new fields; generated zod schemas, export columns and `ios/Cupmark/Generated/API.swift` regenerated, not edited by hand; no new string field.
+  - Tests: contract tests for optional fields, absent means false, a string version is refused, a client-written date is 400; `scripts/ios-api.test.mjs`; `scripts/check-no-free-text.sh`.
+
+### M22-T4 Backend: store the answers, versions and dates
+- status: todo
+- owner: backend-engineer
+- batch: backend-consent (T4, T5, T6)
+- depends: M22-T3
+- implements: ADR 0112, 0113, 0114; invariant 3; docs/05 (profile)
+- acceptance:
+  - `PUT /profile` stores the new booleans and versions; the user id comes only from the token (a body with a user id is 400); `answered_at` is set by the server when any of the four answers changes, `ai_terms_at` when `ai_coach` or `ai_terms_version` changes; the answer carries the `agreements` object. With the sharing switch off the route behaves as today (a test over the old fixtures).
+  - The consent audit line (M20-T3) covers each new flag and the versions, ids and booleans only, no text; the export carries the columns; account deletion removes the fields with the profile (existing deletion test extended).
+  - Tests on a fake store and DynamoDB Local where available: first write, change one answer, omit a field, replayed PUT, a body with `answered_at` (400); `npm test` in `backend/`; `scripts/check-no-free-text.sh`.
+
+### M22-T5 Backend: a person counts only with all three answers
+- status: todo
+- owner: backend-engineer
+- batch: backend-consent (T4, T5, T6)
+- depends: M22-T4, M21-T3
+- implements: ADR 0112 (enforcement split); ADR 0079 and 0111 (minimum); ADR 0086; docs/05 (aggregation)
+- acceptance:
+  - With the sharing switch on, the rebuild's consent input is true only for a user whose profile has `contribute_to_aggregates`, `contribute_shelf_statistics` and `contribute_roaster_talks` all true; the entitlement rule and `sharing_opt_out` of M20-T4 are not used (one function, `countsInAggregates`, used by the rebuild and by the tests; a test proves it). A person with two of three counts nowhere (a bean falling from `MIN_RATERS` to `MIN_RATERS - 1` raters through one withdrawal is a test). With the switch off the rebuild is unchanged.
+  - The admin shelf statistics (ADR 0086) include only people with answer 2; any roaster-facing combined number code path (ADR 0081, if present at build time; search) uses answer 3 and is covered by a test; no new Scan and no user id in a log line.
+  - The change shows at the next nightly rebuild (ADR 0035), and a test says so; the text file says "from the next nightly update".
+  - `npm test` in `backend/` and `infra/`; `cdk synth`.
+
+### M22-T6 Backend: every coach route is closed without the AI-terms answer
+- status: todo
+- owner: backend-engineer
+- batch: backend-consent (T4, T5, T6)
+- depends: M22-T4
+- implements: ADR 0114; ADR 0078; ADR 0109
+- acceptance:
+  - A test table over every coach route (dial-in advice, Explain card, shop ranking, brew step with and without `question`): no `ai_coach` true on the profile means the existing refusal (no model call, nothing charged, nothing stored, the typed question never logged); a withdrawal takes effect on the next request. If a route does not check it today, this task adds the check.
+  - The terms version stored by T4 is not compared on the server in the preview (a newer text version only makes the app ask again); stated in a code comment and the ADR.
+  - `npm test` in `backend/`; `scripts/check-no-free-text.sh`.
+
+### M22-T7 iOS store: answers, offers, AI terms and the build switch
+- status: todo
+- owner: ios-engineer
+- batch: alone (store)
+- depends: M22-T3
+- implements: ADR 0112, 0113, 0114; ADR 0091 pattern; M20-T6 pattern
+- acceptance:
+  - New schema step (lightweight migration) on the consent record: `contributeRoasterTalks`, `offers`, `agreementsVersion`, `aiTermsVersion`, `answeredAt`, `aiTermsAt`, all absent for existing records and read as false; every existing stored value (`contributeToAggregates`, `contributeShelfStatistics`, `aiCoach`, `sharingOptOut`) unchanged by the migration, proved by tests.
+  - Build switch `lawyerPreviewConsent`, false in App Store builds, true in Debug, UI-test and dev TestFlight builds, read in one place; one derived value `SharingMode` (`localOnly` unless all three answers are true, then `community`) and one `OffersState`, with unit tests for 0, 1, 2, 3 answers; with the switch off the mode is `community` as today (nothing changes). "Remove local data" and account deletion clear the new fields.
+  - What's new entry neutral until M22-T16 (repo rule); unit tests; `scripts/check-no-free-text.sh`. Mac: the `ios` job and the smoke set; `needs-mac-verification` on Linux.
+
+### M22-T8 iOS sync: local-only mode and the answers in the profile PUT
+- status: todo
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M22-T4, M22-T7
+- implements: ADR 0112 (what is uploaded), ADR 0025 (rules otherwise unchanged)
+- acceptance:
+  - In `localOnly` the sync engine sends no coffee, rating, brew, bag or shelf change and starts no community pull; the pending changes stay in the outbox and are sent when the mode becomes `community` (or are kept until then, per ADR 0112); the profile PUT (the answers, the versions) is the only write and is sent after sign-in and on every change of an answer. The pull adopts the server's answers only when no local edit waits; a conflict keeps the more private answer (false wins). Turning an answer off stops new uploads at once (test: the next outbox run sends nothing).
+  - With the switch off the engine is as today. Replay, conflict and offline tests; a PUT that fails queues the answer and never sends an upload meanwhile; `scripts/check-no-free-text.sh`. Mac as in T7.
+
+### M22-T9 iOS: the consent screen (title, mission, five lines, three boxes, offers switch)
+- status: todo
+- owner: ios-engineer
+- batch: consent-screens-ios (T9, T10, T11)
+- depends: M22-T2, M22-T7, M21-T7
+- implements: owner decision 2026-12-21; docs/04 (Onboarding); ADR 0112, 0113
+- needs: nothing open (the owner confirmed the texts on 2026-12-21)
+- acceptance:
+  - A screen with the title, the mission, the five lines, three separate boxes (all unticked at first), the offers switch (off), the offers note, and a Continue button that is always enabled; no preselected answer, no combined "agree all" control, no Skip. Boxes are tappable controls with their own text; ticking one never ticks another; Continue with fewer than three stores the answers and leaves local-only mode on. Every string comes from the catalogue under the keys of T2, en and de (du form), none hard-coded; the number in the text equals `CommunityState.minimumRaters` (a test).
+  - VoiceOver reads title, mission, lines, then each box with its state; 44 pt targets; Dynamic Type up to the largest accessibility size without cut-off on the smallest phone in en and de; no typed-text control (invariant 1; `scripts/check-no-free-text.sh`).
+  - Unit tests of the screen model (answers, Continue always enabled, no cross-ticking) and UI tests for nothing ticked, one ticked, all three ticked; the smoke set. `needs-mac-verification` on Linux.
+
+### M22-T10 iOS: the flow, the screen comes before Sign in with Apple
+- status: todo
+- owner: ios-engineer
+- batch: consent-screens-ios (T9, T10, T11)
+- depends: M22-T8, M22-T9
+- implements: docs/04 (Onboarding); ADR 0112
+- acceptance:
+  - With the build switch on, the order is: onboarding page one, the consent screen of T9, then Sign in with Apple; no sign-in request is made before the screen is left; answers are kept on the phone and sent in the profile PUT after sign-in (T8); a person who closes the app on the screen sees it again at the next start before the shelf; a person already signed in with no stored answers sees it once with the same Continue. M20 onboarding screen two does not show while the new switch is on; with the switch off the flow is as today.
+  - UI tests: the order, nothing ticked then Continue gives a working local-only app (log and rate work), the stub server sees no coffee or rating upload; all three ticked then uploads start; the smoke set.
+
+### M22-T11 iOS: community features follow the mode
+- status: todo
+- owner: ios-engineer
+- batch: consent-screens-ios (T9, T10, T11)
+- depends: M22-T7, M22-T9
+- implements: owner decision 2026-12-21; docs/04 (Explore, bean page, shelf); ADR 0098
+- acceptance:
+  - One rule (`SharingMode`) hides, in `localOnly`: community numbers on the bean page and the confirm screen, the give-to-get score, Explore rankings and top recipes, and community on your bags; each place shows the short local-only note of T2 with a button to the Settings answers instead of an empty state. Log, rate, statistics, notes, export and coach (if its own terms are agreed) keep working; nothing says a function broke. A search test lists the community call sites and proves each reads the rule; the app makes no community request in `localOnly` (stub server test).
+  - Unit tests for each place in both modes; UI tests for the Explore tab and a bean page in both modes; the smoke set; strings en and de only through the catalogue; VoiceOver.
+
+### M22-T12 iOS Settings: change each answer and the offers switch at any time
+- status: todo
+- owner: ios-engineer
+- batch: consent-settings-ios (T12, T13, T14, T15)
+- depends: M22-T10, M22-T11
+- implements: owner decision 2026-12-21; docs/04 (Settings, group "Privacy"); ADR 0112, 0113
+- acceptance:
+  - In the group "Privacy" three switches (community numbers; shelf statistics; combined numbers in roaster talks) and the offers switch, stored state shown. Turning one on shows the same text of that box again in a sheet with a confirm and a cancel button; confirm stores the answer, the new text version and sends the profile PUT; turning one off applies at once (no sheet), stops new uploads at the next outbox run (T8) and shows "from the next nightly update the numbers change" only where T2 says so. Dropping below three answers switches to local-only mode immediately and the community screens follow (T11). The row stands once in `SettingsLayout`, replaces the M20 sharing row and the shelf statistics switch of M16 while the build switch is on; as today with the switch off.
+  - Unit and UI tests for each switch on and off, cancel leaves the answer unchanged, a failed PUT snaps the switch back and shows the existing offline note; VoiceOver states state and action; smoke set.
+
+### M22-T13 iOS: the Deals row turns offers on, "Werbung" on offer cards
+- status: todo
+- owner: ios-engineer
+- batch: consent-settings-ios (T12, T13, T14, T15)
+- depends: M22-T7, M22-T9
+- implements: ADR 0113; ADR 0093, 0110 (the Deals row); docs/04 (Deals)
+- acceptance:
+  - A tap on the Deals row sets the offers answer to true at once, with no confirm sheet (owner decision 2026-12-21: the tap turns offers on directly; ADR 0113 records it) and opens the list; the Settings switch shows the new state, and the same stored answer, date and text version are written as for the onboarding switch; with offers off no offer or placement card of any kind is shown on the shelf or elsewhere, and the row is the only entry.
+  - One reusable label view "Werbung" (en and de both read "Werbung", as the owner's text says) is on every offer card the app has at build time (search for each card type and list them in the task note) and on every Deals list entry; the commission note is reachable from the list. A test fails when an offer card type has no label. If the Deals list is not built yet (M12-T56 and later), only the label view and the existing placement offer cards are done and the note says so.
+  - Unit and UI tests offers off and on; smoke set; strings through the catalogue.
+
+### M22-T14 iOS: the AI usage terms sheet and the Settings row
+- status: todo
+- owner: ios-engineer
+- batch: consent-settings-ios (T12, T13, T14, T15)
+- depends: M22-T2, M22-T7, M22-T6
+- implements: ADR 0114; ADR 0078; docs/04 (Coach, Settings)
+- acceptance:
+  - Before the first coach use (any of the four features) a sheet shows the terms, one unticked box and "Agree and continue", disabled until the box is ticked, and a second button "Not now" that closes the sheet, leaves the coach off and shows the short note of T2. Agreeing stores `ai_coach` true, the terms version and the date and sends the profile PUT. A newer text version asks again once. The sheet does not appear again after "Not now" until the person taps a coach feature or the Settings row.
+  - Settings row "AI coach terms": shows the terms, the date of agreement (formatted locally) and a switch to agree or withdraw; withdrawing sets `ai_coach` false at once. Strings en and de, VoiceOver, 44 pt.
+  - Unit and UI tests: disabled until ticked, "Not now", agree, withdraw, version change; smoke set.
+
+### M22-T15 iOS: the four coach features are off without the AI-terms answer
+- status: todo
+- owner: ios-engineer
+- batch: consent-settings-ios (T12, T13, T14, T15)
+- depends: M22-T14
+- implements: ADR 0114; ADR 0109 (the typed question stays only in Help me brew); invariant 1
+- acceptance:
+  - Without the answer: no coach request is built or sent by Help me brew (coach words and the typed question field are not shown; the plain, non-AI step text stays), the Explain card, or the coach shop ranking; the coach entry points show the terms sheet (T14) on tap. A test over the request builders proves nothing is sent without the answer and that the typed question is never held in a variable outside `BrewQuestionField` when the answer is false. With the answer the features are as today.
+  - Unit tests per feature in both states; UI tests for Help me brew with and without the answer; the exceptions register `contracts/free-text-exceptions.json` is unchanged and `scripts/check-no-free-text.sh` passes; smoke set.
+
+### M22-T16 iOS: What's new entry and one flow test for the lawyer walkthrough
+- status: todo
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: M22-T12, M22-T13, M22-T15
+- implements: CLAUDE.md rule "every app PR carries a What's new entry"; owner decision 2026-12-21
+- acceptance:
+  - A What's new entry (en and de, `scripts/check-whats-new.mjs` passes) shown only while the build switch is on; says only what is true (you choose what you share; offers are marked Werbung; the coach asks for your agreement), never that something stops working.
+  - One UI test with a stubbed network walks: first start, nothing ticked, Continue, log and rate locally, no upload; Settings: tick all three, confirm sheets, uploads start; turn one off, no further upload; Deals row, offers on, "Werbung" visible; first coach tap, terms sheet, "Not now", then agree, coach works; withdraw, coach off. Marked `needs-mac-verification` on Linux; the smoke set and `scripts/check-no-free-text.sh` pass.
+
+### M22-T17 Dev rollout and walkthrough build
+- status: todo
+- owner: backend-engineer (dev only, run by the lead session under ADR 0054)
+- batch: alone (dev rollout)
+- depends: M22-T5, M22-T6, M22-T8, M22-T16, M21-T10
+- implements: ADR 0054; ADR 0112
+- needs: human (owner): the owner creates the dev-stage TestFlight build when the lead says so (only with app code worth testing and the newest nightly full UI run green, `scripts/nightly/full-ui-run.sh --status`); the full UI suite (`scripts/local-check.sh --ui-full`) runs first. Nothing here touches prod: no prod deploy, the prod `sharing-enabled` stays `off`, the App Store build switch stays false.
+- acceptance:
+  - Dev server deployed (lead approves the dev deploy); `sharing-enabled` is `on` in dev; a dev check with two test accounts shows: three answers true counts at the next nightly run, two do not, and withdrawing one removes the person at the next run; the result is written in the task note.
+  - The build configuration check: the TestFlight build for the lawyer points at dev and has the switch on; an App Store configuration has it off (a script test pins both).
+
+### M22-T18 Human: the lawyer meets the dev build
+- status: blocked (waits for M22-T17; owner action)
+- owner: human
+- batch: alone (human)
+- depends: M22-T17
+- needs: human (owner). A `human` issue (one, no duplicate; link M22 and the pull requests) with the checklist: (1) done: the owner confirmed the texts on 2026-12-21; (2) the owner creates the dev TestFlight build when the lead says so and invites the lawyer; (3) the lawyer walks the screens (onboarding, Settings, Deals, AI terms) in context and sends comments; (4) each change request becomes a text version bump task (a new `agreements_version`, not an edit of a shown text); (5) the lawyer questions are added to `docs/design/privacy-lawyer-checklist.md` section 5 (legal basis for three separate answers, "Werbung" and the commission note, what happens to data already shared when a box is turned off, whether server-side refusal of uploads is required, AI terms and no health data). No prod switch, no App Store build, no site change; M20-T11 and M20-T13 stay the prod gate.
+- acceptance:
+  - The lawyer's answer or comments are recorded in the issue; the owner's go for prod is a separate decision.
+
+### Not in this milestone (follow-ups, ids reserved, not queued tasks)
+- M22-F1 Server-side refusal: refuse uploads and community reads for a person without all three answers (403 `consent_required`); needs a decision (cost: one profile read per request, small) and the lawyer's view; before any prod go.
+- M22-F2 Coach credits on the plans page and top-ups: needs its own ADR and the owner's cost decision.
+- M22-F3 Remove the superseded M20 parts: `sharing_opt_out`, the computed `sharing` object, the entitlement-based rule, the paid opt-out row, the lapse and tester notices, onboarding screen two, `SharingSyncState`, the `sharingAlwaysOn` switch; a contract change (major or deprecation step) and a migration; after the lawyer's answer.
+- M22-F4 The rating plus typed reason that replaces the opt-in coach session review (`consent.coach_review`): a new text exception, needs an owner decision, an ADR and a register entry in one change (invariant 1).
+- M22-F5 The 5-rater change is M21 (not repeated here; M22 text tasks depend on it).
+- M22-F6 Prod: pages, App Privacy answers, both switches (M20-T13, extended to this text).
+
+### M22-T19 Site and app texts stay in step until the app is live
+- status: todo
+- owner: lead
+- batch: alone
+- depends: M22-T17
+- implements: the review of the site text pass, 2026-12-21; owner, 2026-12-21: "not blockers, the app is not live"
+- needs: nothing open. The owner decided that the site may describe the app as it will ship, because no one uses the app in prod yet. The site upload to prod is the lead's call (owner 2026-12-10).
+- acceptance:
+  - Before the app goes live in prod (M20-T13, the owner's go), every statement of `site/` (privacy, terms, home, offers, roasters) is checked once against the dev build and against `contracts/free-text-exceptions.json`: three sharing boxes, the minimum of 5 (M21), the AI terms sheet, the coach rating with the skippable typed reason (its ADR, register entry and contract field: M22-F4), the offers switch and the Werbung label.
+  - The retention period of the coach rating and reason (proposal: 12 months at most, like the feedback message) is decided in the ADR and the privacy text says the same.
