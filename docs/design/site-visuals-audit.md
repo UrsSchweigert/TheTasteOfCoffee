@@ -49,3 +49,6 @@ App screenshots worth taking when the Mac is free (English and German, made-up d
 
 Photographs to generate once the fal account has credit: the six of `site/assets/art/README.md` (closing band, dial-in, bag, flavour
 notes, shop counter, cup with notebook).
+
+## Note on text (review of 2026-12-21)
+The offers and roasters pages now carry the home page's closing band ("Try Mokiva before it launches", the TestFlight line and two buttons), word for word as on the home page. This is the only new visible text; it makes no new claim.
