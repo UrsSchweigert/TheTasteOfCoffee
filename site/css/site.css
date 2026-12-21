@@ -93,7 +93,7 @@ footer.site nav a[aria-current="page"] { font-weight: 700; text-decoration: unde
 .cta h2 { margin-top: 0; }
 
 /* Text pages */
-.prose { padding-top: 2.5rem; }
+.prose { padding-top: 2.5rem; overflow-wrap: anywhere; hyphens: auto; }
 .prose ul, .prose ol { padding-left: 1.25rem; }
 .prose li { margin: .4rem 0; }
 .page h1 { margin-bottom: 1rem; }
