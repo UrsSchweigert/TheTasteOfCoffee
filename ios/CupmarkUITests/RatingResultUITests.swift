@@ -75,8 +75,11 @@ final class RatingResultUITests: XCTestCase {
         rateARepeatAsTooSour(app)
         let advice = UITestKit.element("rating-next-time", in: app)
         XCTAssertTrue(advice.waitForExistence(timeout: 10), "no Next time block for a person in the trial")
-        XCTAssertTrue(advice.label.contains("Next time"), advice.label)
-        XCTAssertTrue(advice.label.contains("Grind finer"), "the first change for too sour is a finer grind: \(advice.label)")
+        let title = UITestKit.element("rating-next-time-title", in: app)
+        XCTAssertTrue(title.exists, "the heading is an element of its own, so it can be a header for VoiceOver")
+        XCTAssertEqual(title.label, "Next time")
+        let body = UITestKit.element("rating-next-time-body", in: app)
+        XCTAssertTrue(body.label.contains("Grind finer"), "the first change for too sour is a finer grind: \(body.label)")
         XCTAssertFalse(app.buttons["rating-next-time-locked"].exists, "no purchase line in the trial")
         let done = app.buttons["rating-result-done"]
         XCTAssertTrue(done.isHittable, "Done is within reach")

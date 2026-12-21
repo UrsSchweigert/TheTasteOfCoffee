@@ -38,22 +38,29 @@ struct NextTimeView: View {
             EmptyView()
         case .changes(let ids):
             VStack(alignment: .leading, spacing: 6) {
+                // The card's heading: the app's rounded heading font, a heading for VoiceOver and an element of its
+                // own, so the lines under it are not read as part of the heading.
                 Text(L10n.dialInNextTimeTitle)
-                    .font(.headline)
-                    .foregroundStyle(Theme.textPrimary)
+                    .themeTitle(.title3)
                     .accessibilityAddTraits(.isHeader)
-                ForEach(ids, id: \.self) { id in
-                    if let phrase = DialInPhrases.phrase(for: id) {
-                        Text(verbatim: phrase)
-                            .foregroundStyle(Theme.textPrimary)
+                    .accessibilityIdentifier("rating-next-time-title")
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(ids, id: \.self) { id in
+                        if let phrase = DialInPhrases.phrase(for: id) {
+                            Text(verbatim: phrase)
+                                .foregroundStyle(Theme.textPrimary)
+                        }
                     }
+                    Text(L10n.dialInNextTimeNote)
+                        .font(.footnote)
+                        .secondaryText()
                 }
-                Text(L10n.dialInNextTimeNote)
-                    .font(.footnote)
-                    .secondaryText()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("rating-next-time-body")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("rating-next-time")
         case .locked:
             Button {
