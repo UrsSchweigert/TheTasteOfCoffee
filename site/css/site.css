@@ -93,7 +93,7 @@ footer.site nav a[aria-current="page"] { font-weight: 700; text-decoration: unde
 .cta h2 { margin-top: 0; }
 
 /* Text pages */
-.prose { padding-top: 2.5rem; }
+.prose { padding-top: 2.5rem; overflow-wrap: anywhere; hyphens: auto; }
 .prose ul, .prose ol { padding-left: 1.25rem; }
 .prose li { margin: .4rem 0; }
 .page h1 { margin-bottom: 1rem; }
@@ -271,3 +271,45 @@ img.bg.fr { --fade: linear-gradient(270deg, transparent 0%, #000 65%); }
   img.bg { transform: scale(1.1); }
 }
 @media print { img.bg { display: none; } }
+
+/* Inner pages: a head band like the hero, guide text, step lists, quick-reference table, link cards */
+.pagehead { position: relative; overflow: hidden; isolation: isolate; background: var(--espresso); color: var(--cream); padding: clamp(2.5rem, 1.5rem + 4vw, 4.5rem) 0 clamp(2rem, 1.5rem + 2.5vw, 3.5rem); }
+.pagehead > .art { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: .3; z-index: -2; }
+.pagehead::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; background: linear-gradient(90deg, #2a1810 0%, rgba(42, 24, 16, .82) 60%, rgba(42, 24, 16, .5) 100%); }
+.pagehead .eyebrow { color: #f0a64a; margin: 0 0 .5rem; }
+.pagehead h1 { color: #fff7ea; margin: 0 0 .75rem; max-width: 40rem; }
+.pagehead .lead { color: var(--cream); max-width: 38rem; margin: 0; }
+.crumbs { margin: 0 0 1rem; font-size: .95rem; }
+.crumbs a { color: var(--cream); display: inline-block; padding: .5rem 0; min-height: 44px; }
+.crumbs a::before { content: "\2190\00a0"; }
+.pagehead a:focus-visible { outline-color: var(--cream); }
+.guide { padding-top: 2rem; padding-bottom: 1rem; }
+.guide > .strip { margin-top: 0; }
+.guide > p, .guide > ul, .guide > dl, .guide > ol { max-width: 42rem; }
+.guide dl { margin: .5rem 0 0; }
+.guide dd { max-width: 42rem; color: var(--text); }
+.guide .phone { margin: 2rem 0 0; width: min(100%, 17rem); }
+.guide-steps { counter-reset: g; list-style: none; padding: 0; margin: .75rem 0 0; display: grid; gap: .6rem; max-width: 42rem; }
+.guide-steps li { counter-increment: g; position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .7rem .9rem .7rem 3.2rem; margin: 0; max-width: none; }
+.guide-steps li::before { content: counter(g); position: absolute; left: .8rem; top: .7rem; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-weight: 700; font-size: .95rem; }
+.guide-steps li.care { border-left: 4px solid var(--amber); }
+table.quick { width: 100%; max-width: 42rem; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin: 0 0 1rem; }
+table.quick caption { text-align: left; font-weight: 700; padding: 0 0 .5rem; }
+table.quick th, table.quick td { text-align: left; vertical-align: top; padding: .7rem .9rem; border-top: 1px solid var(--line); }
+table.quick thead th { border-top: 0; background: var(--cream); color: #2b1d14; font-size: .9rem; }
+table.quick tbody th { font-weight: 600; width: 40%; }
+.card.link h3 { margin: 0 0 .4rem; }
+.card.link a { color: var(--accent); }
+.card.link { position: relative; }
+.card.link a::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.card.link:hover { border-color: var(--amber); }
+.card.link a:focus-visible { outline-offset: 6px; }
+.status { background: var(--surface); border-left: 4px solid var(--amber); border-radius: 0 8px 8px 0; padding: .7rem 1rem; max-width: 42rem; }
+.button.outline { background: transparent; color: var(--accent); }
+.band .button.outline { color: var(--cream); border-color: var(--cream); }
+.cta .actions { margin-top: 1rem; }
+.guide .cta { max-width: 42rem; margin-top: 3rem; }
+.menu a[aria-current], footer.site nav a[aria-current] { font-weight: 700; }
+.strip { grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); }
+#what .cards, #guides .cards { margin-top: 1.75rem; }
+#guides .actions { margin-top: 1.5rem; }
