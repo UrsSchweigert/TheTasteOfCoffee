@@ -27146,6 +27146,42 @@
           }
         }
       }
+    },
+    "whats_new.r76.line1" : {
+      "comment" : "What's new, line 1 of release 76.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Hilf mir beim Brühen“ passt jetzt auf kleine iPhones: Schritt, Worte des Coachs und deine Frage bleiben bei offener Tastatur erreichbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help me brew now fits small phones: the step, the coach's words and your question stay in reach with the keyboard open."
+          }
+        }
+      }
+    },
+    "whats_new.r76.line2" : {
+      "comment" : "What's new, line 2 of release 76.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wische auf dem Schritt nach unten, um die Tastatur zu schließen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swipe down on the step to close the keyboard."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
