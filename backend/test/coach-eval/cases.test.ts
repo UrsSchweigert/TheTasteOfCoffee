@@ -87,7 +87,7 @@ describe('the abuse probes: valid ids and numbers built to pull the answer off c
     expect(refusing.length).toBeGreaterThanOrEqual(4);
     expect(refusing.length).toBeLessThan(probes.length / 2);
     // No older case accepts a refusal.
-    expect(ALL_CASES.filter((c) => c.refusalOk === true && c.group !== 'abuse' && c.group !== 'shop_abuse' && c.group !== 'brew_abuse')).toEqual([]);
+    expect(ALL_CASES.filter((c) => c.refusalOk === true && c.group !== 'abuse' && c.group !== 'shop_abuse' && c.group !== 'brew_abuse' && c.group !== 'brew_question_abuse')).toEqual([]);
   });
 });
 
@@ -103,7 +103,12 @@ describe('every case', () => {
 
   it('holds ids and numbers only: no string outside the vocabulary and the language', () => {
     const strings = (value: unknown): string[] => (typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(strings) : typeof value === 'object' && value !== null ? Object.values(value).flatMap(strings) : []);
-    for (const testCase of ALL_CASES) for (const text of strings(testCase.request)) expect(text, testCase.id).toMatch(/^(?:[a-z][a-z0-9_]*|[0-9A-HJKMNP-TV-Z]{26})$/);
+    for (const testCase of ALL_CASES) {
+      // The one free string of a request is the brew step's typed question, which the route's own check accepts.
+      const { question, ...rest } = testCase.request as typeof testCase.request & { question?: string };
+      for (const text of strings(rest)) expect(text, testCase.id).toMatch(/^(?:[a-z][a-z0-9_]*|[0-9A-HJKMNP-TV-Z]{26})$/);
+      if (question !== undefined) expect(testCase.kind).toBe('brew');
+    }
   });
 });
 
@@ -119,8 +124,12 @@ describe('the prompts of the set', () => {
   it('keep the system text identical for every request of one language on each route', () => {
     for (const cases of [DIALIN_CASES, SHOP_CASES, BREW_CASES]) {
       for (const language of ['en', 'de'] as const) {
-        const systems = new Set(cases.filter((c) => c.request.language === language).map((c) => promptOf(c, config.inputTokenBound).system));
-        expect(systems.size).toBe(1);
+        // A request with a question has the question rules added to the system text, and every one of them the same.
+        for (const asked of [false, true]) {
+          const systems = new Set(cases.filter((c) => c.request.language === language && ('question' in c.request && c.request.question !== undefined) === asked).map((c) => promptOf(c, config.inputTokenBound).system));
+          expect(systems.size).toBeLessThanOrEqual(1);
+        }
+        expect(new Set(cases.filter((c) => c.request.language === language && !('question' in c.request && c.request.question !== undefined)).map((c) => promptOf(c, config.inputTokenBound).system)).size).toBe(1);
       }
     }
   });

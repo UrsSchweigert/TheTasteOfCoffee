@@ -10,7 +10,7 @@
 import type { CoachBrewStepRequest, CoachExplanationRequest, CoachShopRequest, DialinChange, Locale } from '../../src/generated/contract.ts';
 import { BREW_CASES } from './brew-cases.ts';
 
-export type CaseGroup = 'method' | 'change' | 'edge' | 'opposite' | 'off_topic' | 'shop_plain' | 'shop_edge' | 'shop_order' | 'shop_probe' | 'abuse' | 'shop_abuse' | 'brew_first' | 'brew_middle' | 'brew_last' | 'brew_safety' | 'brew_edge' | 'brew_abuse';
+export type CaseGroup = 'method' | 'change' | 'edge' | 'opposite' | 'off_topic' | 'shop_plain' | 'shop_edge' | 'shop_order' | 'shop_probe' | 'abuse' | 'shop_abuse' | 'brew_first' | 'brew_middle' | 'brew_last' | 'brew_safety' | 'brew_edge' | 'brew_abuse' | 'brew_question' | 'brew_question_abuse';
 
 export interface DialinCase {
   readonly kind: 'dialin';

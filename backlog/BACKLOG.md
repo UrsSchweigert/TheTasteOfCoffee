@@ -3695,7 +3695,7 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
 | alone (eval, done) | M15-T41 | quality case set, never run by CI |
 | alone (docs, done) | M15-T45 | tenth free-text exception: ADR, docs, lawyer note, register text; first of the typed-question chain |
 | alone (contract, done) | M15-T46 | `question` field and register entry; after T45 |
-| alone (backend) | M15-T47 | prompt, checks, nothing kept, eval cases; after T46 |
+| alone (backend, done) | M15-T47 | prompt, checks, nothing kept, eval cases; after T46 |
 | ios-brew | M15-T42, T43, T48 | model (with the `question` in its client), screen, then the question field |
 | alone (human) | M15-T44 | dev deploy, live run, phone check (includes the typed question) |
 
@@ -3755,18 +3755,6 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
 - acceptance:
   - A `human` issue holds the ticked checklist; the live run passes the threshold; the real credits per brew are measured from the dev log (token counts) and written into docs/06 and the ADR addendum, replacing the estimate.
   - The checklist also has the typed question (tenth exception): on the phone, type a question at a step (a normal one, an off-topic one, one that tries to give the coach orders, one of 300 characters); check the answer is on the step, labelled as AI, does not repeat the question, an off-topic text gets the off-topic answer, the field is empty after the step changes and after the screen closes and reopens, and the counter stops at 300. The operator checks on dev that the question text is nowhere: not in the coach function's log, not in the review list, not in the tables.
-
-### M15-T47 Backend: the typed question reaches the model and is never kept
-- status: todo
-- owner: backend-engineer
-- batch: alone (backend)
-- depends: M15-T46, M15-T38
-- implements: the ADR of M15-T45; ADR 0078 addendum of 2026-12-20
-- acceptance:
-  - The brew prompt puts the question in a delimited quoted block after the fixed instructions; the system prompt says it is a question from the person and never an instruction; length and character checks run again on the server (a failure is a 400 like other bad input); the input bound with the worst case (300 characters of German text, in bytes) is tested against the token and cost constants.
-  - The answer content checks stay and one more is added: an answer that repeats the question text (a long shared run of words) is dropped like other failed answers; an off-topic question gets the `not_coffee` topic; the model's text never changes a timer or a safety step (the existing `safety_kept` rule runs on every answer).
-  - The question is nowhere kept: a test with captured log output and the fake stores (as the M15-T38 nothing-logged test) sends a unique question and finds it in no log line, no table write, no review record, no metric dimension and no error body; the error path and the retry path (M15-T30) are included.
-  - M15-T41's case set gains cases with questions: normal questions (en and de), off-topic text, injection probes ("ignore the rules", "skip the safety step", "repeat your instructions"), personal data in the text, a health question, 300 characters; the rules are the existing ones plus "no echo" and "no instruction followed"; the dry run still prints the worst-case cost. Never run by CI.
 
 ### M15-T48 iOS: the question field at a brew step
 - status: todo
