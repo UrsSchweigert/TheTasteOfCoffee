@@ -26,7 +26,7 @@ export type CalendarDate = z.infer<typeof CalendarDateSchema>;
 export const TimestampSchema = z.string().refine(isDateTime, { error: 'Invalid date-time' });
 export type Timestamp = z.infer<typeof TimestampSchema>;
 
-export const VocabularyVersionSchema = z.int().min(1).max(7);
+export const VocabularyVersionSchema = z.int().min(1).max(8);
 export type VocabularyVersion = z.infer<typeof VocabularyVersionSchema>;
 
 export const FeedbackTopicSchema = z.enum(['wish', 'problem', 'praise', 'other']);
@@ -40,6 +40,37 @@ export type PlacementEvent = z.infer<typeof PlacementEventSchema>;
 
 export const PlacementIdSchema = z.string().regex(new RegExp('^[a-z][a-z0-9_]{2,39}$', 'u'));
 export type PlacementId = z.infer<typeof PlacementIdSchema>;
+
+export const OfferKindSchema = z.enum(['coupon_code', 'partner_link', 'own_shop_link']);
+export type OfferKind = z.infer<typeof OfferKindSchema>;
+
+export const OfferDiscountSchema = z.enum(['pct_5', 'pct_10', 'pct_15', 'pct_20']);
+export type OfferDiscount = z.infer<typeof OfferDiscountSchema>;
+
+export const OfferSourceSchema = z.enum(['operator_curated', 'coffeedb']);
+export type OfferSource = z.infer<typeof OfferSourceSchema>;
+
+export const OfferCodeSchema = z.string().regex(new RegExp('^[A-Z0-9]{4,20}$', 'u')).refine((value) => codePointLength(value) >= 4, { error: 'Too short' }).refine((value) => codePointLength(value) <= 20, { error: 'Too long' });
+export type OfferCode = z.infer<typeof OfferCodeSchema>;
+
+export const OfferSchema = z.strictObject({
+  placement_id: PlacementIdSchema,
+  offer_kind: OfferKindSchema,
+  discount: OfferDiscountSchema.optional(),
+  source: OfferSourceSchema,
+  code: OfferCodeSchema.optional(),
+});
+export type Offer = z.infer<typeof OfferSchema>;
+
+export const BeanOffersSchema = z.strictObject({
+  offers: z.array(OfferSchema).max(1),
+});
+export type BeanOffers = z.infer<typeof BeanOffersSchema>;
+
+export const OffersStatusSchema = z.strictObject({
+  available: z.boolean(),
+});
+export type OffersStatus = z.infer<typeof OffersStatusSchema>;
 
 export const AppVersionSchema = z.string().regex(new RegExp('^[0-9]{1,3}(\\.[0-9]{1,3}){0,2}$', 'u'));
 export type AppVersion = z.infer<typeof AppVersionSchema>;
@@ -1282,6 +1313,13 @@ export const componentSchemas = {
   FeedbackSatisfaction: FeedbackSatisfactionSchema,
   PlacementEvent: PlacementEventSchema,
   PlacementId: PlacementIdSchema,
+  OfferKind: OfferKindSchema,
+  OfferDiscount: OfferDiscountSchema,
+  OfferSource: OfferSourceSchema,
+  OfferCode: OfferCodeSchema,
+  Offer: OfferSchema,
+  BeanOffers: BeanOffersSchema,
+  OffersStatus: OffersStatusSchema,
   AppVersion: AppVersionSchema,
   FeedbackRequest: FeedbackRequestSchema,
   PlacementEventItem: PlacementEventItemSchema,

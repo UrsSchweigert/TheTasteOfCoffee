@@ -14,7 +14,7 @@
 //                       ajv does) | format date, date-time (real calendar checks in
 //                       src/contract/formats.ts) | minLength, maxLength (code points)
 //                       | response-only free text: `x-free-text-from: open_food_facts`,
-//                       `coffeedb`, `curated`, `tutorial` or `model_generated` (the AI coach's answer, ADR 0078) with `readOnly: true` and `maxLength`
+//                       `coffeedb`, `curated`, `tutorial`, `operator` (the coupon code, ADR 0084, with its own pattern) or `model_generated` (the AI coach's answer, ADR 0078) with `readOnly: true` and `maxLength`
 //                       (ADR 0005, ADR 0053, ADR 0069), emitted as a
 //                       string bounded in code points | request-only free text: the
 //                       feedback message, `x-free-text: feedback` with `maxLength` 1000
@@ -75,7 +75,7 @@ const ANNOTATIONS = new Set([
 
 /** The sources of response-only free text (contracts/lib/openapi.mjs, FREE_TEXT_SOURCES). */
 const FREE_TEXT_KEYWORD = 'x-free-text-from';
-const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'coffeedb', 'curated', 'tutorial', 'pack_reading', 'model_generated']);
+const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'coffeedb', 'curated', 'tutorial', 'pack_reading', 'model_generated', 'operator']);
 /**
  * Request-only typed text, by marker, with the lengths it may have
  * (contracts/lib/openapi.mjs, TYPED_TEXT_FIELDS): the feedback message and the
@@ -225,11 +225,24 @@ class Emitter {
     if (isFreeText) {
       if (!FREE_TEXT_SOURCES.has(schema[FREE_TEXT_KEYWORD])) fail(path, `${FREE_TEXT_KEYWORD} must be one of ${[...FREE_TEXT_SOURCES].join(', ')}`);
       if (schema.readOnly !== true) fail(path, 'response-only free text needs readOnly: true');
-      for (const key of ['enum', 'pattern', 'format']) {
+      // The operator's coupon code (ADR 0084) is the one response-only text with a pattern.
+      const withPattern = schema[FREE_TEXT_KEYWORD] === 'operator';
+      for (const key of withPattern ? ['enum', 'format'] : ['enum', 'pattern', 'format']) {
         if (key in schema) fail(path, `${FREE_TEXT_KEYWORD} together with ${key} is not supported`);
       }
       if (!('maxLength' in schema)) fail(path, 'response-only free text needs maxLength');
-      return this.lengths(path, schema, 'z.string()');
+      let textCode = 'z.string()';
+      if (withPattern && 'pattern' in schema) {
+        const pattern = schema.pattern;
+        if (typeof pattern !== 'string') fail(path, 'pattern must be a string');
+        try {
+          new RegExp(pattern, 'u');
+        } catch {
+          fail(path, `pattern ${pattern} is not a valid unicode regular expression`);
+        }
+        textCode += `.regex(new RegExp(${literal(pattern)}, 'u'))`;
+      }
+      return this.lengths(path, schema, textCode);
     }
 
     if ('enum' in schema) {

@@ -2323,20 +2323,8 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - acceptance:
   - The answers are recorded in the issue and in the ADR of M12-T1 as an addendum; each change they ask for becomes a task (string, text or contract change). If the lawyer says the label wording differs, the strings of M12-T13 follow.
 
-### M12-T5 Contract: offer kinds, the offers read routes and the redirect
-- status: todo (the code field waits for M12-T3)
-- note (2026-12-10, ADR 0093): the offer `source` and the deals list follow in M12-T51; if this task is not yet merged, its vocabulary version may carry `offer_sources` too.
-- owner: contract-keeper
-- batch: alone (contract)
-- depends: M12-T1
-- implements: ADR from M12-T1 points (d), (g), (i); ADR 0043; CLAUDE.md invariants 1, 2, 3
-- acceptance:
-  - A new vocabulary version after v7 (v8 at planning; v1 to v7 untouched, a test pins them) adds `offer_kinds` (`coupon_code`, `partner_link`, `own_shop_link`) and `offer_discounts` (`pct_5`, `pct_10`, `pct_15`, `pct_20`), labels en and de; `VocabularyVersion.maximum` follows and the backend accepts the version (deploy order: backend before app, the note of M2-T73a).
-  - `contracts/openapi.yaml` (the next minor version) gains: `GET /offers/status` (authenticated; `{ "available": boolean }`, true only when the server switch is on and at least one placement is active; no other field), `GET /beans/{bean_id}/offers` (authenticated; at most one offer: `placement_id` (server id pattern), `offer_kind` and optional `discount` (vocabulary ids), optional `code` (the operator-held coupon code: pattern `^[A-Z0-9]{4,20}$`, read-only, marked `x-free-text: offer_code` only if M12-T3 says it needs the marker; the field is not added before the answer), the shop's display name is the catalogue roaster name already in the bean answer, not a new field; an empty list when nothing applies) and `GET /go/{placement_id}` (no security scheme, answers 302 with a `Location` header and no body, 404 otherwise; a response header list that excludes `Set-Cookie`).
-  - Lint and tests: no request or response field is a free string except the marked code; `/go` has no parameter named like a user, device or token and no request body (test); the schema of the offers answer has no aggregate, count, price or ranking field (test); the redirect target never appears in a schema (the app learns only the placement id); `contracts/test/` extended; `contracts/README.md` notes the version.
-
 ### M12-T6 Contract: the operator's placement registry with offer fields
-- status: todo
+- status: todo (dropped from this contract; to be re-planned: deals come from a daily Awin scan, owner 2026-12-21)
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M12-T5, M4-T35 (done), M4-T36, M4-T37
@@ -2371,6 +2359,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - Nothing about the caller is read or logged: a test captures all log output for a request with an IP address and a user agent in the event and finds neither; the log line holds only the placement id and the result id.
   - The partner link in the registry is never rewritten, no parameter is added or removed by the handler (test), so the only tracking is whatever the owner put in the target.
   - Tests: `backend/test/offers/go.test.ts`; DynamoDB Local scenario for the parallel add (skips silently when the local port is not available, the existing rule).
+  - Follow-up from the contract (0.48.0): the 302 sends only `Cache-Control` and `Location`, no `Set-Cookie`; the handler reads no token, user, device, IP or user agent.
 
 ### M12-T9 Backend: the admin placement registry and the offers counters read
 - status: todo
@@ -2382,6 +2371,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - The admin routes of M12-T6 behind the operator authorizer (403 without the operator claim; an app token never passes: table test), with dry run then confirm for every write; the reader of `Repository.registeredPlacementIds` migrates to the richer shape and drops inactive ids (the note of M4-T16); a confirmed write writes an audit record naming the operator by opaque id; the coupon code and the URL are validated (pattern, `https`, allow-list) and never written to an audit record or a log (test).
   - Counters per placement and day are read by the operator only; no route returns a counter to an app user.
   - Tests: `backend/test/admin/placements.test.ts`; the existing M4-T16 tests pass unchanged.
+  - Follow-up from the contract: the admin contract has no offer fields on the placement registry yet (re-plan, daily Awin scan); whatever writes a code or a target never puts it in an audit record or a log, refuses a target with user information, and the placement id is chosen by the operator and is public in `/go/`.
 
 ### M12-T10 Infra: the route, throttling and the switch
 - status: todo
@@ -2734,7 +2724,7 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - Lint and tests: no request field; no picture, CoffeeDB id, catalogue coffee id, price, count, aggregate or ranking field on a deal (test); the redirect target never appears in a schema; version noted.
 
 ### M12-T52 Contract: curated deals in the admin placement registry
-- status: todo (the text fields wait for M12-T72)
+- status: todo (dropped from this contract; to be re-planned: deals come from a daily Awin scan, owner 2026-12-21)
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M12-T51, M12-T6

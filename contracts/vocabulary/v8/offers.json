@@ -1,0 +1,19 @@
+{
+  "version": 8,
+  "status": "published",
+  "offer_kinds": [
+    { "id": "coupon_code" },
+    { "id": "partner_link" },
+    { "id": "own_shop_link" }
+  ],
+  "offer_discounts": [
+    { "id": "pct_5" },
+    { "id": "pct_10" },
+    { "id": "pct_15" },
+    { "id": "pct_20" }
+  ],
+  "offer_sources": [
+    { "id": "operator_curated" },
+    { "id": "coffeedb" }
+  ]
+}
