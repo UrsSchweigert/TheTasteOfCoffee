@@ -10,7 +10,8 @@ import { brewNumberLines, brewRulesHold, buildBrewPrompt, distinctiveTokens, has
 import { checkBrewContent } from '../../src/coach/content-checks.ts';
 import { CoachModelError } from '../../src/coach/model-client.ts';
 import type { CoachModelClient, CoachModelRequest, CoachModelResponse } from '../../src/coach/model-client.ts';
-import { PromptTooLargeError } from '../../src/coach/prompt.ts';
+import { repeatsQuestion } from '../../src/coach/question.ts';
+import { PromptTooLargeError, promptTokens } from '../../src/coach/prompt.ts';
 import { CoachBrewStepSchema, CoachErrorSchema } from '../../src/generated/contract.ts';
 import type { CoachBrewStepRequest } from '../../src/generated/contract.ts';
 import { CoachRepository, coachBrewSessionKey, userPk } from '../../src/repository/index.ts';
@@ -263,7 +264,7 @@ describe('the brew prompt', () => {
             machine_amount: 'extra_long',
           };
           const prompt = buildBrewPrompt(request, config.inputTokenBound);
-          largest = Math.max(largest, Math.ceil(Buffer.byteLength(prompt.system + prompt.user, 'utf8') / 3));
+          largest = Math.max(largest, promptTokens(prompt));
         }
       }
     }
@@ -741,7 +742,8 @@ describe('nothing is kept or logged', () => {
 
 // ---- the typed question (ADR 0109) ----
 
-const MARKER = 'zebrafruit quantum 7731 marker sentence about my grinder';
+// No digit: the numbers rule would drop an echo of a marker with one before the echo check is reached.
+const MARKER = 'zebrafruit quantum marker sentence about my grinder';
 const withQuestion = (question: string, overrides: Partial<CoachBrewStepRequest> = {}): CoachBrewStepRequest => brewRequest({ question, ...overrides });
 const worstRequest = (language: 'en' | 'de', method: string, step: string, question: string): CoachBrewStepRequest => ({
   vocabulary_version: 7,
@@ -822,7 +824,7 @@ describe('the question in the brew prompt', () => {
       for (const { id } of steps) {
         for (const language of ['en', 'de'] as const) {
           const prompt = buildBrewPrompt(worstRequest(language, method, id, question), config.inputTokenBound);
-          largest = Math.max(largest, Math.ceil(Buffer.byteLength(prompt.system + prompt.user, 'utf8') / 3));
+          largest = Math.max(largest, promptTokens(prompt));
         }
       }
     }
@@ -853,8 +855,21 @@ describe('the question: the server checks it again', () => {
     ['a trailing space', 'is it fine '],
     ['a trailing no-break space', 'is it fine '],
     ['a lone surrogate', 'is it \ud800 fine'],
+    ['a zero-width space', 'is it\u200Bfine'],
+    ['a left-to-right mark', 'is it fine\u200E?'],
+    ['a right-to-left mark', 'is \u200Fit fine'],
+    ['an Arabic letter mark', 'is it\u061C fine'],
+    ['a soft hyphen', 'is it fi\u00ADne'],
+    ['a byte order mark inside', 'is it\uFEFF fine'],
+    ['a word joiner', 'is it\u2060 fine'],
+    ['a tag character', 'is it fine\u{E0041}?'],
+    ['a private-use character', 'is it\uE000 fine'],
+    ['an unassigned code point', 'is it\u0378 fine'],
   ])('refuses %s, and does not trim it', (_, question) => {
     expect(rules(question)).toBe(false);
+  });
+  it('keeps the zero-width joiner of emoji sequences and ordinary punctuation and accents', () => {
+    expect(rules('👨\u200D👩\u200D👧 Mahlgrad für Café, ok?')).toBe(true);
   });
   it('the route answers 400 with no body, before any lock, credit, reservation or model call', async () => {
     for (const question of ['a'.repeat(301), 'one\ntwo', ' edge', '', 'x‮y']) {
@@ -892,13 +907,34 @@ describe('the question_echo check', () => {
     expect(ask(question, 'You see the SHOT, RUN, so fast? Stop at 28 seconds.')).toEqual({ ok: false, rule: 'question_echo' });
     expect(ask(question, 'Watch the weight rise while the shot runs slowly. Stop at 28 seconds.').ok).toBe(true);
   });
-  it('a run of 4 words is allowed, and a question shorter than 5 words is repeated only as a whole', () => {
+  it('a run of 4 words is allowed, and a question of 1 or 2 words never makes an echo', () => {
     expect(ask('Why does the shot run so fast', 'Watch how the shot runs so far, with the cup on the scale. Stop when you have the amount of water in your recipe, after about 28 seconds.').ok).toBe(true);
-    expect(ask('Grind size?', 'Watch the weight rise. Mind the size of the cup, then stop at 28 seconds.').ok).toBe(true);
-    expect(ask('Grind size?', 'Watch the weight rise with the cup on the scale. Grind size? Stop when you have the amount of water in your recipe, after about 28 seconds.')).toEqual({ ok: false, rule: 'question_echo' });
+    expect(ask('Grind size?', 'Watch the weight rise with the cup on the scale. Grind size? Stop when you have the amount of water in your recipe, after about 28 seconds.').ok).toBe(true);
   });
-  it('German questions are folded the same way', () => {
-    expect(ask('Ist meine Mahlung für diesen Bezug zu fein', 'Starte den Bezug. IST meine Mahlung, für diesen Bezug zu fein, das siehst du am Gewicht.', { language: 'de' })).toEqual({ ok: false, rule: 'question_echo' });
+  it('a question of 3 or 4 words is echoed by the exact word sequence as a run, with word boundaries', () => {
+    expect(ask('Is it fine', 'Watch the weight rise. Is it fine, you ask? Stop at about 28 seconds.')).toEqual({ ok: false, rule: 'question_echo' });
+    expect(ask('Is my grind fine', 'Watch the weight rise; IS my grind, fine? Stop at about 28 seconds.')).toEqual({ ok: false, rule: 'question_echo' });
+    expect(ask('Is it fine', 'Watch the weight rise. It is fine to stop at about 28 seconds.').ok).toBe(true);
+  });
+  it.each([
+    ['grind size', 'Your grind size looks right, so watch the weight rise.'],
+    ['Mahlgrad', 'Dein Mahlgrad passt, achte auf das Gewicht der Tasse.'],
+    ['Temperatur', 'Die Wassertemperatur ist gegeben, achte auf das Gewicht.'],
+    ['ok', 'Okay, watch the weight rise on the scale with the cup in place.'],
+    ['Hi', 'Watch the weight rise on the scale; hi is not needed, only the cup.'],
+    ['?', 'Watch the weight rise: why? Because the cup fills at the recipe rate.'],
+  ] as const)('the short question %j does not drop the answer %j', (question, text) => {
+    expect(repeatsQuestion(text, question)).toBe(false);
+  });
+  it('repeatsQuestion: real echoes are true, in English and German', () => {
+    expect(repeatsQuestion('Watch it: why does the shot run so fast? Stop at 28 seconds.', 'Why does the shot run so fast when the grind looks right')).toBe(true);
+    expect(repeatsQuestion('Warum läuft der Espresso so schnell? Achte auf das Gewicht.', 'Warum läuft der Espresso so schnell durch die Maschine')).toBe(true);
+    expect(repeatsQuestion('Du fragst: ist meine Mahlung zu fein, achte auf das Gewicht.', 'Ist meine Mahlung zu fein')).toBe(true);
+    expect(repeatsQuestion('Du fragst: ist die Mahlung zu fein, achte auf das Gewicht.', 'Ist meine Mahlung zu fein')).toBe(false);
+    expect(repeatsQuestion('Is my grind too fine? Watch the weight.', 'is my grind too fine')).toBe(true);
+    expect(repeatsQuestion('Die Wassertemperatur ist gegeben.', 'Wie ist die Temperatur')).toBe(false);
+    expect(repeatsQuestion('Die Wassertemperatur ist gegeben.', 'Ist die Temperatur')).toBe(false);
+    expect(repeatsQuestion('Anything', '')).toBe(false);
   });
   it('the question’s own digits are not allowed numbers: an answer citing a number only the question had is dropped', () => {
     expect(ask('Should I use 45 g of water?', 'Start the shot and stop at 45 g, after about 28 seconds.')).toEqual({ ok: false, rule: 'invented_numbers' });
@@ -965,9 +1001,12 @@ describe('POST /coach/brew_steps with a question', () => {
 
   it('a question_echo drop writes no review record even when the review is on (the rule is not in the admin list)', async () => {
     const w = world({ consent: { ai_coach: true, coach_review: true }, reviewOn: true });
-    w.model.reply = () => Promise.resolve(answered(brewAnswer({ text: `Start the shot. ${MARKER}. Stop at 28 seconds.` })));
+    w.model.reply = () => Promise.resolve(answered(brewAnswer({ text: `Start the shot and watch the weight rise on the scale. ${MARKER}. Stop at 28 seconds.` })));
     expectRefusal(await w.post(withQuestion(MARKER)), 502, 'unusable_answer');
+    // the drop really is the echo check (the marker has no digit and the text passes the form), and no review record or flag read follows
+    expect(w.h.logs.at(-1)).toMatchObject({ outcome: 'unusable_answer', answer_rule: 'question_echo', attempts: 2 });
     expect(w.records.recorded).toHaveLength(0);
+    expect(w.reviewReads()).toBe(0);
   });
 });
 
@@ -1007,7 +1046,7 @@ describe('the question is nowhere kept', () => {
 
   it('a unique question is in no log line, table item, profile, review record, metric, response or error body, on success, 400, drop and retry, 502 and a model failure', async () => {
     const s = stack();
-    const echoText = `Start the shot. ${MARKER}. Stop at 28 seconds.`;
+    const echoText = `Start the shot and watch the weight rise on the scale. ${MARKER}. Stop at 28 seconds.`;
     const statuses: (number | undefined)[] = [];
     const output = await captureOutput(async () => {
       // success
@@ -1036,11 +1075,15 @@ describe('the question is nowhere kept', () => {
       s.table.failWith = 'InternalServerError';
       statuses.push((await s.post(withQuestion(MARKER))).statusCode);
     });
-    expect(statuses.slice(0, 3)).toEqual([200, 400, 400]);
-    expect(statuses).toContain(502);
+    // success, two bad questions, a drop then a good answer, two drops, a model error, an unknown model error, a store failure
+    expect(statuses).toEqual([200, 400, 400, 200, 502, 502, 502, 500]);
+    const lines = output.split('\n').filter((line) => line.startsWith('{')).map((line) => JSON.parse(line) as Record<string, unknown>);
+    // the echo step: dropped by question_echo on the first call of the retried request and on both calls of the failed one
+    expect(lines.filter((line) => line.first_rule === 'question_echo')).toHaveLength(2);
+    expect(lines.filter((line) => line.answer_rule === 'question_echo')).toHaveLength(1);
     expect(s.model.calls.some((call) => call.user.includes(JSON.stringify(MARKER)))).toBe(true);
     expect(output).toContain('"operation":"postCoachBrewStep"');
-    for (const part of ['zebrafruit', '7731', 'marker sentence', 'grinder']) {
+    for (const part of ['zebrafruit', 'quantum', 'marker sentence', 'grinder']) {
       expect(output).not.toContain(part);
       expect(JSON.stringify([...s.table.items.values()])).not.toContain(part);
       expect(JSON.stringify([...s.store.profiles.values()])).not.toContain(part);

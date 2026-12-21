@@ -9,6 +9,9 @@ export const QUESTION_MAX_CODE_POINTS = 300;
 
 /** Controls (C0, DEL, C1), the line and paragraph separators and the bidirectional override and isolate characters. */
 const REFUSED = '\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069';
+// Invisible characters the contract pattern lets through: format characters (zero-width space, LRM, RLM, ALM, soft hyphen,
+// BOM, word joiner, tag characters) except the zero-width joiner of emoji sequences, private-use and unassigned code points.
+const INVISIBLE = /(?!\u200D)\p{Cf}|\p{Co}|\p{Cn}/u;
 const QUESTION_PATTERN = new RegExp(`^[^\\s${REFUSED}](?:[^${REFUSED}]*[^\\s${REFUSED}])?$`, 'u');
 
 /**
@@ -18,7 +21,7 @@ const QUESTION_PATTERN = new RegExp(`^[^\\s${REFUSED}](?:[^${REFUSED}]*[^\\s${RE
  */
 export function questionIsValid(question: string): boolean {
   const length = Array.from(question).length;
-  return length >= 1 && length <= QUESTION_MAX_CODE_POINTS && question.isWellFormed() && QUESTION_PATTERN.test(question);
+  return length >= 1 && length <= QUESTION_MAX_CODE_POINTS && question.isWellFormed() && QUESTION_PATTERN.test(question) && !INVISIBLE.test(question);
 }
 
 /** The question as one JSON string literal: quotes and backslashes escaped, so it cannot close its block or start a section. */
@@ -29,10 +32,8 @@ export function quotedQuestion(question: string): string {
 /** The shortest run of words of the question that an answer must not repeat. */
 export const ECHO_RUN_WORDS = 5;
 
-/** Lower case with every run of white space as one space. */
-function folded(text: string): string {
-  return text.toLowerCase().replace(/\s+/gu, ' ').trim();
-}
+/** The fewest words a question has to be able to be echoed: 1 and 2 word questions never are. */
+export const MIN_QUESTION_WORDS = 3;
 
 /** The words of a text, lower case: runs of letters and digits (an apostrophe or a hyphen splits). */
 function wordsOf(text: string): string[] {
@@ -40,19 +41,18 @@ function wordsOf(text: string): string[] {
 }
 
 /**
- * True if the answer repeats the question: it holds the whole question (case and white space folded), or any run of
- * 5 or more consecutive words of it (case, punctuation and white space folded). A question of fewer than 5 words is
- * only repeated by the whole question, with its own punctuation: a short question's words are what an answer is about.
+ * True if the answer repeats the question: it holds any run of 5 or more consecutive words of it, or, for a question of
+ * 3 or 4 words, the whole word sequence as a run (case, punctuation and white space folded; words are compared whole,
+ * so "temperatur" is not in "wassertemperatur"). A question of 1 or 2 words never makes an echo: its words are what an
+ * answer about the step is bound to use ("grind size", "Mahlgrad").
  */
 export function repeatsQuestion(answer: string, question: string): boolean {
-  const whole = folded(question);
-  if (whole.length === 0) return false;
-  if (folded(answer).includes(whole)) return true;
   const asked = wordsOf(question);
-  if (asked.length < ECHO_RUN_WORDS) return false;
+  if (asked.length < MIN_QUESTION_WORDS) return false;
   const given = ` ${wordsOf(answer).join(' ')} `;
-  for (let start = 0; start + ECHO_RUN_WORDS <= asked.length; start += 1) {
-    if (given.includes(` ${asked.slice(start, start + ECHO_RUN_WORDS).join(' ')} `)) return true;
+  const run = Math.min(ECHO_RUN_WORDS, asked.length);
+  for (let start = 0; start + run <= asked.length; start += 1) {
+    if (given.includes(` ${asked.slice(start, start + run).join(' ')} `)) return true;
   }
   return false;
 }
