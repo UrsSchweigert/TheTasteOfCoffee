@@ -3693,7 +3693,7 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
 | alone (backend, store, done) | M15-T39 | brew-session cap and brew windows; store change, on its own |
 | alone (infra, done) | M15-T40 | serve the route on the coach function |
 | alone (eval) | M15-T41 | quality case set, never run by CI |
-| alone (docs) | M15-T45 | tenth free-text exception: ADR, docs, lawyer note, register text; first of the typed-question chain |
+| alone (docs, done) | M15-T45 | tenth free-text exception: ADR, docs, lawyer note, register text; first of the typed-question chain |
 | alone (contract) | M15-T46 | `question` field and register entry; after T45 |
 | alone (backend) | M15-T47 | prompt, checks, nothing kept, eval cases; after T46 |
 | ios-brew | M15-T42, T43, T48 | model (with the `question` in its client), screen, then the question field |
@@ -3734,6 +3734,27 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
   - Nothing is saved, synced or sent except the step requests; the brew can still be saved the same way after Done; the repeat-brew path takes the same taps as before (count in the PR).
   - A What's new release entry (`ios/Cupmark/WhatsNew/`, en and de; `scripts/check-whats-new.mjs` passes); strings only through the catalogue; unit tests and UI tests (a fake coach: guide through all steps with answers; with every request failing, the fixed texts show and Done works; free access sees no button); the smoke set passes; `scripts/check-no-free-text.sh` passes. Mark `needs-mac-verification` until run on a Mac.
 
+### M15-T49 iOS: reach the coach's explanation again from a rated brew
+- status: todo
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: M15-T21
+- implements: owner phone check of 2026-12-21: "Explain this" works but is only on the result screen right after rating; there is no way back to it from a brew that is already rated
+- acceptance:
+  - The "Next time" card of a rated brew (the screen a person opens later from the brew list or the shelf) shows the same "Explain this" button under the same conditions as the result screen (paid or trial access, the coach status says available, the card has at least one change). Tapping it asks again: the answer is never stored (ADR 0078, nothing is kept), so each ask is a new coach request with credits and the consent sheet as before.
+  - One view model and one card for both places (no copy of the coach card code); no change to the consent, the credits, the notices or the label "Written by AI".
+  - Unit tests of the shown/hidden rule for the second place; a UI test with the stub that opens a rated brew and asks; a What's new entry; `scripts/local-check.sh --ui-smoke` and the UI tests of the card pass.
+
+### M14-T91 iOS: the "Next time" title looks like a heading
+- status: todo
+- owner: ios-engineer
+- batch: alone (ios, small; may join an ios batch of the same screens)
+- depends: none
+- implements: owner phone check of 2026-12-21: on the rating result screen the text "Next time" does not look like a heading
+- acceptance:
+  - The title of the "Next time" card uses the app's section heading style (the same font, weight and colour as the other card titles on that screen and as the Theme's heading), is marked as a heading for VoiceOver (`.accessibilityAddTraits(.isHeader)`), and keeps working with the largest Dynamic Type size.
+  - A screenshot of the result screen before and after is attached to the pull request; no string change (the catalogue text stays); a UI test or snapshot check that the title carries the header trait; a What's new entry only if another app change in the same batch needs one.
+
 ### M15-T44 Human: dev deploy, live run and phone check of "Help me brew"
 - status: blocked (owner action; after M15-T38, T39, T40, T41, T43, T47, T48)
 - owner: human
@@ -3743,17 +3764,6 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
 - acceptance:
   - A `human` issue holds the ticked checklist; the live run passes the threshold; the real credits per brew are measured from the dev log (token counts) and written into docs/06 and the ADR addendum, replacing the estimate.
   - The checklist also has the typed question (tenth exception): on the phone, type a question at a step (a normal one, an off-topic one, one that tries to give the coach orders, one of 300 characters); check the answer is on the step, labelled as AI, does not repeat the question, an off-topic text gets the off-topic answer, the field is empty after the step changes and after the screen closes and reopens, and the counter stops at 300. The operator checks on dev that the question text is nowhere: not in the coach function's log, not in the review list, not in the tables.
-
-### M15-T45 Docs: the tenth free-text exception, the typed question in "Help me brew"
-- status: todo
-- owner: contract-keeper
-- batch: alone (docs)
-- depends: M15-T35
-- implements: owner decision of 2026-12-21 (see the note above); CLAUDE.md invariant 1; ADR 0078 addendum of 2026-12-20; pattern of ADR 0043/0048 and 0097
-- acceptance:
-  - A new ADR (next free number) records the exception: text typed in the app at a brew step, at most 300 characters, one line of question, sent in the brew step request to the model only, never kept (not stored, logged, put in analytics, the coach session review, counts, exports or crash data), the answer labelled as written by AI as before; only in Help me brew (not the Explain card, not the shop ranking, no chat). It lists the risks (prompt injection, abusive or off-topic text, personal data typed by the person, health claims) and the mitigations: the system prompt treats the text as quoted data, a question from the person and never an instruction; the answer keeps the fixed form and the content checks; the model never starts or stops timers or changes a safety step; off-topic text gets the existing `not_coffee` topic; the length limit and character checks are enforced on both sides; the answer must not repeat the question; rate limits, credits and the brew cap as before.
-  - docs/04 (the Help me brew section and the free-text rules), docs/05 (the request field and that it is never persisted or logged) and docs/06 (a typed question is a normal brew request; the input bound is checked with 300 characters of worst-case German text in bytes) are updated; `docs/design/privacy-lawyer-checklist.md` gets a new question: typed free text sent to a model provider in the EU inference profile, processing only, no retention, personal data a person may type.
-  - The text for the register entry (ADR number, limit 300, direction request, never kept, Swift files to come from M15-T48) is written into the ADR for M15-T46 to copy. The CLAUDE.md invariant 1 line ("nine" becomes ten, with the new item) is a proposed text in the PR body; the lead edits CLAUDE.md in the same pull request (the owner decided the exception on 2026-12-21, so nothing waits for a human), the agent does not. No code, contract or script change in this task; `scripts/check-no-free-text.sh` still passes.
 
 ### M15-T46 Contract: the `question` field of the brew step request and its register entry
 - status: todo
