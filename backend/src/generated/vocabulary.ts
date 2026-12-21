@@ -3699,7 +3699,51 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
   },
   "OffersStatus": {
     "properties": {
-      "available": {}
+      "available": {},
+      "deals_available": {}
+    }
+  },
+  "DealShopName": {},
+  "DealTitle": {},
+  "DealShortText": {},
+  "Deal": {
+    "properties": {
+      "placement_id": {
+        "ref": "PlacementId"
+      },
+      "offer_kind": {
+        "ref": "OfferKind"
+      },
+      "source": {
+        "ref": "OfferSource"
+      },
+      "discount": {
+        "ref": "OfferDiscount"
+      },
+      "code": {
+        "ref": "OfferCode"
+      },
+      "valid_until": {
+        "ref": "CalendarDate"
+      },
+      "shop_name": {
+        "ref": "DealShopName"
+      },
+      "title": {
+        "ref": "DealTitle"
+      },
+      "short_text": {
+        "ref": "DealShortText"
+      }
+    }
+  },
+  "Deals": {
+    "properties": {
+      "deals": {
+        "items": {
+          "ref": "Deal"
+        }
+      }
     }
   },
   "AppVersion": {},

@@ -687,3 +687,13 @@ Notes for the tasks that serve the offers routes (M12-T7 to T10):
 - The placement id is chosen by the operator and is public: it is in the URL of `GET /go/{placement_id}` and in the answers of the offers route. Never put a partner or shop name in it.
 - Whatever later writes a target link must refuse one with user information (`https://user:pass@host/`) and one whose host is not on the stage allow-list, and must never put a link, code or text in an audit record or log. The admin contract has no offer field on the placement registry yet (dropped; to be re-planned with a daily Awin scan).
 - The generated `ios/Cupmark/Generated/API.swift` changed (new structs for offers). It needs a build on the Mac before the app tasks rely on it; nothing was built here.
+
+### Curated deals, app 0.49.0 (M12-T51, ADR 0093)
+
+`GET /deals` (authenticated, free, no parameter, no body) answers `Deals`: at most 50 `Deal`, each with `placement_id`, `offer_kind`, `source` (a curated deal always carries `operator_curated`), the optional `discount`, `code` (`OfferCode`) and `valid_until` (date), and the three operator texts `shop_name` (`DealShopName`, 1 to 40), `title` (`DealTitle`, 1 to 60) and `short_text` (`DealShortText`, 1 to 140): the eighth exception of invariant 1, `x-free-text-from: operator`, `readOnly`, response only, shown as plain text. A deal has no bean, catalogue coffee, CoffeeDB id, picture, price, count, aggregate, ranking, link or target; the link is only reached through `GET /go/{placement_id}`. `OffersStatus` gains the required `deals_available`. The register entry `curated_deal_text` is now `in_contract` with the three paths. `test/offers.test.mjs` pins all of it.
+
+Notes for the tasks that serve `GET /deals` (M12-T56, T57, T59):
+
+- `GET /deals` lists the active curated deals (not yet started and expired ones left out), at most 50, oldest placement id first, never by commission, counter or price. `GET /offers/status` sets `deals_available`; the app reads it whether or not "Show offers" is on (ADR 0110 point 1).
+- `Deal.source` is the `OfferSource` list, so the schema also accepts `coffeedb`. Mandatory test of the backend: a deal read never sends `coffeedb`. The admin contract has no deal write route (dropped; the deals are to be filled by a daily Awin scan, re-plan).
+- The generated `ios/Cupmark/Generated/API.swift` changed again (deals). It needs a build on the Mac before the app tasks rely on it.

@@ -413,7 +413,21 @@ final class APITypesTests: XCTestCase {
         let offerWithCode = API.Offer(placementId: "roaster_one", offerKind: .couponCode, discount: .pct10, source: .operatorCurated, code: "SAVE10")
         let offerPlain = API.Offer(placementId: "roaster_two", offerKind: .ownShopLink, source: .coffeedb)
         let beanOffers = API.BeanOffers(offers: [offerWithCode, offerPlain])
-        let offersStatus = API.OffersStatus(available: true)
+        // Deals (M12-T51, ADR 0093): one deal with every optional set, one without.
+        let dealFull = API.Deal(
+            placementId: "roaster_one",
+            offerKind: .couponCode,
+            source: .operatorCurated,
+            discount: .pct15,
+            code: "SAVE15",
+            validUntil: API.CalendarDate(year: 2026, month: 12, day: 31),
+            shopName: "Example shop",
+            title: "Example deal",
+            shortText: "Example short text."
+        )
+        let dealPlain = API.Deal(placementId: "roaster_two", offerKind: .partnerLink, source: .operatorCurated, shopName: "Other shop", title: "Other deal", shortText: "Other text.")
+        let deals = API.Deals(deals: [dealFull, dealPlain])
+        let offersStatus = API.OffersStatus(available: true, dealsAvailable: true)
         let feedback = try API.FeedbackRequest(
             vocabularyVersion: Vocabulary.version,
             topic: first(Vocabulary.FeedbackTopic.self),
@@ -511,6 +525,9 @@ final class APITypesTests: XCTestCase {
         all.append(offerWithCode)
         all.append(offerPlain)
         all.append(offersStatus)
+        all.append(deals)
+        all.append(dealFull)
+        all.append(dealPlain)
         all.append(shelfCommunity)
         all.append(contentsOf: shelfCommunityItems as [any APIObject])
         all.append(topRecipes)
@@ -638,6 +655,7 @@ final class APITypesTests: XCTestCase {
             API.MethodOverall.self, API.Community.self, API.RankingItem.self, API.RankingPage.self,
             API.ShelfCommunityItem.self, API.ShelfCommunity.self,
             API.Offer.self, API.BeanOffers.self, API.OffersStatus.self,
+            API.Deal.self, API.Deals.self,
             API.RatioRange.self, API.TemperatureRange.self, API.GrindRange.self, API.BrewTimeRange.self, API.TopRecipes.self,
             API.FeedbackRequest.self, API.PlacementEventItem.self, API.PlacementEventsRequest.self,
             API.RoasterCountry.self, API.RoasterCountryList.self, API.RoasterSummary.self, API.RoasterPage.self,

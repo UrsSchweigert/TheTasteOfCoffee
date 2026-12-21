@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.48.0
+  version: 0.49.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). Since 0.47.0 (ADR 0109, the tenth free-text
     exception) the optional question of CoachBrewStepRequest is the one more typed request text, marked
@@ -359,8 +359,9 @@ paths:
         about which, how many, for which coffee or of which kind. The app asks
         it once after the first finished bag, and shows nothing paid and
         requests no offer for a bean until the person has switched "Show
-        offers" on in Settings (ADR 0059 and its addendum). No request body,
-        no user field.
+        offers" on in Settings (ADR 0059 and its addendum). deals_available
+        is read regardless of that switch: the Deals row is visible without
+        "Show offers" (ADR 0110 point 1). No request body, no user field.
       responses:
         '200':
           description: The status.
@@ -410,6 +411,35 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /deals:
+    get:
+      operationId: listDeals
+      summary: The operator's curated deals, at most 50 (ADR 0093).
+      description: >-
+        Since 0.49.0 (M12-T51, ADR 0093, ADR 0081). Authenticated, free; the
+        token only rate-limits. No request field. The list holds the
+        operator's curated deals that are active today (not yet started and
+        expired ones are left out), at most 50, ordered by the oldest
+        placement id first, never by price, count, rating, commission or
+        what pays most. A deal has no bean, no
+        catalogue coffee id, no CoffeeDB id, no picture, no price, no count,
+        no aggregate and no ranking field. Its shop name, title and short
+        text are operator text (the eighth exception of invariant 1, ADR
+        0093), response only, shown as plain text. The link is never here: the
+        app opens GET /go/{placement_id} in Safari and learns no target. The
+        list is empty when the server switch is off.
+      responses:
+        '200':
+          description: The deals, an empty list when none applies.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deals'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -3034,13 +3064,83 @@ components:
     OffersStatus:
       description: >-
         Whether offers exist (ADR 0081 point b): true only when the server
-        switch is on and at least one placement is active. No other field.
+        switch is on and at least one placement is active. Since 0.49.0
+        (ADR 0093) deals_available says the same for the curated deals list.
+        No other field.
       type: object
       additionalProperties: false
-      required: [available]
+      required: [available, deals_available]
       properties:
         available:
           type: boolean
+        deals_available:
+          description: True only when the switch is on and at least one curated deal is active today.
+          type: boolean
+
+    DealShopName:
+      description: A curated deal's shop name (ADR 0093), operator text, plain text, 1 to 40 characters, response only.
+      type: string
+      minLength: 1
+      maxLength: 40
+      readOnly: true
+      x-free-text-from: operator
+
+    DealTitle:
+      description: A curated deal's title (ADR 0093), operator text, plain text, 1 to 60 characters, response only.
+      type: string
+      minLength: 1
+      maxLength: 60
+      readOnly: true
+      x-free-text-from: operator
+
+    DealShortText:
+      description: A curated deal's short text (ADR 0093), operator text, plain text, 1 to 140 characters, response only.
+      type: string
+      minLength: 1
+      maxLength: 140
+      readOnly: true
+      x-free-text-from: operator
+
+    Deal:
+      description: >-
+        One curated deal. No bean, catalogue coffee, CoffeeDB id, picture,
+        price, count, rating, ranking, link or target field: the link is
+        reached only through GET /go/{placement_id}.
+      type: object
+      additionalProperties: false
+      required: [placement_id, offer_kind, source, shop_name, title, short_text]
+      properties:
+        placement_id:
+          $ref: '#/components/schemas/PlacementId'
+        offer_kind:
+          $ref: '#/components/schemas/OfferKind'
+        source:
+          description: Always operator_curated for a deal; the server never sends another value here.
+          $ref: '#/components/schemas/OfferSource'
+        discount:
+          $ref: '#/components/schemas/OfferDiscount'
+        code:
+          $ref: '#/components/schemas/OfferCode'
+        valid_until:
+          $ref: '#/components/schemas/CalendarDate'
+        shop_name:
+          $ref: '#/components/schemas/DealShopName'
+        title:
+          $ref: '#/components/schemas/DealTitle'
+        short_text:
+          $ref: '#/components/schemas/DealShortText'
+
+    Deals:
+      description: The curated deals, at most 50, an empty list when none applies.
+      type: object
+      additionalProperties: false
+      required: [deals]
+      properties:
+        deals:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/Deal'
 
     AppVersion:
       description: The app version that sent a feedback message, such as 1.2 or 1.2.3.
