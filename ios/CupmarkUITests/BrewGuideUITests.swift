@@ -272,6 +272,31 @@ final class BrewGuideUITests: XCTestCase {
         XCTAssertEqual(UITestKit.element("guide-question-count", in: app).label, "0 of 300 characters")
     }
 
+    /// On a small phone (the owner's is an iPhone SE class) the step text, the coach's words and the question field are in
+    /// reach with no keyboard at the start and with the keyboard open, and Next step stays reachable.
+    @MainActor
+    func testTheSmallPhoneReachesTheStepTheCoachAndTheFieldWithAndWithoutTheKeyboard() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: arguments("available"))
+        openGuideReadyToAsk(app)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "the keyboard is up before anyone tapped the field")
+        let step = UITestKit.element("tutorial-step-text", in: app)
+        let coach = UITestKit.element("guide-coach-text", in: app)
+        let field = app.textFields["guide-question"]
+        let next = app.buttons["guide-next"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(coach, in: app), "the coach's words are not in reach")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(field, in: app), "the question field is not in reach")
+        XCTAssertTrue(next.isHittable, "Next step is not in reach")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "the keyboard came without a tap")
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15), "no keyboard after the tap")
+        XCTAssertTrue(field.isHittable, "the field is covered by the keyboard")
+        XCTAssertTrue(next.exists && next.isHittable, "Next step is hidden with the keyboard open")
+        XCTAssertLessThanOrEqual(next.frame.maxY, app.keyboards.firstMatch.frame.minY, "Next step sits under the keyboard")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(step, in: app), "the step text is not in reach with the keyboard")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(coach, in: app), "the coach's words are not in reach with the keyboard")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(field, in: app), "the field is not in reach after scrolling with the keyboard")
+    }
+
     /// The 301st character is not accepted, and a typed text is gone after the step changes.
     @MainActor
     func testTheFieldStopsAt300AndIsEmptyAfterTheStepChanges() throws {

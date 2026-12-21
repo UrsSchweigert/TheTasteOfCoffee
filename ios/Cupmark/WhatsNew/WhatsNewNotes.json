@@ -450,6 +450,12 @@
       "date": "2026-12-21",
       "tasks": ["M12-T5"],
       "lines": ["whats_new.r75.line1", "whats_new.r75.line2"]
+    },
+    {
+      "release": 76,
+      "date": "2026-12-21",
+      "tasks": ["M15-T44"],
+      "lines": ["whats_new.r76.line1", "whats_new.r76.line2"]
     }
   ]
 }
