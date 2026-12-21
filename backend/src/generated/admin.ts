@@ -686,7 +686,7 @@ export type CoachSessionRecordId = z.infer<typeof CoachSessionRecordIdSchema>;
 export const CoachSessionOutcomeSchema = z.enum(['answered', 'not_coffee', 'unusable_answer']);
 export type CoachSessionOutcome = z.infer<typeof CoachSessionOutcomeSchema>;
 
-export const VocabularyVersionSchema = z.int().min(1).max(7);
+export const VocabularyVersionSchema = z.int().min(1).max(8);
 export type VocabularyVersion = z.infer<typeof VocabularyVersionSchema>;
 
 export const TutorialMethodIdSchema = z.enum([

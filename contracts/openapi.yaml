@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.47.0
+  version: 0.48.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). Since 0.47.0 (ADR 0109, the tenth free-text
     exception) the optional question of CoachBrewStepRequest is the one more typed request text, marked
@@ -90,7 +90,12 @@ info:
     with a request of ids and numbers only and the same fixed answer form and text marker. Since 0.46.0 (M15-T37,
     ADR 0078 addendum of 2026-12-20) POST /coach/brew_steps (paid) words one step of a guided brew, with a request of
     ids and numbers only, the same answer form and text marker, a brew session id and the closed error code
-    brew_cap_reached. Rules
+    brew_cap_reached. Since 0.48.0 (M12-T5, ADR 0081, ADR 0084, vocabulary v8) the offers read routes GET /offers/status and
+    GET /beans/{bean_id}/offers (authenticated, free, nothing paid is shown unless the person switched offers on) and
+    the redirect GET /go/{placement_id} (the one more route without the token; 302 with a Location header and no body;
+    the app learns only the placement id, never the target). The coupon code of an offer is the fourth kind of
+    response-only text: the operator typed it on the admin page, fixed pattern ^[A-Z0-9]{4,20}$, marked
+    x-free-text-from: operator on OfferCode and nowhere else, never in a request. Rules
     for this file, including the x-vocabulary extensions and the exceptions, are in contracts/README.md.
 
 security:
@@ -338,6 +343,71 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/EntitlementRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /offers/status:
+    get:
+      operationId: getOffersStatus
+      summary: Whether the server has offers to show (ADR 0081 point b).
+      description: >-
+        Since 0.48.0 (M12-T5, ADR 0081). Free; the token only rate-limits. The
+        one field is true only when the server's offers switch is on for the
+        stage and at least one placement is active; the answer says nothing
+        about which, how many, for which coffee or of which kind. The app asks
+        it once after the first finished bag, and shows nothing paid and
+        requests no offer for a bean until the person has switched "Show
+        offers" on in Settings (ADR 0059 and its addendum). No request body,
+        no user field.
+      responses:
+        '200':
+          description: The status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OffersStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /beans/{bean_id}/offers:
+    get:
+      operationId: getBeanOffers
+      summary: Read the offer for one bean, at most one (ADR 0081 points d and e).
+      description: >-
+        Since 0.48.0 (M12-T5, ADR 0081, ADR 0084). Free route, never 403. The
+        offers list holds at most one offer, picked by one neutral rule: the
+        roaster's own shop first, else the partner that stocks the coffee,
+        never the one that pays most. The list is empty when the server
+        switch is off, no placement is active for the bean, the offer is not
+        in its from and until days, or the offer is a CoffeeDB-sourced one and
+        the caller has no paid access (the answer does not say which).
+        Nothing here reads or changes an aggregate, ranking, order or search
+        result. The offer holds the placement id, the kind, an optional
+        discount, the source and, for a coupon_code offer only, the operator's
+        code (response-only text, fixed pattern, marked x-free-text-from:
+        operator). The shop's display name is the catalogue roaster name that
+        the bean answer already has; no shop, price, count, link or picture
+        field exists. The link is never here: the app opens GET
+        /go/{placement_id} in Safari and learns no target. The token's user
+        is read only to rate-limit. 404
+        means the bean is not in the catalogue, as for GET /beans/{bean_id}.
+      parameters:
+        - $ref: '#/components/parameters/BeanIdPath'
+      responses:
+        '200':
+          description: The offers, an empty list when nothing applies.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BeanOffers'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -2062,6 +2132,48 @@ paths:
             attempts, or the placement cap setting is invalid. Nothing was
             counted; the app may send the batch again later.
 
+  /go/{placement_id}:
+    get:
+      operationId: goToPlacement
+      summary: Open an offer's shop through the counted redirect (ADR 0081 point g).
+      description: >-
+        Since 0.48.0 (M12-T5, ADR 0081 point g). The one route besides GET
+        /health and POST /apple/notifications without the bearer token, so no
+        user id can reach it (invariant 3 by construction). The path names
+        only the placement id the offers answer gave. A registered, active
+        placement with the offers switch on answers 302 with a Location header
+        (always https, from the operator's registry and its host allow-list,
+        never from the request) and no body, and adds one to the anonymous
+        counter of placement and UTC day (the opened_in_store event of ADR
+        0043). Every other case, an unknown or inactive placement, an unlisted
+        host, the switch off, a malformed id, answers 404 with no body and
+        writes nothing. The route sets no cookie (no Set-Cookie header), takes
+        no query, header or body input that changes the target, and logs
+        neither the IP address nor the user agent. The target is not a schema:
+        no response body or field names it, and the app learns only the
+        placement id. The app opens the redirect in Safari, never in a web
+        view (ADR 0081 point j).
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/PlacementIdPath'
+      responses:
+        '302':
+          description: >-
+            Redirect to the shop. No body and no Set-Cookie header; Location is
+            the https address of the shop, Cache-Control is no-store.
+          headers:
+            Location:
+              $ref: '#/components/headers/RedirectLocation'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        '404':
+          description: >-
+            No body. The placement is not registered or not active, the host is
+            not on the allow-list, or the offers switch is off. Nothing was
+            counted.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /health:
     get:
       operationId: getHealth
@@ -2575,6 +2687,16 @@ components:
         type: string
         maxLength: 16
         pattern: '^(private, )?no-store$'
+    RedirectLocation:
+      description: >-
+        The shop address of the 302 of GET /go/{placement_id}: https only, at
+        most 500 characters. A header, never a field of a body; the target is
+        the operator's registry value (ADR 0081 point g).
+      required: true
+      schema:
+        type: string
+        maxLength: 508
+        pattern: '^https://[A-Za-z0-9._~:/?#%&=+@!$()*,;-]{1,500}$'
     RetryAfterShort:
       description: Whole seconds to wait before the next try (RFC 9110), 1 to 60. Optional (M19-T89).
       required: false
@@ -2595,6 +2717,12 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/Barcode'
+    PlacementIdPath:
+      name: placement_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/PlacementId'
     BeanIdPath:
       name: bean_id
       in: path
@@ -2800,7 +2928,7 @@ components:
       description: Published vocabulary version the values were picked from. Maximum is the latest published version.
       type: integer
       minimum: 1
-      maximum: 7
+      maximum: 8
       x-vocabulary-version: true
 
     # ---- Feedback and placement counters (M4-T6, ADR 0043) ----
@@ -2828,6 +2956,91 @@ components:
       description: A placement id the operator registers (lowercase snake_case).
       type: string
       pattern: '^[a-z][a-z0-9_]{2,39}$'
+
+    # ---- Offers (M12-T5, ADR 0081, ADR 0084, ADR 0093; vocabulary v8) ----
+
+    OfferKind:
+      description: >-
+        What an offer is, from vocabulary v8. coupon_code: a roaster deal, the
+        code is the proof. partner_link: a network link. own_shop_link: a
+        plain link to the roaster's own shop, unpaid and never labelled as an
+        ad.
+      type: string
+      enum: [coupon_code, partner_link, own_shop_link]
+      x-vocabulary: offer_kinds
+
+    OfferDiscount:
+      description: The size of a discount, from vocabulary v8.
+      type: string
+      enum: [pct_5, pct_10, pct_15, pct_20]
+      x-vocabulary: offer_discounts
+
+    OfferSource:
+      description: >-
+        Where an offer comes from, from vocabulary v8 (ADR 0093 point 7).
+        operator_curated: the operator's own curated placement (free).
+        coffeedb: CoffeeDB's product link, needs paid access, never a
+        partner_link.
+      type: string
+      enum: [operator_curated, coffeedb]
+      x-vocabulary: offer_sources
+
+    OfferCode:
+      description: >-
+        The operator's coupon code (ADR 0081 point i, ADR 0084, the fourth
+        exception of invariant 1): typed by the operator on the admin page
+        only, upper-case letters and digits, 4 to 20 characters, response only,
+        shown as plain text, never typed by a person and never accepted from the
+        app.
+      type: string
+      pattern: '^[A-Z0-9]{4,20}$'
+      minLength: 4
+      maxLength: 20
+      readOnly: true
+      x-free-text-from: operator
+
+    Offer:
+      description: >-
+        One offer. No price, count, rating, ranking, link, target, picture or
+        shop field: the shop is the roaster the bean answer already names, and
+        the link is reached only through GET /go/{placement_id}.
+      type: object
+      additionalProperties: false
+      required: [placement_id, offer_kind, source]
+      properties:
+        placement_id:
+          $ref: '#/components/schemas/PlacementId'
+        offer_kind:
+          $ref: '#/components/schemas/OfferKind'
+        discount:
+          $ref: '#/components/schemas/OfferDiscount'
+        source:
+          $ref: '#/components/schemas/OfferSource'
+        code:
+          $ref: '#/components/schemas/OfferCode'
+
+    BeanOffers:
+      description: The offers for one bean, at most one, an empty list when nothing applies.
+      type: object
+      additionalProperties: false
+      required: [offers]
+      properties:
+        offers:
+          type: array
+          maxItems: 1
+          items:
+            $ref: '#/components/schemas/Offer'
+
+    OffersStatus:
+      description: >-
+        Whether offers exist (ADR 0081 point b): true only when the server
+        switch is on and at least one placement is active. No other field.
+      type: object
+      additionalProperties: false
+      required: [available]
+      properties:
+        available:
+          type: boolean
 
     AppVersion:
       description: The app version that sent a feedback message, such as 1.2 or 1.2.3.

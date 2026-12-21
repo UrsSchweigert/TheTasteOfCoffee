@@ -334,6 +334,9 @@ final class APIClientTests: XCTestCase {
         .getCoachStatus,
         // Contract 0.37.0 (M4-T46): the shelf's community numbers, used by the app from M4-T48 on.
         .getShelfCommunity,
+        // Contract 0.48.0: the offers reads, used by the app from the offers screens on.
+        .getOffersStatus,
+        .getBeanOffers,
     ]
 
     func testEveryRouteIsCoveredOnce() throws {

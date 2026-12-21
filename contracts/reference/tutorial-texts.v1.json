@@ -1,7 +1,7 @@
 {
   "kind": "tutorial_texts",
   "version": 1,
-  "vocabulary_version": 7,
+  "vocabulary_version": 8,
   "note": "Fixed content shipped with the app, written by us. The only source of the step texts. Never typed by a user and never an API field. The key of a text is <method>.<step>; the app catalogue key tutorial.<method>.<step> is generated from it by a script and never edited by hand.",
   "en": {
     "fully_automatic.fill_water": "Fill the water tank with fresh, cold water and push it in until it clicks.",

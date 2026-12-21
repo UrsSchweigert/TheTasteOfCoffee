@@ -1,7 +1,7 @@
 {
   "kind": "tutorials",
   "version": 1,
-  "vocabulary_version": 7,
+  "vocabulary_version": 8,
   "note": "Which tutorial steps each brew method has, in order, with the name of the picture of each step. Ids and picture names only. safety is true when the text of the step carries a safety line. The step texts are in tutorial-texts.v1.json, the only source; the app catalogue entries tutorial.<method>.<step> are generated from it.",
   "tutorials": {
     "fully_automatic": [

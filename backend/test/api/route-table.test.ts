@@ -96,7 +96,11 @@ const NOT_SERVED_HERE = (path: string): boolean =>
   path === '/health' ||
   path.startsWith('/curated_makers') ||
   path.startsWith('/contributor') ||
-  path.startsWith('/contributions');
+  path.startsWith('/contributions') ||
+  // The offers routes are in the contract (0.48.0) but not served yet; the tasks that serve them drop these three lines.
+  path === '/offers/status' ||
+  path === '/beans/{bean_id}/offers' ||
+  path.startsWith('/go/');
 
 describe('the app route table against contracts/openapi.yaml', () => {
   const served = new Map<string, PathRoute & { readonly operation: string; readonly guard?: InputGuard | undefined; readonly paid?: true }>();

@@ -5429,6 +5429,19 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - A pure `SimilarCoffees` model: from the person's best-rated bags (4 or 5 beans) it scores the offered coffees of the catalogue by shared origin, process, roast and note ids and returns at most five, with the shared attributes as the reason ("Washed, Ethiopia, floral"); no community score, aggregate or ranking field is read (test: the model's input type has none). If the offered-coffees answer lacks an attribute the model needs, this task stops and the planner adds a contract task first (the app reads only what ADR 0070's routes already return).
   - A section "Beans like yours" in Explore for subscribers and trial users; free people see the title and one locked line that opens the paywall; the section is absent when the person has no rated bag. It is not a placement and carries no offer. Tests: fixed shelves and a fixed catalogue give a fixed list; no rated bag gives none; strings en and de.
 
+### M12-T5 Contract: offer kinds, the offers read routes and the redirect
+- status: done
+- done (2026-12-21): contract 0.48.0, vocabulary v8. The generated `ios/Cupmark/Generated/API.swift` changed; it needs a Mac build (the lead runs it).
+- note (2026-12-10, ADR 0093): the offer `source` and the deals list follow in M12-T51; if this task is not yet merged, its vocabulary version may carry `offer_sources` too.
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M12-T1
+- implements: ADR from M12-T1 points (d), (g), (i); ADR 0043; CLAUDE.md invariants 1, 2, 3
+- acceptance:
+  - A new vocabulary version after v7 (v8 at planning; v1 to v7 untouched, a test pins them) adds `offer_kinds` (`coupon_code`, `partner_link`, `own_shop_link`) and `offer_discounts` (`pct_5`, `pct_10`, `pct_15`, `pct_20`), labels en and de; `VocabularyVersion.maximum` follows and the backend accepts the version (deploy order: backend before app, the note of M2-T73a).
+  - `contracts/openapi.yaml` (the next minor version) gains: `GET /offers/status` (authenticated; `{ "available": boolean }`, true only when the server switch is on and at least one placement is active; no other field), `GET /beans/{bean_id}/offers` (authenticated; at most one offer: `placement_id` (server id pattern), `offer_kind` and optional `discount` (vocabulary ids), optional `code` (the operator-held coupon code: pattern `^[A-Z0-9]{4,20}$`, read-only, marked `x-free-text: offer_code` only if M12-T3 says it needs the marker; the field is not added before the answer), the shop's display name is the catalogue roaster name already in the bean answer, not a new field; an empty list when nothing applies) and `GET /go/{placement_id}` (no security scheme, answers 302 with a `Location` header and no body, 404 otherwise; a response header list that excludes `Set-Cookie`).
+  - Lint and tests: no request or response field is a free string except the marked code; `/go` has no parameter named like a user, device or token and no request body (test); the schema of the offers answer has no aggregate, count, price or ranking field (test); the redirect target never appears in a schema (the app learns only the placement id); `contracts/test/` extended; `contracts/README.md` notes the version.
+
 ## M13 Roaster outreach research
 
 ### M7-T108 iOS: a bag with a coffee picture looks like that bag everywhere, "New today" included

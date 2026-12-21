@@ -409,6 +409,11 @@ final class APITypesTests: XCTestCase {
         }
         let shelfCommunity = API.ShelfCommunity(items: shelfCommunityItems)
         let rankingPage = API.RankingPage(status: .ok, items: [rankingItem], nextCursor: "page_5")
+        // Offers (ADR 0081): one offer with every optional set, one without, and the status.
+        let offerWithCode = API.Offer(placementId: "roaster_one", offerKind: .couponCode, discount: .pct10, source: .operatorCurated, code: "SAVE10")
+        let offerPlain = API.Offer(placementId: "roaster_two", offerKind: .ownShopLink, source: .coffeedb)
+        let beanOffers = API.BeanOffers(offers: [offerWithCode, offerPlain])
+        let offersStatus = API.OffersStatus(available: true)
         let feedback = try API.FeedbackRequest(
             vocabularyVersion: Vocabulary.version,
             topic: first(Vocabulary.FeedbackTopic.self),
@@ -502,6 +507,10 @@ final class APITypesTests: XCTestCase {
         all.append(community)
         all.append(rankingItem)
         all.append(rankingPage)
+        all.append(beanOffers)
+        all.append(offerWithCode)
+        all.append(offerPlain)
+        all.append(offersStatus)
         all.append(shelfCommunity)
         all.append(contentsOf: shelfCommunityItems as [any APIObject])
         all.append(topRecipes)
@@ -628,6 +637,7 @@ final class APITypesTests: XCTestCase {
             API.CriterionStats.self, API.CommunityCriteria.self, API.IntensityShares.self, API.CommunityIntensities.self,
             API.MethodOverall.self, API.Community.self, API.RankingItem.self, API.RankingPage.self,
             API.ShelfCommunityItem.self, API.ShelfCommunity.self,
+            API.Offer.self, API.BeanOffers.self, API.OffersStatus.self,
             API.RatioRange.self, API.TemperatureRange.self, API.GrindRange.self, API.BrewTimeRange.self, API.TopRecipes.self,
             API.FeedbackRequest.self, API.PlacementEventItem.self, API.PlacementEventsRequest.self,
             API.RoasterCountry.self, API.RoasterCountryList.self, API.RoasterSummary.self, API.RoasterPage.self,

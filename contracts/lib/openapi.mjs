@@ -65,7 +65,22 @@ export const FREE_TEXT_KEYWORD = 'x-free-text-from';
 // Only on TUTORIAL_TEXT (checkTutorialTexts).
 // `model_generated` since 0.35.0 (M15-T4, ADR 0078 addendum section 4): the AI coach's answer text, written by
 // the model on the server. Only on COACH_TEXT (checkCoachText), at most COACH_TEXT_MAX_LENGTH characters.
-export const FREE_TEXT_SOURCES = ['open_food_facts', 'coffeedb', 'curated', 'tutorial', 'model_generated'];
+// `operator` since 0.48.0 (M12-T5, ADR 0084, ADR 0081 point i; the fourth exception of invariant 1): text the
+// operator wrote on the admin page and the server returns, the coupon code of an offer (fixed pattern) and, from
+// the tasks that add them, the title and short text of an editorial list and a curated deal's texts. Only on the
+// schemas of OPERATOR_TEXT (checkOperatorText).
+export const FREE_TEXT_SOURCES = ['open_food_facts', 'coffeedb', 'curated', 'tutorial', 'model_generated', 'operator'];
+export const OPERATOR_SOURCE = 'operator';
+/**
+ * The operator text of the app contract (response only, `x-free-text-from: operator`, readOnly): component string
+ * schemas with their exact limits. A schema with a `pattern` is the one kind of response-only text that carries
+ * one (the coupon code), and the pattern must be exactly the one named here. checkOperatorText fails if the marker
+ * sits anywhere else or a field differs from this table; findRequestFreeText fails if a request reaches one.
+ */
+export const OPERATOR_TEXT = [
+  { schema: 'OfferCode', minLength: 4, maxLength: 20, pattern: '^[A-Z0-9]{4,20}$' },
+];
+const OPERATOR_TEXT_BY_POINTER = () => Object.fromEntries(OPERATOR_TEXT.map((f) => [`${SCHEMAS_PREFIX}${f.schema}`, f]));
 export const FREE_TEXT_MAX_LENGTH = 200;
 /** The limit of the coach's answer text (ADR 0078 point 6 and the addendum, section 4). */
 export const COACH_TEXT_MAX_LENGTH = 600;
@@ -188,6 +203,13 @@ export const UNAUTHENTICATED_ROUTES = [
     method: 'post', route: '/apple/notifications', kind: 'signed_payload', schema: 'AppleNotificationRequest',
     property: 'signedPayload', bodyProperty: 'SignedNotification', codes: ['200', '400', '429'],
     decision: 'docs/decisions/0046-paid-tier-entitlement-and-subscription-design.md',
+  },
+  // Since 0.48.0 (M12-T5, ADR 0081 point g): the counted redirect. No body in, no body out; the one path parameter is
+  // the placement id; the 302 names exactly the headers in `headers` (no Set-Cookie); the target is never a schema.
+  {
+    method: 'get', route: '/go/{placement_id}', kind: 'redirect', pathParameter: 'placement_id',
+    parameter: 'PlacementIdPath', codes: ['302', '404', '429'], headers: ['Cache-Control', 'Location'],
+    decision: 'docs/decisions/0081-affiliate-and-roaster-offers.md',
   },
 ];
 const healthRoutes = () => UNAUTHENTICATED_ROUTES.filter((r) => r.kind === 'health');
@@ -543,10 +565,14 @@ export function lintSchemas(doc, typedText = TYPED_TEXT_FIELDS, freeTextSources 
           if (!freeTextSources.includes(source)) {
             add(path, `${FREE_TEXT_KEYWORD} ${JSON.stringify(source)} is not one of ${freeTextSources.join(', ')}`);
           }
-          if (hasEnum || hasPattern || hasFormat || 'contentMediaType' in schema) {
+          // The operator's coupon code is the one response-only text with a pattern: exactly the pinned one.
+          const operatorField = source === OPERATOR_SOURCE ? OPERATOR_TEXT_BY_POINTER()[pointerOf(path)] : undefined;
+          const ownOperatorPattern = operatorField?.pattern !== undefined && schema.pattern === operatorField.pattern;
+          if (hasEnum || (hasPattern && !ownOperatorPattern) || hasFormat || 'contentMediaType' in schema) {
             add(path, `${FREE_TEXT_KEYWORD} is only for a string without enum, pattern, format or contentMediaType`);
           }
-          const longest = pointerOf(path) === LONG_FREE_TEXT_POINTER ? LONG_FREE_TEXT.maxLength
+          const longest = operatorField !== undefined ? operatorField.maxLength
+            : pointerOf(path) === LONG_FREE_TEXT_POINTER ? LONG_FREE_TEXT.maxLength
             : pointerOf(path) === COACH_TEXT_POINTER && source === 'model_generated' ? COACH_TEXT_MAX_LENGTH : FREE_TEXT_MAX_LENGTH;
           if (!Number.isInteger(schema.maxLength) || schema.maxLength < 1 || schema.maxLength > longest) {
             add(path, `free text needs a maxLength from 1 to ${longest}`);
@@ -1070,6 +1096,45 @@ export function checkBrewQuestion(doc) {
 }
 
 /**
+ * Operator text (ADR 0084, ADR 0081 point i, the fourth exception of invariant 1, since 0.48.0). Fails if
+ * - `x-free-text-from: operator` sits anywhere but on a schema of OPERATOR_TEXT, or a schema of the table lacks it;
+ * - a field is not exactly `{ type: string, minLength, maxLength, readOnly: true, x-free-text-from: operator }`
+ *   (plus the `pattern` the table names, and a description) as the table says;
+ * - any request (a body or a parameter, through any `$ref`) reaches such a schema (findRequestFreeText says it too).
+ */
+export function checkOperatorText(doc, table = OPERATOR_TEXT) {
+  const problems = [];
+  const own = table.map((f) => `${SCHEMAS_PREFIX}${f.schema}`);
+  const scan = (node, path) => {
+    if (Array.isArray(node)) node.forEach((child, i) => scan(child, [...path, i]));
+    else if (isMap(node)) {
+      if (node[FREE_TEXT_KEYWORD] === OPERATOR_SOURCE && !own.includes(pointerOf(path))) {
+        problems.push(`${pointerOf(path)}: ${FREE_TEXT_KEYWORD}: ${OPERATOR_SOURCE} is allowed only on ${own.join(', ')}`);
+      }
+      for (const [key, child] of Object.entries(node)) scan(child, [...path, key]);
+    }
+  };
+  scan(doc, []);
+  for (const field of table) {
+    const at = `${SCHEMAS_PREFIX}${field.schema}`;
+    const node = doc?.components?.schemas?.[field.schema];
+    if (!isMap(node)) {
+      problems.push(`${at}: missing (operator text, ADR 0084)`);
+      continue;
+    }
+    const expected = { type: 'string', minLength: field.minLength, maxLength: field.maxLength, readOnly: true, [FREE_TEXT_KEYWORD]: OPERATOR_SOURCE };
+    if (field.pattern !== undefined) expected.pattern = field.pattern;
+    for (const [key, value] of Object.entries(expected)) {
+      if (node[key] !== value) problems.push(`${at}: ${key} must be ${JSON.stringify(value)}`);
+    }
+    for (const key of Object.keys(node)) {
+      if (key !== 'description' && !(key in expected)) problems.push(`${at}: operator text takes no ${key}`);
+    }
+  }
+  return problems;
+}
+
+/**
  * Curated text (ADR 0060, ADR 0069, since 0.23.0). Fails if
  * - `x-free-text: curated` sits anywhere but on the component schemas of
  *   CURATED_TYPED_TEXT, or one of them lacks it, or one is not a string of
@@ -1285,7 +1350,7 @@ export function checkStructure(doc) {
     if (!used.has(SCHEMAS_PREFIX + name)) problems.push(`components.schemas.${name} is never used`);
   }
 
-  for (const open of UNAUTHENTICATED_ROUTES) {
+  for (const open of UNAUTHENTICATED_ROUTES.filter((r) => r.kind !== 'redirect')) {
     const ref = SCHEMAS_PREFIX + open.schema;
     const expected = open.kind === 'health'
       ? ['paths', open.route, open.method, 'responses', '200', 'content', JSON_MEDIA_TYPE, 'schema']
@@ -1297,7 +1362,7 @@ export function checkStructure(doc) {
     }
   }
 
-  for (const open of UNAUTHENTICATED_ROUTES) {
+  for (const open of UNAUTHENTICATED_ROUTES.filter((r) => r.kind !== 'redirect')) {
     problems.push(...(open.kind === 'health'
       ? healthSchemaProblems(doc.components?.schemas?.[open.schema], open.schema)
       : signedPayloadSchemaProblems(doc, open)));
@@ -1351,7 +1416,7 @@ export function checkStructure(doc) {
         if (!Array.isArray(op.security) || op.security.length !== 0) {
           problems.push(`${where}: must declare security: [] (${open.decision})`);
         }
-        if (open.kind === 'health') {
+        if (open.kind === 'health' || open.kind === 'redirect') {
           if (op.requestBody !== undefined) problems.push(`${where}: the unauthenticated route takes no request body`);
         } else {
           const reqBody = deref(op.requestBody);
@@ -1360,16 +1425,37 @@ export function checkStructure(doc) {
             problems.push(`${where}: the request body must be ${JSON_MEDIA_TYPE} with $ref ${SCHEMAS_PREFIX}${open.schema}`);
           }
         }
-        if ((item.parameters ?? []).length > 0 || (op.parameters ?? []).length > 0) {
+        if (open.kind === 'redirect') {
+          const all = [...(item.parameters ?? []), ...(op.parameters ?? [])];
+          if (all.length !== 1 || all[0]?.$ref !== `#/components/parameters/${open.parameter}`) {
+            problems.push(`${where}: the redirect takes exactly the path parameter ${open.pathParameter} ($ref #/components/parameters/${open.parameter}) and no query, header or body input`);
+          }
+        } else if ((item.parameters ?? []).length > 0 || (op.parameters ?? []).length > 0) {
           problems.push(`${where}: the unauthenticated route takes no parameters`);
         }
         const codes = Object.keys(isMap(op.responses) ? op.responses : {});
         if (JSON.stringify([...codes].sort()) !== JSON.stringify(open.codes)) {
           problems.push(`${where}: the unauthenticated route returns ${open.codes.slice(0, -1).join(', ')} and ${open.codes[open.codes.length - 1]} only, got ${codes.join(', ')}`);
         }
+        if (open.kind === 'redirect') {
+          for (const [code, raw] of Object.entries(isMap(op.responses) ? op.responses : {})) {
+            const response = deref(raw);
+            if (isMap(response) && response.content !== undefined) problems.push(`${where} ${code}: the redirect route answers no body`);
+          }
+          const redirect = deref(op.responses?.['302']);
+          const headerNames = Object.keys(isMap(redirect?.headers) ? redirect.headers : {}).sort();
+          if (JSON.stringify(headerNames) !== JSON.stringify([...open.headers].sort())) {
+            problems.push(`${where} 302: headers must be exactly ${open.headers.join(', ')} (no Set-Cookie), got ${headerNames.join(', ')}`);
+          }
+          if (op.responses?.['302']?.headers?.Location?.$ref !== '#/components/headers/RedirectLocation') {
+            problems.push(`${where} 302: Location must be $ref #/components/headers/RedirectLocation`);
+          }
+        }
         const ok = deref(op.responses?.['200']);
         const body = isMap(ok?.content) ? ok.content : {};
-        if (open.kind === 'health') {
+        if (open.kind === 'redirect') {
+          // Checked above: no response of the redirect has a body.
+        } else if (open.kind === 'health') {
           if (Object.keys(body).join() !== JSON_MEDIA_TYPE || body[JSON_MEDIA_TYPE]?.schema?.$ref !== SCHEMAS_PREFIX + open.schema) {
             problems.push(`${where}: 200 must return ${JSON_MEDIA_TYPE} with $ref ${SCHEMAS_PREFIX}${open.schema}`);
           }
@@ -1411,7 +1497,7 @@ export function checkStructure(doc) {
         problems.push(`${where}: no responses`);
         continue;
       }
-      if (!Object.keys(op.responses).some((code) => /^2\d\d$/.test(code))) problems.push(`${where}: no success response`);
+      if (!Object.keys(op.responses).some((code) => (open?.kind === 'redirect' ? /^302$/ : /^2\d\d$/).test(code))) problems.push(`${where}: no success response`);
       if (!open && !('401' in op.responses)) problems.push(`${where}: no 401 response`);
       for (const [code, raw] of Object.entries(op.responses)) {
         const response = deref(raw);
@@ -2393,6 +2479,7 @@ export function checkOpenApi(doc, context) {
     ...checkPickFlowResponses(doc),
     ...checkFeedbackText(doc),
     ...checkCuratedText(doc),
+    ...checkOperatorText(doc),
     ...checkBrewQuestion(doc),
     ...checkRoasterDescription(doc),
     ...checkTutorialTexts(doc),

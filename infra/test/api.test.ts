@@ -55,6 +55,11 @@ const CONTRACT_ONLY: string[] = [
   'POST /contributions',
   'DELETE /contributions/{contribution_id}',
   'POST /contributions/{contribution_id}/photos',
+  // The offers operations of contract 0.48.0 wait for M12-T10 (offers and the redirect), which wires them and
+  // removes these lines.
+  'GET /offers/status',
+  'GET /beans/{bean_id}/offers',
+  'GET /go/{placement_id}',
 ];
 
 function contractOperations(): ContractOperation[] {

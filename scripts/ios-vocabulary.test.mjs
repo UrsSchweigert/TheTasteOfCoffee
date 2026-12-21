@@ -308,7 +308,7 @@ test('generateSwift checks the field rules it is given', () => {
 // M2-T137: the rating scale of every published version, also of versions the app does not bundle.
 test('publishedScoreScales reads criteria.json scale of every published version, v7 included', () => {
   const scales = publishedScoreScales();
-  assert.deepEqual(scales.map((s) => s.version), [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(scales.map((s) => s.version), [1, 2, 3, 4, 5, 6, 7, 8]);
   for (const { version, scale } of scales) assert.deepEqual(scale, loadVocabulary(version).criteria.scale, `v${version}`);
   assert.equal(scales.find((s) => s.version === 6).scale.maximum, 5);
   assert.equal(scales.find((s) => s.version === 5).scale.maximum, 10);
@@ -476,12 +476,12 @@ test('v2 has no grinders and no rules, so its output is unchanged', () => {
 test('the app vocabulary is pinned to v7: the types, the bundled folder and --check follow the pin', () => {
   assert.equal(APP_VOCABULARY_VERSION, 7);
   assert.equal(appVocabularyVersion(), 7);
-  assert.equal(latestPublishedVersion(), 7);
+  assert.equal(latestPublishedVersion(), 8, 'v8 is published (M12-T5) and the app stays on v7');
   const source = readFileSync(GENERATED_FILE, 'utf8');
   assert.match(source, /static let version = 7\n/);
   assert.match(source, /static let scale = VocabularyRange\(minimum: 1\.0, maximum: 5\.0, multipleOf: 0\.5\)/);
   assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /and contracts\/vocabulary\/v7\/\./);
-  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /contracts\/openapi\.yaml 0\.47\.0/);
+  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /contracts\/openapi\.yaml 0\.48\.0/);
   const project = readFileSync(PROJECT_FILE, 'utf8');
   assert.deepEqual(checkProject(project, APP_VOCABULARY_VERSION), []);
   // A folder reference to another version disagrees with the pin.
@@ -509,7 +509,7 @@ test('on v7: pod_machine, tier and order, the v7 field rules; the wheels are voc
   const swift = committed.slice(0, rulesStart) + committed.slice(rulesEnd);
   const byVersion = committed.slice(rulesStart, rulesEnd);
   assert.doesNotMatch(byVersion, /podMachine|enum |var tier/);
-  assert.equal(byVersion.match(/pod_machine/g).length, 2, 'only the two wheel rules of v7 name it');
+  assert.equal(byVersion.match(/pod_machine/g).length, 4, 'only the two wheel rules of v7 and of v8 (a copy of v7) name it');
   // The types of the bundled version: the new method, the tier and order of every method, the two wheels with their order.
   assert.match(swift, /case podMachine = "pod_machine"/);
   assert.match(swift, /var tier: String \{/);
