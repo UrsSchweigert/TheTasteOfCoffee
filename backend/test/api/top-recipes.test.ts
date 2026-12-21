@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { MAX_AGE_DAYS } from '../../src/aggregation/config.ts';
+import { MAX_AGE_DAYS, MIN_RATERS } from '../../src/aggregation/config.ts';
 import type { TopItem } from '../../src/aggregation/rebuild/types.ts';
 import type { StoredSubscription } from '../../src/entitlement/entitlement.ts';
 import { MethodSchema, TopRecipesSchema } from '../../src/generated/contract.ts';
@@ -120,11 +120,11 @@ describe('the status and the parts', () => {
     expect(response.result.body).not.toMatch(FORBIDDEN);
   });
 
-  it('a part is served at 3 and 4 raters of its own and withheld at 2, whatever the others and the group hold', async () => {
+  it('a part is served at MIN_RATERS and above raters of its own and withheld below, whatever the others and the group hold', async () => {
     for (const [raters, expected] of [
-      [2, undefined],
-      [3, { low: 140, high: 160 }],
-      [4, { low: 140, high: 160 }],
+      [MIN_RATERS - 1, undefined],
+      [MIN_RATERS, { low: 140, high: 160 }],
+      [MIN_RATERS + 1, { low: 140, high: 160 }],
     ] as const) {
       const w = world();
       w.entitle('trial');
@@ -137,19 +137,19 @@ describe('the status and the parts', () => {
     }
   });
 
-  it('the group needs 3 raters too: 2 raters give not_enough_ratings even when every part claims 40', async () => {
+  it('the group needs MIN_RATERS raters too: one short gives not_enough_ratings even when every part claims 40', async () => {
     const w = world();
     w.entitle('trial');
-    w.put(top(2, { ratio: 40, temp: 40 }));
+    w.put(top(MIN_RATERS - 1, { ratio: 40, temp: 40 }));
     const response = await w.get();
     expect(response.body).toEqual({ status: 'not_enough_ratings' });
     expect(response.result.body).toBe('{"status":"not_enough_ratings"}');
   });
 
-  it('every part below 3 is not_enough_ratings, with no field', async () => {
+  it('every part below MIN_RATERS is not_enough_ratings, with no field', async () => {
     const w = world();
     w.entitle('trial');
-    w.put(top(40, { ratio: 2, temp: 1 }));
+    w.put(top(40, { ratio: MIN_RATERS - 1, temp: 1 }));
     expect((await w.get()).body).toEqual({ status: 'not_enough_ratings' });
   });
 
@@ -289,9 +289,9 @@ describe('entitlement: paid only, no give-to-get (ADR 0046, ADR 0047 point 10)',
     expect((await w.get({}, `${PATH}?method=v60&entitlement=subscribed`)).status).toBe(403);
   });
 
-  it('the 403 is the same whatever the bean holds (no item, 4 raters, 40 raters, a stale item)', async () => {
+  it('the 403 is the same whatever the bean holds (no item, one rater short, 40 raters, a stale item)', async () => {
     const results = new Set<string>();
-    for (const item of [undefined, top(4, { ratio: 4 }), top(40, { ratio: 40 }), top(40, { ratio: 40 }, { run_day: '2026-10-01' })]) {
+    for (const item of [undefined, top(MIN_RATERS - 1, { ratio: MIN_RATERS - 1 }), top(40, { ratio: 40 }), top(40, { ratio: 40 }, { run_day: '2026-10-01' })]) {
       const w = world();
       w.entitle('free');
       if (item !== undefined) w.put(item);
@@ -429,11 +429,11 @@ describe('the wheel steps of a machine method (M9-T3, ADR 0071 point 6.3)', () =
     expect(response.result.body).not.toMatch(FORBIDDEN);
   });
 
-  it('a wheel is served at 3 and 4 raters of its own and withheld at 2; the other stays', async () => {
+  it('a wheel is served at MIN_RATERS and above raters of its own and withheld below; the other stays', async () => {
     for (const [strength, expected] of [
-      [2, undefined],
-      [3, 'mild'],
-      [4, 'mild'],
+      [MIN_RATERS - 1, undefined],
+      [MIN_RATERS, 'mild'],
+      [MIN_RATERS + 1, 'mild'],
     ] as const) {
       const w = world();
       w.entitle('trial');
@@ -444,8 +444,8 @@ describe('the wheel steps of a machine method (M9-T3, ADR 0071 point 6.3)', () =
     }
   });
 
-  it('2 raters of the group, or no item, or both wheels below 3, give not_enough_ratings with no field', async () => {
-    for (const item of [machine('pod_machine', 2, { strength: 40, amount: 40 }), machine('pod_machine', 40, { strength: 2, amount: 2 })]) {
+  it('one rater short in the group, or no item, or both wheels below MIN_RATERS, give not_enough_ratings with no field', async () => {
+    for (const item of [machine('pod_machine', MIN_RATERS - 1, { strength: 40, amount: 40 }), machine('pod_machine', 40, { strength: MIN_RATERS - 1, amount: MIN_RATERS - 1 })]) {
       const w = world();
       w.entitle('trial');
       w.put(item);

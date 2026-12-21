@@ -102,7 +102,7 @@ describe('a paid caller (trial or subscribed)', () => {
     expect(parsed(response).items).toEqual([{ bean_id: bean(1), status: 'ok', verified: false, overall: 4, raters: 6, buy_again_share: 0.67, flavour_notes: ['berry', 'honey', 'jasmine'] }]);
   });
 
-  it('a part below 3 raters is absent and the rest stays; the response does not say which part or why', async () => {
+  it('a part below MIN_RATERS raters is absent and the rest stays; the response does not say which part or why', async () => {
     const w = world();
     w.entitle('trial');
     w.bean(1, 6, { ...FULL(0), raters_by_part: { buy_again: MIN_RATERS - 1, notes: MIN_RATERS, intensities: {}, histograms: {} } });
@@ -115,18 +115,18 @@ describe('a paid caller (trial or subscribed)', () => {
     expect(keysOf(items.get(bean(3)) ?? { bean_id: '', status: 'ok' })).toEqual(['bean_id', 'overall', 'raters', 'status', 'verified']);
   });
 
-  it('0, 2 and 3 raters: no item and 2 raters are not_enough_ratings with bean_id and status only; 3 are ok', async () => {
+  it('no item and MIN_RATERS - 1 raters are not_enough_ratings with bean_id and status only; MIN_RATERS are ok', async () => {
     const w = world();
     w.entitle('subscribed');
     w.bean(1);
-    w.bean(2, MIN_RATERS - 1, FULL(5));
+    w.bean(2, MIN_RATERS - 1, FULL(MIN_RATERS));
     w.bean(3, MIN_RATERS);
     for (const n of [1, 2, 3]) await w.shelf(n);
     const items = byBean(await w.get());
     expect(items.get(bean(1))).toEqual({ bean_id: bean(1), status: 'not_enough_ratings' });
     expect(items.get(bean(2))).toEqual({ bean_id: bean(2), status: 'not_enough_ratings' });
     expect(items.get(bean(3))).toMatchObject({ status: 'ok', raters: MIN_RATERS });
-    expect(response3(items)).not.toMatch(/"raters":2|"raters":0/);
+    expect(response3(items)).not.toMatch(new RegExp(`"raters":(${String(MIN_RATERS - 1)}|0)\\b`));
   });
 
   it('too old is not_available with bean_id and status only', async () => {
@@ -201,10 +201,10 @@ describe('a free caller (give-to-get)', () => {
     for (const item of parsed(await w.get()).items) expect(item).toEqual({ bean_id: item.bean_id, status: 'locked' });
   });
 
-  it('the 3-rater rule holds for the rated bean: 2 raters are not_enough_ratings, too old is not_available, parts never appear', async () => {
+  it('the MIN_RATERS rule holds for the rated bean: one short is not_enough_ratings, too old is not_available, parts never appear', async () => {
     const w = world();
-    w.bean(1, MIN_RATERS - 1, FULL(5));
-    w.bean(2, 5, { run_day: new Date(NOW.getTime() - (MAX_AGE_DAYS + 1) * DAY).toISOString().slice(0, 10) });
+    w.bean(1, MIN_RATERS - 1, FULL(MIN_RATERS));
+    w.bean(2, MIN_RATERS, { run_day: new Date(NOW.getTime() - (MAX_AGE_DAYS + 1) * DAY).toISOString().slice(0, 10) });
     w.bean(3, MIN_RATERS, FULL(MIN_RATERS));
     for (const n of [1, 2, 3]) await w.brew(await w.shelf(n), true);
     const items = byBean(await w.get());
@@ -215,10 +215,10 @@ describe('a free caller (give-to-get)', () => {
 
   it('a rated brew on a finished bag unlocks a current bag of the same bean', async () => {
     const w = world();
-    w.bean(1, 5);
+    w.bean(1, MIN_RATERS);
     await w.brew(await w.shelf(1, { finished: true }), true);
     await w.shelf(1);
-    expect(parsed(await w.get()).items).toEqual([{ bean_id: bean(1), status: 'overall_only', verified: true, overall: 4, raters: 5 }]);
+    expect(parsed(await w.get()).items).toEqual([{ bean_id: bean(1), status: 'overall_only', verified: true, overall: 4, raters: MIN_RATERS }]);
   });
 });
 

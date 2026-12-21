@@ -1083,7 +1083,7 @@ paths:
         the app API for it and no field of the app contract carries it. One
         page of coffees, in bean id order (paging by bean id). Only people who
         switched on contribute_shelf_statistics are counted. The numbers are
-        exact, also below 3 people (the one exception to the minimum of 3
+        exact, also below 5 people (the one exception to the minimum of 5
         raters, ADR 0086), and carry no name, user id or shelf entry id.
         people is the number of different people with at least one bag of the
         coffee, bags the number of their bags, finished_bags the bags marked

@@ -173,7 +173,7 @@ test('the route description says the percentile method, no mean, exact numbers a
   assert.match(text, /rank = 1 \+ p \/ 100 x \(n - 1\)/);
   assert.match(text, /PERCENTILE\.INC/);
   assert.match(text, /no mean field/);
-  assert.match(text, /exact, also below 3 people/);
+  assert.match(text, /exact, also below 5 people/);
   assert.match(text, /enabled is false/);
   assert.match(text, /contribute_shelf_statistics/);
   assert.match(flat(admin.components.schemas.ShelfDaysBoxplot.description), /linear interpolation between the closest ranks/);

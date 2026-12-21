@@ -2,6 +2,7 @@
 // published curated entry changes nothing in it (M8-T8; ADR 0069 point 2: "Community numbers and rankings keep reading
 // only operator_attributes").
 import { describe, expect, it } from 'vitest';
+import { MIN_RATERS } from '../../src/aggregation/config.ts';
 import { AggregateRepository } from '../../src/repository/index.ts';
 import { BEAN, RUN_DAY, beanItem, runNight, seedCrowd } from '../repository/aggregate-fixtures.ts';
 import { FakeTable } from '../repository/fake-table.ts';
@@ -9,7 +10,7 @@ import type { Item } from '../repository/fake-table.ts';
 
 function night(bean: Item): Promise<{ stored: string[]; repeated: { written: number; deleted: number } }> {
   const table = new FakeTable();
-  seedCrowd(table, 4);
+  seedCrowd(table, MIN_RATERS);
   table.put(bean);
   const repo = new AggregateRepository({ client: table.client, tableName: 'cupmark-test-main', sleep: () => Promise.resolve(), now: () => new Date(`${RUN_DAY}T12:00:00Z`) });
   return runNight(repo).then(async () => {

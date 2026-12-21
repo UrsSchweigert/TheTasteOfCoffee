@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.50.0
+  version: 0.51.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). Since 0.47.0 (ADR 0109, the tenth free-text
     exception) the optional question of CoachBrewStepRequest is the one more typed request text, marked
@@ -264,14 +264,14 @@ paths:
       summary: Read the community numbers of one bean (paid; give-to-get for a bean the caller rated).
       description: >-
         Paid (Explore, ADR 0046). Reads only through readAggregate, so every
-        number comes from at least 3 distinct raters (invariant 4). The
+        number comes from at least 5 distinct raters (invariant 4). The
         status says what the body holds. ok: the full view; every part with
-        its own rater count below 3 (buy_again, an intensity, the notes, a
+        its own rater count below 5 (buy_again, an intensity, the notes, a
         method of the breakdown) is left out and the response does not say
         which or why. overall_only: the caller is not entitled but has a rated
         brew of this bean (derived by the server from the caller's own items,
         never sent), so the body holds the overall and the rater count only.
-        not_enough_ratings: the bean has fewer than 3 raters; the body holds
+        not_enough_ratings: the bean has fewer than 5 raters; the body holds
         no number at all. not_available: the stored numbers are too old
         (ADR 0035 point 7a). A caller who is not entitled and has not rated
         the bean gets 403 entitlement_required, whatever the bean holds. 404
@@ -309,12 +309,12 @@ paths:
         caller who is not trial or subscribed gets 403 entitlement_required,
         whatever the bean holds. method is a vocabulary id and required; a
         missing or unknown method is 400. Reads only through readAggregate,
-        so every part comes from at least 3 distinct raters of the top group
+        so every part comes from at least 5 distinct raters of the top group
         (invariant 4). The status says what the body holds. ok: at least one
         part is present; each of ratio, water_temp_c, grind_normalised and
-        brew_time_s is its own part and is left out when it has fewer than 3
+        brew_time_s is its own part and is left out when it has fewer than 5
         raters, and the response does not say which or why. not_enough_ratings:
-        no top group, fewer than 3 raters, every part withheld, or the top
+        no top group, fewer than 5 raters, every part withheld, or the top
         group was never written because a tie swallowed the quarter; the body
         holds no number. not_available: the stored numbers are too old (ADR
         0035 point 7a). A range is the middle half of the top group's cups,
@@ -531,7 +531,7 @@ paths:
         origin, and other and unknown process or roast level, are not ranked
         and return an ok page with no items. A bean can appear under several
         price bands. Items are in rank order, each with a bean id and the
-        overall mean, only for beans with at least 3 raters; the page continues
+        overall mean, only for beans with at least 5 raters; the page continues
         with the cursor. overall is the bean's overall mean over all methods
         (the all-methods aggregate), also for the method and price band
         facets; the order follows the stored list of the facet. An empty list
@@ -1650,11 +1650,11 @@ paths:
         rated, not removed brew of the caller's own (derived by the server,
         never sent) and locked for every other bean, whatever it holds; a
         locked bean's numbers are not read. Reads only through the aggregate
-        read path, so every number comes from at least 3 distinct raters
+        read path, so every number comes from at least 5 distinct raters
         (invariant 4, ADR 0079). The status says what an item holds. ok and
         overall_only: overall, raters and verified; with ok only, and only
-        when that part has 3 raters, buy_again_share and flavour_notes (at
-        most 3, most picked first); a part below 3 raters is left out and the
+        when that part has 5 raters, buy_again_share and flavour_notes (at
+        most 3, most picked first); a part below 5 raters is left out and the
         response does not say which or why. not_enough_ratings, not_available
         (the stored numbers are too old) and locked: bean_id and status
         and nothing else, no count and no "x of 3". The numbers are rebuilt
@@ -5222,8 +5222,8 @@ components:
 
     CommunityStatus:
       description: >-
-        ok: the full view, parts below 3 raters left out. overall_only: give-to-get,
-        the overall and the rater count only. not_enough_ratings: fewer than 3
+        ok: the full view, parts below 5 raters left out. overall_only: give-to-get,
+        the overall and the rater count only. not_enough_ratings: fewer than 5
         raters, no number. not_available: the stored numbers are too old. A
         ranking page has its own status, RankingStatus.
       type: string
@@ -5260,9 +5260,9 @@ components:
       maximum: 1
 
     RaterTotal:
-      description: Distinct users behind the numbers, never cups. Served only when 3 or more.
+      description: Distinct users behind the numbers, never cups. Served only when 5 or more.
       type: integer
-      minimum: 3
+      minimum: 5
       maximum: 10000000
 
     CriterionStats:
@@ -5317,7 +5317,7 @@ components:
           $ref: '#/components/schemas/Share'
 
     CommunityIntensities:
-      description: Level shares per intensity dimension; a dimension below 3 raters is left out.
+      description: Level shares per intensity dimension; a dimension below 5 raters is left out.
       type: object
       additionalProperties: false
       x-vocabulary-keys: intensity_dimensions
@@ -5378,7 +5378,7 @@ components:
             $ref: '#/components/schemas/FlavourNote'
         methods:
           description: >-
-            The overall mean per method, best first; a method below 3 raters is
+            The overall mean per method, best first; a method below 5 raters is
             left out. At most one per method of vocabulary v7 (13).
           type: array
           uniqueItems: true
@@ -5476,13 +5476,13 @@ components:
       description: >-
         The answer of GET /beans/{bean_id}/recipes/top. Only status is always
         present. With ok: at least one part, each optional because each is its
-        own part with its own 3-rater minimum. With not_enough_ratings and
+        own part with its own 5-rater minimum. With not_enough_ratings and
         not_available: nothing else. Never a count, a rater number, a score
         cut or a bucket id (ADR 0047 point 7). Since 0.25.0 (ADR 0071 point
         6.3) a machine method (fully_automatic, pod_machine) answers in steps:
         machine_strength and machine_amount are the step chosen by the largest
         weighted count of the top group, a tie going to the smaller step
-        order of the vocabulary; each is its own part with its own 3-rater
+        order of the vocabulary; each is its own part with its own 5-rater
         minimum and is left out below it. A machine method never returns
         ratio or grind_normalised for steps, and steps are never mixed with
         grams; a fully_automatic bean that holds only old gram cups keeps
@@ -5518,7 +5518,7 @@ components:
         overall is the bean's overall mean over all methods (the all-methods
         aggregate), whatever the facet of the ranking; the order follows the
         stored list of the facet. Since 0.37.0 (M4-T46, ADR 0098) raters, the
-        bean's distinct raters behind the overall (always 3 or more), is
+        bean's distinct raters behind the overall (always 5 or more), is
         present on every item the server sends.
       type: object
       additionalProperties: false
@@ -5548,9 +5548,9 @@ components:
 
     ShelfCommunityStatus:
       description: >-
-        ok: paid, headline numbers, parts below 3 raters left out. overall_only:
+        ok: paid, headline numbers, parts below 5 raters left out. overall_only:
         give-to-get, the overall, the rater count and verified only.
-        not_enough_ratings: fewer than 3 raters, no number. not_available: the
+        not_enough_ratings: fewer than 5 raters, no number. not_available: the
         stored numbers are too old. locked: the caller is free or expired and
         has no rated brew of the bean; answered whatever the bean holds.
       type: string
@@ -5562,7 +5562,7 @@ components:
         One bean of the caller's shelf. Only bean_id and status are always
         present. With ok or overall_only: verified, overall and raters are
         present. With ok only: buy_again_share and flavour_notes, each only
-        when that part has 3 raters. With the other statuses: nothing else.
+        when that part has 5 raters. With the other statuses: nothing else.
       type: object
       additionalProperties: false
       required: [bean_id, status]
