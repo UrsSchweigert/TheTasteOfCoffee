@@ -22,6 +22,7 @@ Not pursued: ad networks, paid ranking positions, selling individual ratings or 
 ### Subscription (decided: ADR 0039, 0044, 0046, 0077)
 
 - 29.99 EUR a year or 3.99 EUR a month, through Apple In-App Purchase (owner, 2026-12-08, ADR 0077; it replaces the 19.99 / 2.99 of ADR 0039). The first-year offer of 19.99 is not decided (ADR 0077, M12-T35).
+- Founders' price (owner, 2026-12-21, ADR 0110): early subscribers pay 19.99 EUR for the first year, until a set date or a number of subscribers, then the normal price. No lifetime purchase for now.
 - Every new account has the paid features for 30 days without a card, then stays free or subscribes.
 - Paid: community averages and markers, method breakdown, top recipes, rankings, adding private notes. Free: all personal logging, statistics, export, and the community overall for a coffee the user rated (3-rater rule).
 - The list price now follows the 29.99 / 3.99 recommendation below; the 30-day start replaces the "no free trial" advice below.

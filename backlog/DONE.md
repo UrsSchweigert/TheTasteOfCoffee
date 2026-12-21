@@ -5231,6 +5231,51 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 
 ## M12 Early appeal and offers
 
+### M12-T3 Human: may the operator-entered coupon code and list titles stay inside invariant 1?
+- status: done (decided: ADR 0084 and ADR 0093; ADR 0110)
+- owner: human
+- batch: alone (human)
+- depends: M12-T1
+- needs: human. One question (the lead's recommendation first): the coupon code of an offer (for example CUPMARK10) and the title and one-line blurb of an editorial list (M12-T30) are texts the operator types on the admin page and the app only displays; no app user types them and no app route accepts them. Is that covered by the operator-text rule of ADR 0060 (the catalogue's names and makers)? Recommended: yes, with fixed patterns (code: upper-case letters and digits, 4 to 20; list title and blurb: a length limit), both read-only in responses, marked in the contract like the catalogue's `x-free-text` fields, listed by name in the ADR. If the answer is no, the app shows the code only through a fixed list of codes in a vocabulary version per deal, which is slow; the owner decides. If a new exception is wanted, it is an ADR and the lead changes CLAUDE.md invariant 1 and `scripts/check-no-free-text.sh` in the same pull request, as for ADR 0043, 0044, 0058 and 0060.
+- acceptance:
+  - A GitHub issue with the label `human` holds the question and the answer; the ADR of M12-T1 gets an addendum with it; tasks that depend on the answer are unblocked.
+
+### M12-T35 Human: the founders' price (one question)
+- status: done (owner 2026-12-21, ADR 0110)
+- owner: human
+- batch: alone (human)
+- depends: M12-T17
+- needs: human. One question: should early subscribers get a locked first-year founders' price, and at what price? Lead's recommendation: yes, a first-year introductory price below the 29.99 EUR a year of ADR 0077, for example 19.99 EUR (the first-year offer docs/08 suggests), available until a set date or a number of subscribers, then the normal price; it costs nothing in the cloud. Statistics, export and sync stay free unless the owner says otherwise in the same issue.
+- acceptance:
+  - The answer is recorded in the issue and docs/08; the next tasks follow it.
+
+### M12-T36 Human: an optional lifetime purchase (one question)
+- status: done (owner 2026-12-21, ADR 0110)
+- owner: human
+- batch: alone (human)
+- depends: M12-T17
+- needs: human. One question: is a one-off lifetime purchase offered, and at what price? Lead's recommendation: not now. docs/08 advised waiting six months because a lifetime sale hides the renewal signal; at zero community data early cash and goodwill may matter more, so if the owner says yes, an early-supporter lifetime at about 2.5 times the yearly price (about 50 EUR), for a limited time. Lifetime changes how the entitlement works (it never expires), so it is not a small switch.
+- acceptance:
+  - The answer is in the issue and docs/08; with "yes" the planner expands M12-T38; with "no" M12-T38 is closed.
+
+### M12-T72 Human: may a curated deal's shop name, title and short text be operator text?
+- status: done (decided: ADR 0084 and ADR 0093; ADR 0110)
+- owner: human
+- batch: alone (human)
+- depends: M12-T49
+- needs: human. One question, the lead's recommendation first (ADR 0093 point 11): extend invariant 1's fourth exception (ADR 0084) to "a coupon code, an editorial list's title and short text, and a curated deal's shop name, title and short text", each with a length limit in the contract, written by the operator on the admin page, response only, never typed by a user and never accepted from the app. Recommended: yes. On yes, the lead edits CLAUDE.md and `scripts/check-no-free-text.sh` in its own pull request (as for ADR 0084); on no, deals show only vocabulary values (kind, discount) and the code.
+- acceptance:
+  - The answer is in the issue and an addendum to ADR 0093; M12-T51, T52, T56, T57, T60 and T63 take or drop the text fields accordingly.
+
+### M12-T73 Human: does opening the "Deals" list count as switching it on?
+- status: done (owner 2026-12-21, ADR 0110)
+- owner: human
+- batch: alone (human)
+- depends: M12-T49
+- needs: human. One question (ADR 0093 point 8): ADR 0059's addendum says nothing paid is shown unless the person switched it on. Does a deliberate tap on a home row named and tagged "Deals" / "Ads", which shows no deal content itself, count as that switch for the list? Recommended: yes, subject to the lawyer (checklist section 4). On no, the row appears only while "Show offers" is on.
+- acceptance:
+  - The answer is in the issue and an addendum to ADR 0093; M12-T63 follows it.
+
 ### M12-T1 ADR: affiliate and roaster offers (reopens the version 1 scope)
 - status: done (ADR 0081; the coupon-code question of point (i) is open for the owner in M12-T3)
 - owner: planner (the lead writes it under ADR 0014; ADR 0077 at planning time)
