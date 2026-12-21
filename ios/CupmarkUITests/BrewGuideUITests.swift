@@ -140,27 +140,41 @@ final class BrewGuideUITests: XCTestCase {
 
     // MARK: - Every failure
 
-    /// With every request failing the fixed texts show on every step, with no error, and Done works.
+    /// With the coach not available the fixed texts show on every step, with no error, and Done works.
     @MainActor
-    func testWithEveryRequestFailingTheFixedTextsShowAndDoneWorks() throws {
-        for mode in ["not_available", "offline", "brew_cap"] {
-            let app = UITestKit.launch(screen: "shelf", extraArguments: arguments(mode))
-            openEspressoForm(app)
-            tapWhenHittable("brew-help", in: app)
-            XCTAssertTrue(waitForStepCount("Step 1 of 7", in: app), "\(mode): the guide did not open")
-            for step in 1...7 {
-                XCTAssertTrue(waitForStepCount("Step \(step) of 7", in: app), "\(mode): step \(step)")
-                XCTAssertTrue(UITestKit.element("tutorial-step-text", in: app).waitForExistence(timeout: 5), "\(mode): no fixed text on step \(step)")
-                XCTAssertFalse(UITestKit.element("guide-coach-text", in: app).exists, "\(mode): coach text on step \(step)")
-                XCTAssertFalse(UITestKit.element("brew-error", in: app).exists)
-                if step < 7 {
-                    tapWhenHittable("guide-next", in: app)
-                }
+    func testEveryRequestFailingNotAvailableShowsTheFixedTextsAndDoneWorks() throws {
+        try walkTheGuideWithEveryRequestFailing(mode: "not_available")
+    }
+
+    /// With the phone offline the fixed texts show on every step, with no error, and Done works.
+    @MainActor
+    func testEveryRequestFailingOfflineShowsTheFixedTextsAndDoneWorks() throws {
+        try walkTheGuideWithEveryRequestFailing(mode: "offline")
+    }
+
+    /// With the brew limit reached the fixed texts show on every step, with no error, and Done works.
+    @MainActor
+    func testEveryRequestFailingBrewCapShowsTheFixedTextsAndDoneWorks() throws {
+        try walkTheGuideWithEveryRequestFailing(mode: "brew_cap")
+    }
+
+    @MainActor
+    private func walkTheGuideWithEveryRequestFailing(mode: String) throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: arguments(mode))
+        openEspressoForm(app)
+        tapWhenHittable("brew-help", in: app)
+        for step in 1...7 {
+            // The step count proves the guide opened (step 1) and that the last Next arrived (later steps).
+            XCTAssertTrue(waitForStepCount("Step \(step) of 7", in: app), "\(mode): step \(step)")
+            XCTAssertTrue(UITestKit.element("tutorial-step-text", in: app).waitForExistence(timeout: 5), "\(mode): no fixed text on step \(step)")
+            XCTAssertFalse(UITestKit.element("guide-coach-text", in: app).exists, "\(mode): coach text on step \(step)")
+            XCTAssertFalse(UITestKit.element("brew-error", in: app).exists, "\(mode): error on step \(step)")
+            if step < 7 {
+                tapWhenHittable("guide-next", in: app)
             }
-            tapWhenHittable("guide-done", in: app)
-            XCTAssertTrue(app.buttons["brew-save"].waitForExistence(timeout: 10), "\(mode): Done did not return to the form")
-            app.terminate()
         }
+        tapWhenHittable("guide-done", in: app)
+        XCTAssertTrue(app.buttons["brew-save"].waitForExistence(timeout: 10), "\(mode): Done did not return to the form")
     }
 
     // MARK: - Who sees it
