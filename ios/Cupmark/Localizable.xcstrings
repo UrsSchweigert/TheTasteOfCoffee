@@ -27100,13 +27100,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bei einer bewerteten Zubereitung kannst du dir die Tipps zum nächsten Mal vom Coach noch einmal erklären lassen, und der Titel ist besser zu erkennen."
+            "value" : "Bei einer bewerteten Zubereitung kannst du dir die Tipps fürs nächste Mal vom Coach noch einmal erklären lassen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "On a rated brew you can ask the coach to explain the Next time tips again, and the Next time title is easier to see."
+            "value" : "On a rated brew you can ask the coach to explain the Next time tips again, and the title is easier to see."
           }
         }
       }
