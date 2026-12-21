@@ -4,7 +4,8 @@
 // there is no key, the model is reached with the function's IAM role only.
 //
 // A missing, unreadable or invalid configuration means the coach is off (not_available), never a
-// default that could work by accident. The checks refuse a model or region other than the one
+// default that could work by accident; this holds for the brew route's five keys as well.
+// The checks refuse a model or region other than the one
 // M15-T1 approved (CLAUDE.md invariant 6 and its ADR 0078 exception: the EU inference profile of
 // the active Claude Haiku model, set in model-setting.ts, called from eu-central-1; the global profile is never used), an output cap
 // above 500 tokens, and a model deadline that is not below the API's.
@@ -37,6 +38,11 @@ export const COACH_FUNCTION_TIMEOUT_MS = 28_000;
 export const RETRY_SETTLE_MARGIN_MS = 1000;
 /** 1 US cent in nano-USD: money is counted in whole nano-USD, so a price per token is a whole number. */
 export const NANO_USD_PER_CENT = 10_000_000;
+/**
+ * The brew session cap can never be higher than this: the contract bounds `step_total` and `steps_left`
+ * (CoachBrewStepsLeft) at 12. A bound of the contract, not a setting.
+ */
+export const MAX_BREW_STEP_CAP = 12;
 
 const positive = z.int().min(1).max(1_000_000_000);
 
@@ -66,6 +72,15 @@ export const CoachConfigJsonSchema = z.strictObject({
   brake_failures: z.int().min(1).max(1000),
   brake_window_seconds: z.int().min(1).max(3600),
   brake_seconds: z.int().min(1).max(86_400),
+  /** The brew route's own short window, in credits, and its length. */
+  brew_window_credits: positive,
+  brew_window_seconds: z.int().min(1).max(3600),
+  /** The brew route's own day limit, in credits. */
+  brew_day_credits: positive,
+  /** The most coach steps of one brew session. */
+  brew_step_cap: z.int().min(1).max(MAX_BREW_STEP_CAP),
+  /** How long a brew session id is known after its first step. */
+  brew_session_seconds: z.int().min(60).max(86_400),
 });
 export type CoachConfigJson = z.infer<typeof CoachConfigJsonSchema>;
 
@@ -90,6 +105,14 @@ export interface CoachConfig {
   readonly brakeFailures: number;
   readonly brakeWindowMs: number;
   readonly brakeMs: number;
+  /** The brew route's own window and day limits (its windows are counted apart from the other routes'). */
+  readonly brewWindowCredits: number;
+  readonly brewWindowMs: number;
+  readonly brewDayCredits: number;
+  /** The most coach steps of one brew session; the next request is refused with brew_cap_reached. */
+  readonly brewStepCap: number;
+  /** How long a brew session is known after it started. */
+  readonly brewSessionMs: number;
 }
 
 export class CoachConfigError extends Error {
@@ -130,6 +153,11 @@ export function coachConfigOf(json: unknown): CoachConfig {
     brakeFailures: c.brake_failures,
     brakeWindowMs: c.brake_window_seconds * 1000,
     brakeMs: c.brake_seconds * 1000,
+    brewWindowCredits: c.brew_window_credits,
+    brewWindowMs: c.brew_window_seconds * 1000,
+    brewDayCredits: c.brew_day_credits,
+    brewStepCap: c.brew_step_cap,
+    brewSessionMs: c.brew_session_seconds * 1000,
   };
   // The worst case of one request must fit a month allowance at all, and its cost the global cap.
   if (worstCaseUnits(config) > Math.min(config.allowancePaidCredits, config.allowanceTrialCredits) * UNITS_PER_CREDIT) {

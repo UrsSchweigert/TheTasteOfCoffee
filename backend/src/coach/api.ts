@@ -14,7 +14,10 @@
 //     exists, so a picture is refused here before any other work), the vocabulary version, the
 //     method rules and the dial-in rules; then the fixed prompt is built (400 on any failure);
 //  7. to 11. the lock and spacing (busy), the 3-minute window, the day limit, the month allowance and
-//     the global cap (not_available), checked and reserved by the store in that order.
+//     the global cap (not_available), checked and reserved by the store in that order. The brew route
+//     first has its brew session checked by the store (an id that is not one of the caller's live
+//     sessions: 400; a session at the cap: brew_cap_reached), and is counted in its own 3-minute
+//     window and day; the lock, the spacing, the month and the global cap are shared by all routes.
 // Then the model is called with its own deadline (the model timeout, cut so that the call ends
 // before the API's timeout counted from the start of the request; with too little time left no call
 // is made and the reservation is given back) and the answer form is checked. An answer dropped by the
@@ -44,7 +47,6 @@ import type { ProfileRecord } from '../repository/repository.ts';
 import { empty, hasNoBody, json, parseBody, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
 import { methodRulesHold } from '../vocabulary/method-rules.ts';
-import { newUlid } from '../ids/ulid.ts';
 import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import { isRecordableRule, retryableDrop } from './answer.ts';
 import { buildBrewPrompt, brewRulesHold } from './brew.ts';
@@ -61,7 +63,7 @@ import { buildCoachPrompt } from './prompt.ts';
 import { buildShopPrompt, shopRulesHold } from './shop.ts';
 import type { CoachPrompt } from './prompt.ts';
 import type { CoachReview, CoachReviewEntry } from './review.ts';
-import type { CoachStore, Reservation } from './store.ts';
+import type { BrewSessionRequest, CoachStore, Reservation } from './store.ts';
 
 export interface CoachDependencies {
   /** The stage configuration; undefined (missing or invalid) means the coach is off. */
@@ -128,7 +130,9 @@ function refused(code: CoachErrorCode, retryAfterSeconds?: number, log: Partial<
 const NOT_AVAILABLE = (): CoachOutcome => refused('not_available');
 
 function refusalOutcome(refusal: Refusal): CoachOutcome {
-  // Only busy and the two windows say how long to wait (the contract); the month and the global reasons do not.
+  // A brew session id that is not one of the caller's live sessions is a bad request, like any other unknown id.
+  if (refusal.code === 'brew_session_unknown') return { result: empty(400), coach: { outcome: 'brew_session_unknown' } };
+  // Only busy and the two windows say how long to wait (the contract); the month, the global and the brew cap reasons do not.
   const wait = refusal.code === 'busy' || refusal.code === 'short_window_limit' || refusal.code === 'day_limit' ? refusal.retryAfterSeconds : undefined;
   return refused(refusal.code, wait);
 }
@@ -155,8 +159,6 @@ export interface CoachRequestOptions {
   readonly clock?: () => number;
   /** The signal that fires after `ms`; for tests. Default AbortSignal.timeout. */
   readonly deadlineSignal?: (ms: number) => AbortSignal;
-  /** The brew session id the brew route returns when the request carried none; for tests. Default a new ULID. */
-  readonly newId?: () => string;
 }
 
 /**
@@ -232,7 +234,14 @@ interface ExplanationKind<Request, Answer> {
   /** `promptUser` is the user text of the prompt that was sent: the numbers of the data the answer may use. */
   readonly check: (output: CoachModelResponse, request: Request, promptUser: string) => { readonly ok: true; readonly answer: Answer } | { readonly ok: false; readonly rule: DropRule };
   /** The response body, parsed against the contract schema. */
-  readonly body: (answer: Answer, request: Request, credits: { readonly left: number; readonly allowance: number }, context: { readonly now: Date; readonly newId?: () => string }) => { readonly success: true; readonly data: unknown } | { readonly success: false };
+  readonly body: (
+    answer: Answer,
+    request: Request,
+    credits: { readonly left: number; readonly allowance: number },
+    context: { readonly reservation: Reservation; readonly config: CoachConfig },
+  ) => { readonly success: true; readonly data: unknown } | { readonly success: false };
+  /** The brew session the store checks and counts with the reservation; absent: not a brew step (the explanation routes' windows). */
+  readonly brewSession?: (request: Request) => BrewSessionRequest;
   readonly isNotCoffee: (answer: Answer) => boolean;
   /** The session record of an answer or a dropped answer; absent: this route keeps no session record (the switch is not even read). */
   readonly review?: (request: Request, result: { readonly answer: Answer } | { readonly rule: DropRule }, units: number) => CoachReviewEntry | undefined;
@@ -302,20 +311,23 @@ export function postCoachShopExplanation(deps: CoachDependencies | undefined, pr
 
 /**
  * The brew step: the same flow with its own request, prompt and answer form `{topic, text}`, and no session record
- * (the review switch is not even read). The numbers of the response that depend on the brew session cap are not
- * counted yet: `brew_session` is the request's id, or a new id when it had none, and `steps_left` is the steps of the
- * brew after this one (the count the request gives); nothing is kept per session, so the id is neither remembered nor checked.
+ * (the review switch is not even read). The store checks the brew session with the reservation and counts the
+ * request on it (a request without a session, which the request rules allow only at step_index 0, starts one), so
+ * every admitted request counts toward the cap whatever its answer: a dropped answer, a failed call or no time left
+ * for a call still used a step, and going Back and Next cannot ask more. `brew_session` is the session's id and
+ * `steps_left` the cap less the requests counted on it.
  */
 const BREW: ExplanationKind<CoachBrewStepRequest, CheckedBrewAnswer> = {
   parse: (event) => (parseQuery(event, [])?.size === 0 ? parseBody(event, CoachBrewStepRequestSchema, 'CoachBrewStepRequest', brewRulesHold) : undefined),
   prompt: buildBrewPrompt,
   check: (output, request) => checkBrewContent(output, request),
+  brewSession: (request) => ({ session: request.brew_session }),
   body: (answer, request, credits, context) =>
     CoachBrewStepSchema.safeParse({
       topic: answer.topic,
       ...(answer.text === undefined ? {} : { text: answer.text }),
-      brew_session: request.brew_session ?? (context.newId ?? ((): string => newUlid(context.now.getTime())))(),
-      steps_left: request.step_total - request.step_index - 1,
+      brew_session: context.reservation.brew?.session,
+      steps_left: context.reservation.brew === undefined ? undefined : context.config.brewStepCap - context.reservation.brew.stepsUsed,
       language: request.language,
       credits_left_this_month: credits.left,
       credits_allowance_this_month: credits.allowance,
@@ -373,7 +385,8 @@ async function explain<Request, Answer>(
   // 7 to 11. the lock, the windows, the month and the global cap, reserved together.
   let reservation: Reservation;
   try {
-    const reserved = await deps.store.reserve(user, now, allowance);
+    const brew = kind.brewSession?.(request);
+    const reserved = brew === undefined ? await deps.store.reserve(user, now, allowance) : await deps.store.reserve(user, now, allowance, brew);
     if (!reserved.ok) return refusalOutcome(reserved.refusal);
     reservation = reserved.reservation;
   } catch (error) {
@@ -449,7 +462,7 @@ async function explain<Request, Answer>(
   }
 
   const settledUnits = await settleQuietly(() => deps.store.settle(user, reservation, { kind: 'charged', units, billedUnits: usedUnits }, used, nowOf()));
-  const body = kind.body(checked.answer, request, { left: creditsLeft(allowance, settledUnits ?? reservation.monthUnits), allowance: allowance / UNITS_PER_CREDIT }, { now, ...(options.newId === undefined ? {} : { newId: options.newId }) });
+  const body = kind.body(checked.answer, request, { left: creditsLeft(allowance, settledUnits ?? reservation.monthUnits), allowance: allowance / UNITS_PER_CREDIT }, { reservation, config });
   if (!body.success) return { result: empty(500), error: 'ResponseInvalid', coach: { outcome: 'response_invalid', ...retried, ...tokens, duration_ms: elapsed() } };
   const outcome = kind.isNotCoffee(checked.answer) ? 'not_coffee' : 'answered';
   const reviewLog = await review({ answer: checked.answer }, usedUnits);
@@ -522,7 +535,7 @@ export function coachLogEntry(operation: string, requestId: string, outcome: Coa
 
 /**
  * The handler of the coach function (ADR 0078 point 7): POST /coach/explanations, POST
- * /coach/shop_explanations and GET /coach/status. The user is the token's subject only; no match is 404, no token 401, a failure
+ * /coach/shop_explanations, POST /coach/brew_steps and GET /coach/status. The user is the token's subject only; no match is 404, no token 401, a failure
  * 500. It never throws.
  */
 export function createCoachApi(deps: CoachApiDependencies): (event: ApiEvent) => Promise<ApiResult> {

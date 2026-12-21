@@ -11,6 +11,7 @@ import {
   coachBrakeKey,
   coachSpendKey,
   coachStateKey,
+  coachBrewSessionKey,
   tutorialCounterKey,
   tutorialDraftKey,
   tutorialPictureKey,
@@ -532,6 +533,14 @@ describe('coach keys (M15-T6)', () => {
     expect(coachStateKey(user)).toEqual({ pk: 'USER#3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718', sk: 'COACH#STATE' });
     expect(coachSpendKey('2026-12')).toEqual({ pk: 'COACH_SPEND#2026-12', sk: 'META' });
     expect(coachBrakeKey()).toEqual({ pk: 'COACH_BRAKE', sk: 'META' });
+  });
+
+  it('keeps a brew session under the caller partition, keyed by a server id only', () => {
+    const user = verifiedUserId('3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718');
+    expect(coachBrewSessionKey(user, '01HZX3V9K5M7N2P4Q6R8S0T1VW')).toEqual({ pk: 'USER#3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718', sk: 'COACH#BREW#01HZX3V9K5M7N2P4Q6R8S0T1VW' });
+    for (const bad of ['', 'a note', '01HZX3V9K5M7N2P4Q6R8S0T1V', '01HZX3V9K5M7N2P4Q6R8S0T1VW#X', '01hzx3v9k5m7n2p4q6r8s0t1vw']) {
+      expect(() => coachBrewSessionKey(user, bad)).toThrow(InvalidKeyError);
+    }
   });
 
   it.each(['2026-13', '2026-1', '26-12', '2026-12#X', ''])('refuses the month %j', (month) => {

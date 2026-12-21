@@ -13,6 +13,15 @@
 //   counter (the person is not charged) and keeps its real units, or the worst case where none are
 //   known, in the day counter and the window, so repeating it is still bounded.
 //
+// Two window sets: the dial-in and shop routes count in `window`, `day` and `dayUnits` against
+// `window_credits` and `day_credits`; the brew route counts in its own `brewWindow`, `brewDay` and
+// `brewDayUnits` against `brew_window_credits` (in `brew_window_seconds`) and `brew_day_credits` (ADR 0078
+// addendum of 2026-12-20).
+// So a brew never fills the windows of an explanation, and the other routes behave exactly as before
+// the brew route existed. The lock, the spacing and the month are one per account for all routes; the
+// lock names the window set its reservation was counted in, so the settlement and the retry move the
+// same set.
+//
 // Check order of `admit` (the route's order after validation): lock and spacing (busy), the
 // 3-minute window, the day, the month allowance. The windows admit a request while they are under
 // their limit; the month allowance needs the whole worst case to fit. A refusal changes nothing.
@@ -26,9 +35,14 @@ export interface WindowEntry {
   readonly units: number;
 }
 
+/** The window set a request counts in: the explanation routes' (dial-in and shop) or the brew route's. */
+export type WindowSet = 'explanations' | 'brew';
+
 export interface CoachLock {
   /** A random id of this reservation, so only its own call settles it. */
   readonly id: string;
+  /** The window set of the reservation; absent: the explanation routes' (every lock written before the brew route). */
+  readonly windows?: 'brew' | undefined;
   readonly untilMs: number;
   readonly startedMs: number;
   readonly reservedUnits: number;
@@ -44,18 +58,59 @@ export interface CoachAccountState {
   readonly day?: string | undefined;
   readonly dayUnits: number;
   readonly window: readonly WindowEntry[];
+  /** The brew route's day (absent until the brew route was used that day) and its units. */
+  readonly brewDay?: string | undefined;
+  readonly brewDayUnits: number;
+  /** The brew route's 3-minute window. */
+  readonly brewWindow: readonly WindowEntry[];
 }
 
-export const EMPTY_ACCOUNT: CoachAccountState = { monthUnits: 0, dayUnits: 0, window: [] };
+export const EMPTY_ACCOUNT: CoachAccountState = { monthUnits: 0, dayUnits: 0, window: [], brewDayUnits: 0, brewWindow: [] };
 
 export type LimitCode = 'busy' | 'short_window_limit' | 'day_limit' | 'allowance_used_up';
 
+/** The brew session's refusals: the cap is reached (409), or the id is not one of the caller's live sessions (400). */
+export type BrewSessionCode = 'brew_cap_reached' | 'brew_session_unknown';
+
 export interface Refusal {
-  readonly code: LimitCode | 'not_available';
+  readonly code: LimitCode | BrewSessionCode | 'not_available';
   readonly retryAfterSeconds?: number;
 }
 
-type Limits = Pick<CoachConfig, 'spacingMs' | 'apiTimeoutMs' | 'windowMs' | 'windowCredits' | 'dayCredits' | 'outputWeight' | 'inputTokenBound' | 'maxOutputTokens'>;
+type Limits = Pick<
+  CoachConfig,
+  'spacingMs' | 'apiTimeoutMs' | 'windowMs' | 'windowCredits' | 'dayCredits' | 'brewWindowCredits' | 'brewWindowMs' | 'brewDayCredits' | 'outputWeight' | 'inputTokenBound' | 'maxOutputTokens'
+>;
+
+/** One window set as the limit checks see it. */
+interface Windows {
+  readonly day?: string | undefined;
+  readonly dayUnits: number;
+  readonly window: readonly WindowEntry[];
+}
+
+function windowsOf(state: CoachAccountState, set: WindowSet): Windows {
+  return set === 'brew' ? { day: state.brewDay, dayUnits: state.brewDayUnits, window: state.brewWindow } : { day: state.day, dayUnits: state.dayUnits, window: state.window };
+}
+
+function withWindows(state: CoachAccountState, set: WindowSet, windows: Windows): CoachAccountState {
+  return set === 'brew'
+    ? { ...state, brewDay: windows.day, brewDayUnits: windows.dayUnits, brewWindow: windows.window }
+    : { ...state, day: windows.day, dayUnits: windows.dayUnits, window: windows.window };
+}
+
+function setOf(lock: CoachLock): WindowSet {
+  return lock.windows === 'brew' ? 'brew' : 'explanations';
+}
+
+function limitsOf(
+  config: Pick<CoachConfig, 'windowCredits' | 'windowMs' | 'dayCredits' | 'brewWindowCredits' | 'brewWindowMs' | 'brewDayCredits'>,
+  set: WindowSet,
+): { readonly windowCredits: number; readonly windowMs: number; readonly dayCredits: number } {
+  return set === 'brew'
+    ? { windowCredits: config.brewWindowCredits, windowMs: config.brewWindowMs, dayCredits: config.brewDayCredits }
+    : { windowCredits: config.windowCredits, windowMs: config.windowMs, dayCredits: config.dayCredits };
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -72,7 +127,7 @@ function secondsUntil(ms: number, nowMs: number): number {
 }
 
 /** The state at `now` with the month and day rolled over and the window trimmed; the lock is left as it is. */
-export function rolled(state: CoachAccountState, now: Date, config: Pick<CoachConfig, 'windowMs'>): CoachAccountState {
+export function rolled(state: CoachAccountState, now: Date, config: Pick<CoachConfig, 'windowMs' | 'brewWindowMs'>): CoachAccountState {
   const nowMs = now.getTime();
   const month = monthOf(now);
   const day = dayOf(now);
@@ -83,6 +138,10 @@ export function rolled(state: CoachAccountState, now: Date, config: Pick<CoachCo
     day,
     dayUnits: state.day === day ? state.dayUnits : 0,
     window: state.window.filter((entry) => entry.atMs > nowMs - config.windowMs),
+    // The brew day is set only once the brew route was used that day, so an account that never brews keeps its item as before.
+    brewDay: state.brewDay === day ? day : undefined,
+    brewDayUnits: state.brewDay === day ? state.brewDayUnits : 0,
+    brewWindow: state.brewWindow.filter((entry) => entry.atMs > nowMs - config.brewWindowMs),
   };
 }
 
@@ -98,7 +157,7 @@ function withoutStaleLock(state: CoachAccountState, nowMs: number): CoachAccount
 }
 
 /** The state as read at `now`: rolled over, a stale lock closed. */
-export function current(state: CoachAccountState, now: Date, config: Pick<CoachConfig, 'windowMs'>): CoachAccountState {
+export function current(state: CoachAccountState, now: Date, config: Pick<CoachConfig, 'windowMs' | 'brewWindowMs'>): CoachAccountState {
   return withoutStaleLock(rolled(state, now, config), now.getTime());
 }
 
@@ -120,32 +179,31 @@ function windowRetry(window: readonly WindowEntry[], limit: number, nowMs: numbe
 export type Admission = { readonly ok: true; readonly state: CoachAccountState; readonly lock: CoachLock } | { readonly ok: false; readonly refusal: Refusal };
 
 /** Whether a new request of the account is admitted at `now`, and the state with its reservation. */
-export function admit(stored: CoachAccountState, now: Date, config: Limits, allowanceUnits: number, lockId: string): Admission {
+export function admit(stored: CoachAccountState, now: Date, config: Limits, allowanceUnits: number, lockId: string, set: WindowSet = 'explanations'): Admission {
   const nowMs = now.getTime();
   const state = current(stored, now, config);
   const worst = worstCaseUnits(config);
+  const windows = windowsOf(state, set);
+  const limits = limitsOf(config, set);
 
   if (state.lock !== undefined) return { ok: false, refusal: { code: 'busy', retryAfterSeconds: secondsUntil(Math.max(state.lock.untilMs, (state.lastStartMs ?? 0) + config.spacingMs), nowMs) } };
   if (state.lastStartMs !== undefined && nowMs - state.lastStartMs < config.spacingMs && nowMs >= state.lastStartMs) {
     return { ok: false, refusal: { code: 'busy', retryAfterSeconds: secondsUntil(state.lastStartMs + config.spacingMs, nowMs) } };
   }
-  const windowLimit = config.windowCredits * UNITS_PER_CREDIT;
-  if (windowSum(state.window) >= windowLimit) return { ok: false, refusal: { code: 'short_window_limit', retryAfterSeconds: windowRetry(state.window, windowLimit, nowMs, config.windowMs) } };
-  if (state.dayUnits >= config.dayCredits * UNITS_PER_CREDIT) return { ok: false, refusal: { code: 'day_limit', retryAfterSeconds: secondsUntil(nowMs - (nowMs % DAY_MS) + DAY_MS, nowMs) } };
+  const windowLimit = limits.windowCredits * UNITS_PER_CREDIT;
+  if (windowSum(windows.window) >= windowLimit) return { ok: false, refusal: { code: 'short_window_limit', retryAfterSeconds: windowRetry(windows.window, windowLimit, nowMs, limits.windowMs) } };
+  if (windows.dayUnits >= limits.dayCredits * UNITS_PER_CREDIT) return { ok: false, refusal: { code: 'day_limit', retryAfterSeconds: secondsUntil(nowMs - (nowMs % DAY_MS) + DAY_MS, nowMs) } };
   if (allowanceUnits - state.monthUnits < worst) return { ok: false, refusal: { code: 'allowance_used_up' } };
 
-  const lock: CoachLock = { id: lockId, untilMs: nowMs + config.apiTimeoutMs, startedMs: nowMs, reservedUnits: worst, month: monthOf(now), day: dayOf(now) };
+  const lock: CoachLock = { id: lockId, ...(set === 'brew' ? { windows: 'brew' as const } : {}), untilMs: nowMs + config.apiTimeoutMs, startedMs: nowMs, reservedUnits: worst, month: monthOf(now), day: dayOf(now) };
   return {
     ok: true,
     lock,
-    state: {
-      ...state,
-      lastStartMs: nowMs,
-      lock,
-      monthUnits: state.monthUnits + worst,
-      dayUnits: state.dayUnits + worst,
-      window: [...state.window, { id: lockId, atMs: nowMs, units: worst }],
-    },
+    state: withWindows({ ...state, lastStartMs: nowMs, lock, monthUnits: state.monthUnits + worst }, set, {
+      day: dayOf(now),
+      dayUnits: windows.dayUnits + worst,
+      window: [...windows.window, { id: lockId, atMs: nowMs, units: worst }],
+    }),
   };
 }
 
@@ -164,20 +222,20 @@ export type Settlement =
  * The state after the call of `lockId` ended, or undefined if that lock is no longer there (closed
  * as stale by a later request, or the account was deleted): then nothing is written.
  */
-export function settled(stored: CoachAccountState, lockId: string, settlement: Settlement, now: Date, config: Pick<CoachConfig, 'windowMs'>): CoachAccountState | undefined {
+export function settled(stored: CoachAccountState, lockId: string, settlement: Settlement, now: Date, config: Pick<CoachConfig, 'windowMs' | 'brewWindowMs'>): CoachAccountState | undefined {
   const state = rolled(stored, now, config);
   const lock = state.lock;
   if (lock?.id !== lockId) return undefined;
   const real = settlement.units ?? lock.reservedUnits;
   const monthDelta = settlement.kind === 'charged' ? real - lock.reservedUnits : -lock.reservedUnits;
   const billed = settlement.kind === 'charged' ? (settlement.billedUnits ?? real) : real;
-  return {
-    ...state,
-    lock: undefined,
-    monthUnits: lock.month === state.month ? Math.max(0, state.monthUnits + monthDelta) : state.monthUnits,
-    dayUnits: lock.day === state.day ? Math.max(0, state.dayUnits + billed - lock.reservedUnits) : state.dayUnits,
-    window: state.window.map((entry) => (entry.id === lockId ? { ...entry, units: billed } : entry)),
-  };
+  const set = setOf(lock);
+  const windows = windowsOf(state, set);
+  return withWindows({ ...state, lock: undefined, monthUnits: lock.month === state.month ? Math.max(0, state.monthUnits + monthDelta) : state.monthUnits }, set, {
+    day: windows.day,
+    dayUnits: lock.day === windows.day ? Math.max(0, windows.dayUnits + billed - lock.reservedUnits) : windows.dayUnits,
+    window: windows.window.map((entry) => (entry.id === lockId ? { ...entry, units: billed } : entry)),
+  });
 }
 
 /**
@@ -189,20 +247,21 @@ export function settled(stored: CoachAccountState, lockId: string, settlement: S
 export function extended(stored: CoachAccountState, lockId: string, now: Date, config: Limits, allowanceUnits: number): CoachAccountState | undefined {
   const state = rolled(stored, now, config);
   const lock = state.lock;
-  if (lock?.id !== lockId || lock.untilMs <= now.getTime() || lock.month !== state.month || lock.day !== state.day) return undefined;
+  if (lock?.id !== lockId || lock.untilMs <= now.getTime() || lock.month !== state.month) return undefined;
+  const set = setOf(lock);
+  const windows = windowsOf(state, set);
+  if (lock.day !== windows.day) return undefined;
   const worst = worstCaseUnits(config);
   if (allowanceUnits - state.monthUnits < worst) return undefined;
-  return {
-    ...state,
-    lock: { ...lock, reservedUnits: lock.reservedUnits + worst },
-    monthUnits: state.monthUnits + worst,
-    dayUnits: state.dayUnits + worst,
-    window: state.window.map((entry) => (entry.id === lockId ? { ...entry, units: entry.units + worst } : entry)),
-  };
+  return withWindows({ ...state, lock: { ...lock, reservedUnits: lock.reservedUnits + worst }, monthUnits: state.monthUnits + worst }, set, {
+    day: windows.day,
+    dayUnits: windows.dayUnits + worst,
+    window: windows.window.map((entry) => (entry.id === lockId ? { ...entry, units: entry.units + worst } : entry)),
+  });
 }
 
 /** The units left of the month allowance at `now`. */
-export function unitsLeft(stored: CoachAccountState, now: Date, config: Pick<CoachConfig, 'windowMs'>, allowanceUnits: number): number {
+export function unitsLeft(stored: CoachAccountState, now: Date, config: Pick<CoachConfig, 'windowMs' | 'brewWindowMs'>, allowanceUnits: number): number {
   return Math.max(0, allowanceUnits - current(stored, now, config).monthUnits);
 }
 

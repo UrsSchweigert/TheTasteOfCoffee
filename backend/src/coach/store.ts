@@ -4,9 +4,27 @@
 import type { UserId } from '../auth/user-id.ts';
 import type { CoachLock, Refusal, Settlement } from './limits.ts';
 
+/**
+ * The brew session of a brew step request: the id the request sent, or undefined for the first step, which
+ * starts a session. Given only by the brew route; it also makes the reservation count in the brew route's windows.
+ */
+export interface BrewSessionRequest {
+  readonly session: string | undefined;
+}
+
+/** The brew session after the reservation counted this request. */
+export interface BrewSessionCount {
+  /** The session id: the one sent, or the new one the store made. */
+  readonly session: string;
+  /** The requests counted on the session, this one included. */
+  readonly stepsUsed: number;
+}
+
 /** A reservation the service holds while the model is called. */
 export interface Reservation {
   readonly lock: CoachLock;
+  /** Present only for a brew step. */
+  readonly brew?: BrewSessionCount | undefined;
   /** The UTC month whose global spend counter carries the reservation. */
   readonly spendMonth: string;
   /** The global spend after the reservation, nano-USD (for the warning line). */
@@ -28,8 +46,13 @@ export interface CoachStore {
    * Checks the lock, the spacing, the 3-minute window, the day, the month allowance and then the
    * global cap, in that order, and on success writes the reservation of all of them in one
    * conditional transaction. A refusal writes nothing.
+   *
+   * With `brew`, first the brew session: an id that is not one of the caller's live sessions is
+   * refused as brew_session_unknown, a session at the cap as brew_cap_reached; then the brew route's
+   * windows are checked instead of the explanation routes'; and the same transaction starts the
+   * session (no id) or counts the request on it, on the condition that it is still below the cap.
    */
-  reserve(user: UserId, now: Date, allowanceUnits: number): Promise<ReserveOutcome>;
+  reserve(user: UserId, now: Date, allowanceUnits: number, brew?: BrewSessionRequest): Promise<ReserveOutcome>;
   /**
    * Raises the open reservation by one more worst case, for the one retry of a dropped answer: the
    * month, the day, the window and the global spend carry it, under the same conditions as a

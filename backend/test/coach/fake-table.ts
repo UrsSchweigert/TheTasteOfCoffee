@@ -1,8 +1,8 @@
 // An in-memory DynamoDB document client for the coach tests: GetCommand, PutCommand,
 // UpdateCommand (`SET ... ADD ...`), TransactWriteCommand (Put, Update and ConditionCheck), and for the account deletion test QueryCommand
 // (`pk = :pk`) and BatchWriteCommand (DeleteRequest). It implements exactly the condition forms
-// the coach repository writes (clauses joined by OR of `attribute_not_exists(a)`, `a = :v` and
-// `a <= :v`); any other command or condition throws, so a new access pattern is noticed.
+// the coach repository writes (clauses joined by OR and AND of `attribute_not_exists(a)`, `a = :v`,
+// `a < :v`, `a <= :v` and `a > :v`); any other command or condition throws, so a new access pattern is noticed.
 //
 // Every send yields to the event loop first (a macrotask), so concurrent requests really
 // interleave between their read and their write; a transaction applies all its items at once or
@@ -23,24 +23,29 @@ const keyOf = (item: { pk?: unknown; sk?: unknown } | undefined): string => `${S
 
 const nameOf = (token: string, names: Record<string, string>): string => (token.startsWith('#') ? (names[token] ?? token) : token);
 
-/** Clauses joined by OR: attribute_not_exists(a), `a = :v` and `a <= :v` (numbers). */
+/** One clause: attribute_not_exists(a), or `a = :v`, `a < :v`, `a <= :v`, `a > :v` (the comparisons on numbers). */
+function clauseHolds(t: string, existing: Item | undefined, names: Record<string, string>, values: Record<string, unknown>): boolean {
+  let m = /^attribute_not_exists\((#?\w+)\)$/.exec(t);
+  if (m?.[1] !== undefined) return existing?.[nameOf(m[1], names)] === undefined;
+  m = /^(#?\w+) (=|<|<=|>) (:\w+)$/.exec(t);
+  if (m?.[1] === undefined || m[3] === undefined) throw new Error(`the fake table does not implement the condition ${t}`);
+  const left = existing?.[nameOf(m[1], names)];
+  const right = values[m[3]];
+  if (left === undefined) return false;
+  if (m[2] === '=') return left === right;
+  if (typeof left !== 'number' || typeof right !== 'number') return false;
+  if (m[2] === '<') return left < right;
+  if (m[2] === '>') return left > right;
+  return left <= right;
+}
+
+/** Clauses joined by OR of clauses joined by AND (AND binds first, as in DynamoDB). */
 function holds(condition: Conditional, existing: Item | undefined): boolean {
   const expression = condition.ConditionExpression;
   if (expression === undefined) return true;
   const values = condition.ExpressionAttributeValues ?? {};
   const names = condition.ExpressionAttributeNames ?? {};
-  return expression.split(' OR ').some((clause) => {
-    const t = clause.trim();
-    let m = /^attribute_not_exists\((#?\w+)\)$/.exec(t);
-    if (m?.[1] !== undefined) return existing?.[nameOf(m[1], names)] === undefined;
-    m = /^(#?\w+) (=|<=) (:\w+)$/.exec(t);
-    if (m?.[1] === undefined || m[3] === undefined) throw new Error(`the fake table does not implement the condition ${t}`);
-    const left = existing?.[nameOf(m[1], names)];
-    const right = values[m[3]];
-    if (left === undefined) return false;
-    if (m[2] === '=') return left === right;
-    return typeof left === 'number' && typeof right === 'number' && left <= right;
-  });
+  return expression.split(' OR ').some((alternative) => alternative.split(' AND ').every((clause) => clauseHolds(clause.trim(), existing, names, values)));
 }
 
 interface Updating extends Conditional {

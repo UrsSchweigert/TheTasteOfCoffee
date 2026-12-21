@@ -120,9 +120,26 @@ describe('the names and the numbers', () => {
       allowanceTrialCredits: 150,
       windowCredits: 6,
       dayCredits: 60,
+      brewWindowCredits: 12,
+      brewWindowMs: 180_000,
+      brewDayCredits: 100,
+      brewStepCap: 12,
+      brewSessionMs: 10_800_000,
       warnPercent: 80,
       globalCapNano: COACH_LIMITS[stage].globalCapUsdCents * 10_000_000,
     });
+  });
+});
+
+describe.each(STAGES)('the brew settings, stage %s', (stage) => {
+  it('are the five owner numbers, and a configuration without any one of them is refused', async () => {
+    const { coachConfigOf } = await import('../../backend/src/coach/config.ts');
+    const config = coachConfig(stage);
+    expect(config).toMatchObject({ brew_window_credits: 12, brew_window_seconds: 180, brew_day_credits: 100, brew_step_cap: 12, brew_session_seconds: 10_800 });
+    for (const key of ['brew_window_credits', 'brew_window_seconds', 'brew_day_credits', 'brew_step_cap', 'brew_session_seconds']) {
+      const without = Object.fromEntries(Object.entries(config).filter(([k]) => k !== key));
+      expect(() => coachConfigOf(without), key).toThrow();
+    }
   });
 });
 

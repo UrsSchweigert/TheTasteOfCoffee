@@ -121,6 +121,8 @@ export const PREFIX = {
   tutorialConfirmation: 'TUTORIAL_CONFIRM#',
   /** The caller's coach state: the one-in-flight lock, the spacing, the 3-minute window, the day and the month counters (ADR 0078). */
   coachState: 'COACH#STATE',
+  /** One brew session of the caller: the number of coach steps asked in it, nothing else (ADR 0078 addendum of 2026-12-20). */
+  coachBrewSession: 'COACH#BREW#',
   /** The coach's spend of a UTC month in a stage, all accounts together (ADR 0078 addendum section 2). No user in it. */
   coachSpend: 'COACH_SPEND#',
   /** The coach's stage-wide error brake (ADR 0078 addendum section 5). No user in it. */
@@ -1177,6 +1179,14 @@ export function tutorialConfirmationKey(confirmationId: string): Key {
  */
 export function coachStateKey(user: UserId): Key {
   return { pk: userPk(user), sk: PREFIX.coachState };
+}
+
+/**
+ * `USER#<sub>` / `COACH#BREW#<sessionId>`: one brew session's step count. Under the caller's partition, so
+ * another person's session id is never found and account deletion removes it; TTL `expires_at`.
+ */
+export function coachBrewSessionKey(user: UserId, sessionId: string): Key {
+  return { pk: userPk(user), sk: `${PREFIX.coachBrewSession}${id(sessionId, 'brew session id')}` };
 }
 
 /** `COACH_SPEND#<yyyy-mm>` / `META`: the stage's coach spend in a UTC month (nano-USD), reservations included. TTL `expires_at`. */
