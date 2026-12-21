@@ -4618,7 +4618,11 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       "ai_coach": {},
       "coach_review": {},
       "sharing_opt_out": {},
-      "contribute_shelf_statistics": {}
+      "contribute_shelf_statistics": {},
+      "contribute_roaster_talks": {},
+      "offers": {},
+      "agreements_version": {},
+      "ai_terms_version": {}
     }
   },
   "ProfileInput": {
@@ -4644,7 +4648,22 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "sharing": {
         "ref": "Sharing"
+      },
+      "agreements": {
+        "ref": "Agreements"
       }
+    }
+  },
+  "Agreements": {
+    "properties": {
+      "answered_at": {
+        "ref": "Timestamp"
+      },
+      "ai_terms_at": {
+        "ref": "Timestamp"
+      },
+      "agreements_version": {},
+      "ai_terms_version": {}
     }
   },
   "Sharing": {

@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.51.0
+  version: 0.52.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). Since 0.47.0 (ADR 0109, the tenth free-text
     exception) the optional question of CoachBrewStepRequest is the one more typed request text, marked
@@ -95,7 +95,11 @@ info:
     the redirect GET /go/{placement_id} (the one more route without the token; 302 with a Location header and no body;
     the app learns only the placement id, never the target). The coupon code of an offer is the fourth kind of
     response-only text: the operator typed it on the admin page, fixed pattern ^[A-Z0-9]{4,20}$, marked
-    x-free-text-from: operator on OfferCode and nowhere else, never in a request. Rules
+    x-free-text-from: operator on OfferCode and nowhere else, never in a request. Since 0.52.0 (M22-T3, ADR 0112, ADR 0113,
+    ADR 0114) Consent has the optional booleans contribute_roaster_talks and offers and the optional integers
+    agreements_version and ai_terms_version, and Profile has the read-only agreements object (answered_at, ai_terms_at,
+    the two versions); no new string field, and a client cannot write a date (400). The export has the four new
+    columns. Rules
     for this file, including the x-vocabulary extensions and the exceptions, are in contracts/README.md.
 
 security:
@@ -2380,7 +2384,7 @@ paths:
 
         item_types: profile,shelf_entry,brew,recipe,label_photo,feedback,contributor,contribution,contribution_photo
 
-        columns: item_type,locale,contribute_to_aggregates,ai_coach,coach_review,sharing_opt_out,contribute_shelf_statistics,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,finished_date,position,attribute_overrides_process,attribute_overrides_roast_level,attribute_overrides_origin,attribute_overrides_species,attribute_overrides_variety,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,machine_strength,machine_amount,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id,created_at,topic,satisfaction,message,contributor_code,contributor,publication_consent,role_granted_at,consent_given_at,contribution_id,state,barcode,name,maker,maker_id,attributes_process,attributes_roast_level,attributes_origin,attributes_species,attributes_variety
+        columns: item_type,locale,contribute_to_aggregates,ai_coach,coach_review,sharing_opt_out,contribute_shelf_statistics,contribute_roaster_talks,offers,agreements_version,ai_terms_version,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,finished_date,position,attribute_overrides_process,attribute_overrides_roast_level,attribute_overrides_origin,attribute_overrides_species,attribute_overrides_variety,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,machine_strength,machine_amount,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id,created_at,topic,satisfaction,message,contributor_code,contributor,publication_consent,role_granted_at,consent_given_at,contribution_id,state,barcode,name,maker,maker_id,attributes_process,attributes_roast_level,attributes_origin,attributes_species,attributes_variety
 
         Item types:
 
@@ -2424,6 +2428,10 @@ paths:
         | `coach_review` | profile | boolean (since 0.35.0; empty when the profile has no value, which means false) |
         | `sharing_opt_out` | profile | boolean (since 0.42.0; empty when the profile has no value, which means false) |
         | `contribute_shelf_statistics` | profile | boolean (since 0.44.0, ADR 0086; empty when the profile has no value, which means false) |
+        | `contribute_roaster_talks` | profile | boolean (since 0.52.0, ADR 0112; empty when the profile has no value, which means false) |
+        | `offers` | profile | boolean (since 0.52.0, ADR 0113; empty when the profile has no value, which means false) |
+        | `agreements_version` | profile | integer (since 0.52.0, ADR 0112; the version of the sharing and offers text the person answered; empty when none) |
+        | `ai_terms_version` | profile | integer (since 0.52.0, ADR 0114; the version of the AI terms the person agreed to; empty when none) |
         | `shelf_entry_id` | shelf_entry, brew | Id. For a brew, its shelf entry. |
         | `vocabulary_version` | shelf_entry, brew, recipe, contribution | VocabularyVersion of the item |
         | `bean_id` | shelf_entry, label_photo, contribution | Id |
@@ -2516,6 +2524,10 @@ paths:
                 - coach_review
                 - sharing_opt_out
                 - contribute_shelf_statistics
+                - contribute_roaster_talks
+                - offers
+                - agreements_version
+                - ai_terms_version
                 - shelf_entry_id
                 - vocabulary_version
                 - bean_id
@@ -5002,18 +5014,24 @@ components:
       properties:
         contribute_to_aggregates:
           description: >-
-            Deprecated since 0.42.0 (ADR 0102); kept required for older app
-            builds and for the export. Opt-in (D1, ADR 0017). Asked once at
-            onboarding; a new person's value is whatever the app sends. While
-            the sharing switch is on the server ignores it and counts by the
-            computed entitlement and sharing_opt_out instead (see sharing on
-            Profile). No stored value is rewritten by the contract.
+            Answer 1 of the three sharing answers (ADR 0112): "my coffees and
+            ratings go into the community numbers". Deprecated since 0.42.0
+            (ADR 0102) and ignored by the server; since 0.52.0 that ends
+            while the sharing switch is on: the server then counts a person
+            only when all three answers are true (this one,
+            contribute_shelf_statistics and contribute_roaster_talks).
+            Required, as before, so older app builds keep working. Opt-in
+            (D1, ADR 0017), never pre-set. No stored value is rewritten by the
+            contract.
           type: boolean
         ai_coach:
           description: >-
             Since 0.35.0 (ADR 0078 point 10). Consent to send the ids and
-            numbers of a dial-in to the AI coach. Asked at the first tap on
-            the coach button, withdrawable in Settings. Absent means false; a
+            numbers of a dial-in to the AI coach. Since 0.52.0 (ADR 0114) this
+            is the AI-terms answer: the person agrees to the AI usage terms
+            before the first coach use, with ai_terms_version and a server-set
+            date (Profile.agreements.ai_terms_at); withdrawable in Settings,
+            independent of the three sharing answers. Absent means false; a
             write that leaves the field out does not change a stored value
             (for older app builds). The server checks it on every coach
             request.
@@ -5028,7 +5046,8 @@ components:
           type: boolean
         sharing_opt_out:
           description: >-
-            Since 0.42.0 (ADR 0102). True stops the person's coffees and
+            Superseded in the preview by ADR 0112, removed in M22-F3; nothing
+            is deleted here. Since 0.42.0 (ADR 0102). True stops the person's coffees and
             ratings from counting in the combined numbers. Absent means
             false; a write that leaves the field out does not change a stored
             value (like ai_coach). Honoured only while the server computes
@@ -5049,8 +5068,55 @@ components:
             (a full replace, the safe direction for an older app build);
             a client must always send the current value. Withdrawing it is a
             plain PUT with false. A value that is not a boolean is 400.
+            Since 0.52.0 (ADR 0112) this is answer 2 of the three sharing
+            answers; no new meaning, no stored value rewritten. The server
+            counts a person in the combined numbers only with all three
+            answers true, and in the operator shelf statistics only with this
+            one.
           type: boolean
           default: false
+        contribute_roaster_talks:
+          description: >-
+            Since 0.52.0 (ADR 0112). Answer 3 of the three sharing answers:
+            "combined numbers of at least 5 people may be used in talks with
+            roasters about deals and discounts". Default false; absent means
+            false. A PUT /profile that omits the field sets it to false (a
+            full replace, the safe direction, like
+            contribute_shelf_statistics); a client must always send the current
+            value. Never pre-set. A value that is not a boolean is 400. The
+            server counts roaster combined numbers only with this answer true.
+          type: boolean
+          default: false
+        offers:
+          description: >-
+            Since 0.52.0 (ADR 0113). "Special offers and curated discounts":
+            a separate answer, not one of the three sharing answers and
+            independent of them. Default false; absent means false. A PUT
+            /profile that omits the field sets it to false. Set by the person
+            on the onboarding switch, in Settings, or by a tap on the Deals
+            row; never pre-set. A value that is not a boolean is 400.
+          type: boolean
+          default: false
+        agreements_version:
+          description: >-
+            Since 0.52.0 (ADR 0112, ADR 0113). The version of the sharing and
+            offers text the person answered, an integer from the text file
+            (docs/design/lawyer-preview-texts.md), never a string. Optional;
+            absent means no version. A value that is not an integer from 1 to
+            1000 is 400. The server sets the date (Profile.agreements.answered_at).
+          type: integer
+          minimum: 1
+          maximum: 1000
+        ai_terms_version:
+          description: >-
+            Since 0.52.0 (ADR 0114). The version of the AI usage terms the
+            person agreed to, an integer from the text file, never a string.
+            Optional; absent means no version. A value that is not an integer
+            from 1 to 1000 is 400. The server sets the date
+            (Profile.agreements.ai_terms_at).
+          type: integer
+          minimum: 1
+          maximum: 1000
 
     ProfileInput:
       description: >-
@@ -5088,10 +5154,40 @@ components:
           $ref: '#/components/schemas/Entitlement'
         sharing:
           $ref: '#/components/schemas/Sharing'
+        agreements:
+          $ref: '#/components/schemas/Agreements'
+
+    Agreements:
+      description: >-
+        Since 0.52.0 (ADR 0112, ADR 0113, ADR 0114). Read-only: the server
+        dates and echoes the person's answers. ProfileInput has no such field,
+        so a client cannot write a date or this object (a body with it is
+        400); the versions are written through consent. Every field is absent
+        until the person has answered.
+      type: object
+      additionalProperties: false
+      properties:
+        answered_at:
+          description: Server-set time of the last write of the sharing or offers answers.
+          $ref: '#/components/schemas/Timestamp'
+        ai_terms_at:
+          description: Server-set time of the last write of the AI-terms answer.
+          $ref: '#/components/schemas/Timestamp'
+        agreements_version:
+          description: The stored consent.agreements_version, echoed back.
+          type: integer
+          minimum: 1
+          maximum: 1000
+        ai_terms_version:
+          description: The stored consent.ai_terms_version, echoed back.
+          type: integer
+          minimum: 1
+          maximum: 1000
 
     Sharing:
       description: >-
-        Since 0.42.0 (ADR 0102). Read-only, computed by the server from its
+        Superseded in the preview by ADR 0112, removed in M22-F3; nothing is
+        deleted here. Since 0.42.0 (ADR 0102). Read-only, computed by the server from its
         entitlement and the stored sharing_opt_out (ADR 0046); no request
         writes it, and ProfileInput has no such field (a body with it is
         400). Absent while the server switch is off; the app then treats

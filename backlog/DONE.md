@@ -7788,3 +7788,15 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - A stored bean item and a stored method item with `MIN_RATERS - 1` raters (including 3 and 4 written by the old rule) are `not_enough_ratings` on `GET /beans/{id}/community` and absent from the rankings, with no number and no count; each optional part (buy-again, each intensity, notes, each recipe parameter) is left out below `MIN_RATERS` while the rest is served; a top recipe part follows the same rule.
   - A ranking list written before the deploy (items with 3 or 4 raters) is served without those beans.
   - `npm test` in `backend/`; `scripts/check-no-free-text.sh` passes.
+
+### M22-T3 Contract: the answers, the offers and the AI terms on the profile
+- status: done
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M22-T1
+- implements: ADR 0112, 0113, 0114; docs/04 (Profile); `contracts/openapi.yaml`
+- acceptance:
+  - `Consent` gets optional booleans `contribute_roaster_talks` and `offers` (default false; a PUT that omits them sets false, the safe direction, like `contribute_shelf_statistics`) and optional integers `agreements_version` and `ai_terms_version` (minimum 1, from the text file; never a string). `contribute_to_aggregates`, `contribute_shelf_statistics` and `ai_coach` descriptions say which answer they are and that with the sharing switch on the server counts a person only with all three. The profile response gets a read-only `agreements` object: `answered_at` and `ai_terms_at` (server-set date-times; a client cannot write them, a body with them is 400), plus the two versions echoed back.
+  - `sharing_opt_out` and the computed `sharing` stay in the contract, described "superseded in the preview by ADR 0112, removed in M22-F3"; nothing is deleted.
+  - API minor version rises; export columns for the new fields; generated zod schemas, export columns and `ios/Cupmark/Generated/API.swift` regenerated, not edited by hand; no new string field.
+  - Tests: contract tests for optional fields, absent means false, a string version is refused, a client-written date is 400; `scripts/ios-api.test.mjs`; `scripts/check-no-free-text.sh`.

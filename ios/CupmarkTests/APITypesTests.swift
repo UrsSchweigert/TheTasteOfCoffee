@@ -349,8 +349,9 @@ final class APITypesTests: XCTestCase {
         let brewPage = API.BrewPage(items: [brew, brew], nextCursor: "page_3", syncCursor: "sync_2", deletedIds: [id(2)], fullResync: false)
         let recipe = try makeRecipe()
         let recipePage = API.RecipePage(items: [recipe], nextCursor: "page_4", syncCursor: "sync_3", deletedIds: [id(3)], fullResync: false)
-        let consent = API.Consent(contributeToAggregates: true, aiCoach: true, coachReview: false, sharingOptOut: false, contributeShelfStatistics: true)
+        let consent = API.Consent(contributeToAggregates: true, aiCoach: true, coachReview: false, sharingOptOut: false, contributeShelfStatistics: true, contributeRoasterTalks: true, offers: false, agreementsVersion: 1, aiTermsVersion: 1)
         let sharing = API.Sharing(countsInAggregates: true, optOutAvailable: true)
+        let agreements = try API.Agreements(answeredAt: timestamp("2026-12-21T10:00:00.000Z"), aiTermsAt: timestamp("2026-12-21T10:05:00.000Z"), agreementsVersion: 1, aiTermsVersion: 1)
         let locale = try XCTUnwrap(VocabularyLanguage.allCases.first)
         let subscription = try API.Subscription(
             productId: XCTUnwrap(API.SubscriptionProduct.allCases.first),
@@ -364,7 +365,7 @@ final class APITypesTests: XCTestCase {
             expiresOn: day("2027-01-01"),
             subscription: subscription
         )
-        let profile = API.Profile(locale: locale, consent: consent, entitlement: entitlement, sharing: sharing)
+        let profile = API.Profile(locale: locale, consent: consent, entitlement: entitlement, sharing: sharing, agreements: agreements)
         let profileInput = API.ProfileInput(locale: locale, consent: consent)
         let transaction = API.SubscriptionTransactionRequest(signedTransaction: "aGVhZGVy.cGF5bG9hZA.c2ln")
         let stats = API.CriterionStats(mean: 7.5, spread: 1.5)
@@ -512,6 +513,7 @@ final class APITypesTests: XCTestCase {
         all.append(recipePage)
         all.append(consent)
         all.append(sharing)
+        all.append(agreements)
         all.append(profile)
         all.append(profileInput)
         all.append(subscription)
@@ -656,7 +658,7 @@ final class APITypesTests: XCTestCase {
             API.BrewParameters.self, API.Scores.self, API.Intensities.self, API.Rating.self,
             API.BrewInput.self, API.Brew.self, API.BrewPage.self,
             API.RecipeInput.self, API.Recipe.self, API.RecipePage.self,
-            API.Consent.self, API.Sharing.self, API.Profile.self, API.ProfileInput.self,
+            API.Consent.self, API.Sharing.self, API.Agreements.self, API.Profile.self, API.ProfileInput.self,
             API.Subscription.self, API.Entitlement.self, API.SubscriptionTransactionRequest.self,
             API.CriterionStats.self, API.CommunityCriteria.self, API.IntensityShares.self, API.CommunityIntensities.self,
             API.MethodOverall.self, API.Community.self, API.RankingItem.self, API.RankingPage.self,
@@ -899,7 +901,7 @@ final class APITypesTests: XCTestCase {
 
     func testTheProfileRequestHasNoEntitlementAndTheProtocolListsAreTheContractsOnes() {
         XCTAssertEqual(API.Schemas.properties["ProfileInput"], ["consent", "locale"])
-        XCTAssertEqual(API.Schemas.properties["Profile"], ["consent", "entitlement", "locale", "sharing"])
+        XCTAssertEqual(API.Schemas.properties["Profile"], ["agreements", "consent", "entitlement", "locale", "sharing"])
         XCTAssertEqual(API.Endpoint.putProfile.requestSchema, "ProfileInput")
         XCTAssertEqual(API.EntitlementState.allCases.map(\.rawValue), ["trial", "subscribed", "expired", "free"])
         XCTAssertEqual(API.SubscriptionEnvironment.allCases.map(\.rawValue), ["sandbox", "production"])
@@ -930,7 +932,7 @@ final class APITypesTests: XCTestCase {
         XCTAssertNil(API.Schemas.properties["CoachBrewStep"]?.first { $0 == "question" })
         XCTAssertNil(API.Schemas.properties["CoachShopRequest"]?.first { ["user_id", "bean_id", "brew_id", "picture", "name", "barcode"].contains($0) })
         XCTAssertEqual(API.Endpoint.getCoachStatus.responseSchema, "CoachStatus")
-        XCTAssertEqual(API.Schemas.properties["Consent"], ["ai_coach", "coach_review", "contribute_shelf_statistics", "contribute_to_aggregates", "sharing_opt_out"])
+        XCTAssertEqual(API.Schemas.properties["Consent"], ["agreements_version", "ai_coach", "ai_terms_version", "coach_review", "contribute_roaster_talks", "contribute_shelf_statistics", "contribute_to_aggregates", "offers", "sharing_opt_out"])
         XCTAssertNil(API.Schemas.properties["CoachExplanationRequest"]?.first { ["user_id", "brew_id", "bean_id", "picture"].contains($0) })
     }
 
