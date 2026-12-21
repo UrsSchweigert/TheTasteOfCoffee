@@ -20,6 +20,7 @@
 //                       feedback message, `x-free-text: feedback` with `maxLength` 1000
 //                       (ADR 0043), and the typed curated name and maker,
 //                       `x-free-text: curated` with `maxLength` 80 or 60 (ADR 0069),
+//                       `x-free-text: brew_question` with `maxLength` 300 and its own pattern (ADR 0109),
 //                       emitted the same way; without a marker a string
 //                       with no enum, pattern or format throws
 //   type integer        z.int(); minimum, maximum (inclusive), multipleOf (exact `%`,
@@ -81,7 +82,7 @@ const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'cof
  * curated name and maker. Where each may sit is the contract lint's job.
  */
 const FEEDBACK_KEYWORD = 'x-free-text';
-const TYPED_TEXT_LENGTHS: Readonly<Record<string, readonly number[]>> = { feedback: [1000], curated: [80, 60], tutorial: [160] };
+const TYPED_TEXT_LENGTHS: Readonly<Record<string, readonly number[]>> = { feedback: [1000], curated: [80, 60], tutorial: [160], brew_question: [300] };
 
 const KEYWORDS_BY_TYPE: Record<string, ReadonlySet<string>> = {
   string: new Set(['type', 'enum', 'pattern', 'format', 'minLength', 'maxLength', 'readOnly', FREE_TEXT_KEYWORD, FEEDBACK_KEYWORD]),
@@ -201,13 +202,25 @@ class Emitter {
         fail(path, `${FEEDBACK_KEYWORD} must be ${Object.keys(TYPED_TEXT_LENGTHS).join(' or ')}`);
       }
       if (isFreeText || ('readOnly' in schema && !this.feedbackIsResponse)) fail(path, `${FEEDBACK_KEYWORD} is request-only text; it takes no ${FREE_TEXT_KEYWORD} or readOnly`);
-      for (const key of ['enum', 'pattern', 'format']) {
+      // The brew question (ADR 0109) is the one typed text with a pattern: it names the characters it refuses.
+      for (const key of marker === 'brew_question' ? ['enum', 'format'] : ['enum', 'pattern', 'format']) {
         if (key in schema) fail(path, `${FEEDBACK_KEYWORD} together with ${key} is not supported`);
       }
       if (typeof schema.maxLength !== 'number' || !lengths.includes(schema.maxLength)) {
         fail(path, `${marker} text needs maxLength ${lengths.join(' or ')}`);
       }
-      return this.lengths(path, schema, 'z.string()');
+      let typedCode = 'z.string()';
+      if (marker === 'brew_question') {
+        const pattern = schema.pattern;
+        if (typeof pattern !== 'string') fail(path, 'brew_question text needs a pattern');
+        try {
+          new RegExp(pattern, 'u');
+        } catch {
+          fail(path, `pattern ${pattern} is not a valid unicode regular expression`);
+        }
+        typedCode += `.regex(new RegExp(${literal(pattern)}, 'u'))`;
+      }
+      return this.lengths(path, schema, typedCode);
     }
     if (isFreeText) {
       if (!FREE_TEXT_SOURCES.has(schema[FREE_TEXT_KEYWORD])) fail(path, `${FREE_TEXT_KEYWORD} must be one of ${[...FREE_TEXT_SOURCES].join(', ')}`);
@@ -441,5 +454,9 @@ export function generateContractSource(document: unknown, source = 'contracts/op
     '} as const;',
     '',
   );
+  // A pattern that names control characters it refuses (the brew question, ADR 0109) trips this lint rule on purpose.
+  if (lines.some((line) => line.includes('\\\\u0000'))) {
+    lines.splice(2, 0, '/* eslint-disable no-control-regex -- a pattern names the control characters it refuses (ADR 0109) */');
+  }
   return lines.join('\n');
 }

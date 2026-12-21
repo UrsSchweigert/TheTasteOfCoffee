@@ -274,7 +274,8 @@ final class APITypesTests: XCTestCase {
             grindNormalised: 0.5,
             brewTimeS: 180,
             machineStrength: try first(Vocabulary.MachineStrength.self),
-            machineAmount: try first(Vocabulary.MachineAmount.self)
+            machineAmount: try first(Vocabulary.MachineAmount.self),
+            question: "Is my grind too fine?"
         )
         let coachBrewAnswer = API.CoachBrewStep(
             topic: try XCTUnwrap(API.CoachTopic.allCases.first),
@@ -886,6 +887,11 @@ final class APITypesTests: XCTestCase {
         XCTAssertEqual(API.Endpoint.postCoachBrewStep.requestSchema, "CoachBrewStepRequest")
         XCTAssertEqual(API.Endpoint.postCoachBrewStep.responseSchema, "CoachBrewStep")
         XCTAssertNil(API.Schemas.properties["CoachBrewStepRequest"]?.first { ["user_id", "bean_id", "brew_id", "picture", "name", "barcode"].contains($0) })
+        // The tenth free-text exception (ADR 0109, contract 0.47.0): `question` is the one optional typed field of the brew step request, and no other request type has it.
+        XCTAssertEqual(API.Schemas.properties["CoachBrewStepRequest"]?.contains("question"), true)
+        XCTAssertNil(API.Schemas.properties["CoachShopRequest"]?.first { $0 == "question" })
+        XCTAssertNil(API.Schemas.properties["CoachExplanationRequest"]?.first { $0 == "question" })
+        XCTAssertNil(API.Schemas.properties["CoachBrewStep"]?.first { $0 == "question" })
         XCTAssertNil(API.Schemas.properties["CoachShopRequest"]?.first { ["user_id", "bean_id", "brew_id", "picture", "name", "barcode"].contains($0) })
         XCTAssertEqual(API.Endpoint.getCoachStatus.responseSchema, "CoachStatus")
         XCTAssertEqual(API.Schemas.properties["Consent"], ["ai_coach", "coach_review", "contribute_shelf_statistics", "contribute_to_aggregates", "sharing_opt_out"])

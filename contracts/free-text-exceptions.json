@@ -1,7 +1,7 @@
 {
   "$schema": "./free-text-exceptions.schema.json",
   "register_version": 1,
-  "description": "Every place where Cupmark accepts or returns a string that is not an id from the vocabulary or a server-generated id: the nine exceptions of invariant 1 in CLAUDE.md and every x-free-text and x-free-text-from marker of contracts/openapi.yaml and contracts/admin.openapi.yaml. Checked by contracts/lib/free-text-register.mjs.",
+  "description": "Every place where Cupmark accepts or returns a string that is not an id from the vocabulary or a server-generated id: the ten exceptions of invariant 1 in CLAUDE.md and every x-free-text and x-free-text-from marker of contracts/openapi.yaml and contracts/admin.openapi.yaml. Checked by contracts/lib/free-text-register.mjs.",
   "entries": [
     {
       "id": "feedback_message",
@@ -126,7 +126,7 @@
       "exception_number": 5,
       "direction": "response",
       "status": "in_contract",
-      "subject": "The AI coach's generated answer text (CoachExplanation.text, CoachShopExplanation.text and CoachBrewStep.text), written by the model from a request of ids and numbers",
+      "subject": "The AI coach's generated answer text (CoachExplanation.text, CoachShopExplanation.text and CoachBrewStep.text), written by the model from a request of ids and numbers, and on the brew step route also the person's typed question (exception 10)",
       "limit": {
         "max_characters": 600,
         "note": "Fixed answer form, marked model_generated in the contract. Kept on the server only for people who switched on the coach session review (off by default), at most 30 days, without a user id, readable only on the admin panel."
@@ -145,6 +145,32 @@
       ],
       "files": [],
       "visible_to": "The person who asked, labelled as written by AI; the operator on the admin page for opted-in session reviews (GET /admin/coach_sessions, no user id, at most 30 days); never in an aggregate; never typed by a user and never accepted from the app"
+    },
+    {
+      "id": "brew_question",
+      "adrs": [
+        "0109"
+      ],
+      "exception_number": 10,
+      "direction": "request",
+      "status": "in_contract",
+      "subject": "The one question a person types at a brew step in Help me brew, sent in the brew step request (POST /coach/brew_steps) to the model only",
+      "limit": {
+        "max_characters": 300,
+        "note": "One line, 1 to 300 characters, no control characters, trimmed. Request only: never kept (not stored, logged, put in analytics, the coach session review, counts, exports or crash data), never in a response, never in an aggregate. Only in Help me brew."
+      },
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/CoachBrewStepRequest/properties/question",
+          "max_length": 300
+        }
+      ],
+      "files": [],
+      "ios_controls": [
+        "TextField"
+      ],
+      "visible_to": "Nobody: the text goes from the phone to the model and is gone; the answer to it is shown, labelled as written by AI, only to the person who asked"
     },
     {
       "id": "capture_pack_reading",

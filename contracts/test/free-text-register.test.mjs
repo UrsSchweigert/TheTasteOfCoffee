@@ -1,5 +1,5 @@
 // The register of free-text exceptions (M19-T19, openapi.yaml 0.39.0): every free-text string of both contracts
-// is listed, every entry points at something, and the nine exceptions of invariant 1 each have an entry.
+// is listed, every entry points at something, and the ten exceptions of invariant 1 each have an entry.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -43,8 +43,8 @@ test('every entry has an id, ADRs, a direction, a subject, a limit, files or pat
   }
 });
 
-test('the nine exceptions of invariant 1 each have an entry, with the ADRs of CLAUDE.md', () => {
-  const adrs = { 1: '0043', 2: '0044', 3: '0058', 4: '0084', 5: '0078', 6: '0088', 7: '0082', 8: '0093', 9: '0097' };
+test('the ten exceptions of invariant 1 each have an entry, with the ADRs of CLAUDE.md', () => {
+  const adrs = { 1: '0043', 2: '0044', 3: '0058', 4: '0084', 5: '0078', 6: '0088', 7: '0082', 8: '0093', 9: '0097', 10: '0109' };
   for (const [number, adr] of Object.entries(adrs)) {
     const entries = register.entries.filter((e) => e.exception_number === Number(number));
     assert.ok(entries.length > 0, `exception ${number}`);

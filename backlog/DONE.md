@@ -7434,6 +7434,17 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - Figures to write (ESTIMATE, Haiku 4.5, 1 credit = 0.0011 USD): planning figure at the size of one explanation (3 credits a step, 7 steps) 21 credits, 0.023 USD a brew, about 0.025 USD with the retry (+6 to 10 percent); at 6 to 8 steps 18 to 24 credits, 0.020 to 0.026 USD (0.021 to 0.028 with the retry); a lean step prompt (about 700 input and 100 output tokens, about 1.2 credits a step) would be about 8 to 10 credits, about 0.010 USD a brew; reserved worst case per request 4 credits (0.0044 USD), with a retry 8; worst case of one brew at the cap of 12 steps 48 credits reserved over the brew (36 typical). The prod cap of 20 USD covers about 700 to 950 brews a month at the planning figure (about 800 at 7 steps), fewer next to explanations and shop answers (the cap is shared); one paying person's 500 credits cover about 20 to 27 brews, a trial person's 150 about 6 to 8; the dev cap of 2 USD covers about 70 to 95 brews. The day limit of 60 credits is about 2 to 3 brews a day; the 3-minute window of 6 credits allows only 2 steps (conflict: M15-T36).
   - `scripts/check-no-free-text.sh` and the doc checks pass; no code changes.
 
+### M15-T46 Contract: the `question` field of the brew step request and its register entry
+- status: done
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M15-T45
+- implements: the ADR of M15-T45; ADR 0078 addendum of 2026-12-20
+- acceptance:
+  - `CoachBrewStepRequest` in `contracts/openapi.yaml` gains an optional `question`: string, `minLength` 1, `maxLength` 300, a pattern that refuses control characters including newlines, described as the tenth free-text exception, request only, never kept. No other request, and no response, gains a free-text field; unknown fields stay refused.
+  - `contracts/free-text-exceptions.json` has the tenth entry (ADR, limit 300, direction request, contract path, never kept, never in an aggregate, visibility none; the Swift files are filled by M15-T48 and the register test allows the empty list until then, or lists the planned files, whichever the register schema requires). `scripts/check-no-free-text.sh` allow-list is extended for this one field only and passes; the generated zod schemas are updated.
+  - Contract tests: 300 characters pass, 301 fail, empty fails, newline and other control characters fail, an unknown field still fails, the field is optional; a test checks the register entry matches the contract.
+
 ### M15-T45 Docs: the tenth free-text exception, the typed question in "Help me brew"
 - status: done
 - owner: contract-keeper
