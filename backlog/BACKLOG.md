@@ -4924,3 +4924,15 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 - M22-F4 The rating plus typed reason that replaces the opt-in coach session review (`consent.coach_review`): a new text exception, needs an owner decision, an ADR and a register entry in one change (invariant 1).
 - M22-F5 The 5-rater change is M21 (not repeated here; M22 text tasks depend on it).
 - M22-F6 Prod: pages, App Privacy answers, both switches (M20-T13, extended to this text).
+
+### M22-T19 Site go-live gate: the site goes to prod only when it is true
+- status: todo
+- owner: lead
+- batch: alone
+- depends: M22-T17, M21-T10
+- implements: the review of the site text pass, 2026-12-21
+- needs: human (owner) for the app's own prod switches only; the site upload itself is the lead's call (owner 2026-12-10)
+- acceptance:
+  - The pages of `site/` (privacy, terms, home, offers, roasters) describe the shipped app: three sharing boxes, the minimum of 5 (M21), the AI terms sheet, the coach rating with the skippable typed reason (needs its ADR, its register entry and its contract field first: M22-F4), the offers switch and the Werbung label. Each statement is checked against the dev build and against `contracts/free-text-exceptions.json` before `site-prod.yml` is started.
+  - Until then no prod upload of the new pages is started. Merging the pages to main does not publish them.
+  - The retention period of the coach rating and reason (proposal: 12 months at most, like the feedback message) is decided in the ADR and the privacy text says the same.
