@@ -35,8 +35,8 @@ Fewer coffees have community numbers at the start, and each appears later. ADR 0
 ## Addenda
 One line, "the number is 5 since ADR 0111", is added to ADR 0081, 0083, 0085, 0086, 0093, 0094, 0098 and 0102. ADR 0079 gets the status line "superseded in part by ADR 0111 (the number)". The ADRs that only say "ADR 0079 supersedes" (0053, 0073, 0087, 0089, 0104, 0105 and the ten ADRs named in 0079) get no addendum; the pointer in 0079 is enough.
 
-## Proposed wording for the lead (not applied; agents do not edit CLAUDE.md or `.claude/`)
-The owner approved the number on 2026-12-21. The lead commits these three edits when the owner gives the go for the text:
+## Wording applied by the lead (owner go, 2026-12-21; agents do not edit CLAUDE.md or `.claude/`)
+The owner approved the number on 2026-12-21. The lead committed these three edits with the owner's go of 2026-12-21:
 
 1. `CLAUDE.md`, invariant 4, first sentence and exception (the rest unchanged): "4. **Aggregates need 5 distinct raters** before any endpoint returns them (ADR 0111, which supersedes the number of ADR 0079). One exception, decided by the owner on 2026-12-09 (ADR 0086): the operator-only per-coffee shelf statistics on the admin panel, exact numbers also below 5 people, no user ids or names, a boxplot of days on the shelf, never in the app or any user-facing endpoint; built dark until the lawyer check and the consent text are done."
 2. `.claude/agents/backend-engineer.md` line 18: "nothing below 5 distinct raters".

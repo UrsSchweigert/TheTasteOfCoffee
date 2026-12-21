@@ -348,3 +348,7 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
 
 ## Addendum (2026-12-21): ADR 0114
 The AI usage terms of ADR 0114 are acknowledged before the first coach use, can be reviewed and withdrawn in Settings, and the coach features are off without them (the `ai_coach` answer). The session review opt-in above is to be replaced by a rating plus a skippable typed reason; that is a later ADR (M22-F4), not decided here.
+
+## Addendum (2026-12-21): two owner decisions that change this ADR
+1. **The opt-in coach session review is scrapped** (owner, 2026-12-21). No more session records are kept: the 30-day records, the review key and the switch go away. In their place, after a coaching conversation the app asks the person to rate it and, for a bad rating, why (skippable, typed). That typed reason is a new text exception and gets its own ADR and register entry first (M22-F4). Until that task has run, the old switch still exists in the code and the dev preview does not show it; the AI terms text may say that Mokiva does not save the question because the review switch is off by default and is removed with M22-F4.
+2. **Credits can be bought** (owner, 2026-12-21, lawyer advice): the plans page states the credits and the estimated turns per subscription level, every coach use shows the credits it uses and what is left, and a person can buy more credits. The sentence "There is no purchase of credits" no longer holds once that ships; it needs its own ADR (M22-F2: products, prices, App Store Connect).
