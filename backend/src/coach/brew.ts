@@ -161,7 +161,7 @@ const ACTION_WORDS: Readonly<Record<string, { readonly en?: string; readonly de:
   stir: { en: 'stirr?(?:s|ed|ing)?', de: 'rühr' },
   press: { en: '(?<!french\\s)press(?:es|ed|ing)|(?<!french\\s)press\\s+(?:the|down|it|gently|on|your|firmly)', de: 'drück|runterdrück|niederdrück' },
   strain: { de: 'seih|filtrier' },
-  steep: { en: '(?:^|[.!?]\\s+)steep|steep(?:ed|ing)?\\s+(?:for|it|them|the|your|until|overnight|in)|let\\s+(?:it|them|the\\s+\\w+|your\\s+\\w+)\\s+steep|(?:to|will|should|must)\\s+steep', de: 'zieh(?:en|t|e)?' },
+  steep: { en: '(?:^|[.!?]\\s+)steep|steep(?:ed|ing)?\\s+(?:for|it|them|the|your|until|overnight|in)|let\\s+(?:it|them|the\\s+\\w+|your\\s+\\w+)\\s+steep|(?:to|will|should|must)\\s+steep|(?:then|next|afterwards|after\\s+that)\\s+steeping|and\\s+steep|steeping\\s+(?:begins|starts)', de: 'zieh(?:en|t|e)?' },
   serve: { de: 'servier|anricht|auftisch' },
   clean: { en: 'clean(?:s|ed|ing)?\\s+(?:up|the|your|it|them|all)', de: 'reinig|säuber|putz' },
   store: { de: 'lager|aufbewahr' },
@@ -176,7 +176,7 @@ const ACTION_WORDS: Readonly<Record<string, { readonly en?: string; readonly de:
   watch: { en: 'watch(?:es|ed|ing)?\\s+(?:\\w+\\s+){0,3}?(?:foam\\w*|flow\\w*|rise|rising|bubbl\\w*|stream\\w*)', de: '(?:beobacht\\w*|achte\\s+(?:genau\\s+)?auf)\\s+(?:\\w+\\s+){0,3}?(?:schaum|fluss|fließ|aufsteig|blubber|brodel|sprudel)' },
   seal: { de: 'abdicht|verschließ|versiegel' },
   fold: { de: 'falt' },
-  drain: { en: '(?:to|until\\s+\\w+(?:\\s+\\w+)?|let\\s+\\w+(?:\\s+\\w+)?)\\s+(?:fully\\s+|completely\\s+)?drain|drain(?:s|ed|ing)?\\s+(?:completely|fully|out|away|entirely)|(?:^|[.!?]\\s+)drain', de: 'ablauf|abtropf|abfließ|durchlauf' },
+  drain: { en: '(?:to|let\\s+\\w+(?:\\s+\\w+)?)\\s+(?:fully\\s+|completely\\s+)?drain|(?:until|till)\\s+(?:\\w+\\s+){1,3}?(?:(?:fully|completely)\\s+)?drain(?:s|ed|ing)?|drain(?:s|ed|ing)?\\s+(?:completely|fully|out|away|entirely)|(?:^|[.!?]\\s+)drain', de: 'ablauf|abtropf|abfließ|durchlauf' },
   close: { en: 'clos(?:e|es|ing|ed)\\s+(?:the|it|them|and|up)', de: 'schließ' },
   start: { de: 'start' },
   grind: { de: 'mahl' },
@@ -250,13 +250,13 @@ export function brewNumbersInvented(text: string, request: CoachBrewStepRequest)
 
 /**
  * The text with the method's own name taken out where that name holds a digit ("V60" is a name, not the number 60).
- * Only the method of the request, only in the two languages' labels; a number written next to it still counts.
+ * Only the method of the request, only in the two languages' labels, and not when a unit follows it ("V60 g" is a number); a number written next to it still counts.
  */
 function withoutMethodName(text: string, method: string): string {
   let masked = text;
   for (const language of ['en', 'de'] as const) {
     const name = label(language, 'methods', method);
-    if (/\d/u.test(name)) masked = masked.replace(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'giu'), ' ');
+    if (/\d/u.test(name)) masked = masked.replace(new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}(?!\\s*(?:°|(?:g|ml|grams?|gramm|seconds?|sekunden?|sec|s|degrees?|grad|minutes?|min|minuten)(?!\\p{L})))`, 'giu'), ' ');
   }
   return masked;
 }

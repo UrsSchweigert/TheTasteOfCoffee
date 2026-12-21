@@ -382,6 +382,22 @@ describe('the brew content checks', () => {
     expect(asks('espresso', 'pull_shot', 'Pull the shot, then flush the group head.')).toBe(true);
   });
 
+  it('drain and steep: descriptions pass, instructions with until, then and "and steep" are named', () => {
+    const asks = (method: CoachBrewStepRequest['method'], step: string, text: string) => namesAnotherStep(text, { method, step });
+    for (const text of ['Pour slowly until it has drained.', 'Pour and wait till everything has drained down.', 'Pour slowly until it drains.']) expect(asks('v60', 'pour_slowly', text), text).toBe(true);
+    expect(asks('v60', 'pour_slowly', 'Watch how the water drains through the grounds.')).toBe(false);
+    for (const text of ['Grind coarse. Then steeping begins.', 'Grind coarse, then you can let it sit and steep.', 'Grind coarse, and next steeping starts.']) expect(asks('cold_brew', 'grind_coarse', text), text).toBe(true);
+    expect(asks('cold_brew', 'grind_coarse', 'Grind coarse so it works well as it steeps.')).toBe(false);
+    expect(asks('cold_brew', 'grind_coarse', 'Grind coarse for the long steep.')).toBe(false);
+  });
+
+  it('the method name is masked only when no unit follows it', () => {
+    const v60 = brewRequest({ method: 'v60', step: 'serve', step_index: 6, step_total: 7, dose_dg: 150, water_g: 250, water_temp_c: 93, grind_normalised: 5, brew_time_s: 170 });
+    const text = (tail: string) => `Pour the finished coffee into your cup and enjoy it, ${tail} for this step of your recipe.`;
+    for (const tail of ['use V60 g of coffee', 'take V60 ml of water', 'use V60 grams', 'wait V60 seconds', 'heat to V60 °C']) expect(check(text(tail), v60), tail).toEqual({ ok: false, rule: 'invented_numbers' });
+    expect(check(text('enjoy your V60 coffee'), v60)).toMatchObject({ ok: true });
+  });
+
   it('the allowance of the flush step covers only that step: it does not widen any other step', () => {
     expect(namesAnotherStep('Reinige und wärme die Gruppe auf.', { method: 'espresso', step: 'pull_shot' })).toBe(true);
   });
