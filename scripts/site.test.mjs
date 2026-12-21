@@ -331,7 +331,10 @@ test('site: the legal pages say what the closed test lacks: a status sentence an
   // The home page: coffeeDB only while on, the coach card names the typed question, deals marked coming soon, no "free" tag on them.
   assert.match(read('/'), /Coffee data from coffeeDB is shown only while that feature is switched on\./);
   assert.match(read('/de/'), /Kaffeedaten von coffeeDB werden nur gezeigt, solange diese Funktion eingeschaltet ist\./);
-  assert.match(read('/'), /if you type one, your question, which is not kept/);
+  // The home page card stays short; the data detail is on the privacy page.
+  assert.match(read('/'), /You agree to the AI terms before the first use and can change that in Settings\./);
+  assert.match(read('/de/'), /Du stimmst den KI-Bedingungen vor der ersten Nutzung zu und kannst das in den Einstellungen ändern\./);
+  assert.doesNotMatch(read('/'), /Ids and numbers \(method/);
   assert.match(read('/'), /<h3>Highlights and Deals <span class="tag">coming soon<\/span><\/h3>/);
   assert.match(read('/de/'), /<h3>Highlights und Deals <span class="tag">bald verfügbar<\/span><\/h3>/);
 });
