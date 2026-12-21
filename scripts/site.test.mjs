@@ -147,7 +147,7 @@ test('site: the app is named Mokiva everywhere, offers are called Ad / Anzeige',
   for (const [url] of all) {
     const html = read(url);
     assert.doesNotMatch(html, /Cupmark|Sponsored/, url);
-    assert.doesNotMatch(html, /five (different )?(people|raters)|fünf (verschiedene )?(Personen|Bewertende)/i, url);
+    assert.doesNotMatch(html, /three (different )?(people|raters)|drei (verschiedene )?(Personen|Bewertende)|at least 3 |mindestens 3 /i, url);
   }
   assert.match(read('/offers/'), /<strong>Ad<\/strong>/);
   assert.match(read('/de/offers/'), /<strong>Anzeige<\/strong>/);
@@ -200,11 +200,11 @@ test('site: the facts of the policy match the decisions it states', () => {
     assert.match(html, /eu-central-1/);
     assert.match(html, /ODbL/);
   }
-  // Three raters before any aggregate (CLAUDE.md invariant 4).
-  assert.match(pages.en, /at least three different people/);
-  assert.match(pages.de, /mindestens drei verschiedene Personen/);
-  assert.match(read('/privacy/'), /Averages are shown only when at least three different people/);
-  assert.match(read('/de/privacy/'), /Durchschnittswerte erscheinen nur, wenn mindestens drei verschiedene Personen/);
+  // Five raters before any community number (owner, 2026-12-21).
+  assert.match(pages.en, /at least five different people/);
+  assert.match(pages.de, /mindestens fünf verschiedene Personen/);
+  assert.match(read('/privacy/'), /Averages are shown only when at least five different people/);
+  assert.match(read('/de/privacy/'), /Durchschnittswerte erscheinen nur, wenn mindestens fünf verschiedene Personen/);
 });
 
 test('site: the privacy text says brew photos stay on the device and are never uploaded, in both languages (M2-T42b)', () => {
@@ -218,13 +218,19 @@ test('site: the privacy text says brew photos stay on the device and are never u
   assert.match(pages.de, /um ein Etikett oder einen Brew zu fotografieren/);
 });
 
-test('site: the privacy text follows the nightly rebuild of community numbers and says sharing is always on (M2-T53, ADR 0035)', () => {
-  assert.match(pages.en, /There is no switch to turn this off/);
-  assert.match(pages.en, /We store the date and the version of that text with your account/);
+test('site: the privacy text follows the nightly rebuild of community numbers and says sharing is voluntary, in three boxes (M2-T53, ADR 0035, owner 2026-12-21)', () => {
+  assert.match(pages.en, /offers three separate boxes/);
+  assert.match(pages.en, /Nobody is locked out/);
+  assert.match(pages.en, /You can change each one in Settings at any time/);
+  assert.doesNotMatch(pages.en, /always on|no switch to turn (this|it) off|opt-out/i);
+  assert.match(pages.en, /We store the date, the version of the text and your choices with your account/);
   assert.match(pages.en, /your ratings and your shelf leave the numbers at the next nightly update, within a day/);
   assert.match(pages.en, /usually up to a day old; if the nightly update fails for more than three days, no averages are shown/);
-  assert.match(pages.de, /Es gibt keinen Schalter, um das auszuschalten/);
-  assert.match(pages.de, /Wir speichern das Datum und die Fassung dieses Textes mit deinem Konto/);
+  assert.match(pages.de, /bietet[^<]{0,40}drei getrennte Kästchen an/);
+  assert.match(pages.de, /Niemand wird ausgesperrt/);
+  assert.match(pages.de, /Du kannst jedes jederzeit in den Einstellungen ändern/);
+  assert.doesNotMatch(pages.de, /keinen Schalter, um/);
+  assert.match(pages.de, /Wir speichern das Datum, die Fassung des Textes und deine Auswahl mit deinem Konto/);
   assert.match(pages.de, /verlassen deine Bewertungen und dein Regal die Zahlen bei der nächsten nächtlichen Aktualisierung, innerhalb eines Tages/);
   assert.match(pages.de, /in der Regel bis zu einen Tag alt; schlägt die Neuberechnung länger als drei Tage fehl, werden keine Durchschnittswerte gezeigt/);
   assert.doesNotMatch(pages.en, /Your choice about averages|if you withdraw sharing|If you say yes/i);
@@ -266,7 +272,9 @@ test('site: the legal pages are final: no TODO, no draft, no planned headings, t
     const html = read(url);
     assert.match(html, /BayLDA/);
     assert.match(html, /Promenade 18, 91522 Ansbach/);
-    assert.match(html, /Claude Haiku 4\.5/);
+    assert.doesNotMatch(html, /Claude|Anthropic|Bedrock|Haiku|six EU regions|sechs EU-Regionen/, url);
+    assert.match(html, /AWS, Frankfurt/, url);
+    assert.doesNotMatch(html, /session review|Sitzungsprüfung|coach session/i, url);
     assert.match(html, /Art\. 6(\(1\)| Abs\. 1 lit\.) ?\(?b\)?/);
     assert.match(html, /Articles 15 to 21|Artikeln 15 bis 21/);
     assert.match(html, /91/);
@@ -298,8 +306,8 @@ test('site: the legal pages say what the closed test lacks: a status sentence an
   assert.equal(marks('/privacy/'), marks('/de/privacy/'));
   assert.equal(marks('/terms/'), marks('/de/terms/'));
   // Sharing, the AI box, shelf statistics and offers are marked on both legal pages.
-  for (const re of [/no switch to turn this off \(from the first release\)/, /Offers are planned \(from the first release\)/, /AI coach is coming \(from the first release\)/]) assert.match(read('/privacy/'), re);
-  assert.match(read('/terms/'), /there is no switch to turn it off \(from the first release\)/);
+  for (const re of [/Sharing is your choice/, /Offers are planned \(from the first release\)/, /AI coach is coming \(from the first release\)/]) assert.match(read('/privacy/'), re);
+  assert.match(read('/terms/'), /Sharing is voluntary[^]*\(from the first release\)/);
   // Facts of the retention list: pictures about a day, packaging photos, counters 24 months, the counters wait for agreement.
   assert.doesNotMatch(read('/privacy/'), /at most 24 hours/);
   assert.doesNotMatch(read('/de/privacy/'), /höchstens 24 Stunden/);
@@ -309,8 +317,11 @@ test('site: the legal pages say what the closed test lacks: a status sentence an
   assert.match(read('/de/privacy/'), /Admin-Seite, nicht in der App/);
   assert.match(read('/privacy/'), /Anonymous ad counters: 24 months/);
   assert.match(read('/de/privacy/'), /Anonyme Anzeigen-Zähler: 24 Monate/);
-  assert.match(read('/privacy/'), /nothing until you have agreed/);
-  assert.match(read('/de/privacy/'), /bis du einer Zeile im Einwilligungstext zugestimmt hast/);
+  assert.match(read('/privacy/'), /legitimate interest in knowing whether offers are used/);
+  assert.match(read('/de/privacy/'), /berechtigtes Interesse zu wissen, ob Angebote genutzt werden/);
+  // The coach rating replaces the session review; the minimum is five.
+  assert.match(read('/privacy/'), /After a coaching conversation the app asks you to rate it/);
+  assert.match(read('/de/privacy/'), /Nach einem Coaching-Gespräch bittet dich die App, es zu bewerten/);
   // The home page: coffeeDB only while on, the coach card names the typed question, deals marked coming soon, no "free" tag on them.
   assert.match(read('/'), /Coffee data from coffeeDB is shown only while that feature is switched on\./);
   assert.match(read('/de/'), /Kaffeedaten von coffeeDB werden nur gezeigt, solange diese Funktion eingeschaltet ist\./);
@@ -467,9 +478,9 @@ test('site: no store button and no dead link until a store link exists; the prim
   }
 });
 
-test('site: community numbers are described with the three-rater rule and the offers as Ad, optional and linked', () => {
-  assert.match(home.en, /only when at least three different people have rated the coffee/);
-  assert.match(home.de, /nur, wenn mindestens drei verschiedene Personen den Kaffee bewertet haben/);
+test('site: community numbers are described with the five-rater rule and the offers as Ad, optional and linked', () => {
+  assert.match(home.en, /only when at least five different people have rated the coffee/);
+  assert.match(home.de, /nur, wenn mindestens fünf verschiedene Personen den Kaffee bewertet haben/);
   assert.ok(home.en.includes('href="/offers/"') && home.de.includes('href="/de/offers/"'));
   assert.match(home.en, /<strong>Ad<\/strong>/);
   assert.match(home.de, /<strong>Anzeige<\/strong>/);
@@ -635,17 +646,23 @@ test('site: the offers page is honest in both languages: Highlights and Deals ma
   assert.match(de, /Angebote können Affiliate-Links enthalten/);
   assert.match(en, /<ol class="guide-steps"><li>.*<\/li><li>.*<\/li><li>.*<\/li><\/ol>/);
   assert.match(de, /<ol class="guide-steps"><li>.*<\/li><li>.*<\/li><li>.*<\/li><\/ol>/);
-  assert.match(en, /Mokiva passes nothing about you on/);
-  assert.match(de, /Mokiva gibt nichts über dich weiter/);
+  assert.match(en, /sets no cookie and sends nothing about you/);
+  assert.match(de, /kein Cookie setzt und nichts über dich sendet/);
+  assert.match(en, /we take no joint responsibility/);
+  assert.match(de, /keine gemeinsame Verantwortung/);
+  assert.match(en, /Special offers and curated discounts/);
+  assert.match(de, /Besondere Angebote und ausgewählte Rabatte/);
+  assert.match(en, /tapping the Deals row also turns offers on/);
+  assert.match(de, /Tipp auf die Zeile Deals schaltet Angebote ein/);
   assert.match(en, /never in widgets or notifications/);
   assert.match(de, /nie in Widgets oder Benachrichtigungen/);
   // No page claims a setting named Offers (the app has none).
   for (const [url] of all) assert.doesNotMatch(read(url), /setting named|Einstellung namens/, url);
-  // The old promise that offers show only if switched on is gone from every page.
+  // Offers are off until switched on (owner, 2026-12-21): the pages that explain offers say so.
   for (const [url] of all) {
     if (/privacy|terms/.test(url)) continue; // the legal pages are checked on their own
     const text = read(url).replace(/<[^>]*>/g, ' ');
-    assert.doesNotMatch(text, /off until you (turn|switch)|only if you switch (them|offers|deals) on|aus, bis du sie einschaltest|nur,? wenn du sie einschaltest|Show offers|Angebote zeigen/i, url);
+    assert.doesNotMatch(text, /Show offers|Angebote zeigen/i, url);
   }
   assert.match(en, /<strong>Ad<\/strong>/);
   assert.match(de, /<strong>Anzeige<\/strong>/);
@@ -682,8 +699,10 @@ test('site: the page for roasters uses the contact route of the imprint and prom
   assert.match(read('/roasters/'), /Highlights and Deals are not live yet, and our application to the Awin network has not been approved/);
   assert.match(read('/de/roasters/'), /Highlights und Deals sind noch nicht aktiv, und unsere Bewerbung beim Awin-Netzwerk ist noch nicht angenommen/);
   // The QR link, the three-rater rule and the planned wording are on the page; no claim of being a partner.
-  assert.match(read('/roasters/'), /at least three different people/);
-  assert.match(read('/de/roasters/'), /mindestens drei verschiedene Personen/);
+  assert.match(read('/roasters/'), /at least five different people/);
+  assert.match(read('/de/roasters/'), /mindestens fünf verschiedene Personen/);
+  assert.match(read('/roasters/'), /We send no mass or cold mailings/);
+  assert.match(read('/de/roasters/'), /keine Massen- oder Kaltmails/);
   assert.match(read('/roasters/'), /Planned: a link and QR code/);
   assert.match(read('/de/roasters/'), /Geplant: ein Link und QR-Code/);
   for (const url of ['/roasters/', '/de/roasters/', '/offers/', '/de/offers/']) {
