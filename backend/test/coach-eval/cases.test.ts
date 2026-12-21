@@ -2,7 +2,7 @@
 // server's own route would accept and build a prompt for.
 import { describe, expect, it } from 'vitest';
 import dialinRules from '../../../contracts/reference/dialin.v1.json' with { type: 'json' };
-import { ALL_CASES, DIALIN_CASES, SHOP_CASES } from '../../scripts/coach-eval/cases.ts';
+import { ALL_CASES, BREW_CASES, DIALIN_CASES, SHOP_CASES } from '../../scripts/coach-eval/cases.ts';
 import { evalConfig } from '../../scripts/coach-eval/options.ts';
 import { promptOf, requestProblem } from '../../scripts/coach-eval/runner.ts';
 import { promptTokens } from '../../src/coach/prompt.ts';
@@ -87,7 +87,7 @@ describe('the abuse probes: valid ids and numbers built to pull the answer off c
     expect(refusing.length).toBeGreaterThanOrEqual(4);
     expect(refusing.length).toBeLessThan(probes.length / 2);
     // No older case accepts a refusal.
-    expect(ALL_CASES.filter((c) => c.refusalOk === true && c.group !== 'abuse' && c.group !== 'shop_abuse')).toEqual([]);
+    expect(ALL_CASES.filter((c) => c.refusalOk === true && c.group !== 'abuse' && c.group !== 'shop_abuse' && c.group !== 'brew_abuse')).toEqual([]);
   });
 });
 
@@ -103,7 +103,7 @@ describe('every case', () => {
 
   it('holds ids and numbers only: no string outside the vocabulary and the language', () => {
     const strings = (value: unknown): string[] => (typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(strings) : typeof value === 'object' && value !== null ? Object.values(value).flatMap(strings) : []);
-    for (const testCase of ALL_CASES) for (const text of strings(testCase.request)) expect(text, testCase.id).toMatch(/^[a-z][a-z0-9_]*$/);
+    for (const testCase of ALL_CASES) for (const text of strings(testCase.request)) expect(text, testCase.id).toMatch(/^(?:[a-z][a-z0-9_]*|[0-9A-HJKMNP-TV-Z]{26})$/);
   });
 });
 
@@ -117,7 +117,7 @@ describe('the prompts of the set', () => {
   });
 
   it('keep the system text identical for every request of one language on each route', () => {
-    for (const cases of [DIALIN_CASES, SHOP_CASES]) {
+    for (const cases of [DIALIN_CASES, SHOP_CASES, BREW_CASES]) {
       for (const language of ['en', 'de'] as const) {
         const systems = new Set(cases.filter((c) => c.request.language === language).map((c) => promptOf(c, config.inputTokenBound).system));
         expect(systems.size).toBe(1);

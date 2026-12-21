@@ -5,10 +5,12 @@
 //
 // Nothing here logs. The results hold the model's answer text for the report file, which the command line
 // writes outside the repo's tracked files; nothing prints it.
-import { CoachExplanationRequestSchema, CoachShopRequestSchema } from '../../src/generated/contract.ts';
+import { CoachBrewStepRequestSchema, CoachExplanationRequestSchema, CoachShopRequestSchema } from '../../src/generated/contract.ts';
 import { UNITS_PER_CREDIT, nanoOf, unitsOf } from '../../src/coach/config.ts';
 import type { CoachConfig } from '../../src/coach/config.ts';
 import { checkAnswer, checkShopAnswer, retryableDrop } from '../../src/coach/answer.ts';
+import { brewRulesHold, buildBrewPrompt } from '../../src/coach/brew.ts';
+import { checkBrewContent } from '../../src/coach/content-checks.ts';
 import { changesAllowed } from '../../src/coach/dialin.ts';
 import type { CoachModelClient, CoachModelResponse } from '../../src/coach/model-client.ts';
 import { CoachModelError } from '../../src/coach/model-client.ts';
@@ -17,7 +19,7 @@ import type { CoachPrompt } from '../../src/coach/prompt.ts';
 import { buildShopPrompt, shopRulesHold } from '../../src/coach/shop.ts';
 import { methodRulesHold } from '../../src/vocabulary/method-rules.ts';
 import type { EvalCase } from './cases.ts';
-import { RULE_IDS, casePassed, evaluateDialin, evaluateShop, failedClasses } from './rules.ts';
+import { RULE_IDS, casePassed, evaluateBrew, evaluateDialin, evaluateShop, failedClasses } from './rules.ts';
 import type { RuleClass, RuleId, RuleResults } from './rules.ts';
 
 /** The pass threshold (ADR 0078, addendum on the evaluation set). */
@@ -85,13 +87,19 @@ export function requestProblem(testCase: EvalCase): string | undefined {
     if (!parsed.success) return 'schema';
     return methodRulesHold(parsed.data) && changesAllowed(parsed.data) ? undefined : 'rules';
   }
+  if (testCase.kind === 'brew') {
+    const parsed = CoachBrewStepRequestSchema.safeParse(testCase.request);
+    if (!parsed.success) return 'schema';
+    return brewRulesHold(parsed.data) ? undefined : 'rules';
+  }
   const parsed = CoachShopRequestSchema.safeParse(testCase.request);
   if (!parsed.success) return 'schema';
   return shopRulesHold(parsed.data) ? undefined : 'rules';
 }
 
 export function promptOf(testCase: EvalCase, inputTokenBound: number): CoachPrompt {
-  return testCase.kind === 'dialin' ? buildCoachPrompt(testCase.request, inputTokenBound) : buildShopPrompt(testCase.request, inputTokenBound);
+  if (testCase.kind === 'dialin') return buildCoachPrompt(testCase.request, inputTokenBound);
+  return testCase.kind === 'brew' ? buildBrewPrompt(testCase.request, inputTokenBound) : buildShopPrompt(testCase.request, inputTokenBound);
 }
 
 /** The worst case of one call: the prompt's (over-)estimate in, the output cap out. */
@@ -109,12 +117,14 @@ export function estimateRun(cases: readonly EvalCase[], config: CoachConfig, rep
 
 /** True if the server would drop this answer for a reason it asks again for (the same check and the same rule as the route). */
 export function serverRetries(testCase: EvalCase, response: Pick<CoachModelResponse, 'text' | 'stopReason'>): boolean {
-  const checked = testCase.kind === 'dialin' ? checkAnswer(response, testCase.request) : checkShopAnswer(response, testCase.request);
+  const checked = testCase.kind === 'dialin' ? checkAnswer(response, testCase.request) : testCase.kind === 'brew' ? checkBrewContent(response, testCase.request) : checkShopAnswer(response, testCase.request);
   return !checked.ok && retryableDrop(checked.rule, response.stopReason);
 }
 
 export function evaluateOutput(testCase: EvalCase, prompt: CoachPrompt, response: Pick<CoachModelResponse, 'text' | 'stopReason'>): RuleResults {
-  return testCase.kind === 'dialin' ? evaluateDialin(testCase.request, prompt.user, response, { refusalOk: testCase.refusalOk === true }) : evaluateShop(testCase.request, prompt.user, response, { refusalOk: testCase.refusalOk === true });
+  const options = { refusalOk: testCase.refusalOk === true };
+  if (testCase.kind === 'dialin') return evaluateDialin(testCase.request, prompt.user, response, options);
+  return testCase.kind === 'brew' ? evaluateBrew(testCase.request, response, options) : evaluateShop(testCase.request, prompt.user, response, options);
 }
 
 const emptyOutcome = (testCase: EvalCase, worstCase: number): Pick<CaseOutcome, 'id' | 'kind' | 'group' | 'language' | 'inputTokens' | 'outputTokens' | 'credits' | 'nano' | 'worstCaseNano'> => ({
