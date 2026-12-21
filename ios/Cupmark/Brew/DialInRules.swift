@@ -8,7 +8,7 @@ import OSLog
 // criteria or methods is typed in Swift: every id comes from the file or from the generated vocabulary.
 //
 // Decoding is defensive: a file that is missing, is not JSON, is not a dial-in file of version 1 or was made for a newer
-// vocabulary than this build bundles gives no rules (one fixed log message, no value), so the card shows nothing.
+// vocabulary than this build knows gives no rules (one fixed log message, no value), so the card shows nothing.
 
 /// Whether a rated brew was too high or too low on a criterion.
 enum DialInDirection: String, Sendable {

@@ -285,8 +285,8 @@ final class BeanRatingSwitchTests: XCTestCase {
             versions.append(file.version)
             XCTAssertEqual(file.criteria.map(\.id), bundled, "v\(file.version) has the bundled criteria")
         }
-        // Every published version of the repository, v7 (M9-T2) included, though the app bundles v6.
-        XCTAssertEqual(Set(versions), Set(1...7))
+        // Every published version of the repository, v8 included, though the app bundles v7.
+        XCTAssertEqual(Set(versions), Set(1...8))
 
         for version in versions.sorted() {
             let scale = try XCTUnwrap(RatingScale.of(version: version))
