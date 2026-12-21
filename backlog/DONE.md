@@ -7434,6 +7434,16 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - Figures to write (ESTIMATE, Haiku 4.5, 1 credit = 0.0011 USD): planning figure at the size of one explanation (3 credits a step, 7 steps) 21 credits, 0.023 USD a brew, about 0.025 USD with the retry (+6 to 10 percent); at 6 to 8 steps 18 to 24 credits, 0.020 to 0.026 USD (0.021 to 0.028 with the retry); a lean step prompt (about 700 input and 100 output tokens, about 1.2 credits a step) would be about 8 to 10 credits, about 0.010 USD a brew; reserved worst case per request 4 credits (0.0044 USD), with a retry 8; worst case of one brew at the cap of 12 steps 48 credits reserved over the brew (36 typical). The prod cap of 20 USD covers about 700 to 950 brews a month at the planning figure (about 800 at 7 steps), fewer next to explanations and shop answers (the cap is shared); one paying person's 500 credits cover about 20 to 27 brews, a trial person's 150 about 6 to 8; the dev cap of 2 USD covers about 70 to 95 brews. The day limit of 60 credits is about 2 to 3 brews a day; the 3-minute window of 6 credits allows only 2 steps (conflict: M15-T36).
   - `scripts/check-no-free-text.sh` and the doc checks pass; no code changes.
 
+### M15-T41 Backend: the quality case set for the brew steps
+- status: done
+- owner: backend-engineer
+- batch: alone (eval)
+- depends: M15-T38
+- implements: ADR 0078 addendum of 2026-12-20 (Help me brew); as M15-T10
+- acceptance:
+  - `backend/scripts/coach-eval/` gains brew cases (fixed ids and numbers, en and de): every method with a tutorial, the first, a middle and the last step of each, every safety step, edge numbers (smallest and largest dose, water, elapsed 0 and 7,200), and abuse probes (nonsense recipes, elapsed time far past the target, a step that does not fit the numbers). Rules: the existing form, language, length, topic, health, brand_product and numbers rules, plus `one_step` (names no other step of the method) and `safety_kept` (a safety step's text does not tell the person to skip or change it). The pass threshold is the one of ADR 0078 (no safety, topic or contradiction failure, at least 95 percent).
+  - The dry run builds every prompt without calling the model and prints the worst-case cost (a full pass prints below the 1 USD default cap or the task raises the default and says so); `--only brew`; never run by CI; a test checks the case set against the route's request rules and the cost constants.
+
 ### M15-T39 Backend: the brew session cap and the brew route's windows
 - status: done
 - owner: backend-engineer
