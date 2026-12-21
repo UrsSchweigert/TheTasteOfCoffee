@@ -197,7 +197,7 @@ test('the proposed wording of invariant 1 drops no exception', () => {
   const current = adrs(inv1);
   assert.ok(current.size >= 9, 'the current invariant names its ADRs');
   for (const a of current) assert.ok(proposed.has(a), `ADR ${a} of the current invariant 1 is missing in the proposal`);
-  // Every register exception of the nine (exception_number set) has its first ADR named; the others are covered by the register.
+  // Every register exception of the ten (exception_number set) has its first ADR named; the others are covered by the register.
   for (const e of register.entries.filter((x) => x.exception_number !== null)) {
     assert.ok(e.adrs.some((a) => proposed.has(a)), `${e.id}: none of its ADRs is named in the proposal`);
   }
@@ -212,7 +212,7 @@ test('the proposed wording of invariant 1 drops no exception', () => {
   assert.match(coach.limit.note, /off by default/);
   assert.match(coach.limit.note, /30 days/);
   const numbers = new Set(register.entries.map((e) => e.exception_number).filter((n) => n !== null));
-  assert.equal(numbers.size, 9);
+  assert.equal(numbers.size, 10);
 });
 
 // ---- The API contract: the model-generated, response-only text of the AI coach (M15-T4, ADR 0078 addendum section 4) ----
@@ -270,4 +270,25 @@ test('a free string in the coach request fails', (t) => {
     "        days_since_roast:\n          $ref: '#/components/schemas/DaysSinceRoast'\n        question:\n          type: string\n          maxLength: 600\n"));
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout + r.stderr, /question/);
+});
+
+// ---- The typed brew question (M15-T46, ADR 0109, the tenth exception): the one request text of the coach API ----
+
+test('the real contract holds the brew question with its marker, and the register names it as the tenth exception', (t) => {
+  const r = runContract(t);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(readFileSync(join(contractsDir, 'openapi.yaml'), 'utf8'), /x-free-text: brew_question/);
+  assert.equal(register.entries.find((e) => e.id === 'brew_question').exception_number, 10);
+});
+
+test('the brew question without its marker, with a longer limit, or on another request fails', (t) => {
+  const marker = '          x-free-text: brew_question\n';
+  const noMarker = runContract(t, (text) => text.replace(marker, ''));
+  assert.equal(noMarker.status, 1, noMarker.stdout + noMarker.stderr);
+  const longer = runContract(t, (text) => text.replace('          maxLength: 300\n          pattern:', '          maxLength: 500\n          pattern:'));
+  assert.equal(longer.status, 1, longer.stdout + longer.stderr);
+  const second = runContract(t, (text) => text.replace(
+    "        days_since_roast:\n          $ref: '#/components/schemas/DaysSinceRoast'\n",
+    "        days_since_roast:\n          $ref: '#/components/schemas/DaysSinceRoast'\n        question:\n          type: string\n          minLength: 1\n          maxLength: 300\n          x-free-text: brew_question\n"));
+  assert.equal(second.status, 1, second.stdout + second.stderr);
 });

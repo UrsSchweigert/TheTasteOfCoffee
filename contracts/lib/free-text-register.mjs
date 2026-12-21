@@ -14,8 +14,8 @@ export const REGISTER_FILE = join(CONTRACTS_DIR, 'free-text-exceptions.json');
 export const REGISTER_SCHEMA_FILE = join(CONTRACTS_DIR, 'free-text-exceptions.schema.json');
 const REPO_ROOT = dirname(CONTRACTS_DIR);
 const DECISIONS_DIR = join(REPO_ROOT, 'docs', 'decisions');
-/** The nine exceptions of invariant 1 in CLAUDE.md; each needs at least one entry. */
-export const INVARIANT_EXCEPTION_COUNT = 9;
+/** The ten exceptions of invariant 1 in CLAUDE.md; each needs at least one entry. */
+export const INVARIANT_EXCEPTION_COUNT = 10;
 
 export const loadRegister = (file = REGISTER_FILE) => JSON.parse(readFileSync(file, 'utf8'));
 export const loadRegisterSchema = (file = REGISTER_SCHEMA_FILE) => JSON.parse(readFileSync(file, 'utf8'));
@@ -27,13 +27,13 @@ const pointerOf = (path) => (typeof path[0] === 'string' && path[0].startsWith('
   : '#/' + path.map(escapeKey).join('/'));
 
 /**
- * A string schema that is free text: no enum, pattern or format, and not the raw body of a binary response.
+ * A string schema that is free text: no enum or format, and no pattern unless it carries the typed-text marker x-free-text (the brew question has a pattern), and not the raw body of a binary response.
  * The contentMediaType exemption is safe because checkOpenApi allows contentMediaType only on the raw body of an
  * operation's response (RAW_RESPONSE_MEDIA_TYPES), never on a request or a property.
  */
 const isFreeTextString = (schema) =>
-  isMap(schema) && schema.type === 'string' && !('enum' in schema) && !('pattern' in schema) && !('format' in schema)
-  && !('contentMediaType' in schema);
+  isMap(schema) && schema.type === 'string' && !('enum' in schema) && !('format' in schema)
+  && !('contentMediaType' in schema) && (!('pattern' in schema) || schema['x-free-text'] !== undefined);
 
 /** Pointers of every free-text string schema of a document. */
 export function freeTextPointers(doc) {
@@ -105,7 +105,7 @@ export function checkFreeTextRegister(register, docs, options = {}) {
     }
   }
 
-  // Each of the nine exceptions of invariant 1 has an entry.
+  // Each of the ten exceptions of invariant 1 has an entry.
   const numbers = new Set(entries.map((e) => e.exception_number).filter((n) => n !== null));
   for (let n = 1; n <= INVARIANT_EXCEPTION_COUNT; n += 1) {
     if (!numbers.has(n)) problems.push(`invariant 1 exception ${n} has no register entry`);

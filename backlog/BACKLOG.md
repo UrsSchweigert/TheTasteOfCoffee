@@ -3757,7 +3757,7 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
   - The checklist also has the typed question (tenth exception): on the phone, type a question at a step (a normal one, an off-topic one, one that tries to give the coach orders, one of 300 characters); check the answer is on the step, labelled as AI, does not repeat the question, an off-topic text gets the off-topic answer, the field is empty after the step changes and after the screen closes and reopens, and the counter stops at 300. The operator checks on dev that the question text is nowhere: not in the coach function's log, not in the review list, not in the tables.
 
 ### M15-T46 Contract: the `question` field of the brew step request and its register entry
-- status: todo
+- status: in-progress
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M15-T45

@@ -141,12 +141,33 @@ export const CURATED_PUBLISHED_TEXT = [
   { schema: 'CuratedMaker', property: 'name', maxLength: 60 },
 ];
 /**
+ * 5b. The typed brew question (ADR 0109, the tenth free-text exception, since 0.47.0): the optional `question` of
+ *    CoachBrewStepRequest, request only, never kept. Marked `x-free-text: brew_question`, 1 to 300 code points, and
+ *    unlike the other typed text it carries a pattern (BREW_QUESTION.pattern, pinned here) that refuses control
+ *    characters, line separators, bidirectional override characters and edge white space, which the other
+ *    pattern rules (no negated class, no unbounded quantifier) would forbid. checkBrewQuestion fails if the marker
+ *    sits anywhere else, the field differs from this table, or anything but the request body of POST /coach/brew_steps
+ *    reaches it.
+ */
+export const BREW_QUESTION_MARKER = 'brew_question';
+const BREW_QUESTION_REFUSED = '\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069';
+export const BREW_QUESTION = {
+  schema: 'CoachBrewStepRequest',
+  property: 'question',
+  maxLength: 300,
+  route: '/coach/brew_steps',
+  method: 'post',
+  pattern: `^[^\\s${BREW_QUESTION_REFUSED}](?:[^${BREW_QUESTION_REFUSED}]*[^\\s${BREW_QUESTION_REFUSED}])?$`,
+};
+const BREW_QUESTION_POINTER = `#/components/schemas/${BREW_QUESTION.schema}/properties/${BREW_QUESTION.property}`;
+/**
  * Where `x-free-text: <marker>` may sit in a document, with the marker and the
  * exact maxLength: the feedback message and the two typed curated fields.
  * lintSchemas takes this table; the admin contract passes its own.
  */
 export const TYPED_TEXT_FIELDS = {
   [FEEDBACK_POINTER]: { marker: FEEDBACK_MARKER, maxLength: FEEDBACK_MAX_LENGTH, label: 'feedback text' },
+  [BREW_QUESTION_POINTER]: { marker: BREW_QUESTION_MARKER, maxLength: BREW_QUESTION.maxLength, label: 'brew question', pattern: BREW_QUESTION.pattern },
   ...Object.fromEntries(CURATED_TYPED_TEXT.map(({ schema, maxLength }) => [`${SCHEMAS_PREFIX}${schema}`, { marker: CURATED_MARKER, maxLength, label: 'curated text' }])),
 };
 export const HEALTH_STATUS_KEYWORD = 'x-health-status';
@@ -495,8 +516,18 @@ export function lintSchemas(doc, typedText = TYPED_TEXT_FIELDS, freeTextSources 
           add(path, 'enum must be a non-empty list of strings');
         }
         const hasPattern = typeof schema.pattern === 'string';
+        // The one typed field with a pattern of its own (the brew question): the pattern must be exactly the pinned one,
+        // which names the characters it refuses and so uses a negated class and an unbounded quantifier.
+        const ownPattern = FEEDBACK_KEYWORD in schema && Object.hasOwn(typedText, pointerOf(path)) ? typedText[pointerOf(path)].pattern : undefined;
         if (hasPattern && !isAnchored(schema.pattern)) add(path, `pattern ${schema.pattern} is not anchored with ^ and $`);
-        if (hasPattern) for (const problem of patternProblems(schema.pattern)) add(path, problem);
+        if (hasPattern && ownPattern === undefined) for (const problem of patternProblems(schema.pattern)) add(path, problem);
+        if (hasPattern && ownPattern !== undefined) {
+          try {
+            new RegExp(schema.pattern, 'u');
+          } catch {
+            add(path, `pattern ${schema.pattern} is not a valid regular expression`);
+          }
+        }
         const hasFormat = typeof schema.format === 'string';
         if (hasFormat && !STRING_FORMATS.includes(schema.format)) {
           add(path, `format ${schema.format} is not one of ${STRING_FORMATS.join(', ')}`);
@@ -530,9 +561,10 @@ export function lintSchemas(doc, typedText = TYPED_TEXT_FIELDS, freeTextSources 
         if (FEEDBACK_KEYWORD in schema && !typed) add(path, `${FEEDBACK_KEYWORD} is only allowed on ${Object.keys(typedText).join(', ')}`);
         if (typed) {
           if (schema[FEEDBACK_KEYWORD] !== typed.marker) add(path, `${FEEDBACK_KEYWORD} must be ${typed.marker}`);
-          if (hasEnum || hasPattern || hasFormat || isFreeText || 'contentMediaType' in schema) {
+          if (hasEnum || (hasPattern && ownPattern === undefined) || hasFormat || isFreeText || 'contentMediaType' in schema) {
             add(path, `${FEEDBACK_KEYWORD} is only for a string without enum, pattern, format, contentMediaType or ${FREE_TEXT_KEYWORD}`);
           }
+          if (ownPattern !== undefined && schema.pattern !== ownPattern) add(path, `${typed.label} needs exactly the pattern ${ownPattern}`);
           if (schema.maxLength !== typed.maxLength) add(path, `${typed.label} needs maxLength ${typed.maxLength}`);
           if ('minLength' in schema && (!Number.isInteger(schema.minLength) || schema.minLength < 0 || schema.minLength > schema.maxLength)) {
             add(path, `${typed.label} minLength must be an integer from 0 to maxLength`);
@@ -849,8 +881,8 @@ export function checkFeedbackText(doc) {
     if (Array.isArray(node)) node.forEach((child, i) => scan(child, [...path, i]));
     else if (isMap(node)) {
       for (const [key, child] of Object.entries(node)) {
-        // The curated marker is checkCuratedText's; every other value counts here.
-        if (key === FEEDBACK_KEYWORD && child !== CURATED_MARKER) marked.push(path.join('/'));
+        // The curated marker is checkCuratedText's and the brew question marker checkBrewQuestion's; every other value counts here.
+        if (key === FEEDBACK_KEYWORD && child !== CURATED_MARKER && child !== BREW_QUESTION_MARKER) marked.push(path.join('/'));
         scan(child, [...path, key]);
       }
     }
@@ -873,7 +905,7 @@ export function checkFeedbackText(doc) {
       if (Array.isArray(node)) return node.forEach(walk);
       if (!isMap(node)) return;
       // The export's media type object is the one marked place a response may reach.
-      if (FEEDBACK_KEYWORD in node && node[FEEDBACK_KEYWORD] !== CURATED_MARKER && !(exempt && node === exportMedia)) found = true;
+      if (FEEDBACK_KEYWORD in node && node[FEEDBACK_KEYWORD] !== CURATED_MARKER && node[FEEDBACK_KEYWORD] !== BREW_QUESTION_MARKER && !(exempt && node === exportMedia)) found = true;
       for (const [key, child] of Object.entries(node)) {
         if (key === '$ref' && typeof child === 'string') {
           if (seen.has(child)) continue;
@@ -931,6 +963,107 @@ export function checkFeedbackText(doc) {
   for (const [itemType, { schema }] of Object.entries(CSV_EXPORT.itemTypes)) {
     if (schema !== undefined && reaches({ $ref: `${SCHEMAS_PREFIX}${schema}` })) {
       problems.push(`the export schema ${schema} (${itemType}) reaches the feedback text; the CSV export of other data never holds it`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * The typed brew question (ADR 0109, the tenth free-text exception, since 0.47.0). Fails if
+ * - `x-free-text: brew_question` sits anywhere but on BREW_QUESTION's field, or the field loses it;
+ * - the field is not a string with minLength 1, BREW_QUESTION.maxLength and exactly BREW_QUESTION.pattern, or
+ *   carries enum, format, readOnly, contentMediaType or `x-free-text-from`, or is required;
+ * - any response (every status, components.responses, webhooks), parameter, callback or schema the CSV export
+ *   flattens reaches it: the question is never returned or exported;
+ * - any request body but the JSON body of POST /coach/brew_steps reaches it, or that route takes another body.
+ */
+export function checkBrewQuestion(doc) {
+  const problems = [];
+  const { schema: holder, property, maxLength, route, method } = BREW_QUESTION;
+  const expected = `components/schemas/${holder}/properties/${property}`;
+
+  const marked = [];
+  const scan = (node, path) => {
+    if (Array.isArray(node)) node.forEach((child, i) => scan(child, [...path, i]));
+    else if (isMap(node)) {
+      for (const [key, child] of Object.entries(node)) {
+        if (key === FEEDBACK_KEYWORD && child === BREW_QUESTION_MARKER) marked.push(path.join('/'));
+        scan(child, [...path, key]);
+      }
+    }
+  };
+  scan(doc, []);
+  if (!marked.includes(expected)) problems.push(`${expected}: must carry ${FEEDBACK_KEYWORD}: ${BREW_QUESTION_MARKER}`);
+  for (const where of marked) {
+    if (where !== expected) problems.push(`${where}: ${FEEDBACK_KEYWORD}: ${BREW_QUESTION_MARKER} is allowed only on ${expected}`);
+  }
+
+  const node = doc?.components?.schemas?.[holder]?.properties?.[property];
+  if (!isMap(node)) problems.push(`${expected}: missing (the typed brew question of ADR 0109)`);
+  else {
+    if (node.type !== 'string') problems.push(`${expected}: the brew question is a string`);
+    if (node.minLength !== 1) problems.push(`${expected}: the brew question needs minLength 1`);
+    if (node.maxLength !== maxLength) problems.push(`${expected}: the brew question needs maxLength ${maxLength}`);
+    if (node.pattern !== BREW_QUESTION.pattern) problems.push(`${expected}: the brew question needs exactly the pattern ${BREW_QUESTION.pattern}`);
+    for (const key of ['enum', 'format', 'readOnly', FREE_TEXT_KEYWORD, 'contentMediaType']) {
+      if (key in node) problems.push(`${expected}: the brew question takes no ${key} (it is request-only typed text)`);
+    }
+  }
+  if ((doc?.components?.schemas?.[holder]?.required ?? []).includes(property)) problems.push(`components/schemas/${holder}: ${property} must stay optional`);
+
+  const reaches = (start) => {
+    const seen = new Set();
+    let found = false;
+    const walk = (value) => {
+      if (Array.isArray(value)) return value.forEach(walk);
+      if (!isMap(value)) return;
+      if (value[FEEDBACK_KEYWORD] === BREW_QUESTION_MARKER) found = true;
+      for (const [key, child] of Object.entries(value)) {
+        if (key === '$ref' && typeof child === 'string') {
+          if (seen.has(child)) continue;
+          seen.add(child);
+          const target = resolveRef(doc, child);
+          if (target !== undefined) walk(target);
+          continue;
+        }
+        walk(child);
+      }
+    };
+    walk(start);
+    return found;
+  };
+
+  const operation = doc?.paths?.[route]?.[method];
+  if (!isMap(operation)) problems.push(`${method.toUpperCase()} ${route} is missing`);
+  else if (operation.requestBody?.content?.[JSON_MEDIA_TYPE]?.schema?.$ref !== `${SCHEMAS_PREFIX}${holder}`) {
+    problems.push(`${method.toUpperCase()} ${route}: the request body must be ${holder}`);
+  }
+  for (const [path, item] of Object.entries(isMap(doc?.paths) ? doc.paths : {})) {
+    if (!isMap(item)) continue;
+    if (item.parameters !== undefined && reaches(item.parameters)) problems.push(`${path} parameters: reach the brew question`);
+    for (const m of HTTP_METHODS) {
+      const op = item[m];
+      if (!isMap(op)) continue;
+      const where = `${m.toUpperCase()} ${path}`;
+      if (op.responses !== undefined && reaches(op.responses)) problems.push(`${where}: a response reaches the brew question; no route returns it`);
+      if (op.callbacks !== undefined && reaches(op.callbacks)) problems.push(`${where}: callbacks reach the brew question`);
+      if (op.parameters !== undefined && reaches(op.parameters)) problems.push(`${where}: parameters reach the brew question`);
+      if (!(path === route && m === method) && op.requestBody !== undefined && reaches(op.requestBody)) {
+        problems.push(`${where}: the request body reaches the brew question; only ${method.toUpperCase()} ${route} takes it`);
+      }
+    }
+  }
+  for (const [kind, label] of [['responses', 'a response'], ['requestBodies', 'a request body'], ['parameters', 'a parameter'], ['callbacks', 'a callback']]) {
+    for (const [name, value] of Object.entries(isMap(doc?.components?.[kind]) ? doc.components[kind] : {})) {
+      if (reaches(value)) problems.push(`components.${kind}.${name}: ${label} reaches the brew question`);
+    }
+  }
+  for (const [path, item] of Object.entries(isMap(doc?.webhooks) ? doc.webhooks : {})) {
+    if (reaches(item)) problems.push(`webhooks.${path}: reaches the brew question`);
+  }
+  for (const [itemType, { schema }] of Object.entries(CSV_EXPORT.itemTypes)) {
+    if (schema !== undefined && reaches({ $ref: `${SCHEMAS_PREFIX}${schema}` })) {
+      problems.push(`the export schema ${schema} (${itemType}) reaches the brew question; the CSV export never holds it`);
     }
   }
   return problems;
@@ -2260,6 +2393,7 @@ export function checkOpenApi(doc, context) {
     ...checkPickFlowResponses(doc),
     ...checkFeedbackText(doc),
     ...checkCuratedText(doc),
+    ...checkBrewQuestion(doc),
     ...checkRoasterDescription(doc),
     ...checkTutorialTexts(doc),
     ...checkCoachText(doc),

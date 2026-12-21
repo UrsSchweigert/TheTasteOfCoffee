@@ -2,9 +2,11 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.46.0
+  version: 0.47.0
   description: >-
-    Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
+    Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). Since 0.47.0 (ADR 0109, the tenth free-text
+    exception) the optional question of CoachBrewStepRequest is the one more typed request text, marked
+    x-free-text: brew_question, never kept. No other request carries free
     text: every string a client sends is an id from the closed vocabulary in
     contracts/vocabulary, a server-generated id, a digit-only barcode or an
     ISO date. There are two kinds of text. One is response-only: the product name and
@@ -1315,7 +1317,12 @@ paths:
         The request carries ids and bounded numbers only: the method, the step
         id, the place of the step (step_index below step_total), the seconds
         the brew has run, the recipe numbers the method has, the language and
-        the brew session id the server gave. It carries no name, bean, brew,
+        the brew session id the server gave. Since 0.47.0 (ADR 0109, the tenth
+        free-text exception) it may also carry one typed question, the
+        optional field question: 1 to 300 characters, never kept (the server
+        puts it in the prompt and drops it with the request: not stored, not
+        logged, not in a metric, an error body, a cache key or the session
+        review). It carries no name, bean, brew,
         roaster, note, date, place or picture, and no user id (the user is the
         token's subject). The server refuses unknown fields, unknown ids,
         numbers out of range, a step id that the method's list in
@@ -5573,7 +5580,9 @@ components:
     CoachBrewStepRequest:
       description: >-
         Ids and bounded numbers only: no name, bean, brew, roaster, note, date,
-        place, user id or picture, and no free string. step is an id of the
+        place, user id or picture, and no free string, with one exception
+        (since 0.47.0, ADR 0109, the tenth free-text exception): the optional
+        question the person types at a brew step. step is an id of the
         method's list in contracts/reference/tutorials.v1.json (the server
         answers 400 for another id; a schema cannot say which id belongs to
         which method), step_index is below step_total, and a request without
@@ -5616,6 +5625,28 @@ components:
           $ref: '#/components/schemas/MachineStrength'
         machine_amount:
           $ref: '#/components/schemas/MachineAmount'
+        question:
+          description: >-
+            The tenth free-text exception (ADR 0109, owner 2026-12-21): the one
+            question a person types at a brew step in Help me brew. Request
+            only, marked x-free-text: brew_question; no response returns it and
+            no other request has such a field. One line, 1 to 300 Unicode code
+            points (maxLength counts code points here, as everywhere in this
+            contract; the app trims the ends before it counts). The pattern
+            refuses a first or last white-space character, every control
+            character (U+0000 to U+001F, U+007F to U+009F, so new lines and
+            tabs), the line and paragraph separators (U+2028, U+2029) and the
+            bidirectional override, embedding and isolate characters (U+202A
+            to U+202E, U+2066 to U+2069); a text that fails is a 400 before any
+            lock, credit or model call. Never kept: the server puts it in the
+            prompt as quoted data and drops it with the request; it is never
+            stored, logged, counted, put in a metric, an error message, a cache
+            key or the session review.
+          type: string
+          minLength: 1
+          maxLength: 300
+          pattern: '^[^\s\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069](?:[^\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069]*[^\s\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069])?$'
+          x-free-text: brew_question
 
     CoachBrewStep:
       description: >-
