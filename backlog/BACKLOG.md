@@ -4570,20 +4570,6 @@ ADRs: new ADR 0111 (check the highest number at the start; 0109 on 2026-12-21) s
 
 What a person sees: a coffee that had 3 or 4 raters shows the existing "not enough ratings" state, with no number, no count and no ring, because the server never sends a count below the minimum (ADR 0098) and the app guard (`minimumRaters`) also hides an older cached answer. Under the bags on the shelf nothing shows (owner 2026-12-18, `ShelfCommunity`). Wording of the sentence (proposed, en/de, du form): "Community numbers appear once 5 people have rated this coffee." / "Community-Werte erscheinen, sobald 5 Personen diesen Kaffee bewertet haben." The footers: "Shown when at least 5 people rated." / "Gezeigt, sobald mindestens 5 Personen bewertet haben." In the first weeks fewer coffees have numbers and each appears later, so the community feels emptier at the start (ADR 0083 already treats "empty at launch" as the normal case, "community data is growing").
 
-### M21-T1 Decision record and wording proposal for the invariant
-- status: todo
-- owner: contract-keeper (docs only)
-- batch: alone
-- depends: none
-- implements: owner decision 2026-12-21; ADR 0079; CLAUDE.md invariant 4
-- needs: human (owner): the owner's go for the text of CLAUDE.md invariant 4 and of the two `.claude/agents/` lines (agents never edit CLAUDE.md or `.claude/` on their own; the lead commits the owner's change when asked). The ADR may merge before that go.
-- note (2026-12-21): ADR 0111, the addenda, the 0079 status line and the index are written; the exact proposed wording of invariant 4 and the two agent-file lines is in the last section of the ADR. Stays todo until the owner approves it and the lead commits the CLAUDE.md and `.claude/agents/` edits.
-- acceptance:
-  - `docs/decisions/0111-minimum-of-5-distinct-raters.md` (number checked at the start): status accepted, date 2026-12-21, decided by owner; context, decision (5 distinct raters for every aggregate endpoint, item and part, no exception except the operator-only shelf statistics of ADR 0086), what does not change (the 20 of ADR 0047, the burst rule, ADR 0086), privacy trade-off, alternatives (stay at 3), consequences (fewer coffees with numbers at the start, no cloud cost), transition (read side hides 3 and 4 at once, no stored data is deleted, rankings follow after the next nightly run).
-  - ADR 0079 status line reads "superseded in part by ADR 0111 (the number)"; the one-line addenda listed in the milestone header are added to 0081, 0083, 0085, 0086, 0093, 0094, 0098, 0102; `docs/decisions/README.md` index updated.
-  - The exact proposal for the owner, written into the task note and the pull request body, not applied: CLAUDE.md invariant 4 first sentence "**Aggregates need 5 distinct raters** before any endpoint returns them. One exception, decided by the owner on 2026-12-09 (ADR 0086): the operator-only per-coffee shelf statistics on the admin panel, exact numbers also below 5 people, ..." (rest unchanged; ADR 0111 named after 0079); `.claude/agents/backend-engineer.md` line 18 "nothing below 5 distinct raters"; `.claude/agents/reviewer.md` line 21 "Any aggregate returned below 5 raters".
-  - `scripts/check-no-free-text.sh` and `scripts/backlog.test.mjs` pass.
-
 ### M21-T2 Contract: the minimum of 5 in the API description
 - status: todo
 - owner: contract-keeper

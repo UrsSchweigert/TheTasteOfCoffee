@@ -7702,3 +7702,17 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - A checklist at the top: honest-wording rule (no text says a function breaks without sharing except the named community features), the number 5, "Mokiva Team", du form, no health data; a test (`scripts/` test or the existing docs test) checks that every key in the file has en and de.
   - `docs/04-specification.md` Onboarding, Settings (group "Privacy" and "AI coach terms"), Deals and Coach paragraphs describe the preview behind the two switches; the old paragraphs stay marked "today, prod".
   - `scripts/check-no-free-text.sh` passes.
+
+### M21-T1 Decision record and wording proposal for the invariant
+- status: done
+- owner: contract-keeper (docs only)
+- batch: alone
+- depends: none
+- implements: owner decision 2026-12-21; ADR 0079; CLAUDE.md invariant 4
+- needs: human (owner): the owner's go for the text of CLAUDE.md invariant 4 and of the two `.claude/agents/` lines (agents never edit CLAUDE.md or `.claude/` on their own; the lead commits the owner's change when asked). The ADR may merge before that go.
+- note (2026-12-21): done. The owner approved the number and the wording on 2026-12-21; the lead committed the CLAUDE.md invariant 4 and `.claude/agents/` edits in this pull request.
+- acceptance:
+  - `docs/decisions/0111-minimum-of-5-distinct-raters.md` (number checked at the start): status accepted, date 2026-12-21, decided by owner; context, decision (5 distinct raters for every aggregate endpoint, item and part, no exception except the operator-only shelf statistics of ADR 0086), what does not change (the 20 of ADR 0047, the burst rule, ADR 0086), privacy trade-off, alternatives (stay at 3), consequences (fewer coffees with numbers at the start, no cloud cost), transition (read side hides 3 and 4 at once, no stored data is deleted, rankings follow after the next nightly run).
+  - ADR 0079 status line reads "superseded in part by ADR 0111 (the number)"; the one-line addenda listed in the milestone header are added to 0081, 0083, 0085, 0086, 0093, 0094, 0098, 0102; `docs/decisions/README.md` index updated.
+  - The exact proposal for the owner, written into the task note and the pull request body, not applied: CLAUDE.md invariant 4 first sentence "**Aggregates need 5 distinct raters** before any endpoint returns them. One exception, decided by the owner on 2026-12-09 (ADR 0086): the operator-only per-coffee shelf statistics on the admin panel, exact numbers also below 5 people, ..." (rest unchanged; ADR 0111 named after 0079); `.claude/agents/backend-engineer.md` line 18 "nothing below 5 distinct raters"; `.claude/agents/reviewer.md` line 21 "Any aggregate returned below 5 raters".
+  - `scripts/check-no-free-text.sh` and `scripts/backlog.test.mjs` pass.
