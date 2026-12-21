@@ -295,4 +295,22 @@ final class BrewGuideUITests: XCTestCase {
         XCTAssertTrue(UITestKit.element("tutorial-step-text", in: app).exists)
         XCTAssertFalse(UITestKit.element("brew-error", in: app).exists)
     }
+
+    /// A typed text is gone when the guide is closed and opened again.
+    @MainActor
+    func testTheFieldIsEmptyAfterTheGuideIsClosedAndOpenedAgain() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: arguments("available"))
+        openGuideReadyToAsk(app)
+        let field = app.textFields["guide-question"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(field, in: app))
+        field.tap()
+        field.typeText("Is the water too hot?")
+        XCTAssertEqual(UITestKit.element("guide-question-count", in: app).label, "21 of 300 characters")
+        // Close the sheet by swiping it down from its title bar.
+        app.navigationBars.firstMatch.swipeDown()
+        XCTAssertTrue(app.buttons["brew-help"].waitForExistence(timeout: 10), "the guide did not close")
+        tapWhenHittable("brew-help", in: app)
+        XCTAssertTrue(waitForStepCount("Step 1 of 7", in: app))
+        XCTAssertEqual(UITestKit.element("guide-question-count", in: app).label, "0 of 300 characters")
+    }
 }

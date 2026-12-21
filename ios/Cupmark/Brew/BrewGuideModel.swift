@@ -27,19 +27,34 @@ struct BrewGuideConsentGate: Sendable {
 enum BrewGuideQuestionText {
     static let maximumLength = 300
 
+    /// A code point the text may not hold: what the server refuses (`questionIsValid` in backend/src/coach/question.ts).
+    /// Controls (new lines and tabs too), the line and paragraph separators, the bidirectional controls, invisible format
+    /// characters (zero-width space, LRM, RLM, soft hyphen, BOM, word joiner, tag characters) except the zero-width joiner of
+    /// emoji sequences, private-use and unassigned code points. A code point newer than the server's Unicode tables can be
+    /// refused by the server while the phone accepts it; the step then shows its fixed text.
+    static func isRefused(_ scalar: Unicode.Scalar) -> Bool {
+        let value = scalar.value
+        if value == 0x2028 || value == 0x2029 || (0x202A...0x202E).contains(value) || (0x2066...0x2069).contains(value) {
+            return true
+        }
+        switch scalar.properties.generalCategory {
+        case .control, .privateUse, .unassigned:
+            return true
+        case .format:
+            return value != 0x200D
+        default:
+            return false
+        }
+    }
+
     /// The text to send, or nil when it does not fit. The caller keeps nothing of it afterwards.
     static func usable(_ text: String) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.unicodeScalars.count <= maximumLength else {
             return nil
         }
-        for scalar in trimmed.unicodeScalars {
-            let value = scalar.value
-            if scalar.properties.generalCategory == .control
-                || value == 0x2028 || value == 0x2029
-                || (0x202A...0x202E).contains(value) || (0x2066...0x2069).contains(value) {
-                return nil
-            }
+        guard !trimmed.unicodeScalars.contains(where: isRefused) else {
+            return nil
         }
         return trimmed
     }
@@ -116,7 +131,7 @@ final class BrewGuideModel {
     private(set) var isRequesting = false
 
     @ObservationIgnored private let parameters: API.BrewParameters
-    @ObservationIgnored private let vocabularyVersion: Int
+    @ObservationIgnored private let requestVocabularyVersion: Int
     @ObservationIgnored private let service: (any CoachService)?
     @ObservationIgnored private let gate: BrewGuideConsentGate
     @ObservationIgnored private let gap: TimeInterval
@@ -153,7 +168,7 @@ final class BrewGuideModel {
         self.method = method
         self.language = language
         self.parameters = parameters
-        self.vocabularyVersion = vocabularyVersion
+        self.requestVocabularyVersion = vocabularyVersion
         self.availability = availability
         self.service = service
         self.gate = gate
@@ -370,7 +385,7 @@ final class BrewGuideModel {
             celsius = value
         }
         return API.CoachBrewStepRequest(
-            vocabularyVersion: vocabularyVersion,
+            vocabularyVersion: requestVocabularyVersion,
             language: language,
             method: method,
             step: step.id,
@@ -399,11 +414,20 @@ final class BrewGuideModel {
             availability = .available(creditsLeft: answer.creditsLeftThisMonth, allowance: answer.creditsAllowanceThisMonth)
             let text = answer.topic == .notCoffee ? nil : CoachAnswerText.usable(answer.text)
             if wasQuestion {
-                questionAnswers[step] = text.map { .text($0) } ?? .notCoffee
+                // Only a real "not coffee" shows the fixed line; an answer that fails the form shows nothing.
+                if answer.topic == .notCoffee {
+                    questionAnswers[step] = .notCoffee
+                } else if let text {
+                    questionAnswers[step] = .text(text)
+                }
             } else if let text {
                 answers[step] = text
             }
         case .refused(let refusal):
+            if wasQuestion {
+                // A refused question is a failed step: the fixed text stays and the coach stays on for the brew.
+                break
+            }
             switch refusal {
             case .allowanceUsedUp, .notAvailable, .notEntitled, .other:
                 // The coach is off, paused, capped or used up: the rest of the brew shows the fixed texts.

@@ -44,7 +44,7 @@ final class BrewQuestionDraftTests: XCTestCase {
     func testOneLineOnly() {
         let draft = BrewQuestionDraft()
         draft.replace(with: "two\nlines\tand\u{2028}more \u{202E}bidi")
-        XCTAssertEqual(draft.text, "twolinesandmore bidi")
+        XCTAssertEqual(draft.text, "two lines and more bidi", "line breaks and tabs become a space, the bidi control is dropped")
     }
 
     func testTheButtonIsOffWhileTheFieldIsEmptyOrOnlySpaces() {
@@ -82,5 +82,38 @@ final class BrewQuestionDraftTests: XCTestCase {
         XCTAssertNil(BrewGuideQuestionText.usable(emoji + "a"))
         // 200 family emoji are 200 graphemes but far over 300 code points.
         XCTAssertNil(BrewGuideQuestionText.usable(String(repeating: "\u{1F468}\u{200D}\u{1F469}", count: 200)))
+    }
+
+    /// What the server's `questionIsValid` refuses (format characters but the joiner, private use, unassigned): the phone
+    /// drops it as well, so a question that the field shows is one the server takes.
+    func testWhatTheServerRefusesIsDroppedAndTheRestStays() {
+        let draft = BrewQuestionDraft()
+        let refused: [(String, String)] = [
+            ("England flag", "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}"),
+            ("soft hyphen", "\u{00AD}"), ("zero-width space", "\u{200B}"), ("LRM", "\u{200E}"), ("RLM", "\u{200F}"),
+            ("ALM", "\u{061C}"), ("BOM", "\u{FEFF}"), ("word joiner", "\u{2060}"), ("private use", "\u{E000}"),
+            ("unassigned", "\u{0378}"),
+        ]
+        for (name, text) in refused {
+            draft.replace(with: "ab" + text + "cd")
+            XCTAssertFalse(draft.text.unicodeScalars.contains { $0.value == text.unicodeScalars.last?.value }, name)
+            XCTAssertNil(BrewGuideQuestionText.usable("ab" + text + "cd"), name)
+        }
+        draft.replace(with: "ab\u{E000}\u{200B}cd")
+        XCTAssertEqual(draft.text, "abcd")
+        // The black flag stays (it is not a format character), the joiner of an emoji sequence stays, accents stay.
+        let family = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}"
+        draft.replace(with: family + " caf\u{E9} e\u{301} \u{4E2D}")
+        XCTAssertEqual(draft.text, family + " caf\u{E9} e\u{301} \u{4E2D}")
+        XCTAssertNotNil(BrewGuideQuestionText.usable(draft.text))
+    }
+
+    func testTheCounterIsAnnouncedFrom280Characters() {
+        XCTAssertFalse(BrewQuestionDraft.announces(count: 0))
+        XCTAssertFalse(BrewQuestionDraft.announces(count: 279))
+        XCTAssertTrue(BrewQuestionDraft.announces(count: 280))
+        XCTAssertFalse(BrewQuestionDraft.announces(count: 281))
+        XCTAssertTrue(BrewQuestionDraft.announces(count: 290))
+        XCTAssertTrue(BrewQuestionDraft.announces(count: 300))
     }
 }

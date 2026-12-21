@@ -9,8 +9,14 @@ import Observation
 @Observable
 final class BrewQuestionDraft {
     static let maximumLength = BrewGuideQuestionText.maximumLength
-    /// From this many characters on, the counter is spoken as a warning.
+    /// From this many characters on, the counter is announced.
     static let nearLimit = 280
+
+    /// Whether VoiceOver announces the counter after an edit to `count` characters: at 280, then at every tenth
+    /// character and at the limit, so a person typing near the limit hears where they are without a call at each key.
+    static func announces(count: Int) -> Bool {
+        count >= nearLimit && (count == nearLimit || count % 10 == 0 || count == maximumLength)
+    }
 
     private(set) var text = ""
     /// Counts every edit, also one the limit cut away to nothing, so the field is drawn again and shows the clipped text.
@@ -22,17 +28,18 @@ final class BrewQuestionDraft {
     var isNearLimit: Bool { count >= Self.nearLimit }
     var isAtLimit: Bool { count >= Self.maximumLength }
 
-    /// Takes what the field now holds: control characters and line breaks are dropped (one line), and the text stops at
-    /// the limit, cut after the last whole code point that fits.
+    /// Takes what the field now holds: line breaks and tabs become a space (one line), the other code points the server
+    /// refuses are dropped, and the text stops at the limit, cut after the last whole code point that fits.
     func replace(with newValue: String) {
         var kept = String.UnicodeScalarView()
         for scalar in newValue.unicodeScalars {
             guard kept.count < Self.maximumLength else { break }
-            if scalar.properties.generalCategory == .control || scalar.value == 0x2028 || scalar.value == 0x2029
-                || (0x202A...0x202E).contains(scalar.value) || (0x2066...0x2069).contains(scalar.value) {
-                continue
+            if scalar.properties.generalCategory == .control || scalar.value == 0x2028 || scalar.value == 0x2029 {
+                // A pasted line break or tab becomes a space; the question stays one line.
+                kept.append(" ")
+            } else if !BrewGuideQuestionText.isRefused(scalar) {
+                kept.append(scalar)
             }
-            kept.append(scalar)
         }
         let clipped = String(kept)
         if clipped != newValue {
@@ -64,13 +71,21 @@ struct BrewQuestionField: View {
     let canAsk: Bool
     let ask: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var submits: Bool { canAsk && !draft.isEmpty }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             TextField(L10n.brewQuestionLabel, text: Binding(get: { _ = draft.revision; return draft.text }, set: { draft.replace(with: $0) }))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled(true)
-                .textContentType(.none)
-                .submitLabel(.done)
+                .privacySensitive()
+                .submitLabel(.send)
+                .onSubmit {
+                    // The return key asks, with the same guards as the button.
+                    if submits { ask() }
+                }
                 .lineLimit(1)
                 .accessibilityLabel(Text(L10n.brewQuestionLabel))
                 .accessibilityHint(Text(L10n.brewQuestionHint))
@@ -82,27 +97,45 @@ struct BrewQuestionField: View {
                 .font(.footnote)
                 .secondaryText()
                 .fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Text(verbatim: L10n.brewQuestionCount(draft.count.formatted(), BrewQuestionDraft.maximumLength.formatted()))
-                    .font(.footnote)
-                    .secondaryText()
-                    // Always readable; near the limit the draft also announces it (see `onChange` below).
-                    .accessibilityIdentifier("guide-question-count")
-                Spacer()
-                Button(action: ask) {
-                    Text(L10n.brewQuestionAsk)
-                        .frame(minWidth: 44, minHeight: 44)
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    counter
+                    askButton
                 }
-                .buttonStyle(.prominent)
-                .disabled(draft.isEmpty || !canAsk)
-                .accessibilityHint(Text(L10n.brewQuestionAskHint))
-                .accessibilityIdentifier("guide-question-ask")
+            } else {
+                HStack {
+                    counter
+                    Spacer()
+                    askButton
+                }
             }
         }
-        .onChange(of: draft.isAtLimit) { _, atLimit in
-            if atLimit {
-                UIAccessibility.post(notification: .announcement, argument: L10n.brewQuestionLimitReached)
-            }
+        .onChange(of: draft.count) { _, count in
+            guard BrewQuestionDraft.announces(count: count) else { return }
+            // The counter is read out from 280 characters on; at the limit the announcement says so.
+            let spoken = count >= BrewQuestionDraft.maximumLength
+                ? L10n.brewQuestionLimitReached
+                : L10n.brewQuestionCount(count.formatted(), BrewQuestionDraft.maximumLength.formatted())
+            UIAccessibility.post(notification: .announcement, argument: spoken)
         }
+    }
+
+    private var counter: some View {
+        Text(verbatim: L10n.brewQuestionCount(draft.count.formatted(), BrewQuestionDraft.maximumLength.formatted()))
+            .font(.footnote)
+            .secondaryText()
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("guide-question-count")
+    }
+
+    private var askButton: some View {
+        Button(action: ask) {
+            Text(L10n.brewQuestionAsk)
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .buttonStyle(.prominent)
+        .disabled(!submits)
+        .accessibilityHint(Text(L10n.brewQuestionAskHint))
+        .accessibilityIdentifier("guide-question-ask")
     }
 }

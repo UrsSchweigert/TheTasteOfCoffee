@@ -3659,50 +3659,6 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
 Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me brew" the person may type one question to the coach at a brew step. This is the tenth free-text exception (CLAUDE.md invariant 1). (1) Where: only in Help me brew; not on the Explain card, not in the shop ranking, no free chat. (2) Keeping: never kept; the text goes to the model, the answer comes back, the text is gone: not stored, not logged, not in the coach session review, not in counts, analytics, exports or crash data. (3) Length: at most 300 characters. Chain: M15-T45 (docs, ADR), T46 (contract and register), T47 (backend), T48 (iOS). T42 and T43 may be built before the chain is done; T48 and T44 wait for it.
 
 
-### M15-T42 iOS: the brew guide model, the coach step client and the fixed-text fallback
-- status: done
-- owner: ios-engineer
-- batch: ios-brew
-- depends: M15-T37, M10-T22, M15-T46
-- implements: ADR 0078 addendum of 2026-12-20 (Help me brew); ADR of M15-T45 (the typed question)
-- acceptance:
-  - The step client encodes the optional `question` of M15-T46 (omitted when none; a test checks the encoded body with and without it, and that no other field is added). The model holds the question only as a parameter of one call: never in a property that outlives the request, never in the kept answer, a log line or any store.
-  - A pure model walks the method's tutorial steps (shipped or server content, M10-T22): current step, Next, Back, Done, elapsed seconds from the app's clock, the brew's own timer values from the recipe; steps and timers never wait for the coach. For each step it asks the coach once (never again for a step already answered when the person goes Back; it shows the kept answer, in memory only); the model sends no more requests than the brew cap and `steps_left` allows; a step with no answer yet, an error of any kind, `brew_cap_reached`, a credit or window refusal, offline, the coach switched off or not available shows the step's fixed tutorial text at once, with no error banner; a step with `safety: true` always also shows its fixed text.
-  - The request is built from ids and numbers only (a test checks the encoded body has no other fields); the answer is held in memory and nowhere else; one request in flight and 10 seconds apart (a step asked sooner waits for the gap or shows fixed text, never blocks Next).
-  - Unit tests with a fake client: walk through, back and forward, each failure kind, offline, cap, a late answer for a step the person already left (shown only on that step), no request without the consent, no store write; the first brew of a free person has no coach request.
-
-### M15-T43 iOS: the "Help me brew" screen
-- status: done
-- owner: ios-engineer
-- batch: ios-brew
-- depends: M15-T42
-- implements: ADR 0078 addendum of 2026-12-20 (Help me brew); the spec section of M15-T35
-- acceptance:
-  - A "Help me brew" button next to "How to brew" in the brew form, shown only for paid or trial access while the coach status says available; it opens the guide: one step at a time with the step's picture (as the tutorial), the coach's text with the label "Written by AI. It can be wrong." (VoiceOver reads the label first) or, on any failure, the fixed step text; buttons Back, Next step and Done, each at least 44 pt; the credits left shown as on the card; no text field in this task (the question field is M15-T48, after the screen); the first use shows the existing consent sheet (the same flag, the text names the brew use; en and de, German with du); Dynamic Type, Reduce Motion and the colour audit pass.
-  - Nothing is saved, synced or sent except the step requests; the brew can still be saved the same way after Done; the repeat-brew path takes the same taps as before (count in the PR).
-  - A What's new release entry (`ios/Cupmark/WhatsNew/`, en and de; `scripts/check-whats-new.mjs` passes); strings only through the catalogue; unit tests and UI tests (a fake coach: guide through all steps with answers; with every request failing, the fixed texts show and Done works; free access sees no button); the smoke set passes; `scripts/check-no-free-text.sh` passes. Mark `needs-mac-verification` until run on a Mac.
-
-### M15-T49 iOS: reach the coach's explanation again from a rated brew
-- status: done
-- owner: ios-engineer
-- batch: alone (ios)
-- depends: M15-T21
-- implements: owner phone check of 2026-12-21: "Explain this" works but is only on the result screen right after rating; there is no way back to it from a brew that is already rated
-- acceptance:
-  - The "Next time" card of a rated brew (the screen a person opens later from the brew list or the shelf) shows the same "Explain this" button under the same conditions as the result screen (paid or trial access, the coach status says available, the card has at least one change). Tapping it asks again: the answer is never stored (ADR 0078, nothing is kept), so each ask is a new coach request with credits and the consent sheet as before.
-  - One view model and one card for both places (no copy of the coach card code); no change to the consent, the credits, the notices or the label "Written by AI".
-  - Unit tests of the shown/hidden rule for the second place; a UI test with the stub that opens a rated brew and asks; a What's new entry; `scripts/local-check.sh --ui-smoke` and the UI tests of the card pass.
-
-### M14-T91 iOS: the "Next time" title looks like a heading
-- status: done
-- owner: ios-engineer
-- batch: alone (ios, small; may join an ios batch of the same screens)
-- depends: none
-- implements: owner phone check of 2026-12-21: on the rating result screen the text "Next time" does not look like a heading
-- acceptance:
-  - The title of the "Next time" card uses the app's section heading style (the same font, weight and colour as the other card titles on that screen and as the Theme's heading), is marked as a heading for VoiceOver (`.accessibilityAddTraits(.isHeader)`), and keeps working with the largest Dynamic Type size.
-  - A screenshot of the result screen before and after is attached to the pull request; no string change (the catalogue text stays); a UI test or snapshot check that the title carries the header trait; a What's new entry only if another app change in the same batch needs one.
-
 ### M15-T44 Human: dev deploy, live run and phone check of "Help me brew"
 - status: blocked (owner action; after M15-T38, T39, T40, T41, T43, T47, T48)
 - owner: human
@@ -3712,18 +3668,6 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
 - acceptance:
   - A `human` issue holds the ticked checklist; the live run passes the threshold; the real credits per brew are measured from the dev log (token counts) and written into docs/06 and the ADR addendum, replacing the estimate.
   - The checklist also has the typed question (tenth exception): on the phone, type a question at a step (a normal one, an off-topic one, one that tries to give the coach orders, one of 300 characters); check the answer is on the step, labelled as AI, does not repeat the question, an off-topic text gets the off-topic answer, the field is empty after the step changes and after the screen closes and reopens, and the counter stops at 300. The operator checks on dev that the question text is nowhere: not in the coach function's log, not in the review list, not in the tables.
-
-### M15-T48 iOS: the question field at a brew step
-- status: done
-- owner: ios-engineer
-- batch: ios-brew
-- depends: M15-T43, M15-T46, M15-T47
-- implements: the ADR of M15-T45; ADR 0078 addendum of 2026-12-20; M15-T43
-- acceptance:
-  - At a brew step, shown only while the coach is available and the step request is allowed, one single-line field with a counter ("n of 300") that stops at 300, and an Ask button (at least 44 pt) that is off while the field is empty or a request is in flight; the answer shows on the step with the AI label as in M15-T43; any failure shows the step's fixed text, no error banner. Ask counts as one step request against the brew cap and the 10-second gap.
-  - The text is never kept: not in SwiftData, `UserDefaults`, state restoration, the kept-answer memory, a log, analytics or crash data; it is cleared when the step changes, after Ask has sent it, and when the screen closes (a unit test checks the model holds no copy after the call; a test checks the field is empty after a step change).
-  - Accessibility (VoiceOver label and hint, Dynamic Type, counter read out near the limit); strings in en and de (German with du) only through the catalogue; a What's new entry (`scripts/check-whats-new.mjs` passes); the register entry of M15-T46 lists the Swift files of the field and the allow-list of `scripts/check-no-free-text.sh` is extended for them only, and it passes.
-  - UI test with the stub: type, Ask, answer shown, field empty after Next; 301st character not accepted. Smoke set passes. Mark `needs-mac-verification` until run on a Mac.
 
 ### M16-T15 Human: lawyer check and the owner's go
 - status: blocked (owner action)

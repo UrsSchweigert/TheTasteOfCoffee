@@ -608,4 +608,33 @@ final class BrewGuideModelTests: XCTestCase {
         XCTAssertFalse(rig.model.askQuestion(String(repeating: "\u{1F468}\u{200D}\u{1F469}", count: 200)), "600 code points")
         XCTAssertTrue(rig.model.askQuestion(String(repeating: "\u{1F600}", count: 300)))
     }
+
+    func testARefusedQuestionLeavesTheFixedTextAndTheCoachOn() async throws {
+        for refusal in [CoachRefusal.allowanceUsedUp, .notAvailable, .notEntitled, .other, .unusableAnswer, .busy(retryAfterSeconds: nil)] {
+            let rig = try makeRig([answer("Step text."), .success(.refused(refusal)), answer("Next step.")])
+            rig.model.start()
+            try await eventually { rig.model.answers[0] != nil }
+            rig.clock.advance(by: 10)
+            XCTAssertTrue(rig.model.askQuestion("Finer?"))
+            try await eventually { !rig.model.isRequesting }
+            XCTAssertNil(rig.model.questionAnswers[0], "\(refusal)")
+            XCTAssertEqual(rig.model.answers[0], "Step text.", "\(refusal)")
+            XCTAssertEqual(rig.model.currentDisplay.coachText, "Step text.")
+            if case .available = rig.model.availability {} else { XCTFail("the coach went off after a refused question: \(refusal)") }
+            XCTAssertFalse(rig.model.offersQuestion, "the field closes, no retry at this step")
+            rig.clock.advance(by: 10)
+            rig.model.next()
+            try await eventually { rig.model.answers[1] != nil }
+        }
+    }
+
+    func testAnAnswerThatFailsTheFormShowsNothingNotTheNotCoffeeLine() async throws {
+        let rig = try makeRig([answer(), answer(String(repeating: "a", count: 601))])
+        rig.model.start()
+        try await eventually { rig.model.answers[0] != nil }
+        rig.clock.advance(by: 10)
+        XCTAssertTrue(rig.model.askQuestion("Finer?"))
+        try await eventually { !rig.model.isRequesting }
+        XCTAssertNil(rig.model.questionAnswers[0])
+    }
 }
