@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.49.0
+  version: 0.50.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). Since 0.47.0 (ADR 0109, the tenth free-text
     exception) the optional question of CoachBrewStepRequest is the one more typed request text, marked
@@ -440,6 +440,76 @@ paths:
                 $ref: '#/components/schemas/Deals'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /lists:
+    get:
+      operationId: listEditorialLists
+      summary: The operator's published editorial lists, newest first (ADR 0083 point j, ADR 0084).
+      description: >-
+        Since 0.50.0 (M12-T30, ADR 0081, ADR 0084). Authenticated, free to
+        read; the token only rate-limits and the answer is the same for
+        everyone. No request field besides the paging cursor. Each list has
+        a server id, a title and a short blurb (operator text, the fourth
+        exception of invariant 1, response only, plain text), the number of
+        coffees and a free flag: the newest list is free and the others are
+        for subscribers, the server decides. editorial is always true: a
+        list is the operator's pick, never a result of ratings. No score,
+        rater count, average, rank or ordering by ratings exists on a list or
+        a coffee in it. An empty page when nothing is published.
+      parameters:
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: One page of lists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditorialListPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /lists/{list_id}:
+    get:
+      operationId: getEditorialList
+      x-cupmark-entitlement: paid
+      summary: The coffees of one editorial list, in the operator's order (paid except the free list; ADR 0083 point j, ADR 0084).
+      description: >-
+        Since 0.50.0 (M12-T30). Only the catalogue bean ids, in the order the
+        operator set, at most 50; the app resolves each through its normal
+        catalogue reads (GET /beans/{bean_id}), so a coffee the catalogue no
+        longer shows is simply not resolved and the server leaves it out. No
+        score, count, rank or text of a coffee is here. 404 means the list is
+        not published or unknown. Paid for every list but the free one (ADR
+        0083 points c and j, ADR 0046, ADR 0093): a caller whose entitlement
+        is not trial or subscribed gets 403 entitlement_required, no body,
+        for a list whose free flag is false, and the ids of the one free list
+        (the newest published) for everyone. The server decides; the app's own
+        gating is never the only check. 404 is checked before the
+        entitlement.
+      parameters:
+        - $ref: '#/components/parameters/ListIdPath'
+      responses:
+        '200':
+          description: The ordered bean ids.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditorialListCoffees'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/EntitlementRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -2777,6 +2847,12 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/Id'
+    ListIdPath:
+      name: list_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
     MakerIdPath:
       name: maker_id
       in: path
@@ -3141,6 +3217,76 @@ components:
           maxItems: 50
           items:
             $ref: '#/components/schemas/Deal'
+
+    ListTitle:
+      description: An editorial list's title (ADR 0084), operator text, plain text, 1 to 60 characters, response only.
+      type: string
+      minLength: 1
+      maxLength: 60
+      readOnly: true
+      x-free-text-from: operator
+
+    ListBlurb:
+      description: An editorial list's one-line blurb (ADR 0084), operator text, plain text, 1 to 140 characters, response only.
+      type: string
+      minLength: 1
+      maxLength: 140
+      readOnly: true
+      x-free-text-from: operator
+
+    EditorialList:
+      description: >-
+        One published editorial list. editorial is always true. No score,
+        rater count, average, rank or coffee text.
+      type: object
+      additionalProperties: false
+      required: [list_id, title, blurb, coffee_total, free, editorial]
+      properties:
+        list_id:
+          $ref: '#/components/schemas/Id'
+        title:
+          $ref: '#/components/schemas/ListTitle'
+        blurb:
+          $ref: '#/components/schemas/ListBlurb'
+        coffee_total:
+          description: How many coffees the list holds.
+          type: integer
+          minimum: 1
+          maximum: 50
+        free:
+          description: True for the one list that is free to open; the others need paid access.
+          type: boolean
+        editorial:
+          description: Always true; a list is the operator's pick.
+          type: boolean
+          const: true
+
+    EditorialListPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EditorialList'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    EditorialListCoffees:
+      description: The coffees of one list, ordered, as catalogue bean ids only.
+      type: object
+      additionalProperties: false
+      required: [list_id, bean_ids]
+      properties:
+        list_id:
+          $ref: '#/components/schemas/Id'
+        bean_ids:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/Id'
 
     AppVersion:
       description: The app version that sent a feedback message, such as 1.2 or 1.2.3.

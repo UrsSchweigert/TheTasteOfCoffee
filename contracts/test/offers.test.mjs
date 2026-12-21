@@ -247,7 +247,7 @@ test('OfferCode: 4 to 20 upper-case letters and digits, readOnly, marked x-free-
   });
   for (const good of ['MOKIVA10', 'ABCD', 'A1B2C3D4E5F6G7H8J9K0']) assert.deepEqual(validate('OfferCode', good), [], good);
   for (const bad of ['ABC', 'A'.repeat(21), 'mokiva10', 'MOKIVA 10', 'MOKIVA-10', 'MOKIVA10\n', '', 'ÄBCD']) assert.notDeepEqual(validate('OfferCode', bad), [], JSON.stringify(bad));
-  assert.deepEqual(OPERATOR_TEXT.map((f) => f.schema), ['OfferCode', 'DealShopName', 'DealTitle', 'DealShortText']);
+  assert.deepEqual(OPERATOR_TEXT.map((f) => f.schema), ['OfferCode', 'DealShopName', 'DealTitle', 'DealShortText', 'ListTitle', 'ListBlurb']);
   assert.deepEqual(checkOperatorText(app), []);
 });
 
@@ -279,7 +279,7 @@ test('the code is in exactly the two answer schemas: Offer and Deal, and nothing
   assert.deepEqual(holders, ['Offer', 'Deal']);
   const found = [];
   forEachSchema(app, (schema, path) => { if (schema?.['x-free-text-from'] === 'operator') found.push(path.join('/')); });
-  assert.deepEqual([...new Set(found)], ['OfferCode', 'DealShopName', 'DealTitle', 'DealShortText'].map((n) => `#/components/schemas/${n}`));
+  assert.deepEqual([...new Set(found)], ['OfferCode', 'DealShopName', 'DealTitle', 'DealShortText', 'ListTitle', 'ListBlurb'].map((n) => `#/components/schemas/${n}`));
 });
 
 test('the register lists the code under the fourth exception, in the contract', () => {
@@ -369,4 +369,95 @@ test('the redirect target and the deal texts appear in no request and no other r
 test('the README names 0.49.0, GET /deals and deals_available', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   for (const needle of ['0.49.0', '/deals', 'deals_available', 'DealShopName']) assert.ok(readme.includes(needle), needle);
+});
+
+// ---- Editorial lists (M12-T30, ADR 0081, ADR 0084; openapi.yaml 0.50.0) ----
+
+const LIST = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+
+test('GET /lists and GET /lists/{list_id}: authenticated, paged and ids only, no body, and the detail is the one paid route', () => {
+  const index = app.paths['/lists'].get;
+  assert.equal(index.operationId, 'listEditorialLists');
+  assert.deepEqual(index.parameters.map((p) => p.$ref), ['#/components/parameters/CursorQuery', '#/components/parameters/LimitQuery']);
+  assert.equal(index.requestBody, undefined);
+  assert.equal(index.security, undefined);
+  assert.equal(index.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/EditorialListPage');
+  const one = app.paths['/lists/{list_id}'].get;
+  assert.equal(one.operationId, 'getEditorialList');
+  assert.deepEqual(one.parameters.map((p) => p.$ref), ['#/components/parameters/ListIdPath']);
+  assert.equal(one.requestBody, undefined);
+  assert.equal(one.security, undefined);
+  assert.equal(one.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/EditorialListCoffees');
+  assert.ok('404' in one.responses);
+  // The newest list is free and the older ones are paid (ADR 0083 points c and j): the server refuses a non-free list.
+  assert.equal(one['x-cupmark-entitlement'], 'paid');
+  assert.deepEqual(one.responses['403'], { $ref: '#/components/responses/EntitlementRequired' });
+  assert.equal(index['x-cupmark-entitlement'], undefined);
+  assert.equal(index.responses['403'], undefined);
+});
+
+test('EditorialList: the named fields only, editorial is the constant true, title and blurb are bounded operator text', () => {
+  const list = schemas().EditorialList;
+  assert.deepEqual(Object.keys(list.properties).sort(), ['blurb', 'coffee_total', 'editorial', 'free', 'list_id', 'title']);
+  assert.deepEqual([...list.required].sort(), ['blurb', 'coffee_total', 'editorial', 'free', 'list_id', 'title']);
+  assert.equal(list.additionalProperties, false);
+  assert.deepEqual(validate('EditorialList', { list_id: LIST, title: 'Light roasts', blurb: 'Bright coffees.', coffee_total: 5, free: true, editorial: true }), []);
+  for (const bad of [{ editorial: false }, { free: 'yes' }, { coffee_total: 0 }, { coffee_total: 51 }, { title: '' }, { title: 'x'.repeat(61) }, { blurb: 'x'.repeat(141) }, { list_id: 'summer' }, { score: 4 }]) {
+    assert.notDeepEqual(validate('EditorialList', { list_id: LIST, title: 'Light roasts', blurb: 'Bright coffees.', coffee_total: 5, free: true, editorial: true, ...bad }), [], JSON.stringify(bad));
+  }
+  for (const [name, max] of [['ListTitle', 60], ['ListBlurb', 140]]) {
+    assert.equal(schemas()[name].maxLength, max);
+    assert.equal(schemas()[name].readOnly, true);
+    assert.equal(schemas()[name]['x-free-text-from'], 'operator');
+  }
+  assert.deepEqual(checkOperatorText(app), []);
+  assert.deepEqual(validate('EditorialListCoffees', { list_id: LIST, bean_ids: [LIST, LIST] }), []);
+  assert.notDeepEqual(validate('EditorialListCoffees', { list_id: LIST, bean_ids: Array(51).fill(LIST) }), []);
+  assert.notDeepEqual(validate('EditorialListCoffees', { list_id: LIST, bean_ids: ['x'] }), []);
+  assert.notDeepEqual(validate('EditorialListCoffees', { list_id: LIST, bean_ids: [LIST], title: 'x' }), []);
+});
+
+test('the lists answers have no score, rater count, average, rank, price or text of a coffee, and no request carries the list texts', () => {
+  const seen = new Set();
+  const names = [];
+  const walk = (name) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    for (const [prop, child] of Object.entries(schemas()[name].properties ?? {})) {
+      names.push(prop);
+      if (child.$ref) walk(child.$ref.split('/').pop());
+      if (child.items?.$ref) walk(child.items.$ref.split('/').pop());
+    }
+  };
+  walk('EditorialListPage');
+  walk('EditorialListCoffees');
+  assert.deepEqual([...seen].sort(), ['Cursor', 'EditorialList', 'EditorialListCoffees', 'EditorialListPage', 'Id', 'ListBlurb', 'ListTitle']);
+  for (const name of names) {
+    assert.doesNotMatch(name, /(^|_)(count|sum|price|cost|rank|ranking|score|rating|raters|average|mean|url|link|target|href|user|owner|device|name|maker)(_|$)/, name);
+  }
+  const holders = Object.entries(app.paths).flatMap(([route, item]) => Object.entries(item)
+    .filter(([, op]) => /EditorialList|ListTitle|ListBlurb/.test(JSON.stringify(op)))
+    .map(([method]) => `${method.toUpperCase()} ${route}`));
+  assert.deepEqual(holders, ['GET /lists', 'GET /lists/{list_id}']);
+  assert.deepEqual(OPERATOR_TEXT.slice(-2).map((f) => f.schema), ['ListTitle', 'ListBlurb']);
+});
+
+test('the lint allows const only as a boolean that is true', () => {
+  assertProblem(lintSchemas(broken((d) => { schemas(d).EditorialList.properties.editorial.const = false; })), 'const is allowed only as');
+  assertProblem(lintSchemas(broken((d) => { schemas(d).Id.const = 'X'; })), 'const is allowed only as');
+  assert.deepEqual(lintSchemas(app).filter((p) => p.includes('const')), []);
+});
+
+test('the register lists the list texts in both contracts and the README names lists, 0.50.0 and audit/v8', () => {
+  const register = loadRegister();
+  for (const [id, direction, contract] of [['editorial_list_text', 'response', 'openapi'], ['editorial_list_text_admin_write', 'request', 'admin']]) {
+    const entry = register.entries.find((e) => e.id === id);
+    assert.equal(entry.exception_number, 4);
+    assert.equal(entry.direction, direction);
+    assert.deepEqual(entry.contract_paths.map((p) => [p.contract, p.pointer, p.max_length]), [
+      [contract, '#/components/schemas/ListTitle', 60], [contract, '#/components/schemas/ListBlurb', 140],
+    ]);
+  }
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  for (const needle of ['0.50.0', '0.16.0', '/lists', 'audit/v8', 'editorial_list_published', 'ListTitle']) assert.ok(readme.includes(needle), needle);
 });

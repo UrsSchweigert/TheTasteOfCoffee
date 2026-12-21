@@ -56,10 +56,10 @@ test('the description says what happens: the pointer goes, the object stays, the
 });
 
 test('audit/v7 holds the decision and the admin Decision enum lists it', () => {
-  const audit = loadAudit();
+  const audit = loadAudit(7);
   assert.equal(audit.version, 7);
   assert.ok(audit.lists.decisions.some((entry) => entry.id === 'tutorial_picture_withdrawn'));
-  assert.ok(admin.components.schemas.Decision.enum.includes('tutorial_picture_withdrawn'));
+  assert.ok(admin.components.schemas.Decision.enum.includes('tutorial_picture_withdrawn'));  // v8 keeps it
   assert.ok(!loadAudit(6).lists.decisions.some((entry) => entry.id === 'tutorial_picture_withdrawn'));
 });
 

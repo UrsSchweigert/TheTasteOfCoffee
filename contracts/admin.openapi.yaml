@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.15.1
+  version: 0.16.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -35,8 +35,8 @@ info:
     pair under /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal), so GET
     /tutorial_pictures/{picture_id} answers 404 for it; audit/v7 adds its decision id. Since 0.12.0
     (M19-T96) each item of GET /admin/highlight_pool that has a country_id also carries country_code, so the page can show the country's name in the page's language.
-    Since 0.13.0 (M16-T4, ADR 0086) GET /admin/shelf_stats gives the operator, per coffee, how many people have it on a shelf and a boxplot of the days bags stayed on the shelf: counts and numbers only, no name, no user id, no shelf entry id, no mean. Since 0.14.0 (M16-T22) each item may also carry the coffee's catalogue name (response only, operator only, marked x-free-text-from, absent when the bean has none). Since 0.15.0 (ADR 0078 addendum section 7) GET /admin/coach_sessions lists the session records of people who switched on the coach review, newest first, without any user id or review key; the answer text is the fifth exception of invariant 1 (response only, marked x-free-text-from: model_generated, shown labelled as written by AI). Every other string is an id
-    from contracts/audit/v7/audit.json (or an API enum of contracts/openapi.yaml,
+    Since 0.13.0 (M16-T4, ADR 0086) GET /admin/shelf_stats gives the operator, per coffee, how many people have it on a shelf and a boxplot of the days bags stayed on the shelf: counts and numbers only, no name, no user id, no shelf entry id, no mean. Since 0.14.0 (M16-T22) each item may also carry the coffee's catalogue name (response only, operator only, marked x-free-text-from, absent when the bean has none). Since 0.15.0 (ADR 0078 addendum section 7) GET /admin/coach_sessions lists the session records of people who switched on the coach review, newest first, without any user id or review key; the answer text is the fifth exception of invariant 1 (response only, marked x-free-text-from: model_generated, shown labelled as written by AI). Since 0.16.0 (M12-T30, ADR 0081, ADR 0084) GET /admin/lists and the dry-run-then-confirm writes POST /admin/lists and POST /admin/list_publications make, change, publish and unpublish the editorial lists: a title and a blurb (operator text, marked x-free-text: operator, at most 60 and 140 characters) and the ordered bean ids of published catalogue coffees; audit/v8 adds the subject kind editorial_list and the decisions editorial_list_saved, editorial_list_published and editorial_list_unpublished. Every other string is an id
+    from contracts/audit/v8/audit.json (or an API enum of contracts/openapi.yaml,
     or a vocabulary id bound by x-vocabulary),
     a server-generated id or other value with an anchored pattern, or a
     timestamp. Rules for this file are in contracts/README.md, "The admin API".
@@ -73,6 +73,62 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PlacementEditConfirmed'
+      responses:
+        '200':
+          description: Applied; the audit record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/ConfirmationRefused'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/lists:
+    get:
+      operationId: adminListLists
+      summary: The editorial lists, drafts and published (ADR 0081).
+      description: >-
+        Since 0.16.0 (M12-T30). Every list the operator made, with its title,
+        blurb, ordered bean ids, whether it is published and whether it is
+        the free one. The app reads only the published ones through GET
+        /lists.
+      responses:
+        '200':
+          description: Every list, at most 200.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditorialListAdminPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: adminEditList
+      summary: Create or change one editorial list, confirmed by a dry run.
+      description: >-
+        Since 0.16.0 (M12-T30). Without a list_id the server creates a draft
+        and returns its id as created_id; with one it changes that list. A
+        bean id that is not a published catalogue coffee, a repeated bean id,
+        or an edit that leaves the list as it is, is 400. The audit record
+        (editorial_list_saved) names the list id and the operator only; it
+        never holds the title, the blurb or a bean id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditorialListEditConfirmed'
       responses:
         '200':
           description: Applied; the audit record written.
@@ -1248,6 +1304,91 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PlacementEdit'
+      responses:
+        '200':
+          description: The effect and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/lists/dry_run:
+    post:
+      operationId: adminEditListDryRun
+      summary: Dry run of an editorial list edit; changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditorialListEdit'
+      responses:
+        '200':
+          description: The effect and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/list_publications:
+    post:
+      operationId: adminPublishList
+      summary: Publish or unpublish an editorial list, confirmed by a dry run.
+      description: >-
+        Since 0.16.0 (M12-T30). A change to the state the list already has
+        changes nothing and is 400. The newest published list is the free
+        one. The audit record is editorial_list_published or
+        editorial_list_unpublished.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditorialListPublicationConfirmed'
+      responses:
+        '200':
+          description: Applied; the audit record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/ConfirmationRefused'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/list_publications/dry_run:
+    post:
+      operationId: adminPublishListDryRun
+      summary: Dry run of a list publish or unpublish; changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditorialListPublication'
       responses:
         '200':
           description: The effect and the confirmation_id.
@@ -2952,7 +3093,7 @@ components:
     ThresholdValue:
       description: >-
         A threshold value. The bounds here span every setting; each setting has
-        its own bounds in audit/v7/audit.json settings, and the server answers
+        its own bounds in audit/v8/audit.json settings, and the server answers
         400 outside them.
       type: integer
       x-audit-settings-range: true
@@ -2997,7 +3138,7 @@ components:
         - production
 
     Actor:
-      description: Closed list audit/v7/audit.json actors.
+      description: Closed list audit/v8/audit.json actors.
       type: string
       x-audit-list: actors
       enum:
@@ -3008,7 +3149,7 @@ components:
         - operator
 
     Process:
-      description: Closed list audit/v7/audit.json processes.
+      description: Closed list audit/v8/audit.json processes.
       type: string
       x-audit-list: processes
       enum:
@@ -3027,7 +3168,7 @@ components:
         - tutorials
 
     SubjectKind:
-      description: Closed list audit/v7/audit.json subject_kinds.
+      description: Closed list audit/v8/audit.json subject_kinds.
       type: string
       x-audit-list: subject_kinds
       enum:
@@ -3043,9 +3184,10 @@ components:
         - visit
         - capture
         - tutorial_method
+        - editorial_list
 
     Mode:
-      description: Closed list audit/v7/audit.json modes.
+      description: Closed list audit/v8/audit.json modes.
       type: string
       x-audit-list: modes
       enum:
@@ -3053,7 +3195,7 @@ components:
         - proposed
 
     Decision:
-      description: Closed list audit/v7/audit.json decisions.
+      description: Closed list audit/v8/audit.json decisions.
       type: string
       x-audit-list: decisions
       enum:
@@ -3101,9 +3243,12 @@ components:
         - tutorial_draft_discarded
         - tutorial_published
         - tutorial_picture_withdrawn
+        - editorial_list_saved
+        - editorial_list_published
+        - editorial_list_unpublished
 
     Reason:
-      description: Closed list audit/v7/audit.json reasons.
+      description: Closed list audit/v8/audit.json reasons.
       type: string
       x-audit-list: reasons
       enum:
@@ -3141,7 +3286,7 @@ components:
         - budget_stopped
 
     BeanState:
-      description: Closed list audit/v7/audit.json bean_states.
+      description: Closed list audit/v8/audit.json bean_states.
       type: string
       x-audit-list: bean_states
       enum:
@@ -3150,7 +3295,7 @@ components:
         - blocked
 
     PlacementKind:
-      description: Closed list audit/v7/audit.json placement_kinds.
+      description: Closed list audit/v8/audit.json placement_kinds.
       type: string
       x-audit-list: placement_kinds
       enum:
@@ -3158,7 +3303,7 @@ components:
         - affiliate
 
     FeedbackTopic:
-      description: Closed list audit/v7/audit.json feedback_topics.
+      description: Closed list audit/v8/audit.json feedback_topics.
       type: string
       x-audit-list: feedback_topics
       enum:
@@ -3168,7 +3313,7 @@ components:
         - other
 
     SettingId:
-      description: Closed list audit/v7/audit.json settings, the plausibility thresholds the operator may change.
+      description: Closed list audit/v8/audit.json settings, the plausibility thresholds the operator may change.
       type: string
       x-audit-list: settings
       enum:
@@ -3180,7 +3325,7 @@ components:
         - straight_lining_min_brews
 
     Counts:
-      description: Non-negative whole numbers by closed key (audit/v7/audit.json count_keys); every key is optional.
+      description: Non-negative whole numbers by closed key (audit/v8/audit.json count_keys); every key is optional.
       type: object
       additionalProperties: false
       x-audit-keys: count_keys
@@ -3286,6 +3431,119 @@ components:
           $ref: '#/components/schemas/RegionId'
         active:
           type: boolean
+
+    ListTitle:
+      description: An editorial list's title (ADR 0084), operator text, 1 to 60 characters.
+      type: string
+      minLength: 1
+      maxLength: 60
+      x-free-text: operator
+
+    ListBlurb:
+      description: An editorial list's one-line blurb (ADR 0084), operator text, 1 to 140 characters.
+      type: string
+      minLength: 1
+      maxLength: 140
+      x-free-text: operator
+
+    EditorialListEntry:
+      description: >-
+        What the operator writes for one list. list_id is absent on a new
+        list. bean_ids is the order the app shows, 1 to 50 distinct
+        published catalogue coffees, by server id.
+      type: object
+      additionalProperties: false
+      required: [title, blurb, bean_ids]
+      properties:
+        list_id:
+          $ref: '#/components/schemas/Id'
+        title:
+          $ref: '#/components/schemas/ListTitle'
+        blurb:
+          $ref: '#/components/schemas/ListBlurb'
+        bean_ids:
+          type: array
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Id'
+
+    EditorialListEdit:
+      type: object
+      additionalProperties: false
+      required: [list]
+      properties:
+        list:
+          $ref: '#/components/schemas/EditorialListEntry'
+
+    EditorialListEditConfirmed:
+      type: object
+      additionalProperties: false
+      required: [list, confirmation_id]
+      properties:
+        list:
+          $ref: '#/components/schemas/EditorialListEntry'
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'
+
+    EditorialListPublication:
+      type: object
+      additionalProperties: false
+      required: [list_id, published]
+      properties:
+        list_id:
+          $ref: '#/components/schemas/Id'
+        published:
+          description: True publishes the list, false unpublishes it.
+          type: boolean
+
+    EditorialListPublicationConfirmed:
+      type: object
+      additionalProperties: false
+      required: [list_id, published, confirmation_id]
+      properties:
+        list_id:
+          $ref: '#/components/schemas/Id'
+        published:
+          description: True publishes the list, false unpublishes it.
+          type: boolean
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'
+
+    EditorialListAdmin:
+      description: One list as the operator reads it.
+      type: object
+      additionalProperties: false
+      required: [list_id, title, blurb, bean_ids, published, free]
+      properties:
+        list_id:
+          $ref: '#/components/schemas/Id'
+        title:
+          $ref: '#/components/schemas/ListTitle'
+        blurb:
+          $ref: '#/components/schemas/ListBlurb'
+        bean_ids:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/Id'
+        published:
+          type: boolean
+        free:
+          description: True for the newest published list, the one that is free.
+          type: boolean
+
+    EditorialListAdminPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/EditorialListAdmin'
 
     PlacementList:
       type: object
@@ -3604,7 +3862,7 @@ components:
         audit_id:
           $ref: '#/components/schemas/Id'
         created_id:
-          description: The id of the bean or maker the write created; absent when it created none.
+          description: The id of the bean, maker or editorial list the write created; absent when it created none.
           $ref: '#/components/schemas/Id'
         run_id:
           description: 'Only from POST /admin/visits/{visit_id}/analysis: the server-generated id of the run it started (read with GET /admin/runs/{run_id}).'
@@ -4888,7 +5146,7 @@ components:
     # ---- Shop capture (ADR 0088, M11-T3, M11-T25) ----
 
     ShopKind:
-      description: Closed list audit/v7/audit.json shop_kinds. The kind of shop; never a name, address or place.
+      description: Closed list audit/v8/audit.json shop_kinds. The kind of shop; never a name, address or place.
       type: string
       x-audit-list: shop_kinds
       enum:
@@ -5247,7 +5505,7 @@ components:
           $ref: '#/components/schemas/ConfirmationId'
 
     ChainId:
-      description: Closed list audit/v7/audit.json chains (ADR 0088 addendum 5). A chain, never a shop name or place.
+      description: Closed list audit/v8/audit.json chains (ADR 0088 addendum 5). A chain, never a shop name or place.
       type: string
       x-audit-list: chains
       enum:

@@ -427,6 +427,10 @@ final class APITypesTests: XCTestCase {
         )
         let dealPlain = API.Deal(placementId: "roaster_two", offerKind: .partnerLink, source: .operatorCurated, shopName: "Other shop", title: "Other deal", shortText: "Other text.")
         let deals = API.Deals(deals: [dealFull, dealPlain])
+        // Editorial lists (ADR 0081): a page with a cursor and the coffees of one list.
+        let editorialList = API.EditorialList(listId: id(9), title: "Example list", blurb: "Example blurb.", coffeeTotal: 12, free: true, editorial: true)
+        let editorialListPage = API.EditorialListPage(items: [editorialList], nextCursor: "page_8")
+        let editorialListCoffees = API.EditorialListCoffees(listId: id(9), beanIds: [id(1), id(2)])
         let offersStatus = API.OffersStatus(available: true, dealsAvailable: true)
         let feedback = try API.FeedbackRequest(
             vocabularyVersion: Vocabulary.version,
@@ -525,6 +529,9 @@ final class APITypesTests: XCTestCase {
         all.append(offerWithCode)
         all.append(offerPlain)
         all.append(offersStatus)
+        all.append(editorialList)
+        all.append(editorialListPage)
+        all.append(editorialListCoffees)
         all.append(deals)
         all.append(dealFull)
         all.append(dealPlain)
@@ -656,6 +663,7 @@ final class APITypesTests: XCTestCase {
             API.ShelfCommunityItem.self, API.ShelfCommunity.self,
             API.Offer.self, API.BeanOffers.self, API.OffersStatus.self,
             API.Deal.self, API.Deals.self,
+            API.EditorialList.self, API.EditorialListPage.self, API.EditorialListCoffees.self,
             API.RatioRange.self, API.TemperatureRange.self, API.GrindRange.self, API.BrewTimeRange.self, API.TopRecipes.self,
             API.FeedbackRequest.self, API.PlacementEventItem.self, API.PlacementEventsRequest.self,
             API.RoasterCountry.self, API.RoasterCountryList.self, API.RoasterSummary.self, API.RoasterPage.self,

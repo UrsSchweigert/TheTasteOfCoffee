@@ -112,7 +112,7 @@
       "limit": {
         "max_characters": 20,
         "pattern": "^[A-Z0-9]{4,20}$",
-        "note": "Fixed pattern, upper-case letters and digits, 4 to 20 characters; response only, marked x-free-text-from: operator on the one schema OfferCode (ADR 0084, ADR 0081 point i). The title and short text of an editorial list join this entry with M12-T30."
+        "note": "Fixed pattern, upper-case letters and digits, 4 to 20 characters; response only, marked x-free-text-from: operator on the one schema OfferCode (ADR 0084, ADR 0081 point i). The title and blurb of an editorial list have their own entry, editorial_list_text."
       },
       "contract_paths": [
         {
@@ -123,6 +123,64 @@
       ],
       "files": [],
       "visible_to": "People who use the offers and editorial lists in the app; never typed by a user, never accepted from the app"
+    },
+    {
+      "id": "editorial_list_text",
+      "adrs": [
+        "0084",
+        "0081"
+      ],
+      "exception_number": 4,
+      "direction": "response",
+      "status": "in_contract",
+      "subject": "An editorial list's title and short blurb, written by the operator on the admin page",
+      "limit": {
+        "max_characters": 140,
+        "note": "Title at most 60, blurb at most 140 characters; response only, marked x-free-text-from: operator on ListTitle and ListBlurb (ADR 0084, M12-T30)."
+      },
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/ListTitle",
+          "max_length": 60
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/ListBlurb",
+          "max_length": 140
+        }
+      ],
+      "files": [],
+      "visible_to": "People who open the editorial lists in the app; never typed by a user, never accepted from the app"
+    },
+    {
+      "id": "editorial_list_text_admin_write",
+      "adrs": [
+        "0084",
+        "0081"
+      ],
+      "exception_number": 4,
+      "direction": "request",
+      "status": "in_contract",
+      "subject": "An editorial list's title and blurb the operator types on the admin page (adminEditList) and reads back",
+      "limit": {
+        "max_characters": 140,
+        "note": "Title at most 60, blurb at most 140 characters; operator only, marked x-free-text: operator on ListTitle and ListBlurb of the admin contract; never written to an audit record or a log (ADR 0084, M12-T30)."
+      },
+      "contract_paths": [
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/ListTitle",
+          "max_length": 60
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/ListBlurb",
+          "max_length": 140
+        }
+      ],
+      "files": [],
+      "visible_to": "The operator on the admin page; accepted from the operator only, never from an app user"
     },
     {
       "id": "coach_answer_text",

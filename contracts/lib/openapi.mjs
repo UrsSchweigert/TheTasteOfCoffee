@@ -83,6 +83,9 @@ export const OPERATOR_TEXT = [
   { schema: 'DealShopName', minLength: 1, maxLength: 40 },
   { schema: 'DealTitle', minLength: 1, maxLength: 60 },
   { schema: 'DealShortText', minLength: 1, maxLength: 140 },
+  // Since 0.50.0 (M12-T30, ADR 0084): an editorial list's title and blurb, no pattern.
+  { schema: 'ListTitle', minLength: 1, maxLength: 60 },
+  { schema: 'ListBlurb', minLength: 1, maxLength: 140 },
 ];
 const OPERATOR_TEXT_BY_POINTER = () => Object.fromEntries(OPERATOR_TEXT.map((f) => [`${SCHEMAS_PREFIX}${f.schema}`, f]));
 export const FREE_TEXT_MAX_LENGTH = 200;
@@ -513,7 +516,10 @@ export function lintSchemas(doc, typedText = TYPED_TEXT_FIELDS, freeTextSources 
     }
     for (const key of Object.keys(schema)) {
       if (key === 'allOf') add(path, 'allOf is not allowed (it defeats additionalProperties: false); nest objects instead');
-      else if (!SCHEMA_KEYWORDS.includes(key)) add(path, `keyword ${key} is not allowed`);
+      else if (key === 'const') {
+        // Since 0.50.0 (M12-T30): the one constant is a boolean that is always true (EditorialList.editorial).
+        if (schema.type !== 'boolean' || schema.const !== true) add(path, 'const is allowed only as `type: boolean, const: true`');
+      } else if (!SCHEMA_KEYWORDS.includes(key)) add(path, `keyword ${key} is not allowed`);
     }
     if ('$ref' in schema) {
       if (typeof schema.$ref !== 'string' || !schema.$ref.startsWith('#/')) add(path, `$ref ${JSON.stringify(schema.$ref)} is not local`);
