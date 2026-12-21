@@ -7434,6 +7434,14 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - Figures to write (ESTIMATE, Haiku 4.5, 1 credit = 0.0011 USD): planning figure at the size of one explanation (3 credits a step, 7 steps) 21 credits, 0.023 USD a brew, about 0.025 USD with the retry (+6 to 10 percent); at 6 to 8 steps 18 to 24 credits, 0.020 to 0.026 USD (0.021 to 0.028 with the retry); a lean step prompt (about 700 input and 100 output tokens, about 1.2 credits a step) would be about 8 to 10 credits, about 0.010 USD a brew; reserved worst case per request 4 credits (0.0044 USD), with a retry 8; worst case of one brew at the cap of 12 steps 48 credits reserved over the brew (36 typical). The prod cap of 20 USD covers about 700 to 950 brews a month at the planning figure (about 800 at 7 steps), fewer next to explanations and shop answers (the cap is shared); one paying person's 500 credits cover about 20 to 27 brews, a trial person's 150 about 6 to 8; the dev cap of 2 USD covers about 70 to 95 brews. The day limit of 60 credits is about 2 to 3 brews a day; the 3-minute window of 6 credits allows only 2 steps (conflict: M15-T36).
   - `scripts/check-no-free-text.sh` and the doc checks pass; no code changes.
 
+### M15-T40 Infra: serve the brew step route on the coach function
+- status: done
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M15-T37
+- implements: ADR 0078 addendum of 2026-12-20 (Help me brew); as M15-T23 did for the shop route
+- acceptance:
+  - The route is on the coach function and the API (authorizer, paid route, throttle); the coach function's tests and the stage configuration take the brew limits of M15-T36; the shared route throttle (prod 5 per second, burst 10) and reserved concurrency (5) are re-checked against about 8 requests per brew and, if too small, `COACH_LIMITS` is raised in `infra/src/coach.ts` with the reason; no new resource, no fixed fee; the switch stays off in prod; `cdk synth` and `npm test` pass; the permissions boundary needs no change (same model).
 ### M15-T41 Backend: the quality case set for the brew steps
 - status: done
 - owner: backend-engineer

@@ -3691,7 +3691,7 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
 | alone (contract, done) | M15-T37 | contract-keeper first |
 | alone (backend, done) | M15-T38 | prompt, answer form, content checks, route |
 | alone (backend, store, done) | M15-T39 | brew-session cap and brew windows; store change, on its own |
-| alone (infra) | M15-T40 | serve the route on the coach function |
+| alone (infra, done) | M15-T40 | serve the route on the coach function |
 | alone (eval, done) | M15-T41 | quality case set, never run by CI |
 | alone (docs) | M15-T45 | tenth free-text exception: ADR, docs, lawyer note, register text; first of the typed-question chain |
 | alone (contract) | M15-T46 | `question` field and register entry; after T45 |
@@ -3701,14 +3701,6 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
 
 Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me brew" the person may type one question to the coach at a brew step. This is the tenth free-text exception (CLAUDE.md invariant 1). (1) Where: only in Help me brew; not on the Explain card, not in the shop ranking, no free chat. (2) Keeping: never kept; the text goes to the model, the answer comes back, the text is gone: not stored, not logged, not in the coach session review, not in counts, analytics, exports or crash data. (3) Length: at most 300 characters. Chain: M15-T45 (docs, ADR), T46 (contract and register), T47 (backend), T48 (iOS). T42 and T43 may be built before the chain is done; T48 and T44 wait for it.
 
-### M15-T40 Infra: serve the brew step route on the coach function
-- status: todo
-- owner: infra-engineer
-- batch: alone (infra)
-- depends: M15-T37
-- implements: ADR 0078 addendum of 2026-12-20 (Help me brew); as M15-T23 did for the shop route
-- acceptance:
-  - The route is on the coach function and the API (authorizer, paid route, throttle); the coach function's tests and the stage configuration take the brew limits of M15-T36; the shared route throttle (prod 5 per second, burst 10) and reserved concurrency (5) are re-checked against about 8 requests per brew and, if too small, `COACH_LIMITS` is raised in `infra/src/coach.ts` with the reason; no new resource, no fixed fee; the switch stays off in prod; `cdk synth` and `npm test` pass; the permissions boundary needs no change (same model).
 
 ### M15-T42 iOS: the brew guide model, the coach step client and the fixed-text fallback
 - status: todo
