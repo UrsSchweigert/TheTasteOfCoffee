@@ -253,7 +253,7 @@ test('site: the legal pages are final: no TODO, no draft, no planned headings, t
   for (const url of legal) {
     const html = read(url);
     for (const h of html.matchAll(/<h[12][^>]*>(.*?)<\/h[12]>/g)) assert.doesNotMatch(h[1], /planned|geplant|coming|kommt|draft|entwurf/i, `${url}: heading ${h[1]}`);
-    assert.doesNotMatch(html.slice(html.indexOf('<main'), html.indexOf('</main>')).replace(/<[^>]*>/g, ' '), /\bplanned\b|\bgeplant\b|operator|Betreiber|\bdraft\b|Entwurf/i, url);
+    assert.doesNotMatch(html.slice(html.indexOf('<main'), html.indexOf('</main>')).replace(/<[^>]*>/g, ' '), /operator|Betreiber|\bdraft\b|Entwurf/i, url);
     if (!/imprint|impressum/.test(url)) assert.match(html, /21 December 2026|21\. Dezember 2026/, `${url}: version date`);
   }
   const imprint = read('/imprint/') + read('/de/impressum/');
@@ -283,6 +283,40 @@ test('site: the legal pages are final: no TODO, no draft, no planned headings, t
     assert.doesNotMatch(text, /\b(Ihre[mnrs]?|Ihr|Ihnen)\b/, url);
     assert.doesNotMatch(text, /\b(Sie (möchten|wollen|brauchen|melden|erlauben|abonnieren|scannen|wählen|erhalten)|(wenn|dass|ob|damit|bevor|nachdem|wie|was|wo|falls) Sie)\b/, url); // "Sie werden" can also mean "they"
   }
+});
+
+test('site: the legal pages say what the closed test lacks: a status sentence and "from the first release" marks', () => {
+  for (const url of ['/privacy/', '/terms/']) {
+    assert.match(read(url), /Mokiva is in a closed test\. This text describes the app as it is released; a feature that the test does not have yet is marked 'from the first release'\./, url);
+    assert.match(read(url), /\(from the first release\)/, url);
+  }
+  for (const url of ['/de/privacy/', '/de/terms/']) {
+    assert.match(read(url), /Mokiva ist in einem geschlossenen Test\. Dieser Text beschreibt die App, wie sie veröffentlicht wird/, url);
+    assert.match(read(url), /\(ab dem ersten Release\)/, url);
+  }
+  const marks = (u) => (read(u).match(/\((from the first release|ab dem ersten Release)\)/g) || []).length;
+  assert.equal(marks('/privacy/'), marks('/de/privacy/'));
+  assert.equal(marks('/terms/'), marks('/de/terms/'));
+  // Sharing, the AI box, shelf statistics and offers are marked on both legal pages.
+  for (const re of [/no switch to turn this off \(from the first release\)/, /Offers are planned \(from the first release\)/, /AI coach is coming \(from the first release\)/]) assert.match(read('/privacy/'), re);
+  assert.match(read('/terms/'), /there is no switch to turn it off \(from the first release\)/);
+  // Facts of the retention list: pictures about a day, packaging photos, counters 24 months, the counters wait for agreement.
+  assert.doesNotMatch(read('/privacy/'), /at most 24 hours/);
+  assert.doesNotMatch(read('/de/privacy/'), /höchstens 24 Stunden/);
+  assert.match(read('/privacy/'), /about a day/);
+  assert.match(read('/de/privacy/'), /etwa einen Tag/);
+  assert.match(read('/privacy/'), /admin page, not in the app/);
+  assert.match(read('/de/privacy/'), /Admin-Seite, nicht in der App/);
+  assert.match(read('/privacy/'), /Anonymous ad counters: 24 months/);
+  assert.match(read('/de/privacy/'), /Anonyme Anzeigen-Zähler: 24 Monate/);
+  assert.match(read('/privacy/'), /nothing until you have agreed/);
+  assert.match(read('/de/privacy/'), /bis du einer Zeile im Einwilligungstext zugestimmt hast/);
+  // The home page: coffeeDB only while on, the coach card names the typed question, deals marked coming soon, no "free" tag on them.
+  assert.match(read('/'), /Coffee data from coffeeDB is shown only while that feature is switched on\./);
+  assert.match(read('/de/'), /Kaffeedaten von coffeeDB werden nur gezeigt, solange diese Funktion eingeschaltet ist\./);
+  assert.match(read('/'), /if you type one, your question, which is not kept/);
+  assert.match(read('/'), /<h3>Highlights and Deals <span class="tag">coming soon<\/span><\/h3>/);
+  assert.match(read('/de/'), /<h3>Highlights und Deals <span class="tag">bald verfügbar<\/span><\/h3>/);
 });
 
 test('site: no page holds an open item, a draft marker or a TODO', () => {
@@ -417,7 +451,7 @@ test('site: planned and unfinished features are marked coming soon / planned, ho
     const learn = h.slice(h.indexOf('id="learn"'), h.indexOf('id="community"'));
     assert.match(learn, new RegExp(`class="tag">${built}<`));
     const discover = h.slice(h.indexOf('id="discover"'), h.indexOf('id="plans"'));
-    const planned = (discover.match(new RegExp(`class="tag">${marks[lang][1]}<`, 'g')) || []).length;
+    const planned = (discover.match(new RegExp(`class="tag">(${marks[lang][0]}|${marks[lang][1]})<`, 'g')) || []).length;
     assert.ok(planned >= 1, `${lang}: the discover section marks nothing as planned`);
     counts[lang] = [cards.length, planned];
   }
@@ -603,8 +637,10 @@ test('site: the offers page is honest in both languages: Highlights and Deals ma
   assert.match(de, /<ol class="guide-steps"><li>.*<\/li><li>.*<\/li><li>.*<\/li><\/ol>/);
   assert.match(en, /Mokiva passes nothing about you on/);
   assert.match(de, /Mokiva gibt nichts über dich weiter/);
-  assert.match(en, /setting named "Offers"/);
-  assert.match(de, /Einstellung namens „Angebote“/);
+  assert.match(en, /never in widgets or notifications/);
+  assert.match(de, /nie in Widgets oder Benachrichtigungen/);
+  // No page claims a setting named Offers (the app has none).
+  for (const [url] of all) assert.doesNotMatch(read(url), /setting named|Einstellung namens/, url);
   // The old promise that offers show only if switched on is gone from every page.
   for (const [url] of all) {
     if (/privacy|terms/.test(url)) continue; // the legal pages are checked on their own
