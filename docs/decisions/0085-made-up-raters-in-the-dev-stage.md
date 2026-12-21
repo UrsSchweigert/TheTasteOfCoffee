@@ -23,3 +23,6 @@ Guardrail 4 forbids deleting data. For seed items only, the deletion by `--remov
 ## Consequences
 
 Dev numbers show made-up raters while they exist; the tester must know this. Prod never contains them. Operator note: `scripts/README.md`.
+
+## Addendum (2026-12-21): ADR 0111
+The number is 5 since ADR 0111 (owner, 2026-12-21).

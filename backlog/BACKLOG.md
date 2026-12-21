@@ -4577,6 +4577,7 @@ What a person sees: a coffee that had 3 or 4 raters shows the existing "not enou
 - depends: none
 - implements: owner decision 2026-12-21; ADR 0079; CLAUDE.md invariant 4
 - needs: human (owner): the owner's go for the text of CLAUDE.md invariant 4 and of the two `.claude/agents/` lines (agents never edit CLAUDE.md or `.claude/` on their own; the lead commits the owner's change when asked). The ADR may merge before that go.
+- note (2026-12-21): ADR 0111, the addenda, the 0079 status line and the index are written; the exact proposed wording of invariant 4 and the two agent-file lines is in the last section of the ADR. Stays todo until the owner approves it and the lead commits the CLAUDE.md and `.claude/agents/` edits.
 - acceptance:
   - `docs/decisions/0111-minimum-of-5-distinct-raters.md` (number checked at the start): status accepted, date 2026-12-21, decided by owner; context, decision (5 distinct raters for every aggregate endpoint, item and part, no exception except the operator-only shelf statistics of ADR 0086), what does not change (the 20 of ADR 0047, the burst rule, ADR 0086), privacy trade-off, alternatives (stay at 3), consequences (fewer coffees with numbers at the start, no cloud cost), transition (read side hides 3 and 4 at once, no stored data is deleted, rankings follow after the next nightly run).
   - ADR 0079 status line reads "superseded in part by ADR 0111 (the number)"; the one-line addenda listed in the milestone header are added to 0081, 0083, 0085, 0086, 0093, 0094, 0098, 0102; `docs/decisions/README.md` index updated.
@@ -4723,7 +4724,7 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 | alone (human) | M22-T18 | lawyer walkthrough |
 
 ### M22-T1 Decision records: the three answers, offers and the AI terms
-- status: todo
+- status: done
 - owner: contract-keeper (docs only)
 - batch: alone (docs)
 - depends: none
@@ -4734,7 +4735,7 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
   - `scripts/check-no-free-text.sh` and `scripts/backlog.test.mjs` pass.
 
 ### M22-T2 Texts (en and de, du form) as a proposal, and docs/04
-- status: todo
+- status: done
 - owner: contract-keeper (docs only)
 - batch: alone (docs)
 - depends: M22-T1

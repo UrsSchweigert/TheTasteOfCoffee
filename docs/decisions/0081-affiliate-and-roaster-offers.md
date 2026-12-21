@@ -55,3 +55,6 @@ docs/03 changes its scope line; docs/08 and docs/04 follow. The lawyer questions
 
 ## Addendum (2026-12-09): ADR 0086, ADR 0087
 Where combined data is used to negotiate deals and discounts with roasters, only combined numbers with at least 3 distinct people leave the operator, and no personal or per-person data; the consent text names this purpose (ADR 0087).
+
+## Addendum (2026-12-21): ADR 0111
+The number is 5 since ADR 0111 (owner, 2026-12-21).
