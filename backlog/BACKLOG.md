@@ -3660,7 +3660,7 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
 
 
 ### M15-T42 iOS: the brew guide model, the coach step client and the fixed-text fallback
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-brew
 - depends: M15-T37, M10-T22, M15-T46
@@ -3672,7 +3672,7 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
   - Unit tests with a fake client: walk through, back and forward, each failure kind, offline, cap, a late answer for a step the person already left (shown only on that step), no request without the consent, no store write; the first brew of a free person has no coach request.
 
 ### M15-T43 iOS: the "Help me brew" screen
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-brew
 - depends: M15-T42
@@ -3683,7 +3683,7 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
   - A What's new release entry (`ios/Cupmark/WhatsNew/`, en and de; `scripts/check-whats-new.mjs` passes); strings only through the catalogue; unit tests and UI tests (a fake coach: guide through all steps with answers; with every request failing, the fixed texts show and Done works; free access sees no button); the smoke set passes; `scripts/check-no-free-text.sh` passes. Mark `needs-mac-verification` until run on a Mac.
 
 ### M15-T49 iOS: reach the coach's explanation again from a rated brew
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: alone (ios)
 - depends: M15-T21
@@ -3694,7 +3694,7 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
   - Unit tests of the shown/hidden rule for the second place; a UI test with the stub that opens a rated brew and asks; a What's new entry; `scripts/local-check.sh --ui-smoke` and the UI tests of the card pass.
 
 ### M14-T91 iOS: the "Next time" title looks like a heading
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: alone (ios, small; may join an ios batch of the same screens)
 - depends: none
@@ -3714,7 +3714,7 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
   - The checklist also has the typed question (tenth exception): on the phone, type a question at a step (a normal one, an off-topic one, one that tries to give the coach orders, one of 300 characters); check the answer is on the step, labelled as AI, does not repeat the question, an off-topic text gets the off-topic answer, the field is empty after the step changes and after the screen closes and reopens, and the counter stops at 300. The operator checks on dev that the question text is nowhere: not in the coach function's log, not in the review list, not in the tables.
 
 ### M15-T48 iOS: the question field at a brew step
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-brew
 - depends: M15-T43, M15-T46, M15-T47

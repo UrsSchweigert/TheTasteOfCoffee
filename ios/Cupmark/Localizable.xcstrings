@@ -27056,6 +27056,60 @@
           }
         }
       }
+    },
+    "whats_new.r74.line1" : {
+      "comment" : "What's new, line 1 of release 74.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Hilf mir beim Brühen“ führt dich Schritt für Schritt durch eine Zubereitung, mit den Worten des KI-Coachs bei jedem Schritt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help me brew guides you through a brew step by step, with the AI coach's words on every step."
+          }
+        }
+      }
+    },
+    "whats_new.r74.line2" : {
+      "comment" : "What's new, line 2 of release 74.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei einem Schritt kannst du dem Coach eine kurze Frage stellen. Sie wird nirgends gespeichert, und du kannst sie auch weglassen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At a step you can ask the coach one short question. It is not saved anywhere, and you can leave it out."
+          }
+        }
+      }
+    },
+    "whats_new.r74.line3" : {
+      "comment" : "What's new, line 3 of release 74.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei einer bewerteten Zubereitung kannst du dir die Tipps zum nächsten Mal vom Coach noch einmal erklären lassen, und der Titel ist besser zu erkennen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On a rated brew you can ask the coach to explain the Next time tips again, and the Next time title is easier to see."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
