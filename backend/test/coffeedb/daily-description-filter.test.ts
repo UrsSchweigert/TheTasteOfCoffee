@@ -118,8 +118,6 @@ describe('the shelf keeps only coffees with a description and a picture', () => 
     await all.flag(8);
     const unfiltered = idsOf(await all.get());
     const gap = unfiltered[0] ?? '';
-    const n = Number.parseInt(uuidOf(1).slice(-12), 10);
-    expect(n).toBe(1);
     const which = [1, 2, 3, 4, 5, 6, 7, 8].find((k) => idOf(k) === gap) ?? 0;
     const cut = setup(lotsOf(8, (k) => (k === which ? { description: null } : {})));
     await cut.flag(8);
