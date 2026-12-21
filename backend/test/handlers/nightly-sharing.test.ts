@@ -1,15 +1,14 @@
-// The nightly rebuild under the sharing switch (ADR 0102 points 1, 3 and 7): who counts is decided from the
-// entitlement computed at the run time (one function with the profile routes), not from `contribute_to_aggregates`.
-// With the switch off the rebuild is what it was. The 3-rater minimum (invariant 4) is unchanged.
+// The nightly rebuild under the sharing switch (ADR 0112 point 4): a person counts only with all three sharing answers
+// true (`countsInAggregates`); the entitlement and `sharing_opt_out` of ADR 0102 are not read. With the switch off the
+// rebuild is what it was. The minimum of distinct raters (invariant 4, ADR 0111) is unchanged.
 import { describe, expect, it } from 'vitest';
 import type { SSMClient } from '@aws-sdk/client-ssm';
 import { sharingSwitchReading } from '../../src/coffeedb/switch.ts';
 import { SharingSwitchUnreadError, createNightlyHandler } from '../../src/handlers/nightly-aggregates.ts';
 import type { StoredSubscription } from '../../src/entitlement/entitlement.ts';
 import { AggregateRepository } from '../../src/repository/index.ts';
-import { scanForRebuild } from '../../src/repository/scan.ts';
-import { harness as apiHarness } from '../api/helpers.ts';
-import { FakeStore } from '../api/fake-store.ts';
+import { scanAndRebuild, scanForRebuild } from '../../src/repository/scan.ts';
+import { countsInAggregates, countsForRoasterTalks, countsInShelfStatistics } from '../../src/entitlement/sharing.ts';
 import { MIN_RATERS } from '../../src/aggregation/config.ts';
 import { BEAN, DAY, RUN_MS, runNight, seedCrowd, sub } from '../repository/aggregate-fixtures.ts';
 import { FakeTable } from '../repository/fake-table.ts';
@@ -21,7 +20,12 @@ const subscription = (expiresMs: number, revoked?: string): StoredSubscription =
 
 interface Person {
   readonly n: number;
+  /** Answer 1, `contribute_to_aggregates`. */
   readonly contribute: boolean;
+  /** Answer 2, `contribute_shelf_statistics`. */
+  readonly shelf?: boolean;
+  /** Answer 3, `contribute_roaster_talks`. */
+  readonly roaster?: boolean;
   readonly optOut?: boolean;
   readonly created?: string;
   readonly subscription?: StoredSubscription;
@@ -36,7 +40,7 @@ function withProfiles(people: readonly Person[], extra = 0): FakeTable {
       pk: `USER#${sub(p.n)}`,
       sk: 'PROFILE',
       type: 'PROFILE',
-      values: { locale: 'en', consent: { contribute_to_aggregates: p.contribute, ...(p.optOut === undefined ? {} : { sharing_opt_out: p.optOut }) } },
+      values: { locale: 'en', consent: { contribute_to_aggregates: p.contribute, ...(p.shelf === undefined ? {} : { contribute_shelf_statistics: p.shelf }), ...(p.roaster === undefined ? {} : { contribute_roaster_talks: p.roaster }), ...(p.optOut === undefined ? {} : { sharing_opt_out: p.optOut }) } },
       createdAt: p.created ?? OLD,
       ...(p.subscription === undefined ? {} : { subscription: p.subscription }),
     });
@@ -103,97 +107,112 @@ describe('switch off: the rebuild is what it was', () => {
   });
 });
 
-describe('switch on', () => {
-  it('with only free people, everyone counts, whatever contribute_to_aggregates says', async () => {
-    const free = withProfiles([1, 2, 3, 4, 5, 6].map((n) => ({ n, contribute: n % 2 === 0 })));
-    const allIn = withProfiles([1, 2, 3, 4, 5, 6].map((n) => ({ n, contribute: true })));
-    const on = await night(free, { sharing: true }).run();
-    await night(allIn, { sharing: false }).run();
-    expect(on).toMatchObject({ sharing: true, brews_counted: 6 });
-    expect(outputs(free)).toEqual(outputs(allIn));
-    expect(outputs(free).length).toBeGreaterThan(0);
+/** A person who gave all three answers. */
+const everything = (n: number): Person => ({ n, contribute: true, shelf: true, roaster: true });
+
+describe('countsInAggregates', () => {
+  const consent = (a?: boolean, b?: boolean, c?: boolean): { consent: { contribute_to_aggregates?: boolean; contribute_shelf_statistics?: boolean; contribute_roaster_talks?: boolean } } => ({
+    consent: { ...(a === undefined ? {} : { contribute_to_aggregates: a }), ...(b === undefined ? {} : { contribute_shelf_statistics: b }), ...(c === undefined ? {} : { contribute_roaster_talks: c }) },
   });
 
-  it('a subscribed person with the opt-out is left out; the others still count', async () => {
+  it('is true only when all three answers are true; an absent answer is false', () => {
+    const states = [true, false, undefined] as const;
+    for (const a of states) for (const b of states) for (const c of states) expect(countsInAggregates(consent(a, b, c)), `${String(a)} ${String(b)} ${String(c)}`).toBe(a === true && b === true && c === true);
+  });
+
+  it('the shelf statistics read answer 2 alone, the roaster talks answer 3 alone', () => {
+    for (const a of [true, false]) for (const b of [true, false]) for (const c of [true, false]) {
+      expect(countsInShelfStatistics(consent(a, b, c))).toBe(b);
+      expect(countsForRoasterTalks(consent(a, b, c))).toBe(c);
+    }
+  });
+
+  it('does not read the opt-out of ADR 0102', () => {
+    expect(countsInAggregates({ consent: { contribute_to_aggregates: true, contribute_shelf_statistics: true, contribute_roaster_talks: true, sharing_opt_out: true } } as never)).toBe(true);
+  });
+});
+
+describe('switch on', () => {
+  it('counts a person with all three answers, and nobody with two of three, whatever the entitlement and opt-out are', async () => {
     const table = withProfiles([
-      { n: 1, contribute: false },
-      { n: 2, contribute: true },
-      { n: 3, contribute: true, optOut: true, subscription: subscription(RUN_MS + 100 * DAY) },
-      { n: 4, contribute: false, optOut: false, subscription: subscription(RUN_MS + 100 * DAY) },
+      everything(1),
+      { n: 2, contribute: true, shelf: true, roaster: false },
+      { n: 3, contribute: true, shelf: false, roaster: true },
+      { n: 4, contribute: false, shelf: true, roaster: true },
       { n: 5, contribute: true },
+      { n: 6, contribute: true, shelf: true, roaster: true, optOut: true, subscription: subscription(RUN_MS + 100 * DAY) },
+      { n: 7, contribute: true, shelf: true, roaster: true, optOut: false },
     ]);
     const line = await night(table, { sharing: true }).run();
-    expect(line).toMatchObject({ users_seen: 5, brews_counted: 4 });
+    expect(line).toMatchObject({ sharing: true, users_seen: 7, brews_counted: 3 });
   });
 
-  it('the trial counts, and so does an expired or revoked subscription, whatever opt-out is stored', async () => {
+  it('the rebuild uses countsInAggregates: every combination of the three answers counts as the function says', async () => {
+    const combos: Person[] = [];
+    for (const [i, a] of [true, false].entries()) for (const [j, b] of [true, false].entries()) for (const [k, c] of [true, false].entries()) combos.push({ n: 1 + i * 4 + j * 2 + k, contribute: a, shelf: b, roaster: c });
+    const table = withProfiles(combos);
+    const scan = await scanForRebuild(table.client, TABLE, undefined, { runTimeMs: RUN_MS });
+    for (const p of combos) expect(scan.consentByUser.get(sub(p.n)), `person ${String(p.n)}`).toBe(countsInAggregates({ consent: { contribute_to_aggregates: p.contribute, contribute_shelf_statistics: p.shelf, contribute_roaster_talks: p.roaster } }));
+    expect([...scan.consentByUser.values()].filter(Boolean)).toHaveLength(1);
+  });
+
+  it('the operator shelf statistics take a person with answer 2 alone, and the combined numbers need all three', async () => {
     const table = withProfiles([
-      { n: 1, contribute: false, optOut: true, created: iso(RUN_MS - 2 * DAY) },
-      { n: 2, contribute: false, optOut: true, subscription: subscription(RUN_MS - DAY) },
-      { n: 3, contribute: false, optOut: true, subscription: subscription(RUN_MS + 100 * DAY, iso(RUN_MS - 3_600_000)) },
-      { n: 4, contribute: false, optOut: true },
+      everything(1),
+      { n: 2, contribute: false, shelf: true, roaster: false },
+      { n: 3, contribute: true, shelf: false, roaster: true },
+      { n: 4, contribute: true, shelf: true, roaster: false },
     ]);
-    expect((await night(table, { sharing: true }).run()).brews_counted).toBe(4);
+    const seen: boolean[] = [];
+    await scanAndRebuild(table.client, TABLE, {
+      runTimeMs: RUN_MS,
+      sharing: true,
+      shelfPass: { claims: () => false, foundItem: () => undefined, addUser: (user) => seen.push(user.consent) },
+    });
+    expect(seen.filter(Boolean)).toHaveLength(3);
+    const scan = await scanForRebuild(table.client, TABLE, undefined, { runTimeMs: RUN_MS });
+    expect([...scan.consentByUser.values()].filter(Boolean)).toHaveLength(1);
   });
 
   it('a person without a profile has no consent', async () => {
-    const table = withProfiles([1, 2, 3].map((n) => ({ n, contribute: true })), 1);
+    const table = withProfiles([1, 2, 3].map(everything), 1);
     table.remove(`USER#${sub(4)}`, 'PROFILE');
     const line = await night(table, { sharing: true }).run();
     expect(line).toMatchObject({ users_seen: 4, brews_counted: 3 });
   });
 
-  it('a subscriber opting out takes a bean from the minimum of raters to one short: nothing is served (invariant 4)', async () => {
-    const atMinimum = (optOut: boolean): FakeTable =>
-      withProfiles([
-        ...Array.from({ length: MIN_RATERS - 1 }, (_, i) => ({ n: i + 1, contribute: true })),
-        { n: MIN_RATERS, contribute: true, optOut, subscription: subscription(RUN_MS + 100 * DAY) },
-      ]);
-    const served = atMinimum(false);
+  it('one withdrawal takes a bean from the minimum of raters to one short: nothing is served (invariant 4)', async () => {
+    const atMinimum = (lastRoaster: boolean): FakeTable =>
+      withProfiles([...Array.from({ length: MIN_RATERS - 1 }, (_, i) => everything(i + 1)), { n: MIN_RATERS, contribute: true, shelf: true, roaster: lastRoaster }]);
+    const served = atMinimum(true);
     const a = night(served, { sharing: true });
     await a.run();
     expect((await a.repo.readAggregate(BEAN)).kind).toBe('served');
-    const dropped = atMinimum(true);
+    const dropped = atMinimum(false);
     const b = night(dropped, { sharing: true });
     expect(await b.run()).toMatchObject({ brews_counted: MIN_RATERS - 1 });
     expect((await b.repo.readAggregate(BEAN)).kind).not.toBe('served');
   });
 
-  it('the opt-out changes the numbers at the next rebuild, not at once, and a lapse brings every rating back at the next one', async () => {
-    const expiry = RUN_MS + 30 * 60_000;
-    const people = (optOut: boolean): Person[] => [
-      { n: 1, contribute: true },
-      { n: 2, contribute: true },
-      { n: 3, contribute: true },
-      { n: 4, contribute: true, optOut, subscription: subscription(expiry) },
-    ];
-    // One table throughout. Run 1: the subscriber has not opted out.
-    const table = withProfiles(people(false));
+  it('a withdrawal shows at the next nightly rebuild, not at once, and answering again brings the person back at the one after', async () => {
+    const people = (roaster: boolean): Person[] => [everything(1), everything(2), everything(3), { n: 4, contribute: true, shelf: true, roaster }];
+    const table = withProfiles(people(true));
     expect((await night(table, { sharing: true }).run()).brews_counted).toBe(4);
     const standing = outputs(table);
     expect(standing.length).toBeGreaterThan(0);
-    // The PUT /profile of the opt-out writes the profile item only: the current numbers stand until the next rebuild.
-    const optedOut = withProfiles(people(true));
-    table.put([...optedOut.items.values()].find((item) => item.pk === `USER#${sub(4)}` && item.sk === 'PROFILE') ?? {});
+    // The PUT /profile of the withdrawal writes the profile item only: the current numbers stand until the next rebuild.
+    const withdrawn = withProfiles(people(false));
+    table.put([...withdrawn.items.values()].find((item) => item.pk === `USER#${sub(4)}` && item.sk === 'PROFILE') ?? {});
     expect(outputs(table)).toEqual(standing);
-    // Run 2: the opt-out takes the rater out.
-    expect((await night(table, { sharing: true }).run()).brews_counted).toBe(3);
-    const without = outputs(table);
-    expect(without).not.toEqual(standing);
-    // Run 3, after the subscription lapsed: the same person and brews count again, equal to a person who never opted out.
-    expect((await night(table, { sharing: true, runMs: RUN_MS + 3_600_000 }).run()).brews_counted).toBe(4);
-    const lapsedAfter = withProfiles([1, 2, 3, 4].map((n) => ({ n, contribute: true })));
-    await night(lapsedAfter, { sharing: true, runMs: RUN_MS + 3_600_000 }).run();
-    expect(outputs(table)).toEqual(outputs(lapsedAfter));
+    expect((await night(table, { sharing: true, runMs: RUN_MS + DAY }).run()).brews_counted).toBe(3);
+    expect(outputs(table)).not.toEqual(standing);
+    const back = withProfiles(people(true));
+    table.put([...back.items.values()].find((item) => item.pk === `USER#${sub(4)}` && item.sk === 'PROFILE') ?? {});
+    expect((await night(table, { sharing: true, runMs: RUN_MS + 2 * DAY }).run()).brews_counted).toBe(4);
   });
 
   it('is idempotent: a second run on the same day with the same input writes and deletes nothing', async () => {
-    const table = withProfiles([
-      { n: 1, contribute: false },
-      { n: 2, contribute: true },
-      { n: 3, contribute: true },
-      { n: 4, contribute: true, optOut: true, subscription: subscription(RUN_MS + 100 * DAY) },
-    ]);
+    const table = withProfiles([{ n: 1, contribute: false }, everything(2), everything(3), { n: 4, contribute: true, shelf: true, roaster: false }]);
     const n = night(table, { sharing: true });
     await n.run();
     const before = outputs(table);
@@ -203,7 +222,7 @@ describe('switch on', () => {
   });
 
   it('fails closed: a failed scan writes nothing', async () => {
-    const table = withProfiles([1, 2, 3].map((n) => ({ n, contribute: true })));
+    const table = withProfiles([1, 2, 3].map(everything));
     table.put({ pk: 'USER#not-a-user', sk: 'PROFILE', type: 'PROFILE', values: {} });
     const n = night(table, { sharing: true });
     const writesBefore = table.writes.length;
@@ -216,10 +235,10 @@ describe('switch on', () => {
 describe('the switch cannot be read: the night fails before the scan', () => {
   const people = (): FakeTable =>
     withProfiles([
-      { n: 1, contribute: true },
-      { n: 2, contribute: true },
-      { n: 3, contribute: true },
-      { n: 4, contribute: false, optOut: true, subscription: subscription(RUN_MS + 100 * DAY) },
+      everything(1),
+      everything(2),
+      everything(3),
+      { n: 4, contribute: true, shelf: true, roaster: false },
     ]);
   const ssm = (reply: () => Promise<unknown>): Pick<SSMClient, 'send'> => ({ send: () => reply() as Promise<never> });
   const NAME = '/cupmark/dev/sharing-enabled';
@@ -257,14 +276,14 @@ describe('the switch cannot be read: the night fails before the scan', () => {
     expect(JSON.stringify(n.lines)).not.toContain(sub(1));
   });
 
-  it('a parameter that does not exist is off: the rule of before counts the subscriber who opted out (contribute false: not counted)', async () => {
+  it('a parameter that does not exist is off: the rule of before counts by contribute_to_aggregates alone (all four here)', async () => {
     const table = people();
     const { n, failure } = await nightWith(table, () => Promise.reject(Object.assign(new Error('x'), { name: 'ParameterNotFound' })));
     expect(failure).toBeUndefined();
-    expect(n.lines[0]).toMatchObject({ status: 'OK', sharing: false, brews_counted: 3 });
+    expect(n.lines[0]).toMatchObject({ status: 'OK', sharing: false, brews_counted: 4 });
   });
 
-  it('the value on is the new rule: the subscriber with the opt-out is left out, the free ones count', async () => {
+  it('the value on is the new rule: the person with two of three answers is left out', async () => {
     const table = people();
     const { n, failure } = await nightWith(table, () => Promise.resolve({ Parameter: { Value: 'on' } }));
     expect(failure).toBeUndefined();
@@ -276,36 +295,5 @@ describe('the switch cannot be read: the night fails before the scan', () => {
     expect(off.n.lines[0]).toMatchObject({ status: 'OK', sharing: false });
     const unnamed = await sharingSwitchReading({ parameterName: undefined, client: ssm(() => Promise.resolve({})) })();
     expect(unnamed).toBe('unread');
-  });
-});
-
-describe('one code path with the routes', () => {
-  it('the profile route and the rebuild agree for every state and opt-out value', async () => {
-    const states: { name: string; created: string; subscription?: StoredSubscription }[] = [
-      { name: 'trial', created: iso(RUN_MS - 2 * DAY) },
-      { name: 'free', created: OLD },
-      { name: 'subscribed', created: OLD, subscription: subscription(RUN_MS + 100 * DAY) },
-      { name: 'expired', created: OLD, subscription: subscription(RUN_MS - DAY) },
-      { name: 'revoked', created: OLD, subscription: subscription(RUN_MS + 100 * DAY, iso(RUN_MS - DAY)) },
-    ];
-    const people: Person[] = [];
-    for (const [i, state] of states.entries()) {
-      for (const [j, optOut] of [undefined, false, true].entries()) {
-        people.push({ n: 1 + i * 3 + j, contribute: false, ...(optOut === undefined ? {} : { optOut }), created: state.created, ...(state.subscription === undefined ? {} : { subscription: state.subscription }) });
-      }
-    }
-    const table = withProfiles(people);
-    const scan = await scanForRebuild(table.client, TABLE, undefined, { runTimeMs: RUN_MS });
-    for (const p of people) {
-      const store = new FakeStore();
-      store.now = new Date(RUN_MS);
-      const user = `USER#${sub(p.n)}`;
-      store.profiles.set(user, { locale: 'en', consent: { contribute_to_aggregates: false, ...(p.optOut === undefined ? {} : { sharing_opt_out: p.optOut }) } });
-      store.profileMeta.set(user, { createdAt: p.created, subscription: p.subscription });
-      const h = apiHarness({ store, now: () => new Date(RUN_MS), sharingOn: () => Promise.resolve(true) });
-      const body = (await h.call('GET', '/profile', { sub: sub(p.n) })).body as { sharing: { counts_in_aggregates: boolean } };
-      expect(scan.consentByUser.get(sub(p.n)), `person ${String(p.n)}`).toBe(body.sharing.counts_in_aggregates);
-    }
-    expect([...scan.consentByUser.values()].filter((counts) => !counts)).toHaveLength(1);
   });
 });

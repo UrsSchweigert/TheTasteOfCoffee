@@ -365,6 +365,9 @@ async function explain<Request, Answer>(
   const entitlement = record === undefined ? FREE : computeEntitlement(record, now);
   const allowance = allowanceUnits(entitlement, config);
   if (record === undefined || allowance === undefined) return refused('not_entitled');
+  // The AI-terms answer (ADR 0114) is the only consent read, on every coach route, on every request, so a withdrawal
+  // holds from the next one. The stored `ai_terms_version` is not compared with a current text version in the preview:
+  // a newer text only makes the app ask again. The three sharing answers play no part here.
   if (record.values.consent.ai_coach !== true) return refused('no_consent');
   // The review flag at the time of the request (ADR 0078 addendum section 7); the store checks it again when it writes.
   const reviewConsented = kind.review !== undefined && record.values.consent.coach_review === true;
