@@ -4723,30 +4723,6 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 | alone (dev rollout) | M22-T17 | lead, dev only |
 | alone (human) | M22-T18 | lawyer walkthrough |
 
-### M22-T1 Decision records: the three answers, offers and the AI terms
-- status: done
-- owner: contract-keeper (docs only)
-- batch: alone (docs)
-- depends: none
-- implements: owner decision 2026-12-21; ADR 0102, 0086, 0078, 0093, 0109; CLAUDE.md invariants 1, 3, 4
-- acceptance:
-  - `docs/decisions/0112-*.md`, `0113-*.md`, `0114-*.md` (numbers checked) exist, status accepted, decided by owner 2026-12-21, each with context, decision, alternatives, consequences, privacy trade-off. 0112 records the enforcement split above, "ratings made while local-only are held on the phone and sent only when all three are on again" (lead recommendation, open for the owner), that data already shared stays until account deletion unless the lawyer says otherwise, and the build and server switches. 0113 records: offers off by default, a Deals row tap turns offers on, "Werbung" on every offer card, commission sentence, never changes a rating or ranking. 0114 records: the box, "Agree and continue" disabled until ticked, "Not now" leaves the coach off, the four features that need the answer (Help me brew coach words and typed question, Explain card, coach shop ranking), withdrawal at any time in Settings, text version and date stored.
-  - Addendum lines in 0102, 0086, 0078; `docs/decisions/README.md` index updated; no CLAUDE.md or `.claude/` change (none needed: no invariant changes; the typed question of ADR 0109 is unchanged and only gated).
-  - `scripts/check-no-free-text.sh` and `scripts/backlog.test.mjs` pass.
-
-### M22-T2 Texts (en and de, du form) as a proposal, and docs/04
-- status: done
-- owner: contract-keeper (docs only)
-- batch: alone (docs)
-- depends: M22-T1
-- implements: owner decision 2026-12-21; docs/04 (Onboarding, Settings, Deals, Coach); `docs/design/sharing-always-on-texts.md` (replaced for the preview)
-- needs: nothing open. The owner confirmed on 2026-12-21 that the texts in the Outlook drafts (the onboarding screen and the AI terms sheet) are the source ('text confirmed'): the file of this task copies them as written, with the changes of the same day (offers switch, 5 people, Deals tap turns offers on). Wording rule: "Mokiva Team", no "operator"; German uses du.
-- acceptance:
-  - New `docs/design/lawyer-preview-texts.md`, every line marked "proposal, the lawyer approves": title ("Coffee gets better together" / "Kaffee wird gemeinsam besser"), the mission text as given by the owner, the five explanation lines, the three box sentences, the offers switch label and the offers note ("Offers are marked Werbung. Mokiva may earn a commission if you buy. This never changes a rating or a ranking." and German), the local-only note for community screens, the sheet text shown when a switch is turned on again, the AI terms (no health data or personal data, coffee only, labelled as written by AI), "Agree and continue", "Not now", the short note after "Not now", the Settings rows and the "Werbung" label. Each text has a stable key name that T9 to T15 use as the catalogue key.
-  - A checklist at the top: honest-wording rule (no text says a function breaks without sharing except the named community features), the number 5, "Mokiva Team", du form, no health data; a test (`scripts/` test or the existing docs test) checks that every key in the file has en and de.
-  - `docs/04-specification.md` Onboarding, Settings (group "Privacy" and "AI coach terms"), Deals and Coach paragraphs describe the preview behind the two switches; the old paragraphs stay marked "today, prod".
-  - `scripts/check-no-free-text.sh` passes.
-
 ### M22-T3 Contract: the answers, the offers and the AI terms on the profile
 - status: todo
 - owner: contract-keeper
