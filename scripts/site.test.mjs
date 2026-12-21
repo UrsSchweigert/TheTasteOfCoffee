@@ -433,6 +433,43 @@ test('site: the art folder states the rights and how the pictures were made', ()
   for (const f of readdirSync(join(site, 'assets', 'art')).filter((n) => n.endsWith('.webp'))) assert.ok(readme.includes(f), `${f} is not described`);
 });
 
+test('site: the pictures of the lower halves are in step in both languages, described and placed where the pages need them', () => {
+  // Both languages show the same pictures in the same order on every page (a screenshot differs only in its language).
+  const pics = (u) => [...read(u).matchAll(/<img\b[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1].replace(/-(en|de)\.webp$/, '.webp'));
+  for (const [en, de] of Object.entries(MAP)) assert.deepEqual(pics(en), pics(de), `${en} and ${de} show different pictures`);
+  for (const pre of ['', '/de']) {
+    // Every guide card carries a picture, on the guides page and on the home page; every picture says what it shows.
+    const index = read(`${pre}/guides/`);
+    assert.equal((index.match(/<article class="card link pic"><img class="card-img" [^>]*alt="[^"]+"/g) || []).length, (index.match(/<article/g) || []).length);
+    const home = read(`${pre}/`);
+    const guides = home.slice(home.indexOf('id="guides"'), home.indexOf('id="fair"'));
+    assert.equal((guides.match(/<img class="card-img" [^>]*alt="[^"]+"/g) || []).length, (guides.match(/<article/g) || []).length);
+    // Every brew method of the guides has its own illustration right under its heading.
+    const methods = ['machines', 'espresso-and-moka', 'filter', 'immersion', 'cezve-and-siphon'].map((f) => read(`${pre}/guides/${f}/`)).join('');
+    const ids = [...methods.matchAll(/<h2 id="([a-z0-9-]+)">/g)].map((m) => m[1]);
+    assert.equal(ids.length, 13);
+    for (const id of ids) assert.match(methods, new RegExp(`<h2 id="${id}">[^<]*</h2><figure class="fig"><img src="/assets/art/method-${id}\\.webp" alt="[^"]+"`), `${pre}: ${id}`);
+    // Guide figures, the strip of app screens and the closing band.
+    for (const f of ['dial-in', 'read-a-coffee-bag', 'flavour-notes']) assert.match(read(`${pre}/guides/${f}/`), /<figure class="fig"><img [^>]*alt="[^"]+"/, f);
+    for (const u of ['/tester/', '/roasters/']) {
+      const strip = read(pre + u).match(/<div class="gallery" role="group" aria-label="[^"]+">(.*?)<\/div><\/div>/s);
+      assert.ok(strip, `${pre}${u}: no strip of app screens`);
+      assert.equal((strip[1].match(/class="phone" role="img"/g) || []).length, 4);
+    }
+    for (const u of ['/', '/offers/', '/roasters/']) {
+      const html = read(pre + u);
+      assert.match(html, /<section class="band pic"><img class="art" [^>]*alt=""[^>]*loading="lazy">/, `${pre}${u}: closing band`);
+      assert.match(html, new RegExp(`<section class="band pic">.*href="${pre}/tester/".*</section>\\n</main>`, 's'), `${pre}${u}: the band is the last thing before the footer`);
+    }
+    // A figure or a card picture is content: it never has an empty alt text.
+    for (const [url] of all) for (const m of read(url).matchAll(/<figure[^>]*>\s*<img\b[^>]*>|<img class="card-img"[^>]*>/g)) assert.match(m[0], /\salt="[^"]+"/, `${url}: ${m[0]}`);
+  }
+  // The pictures hold their place while loading and never widen a page.
+  assert.match(css, /\.card-img \{[^}]*aspect-ratio: 16 \/ 10; object-fit: cover;/);
+  assert.match(css, /\.gallery \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(css, /\.trio \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+});
+
 test('site: the plan section lists free and subscription features, with a 30-day start and no price', () => {
   const listSizes = {};
   for (const [lang, h] of Object.entries(home)) {
