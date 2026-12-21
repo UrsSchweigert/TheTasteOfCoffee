@@ -60,6 +60,11 @@ struct BrewGuideScreen: View {
                     .padding()
                 }
                 .accessibilityIdentifier("guide-scroll")
+                .scrollDismissesKeyboard(.interactively)
+            }
+            // The strip is an inset of the screen, not a row of the stack: the scroll content takes the room above it and
+            // above the keyboard, and the strip stays above the keyboard with Next step in reach.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !scrollsControls {
                     strip
                 }
