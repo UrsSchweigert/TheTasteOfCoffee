@@ -322,7 +322,7 @@ test('site: the legal pages say what the closed test lacks: a status sentence an
   assert.match(read('/privacy/'), /ids, numbers and your typed question, which is never kept/);
   assert.match(read('/de/privacy/'), /Kennungen, Zahlen und deine getippte Frage, die nie gespeichert wird/);
   assert.match(read('/privacy/'), /Roasters near you" screen[^]*trusted contributor/);
-  assert.match(read('/de/privacy/'), /Röstereien in deiner Nähe“[^]*vertrauenswürdiger Beitragender/);
+  assert.match(read('/de/privacy/'), /Röstereien in der Nähe“[^]*vertrauenswürdiger Beitragender/);
   assert.match(read('/privacy/'), /kept for 12 months at most, like the feedback message/);
   assert.match(read('/de/privacy/'), /höchstens 12 Monate aufbewahrt, wie die Rückmeldung/);
   // The coach rating replaces the session review; the minimum is five.
