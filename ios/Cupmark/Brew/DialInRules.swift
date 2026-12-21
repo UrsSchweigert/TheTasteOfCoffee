@@ -56,12 +56,19 @@ struct DialInRules: Equatable, Sendable {
         return rules
     }
 
+    /// The newest published vocabulary version this build knows. The file is linted against the newest published
+    /// version, which may be ahead of the bundled one (the app stays pinned until its server accepts the newer one);
+    /// the ids of the file are still checked against the bundled vocabulary below.
+    private static var newestKnownVersion: Int {
+        max(Vocabulary.version, Vocabulary.fieldRulesByVersion.keys.max() ?? Vocabulary.version)
+    }
+
     /// The rules in `data`, or nil for a file that cannot be used as a whole. A change or rule that breaks a rule of the
     /// bundled vocabulary (an unknown field, method or direction, a change the file does not define) is left out alone.
     static func decode(_ data: Data) -> DialInRules? {
         guard let file = try? JSONDecoder().decode(File.self, from: data),
               file.kind == "dialin_rules", file.version == formatVersion,
-              file.vocabularyVersion <= Vocabulary.version else {
+              file.vocabularyVersion <= newestKnownVersion else {
             return nil
         }
         var changes: [String: DialInChange] = [:]

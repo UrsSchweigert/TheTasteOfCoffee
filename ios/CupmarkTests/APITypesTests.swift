@@ -409,7 +409,7 @@ final class APITypesTests: XCTestCase {
         }
         let shelfCommunity = API.ShelfCommunity(items: shelfCommunityItems)
         let rankingPage = API.RankingPage(status: .ok, items: [rankingItem], nextCursor: "page_5")
-        // Offers (M12-T5, ADR 0081): one offer with every optional set, one without, and the status.
+        // Offers (ADR 0081): one offer with every optional set, one without, and the status.
         let offerWithCode = API.Offer(placementId: "roaster_one", offerKind: .couponCode, discount: .pct10, source: .operatorCurated, code: "SAVE10")
         let offerPlain = API.Offer(placementId: "roaster_two", offerKind: .ownShopLink, source: .coffeedb)
         let beanOffers = API.BeanOffers(offers: [offerWithCode, offerPlain])
