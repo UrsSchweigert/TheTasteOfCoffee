@@ -3694,7 +3694,7 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
 | alone (infra, done) | M15-T40 | serve the route on the coach function |
 | alone (eval, done) | M15-T41 | quality case set, never run by CI |
 | alone (docs, done) | M15-T45 | tenth free-text exception: ADR, docs, lawyer note, register text; first of the typed-question chain |
-| alone (contract) | M15-T46 | `question` field and register entry; after T45 |
+| alone (contract, done) | M15-T46 | `question` field and register entry; after T45 |
 | alone (backend) | M15-T47 | prompt, checks, nothing kept, eval cases; after T46 |
 | ios-brew | M15-T42, T43, T48 | model (with the `question` in its client), screen, then the question field |
 | alone (human) | M15-T44 | dev deploy, live run, phone check (includes the typed question) |
@@ -3755,17 +3755,6 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
 - acceptance:
   - A `human` issue holds the ticked checklist; the live run passes the threshold; the real credits per brew are measured from the dev log (token counts) and written into docs/06 and the ADR addendum, replacing the estimate.
   - The checklist also has the typed question (tenth exception): on the phone, type a question at a step (a normal one, an off-topic one, one that tries to give the coach orders, one of 300 characters); check the answer is on the step, labelled as AI, does not repeat the question, an off-topic text gets the off-topic answer, the field is empty after the step changes and after the screen closes and reopens, and the counter stops at 300. The operator checks on dev that the question text is nowhere: not in the coach function's log, not in the review list, not in the tables.
-
-### M15-T46 Contract: the `question` field of the brew step request and its register entry
-- status: in-progress
-- owner: contract-keeper
-- batch: alone (contract)
-- depends: M15-T45
-- implements: the ADR of M15-T45; ADR 0078 addendum of 2026-12-20
-- acceptance:
-  - `CoachBrewStepRequest` in `contracts/openapi.yaml` gains an optional `question`: string, `minLength` 1, `maxLength` 300, a pattern that refuses control characters including newlines, described as the tenth free-text exception, request only, never kept. No other request, and no response, gains a free-text field; unknown fields stay refused.
-  - `contracts/free-text-exceptions.json` has the tenth entry (ADR, limit 300, direction request, contract path, never kept, never in an aggregate, visibility none; the Swift files are filled by M15-T48 and the register test allows the empty list until then, or lists the planned files, whichever the register schema requires). `scripts/check-no-free-text.sh` allow-list is extended for this one field only and passes; the generated zod schemas are updated.
-  - Contract tests: 300 characters pass, 301 fail, empty fails, newline and other control characters fail, an unknown field still fails, the field is optional; a test checks the register entry matches the contract.
 
 ### M15-T47 Backend: the typed question reaches the model and is never kept
 - status: todo
