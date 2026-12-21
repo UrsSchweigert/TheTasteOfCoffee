@@ -291,7 +291,8 @@ final class BrewGuideUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15), "no keyboard after the tap")
         XCTAssertTrue(field.isHittable, "the field is covered by the keyboard")
         XCTAssertTrue(next.exists && next.isHittable, "Next step is hidden with the keyboard open")
-        XCTAssertTrue(UITestKit.scrollUntilHittable(step, in: app) || step.exists, "the step text is not in reach with the keyboard")
+        XCTAssertLessThanOrEqual(next.frame.maxY, app.keyboards.firstMatch.frame.minY, "Next step sits under the keyboard")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(step, in: app), "the step text is not in reach with the keyboard")
         XCTAssertTrue(UITestKit.scrollUntilHittable(coach, in: app), "the coach's words are not in reach with the keyboard")
         XCTAssertTrue(UITestKit.scrollUntilHittable(field, in: app), "the field is not in reach after scrolling with the keyboard")
     }
