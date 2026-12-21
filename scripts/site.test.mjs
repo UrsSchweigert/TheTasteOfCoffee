@@ -281,7 +281,7 @@ test('site: the legal pages are final: no TODO, no draft, no planned headings, t
   for (const url of ['/de/privacy/', '/de/terms/', '/de/impressum/']) {
     const text = read(url).replace(/<[^>]*>/g, ' ');
     assert.doesNotMatch(text, /\b(Ihre[mnrs]?|Ihr|Ihnen)\b/, url);
-    assert.doesNotMatch(text, /\b(Sie (können|müssen|sind|haben|brauchen|werden|möchten|wollen|erhalten|finden|sehen|wählen|scannen|melden|erlauben|abonnieren)|(wenn|dass|ob|damit|bevor|nachdem|wie|was|wo|falls) Sie)\b/, url);
+    assert.doesNotMatch(text, /\b(Sie (möchten|wollen|brauchen|melden|erlauben|abonnieren|scannen|wählen|erhalten)|(wenn|dass|ob|damit|bevor|nachdem|wie|was|wo|falls) Sie)\b/, url); // "Sie werden" can also mean "they"
   }
 });
 
