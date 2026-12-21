@@ -9,13 +9,13 @@ struct BrewGuideLaunch: Identifiable {
     let methodName: String
 }
 
-/// "Help me brew" (ADR 0078 addendum of 2026-12-20, M15-T43): the guided brew, one step at a time.
+/// "Help me brew" (ADR 0078 addendum of 2026-12-20): the guided brew, one step at a time.
 ///
 /// Each step shows its picture (as the tutorial does) and, when the coach has worded it, the coach's text with the label
 /// "Written by AI. It can be wrong." (VoiceOver reads the label first). On any failure the step shows its fixed tutorial
 /// text, with no error sentence; a safety step shows its fixed text as well. Back, Next step and Done are at least 44 pt
 /// and never wait for the coach. The credits left show as on the card. The first use shows the consent sheet. The question
-/// field (M15-T48, ADR 0109) is `BrewQuestionField`; its text is cleared when the step changes, after Ask, on Done, in the
+/// field (ADR 0109) is `BrewQuestionField`; its text is cleared when the step changes, after Ask, on Done, in the
 /// background and when the screen closes. Nothing is saved or synced; the brew is saved the same way after Done.
 ///
 /// Text never sits straight on the marble: the method's name is on a plate, the step on a card, the counter and the buttons

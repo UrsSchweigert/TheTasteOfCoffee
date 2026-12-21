@@ -72,7 +72,7 @@ enum BrewGuideQuestionText {
 ///   available shows the step's fixed tutorial text at once, with no error. A step with `safety: true` always shows its
 ///   fixed text as well.
 /// - No request goes out before the consent, nor for a person without the coach (a free person, not available).
-/// - The request is ids and numbers; the typed question (M15-T48) is a parameter of one call and is never a property.
+/// - The request is ids and numbers; the typed question is a parameter of one call and is never a property.
 ///   Answers are held here in memory and nowhere else: not in the store, the outbox, an export or a log.
 @MainActor
 @Observable

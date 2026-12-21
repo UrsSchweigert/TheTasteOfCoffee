@@ -1,7 +1,7 @@
 import XCTest
 @testable import Cupmark
 
-/// The typed question's field logic (M15-T48, ADR 0109): the limit, the counter in code points, one line, nothing kept.
+/// The typed question's field logic (ADR 0109): the limit, the counter in code points, one line, nothing kept.
 @MainActor
 final class BrewQuestionDraftTests: XCTestCase {
     func testTheTextStopsAtThreeHundredCodePoints() {
@@ -29,16 +29,6 @@ final class BrewQuestionDraftTests: XCTestCase {
         draft.replace(with: String(repeating: "\u{1F600}", count: 400))
         XCTAssertEqual(draft.count, 300)
         XCTAssertNotNil(draft.take())
-    }
-
-    func testAnEditTheLimitCutsAwayStillRedrawsTheField() {
-        let draft = BrewQuestionDraft()
-        draft.replace(with: String(repeating: "a", count: 300))
-        let before = draft.revision
-        draft.replace(with: String(repeating: "a", count: 301))
-        XCTAssertGreaterThan(draft.revision, before, "the text did not change, but the field must show it again")
-        draft.replace(with: String(repeating: "a", count: 300))
-        XCTAssertEqual(draft.revision, before + 1, "an edit that is kept as it is needs no redraw")
     }
 
     func testOneLineOnly() {

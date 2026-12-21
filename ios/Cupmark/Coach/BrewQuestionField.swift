@@ -19,8 +19,6 @@ final class BrewQuestionDraft {
     }
 
     private(set) var text = ""
-    /// Counts every edit, also one the limit cut away to nothing, so the field is drawn again and shows the clipped text.
-    private(set) var revision = 0
 
     /// The number of characters as the contract counts them: Unicode code points, not graphemes.
     var count: Int { text.unicodeScalars.count }
@@ -42,9 +40,6 @@ final class BrewQuestionDraft {
             }
         }
         let clipped = String(kept)
-        if clipped != newValue {
-            revision += 1
-        }
         if clipped != text {
             text = clipped
         }
@@ -73,11 +68,15 @@ struct BrewQuestionField: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    /// What the field shows. It mirrors the draft and goes through the draft's limit: an edit the limit cuts changes this
+    /// text twice (to the typed text, then to the clipped one), so the field is drawn again with the clipped text.
+    @State private var shown = ""
+
     private var submits: Bool { canAsk && !draft.isEmpty }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField(L10n.brewQuestionLabel, text: Binding(get: { _ = draft.revision; return draft.text }, set: { draft.replace(with: $0) }))
+            TextField(L10n.brewQuestionLabel, text: $shown)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled(true)
                 .privacySensitive()
@@ -108,6 +107,18 @@ struct BrewQuestionField: View {
                     Spacer()
                     askButton
                 }
+            }
+        }
+        .onAppear { shown = draft.text }
+        .onChange(of: shown) { _, typed in
+            draft.replace(with: typed)
+            if draft.text != typed {
+                shown = draft.text
+            }
+        }
+        .onChange(of: draft.text) { _, text in
+            if shown != text {
+                shown = text
             }
         }
         .onChange(of: draft.count) { _, count in

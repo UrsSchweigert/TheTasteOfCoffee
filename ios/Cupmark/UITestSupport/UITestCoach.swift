@@ -15,7 +15,7 @@ import Foundation
 /// `short_window`, `day_limit`, `allowance_used_up`, `not_available` (the status says available, the explanation 503s),
 /// `unusable` (502), `bad_text` (an answer text longer than the contract allows, which the app must refuse).
 ///
-/// `POST /coach/brew_steps` (Help me brew, M15-T43) answers by the same modes: every mode that refuses an explanation
+/// `POST /coach/brew_steps` (Help me brew) answers by the same modes: every mode that refuses an explanation
 /// refuses the step the same way, `offline` fails it like a lost connection, `not_coffee` answers without text, and the
 /// others answer `brewAnswerText` and use 3 credits. Every request is noted as `/coach/brew_steps#asked`. The guide waits
 /// 10 seconds between two requests; a UI test cannot, so `-CupmarkUITestBrewGuideGap <seconds>` shortens the gap.
@@ -167,7 +167,8 @@ enum UITestCoach {
             default: break
             }
             creditsLeft = max(0, creditsLeft - 3)
-            let left = max(0, (request?.stepTotal ?? 1) - (request?.stepIndex ?? 0) - 1)
+            // The cap is 12 requests a brew: what is left after this step's own request.
+            let left = max(0, 12 - (request?.stepIndex ?? 0) - 1)
             return json(API.CoachBrewStep(
                 topic: mode == "not_coffee" ? .notCoffee : .process,
                 text: mode == "not_coffee" ? nil : (mode == "bad_text" ? String(repeating: "a", count: 601) : (request?.question != nil ? brewQuestionAnswerText : brewAnswerText)),

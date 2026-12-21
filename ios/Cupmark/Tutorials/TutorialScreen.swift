@@ -185,7 +185,7 @@ struct TutorialScreen: View {
 /// text is long. The card is on `Surface`, as the onboarding's steps are: text drawn straight on the marble sits on its
 /// light veins and failed the contrast audit.
 ///
-/// "Help me brew" (M15-T43) uses the same card: `coachText` is the coach's words for the step, shown above the fixed
+/// "Help me brew" uses the same card: `coachText` is the coach's words for the step, shown above the fixed
 /// text with the AI label (VoiceOver reads the label first), and `showsText` is false when the coach's text stands in
 /// place of the fixed text.
 struct TutorialCard: View {

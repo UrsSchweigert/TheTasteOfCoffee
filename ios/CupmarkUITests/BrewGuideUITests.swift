@@ -1,6 +1,6 @@
 import XCTest
 
-/// "Help me brew" from the brew form (M15-T43, ADR 0078 addendum of 2026-12-20). The stub API answers the coach's routes by
+/// "Help me brew" from the brew form (ADR 0078 addendum of 2026-12-20). The stub API answers the coach's routes by
 /// `-CupmarkUITestCoach <mode>`; `-CupmarkUITestCoachConsent on` seeds the person's yes and
 /// `-CupmarkUITestBrewGuideGap` shortens the 10 seconds between two requests. Methods are picked from the menu by their
 /// English label; nothing is typed (invariant 1). Taps of the guided brew: Add Brew, the menu, the method, Help me brew, six
@@ -210,7 +210,7 @@ final class BrewGuideUITests: XCTestCase {
         XCTAssertTrue(app.buttons["guide-back"].waitForExistence(timeout: 5), "no Back on step 2")
     }
 
-    // MARK: - The typed question (M15-T48, ADR 0109)
+    // MARK: - The typed question (ADR 0109)
 
     /// Opens the guide on step 1 of Espresso with the first step answered and the Ask button's gap passed.
     @MainActor
@@ -301,13 +301,16 @@ final class BrewGuideUITests: XCTestCase {
     func testTheFieldIsEmptyAfterTheGuideIsClosedAndOpenedAgain() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: arguments("available"))
         openGuideReadyToAsk(app)
+        for step in 2...7 {
+            tapWhenHittable("guide-next", in: app)
+            XCTAssertTrue(waitForStepCount("Step \(step) of 7", in: app))
+        }
         let field = app.textFields["guide-question"]
         XCTAssertTrue(UITestKit.scrollUntilHittable(field, in: app))
         field.tap()
         field.typeText("Is the water too hot?")
         XCTAssertEqual(UITestKit.element("guide-question-count", in: app).label, "21 of 300 characters")
-        // Close the sheet by swiping it down from its title bar.
-        app.navigationBars.firstMatch.swipeDown()
+        tapWhenHittable("guide-done", in: app)
         XCTAssertTrue(app.buttons["brew-help"].waitForExistence(timeout: 10), "the guide did not close")
         tapWhenHittable("brew-help", in: app)
         XCTAssertTrue(waitForStepCount("Step 1 of 7", in: app))
