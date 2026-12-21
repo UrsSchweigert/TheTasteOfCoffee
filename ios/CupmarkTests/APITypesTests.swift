@@ -427,7 +427,7 @@ final class APITypesTests: XCTestCase {
         )
         let dealPlain = API.Deal(placementId: "roaster_two", offerKind: .partnerLink, source: .operatorCurated, shopName: "Other shop", title: "Other deal", shortText: "Other text.")
         let deals = API.Deals(deals: [dealFull, dealPlain])
-        // Editorial lists (M12-T30, ADR 0081): a page with a cursor and the coffees of one list.
+        // Editorial lists (ADR 0081): a page with a cursor and the coffees of one list.
         let editorialList = API.EditorialList(listId: id(9), title: "Example list", blurb: "Example blurb.", coffeeTotal: 12, free: true, editorial: true)
         let editorialListPage = API.EditorialListPage(items: [editorialList], nextCursor: "page_8")
         let editorialListCoffees = API.EditorialListCoffees(listId: id(9), beanIds: [id(1), id(2)])
