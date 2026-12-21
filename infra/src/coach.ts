@@ -67,6 +67,24 @@ export interface CoachLimits {
   readonly globalCapUsdCents: number;
 }
 
+/*
+ * Why these numbers are enough for Help me brew (about 8 requests per brew, one per step).
+ * A person has one request in flight and a 10-second spacing, so at most 6 requests a minute (0.1 per
+ * second); the brew credit window (12 credits in 3 minutes, about 4 steps at 3 credits, at most about 10 with
+ * a lean prompt) holds a real brew to 0.02 to 0.06 requests a second. API Gateway counts each route key in its
+ * own bucket, so the brew route has the whole route throttle to itself.
+ * Route throttle: prod 5 per second with burst 10 serves about 50 people at the 6-a-minute ceiling, over 80 at
+ * the window rate, and 10 people tapping in the same second. Dev 2 per second with burst 5 serves 20 people at the
+ * ceiling; there is one tester.
+ * Concurrency (shared by all four coach routes): a call takes about 3 seconds (model call) and at worst 28 seconds
+ * (the function timeout). Each person then holds a slot for 3 / 10 = 0.3 of the time at the ceiling and about
+ * 0.17 at the window rate: prod 5 slots serve about 16 people brewing at the same moment at the ceiling (about
+ * 30 at the window rate), and 5 if every call ran to the timeout; dev 2 slots serve about 6. A request over the
+ * limit gets a throttle answer, and the app shows the fixed step texts, so a full slot costs a person the coach
+ * for one step, never the brew. The monthly cap (20 USD prod) is about 700 to 950 brews, 25 to 30 a day on
+ * average, which keeps real demand well below these limits. Nothing is raised: a larger cap would raise the
+ * rate of spend before the global cap and the error brake can act.
+ */
 export const COACH_LIMITS: Readonly<Record<StageName, CoachLimits>> = {
   dev: { concurrency: 2, routeRate: 2, routeBurst: 5, globalCapUsdCents: 200 },
   prod: { concurrency: 5, routeRate: 5, routeBurst: 10, globalCapUsdCents: 2000 },
