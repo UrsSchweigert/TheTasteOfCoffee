@@ -25,6 +25,36 @@ const answering: CoachModelClient = {
     }),
 };
 
+describe('--rescore', () => {
+  it('judges the saved answers again with the current rules, counts a failed call as not answered, calls no model', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'coach-rescore-'));
+    const path = join(dir, 'report.json');
+    const good = 'Gieße gerade so viel Wasser über das Pulver, dass alles nass wird, und lass es kurz aufblühen. Du siehst, wie der Kaffee aufgeht und sein Gas abgibt. Genieße deinen V60 Kaffee.';
+    const base = { kind: 'brew', group: 'brew_middle', language: 'de', inputTokens: 0, outputTokens: 0, credits: 0, nano: 0, worstCaseNano: 0, rules: {} };
+    const outcomes = [
+      { ...base, id: 'brew-middle-v60-de', status: 'ok', passed: false, answer: JSON.stringify({ topic: 'preparation', text: good }) },
+      { ...base, id: 'brew-first-v60-de', status: 'call_failed', passed: false },
+    ];
+    writeFileSync(path, JSON.stringify({ outcomes }));
+    const { log, err, io } = capture(() => Promise.reject(new Error('no model must be made')));
+    expect(await runCli(['--rescore', path], io)).toBe(0);
+    expect(err).toEqual([]);
+    const text = log.join('\n');
+    expect(text).toContain('1 of 2 cases passed (50.00 percent');
+    expect(text).toContain('1 answered');
+    expect(text).toContain('over the answered cases only: 1 of 1 (100.00 percent)');
+    expect(text).not.toContain('V60 Kaffee');
+  });
+
+  it('refuses a file that is no report', async () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'coach-rescore-')), 'x.json');
+    writeFileSync(path, '{}');
+    const { err, io } = capture();
+    expect(await runCli(['--rescore', path], io)).toBe(2);
+    expect(err.join('')).toContain('not a report');
+  });
+});
+
 describe('the command with a fake model', () => {
   it('prints no answer text, writes the report with it (mode 0600) and exits 1 when answers fail', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'coach-eval-'));

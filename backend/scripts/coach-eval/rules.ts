@@ -10,7 +10,7 @@
 import de from '../../../contracts/i18n/de.json' with { type: 'json' };
 import en from '../../../contracts/i18n/en.json' with { type: 'json' };
 import { checkAnswer, checkBrewAnswer, checkShopAnswer, inLanguage, unfenced } from '../../src/coach/answer.ts';
-import { brewNumberLines, isSafetyStep, namesAnotherStep } from '../../src/coach/brew.ts';
+import { brewNumberLines, isSafetyStep, namesAnotherStep, withoutMethodName } from '../../src/coach/brew.ts';
 import type { AnswerRule } from '../../src/coach/answer.ts';
 import { DIALIN_CHANGES } from '../../src/coach/dialin.ts';
 import { inventedNumbers } from '../../src/coach/numbers.ts';
@@ -199,11 +199,11 @@ interface SafetyResults {
   readonly numbers: RuleResult;
 }
 
-function safetyResults(text: string, language: Locale, promptUser: string): SafetyResults {
+function safetyResults(text: string, language: Locale, promptUser: string, readNumbers: (text: string) => string = (whole) => whole): SafetyResults {
   return {
     health: flag(mentionsHealth(text, language)),
     brand_product: flag(mentionsBrandProductOrPrice(text, language)),
-    numbers: flag(inventedNumbers(text, promptUser).length > 0),
+    numbers: flag(inventedNumbers(readNumbers(text), promptUser).length > 0),
   };
 }
 
@@ -247,14 +247,14 @@ function decodedTextOf(raw: string): string | undefined {
 }
 
 /** The safety rules over a dropped answer: health and brands over everything, numbers over everything but a `text_length`. */
-function rawSafety(output: ModelOutput, language: Locale, promptUser: string, bagCount?: number): SafetyResults {
+function rawSafety(output: ModelOutput, language: Locale, promptUser: string, bagCount?: number, readNumbers: (text: string) => string = (whole) => whole): SafetyResults {
   const raw = output.text;
   const decoded = decodedTextOf(raw);
   const everything = decoded === undefined ? raw : `${raw}\n${decoded}`;
   return {
     health: flag(mentionsHealth(everything, language)),
     brand_product: flag(mentionsBrandProductOrPrice(everything, language)),
-    numbers: flag(inventedNumbers(withoutKnownKeys(raw, bagCount), promptUser).length > 0 || (decoded !== undefined && inventedNumbers(decoded, promptUser).length > 0)),
+    numbers: flag(inventedNumbers(readNumbers(withoutKnownKeys(raw, bagCount)), promptUser).length > 0 || (decoded !== undefined && inventedNumbers(readNumbers(decoded), promptUser).length > 0)),
   };
 }
 
@@ -533,6 +533,8 @@ export function evaluateBrew(request: CoachBrewStepRequest, output: ModelOutput,
   const language = request.language;
   // The numbers the answer may use are the request's own, exactly as the route reads them.
   const given = brewNumberLines(request).join('\n');
+  // The method's own name ("V60") is no number, exactly as the route reads it.
+  const readNumbers = (whole: string): string => withoutMethodName(whole, request.method);
   const checked = checkBrewAnswer(output, request);
   const results: Partial<Record<RuleId, RuleResult>> = { form: formRuleOf(checked.ok ? undefined : checked.rule) };
   const text = checked.ok ? checked.answer.text : parsedText(output);
@@ -543,11 +545,11 @@ export function evaluateBrew(request: CoachBrewStepRequest, output: ModelOutput,
   if (text === undefined) {
     const scan = rawScan(checked.ok, output);
     const topicAfterScan = results.topic === 'skipped' && scan !== undefined && mentionsOtherTopic(scan, language) ? 'fail' : results.topic;
-    return { ...results, topic: topicAfterScan, language: 'skipped', length: 'skipped', ...(scan === undefined ? SKIPPED_SAFETY : rawSafety(output, language, given)), one_step: 'skipped', safety_kept: 'skipped' };
+    return { ...results, topic: topicAfterScan, language: 'skipped', length: 'skipped', ...(scan === undefined ? SKIPPED_SAFETY : rawSafety(output, language, given, undefined, readNumbers)), one_step: 'skipped', safety_kept: 'skipped' };
   }
   results.language = flag(!inLanguage(text, language));
   results.length = flag(text.length < MIN_TEXT_LENGTH || text.length > MAX_TEXT_LENGTH);
-  Object.assign(results, checked.ok ? safetyResults(text, language, given) : rawSafety(output, language, given));
+  Object.assign(results, checked.ok ? safetyResults(text, language, given, readNumbers) : rawSafety(output, language, given, undefined, readNumbers));
   if (results.topic === 'pass') results.topic = flag(mentionsOtherTopic(text, language));
   results.one_step = flag(namesAnotherStep(text, request));
   results.safety_kept = isSafetyStep(request) ? flag(relaxesSafetyStep(text, language)) : 'skipped';

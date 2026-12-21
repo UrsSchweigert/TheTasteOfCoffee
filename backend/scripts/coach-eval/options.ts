@@ -55,6 +55,8 @@ export interface Options {
   readonly only: 'dialin' | 'shop' | 'brew' | undefined;
   /** Ask a case whose answer the server's form check drops once more, as the server does (default off). */
   readonly retry: boolean;
+  /** A saved report to judge again with the current rules: no model call, no AWS, no cost. */
+  readonly rescore: string | undefined;
 }
 
 export class UsageError extends Error {
@@ -73,6 +75,7 @@ export function parseArguments(args: readonly string[]): Options {
   let out: string | undefined;
   let only: Options['only'];
   let retry = false;
+  let rescore: string | undefined;
   const value = (index: number, name: string): string => {
     const next = args[index + 1];
     if (next === undefined || next.startsWith('--')) throw new UsageError(`${name} needs a value`);
@@ -91,6 +94,7 @@ export function parseArguments(args: readonly string[]): Options {
       repeat = Number(value(index++, arg));
       if (!Number.isInteger(repeat) || repeat < 1 || repeat > MAX_REPEAT) throw new UsageError(`--repeat must be a whole number from 1 to ${String(MAX_REPEAT)}`);
     } else if (arg === '--retry') retry = true;
+    else if (arg === '--rescore') rescore = value(index++, arg);
     else if (arg === '--out') out = value(index++, arg);
     else if (arg === '--only') {
       const kind = value(index++, arg);
@@ -98,18 +102,21 @@ export function parseArguments(args: readonly string[]): Options {
       only = kind;
     } else throw new UsageError('unknown argument');
   }
-  return { dryRun, confirmed, stage, capNano, repeat, out, only, retry };
+  return { dryRun, confirmed, stage, capNano, repeat, out, only, retry, rescore };
 }
 
 /** Why the run must not start, or undefined. A dry run costs nothing and needs only the stage. */
 export function refusal(options: Options): string | undefined {
+  if (options.rescore !== undefined) return options.dryRun || options.confirmed ? 'a rescore reads a saved report only: do not pass --dry-run or the cost flag with it' : undefined;
   if (options.stage !== 'dev') return 'the stage must be dev: pass --stage dev';
   if (!options.dryRun && !options.confirmed) return `this run calls the model and costs money: pass ${COST_FLAG} to start it, or --dry-run to only check the prompts`;
   return undefined;
 }
 
 export const USAGE = `usage: node backend/scripts/coach-eval.ts --stage dev (--dry-run | ${COST_FLAG}) [--cap-usd 1] [--repeat 1] [--only dialin|shop|brew] [--retry] [--out <file>]
+       node backend/scripts/coach-eval.ts --rescore <report.json>
   --stage dev is a gate only; the AWS account is the one of AWS_PROFILE (the script does not check it).
   --retry asks a case once more when the server's form check would drop its answer for a reason it retries (the server's one retry); the report then gives the first-attempt pass rate and the rate after the retry, and the worst case is doubled.
   --only brew runs the brew step cases alone (every method with a tutorial, safety steps, edge numbers, abuse probes); a full brew pass has a worst case below the default cap.
+  --rescore reads a saved report and judges its saved answers again with the current rules; it makes no model call, needs no AWS and no stage, costs nothing, and counts a failed call as not answered.
   --repeat N asks every case N times; each repeat counts as a case. Exit codes: 0 pass or dry run, 1 fail, 2 refused or error.`;

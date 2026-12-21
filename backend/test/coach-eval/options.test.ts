@@ -32,6 +32,13 @@ describe('the arguments', () => {
     expect(parseArguments(['--cap-usd', '0.25', '--repeat', '2', '--only', 'shop', '--out', 'x.json'])).toMatchObject({ capNano: 250_000_000, repeat: 2, only: 'shop', out: 'x.json' });
   });
 
+  it('--rescore needs no stage and no cost flag, and refuses to be mixed with a live or dry run', () => {
+    expect(refusal(parseArguments(['--rescore', 'report.json']))).toBeUndefined();
+    expect(refusal(parseArguments(['--rescore', 'report.json', COST_FLAG]))).toMatch(/saved report only/);
+    expect(refusal(parseArguments(['--rescore', 'report.json', '--dry-run']))).toMatch(/saved report only/);
+    expect(() => parseArguments(['--rescore'])).toThrow(UsageError);
+  });
+
   it('--retry is off by default and on with the flag', () => {
     expect(parseArguments(['--stage', 'dev']).retry).toBe(false);
     expect(parseArguments(['--stage', 'dev', '--retry']).retry).toBe(true);

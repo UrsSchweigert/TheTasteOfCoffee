@@ -398,6 +398,13 @@ describe('the brew content checks', () => {
     expect(check(text('enjoy your V60 coffee'), v60)).toMatchObject({ ok: true });
   });
 
+  it('the next step named at the end of the weighing step is dropped by the server ("before you lock it in")', () => {
+    const weigh = brewRequest({ step: 'weigh_dose', step_index: 1, dose_dg: 50, water_g: 10 });
+    expect(namesAnotherStep('Weigh out 5.0 g of ground coffee and add it to your portafilter. Make sure you have the right amount before you lock it in.', weigh)).toBe(true);
+    expect(check('Weigh out 5.0 g of ground coffee and add it to your portafilter. Make sure you have the right amount before you lock it in.', weigh)).toEqual({ ok: false, rule: 'other_step' });
+    expect(check('Weigh out 5.0 g of ground coffee and add it to your portafilter, so the amount is right for your recipe.', weigh)).toMatchObject({ ok: true });
+  });
+
   it('the allowance of the flush step covers only that step: it does not widen any other step', () => {
     expect(namesAnotherStep('Reinige und wärme die Gruppe auf.', { method: 'espresso', step: 'pull_shot' })).toBe(true);
   });

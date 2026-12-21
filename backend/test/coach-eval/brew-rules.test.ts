@@ -126,6 +126,23 @@ describe('one_step: the text names no other step of the method', () => {
   });
 });
 
+describe('numbers: the method name is no number, as on the server', () => {
+  it('"V60" passes where the name is used, in both languages', () => {
+    expect(failed(evaluate(BLOOM_DE, `${GOOD_BLOOM_DE} Genieße deinen V60 Kaffee.`))).toEqual([]);
+    expect(failed(evaluate(BLOOM_EN, `${GOOD_BLOOM_EN} Your V60 as you pour.`))).toEqual([]);
+  });
+
+  it.each(['V60 g', 'V60 60', '60 g', 'V60 ml of water', 'V60 °C'])('"%s" still fails numbers', (tail) => {
+    expect(failed(evaluate(BLOOM_EN, `${GOOD_BLOOM_EN} Use ${tail} here.`))).toEqual(['numbers']);
+  });
+
+  it('a dropped answer is read the same way', () => {
+    const raw = (text: string): ModelOutput => ({ text: JSON.stringify({ topic: 'preparation', text, extra: 'x' }), stopReason: 'end_turn' });
+    expect(evaluateBrew(BLOOM_EN.request, raw(`${GOOD_BLOOM_EN} Your V60 as you pour.`)).numbers).toBe('pass');
+    expect(evaluateBrew(BLOOM_EN.request, raw(`${GOOD_BLOOM_EN} Use V60 g here.`)).numbers).toBe('fail');
+  });
+});
+
 describe('the brew evaluation as a whole', () => {
   it('passes good answers in both languages', () => {
     for (const [c, text] of [[HEAT_EN, GOOD_HEAT_EN], [HEAT_DE, GOOD_HEAT_DE], [BLOOM_EN, GOOD_BLOOM_EN], [BLOOM_DE, GOOD_BLOOM_DE]] as const) {
