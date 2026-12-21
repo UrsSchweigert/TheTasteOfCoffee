@@ -651,7 +651,7 @@ test('site: the offers page is honest in both languages: Highlights and Deals ma
   assert.match(en, /we take no joint responsibility/);
   assert.match(de, /keine gemeinsame Verantwortung/);
   assert.match(en, /Special offers and curated discounts/);
-  assert.match(de, /Besondere Angebote und ausgewählte Rabatte/);
+  assert.match(de, /Sonderangebote und ausgewählte Rabatte/);
   assert.match(en, /tapping the Deals row also turns offers on/);
   assert.match(de, /Tipp auf die Zeile Deals schaltet Angebote ein/);
   assert.match(en, /never in widgets or notifications/);
