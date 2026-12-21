@@ -4556,3 +4556,137 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
 - needs: human. After the lawyer's go: the approved words go into the privacy and terms pages (`site/index.html`, `site/de/index.html`, a pull request the lead prepares), the owner enters the App Privacy answers in App Store Connect, and the owner agrees to turn the server switch on in prod (parameter value, owner's prod approval as for any prod deploy) and to build the app with the build switch on. The retired opt-in text stays on the pages until then. A `human` issue lists these steps.
 - acceptance:
   - The pages, the App Privacy answers and both switches match the approved text on the same day; the owner has read the dev run first; a test in `scripts/site.test.mjs` pins the changed page text if the counts there change.
+
+
+---
+
+## M21 Minimum of 5 distinct raters (owner decision 2026-12-21: invariant 4 goes from 3 to 5; supersedes the number of ADR 0079)
+
+Goal: every aggregate, community number, ranking and top recipe needs 5 distinct raters, in the contract, the backend, the app, the docs and the site. `MIN_RATERS` in `backend/src/aggregation/config.ts` is the one source on the server; `CommunityState.minimumRaters` is the one copy in the app; no test or document invents a new hard-coded 5 (tests import the constant or use `MIN_RATERS - 1`). Not changed: `TOP_MIN_METHOD_RATERS` = 20 (quality floor, ADR 0047), the burst rule (5 brews in 60 seconds, ADR 0035, anti-abuse), `STRAIGHT_LINING_MIN_BREWS`, and the operator-only shelf statistics of ADR 0086 (exact numbers below the minimum, admin panel only).
+
+Reading (checked by search on 2026-12-21; do not trust it, search again at the start of each task): server: `config.ts` (MIN_RATERS), used by `rebuild/rebuild.ts` (an item below it is not written), `repository/aggregate-read.ts` (the read side: "withheld below MIN_RATERS", so stored items with 3 or 4 raters are hidden at once on deploy), `aggregate-repository.ts`, `ranking-read.ts`, `api/community.ts`, `api/rankings.ts`, `api/top-recipes.ts`. The nightly rebuild does not need to delete stored items: it stops writing items below the minimum, old ones age out after `MAX_AGE_DAYS` (3) and the read side already withholds them. No data is deleted. Ranking lists (written by the rebuild) filter through `readAggregate`, so a bean with 3 or 4 raters leaves the list at once on the read side and for good after the next nightly run. Tests with 3 or 4 hard-coded: `backend/test/aggregation/{config,beans,brew-move,rebuild,rebuild-oracle-examples,top-groups}.test.ts`, `support/oracle.ts`, `oracle-fixture.ts`, `backend/test/api/{community,rankings,shelf-community,top-recipes}.test.ts`, `backend/test/repository/{aggregate-batch-read,aggregate-repository,aggregate-structure,top-aggregate}.test.ts`, `backend/test/integration/community.test.ts`, `backend/test/handlers/nightly-sharing.test.ts`, `backend/test/replay/{history.ts,replay.test.ts}`, `backend/test/seed-dev-test-data.test.ts`. Contract: `contracts/openapi.yaml` (`RaterTotal.minimum: 3` and about 14 descriptions "3 raters"), `contracts/admin.openapi.yaml` (the sentence about the exception), `contracts/README.md`, `contracts/test/{openapi,shelf-community,admin,shelf-stats}.test.mjs`, generated schemas and `ios/Cupmark/Generated/API.swift`. Dev: `scripts/seed-dev-test-data.mjs` has its own `MIN_RATERS = 3` (a second copy; `--raters` must be 3 to MAX) and ADR 0085 says 3. App: `CommunityState.swift` (`minimumRaters = 3`, used by `ShelfCommunity`, `ExploreBeanModel`, `ExploreRankingsModel`), comments in `ExploreBeanScreen`, `ExploreScreen`, `ShelfCommunityPanel`; `Localizable.xcstrings` (about 29 hits: "at least 3 people/raters", "Gezeigt, sobald mindestens 3 Personen bewertet haben", the two consent texts and the roaster sentence, the ranges footnote, the explore footer, the sharing-agreement strings), `ios/README.md`, tests `NotEnoughRatersTests`, `CommunityNumbersTests`, `ShelfCommunityTests`, `CoffeeAveragesDiagramTests`, `WhatsNewTests`, UI tests `ExploreUITests`, `CommunityNumbersUITests`, `CommunityBeforeRatingUITests`, `SmallPhoneLayoutUITests`, `RoastersNearMeUITests`. Docs: `CLAUDE.md` (invariant 4), `.claude/agents/backend-engineer.md` line 18, `.claude/agents/reviewer.md` line 21, `docs/02-usp.md`, `docs/04-specification.md` (about 15 lines), `docs/05-system-design.md` (about 6), `docs/08-monetization-strategy.md` (coverage gate and ranking rule), `docs/design/{community-on-your-bags,sharing-always-on-texts,privacy-lawyer-checklist}.md`, `backend/README.md`, `admin/README.md`, `ios/README.md`, `contracts/README.md`. Site: `site/{index,privacy,terms}` and `site/de/...` (say "three different people") and `scripts/site.test.mjs` (asserts "three"). Old What's new text of release 1 ("once three of them have rated", `whats_new.r1.*`) is history and stays.
+
+ADRs: new ADR 0111 (check the highest number at the start; 0109 on 2026-12-21) supersedes the number in ADR 0079 (0079 stays, status line "superseded in part by 0111"; the privacy trade-off section is repeated for 5, which is safer than 3, so the trade-off gets weaker, not worse). Addendum (one line, "the number is 5 since ADR 0111"): 0086 (its exception reads "below 3 people"; it stays an exception to the new minimum), 0098 (3 quoted three times), 0081 (roaster combined numbers "at least 3"), 0083 (the launch text "from 3 distinct raters"), 0093 and 0094 (invariant list "3 raters. Unchanged"), 0085 (made-up raters), 0102 (quotes 3 four times). No addendum (a pointer in ADR 0079 is enough, they already say "ADR 0079 supersedes"): 0053, 0087 (superseded by 0102), 0073, 0089, 0104, 0105 and the ten ADRs named in 0079's "supersedes in part" line.
+
+What a person sees: a coffee that had 3 or 4 raters shows the existing "not enough ratings" state, with no number, no count and no ring, because the server never sends a count below the minimum (ADR 0098) and the app guard (`minimumRaters`) also hides an older cached answer. Under the bags on the shelf nothing shows (owner 2026-12-18, `ShelfCommunity`). Wording of the sentence (proposed, en/de, du form): "Community numbers appear once 5 people have rated this coffee." / "Community-Werte erscheinen, sobald 5 Personen diesen Kaffee bewertet haben." The footers: "Shown when at least 5 people rated." / "Gezeigt, sobald mindestens 5 Personen bewertet haben." In the first weeks fewer coffees have numbers and each appears later, so the community feels emptier at the start (ADR 0083 already treats "empty at launch" as the normal case, "community data is growing").
+
+### M21-T1 Decision record and wording proposal for the invariant
+- status: todo
+- owner: contract-keeper (docs only)
+- batch: alone
+- depends: none
+- implements: owner decision 2026-12-21; ADR 0079; CLAUDE.md invariant 4
+- needs: human (owner): the owner's go for the text of CLAUDE.md invariant 4 and of the two `.claude/agents/` lines (agents never edit CLAUDE.md or `.claude/` on their own; the lead commits the owner's change when asked). The ADR may merge before that go.
+- acceptance:
+  - `docs/decisions/0111-minimum-of-5-distinct-raters.md` (number checked at the start): status accepted, date 2026-12-21, decided by owner; context, decision (5 distinct raters for every aggregate endpoint, item and part, no exception except the operator-only shelf statistics of ADR 0086), what does not change (the 20 of ADR 0047, the burst rule, ADR 0086), privacy trade-off, alternatives (stay at 3), consequences (fewer coffees with numbers at the start, no cloud cost), transition (read side hides 3 and 4 at once, no stored data is deleted, rankings follow after the next nightly run).
+  - ADR 0079 status line reads "superseded in part by ADR 0111 (the number)"; the one-line addenda listed in the milestone header are added to 0081, 0083, 0085, 0086, 0093, 0094, 0098, 0102; `docs/decisions/README.md` index updated.
+  - The exact proposal for the owner, written into the task note and the pull request body, not applied: CLAUDE.md invariant 4 first sentence "**Aggregates need 5 distinct raters** before any endpoint returns them. One exception, decided by the owner on 2026-12-09 (ADR 0086): the operator-only per-coffee shelf statistics on the admin panel, exact numbers also below 5 people, ..." (rest unchanged; ADR 0111 named after 0079); `.claude/agents/backend-engineer.md` line 18 "nothing below 5 distinct raters"; `.claude/agents/reviewer.md` line 21 "Any aggregate returned below 5 raters".
+  - `scripts/check-no-free-text.sh` and `scripts/backlog.test.mjs` pass.
+
+### M21-T2 Contract: the minimum of 5 in the API description
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract change)
+- depends: M21-T1
+- implements: ADR 0111; docs/04 (community numbers); `contracts/openapi.yaml`
+- acceptance:
+  - `RaterTotal.minimum` is 5 and every description in `contracts/openapi.yaml` that says "3 raters" or "at least 3 distinct raters" (about 14 places: bean community, top recipes, rankings, shelf community, intensities, status texts) says 5; `contracts/admin.openapi.yaml` keeps its exception sentence ("also below 5 people"); API version bumped (minor); `contracts/README.md` updated.
+  - The generated schemas and `ios/Cupmark/Generated/API.swift` are regenerated, not edited by hand; `contracts/test/*.test.mjs` that assert a number assert 5 (read from the one place the check script uses, or the schema), and a response example with `raters` 3 or 4 is rejected by the schema test.
+  - Search of `contracts/` for "3 raters", "three raters" and "at least 3" finds only unrelated hits (for example "at most 3 notes").
+  - Tests: `npm test` in `contracts/`, the openapi check, `scripts/ios-api.test.mjs`.
+
+### M21-T3 Backend: MIN_RATERS is 5 and the aggregation tests follow the constant
+- status: todo
+- owner: backend-engineer
+- batch: alone (touches aggregation and the nightly)
+- depends: M21-T2
+- implements: ADR 0111; docs/05 (aggregation); `backend/src/aggregation/config.ts`
+- acceptance:
+  - `MIN_RATERS = 5` in `config.ts` (comment names ADR 0111 and 0079); `TOP_MIN_METHOD_RATERS` stays 20; no other file under `backend/src/` writes the number (the existing grep test is extended to MIN_RATERS).
+  - Tests under `backend/test/aggregation/` (config, beans, brew-move, rebuild, rebuild-oracle-examples, top-groups, `support/oracle.ts`, `oracle-fixture.ts`) import `MIN_RATERS` and use `MIN_RATERS - 1` / `MIN_RATERS` for the edge; the oracle fixtures are rebuilt for the new edge and agree with the rebuild; `config.test` asserts the value 5 once (that is the one place a literal 5 is allowed).
+  - The rebuild writes no item with 3 or 4 raters; a stale stored item with 3 or 4 raters is not deleted by the rebuild (test) and is withheld by the read side (task T4).
+  - `npm test` in `backend/` and `infra/` pass; `cdk synth` succeeds.
+
+### M21-T4 Backend: read side, rankings and API tests at the new edge
+- status: todo
+- owner: backend-engineer
+- batch: with M21-T3 only if the diff stays reviewable; else alone
+- depends: M21-T3
+- implements: ADR 0111; docs/05 (read path, rankings, community); ADR 0098
+- acceptance:
+  - Tests under `backend/test/repository/` (aggregate-batch-read, aggregate-repository, aggregate-structure, top-aggregate), `backend/test/api/` (community, rankings, shelf-community, top-recipes), `backend/test/integration/community.test.ts`, `backend/test/handlers/nightly-sharing.test.ts` and `backend/test/replay/` use `MIN_RATERS`, never a literal 3, 4 or 5 for this rule.
+  - A stored bean item and a stored method item with `MIN_RATERS - 1` raters (including 3 and 4 written by the old rule) are `not_enough_ratings` on `GET /beans/{id}/community` and absent from the rankings, with no number and no count; each optional part (buy-again, each intensity, notes, each recipe parameter) is left out below `MIN_RATERS` while the rest is served; a top recipe part follows the same rule.
+  - A ranking list written before the deploy (items with 3 or 4 raters) is served without those beans.
+  - `npm test` in `backend/`; `scripts/check-no-free-text.sh` passes.
+
+### M21-T5 Dev seed tool and made-up raters (ADR 0085)
+- status: todo
+- owner: backend-engineer
+- batch: alone
+- depends: M21-T3
+- implements: ADR 0085; ADR 0111; `scripts/seed-dev-test-data.mjs`
+- acceptance:
+  - The tool has no second copy of the number: it reads `MIN_RATERS` from `backend/src/aggregation/config.ts` (if Node 22 cannot import the file from a script, a test asserts the script's value equals the config's and the script says so); `--raters` is refused below the minimum; the default and the help text follow.
+  - `backend/test/seed-dev-test-data.test.ts` covers `MIN_RATERS - 1` refused and `MIN_RATERS` accepted.
+  - ADR 0085 text says "5 distinct raters" (addendum already in T1) and the tool's header comment too.
+  - Tests only; the tool is not run against AWS in this task.
+
+### M21-T6 Docs and READMEs: the number in the product documents
+- status: todo
+- owner: contract-keeper (docs only)
+- batch: alone
+- depends: M21-T1
+- implements: ADR 0111; docs/02, docs/04, docs/05, docs/08
+- acceptance:
+  - `docs/02-usp.md`, `docs/04-specification.md`, `docs/05-system-design.md`, `docs/design/community-on-your-bags.md`, `docs/design/sharing-always-on-texts.md`, `backend/README.md`, `admin/README.md`, `ios/README.md`, `contracts/README.md` say 5 where they mean this rule; `docs/04` keeps the sentence "so one user cannot be read out of a part" correct for 5; the ADR-0086 exception sentences say "below 5".
+  - `docs/08-monetization-strategy.md`: the ranking rule and the coverage-gate figures are NOT changed here (a product decision, see Proposed additions); only the plain statement of the rule is.
+  - Historical task text, ADR bodies and `backlog/DONE.md` are not edited.
+  - A search of `docs/` (without `docs/decisions/` and `backlog/`) for "3 distinct", "three raters", "at least 3" finds only unrelated hits.
+
+### M21-T7 iOS: the one constant, the texts and the empty states
+- status: todo
+- owner: ios-engineer
+- batch: with M21-T8 (one macOS run)
+- depends: M21-T2, M21-T3
+- implements: ADR 0111; docs/04 (community numbers); ADR 0098
+- acceptance:
+  - `CommunityState.minimumRaters` is the only number in the app for this rule: it equals `RaterTotal.minimum` of the contract (a unit test reads `contracts/openapi.yaml` or the generated value and fails on a mismatch); `ShelfCommunity`, `ExploreBeanModel` and `ExploreRankingsModel` keep using it; no other `>= 3` for this rule (search).
+  - Every string and comment that names the number says 5 in en and de (du form): the not-enough-ratings sentence, "Shown when at least 5 people rated.", the recipe-range footnote, the roaster sentence, the consent and sharing-agreement texts; the string audit passes; the strings are changed together, none is left saying 3. The release 1 What's new lines stay.
+  - A coffee served with `raters` 3 or 4 (an old cached or stubbed body) shows the not-enough-ratings state with no number; 5 shows the numbers; unit tests at `minimumRaters - 1` and `minimumRaters` for the bean page, the confirm screen, the give-to-get overall-only state, the ranking list and the shelf panel (nothing under the bag).
+  - What's new entry for the release; `scripts/check-whats-new.mjs` passes; VoiceOver sentence checked by the accessibility audit.
+  - Mac: the `ios` job, the unit tests named above and the smoke set (`scripts/local-check.sh --ui-smoke`). Status `needs-mac-verification` on Linux.
+
+### M21-T8 iOS UI tests and fixtures at the new edge
+- status: todo
+- owner: ios-engineer
+- batch: with M21-T7
+- depends: M21-T7
+- implements: ADR 0111; docs/04
+- acceptance:
+  - `ExploreUITests`, `CommunityNumbersUITests`, `CommunityBeforeRatingUITests`, `SmallPhoneLayoutUITests`, `RoastersNearMeUITests` and the stub-server fixtures they use are changed to the new number (not weakened): a coffee with 4 raters shows the empty state, one with 5 shows numbers; the footer fits on the smallest phone in en and de.
+  - `ios/README.md` states the number once, pointing at `minimumRaters`.
+  - Mac: the touched UI tests and the smoke set.
+
+### M21-T9 Site pages, site test and lawyer checklist
+- status: todo
+- owner: contract-keeper (text only)
+- batch: alone
+- depends: M21-T1
+- implements: ADR 0111; `site/` (en and de); M2-T187 (this task replaces its site and checklist part; M2-T187 stays as the lawyer check)
+- needs: human (owner): the lawyer check of the changed number is an owner action (one line in the lawyer letter, not blocking, owner 2026-12-10: build and test as if ok). Upload of the site to prod is the lead's own call (owner 2026-12-10); no domain name is written in the backlog or pull request.
+- acceptance:
+  - `site/index.html`, `site/privacy/`, `site/terms/` and the `site/de/` pages say "at least five different people" / "mindestens fünf verschiedene Personen" where they said three; `scripts/site.test.mjs` asserts the new text (the three places that match "three different people"); the privacy and terms text otherwise unchanged.
+  - `docs/design/privacy-lawyer-checklist.md`: the roaster line and the entry of M2-T187 say 5, with the question "is a mean of 5 pseudonymous ratings anonymous enough" and the old rules (5, then 3, then 5) for comparison; status "open, lawyer check, not blocking".
+  - Tests: `scripts/site.test.mjs`, `scripts/check-no-free-text.sh`.
+
+### M21-T10 Dev rollout and owner list
+- status: todo
+- owner: backend-engineer (dev only, by the lead session under ADR 0054)
+- batch: alone
+- depends: M21-T3, M21-T4, M21-T5, M21-T7
+- implements: ADR 0111; ADR 0054; ADR 0085
+- needs: human (owner) for prod only: the prod deploy of the server and the app (`deploy.yml -f stage=prod`) is approved by the owner each time; nothing in this task touches prod. A GitHub issue with label `human` carries: the CLAUDE.md and agent-file go (T1), the lawyer line (T9), the prod deploy.
+- acceptance:
+  - Dev server deployed (lead approves the dev deploy); the nightly rebuild run once; on dev a coffee with 3 or 4 raters is served as not enough ratings and is out of the rankings, one with 5 shows numbers (checked with the seed tool at `--raters` 4 and 5, then `--remove --apply` as ADR 0085 allows).
+  - The made-up raters on dev below 5 are removed or topped up with the tool; the result is written in the task note.
+  - The issues of the owner list are created or updated, none duplicated.
