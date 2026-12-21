@@ -413,7 +413,7 @@ final class APITypesTests: XCTestCase {
         let offerWithCode = API.Offer(placementId: "roaster_one", offerKind: .couponCode, discount: .pct10, source: .operatorCurated, code: "SAVE10")
         let offerPlain = API.Offer(placementId: "roaster_two", offerKind: .ownShopLink, source: .coffeedb)
         let beanOffers = API.BeanOffers(offers: [offerWithCode, offerPlain])
-        // Deals (M12-T51, ADR 0093): one deal with every optional set, one without.
+        // Deals (ADR 0093): one deal with every optional set, one without.
         let dealFull = API.Deal(
             placementId: "roaster_one",
             offerKind: .couponCode,
