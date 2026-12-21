@@ -216,6 +216,7 @@ const INDEX_EXPORTS: readonly string[] = [
   'captureVisitPartition',
   'catalogueCoffeeBeanKey',
   'coachBrakeKey',
+  'coachBrewSessionKey',
   'coachReviewDayRange',
   'coachReviewIndexKey',
   'coachReviewPartition',

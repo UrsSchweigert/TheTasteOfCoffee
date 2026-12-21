@@ -339,3 +339,5 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
 **Cost.** ESTIMATE, not measured: docs/06, "Help me brew". The owner accepted it on 2026-12-20; the global cap of 20 USD (prod) and 2 USD (dev) is shared with the other routes and still bounds everything.
 
 **Order of work.** Contract first (M15-T37), then the server route and prompt (M15-T38), the brew cap and windows in the store (M15-T39), the route in the function (M15-T40), the quality cases (M15-T41), the app model and screen (M15-T42, T43), then a dev run by a human (M15-T44). Prod stays off until M15-T15 and the lawyer's check (M15-T14).
+
+**Implementation decisions of M15-T39 (2026-12-21).** The brew route has its own counters (`brewDay`, `brewDayUnits`, `brewWindow`) next to the shared ones, because one shared 6-credit window would let one brew block every explanation for 3 minutes. The brew session lives 3 hours (`brew_session_seconds` 10800) from its first step, not sliding. The month allowance, the global cap, the lock and the spacing stay shared. The per-brew cap of 12 steps is a guard of the normal path; the brew windows are the hard bound.

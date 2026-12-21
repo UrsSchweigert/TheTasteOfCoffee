@@ -106,6 +106,11 @@ export function coachConfig(stage: StageName): Readonly<Record<string, string | 
     brake_failures: 5,
     brake_window_seconds: 60,
     brake_seconds: 300,
+    brew_window_credits: 12,
+    brew_window_seconds: 180,
+    brew_day_credits: 100,
+    brew_step_cap: 12,
+    brew_session_seconds: 10_800,
   };
 }
 

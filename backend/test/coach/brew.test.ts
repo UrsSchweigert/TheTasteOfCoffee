@@ -13,7 +13,7 @@ import type { CoachModelClient, CoachModelRequest, CoachModelResponse } from '..
 import { PromptTooLargeError } from '../../src/coach/prompt.ts';
 import { CoachBrewStepSchema, CoachErrorSchema } from '../../src/generated/contract.ts';
 import type { CoachBrewStepRequest } from '../../src/generated/contract.ts';
-import { CoachRepository, userPk } from '../../src/repository/index.ts';
+import { CoachRepository, coachBrewSessionKey, userPk } from '../../src/repository/index.ts';
 import { verifiedUserId } from '../events.ts';
 import { FakeStore } from '../api/fake-store.ts';
 import { ALICE_SUB, BOB_SUB, apiEvent, harness } from '../api/helpers.ts';
@@ -25,6 +25,13 @@ import { answerText, captureOutput, testConfig } from './support.ts';
 const T0 = new Date('2026-12-20T10:00:00.000Z');
 const ALICE = verifiedUserId(ALICE_SUB);
 const SESSION = '01HZX3V9K5M7N2P4Q6R8S0T1VW';
+const T0_SECONDS = Math.floor(T0.getTime() / 1000);
+const SESSION_SECONDS = 3 * 60 * 60;
+
+/** Alice's brew session SESSION, started at T0 with `steps` coach steps asked. */
+function seedSession(table: FakeTable, steps = 0, sub = ALICE_SUB, session = SESSION): void {
+  table.put({ ...coachBrewSessionKey(verifiedUserId(sub), session), type: 'COACH_BREW', steps, expires_at: T0_SECONDS + SESSION_SECONDS });
+}
 
 const TEXT_EN = 'Start the shot with the cup on the scale and watch the weight rise toward 36 g. Stop when you have the amount of water in your recipe, after about 28 seconds.';
 const TEXT_DE = 'Starte den Bezug mit der Tasse auf der Waage und beobachte, wie das Gewicht auf 36 g steigt. Stoppe, wenn du die Wassermenge deines Rezepts erreicht hast, nach etwa 28 Sekunden.';
@@ -104,9 +111,13 @@ function world(options: { access?: Access; consent?: { ai_coach?: boolean; coach
   };
   const h = harness({ store, now: () => new Date(clock), retryDelayMs: () => 0, coach: deps });
   profile(store, ALICE_SUB, options.access ?? 'paid', options.consent ?? { ai_coach: true });
+  // Most tests ask a later step of a brew Alice started at T0 (SESSION, no step asked yet).
+  seedSession(table);
   return {
     h,
     table,
+    /** The coach items as the world starts: Alice's brew session and nothing else. */
+    initial: JSON.stringify([...table.items.entries()].filter(([key]) => key.includes('COACH'))),
     model,
     store,
     coach,
@@ -389,7 +400,7 @@ describe('POST /coach/brew_steps: the order of checks, each refusal without a mo
     const w = world({ access });
     expectRefusal(await w.post({ junk: true }), 403, 'not_entitled');
     expect(w.model.calls).toHaveLength(0);
-    expect(coachItems(w)).toBe('[]');
+    expect(coachItems(w)).toBe(w.initial);
   });
 
   it('a caller without a profile: not_entitled', async () => {
@@ -404,7 +415,7 @@ describe('POST /coach/brew_steps: the order of checks, each refusal without a mo
     const w = world({ consent });
     expectRefusal(await w.post({ junk: true }), 403, 'no_consent');
     expect(w.model.calls).toHaveLength(0);
-    expect(coachItems(w)).toBe('[]');
+    expect(coachItems(w)).toBe(w.initial);
   });
 
   it.each([
@@ -436,14 +447,14 @@ describe('POST /coach/brew_steps: the order of checks, each refusal without a mo
     expect(response.status).toBe(400);
     expect(response.result.body).toBeUndefined();
     expect(w.model.calls).toHaveLength(0);
-    expect(coachItems(w)).toBe('[]');
+    expect(coachItems(w)).toBe(w.initial);
   });
 
   it('a prompt above the input bound: 400, nothing reserved', async () => {
     const w = world({ config: testConfig({ input_token_bound: 100 }) });
     expect((await w.post()).status).toBe(400);
     expect(w.model.calls).toHaveLength(0);
-    expect(coachItems(w)).toBe('[]');
+    expect(coachItems(w)).toBe(w.initial);
   });
 
   it('a query string or a non-JSON body: 400', async () => {
@@ -469,7 +480,8 @@ describe('POST /coach/brew_steps: the order of checks, each refusal without a mo
 
   it('the day limit, the month allowance and the global cap refuse before the model', async () => {
     const day = world();
-    day.table.put({ pk: userPk(ALICE), sk: 'COACH#STATE', type: 'COACH_STATE', rev: 1, month: '2026-12', monthUnits: 60_000, day: '2026-12-20', dayUnits: 60_000, window: [], expires_at: 1 });
+    // The brew route's own day: 100 credits (the explanation routes' 60 do not stop it).
+    day.table.put({ pk: userPk(ALICE), sk: 'COACH#STATE', type: 'COACH_STATE', rev: 1, month: '2026-12', monthUnits: 100_000, day: '2026-12-20', dayUnits: 0, window: [], brewDay: '2026-12-20', brewDayUnits: 100_000, expires_at: 1 });
     expectRefusal(await day.post(), 429, 'day_limit');
 
     const month = world({ access: 'trial' });
@@ -483,15 +495,19 @@ describe('POST /coach/brew_steps: the order of checks, each refusal without a mo
     for (const w of [day, month, cap]) expect(w.model.calls).toHaveLength(0);
   });
 
-  it('the 3-minute window counts the brew request with the other requests', async () => {
+  it('the brew route has its own 3-minute window of 12 credits: a full explanation window does not stop it', async () => {
     const w = world();
+    w.table.put({ pk: userPk(ALICE), sk: 'COACH#STATE', type: 'COACH_STATE', rev: 1, month: '2026-12', monthUnits: 6000, day: '2026-12-20', dayUnits: 6000, window: [{ id: '11111111-1111-4111-8111-111111111111', atMs: T0.getTime() - 60_000, units: 6000 }], expires_at: 1 });
     w.model.reply = () => Promise.resolve(answered(brewAnswer(), 1500, 300));
-    expect((await w.post()).status).toBe(200);
-    w.advance(10);
-    expect((await w.post()).status).toBe(200);
-    w.advance(10);
-    expectRefusal(await w.post(), 429, 'short_window_limit');
-    expect(w.model.calls).toHaveLength(2);
+    // 3,000 units a step: the window admits while it is under 12,000, so the fifth step within 3 minutes is refused.
+    for (let n = 0; n < 4; n += 1) {
+      expect((await w.post()).status).toBe(200);
+      w.advance(10);
+    }
+    const refused = await w.post();
+    expectRefusal(refused, 429, 'short_window_limit');
+    expect(CoachErrorSchema.parse(refused.body).retry_after_seconds).toBe(140);
+    expect(w.model.calls).toHaveLength(4);
   });
 
   it('a deleted account: 401 and nothing written', async () => {
@@ -499,7 +515,7 @@ describe('POST /coach/brew_steps: the order of checks, each refusal without a mo
     w.table.put({ pk: `DELETED#${ALICE_SUB}`, sk: 'META', deletedAt: T0.toISOString(), expires_at: Math.floor(T0.getTime() / 1000) + 7200 });
     expect((await w.post()).status).toBe(401);
     expect(w.model.calls).toHaveLength(0);
-    expect(coachItems(w)).toBe('[]');
+    expect(coachItems(w)).toBe(w.initial);
   });
 });
 
@@ -514,28 +530,30 @@ describe('POST /coach/brew_steps: the answer and the credits', () => {
       topic: 'preparation',
       text: TEXT_EN,
       brew_session: SESSION,
-      steps_left: 1,
+      steps_left: 11,
       language: 'en',
       credits_left_this_month: 498,
       credits_allowance_this_month: 500,
     });
     expect(w.model.calls).toHaveLength(1);
-    expect(w.table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 1200, dayUnits: 1200 });
+    expect(w.table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 1200, brewDayUnits: 1200, dayUnits: 0 });
     const prompt = `${w.model.calls[0]?.system ?? ''}${w.model.calls[0]?.user ?? ''}`;
     expect(prompt).toContain('step: pull shot');
     expect(prompt).not.toContain(ALICE_SUB);
     expect(prompt).not.toContain(SESSION);
   });
 
-  it('the first step has no session: a new id is returned, and the steps left follow the step count (no counter yet)', async () => {
+  it('the first step has no session: the server starts one, and the next step sends its id', async () => {
     const w = world();
     const response = await w.post(brewRequest({ step: 'warm_up', step_index: 0, step_total: 7, brew_session: undefined }));
     const body = CoachBrewStepSchema.parse(response.body);
     expect(body.brew_session).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/u);
-    expect(body.steps_left).toBe(6);
-    const last = CoachBrewStepSchema.parse((await (w.advance(11), w.post(brewRequest({ step: 'clean_up', step_index: 6, step_total: 7 })))).body);
-    expect(last.steps_left).toBe(0);
-    expect(last.brew_session).toBe(SESSION);
+    expect(body.brew_session).not.toBe(SESSION);
+    expect(body.steps_left).toBe(11);
+    expect(w.table.get(userPk(ALICE), `COACH#BREW#${body.brew_session}`)).toEqual({ pk: userPk(ALICE), sk: `COACH#BREW#${body.brew_session}`, type: 'COACH_BREW', steps: 1, expires_at: T0_SECONDS + SESSION_SECONDS });
+    w.advance(11);
+    const next = CoachBrewStepSchema.parse((await w.post(brewRequest({ step_index: 1, step_total: 7, brew_session: body.brew_session }))).body);
+    expect(next).toMatchObject({ brew_session: body.brew_session, steps_left: 10 });
   });
 
   it('a German request gets a German answer', async () => {
@@ -572,16 +590,19 @@ describe('POST /coach/brew_steps: the answer and the credits', () => {
     w.model.reply = () => Promise.resolve(answered(answerText({ topic: 'not_coffee', text: 'A poem about cats.' }), 700, 20));
     const response = await w.post();
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ topic: 'not_coffee', brew_session: SESSION, steps_left: 1, language: 'en', credits_left_this_month: 499, credits_allowance_this_month: 500 });
+    expect(response.body).toEqual({ topic: 'not_coffee', brew_session: SESSION, steps_left: 11, language: 'en', credits_left_this_month: 499, credits_allowance_this_month: 500 });
     expect(w.h.logs.at(-1)).toMatchObject({ outcome: 'not_coffee' });
   });
 
-  it('another account is not touched by Alice’s use', async () => {
+  it('another account is not touched by Alice’s use, and cannot use her session', async () => {
     const w = world();
     profile(w.store, BOB_SUB, 'paid');
     await w.post();
     expect(w.table.partition(userPk(verifiedUserId(BOB_SUB)))).toHaveLength(0);
-    expect((await w.post(brewRequest(), BOB_SUB)).status).toBe(200);
+    expect((await w.post(brewRequest(), BOB_SUB)).status).toBe(400);
+    expect(w.table.partition(userPk(verifiedUserId(BOB_SUB)))).toHaveLength(0);
+    expect((await w.post(brewRequest({ step: 'warm_up', step_index: 0, brew_session: undefined }), BOB_SUB)).status).toBe(200);
+    expect(w.table.get(userPk(ALICE), `COACH#BREW#${SESSION}`)).toMatchObject({ steps: 1 });
   });
 });
 
@@ -609,7 +630,7 @@ describe('POST /coach/brew_steps: a dropped answer is asked once more, then the 
     expect(response.status).toBe(200);
     expect(w.model.calls).toHaveLength(2);
     expect(w.model.calls[1]?.user).toBe(w.model.calls[0]?.user);
-    expect(w.table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 1200, dayUnits: 2400 });
+    expect(w.table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 1200, brewDayUnits: 2400, dayUnits: 0 });
     expect(w.h.logs.at(-1)).toMatchObject({ outcome: 'answered', attempts: 2, first_rule: rule });
   });
 
@@ -620,7 +641,7 @@ describe('POST /coach/brew_steps: a dropped answer is asked once more, then the 
     expectRefusal(response, 502, 'unusable_answer');
     expect(response.body).toEqual({ code: 'unusable_answer' });
     expect(w.model.calls).toHaveLength(2);
-    expect(w.table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 0, dayUnits: 2400 });
+    expect(w.table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 0, brewDayUnits: 2400, dayUnits: 0 });
     expect(w.table.get('COACH_BRAKE', 'META')?.failures ?? []).toHaveLength(0);
     const entry = w.h.logs.at(-1);
     expect(entry).toMatchObject({ outcome: 'unusable_answer', answer_rule: rule, attempts: 2 });
@@ -652,7 +673,9 @@ describe('nothing is kept or logged', () => {
     const all = JSON.stringify([...w.table.items.values(), ...w.store.profiles.values()]);
     expect(all).not.toContain('Start the shot');
     expect(all).not.toContain('pull shot');
-    expect(all).not.toContain(SESSION);
+    // The session id is only the key of the session's own item, which holds the step count and its end, nothing else.
+    const holding = [...w.table.items.values()].filter((item) => JSON.stringify(item).includes(SESSION));
+    expect(holding).toEqual([{ pk: userPk(ALICE), sk: `COACH#BREW#${SESSION}`, type: 'COACH_BREW', steps: 2, expires_at: T0_SECONDS + SESSION_SECONDS }]);
   });
 
   it('one log line with the outcome, token counts and duration, never a user id, a prompt, an answer or a request value', async () => {
@@ -670,6 +693,7 @@ describe('nothing is kept or logged', () => {
     const model = new FakeModel();
     const cfg = testConfig();
     const coachStore = new CoachRepository({ client: table.client, tableName: 'cupmark-test-main', config: cfg, sleep: () => Promise.resolve() });
+    seedSession(table);
     let clock = T0.getTime();
     const api = createCoachApi({
       coach: { config: cfg, enabled: () => Promise.resolve(true), store: coachStore, model, review: { enabled: () => Promise.resolve(true), records: new FakeReviewRecords() } },

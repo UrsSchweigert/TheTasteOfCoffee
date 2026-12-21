@@ -3690,22 +3690,11 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
 | alone (human) | M15-T36 | owner confirms the brew-route limits |
 | alone (contract, done) | M15-T37 | contract-keeper first |
 | alone (backend, done) | M15-T38 | prompt, answer form, content checks, route |
-| alone (backend, store) | M15-T39 | brew-session cap and brew windows; store change, on its own |
+| alone (backend, store, done) | M15-T39 | brew-session cap and brew windows; store change, on its own |
 | alone (infra) | M15-T40 | serve the route on the coach function |
 | alone (eval) | M15-T41 | quality case set, never run by CI |
 | ios-brew | M15-T42, T43 | model, then screen |
 | alone (human) | M15-T44 | dev deploy, live run, phone check |
-
-### M15-T39 Backend: the brew session cap and the brew route's windows
-- status: todo
-- owner: backend-engineer
-- batch: alone (store: the coach counters change)
-- depends: M15-T38, M15-T36
-- implements: ADR 0078 addendum of 2026-12-20 (Help me brew, the cap and the windows)
-- acceptance:
-  - A request without `brew_session` must have `step_index` 0 and starts a session (a server-generated random id kept with the person's coach counters for 3 hours, holding only the request count); a request with one counts against it; the 13th request (the cap, from stage configuration, proposed 12) is refused with 409 `brew_cap_reached` before any model call, credit or reservation; an unknown, expired or foreign session id is refused and starts nothing.
-  - The brew route's windows (3-minute, day) and output cap come from stage configuration (the numbers of M15-T36), count the same units as the other routes and are shared with them for the month and the global cap; one in flight and the 10-second spacing are unchanged; a refused request is not charged.
-  - Tests with the in-memory table (the DynamoDB Local run of M15-T32 includes the new conditions): cap, expiry, foreign id, concurrent requests, windows, a failed call releases the month but keeps the window.
 
 ### M15-T40 Infra: serve the brew step route on the coach function
 - status: todo

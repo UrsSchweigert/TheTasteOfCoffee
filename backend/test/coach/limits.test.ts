@@ -127,3 +127,46 @@ describe('the global cap and the brake', () => {
     expect(brakeHolds(brake, at(80))).toBe(false);
   });
 });
+
+describe('the brew route’s window set', () => {
+  function brewReserved(state: CoachAccountState, now: Date, lock: number): CoachAccountState {
+    const admission = admit(state, now, config, PAID, id(lock), 'brew');
+    if (!admission.ok) throw new Error(`refused: ${admission.refusal.code}`);
+    return admission.state;
+  }
+
+  it('a brew reservation counts in the brew window and day, the month and the lock are shared', () => {
+    const state = brewReserved(EMPTY_ACCOUNT, T0, 1);
+    expect(state).toMatchObject({ monthUnits: 4000, dayUnits: 0, window: [], brewDay: '2026-12-14', brewDayUnits: 4000 });
+    expect(state.brewWindow).toEqual([{ id: id(1), atMs: T0.getTime(), units: 4000 }]);
+    expect(state.lock).toMatchObject({ id: id(1), windows: 'brew' });
+    expect(admit(state, at(1), config, PAID, id(2))).toMatchObject({ ok: false, refusal: { code: 'busy' } });
+  });
+
+  it('the brew limits are 12 credits in the window and 100 a day, the explanation limits 6 and 60, each on its own set', () => {
+    const fullBrew: CoachAccountState = { ...EMPTY_ACCOUNT, month: '2026-12', day: '2026-12-14', brewDay: '2026-12-14', brewWindow: [{ id: id(1), atMs: T0.getTime(), units: 12_000 }] };
+    expect(admit(fullBrew, at(20), config, PAID, id(2), 'brew')).toMatchObject({ ok: false, refusal: { code: 'short_window_limit' } });
+    expect(admit(fullBrew, at(20), config, PAID, id(2)).ok).toBe(true);
+    const underBrew: CoachAccountState = { ...fullBrew, brewWindow: [{ id: id(1), atMs: T0.getTime(), units: 11_999 }], window: [{ id: id(3), atMs: T0.getTime(), units: 6000 }] };
+    expect(admit(underBrew, at(20), config, PAID, id(2), 'brew').ok).toBe(true);
+    expect(admit(underBrew, at(20), config, PAID, id(2))).toMatchObject({ ok: false, refusal: { code: 'short_window_limit' } });
+    const brewDay: CoachAccountState = { ...EMPTY_ACCOUNT, month: '2026-12', day: '2026-12-14', dayUnits: 60_000, brewDay: '2026-12-14', brewDayUnits: 100_000 };
+    expect(admit(brewDay, at(20), config, PAID, id(2), 'brew')).toMatchObject({ ok: false, refusal: { code: 'day_limit' } });
+    expect(admit({ ...brewDay, brewDayUnits: 99_999 }, at(20), config, PAID, id(2), 'brew').ok).toBe(true);
+    expect(admit({ ...brewDay, brewDayUnits: 99_999 }, at(20), config, PAID, id(2))).toMatchObject({ ok: false, refusal: { code: 'day_limit' } });
+  });
+
+  it('the brew day rolls over at the UTC day and is not set by an explanation', () => {
+    const state = brewReserved(EMPTY_ACCOUNT, T0, 1);
+    const nextDay = current(state, new Date('2026-12-15T00:00:01.000Z'), config);
+    expect(nextDay).toMatchObject({ brewDay: undefined, brewDayUnits: 0 });
+    expect(reserved(EMPTY_ACCOUNT, T0, 2)).toMatchObject({ brewDay: undefined, brewDayUnits: 0, brewWindow: [] });
+  });
+
+  it('a released brew call gives the month back and keeps its units in the brew set only', () => {
+    const state = brewReserved(EMPTY_ACCOUNT, T0, 1);
+    const after = settled(state, id(1), { kind: 'released', units: 3000 }, at(5), config);
+    expect(after).toMatchObject({ monthUnits: 0, dayUnits: 0, window: [], brewDayUnits: 3000, lock: undefined });
+    expect(after?.brewWindow).toEqual([{ id: id(1), atMs: T0.getTime(), units: 3000 }]);
+  });
+});

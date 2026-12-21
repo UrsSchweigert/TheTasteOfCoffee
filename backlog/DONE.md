@@ -7434,6 +7434,17 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - Figures to write (ESTIMATE, Haiku 4.5, 1 credit = 0.0011 USD): planning figure at the size of one explanation (3 credits a step, 7 steps) 21 credits, 0.023 USD a brew, about 0.025 USD with the retry (+6 to 10 percent); at 6 to 8 steps 18 to 24 credits, 0.020 to 0.026 USD (0.021 to 0.028 with the retry); a lean step prompt (about 700 input and 100 output tokens, about 1.2 credits a step) would be about 8 to 10 credits, about 0.010 USD a brew; reserved worst case per request 4 credits (0.0044 USD), with a retry 8; worst case of one brew at the cap of 12 steps 48 credits reserved over the brew (36 typical). The prod cap of 20 USD covers about 700 to 950 brews a month at the planning figure (about 800 at 7 steps), fewer next to explanations and shop answers (the cap is shared); one paying person's 500 credits cover about 20 to 27 brews, a trial person's 150 about 6 to 8; the dev cap of 2 USD covers about 70 to 95 brews. The day limit of 60 credits is about 2 to 3 brews a day; the 3-minute window of 6 credits allows only 2 steps (conflict: M15-T36).
   - `scripts/check-no-free-text.sh` and the doc checks pass; no code changes.
 
+### M15-T39 Backend: the brew session cap and the brew route's windows
+- status: done
+- owner: backend-engineer
+- batch: alone (store: the coach counters change)
+- depends: M15-T38, M15-T36
+- implements: ADR 0078 addendum of 2026-12-20 (Help me brew, the cap and the windows)
+- acceptance:
+  - A request without `brew_session` must have `step_index` 0 and starts a session (a server-generated random id kept with the person's coach counters for 3 hours, holding only the request count); a request with one counts against it; the 13th request (the cap, from stage configuration, proposed 12) is refused with 409 `brew_cap_reached` before any model call, credit or reservation; an unknown, expired or foreign session id is refused and starts nothing.
+  - The brew route's windows (3-minute, day) and output cap come from stage configuration (the numbers of M15-T36), count the same units as the other routes and are shared with them for the month and the global cap; one in flight and the 10-second spacing are unchanged; a refused request is not charged.
+  - Tests with the in-memory table (the DynamoDB Local run of M15-T32 includes the new conditions): cap, expiry, foreign id, concurrent requests, windows, a failed call releases the month but keeps the window.
+
 ### M15-T38 Backend: the brew step prompt, answer form and content checks
 - status: done
 - owner: backend-engineer

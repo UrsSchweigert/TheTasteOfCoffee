@@ -8,7 +8,7 @@ import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { describe, expect, it } from 'vitest';
 import { UNITS_PER_CREDIT } from '../../src/coach/config.ts';
 import type { ReserveOutcome } from '../../src/coach/store.ts';
-import { AccountDeletedError, CoachRepository, Repository, coachBrakeKey, coachSpendKey, coachStateKey, tombstoneKey, userPk } from '../../src/repository/index.ts';
+import { AccountDeletedError, CoachRepository, Repository, coachBrakeKey, coachBrewSessionKey, coachSpendKey, coachStateKey, tombstoneKey, userPk } from '../../src/repository/index.ts';
 import { verifiedUserId } from '../events.ts';
 import { FakeTable } from './fake-table.ts';
 import { testConfig } from './support.ts';
@@ -245,5 +245,120 @@ describe('the coach repository', () => {
     table.failWith = 'InternalServerError';
     await expect(repository(table).reserve(ALICE, T0, PAID)).rejects.toThrow('table is down');
     expect(table.items.size).toBe(0);
+  });
+
+  describe('the brew session', () => {
+    const SESSION = '01HZX3V9K5M7N2P4Q6R8S0T1VW';
+    const sessionItem = (steps: number, expiresAt = Math.floor(T0.getTime() / 1000) + 3 * 3600): Record<string, unknown> => ({ ...coachBrewSessionKey(ALICE, SESSION), type: 'COACH_BREW', steps, expires_at: expiresAt });
+
+    it('a first step starts a session with one step in the same transaction as the reservation, in the brew windows', async () => {
+      const table = new FakeTable();
+      const coach = new CoachRepository({ client: table.client, tableName: 'cupmark-test-main', config: testConfig(), sleep: () => Promise.resolve(), newSessionId: () => SESSION });
+      const outcome = await coach.reserve(ALICE, T0, PAID, { session: undefined });
+      expect(outcome).toMatchObject({ ok: true, reservation: { brew: { session: SESSION, stepsUsed: 1 }, lock: { windows: 'brew' } } });
+      expect(table.get(userPk(ALICE), `COACH#BREW#${SESSION}`)).toEqual(sessionItem(1));
+      expect(table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 4000, dayUnits: 0, window: [], brewDay: '2026-12-14', brewDayUnits: 4000 });
+      expect(table.commands.filter((name) => name === 'TransactWriteCommand')).toHaveLength(1);
+    });
+
+    it('concurrent steps of one session: exactly one passes and is counted, the others are busy and write nothing', async () => {
+      const table = new FakeTable();
+      table.put(sessionItem(5));
+      const coach = repository(table);
+      const outcomes = await Promise.all(Array.from({ length: 12 }, () => coach.reserve(ALICE, T0, PAID, { session: SESSION })));
+      expect(okCount(outcomes)).toBe(1);
+      for (const outcome of outcomes) if (!outcome.ok) expect(outcome.refusal.code).toBe('busy');
+      expect(table.get(userPk(ALICE), `COACH#BREW#${SESSION}`)).toMatchObject({ steps: 6 });
+    });
+
+    it('concurrent first steps never share a session: each starts its own or is busy', async () => {
+      const table = new FakeTable();
+      const coach = repository(table);
+      const outcomes = await Promise.all(Array.from({ length: 8 }, () => coach.reserve(ALICE, T0, PAID, { session: undefined })));
+      expect(okCount(outcomes)).toBe(1);
+      expect(table.partition(userPk(ALICE)).filter((item) => String(item.sk).startsWith('COACH#BREW#'))).toHaveLength(1);
+    });
+
+    it('the count is raised by a conditional ADD: a session that reached the cap after the read is not passed, and nothing is written', async () => {
+      const table = new FakeTable();
+      table.put(sessionItem(11));
+      let moved = false;
+      const client = {
+        send: (command: unknown): Promise<unknown> => {
+          if (command instanceof TransactWriteCommand && !moved) {
+            // Another write takes the session to the cap between this request's read and its write.
+            moved = true;
+            table.put(sessionItem(12));
+          }
+          return (table.client.send as (command: unknown) => Promise<unknown>)(command);
+        },
+      } as unknown as DynamoDBDocumentClient;
+      const coach = new CoachRepository({ client, tableName: 'cupmark-test-main', config: testConfig(), sleep: () => Promise.resolve() });
+      expect(await coach.reserve(ALICE, T0, PAID, { session: SESSION })).toEqual({ ok: false, refusal: { code: 'brew_cap_reached' } });
+      expect(moved).toBe(true);
+      expect(table.get(userPk(ALICE), `COACH#BREW#${SESSION}`)).toMatchObject({ steps: 12 });
+      expect(table.get(userPk(ALICE), 'COACH#STATE')).toBeUndefined();
+      expect(table.get('COACH_SPEND#2026-12', 'META')).toBeUndefined();
+    });
+
+    it('the write refuses a session that ended after the read, and nothing is written', async () => {
+      const table = new FakeTable();
+      table.put(sessionItem(3));
+      let moved = false;
+      const client = {
+        send: (command: unknown): Promise<unknown> => {
+          if (command instanceof TransactWriteCommand && !moved) {
+            moved = true;
+            table.put(sessionItem(3, Math.floor(T0.getTime() / 1000)));
+          }
+          return (table.client.send as (command: unknown) => Promise<unknown>)(command);
+        },
+      } as unknown as DynamoDBDocumentClient;
+      const coach = new CoachRepository({ client, tableName: 'cupmark-test-main', config: testConfig(), sleep: () => Promise.resolve() });
+      expect(await coach.reserve(ALICE, T0, PAID, { session: SESSION })).toEqual({ ok: false, refusal: { code: 'brew_session_unknown' } });
+      expect(table.get(userPk(ALICE), 'COACH#STATE')).toBeUndefined();
+    });
+
+    it('the settlement and the retry move the brew windows of a brew reservation', async () => {
+      const table = new FakeTable();
+      table.put(sessionItem(0));
+      const coach = repository(table);
+      const outcome = await coach.reserve(ALICE, T0, PAID, { session: SESSION });
+      if (!outcome.ok) throw new Error('refused');
+      const raised = await coach.extend(ALICE, outcome.reservation, PAID, at(5));
+      expect(raised).toMatchObject({ brew: { session: SESSION, stepsUsed: 1 }, lock: { reservedUnits: 8000, windows: 'brew' } });
+      expect(table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 8000, dayUnits: 0, brewDayUnits: 8000 });
+      if (raised === undefined) throw new Error('no retry');
+      await coach.settle(ALICE, raised, { kind: 'charged', units: 1200, billedUnits: 2400 }, { inputTokens: 1400, outputTokens: 200 }, at(8));
+      const state = table.get(userPk(ALICE), 'COACH#STATE');
+      expect(state).toMatchObject({ monthUnits: 1200, dayUnits: 0, window: [], brewDayUnits: 2400 });
+      expect((state?.brewWindow as { units: number }[]).map((entry) => entry.units)).toEqual([2400]);
+      // The settlement does not touch the session's count.
+      expect(table.get(userPk(ALICE), `COACH#BREW#${SESSION}`)).toMatchObject({ steps: 1 });
+    });
+
+    it('a later request closes a stale brew lock: the month gets it back, the brew window and day keep the worst case', async () => {
+      const table = new FakeTable();
+      table.put(sessionItem(0));
+      const coach = repository(table);
+      const outcome = await coach.reserve(ALICE, T0, PAID, { session: SESSION });
+      if (!outcome.ok) throw new Error('refused');
+      expect((await coach.reserve(ALICE, at(40), PAID)).ok).toBe(true);
+      expect(table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 4000, dayUnits: 4000, brewDayUnits: 4000 });
+    });
+
+    it('a deleted account starts no session (the tombstone check of the same transaction)', async () => {
+      const table = new FakeTable();
+      table.put({ ...tombstoneKey(ALICE), deletedAt: T0.toISOString(), expires_at: Math.floor(T0.getTime() / 1000) + 7200 });
+      await expect(repository(table).reserve(ALICE, T0, PAID, { session: undefined })).rejects.toBeInstanceOf(AccountDeletedError);
+      expect(table.partition(userPk(ALICE))).toHaveLength(0);
+    });
+
+    it('a corrupt session item fails the call and writes nothing', async () => {
+      const table = new FakeTable();
+      table.put({ ...coachBrewSessionKey(ALICE, SESSION), type: 'COACH_BREW', steps: 'many', expires_at: 1 });
+      await expect(repository(table).reserve(ALICE, T0, PAID, { session: SESSION })).rejects.toThrow('brew session');
+      expect(table.get(userPk(ALICE), 'COACH#STATE')).toBeUndefined();
+    });
   });
 });
