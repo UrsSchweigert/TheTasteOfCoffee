@@ -34,7 +34,7 @@ export type AnswerRule = (typeof ANSWER_RULES)[number];
  * not in the admin contract's closed list of answer rules (CoachAnswerRule): they reach the log line, and the
  * session record only for the ids of ANSWER_RULES.
  */
-export const CONTENT_RULES = ['invented_numbers', 'positions_out_of_order', 'bag_not_in_request', 'other_step'] as const;
+export const CONTENT_RULES = ['invented_numbers', 'positions_out_of_order', 'bag_not_in_request', 'other_step', 'question_echo'] as const;
 export type ContentRule = (typeof CONTENT_RULES)[number];
 /** Why an answer was dropped by the form check or by a content check. */
 export type DropRule = AnswerRule | ContentRule;

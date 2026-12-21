@@ -1,0 +1,58 @@
+// The typed question of the brew step (ADR 0109): the server's own check of its characters, how it is quoted in the
+// prompt, and the rule that an answer must not repeat it. Shared with the quality evaluation's rules, so that the
+// server and the evaluation read a text the same way.
+//
+// Pure. The question is a parameter of each call and is never kept; nothing here logs.
+
+/** The most code points a question has (the contract's `maxLength`). */
+export const QUESTION_MAX_CODE_POINTS = 300;
+
+/** Controls (C0, DEL, C1), the line and paragraph separators and the bidirectional override and isolate characters. */
+const REFUSED = '\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069';
+// Invisible characters the contract pattern lets through: format characters (zero-width space, LRM, RLM, ALM, soft hyphen,
+// BOM, word joiner, tag characters) except the zero-width joiner of emoji sequences, private-use and unassigned code points.
+const INVISIBLE = /(?!\u200D)\p{Cf}|\p{Co}|\p{Cn}/u;
+const QUESTION_PATTERN = new RegExp(`^[^\\s${REFUSED}](?:[^${REFUSED}]*[^\\s${REFUSED}])?$`, 'u');
+
+/**
+ * The server's check of a question, again after the schema: 1 to 300 code points, no control character (a new line or
+ * a tab included), no bidirectional override, no white space at either edge, and no lone surrogate (which JSON would
+ * write as six bytes and which is no text). The text is never trimmed or changed: a failure is a refusal.
+ */
+export function questionIsValid(question: string): boolean {
+  const length = Array.from(question).length;
+  return length >= 1 && length <= QUESTION_MAX_CODE_POINTS && question.isWellFormed() && QUESTION_PATTERN.test(question) && !INVISIBLE.test(question);
+}
+
+/** The question as one JSON string literal: quotes and backslashes escaped, so it cannot close its block or start a section. */
+export function quotedQuestion(question: string): string {
+  return JSON.stringify(question);
+}
+
+/** The shortest run of words of the question that an answer must not repeat. */
+export const ECHO_RUN_WORDS = 5;
+
+/** The fewest words a question has to be able to be echoed: 1 and 2 word questions never are. */
+export const MIN_QUESTION_WORDS = 3;
+
+/** The words of a text, lower case: runs of letters and digits (an apostrophe or a hyphen splits). */
+function wordsOf(text: string): string[] {
+  return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+/**
+ * True if the answer repeats the question: it holds any run of 5 or more consecutive words of it, or, for a question of
+ * 3 or 4 words, the whole word sequence as a run (case, punctuation and white space folded; words are compared whole,
+ * so "temperatur" is not in "wassertemperatur"). A question of 1 or 2 words never makes an echo: its words are what an
+ * answer about the step is bound to use ("grind size", "Mahlgrad").
+ */
+export function repeatsQuestion(answer: string, question: string): boolean {
+  const asked = wordsOf(question);
+  if (asked.length < MIN_QUESTION_WORDS) return false;
+  const given = ` ${wordsOf(answer).join(' ')} `;
+  const run = Math.min(ECHO_RUN_WORDS, asked.length);
+  for (let start = 0; start + run <= asked.length; start += 1) {
+    if (given.includes(` ${asked.slice(start, start + run).join(' ')} `)) return true;
+  }
+  return false;
+}
