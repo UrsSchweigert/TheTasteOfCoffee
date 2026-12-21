@@ -27110,6 +27110,42 @@
           }
         }
       }
+    },
+    "whats_new.r75.line1" : {
+      "comment" : "What's new, line 1 of release 75.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Einstelltipps funktionieren weiter, wenn die Listen der App für Methoden und Aromen wachsen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dial-in hints keep working when the app's lists of methods and flavours grow."
+          }
+        }
+      }
+    },
+    "whats_new.r75.line2" : {
+      "comment" : "What's new, line 2 of release 75.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf deinem Bildschirm ändert sich nichts; so bleiben die Tipps für spätere Updates sicher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes on your screen; this only keeps the tips safe for later updates."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

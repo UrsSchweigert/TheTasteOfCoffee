@@ -55,6 +55,7 @@ export const GENERATED_FILE = join(root, 'ios', 'Cupmark', 'Generated', 'API.swi
 export const EXCLUDED_OPERATIONS = {
   getHealth: 'the deploy smoke test calls it (ADR 0007); the app does not',
   postAppleNotification: 'Apple calls it, not the app (ADR 0046)',
+  goToPlacement: 'the app opens the counted redirect in Safari with openURL, never through the API client (ADR 0081 point j)',
 };
 
 /**

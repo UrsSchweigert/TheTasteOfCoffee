@@ -2,6 +2,16 @@
 
 A published version is immutable. Every change to a list goes into the next `v<N>/` directory and is recorded here. Removing or renaming an id is a breaking change and needs an ADR in `docs/decisions/`.
 
+## 2026-12-21: v8 published
+
+Task M12-T5 (ADR 0081 points d and i, ADR 0093 point 7, ADR 0084). Published directly: the three lists are small and the ids are the ones of the ADRs, the owner approved the offer design (ADR 0081) and the operator-text answer (ADR 0084), and every file but the new one is v7 byte for byte except `version`. `v8.lock.json` locks all seven files; v8 is now immutable. v1 to v7 are untouched (a test pins their lock files).
+
+- New file `offers.json` (and `schema/offers.schema.json`; `FILES_SINCE` in `lib/vocabulary.mjs` says it exists from v8 on). Lists `offer_kinds` (`coupon_code`, `partner_link`, `own_shop_link`), `offer_discounts` (`pct_5`, `pct_10`, `pct_15`, `pct_20`) and `offer_sources` (`operator_curated`, `coffeedb`). One version carries all three because M12-T5 was not yet merged when M12-T51 needed `offer_sources` (the note of both tasks).
+- Labels in en and de for the nine new ids.
+- The API follows (`openapi.yaml` 0.48.0): `VocabularyVersion.maximum: 8` (the admin API raises its `VocabularyVersion.maximum` to 8 too, as at v7, with no version change), `OfferKind`, `OfferDiscount` and `OfferSource` (`x-vocabulary` enums), the offers read routes and the redirect. The backend loads and accepts versions 1 to 8; deploy order: backend before app, because a v8 app sends `vocabulary_version` 8. The iOS app stays on v7 (`APP_VOCABULARY_VERSION`) until an app task lifts the pin.
+- The reference files stamped with the newest version (`reference/dialin.v1.json`, `tutorials.v1.json`, `tutorial-texts.v1.json`) are stamped 8: their ids and ranges are v7's, unchanged.
+- Not breaking: no id, field or bound was removed or renamed. The flavour notes did not change (v3 as approved).
+
 ## 2026-12-07: v7 published
 
 Task M9-T2 (ADR 0071, the owner's decisions of 2026-12-07: brew methods in two tiers, machine brews on strength and amount wheels). Published directly: the owner answered both questions of the ADR, and the flavour notes did not change. `v7.lock.json` locks all six files; v7 is now immutable. v1 to v6 are untouched.

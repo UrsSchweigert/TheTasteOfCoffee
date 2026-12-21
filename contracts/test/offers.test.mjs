@@ -1,0 +1,304 @@
+// Offers (M12-T5, ADR 0081, ADR 0084, ADR 0093; openapi.yaml 0.48.0, vocabulary v8): the offer lists of v8, the two read
+// routes, the counted redirect, the coupon code as response-only operator text, and the register entry.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import {
+  OPERATOR_TEXT, UNAUTHENTICATED_ROUTES, checkOpenApi, checkOperatorText, compileComponentSchemas, findRequestFreeText, forEachSchema,
+  loadOpenApi, loadVocabularyContext, lintSchemas,
+} from '../lib/openapi.mjs';
+import { checkFreeTextRegister, loadRegister } from '../lib/free-text-register.mjs';
+import { loadAdminOpenApi } from '../lib/admin.mjs';
+import { checkI18n, collectIds, listVersions, loadI18n, loadVocabulary, mergeIdLists, validateVocabulary, loadSchemas, VOCABULARY_DIR } from '../lib/vocabulary.mjs';
+import { checkLock } from '../lib/lock.mjs';
+import { join } from 'node:path';
+
+const app = loadOpenApi();
+const admin = loadAdminOpenApi();
+const context = loadVocabularyContext();
+const validate = compileComponentSchemas(app);
+const clone = (v) => structuredClone(v);
+const broken = (mutate) => {
+  const copy = clone(app);
+  mutate(copy);
+  return copy;
+};
+const assertProblem = (problems, fragment) =>
+  assert.ok(problems.some((p) => p.includes(fragment)), `expected a problem containing "${fragment}", got:\n${problems.join('\n') || '(none)'}`);
+const schemas = (doc = app) => doc.components.schemas;
+const PLACEMENT = 'pl_roaster_one';
+
+// ---- vocabulary v8 ----
+
+test('v1 to v7 are untouched: their lock files have the hashes they had when v8 was added', () => {
+  const pinned = {
+    1: 'e110976524e377780bfef758d810d3fc8b8378db469ae7622dcadbb06a9250c1',
+    2: '65a5a5cfc9bc1c853de6564b3721f5677611e6f80657df9ef61b3b899201ef1c',
+    3: '76407f96cd44b5de7e04de8bfc44730ff5c0bcc84d74ed2e1ec74230441f9ef9',
+    4: '2c783d5bbd48479667af5f8a14d8dfb0eb8267286e4a65d5eb398775d01aaedb',
+    5: '18f59ea697322c7aadb89d758f47f6017854962946add2784c1a2d01a0020767',
+    6: '84bde31031b369f840286966dad3a62c4af5706ce89e545169651f47718381d4',
+    7: '62f166464ed29d4907716f90bb27c089aaf498b224354da52c36dd0206865ec8',
+  };
+  for (const [version, hash] of Object.entries(pinned)) {
+    const bytes = readFileSync(join(VOCABULARY_DIR, `v${version}.lock.json`));
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), hash, `v${version}.lock.json`);
+    assert.deepEqual(checkLock(Number(version)), [], `v${version}`);
+  }
+  assert.deepEqual(listVersions().slice(0, 8), [1, 2, 3, 4, 5, 6, 7, 8]);
+});
+
+test('v8 is v7 plus offers.json, published and locked; nothing else changed', () => {
+  const v7 = loadVocabulary(7);
+  const v8 = loadVocabulary(8);
+  for (const [name, file] of Object.entries(v8)) {
+    assert.equal(file.version, 8, `${name}.json`);
+    assert.equal(file.status, 'published', `${name}.json`);
+    if (name === 'offers') continue;
+    assert.deepEqual(file, { ...v7[name], version: 8 }, `${name}.json`);
+  }
+  assert.deepEqual(Object.keys(v8).sort(), [...Object.keys(v7), 'offers'].sort());
+  assert.deepEqual(checkLock(8), []);
+  assert.deepEqual(validateVocabulary(v8, loadSchemas(), 8), []);
+});
+
+test('offers.json exists from v8 on and in no earlier version', () => {
+  for (const version of listVersions()) assert.equal('offers' in loadVocabulary(version), version >= 8, `v${version}`);
+  const early = clone(loadVocabulary(7));
+  early.offers = { ...clone(loadVocabulary(8).offers), version: 7 };
+  assert.deepEqual(validateVocabulary(early, loadSchemas(), 7), ['offers.json: does not exist before version 8']);
+});
+
+test('the three offer lists of v8 are the ids of ADR 0081 and ADR 0093, in order', () => {
+  const { offers } = loadVocabulary(8);
+  assert.deepEqual(offers.offer_kinds.map((e) => e.id), ['coupon_code', 'partner_link', 'own_shop_link']);
+  assert.deepEqual(offers.offer_discounts.map((e) => e.id), ['pct_5', 'pct_10', 'pct_15', 'pct_20']);
+  assert.deepEqual(offers.offer_sources.map((e) => e.id), ['operator_curated', 'coffeedb']);
+});
+
+test('every offer id has a label in en and de, and a missing one fails', () => {
+  const lists = mergeIdLists(listVersions().map((version) => collectIds(loadVocabulary(version)).lists));
+  const i18n = loadI18n();
+  for (const language of ['en', 'de']) {
+    assert.deepEqual(checkI18n(language, i18n[language], lists), [], language);
+    for (const name of ['offer_kinds', 'offer_discounts', 'offer_sources']) {
+      assert.deepEqual(Object.keys(i18n[language].labels[name]), lists[name], `${language} ${name}`);
+    }
+  }
+  const de = clone(i18n.de);
+  delete de.labels.offer_kinds.own_shop_link;
+  assert.deepEqual(checkI18n('de', de, lists), ['de: missing label offer_kinds.own_shop_link']);
+});
+
+test('the API binds the three lists and allows version 8', () => {
+  const s = schemas();
+  assert.equal(s.VocabularyVersion.maximum, 8);
+  assert.equal(schemas(admin).VocabularyVersion.maximum, 8);
+  assert.deepEqual(s.OfferKind.enum, ['coupon_code', 'partner_link', 'own_shop_link']);
+  assert.equal(s.OfferKind['x-vocabulary'], 'offer_kinds');
+  assert.deepEqual(s.OfferDiscount.enum, ['pct_5', 'pct_10', 'pct_15', 'pct_20']);
+  assert.equal(s.OfferDiscount['x-vocabulary'], 'offer_discounts');
+  assert.deepEqual(s.OfferSource.enum, ['operator_curated', 'coffeedb']);
+  assert.equal(s.OfferSource['x-vocabulary'], 'offer_sources');
+});
+
+// ---- the routes ----
+
+test('GET /offers/status and GET /beans/{bean_id}/offers are token routes, free, with no input but the bean id', () => {
+  const status = app.paths['/offers/status'].get;
+  assert.equal(status.operationId, 'getOffersStatus');
+  assert.equal(status.security, undefined, 'bearer token by default');
+  assert.equal(status.parameters, undefined);
+  assert.equal(status.requestBody, undefined);
+  assert.equal(status['x-cupmark-entitlement'], undefined, 'free');
+  assert.deepEqual(Object.keys(status.responses).sort(), ['200', '401', '429']);
+  assert.equal(status.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/OffersStatus');
+
+  const offers = app.paths['/beans/{bean_id}/offers'].get;
+  assert.equal(offers.operationId, 'getBeanOffers');
+  assert.equal(offers.security, undefined);
+  assert.equal(offers['x-cupmark-entitlement'], undefined, 'free');
+  assert.deepEqual(offers.parameters, [{ $ref: '#/components/parameters/BeanIdPath' }]);
+  assert.equal(offers.requestBody, undefined);
+  assert.deepEqual(Object.keys(offers.responses).sort(), ['200', '400', '401', '404', '429']);
+  assert.equal(offers.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/BeanOffers');
+});
+
+test('OffersStatus is exactly { available: boolean }, nothing else', () => {
+  const s = schemas().OffersStatus;
+  assert.deepEqual(Object.keys(s.properties), ['available']);
+  assert.deepEqual(s.required, ['available']);
+  assert.equal(s.properties.available.type, 'boolean');
+  assert.equal(s.additionalProperties, false);
+  assert.deepEqual(validate('OffersStatus', { available: true }), []);
+  assert.notDeepEqual(validate('OffersStatus', { available: true, count: 2 }), []);
+  assert.notDeepEqual(validate('OffersStatus', {}), []);
+});
+
+test('an offer: placement id, kind, optional discount, source and, for the operator code, the code; at most one offer', () => {
+  const offer = { placement_id: PLACEMENT, offer_kind: 'coupon_code', discount: 'pct_10', source: 'operator_curated', code: 'MOKIVA10' };
+  assert.deepEqual(validate('Offer', offer), []);
+  assert.deepEqual(validate('Offer', { placement_id: PLACEMENT, offer_kind: 'own_shop_link', source: 'operator_curated' }), []);
+  assert.deepEqual(schemas().Offer.required, ['placement_id', 'offer_kind', 'source']);
+  assert.equal(schemas().Offer.properties.placement_id.$ref, '#/components/schemas/PlacementId');
+  assert.notDeepEqual(validate('Offer', { ...offer, offer_kind: 'amazon' }), []);
+  assert.notDeepEqual(validate('Offer', { ...offer, discount: 'pct_50' }), []);
+  assert.notDeepEqual(validate('Offer', { ...offer, source: 'shop' }), []);
+  assert.notDeepEqual(validate('Offer', { ...offer, placement_id: 'ABC' }), []);
+  assert.notDeepEqual(validate('Offer', { ...offer, url: 'https://shop.example/x' }), []);
+  assert.deepEqual(validate('BeanOffers', { offers: [] }), []);
+  assert.deepEqual(validate('BeanOffers', { offers: [offer] }), []);
+  assert.notDeepEqual(validate('BeanOffers', { offers: [offer, offer] }), [], 'at most one');
+  assert.notDeepEqual(validate('BeanOffers', {}), []);
+});
+
+test('the offers answer has no aggregate, count, price, ranking, link, target, shop or user field', () => {
+  const seen = new Set();
+  const names = [];
+  const walk = (name) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    const schema = schemas()[name];
+    for (const [prop, child] of Object.entries(schema.properties ?? {})) {
+      names.push(prop);
+      if (child.$ref) walk(child.$ref.split('/').pop());
+      if (child.items?.$ref) walk(child.items.$ref.split('/').pop());
+    }
+  };
+  for (const root of ['OffersStatus', 'BeanOffers']) walk(root);
+  assert.deepEqual([...seen].sort(), ['BeanOffers', 'Offer', 'OfferCode', 'OfferDiscount', 'OfferKind', 'OfferSource', 'OffersStatus', 'PlacementId'].sort());
+  assert.deepEqual(names.sort(), ['available', 'code', 'discount', 'offer_kind', 'offers', 'placement_id', 'source']);
+  for (const name of names) {
+    assert.doesNotMatch(name, /(^|_)(count|sum|price|cost|rank|ranking|score|rating|raters|url|link|target|href|shop|user|owner|device)(_|$)/, name);
+  }
+});
+
+test('the offers routes and schemas are no paid route and read no aggregate', () => {
+  const text = JSON.stringify([app.paths['/offers/status'], app.paths['/beans/{bean_id}/offers']]);
+  assert.doesNotMatch(text, /Community|Ranking|entitlement_required|EntitlementRequired/);
+});
+
+test('GET /go/{placement_id}: no token, one path parameter, 302 with Location and Cache-Control only, 404 and 429, no body', () => {
+  const go = app.paths['/go/{placement_id}'].get;
+  assert.equal(go.operationId, 'goToPlacement');
+  assert.deepEqual(go.security, []);
+  assert.deepEqual(go.parameters, [{ $ref: '#/components/parameters/PlacementIdPath' }]);
+  assert.equal(app.components.parameters.PlacementIdPath.name, 'placement_id');
+  assert.equal(app.components.parameters.PlacementIdPath.in, 'path');
+  assert.equal(app.components.parameters.PlacementIdPath.schema.$ref, '#/components/schemas/PlacementId');
+  assert.equal(go.requestBody, undefined);
+  assert.deepEqual(Object.keys(go.responses).sort(), ['302', '404', '429']);
+  assert.deepEqual(Object.keys(go.responses['302'].headers).sort(), ['Cache-Control', 'Location']);
+  assert.equal(go.responses['302'].headers['Cache-Control'].$ref, '#/components/headers/NoStore');
+  assert.equal(go.responses['302'].headers.Location.$ref, '#/components/headers/RedirectLocation');
+  for (const [code, response] of Object.entries(go.responses)) assert.equal(response.content, undefined, `${code} has no body`);
+  assert.equal(Object.keys(go.responses['302'].headers).some((name) => /^set-cookie$/i.test(name)), false);
+});
+
+test('GET /go has no parameter, segment or field named like a user, device or token, and the path has no other operation', () => {
+  const item = app.paths['/go/{placement_id}'];
+  assert.deepEqual(Object.keys(item), ['get']);
+  const withoutText = JSON.stringify(item, (key, value) => (key === 'description' || key === 'summary' ? undefined : value));
+  assert.doesNotMatch(withoutText, /user|device|token|owner|subject|"sub"|\buid\b|session|cookie/i);
+  assert.deepEqual(UNAUTHENTICATED_ROUTES.filter((r) => r.kind === 'redirect').map((r) => `${r.method} ${r.route}`), ['get /go/{placement_id}']);
+});
+
+test('the redirect target is never a schema: only the Location header holds an address, and it is the https pattern', () => {
+  const header = app.components.headers.RedirectLocation;
+  assert.equal(header.required, true);
+  assert.match(header.schema.pattern, /^\^https:\/\//);
+  assert.equal(header.schema.maxLength, 508);
+  assert.ok('https://shop.example/a?b=c'.match(new RegExp(header.schema.pattern)));
+  assert.equal('http://shop.example/'.match(new RegExp(header.schema.pattern)), null);
+  assert.equal(`https://${'a'.repeat(501)}`.match(new RegExp(header.schema.pattern)), null);
+  assert.equal('https://shop.example/ x'.match(new RegExp(header.schema.pattern)), null, 'no blank, no control character');
+  // No offer or placement schema holds an address, and none has an address-like property.
+  for (const name of Object.keys(app.components.schemas).filter((n) => /Offer|Placement/.test(n))) {
+    assert.doesNotMatch(JSON.stringify(app.components.schemas[name]), /https/, name);
+  }
+  for (const name of Object.keys(app.components.schemas).filter((n) => /Offer|Placement|Go/.test(n))) {
+    for (const key of ['target', 'target_url', 'redirect', 'redirect_url', 'location', 'link', 'url']) {
+      assert.equal(Object.hasOwn(app.components.schemas[name].properties ?? {}, key), false, `${name}.${key}`);
+    }
+  }
+});
+
+test('the lint holds for the redirect: it fails on a second header, a body, a query parameter, a request body or a token', () => {
+  assert.deepEqual(checkOpenApi(app, context), []);
+  const go = (d) => d.paths['/go/{placement_id}'].get;
+  assertProblem(checkOpenApi(broken((d) => { go(d).responses['302'].headers['Set-Cookie'] = { schema: { type: 'string', maxLength: 10, pattern: '^[a-z]{1,10}$' } }; }), context), 'headers must be exactly Cache-Control, Location (no Set-Cookie)');
+  assertProblem(checkOpenApi(broken((d) => { go(d).responses['404'].content = { 'application/json': { schema: { $ref: '#/components/schemas/OffersStatus' } } }; }), context), '404: the redirect route answers no body');
+  assertProblem(checkOpenApi(broken((d) => { go(d).parameters.push({ name: 'x', in: 'query', schema: { type: 'string', enum: ['a'] } }); }), context), 'the redirect takes exactly the path parameter placement_id');
+  assertProblem(checkOpenApi(broken((d) => { delete go(d).security; }), context), 'must declare security: []');
+  assertProblem(checkOpenApi(broken((d) => { go(d).requestBody = { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/OffersStatus' } } } }; }), context), 'takes no request body');
+  assertProblem(checkOpenApi(broken((d) => { go(d).responses['200'] = { description: 'x' }; }), context), 'the unauthenticated route returns 302, 404 and 429 only');
+  assertProblem(checkOpenApi(broken((d) => { d.paths['/go/{placement_id}'].post = { operationId: 'postGo', responses: { 204: { description: 'x' } } }; }), context), '/go/{placement_id} has GET only');
+  assertProblem(checkOpenApi(broken((d) => { d.paths['/other'] = { get: { ...clone(go(d)), operationId: 'other' } }; }), context), 'overrides security');
+});
+
+// ---- the coupon code: response-only operator text ----
+
+test('OfferCode: 4 to 20 upper-case letters and digits, readOnly, marked x-free-text-from: operator', () => {
+  const code = schemas().OfferCode;
+  assert.deepEqual({ ...code, description: undefined }, {
+    description: undefined, type: 'string', pattern: '^[A-Z0-9]{4,20}$', minLength: 4, maxLength: 20, readOnly: true, 'x-free-text-from': 'operator',
+  });
+  for (const good of ['MOKIVA10', 'ABCD', 'A1B2C3D4E5F6G7H8J9K0']) assert.deepEqual(validate('OfferCode', good), [], good);
+  for (const bad of ['ABC', 'A'.repeat(21), 'mokiva10', 'MOKIVA 10', 'MOKIVA-10', 'MOKIVA10\n', '', 'ÄBCD']) assert.notDeepEqual(validate('OfferCode', bad), [], JSON.stringify(bad));
+  assert.deepEqual(OPERATOR_TEXT.map((f) => f.schema), ['OfferCode']);
+  assert.deepEqual(checkOperatorText(app), []);
+});
+
+test('the marker operator sits on OfferCode only and the lint fails on a wrong pattern, limit or place', () => {
+  assertProblem(checkOperatorText(broken((d) => { schemas(d).OfferCode.pattern = '^[A-Z0-9]{3,20}$'; })), 'pattern must be');
+  assertProblem(checkOperatorText(broken((d) => { schemas(d).OfferCode.maxLength = 30; })), 'maxLength must be 20');
+  assertProblem(checkOperatorText(broken((d) => { delete schemas(d).OfferCode.readOnly; })), 'readOnly must be true');
+  assertProblem(checkOperatorText(broken((d) => { delete schemas(d).OfferCode['x-free-text-from']; })), 'x-free-text-from must be "operator"');
+  assertProblem(checkOperatorText(broken((d) => { schemas(d).OfferCode.enum = ['AAAA']; })), 'takes no enum');
+  assertProblem(checkOperatorText(broken((d) => {
+    schemas(d).Other = { type: 'string', minLength: 1, maxLength: 20, readOnly: true, 'x-free-text-from': 'operator' };
+  })), 'is allowed only on #/components/schemas/OfferCode');
+  // The generic lint refuses a pattern on any other response-only text, and a code that is not exactly the pinned one.
+  assertProblem(lintSchemas(broken((d) => { schemas(d).OfferCode.pattern = '^[A-Z0-9]{3,20}$'; })), 'is only for a string without enum, pattern, format or contentMediaType');
+  assertProblem(lintSchemas(broken((d) => { schemas(d).OfferCode.maxLength = 21; })), 'free text needs a maxLength from 1 to 20');
+  assertProblem(lintSchemas(broken((d) => { schemas(d).Other = { type: 'string', pattern: '^[A-Z]{4}$', minLength: 4, maxLength: 4, readOnly: true, 'x-free-text-from': 'operator' }; })), 'is only for a string without enum, pattern, format or contentMediaType');
+});
+
+test('no request reaches the code: a body, a parameter or a response header that takes it fails', () => {
+  assert.deepEqual(findRequestFreeText(app), []);
+  const viaBody = broken((d) => { schemas(d).FeedbackRequest.properties.code = { $ref: '#/components/schemas/OfferCode' }; });
+  assertProblem(findRequestFreeText(viaBody), 'free text from operator is reachable from');
+  const viaParameter = broken((d) => { d.components.parameters.CodeQuery = { name: 'code', in: 'query', required: false, schema: { $ref: '#/components/schemas/OfferCode' } }; });
+  assertProblem(findRequestFreeText(viaParameter), 'free text from operator is reachable from');
+});
+
+test('the code is in exactly the two answer schemas: Offer, and nothing that a request, the export or a shelf entry holds', () => {
+  const holders = Object.entries(schemas()).filter(([, s]) => JSON.stringify(s.properties ?? {}).includes('OfferCode')).map(([name]) => name);
+  assert.deepEqual(holders, ['Offer']);
+  const found = [];
+  forEachSchema(app, (schema, path) => { if (schema?.['x-free-text-from'] === 'operator') found.push(path.join('/')); });
+  assert.deepEqual([...new Set(found)], ['#/components/schemas/OfferCode']);
+});
+
+test('the register lists the code under the fourth exception, in the contract', () => {
+  const register = loadRegister();
+  const entry = register.entries.find((e) => e.id === 'operator_text_offers');
+  assert.equal(entry.exception_number, 4);
+  assert.equal(entry.direction, 'response');
+  assert.equal(entry.status, 'in_contract');
+  assert.deepEqual(entry.adrs, ['0084', '0081']);
+  assert.deepEqual(entry.contract_paths, [{ contract: 'openapi', pointer: '#/components/schemas/OfferCode', max_length: 20 }]);
+  assert.deepEqual(checkFreeTextRegister(register, { openapi: app, admin }), []);
+  const gone = clone(register);
+  gone.entries.find((e) => e.id === 'operator_text_offers').contract_paths = [];
+  gone.entries.find((e) => e.id === 'operator_text_offers').status = 'planned';
+  assertProblem(checkFreeTextRegister(gone, { openapi: app, admin }), 'free-text string is not in the register');
+});
+
+test('the README names 0.48.0, vocabulary v8, the three routes and the code', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  for (const needle of ['0.48.0', 'v8', 'offers.json', '/offers/status', '/beans/{bean_id}/offers', '/go/{placement_id}', 'OfferCode']) {
+    assert.ok(readme.includes(needle), needle);
+  }
+});

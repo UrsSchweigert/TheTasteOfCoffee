@@ -44,6 +44,10 @@ const CONTRACT_ONLY_PATHS: string[] = [
   '/contributions',
   '/contributions/{contribution_id}',
   '/contributions/{contribution_id}/photos',
+  // The offers routes are in the contract (0.48.0) but not served yet; the tasks that serve them drop these lines.
+  '/offers/status',
+  '/beans/{bean_id}/offers',
+  '/go/{placement_id}',
 ];
 
 describe('routes', () => {

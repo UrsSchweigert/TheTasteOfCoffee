@@ -107,14 +107,20 @@
       ],
       "exception_number": 4,
       "direction": "response",
-      "status": "planned",
-      "subject": "A coupon code and an editorial list's title and short text, written by the operator on the server",
+      "status": "in_contract",
+      "subject": "The operator's coupon code of an offer (OfferCode), written by the operator on the admin page",
       "limit": {
-        "max_characters": null,
+        "max_characters": 20,
         "pattern": "^[A-Z0-9]{4,20}$",
-        "note": "The pattern is for the coupon code. No contract field exists yet and the title and short text have no limit set; the contract task that adds them sets the limit and a register entry with contract paths. The coupon code has a fixed pattern and the fields are marked in the contract."
+        "note": "Fixed pattern, upper-case letters and digits, 4 to 20 characters; response only, marked x-free-text-from: operator on the one schema OfferCode (ADR 0084, ADR 0081 point i). The title and short text of an editorial list join this entry with M12-T30."
       },
-      "contract_paths": [],
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/OfferCode",
+          "max_length": 20
+        }
+      ],
       "files": [],
       "visible_to": "People who use the offers and editorial lists in the app; never typed by a user, never accepted from the app"
     },
