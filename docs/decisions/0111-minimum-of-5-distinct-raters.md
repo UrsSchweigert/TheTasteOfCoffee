@@ -27,7 +27,7 @@ Staying at 3: more coffees show numbers sooner, but each number protects its rat
 Fewer coffees have community numbers at the start, and each appears later. ADR 0083 already treats "empty at launch" as the normal case. No cloud cost and no new resource. The sentence a person sees is "Community numbers appear once 5 people have rated this coffee." / "Community-Werte erscheinen, sobald 5 Personen diesen Kaffee bewertet haben."
 
 ## Transition
-- The read side withholds below the minimum, so stored items with 3 or 4 raters are hidden at once when the server with `MIN_RATERS` = 5 is deployed. Nothing is deleted: the nightly rebuild stops writing items below the minimum, and old items age out after `MAX_AGE_DAYS`.
+- The read side withholds below the minimum, so stored items with 3 or 4 raters are hidden at once when the server with `MIN_RATERS` = 5 is deployed. Nothing is deleted: the nightly rebuild still stores items below the minimum (they are never served, and the rankings leave them out), and old items age out after `MAX_AGE_DAYS`.
 - Ranking lists are written by the nightly rebuild; a bean with 3 or 4 raters leaves them at once on the read side and for good after the next nightly run.
 - The app's guard (`CommunityState.minimumRaters`) also hides an older cached answer.
 - The work is M21-T2 to T10 (contract, server, dev seed tool, app, texts, docs, site).

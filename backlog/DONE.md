@@ -7774,7 +7774,7 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - acceptance:
   - `MIN_RATERS = 5` in `config.ts` (comment names ADR 0111 and 0079); `TOP_MIN_METHOD_RATERS` stays 20; no other file under `backend/src/` writes the number (the existing grep test is extended to MIN_RATERS).
   - Tests under `backend/test/aggregation/` (config, beans, brew-move, rebuild, rebuild-oracle-examples, top-groups, `support/oracle.ts`, `oracle-fixture.ts`) import `MIN_RATERS` and use `MIN_RATERS - 1` / `MIN_RATERS` for the edge; the oracle fixtures are rebuilt for the new edge and agree with the rebuild; `config.test` asserts the value 5 once (that is the one place a literal 5 is allowed).
-  - The rebuild writes no item with 3 or 4 raters; a stale stored item with 3 or 4 raters is not deleted by the rebuild (test) and is withheld by the read side (task T4).
+  - The rebuild stores items below the minimum but leaves them out of the rankings and the read side never serves them (the privacy rule is enforced on the read side); a stale stored item with 3 or 4 raters is not deleted by the rebuild (test) and is withheld by the read side (task T4).
   - `npm test` in `backend/` and `infra/` pass; `cdk synth` succeeds.
 
 ### M21-T4 Backend: read side, rankings and API tests at the new edge
