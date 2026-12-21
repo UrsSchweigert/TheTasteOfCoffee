@@ -127,6 +127,8 @@ const refName = (ref, prefix = SCHEMAS_PREFIX) => {
 
 function checkKeywords(schema, where) {
   for (const key of Object.keys(schema)) {
+    // `const: true` on a boolean (EditorialList.editorial): the app reads a Bool, the server sends only true.
+    if (key === 'const' && schema.type === 'boolean' && schema.const === true) continue;
     if (!CONSTRAINT_KEYWORDS.has(key) && !MAPPED_KEYWORDS.has(key)) {
       throw new Error(`${where}: keyword ${key} is not supported by generate-ios-api.mjs`);
     }

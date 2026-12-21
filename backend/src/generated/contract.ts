@@ -100,6 +100,34 @@ export const DealsSchema = z.strictObject({
 });
 export type Deals = z.infer<typeof DealsSchema>;
 
+export const ListTitleSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 60, { error: 'Too long' });
+export type ListTitle = z.infer<typeof ListTitleSchema>;
+
+export const ListBlurbSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 140, { error: 'Too long' });
+export type ListBlurb = z.infer<typeof ListBlurbSchema>;
+
+export const EditorialListSchema = z.strictObject({
+  list_id: IdSchema,
+  title: ListTitleSchema,
+  blurb: ListBlurbSchema,
+  coffee_total: z.int().min(1).max(50),
+  free: z.boolean(),
+  editorial: z.literal(true),
+});
+export type EditorialList = z.infer<typeof EditorialListSchema>;
+
+export const EditorialListPageSchema = z.strictObject({
+  items: z.array(EditorialListSchema).max(100),
+  next_cursor: CursorSchema.optional(),
+});
+export type EditorialListPage = z.infer<typeof EditorialListPageSchema>;
+
+export const EditorialListCoffeesSchema = z.strictObject({
+  list_id: IdSchema,
+  bean_ids: z.array(IdSchema).max(50),
+});
+export type EditorialListCoffees = z.infer<typeof EditorialListCoffeesSchema>;
+
 export const AppVersionSchema = z.string().regex(new RegExp('^[0-9]{1,3}(\\.[0-9]{1,3}){0,2}$', 'u'));
 export type AppVersion = z.infer<typeof AppVersionSchema>;
 
@@ -1353,6 +1381,11 @@ export const componentSchemas = {
   DealShortText: DealShortTextSchema,
   Deal: DealSchema,
   Deals: DealsSchema,
+  ListTitle: ListTitleSchema,
+  ListBlurb: ListBlurbSchema,
+  EditorialList: EditorialListSchema,
+  EditorialListPage: EditorialListPageSchema,
+  EditorialListCoffees: EditorialListCoffeesSchema,
   AppVersion: AppVersionSchema,
   FeedbackRequest: FeedbackRequestSchema,
   PlacementEventItem: PlacementEventItemSchema,

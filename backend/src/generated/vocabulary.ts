@@ -3746,6 +3746,48 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       }
     }
   },
+  "ListTitle": {},
+  "ListBlurb": {},
+  "EditorialList": {
+    "properties": {
+      "list_id": {
+        "ref": "Id"
+      },
+      "title": {
+        "ref": "ListTitle"
+      },
+      "blurb": {
+        "ref": "ListBlurb"
+      },
+      "coffee_total": {},
+      "free": {},
+      "editorial": {}
+    }
+  },
+  "EditorialListPage": {
+    "properties": {
+      "items": {
+        "items": {
+          "ref": "EditorialList"
+        }
+      },
+      "next_cursor": {
+        "ref": "Cursor"
+      }
+    }
+  },
+  "EditorialListCoffees": {
+    "properties": {
+      "list_id": {
+        "ref": "Id"
+      },
+      "bean_ids": {
+        "items": {
+          "ref": "Id"
+        }
+      }
+    }
+  },
   "AppVersion": {},
   "FeedbackRequest": {
     "properties": {

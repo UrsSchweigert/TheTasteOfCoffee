@@ -21,6 +21,8 @@
 //                       (ADR 0043), and the typed curated name and maker,
 //                       `x-free-text: curated` with `maxLength` 80 or 60 (ADR 0069),
 //                       `x-free-text: brew_question` with `maxLength` 300 and its own pattern (ADR 0109),
+//                       `x-free-text: operator` (admin contract only: an editorial list's title and blurb,
+//                       ADR 0084) with `maxLength` 60 or 140,
 //                       emitted the same way; without a marker a string
 //                       with no enum, pattern or format throws
 //   type integer        z.int(); minimum, maximum (inclusive), multipleOf (exact `%`,
@@ -82,7 +84,7 @@ const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'cof
  * curated name and maker. Where each may sit is the contract lint's job.
  */
 const FEEDBACK_KEYWORD = 'x-free-text';
-const TYPED_TEXT_LENGTHS: Readonly<Record<string, readonly number[]>> = { feedback: [1000], curated: [80, 60], tutorial: [160], brew_question: [300] };
+const TYPED_TEXT_LENGTHS: Readonly<Record<string, readonly number[]>> = { feedback: [1000], curated: [80, 60], tutorial: [160], brew_question: [300], operator: [60, 140] };
 
 const KEYWORDS_BY_TYPE: Record<string, ReadonlySet<string>> = {
   string: new Set(['type', 'enum', 'pattern', 'format', 'minLength', 'maxLength', 'readOnly', FREE_TEXT_KEYWORD, FEEDBACK_KEYWORD]),
@@ -170,6 +172,7 @@ class Emitter {
     const allowed = KEYWORDS_BY_TYPE[type];
     if (!allowed) fail(path, `type "${type}" is not supported`);
     for (const key of Object.keys(schema)) {
+      if (key === 'const' && type === 'boolean' && schema.const === true) continue; // the one constant of the contract: a boolean that is always true
       if (key === 'default' && type === 'boolean' && schema.default === false) continue; // documentation only: absent reads as false, the schema stays optional
       if (!allowed.has(key) && !ANNOTATIONS.has(key)) {
         fail(path, `keyword "${key}" is not supported on type ${type}`);
@@ -184,7 +187,7 @@ class Emitter {
       case 'number':
         return this.numeric(path, schema, 'z.number()');
       case 'boolean':
-        return 'z.boolean()';
+        return schema.const === true ? 'z.literal(true)' : 'z.boolean()';
       case 'object':
         return this.object(path, schema, indent);
       default:

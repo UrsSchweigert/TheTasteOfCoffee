@@ -5455,6 +5455,16 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - `GET /deals` (authenticated): at most 50 active curated deals, each with `placement_id`, `offer_kind`, `source` (always `operator_curated`), optional `discount` (vocabulary id), optional `code` (the pattern of M12-T5, marked as operator text), optional `valid_until` (a date). After M12-T72 says yes, and only then: `shop_name`, `title`, `short_text`, read-only, `maxLength` 40, 60 and 140, marked as operator text like the editorial lists of M12-T30.
   - Lint and tests: no request field; no picture, CoffeeDB id, catalogue coffee id, price, count, aggregate or ranking field on a deal (test); the redirect target never appears in a schema; version noted.
 
+### M12-T30 Contract: curated lists
+- status: done
+- done (2026-12-21): app 0.50.0, admin 0.16.0, audit/v8. `GET /lists/{list_id}` is paid except the free list (ADR 0083 points c and j). The generated Swift needs a Mac build.
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M12-T17, M12-T3, M8-T10
+- implements: ADR from M12-T17 point (j); ADR 0060, 0069
+- acceptance:
+  - App contract: `GET /lists` (authenticated, paged: list id, title, blurb, number of coffees, a `free` flag) and `GET /lists/{list_id}` (ordered catalogue bean ids only, the app resolves them through its normal catalogue reads); title and blurb read-only and marked as operator text per M12-T3; no score, count of raters or ranking field; `editorial: true` is constant. Admin contract: create, edit, publish and unpublish a list (dry run then confirm, operator-entered title and blurb bounded and marked, coffee ids as server ids, the operator may only add published catalogue coffees). Lint and tests as for M12-T5; version bump noted.
+
 ## M13 Roaster outreach research
 
 ### M7-T108 iOS: a bag with a coffee picture looks like that bag everywhere, "New today" included

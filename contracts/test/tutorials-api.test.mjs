@@ -32,7 +32,7 @@ const stepIds = Object.values(loadTutorials().tutorials).flat().map((s) => s.id)
 // ==== the app contract ====
 
 test('app 0.34.0: the lint passes as a whole and the version is the one of this task', () => {
-  assert.ok(['0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0'].includes(app.info.version), app.info.version);
+  assert.ok(['0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0'].includes(app.info.version), app.info.version);
   assert.deepEqual(checkOpenApi(app, context), []);
 });
 
@@ -142,9 +142,9 @@ const ADMIN_ROUTES = {
 const opAt = (key) => { const [method, route] = key.split(' '); return admin.paths[route]?.[method.toLowerCase()]; };
 
 test('admin 0.11.0: the lint passes as a whole; audit v7 is the bound list', () => {
-  assert.equal(admin.info.version, '0.15.1');
+  assert.equal(admin.info.version, '0.16.0');
   assert.deepEqual(checkAdminOpenApi(admin, loadAudit(), ['de', 'en'], context), []);
-  assert.equal(loadAudit().version, 7);
+  assert.equal(loadAudit().version, 8);
 });
 
 test('admin 0.10.0: the 409 of the publish pair names its reasons (M10-T27)', () => {

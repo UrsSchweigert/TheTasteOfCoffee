@@ -2529,15 +2529,6 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - acceptance:
   - The tutorial of the one free method opens for everyone; the others open for subscribers and trial users and open the paywall for a free person; the "How to brew" button stays visible everywhere and the repeat-brew path keeps its tap count. A model test pins which methods are free; existing tutorial tests pass.
 
-### M12-T30 Contract: curated lists
-- status: todo (list titles and blurbs wait for M12-T3)
-- owner: contract-keeper
-- batch: alone (contract)
-- depends: M12-T17, M12-T3, M8-T10
-- implements: ADR from M12-T17 point (j); ADR 0060, 0069
-- acceptance:
-  - App contract: `GET /lists` (authenticated, paged: list id, title, blurb, number of coffees, a `free` flag) and `GET /lists/{list_id}` (ordered catalogue bean ids only, the app resolves them through its normal catalogue reads); title and blurb read-only and marked as operator text per M12-T3; no score, count of raters or ranking field; `editorial: true` is constant. Admin contract: create, edit, publish and unpublish a list (dry run then confirm, operator-entered title and blurb bounded and marked, coffee ids as server ids, the operator may only add published catalogue coffees). Lint and tests as for M12-T5; version bump noted.
-
 ### M12-T31 Backend: curated lists
 - status: todo
 - owner: backend-engineer

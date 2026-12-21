@@ -100,6 +100,8 @@ const NOT_SERVED_HERE = (path: string): boolean =>
   // The offers routes are in the contract (0.48.0) but not served yet; the tasks that serve them drop these three lines.
   path === '/offers/status' ||
   path === '/deals' ||
+  path === '/lists' ||
+  path === '/lists/{list_id}' ||
   path === '/beans/{bean_id}/offers' ||
   path.startsWith('/go/');
 

@@ -55,6 +55,8 @@ const SUBJECT_ID: Readonly<Record<AuditSubjectKind, (value: string) => boolean>>
   capture: (value) => ULID.test(value),
   // The method id of the tutorial (ADR 0092), a vocabulary id: the SubjectId pattern of the admin contract.
   tutorial_method: (value) => PLACEMENT_ID.test(value),
+  // The server-generated id of an editorial list (audit v8).
+  editorial_list: (value) => ULID.test(value),
 };
 
 const countShape = Object.fromEntries(AUDIT_COUNT_KEYS.map((key) => [key, z.number().int().min(0).max(MAX_COUNT).optional()])) as Record<
