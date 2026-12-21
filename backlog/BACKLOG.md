@@ -4541,18 +4541,6 @@ ADRs: new ADR 0111 (check the highest number at the start; 0109 on 2026-12-21) s
 
 What a person sees: a coffee that had 3 or 4 raters shows the existing "not enough ratings" state, with no number, no count and no ring, because the server never sends a count below the minimum (ADR 0098) and the app guard (`minimumRaters`) also hides an older cached answer. Under the bags on the shelf nothing shows (owner 2026-12-18, `ShelfCommunity`). Wording of the sentence (proposed, en/de, du form): "Community numbers appear once 5 people have rated this coffee." / "Community-Werte erscheinen, sobald 5 Personen diesen Kaffee bewertet haben." The footers: "Shown when at least 5 people rated." / "Gezeigt, sobald mindestens 5 Personen bewertet haben." In the first weeks fewer coffees have numbers and each appears later, so the community feels emptier at the start (ADR 0083 already treats "empty at launch" as the normal case, "community data is growing").
 
-### M21-T2 Contract: the minimum of 5 in the API description
-- status: todo
-- owner: contract-keeper
-- batch: alone (contract change)
-- depends: M21-T1
-- implements: ADR 0111; docs/04 (community numbers); `contracts/openapi.yaml`
-- acceptance:
-  - `RaterTotal.minimum` is 5 and every description in `contracts/openapi.yaml` that says "3 raters" or "at least 3 distinct raters" (about 14 places: bean community, top recipes, rankings, shelf community, intensities, status texts) says 5; `contracts/admin.openapi.yaml` keeps its exception sentence ("also below 5 people"); API version bumped (minor); `contracts/README.md` updated.
-  - The generated schemas and `ios/Cupmark/Generated/API.swift` are regenerated, not edited by hand; `contracts/test/*.test.mjs` that assert a number assert 5 (read from the one place the check script uses, or the schema), and a response example with `raters` 3 or 4 is rejected by the schema test.
-  - Search of `contracts/` for "3 raters", "three raters" and "at least 3" finds only unrelated hits (for example "at most 3 notes").
-  - Tests: `npm test` in `contracts/`, the openapi check, `scripts/ios-api.test.mjs`.
-
 ### M21-T3 Backend: MIN_RATERS is 5 and the aggregation tests follow the constant
 - status: todo
 - owner: backend-engineer

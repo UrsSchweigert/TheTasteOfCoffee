@@ -7752,3 +7752,15 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - ADR 0079 status line reads "superseded in part by ADR 0111 (the number)"; the one-line addenda listed in the milestone header are added to 0081, 0083, 0085, 0086, 0093, 0094, 0098, 0102; `docs/decisions/README.md` index updated.
   - The exact proposal for the owner, written into the task note and the pull request body, not applied: CLAUDE.md invariant 4 first sentence "**Aggregates need 5 distinct raters** before any endpoint returns them. One exception, decided by the owner on 2026-12-09 (ADR 0086): the operator-only per-coffee shelf statistics on the admin panel, exact numbers also below 5 people, ..." (rest unchanged; ADR 0111 named after 0079); `.claude/agents/backend-engineer.md` line 18 "nothing below 5 distinct raters"; `.claude/agents/reviewer.md` line 21 "Any aggregate returned below 5 raters".
   - `scripts/check-no-free-text.sh` and `scripts/backlog.test.mjs` pass.
+
+### M21-T2 Contract: the minimum of 5 in the API description
+- status: done
+- owner: contract-keeper
+- batch: alone (contract change)
+- depends: M21-T1
+- implements: ADR 0111; docs/04 (community numbers); `contracts/openapi.yaml`
+- acceptance:
+  - `RaterTotal.minimum` is 5 and every description in `contracts/openapi.yaml` that says "3 raters" or "at least 3 distinct raters" (about 14 places: bean community, top recipes, rankings, shelf community, intensities, status texts) says 5; `contracts/admin.openapi.yaml` keeps its exception sentence ("also below 5 people"); API version bumped (minor); `contracts/README.md` updated.
+  - The generated schemas and `ios/Cupmark/Generated/API.swift` are regenerated, not edited by hand; `contracts/test/*.test.mjs` that assert a number assert 5 (read from the one place the check script uses, or the schema), and a response example with `raters` 3 or 4 is rejected by the schema test.
+  - Search of `contracts/` for "3 raters", "three raters" and "at least 3" finds only unrelated hits (for example "at most 3 notes").
+  - Tests: `npm test` in `contracts/`, the openapi check, `scripts/ios-api.test.mjs`.
