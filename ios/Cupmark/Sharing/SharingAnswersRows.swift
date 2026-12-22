@@ -12,7 +12,7 @@ struct SharingAnswersRows: View {
     var body: some View {
         Group {
             // What turning a switch off does is in plain words behind the icon of the heading (it is four lines on the
-            // smallest phone, M2-T114).
+            // smallest phone).
             RowWithInfo(InfoSpec(L10n.consentTurnoffNote, identifier: "info-settings-sharing"), subject: L10n.settingsConsentGroup) {
                 Text(L10n.settingsConsentGroup)
                     .font(.subheadline.weight(.semibold))
