@@ -35,6 +35,19 @@ enum UITestLawyerPreview {
         _ = try? store.setSharingAnswers(answers, version: ConsentTextVersion.current)
     }
 
+    /// `-CupmarkUITestCoachConsent on` seeds the person's yes to the coach; while the lawyer preview is on that yes is also a
+    /// yes to the current AI usage terms (their version), so a test of an answer does not go through the terms sheet. The
+    /// version goes in as the person's own edit, like the answers of `seedAnswers`. Without the consent argument, or with the switch off, nothing is added.
+    @MainActor
+    static func seedAITerms(_ store: AccountStore, arguments: [String] = ProcessInfo.processInfo.arguments) {
+        guard isOn(arguments: arguments), UITestCoach.seededConsent(arguments: arguments) == true else {
+            return
+        }
+        if let profile = (try? store.profile()) ?? nil {
+            try? store.update(profile) { $0.aiTermsVersion = AITermsVersion.current }
+        }
+    }
+
     /// Whether the Explore launch opens the bean page.
     static func opensExploreBean(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
         guard let index = arguments.firstIndex(of: exploreBeanArgument), index + 1 < arguments.endIndex else {

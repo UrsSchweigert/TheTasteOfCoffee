@@ -34,6 +34,9 @@ struct CoachCardView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("coach-notice")
             }
+            if model.hasDeclinedTerms {
+                AITermsOffNote(identifier: "coach-terms-off-note")
+            }
             if let credits = model.creditsLeft {
                 Text(verbatim: CoachCreditsText.left(credits))
                     .font(.footnote)
@@ -47,10 +50,14 @@ struct CoachCardView: View {
         .sheet(isPresented: Binding(get: { model.isShowingConsent }, set: { shown in
             if !shown { model.decline() }
         })) {
-            CoachConsentSheet(
-                agree: { model.agree() },
-                decline: { model.decline() }
-            )
+            if model.usesTermsSheet {
+                AITermsSheet(mode: .ask, agree: { model.agree() }, close: { model.decline() })
+            } else {
+                CoachConsentSheet(
+                    agree: { model.agree() },
+                    decline: { model.decline() }
+                )
+            }
         }
     }
 

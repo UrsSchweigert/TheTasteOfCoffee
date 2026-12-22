@@ -79,11 +79,23 @@ enum SettingsLayout {
     /// The groups, top to bottom.
     static let groups: [SettingsGroup] = [.yourData, .privacy, .subscription, .about]
 
-    /// The rows of `group`, top to bottom.
+    /// The rows of `group`, top to bottom, as before the lawyer preview.
     static func rows(in group: SettingsGroup) -> [SettingsRow] {
+        rows(in: group, previewSwitch: LawyerPreviewConsent(isOn: false))
+    }
+
+    /// The rows of `group` under the lawyer preview's build switch (ADR 0112, 0113, 0114). With it on, `.consent` is the
+    /// one sharing group (the three answers and the offers switch, once) and replaces the sharing row of ADR 0102 and the
+    /// shelf statistics switch, which has no row of its own any more; `.coach` is the AI coach terms row. With it off the
+    /// rows are the ones the app had.
+    static func rows(in group: SettingsGroup, previewSwitch: LawyerPreviewConsent) -> [SettingsRow] {
         switch group {
         case .yourData: return [.methods, .nearby, .photoBackup, .freshnessReminders, .export, .localData, .testData]
-        case .privacy: return [.consent, .shelfStatistics, .coach, .coachReview, .notes, .signOut, .deleteAccount]
+        case .privacy:
+            if previewSwitch.isOn {
+                return [.consent, .coach, .coachReview, .notes, .signOut, .deleteAccount]
+            }
+            return [.consent, .shelfStatistics, .coach, .coachReview, .notes, .signOut, .deleteAccount]
         case .subscription: return [.subscription]
         case .about: return [.whatsNew, .explainerVideo, .sources, .feedback, .rateApp]
         }

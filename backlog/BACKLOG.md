@@ -2416,6 +2416,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - It appears on the coffee page only when the setting is on, the server says available and the offers route returned an offer for that coffee; otherwise nothing is drawn and no space is kept. It is never in a list, a search result, a ranking, Explore, a widget or a notification (a test lists the views that may host the card: the coffee page and the bag screen).
   - Events: `shown` once per placement and day when the card is on screen, `tapped` on "Open shop", through the existing batcher and its consent (nothing recorded before consent, ADR 0043 addendum).
   - VoiceOver reads "Ad" first, then the card; Dynamic Type wraps and scrolls; light and dark; strings en and de.
+  - While the build switch `lawyerPreviewConsent` is on (ADR 0113): the card uses `.offerCard(.placement)` / `.offerCard(.dealsEntry)` from `Sharing/OfferCards.swift` (label "Werbung" in en and de, instead of "Ad"/"Anzeige"); a card shows only when `OfferCardKind.isShown(in: OffersState)` is true; a tap on the Deals row calls `AccountStore.turnOffersOnFromDealsRow()` before the list opens (no confirm sheet); the list shows `OfferCommissionNote`; `scripts/offer-card-label.test.mjs` passes. With the switch off: as written above.
   - Tests: model tests (every visibility rule above), snapshot-free UI test with a faked offer: the tag is inside the card; tapping "Open shop" asks the URL opener with the expected URL; with the setting off no card exists.
 
 ### M12-T14 iOS: the offer card on the bag screen
@@ -2772,6 +2773,7 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - One home-screen row "Deals" / "Angebote" directly under "Highlight of the day", with the tag "Ads" / "Anzeigen" on the row and no deal content; present only when `GET /offers/status` (at most once a day, signed in) says `deals_available`; absent otherwise and on any error.
   - A tap opens the list: `GET /deals` once per opening, each deal in the `OfferCard` of M12-T13 (tag "Ad" / "Anzeige" in the card, the commission sentence under it, "Open shop" opens `/go/<placement_id>` with `openURL` in Safari); no picture; an empty answer says "No deals right now".
   - Events `shown` and `tapped` through the existing batcher and its consent only (test). Nothing is stored beyond the session.
+  - While the build switch `lawyerPreviewConsent` is on (ADR 0113): the card uses `.offerCard(.placement)` / `.offerCard(.dealsEntry)` from `Sharing/OfferCards.swift` (label "Werbung" in en and de, instead of "Ad"/"Anzeige"); a card shows only when `OfferCardKind.isShown(in: OffersState)` is true; a tap on the Deals row calls `AccountStore.turnOffersOnFromDealsRow()` before the list opens (no confirm sheet); the list shows `OfferCommissionNote`; `scripts/offer-card-label.test.mjs` passes. With the switch off: as written above.
   - Tests: model tests for the row rule and the list; a UI test with a faked status and deals: the tag is on the row and in each card, "Open shop" asks the URL opener with the expected URL. Strings en and de.
 
 ### M12-T64 iOS: audits and UI tests of the batch
@@ -4584,48 +4586,6 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 | alone (ios) | M22-T16 | What's new and flow test |
 | alone (dev rollout) | M22-T17 | lead, dev only |
 | alone (human) | M22-T18 | lawyer walkthrough |
-
-### M22-T12 iOS Settings: change each answer and the offers switch at any time
-- status: todo
-- owner: ios-engineer
-- batch: consent-settings-ios (T12, T13, T14, T15)
-- depends: M22-T10, M22-T11
-- implements: owner decision 2026-12-21; docs/04 (Settings, group "Privacy"); ADR 0112, 0113
-- acceptance:
-  - In the group "Privacy" three switches (community numbers; shelf statistics; combined numbers in roaster talks) and the offers switch, stored state shown. Turning one on shows the same text of that box again in a sheet with a confirm and a cancel button; confirm stores the answer, the new text version and sends the profile PUT; turning one off applies at once (no sheet), stops new uploads at the next outbox run (T8) and shows "from the next nightly update the numbers change" only where T2 says so. Dropping below three answers switches to local-only mode immediately and the community screens follow (T11). The row stands once in `SettingsLayout`, replaces the M20 sharing row and the shelf statistics switch of M16 while the build switch is on; as today with the switch off.
-  - Unit and UI tests for each switch on and off, cancel leaves the answer unchanged, a failed PUT snaps the switch back and shows the existing offline note; VoiceOver states state and action; smoke set.
-
-### M22-T13 iOS: the Deals row turns offers on, "Werbung" on offer cards
-- status: todo
-- owner: ios-engineer
-- batch: consent-settings-ios (T12, T13, T14, T15)
-- depends: M22-T7, M22-T9
-- implements: ADR 0113; ADR 0093, 0110 (the Deals row); docs/04 (Deals)
-- acceptance:
-  - A tap on the Deals row sets the offers answer to true at once, with no confirm sheet (owner decision 2026-12-21: the tap turns offers on directly; ADR 0113 records it) and opens the list; the Settings switch shows the new state, and the same stored answer, date and text version are written as for the onboarding switch; with offers off no offer or placement card of any kind is shown on the shelf or elsewhere, and the row is the only entry.
-  - One reusable label view "Werbung" (en and de both read "Werbung", as the owner's text says) is on every offer card the app has at build time (search for each card type and list them in the task note) and on every Deals list entry; the commission note is reachable from the list. A test fails when an offer card type has no label. If the Deals list is not built yet (M12-T56 and later), only the label view and the existing placement offer cards are done and the note says so.
-  - Unit and UI tests offers off and on; smoke set; strings through the catalogue.
-
-### M22-T14 iOS: the AI usage terms sheet and the Settings row
-- status: todo
-- owner: ios-engineer
-- batch: consent-settings-ios (T12, T13, T14, T15)
-- depends: M22-T2, M22-T7, M22-T6
-- implements: ADR 0114; ADR 0078; docs/04 (Coach, Settings)
-- acceptance:
-  - Before the first coach use (any of the four features) a sheet shows the terms, one unticked box and "Agree and continue", disabled until the box is ticked, and a second button "Not now" that closes the sheet, leaves the coach off and shows the short note of T2. Agreeing stores `ai_coach` true, the terms version and the date and sends the profile PUT. A newer text version asks again once. The sheet does not appear again after "Not now" until the person taps a coach feature or the Settings row.
-  - Settings row "AI coach terms": shows the terms, the date of agreement (formatted locally) and a switch to agree or withdraw; withdrawing sets `ai_coach` false at once. Strings en and de, VoiceOver, 44 pt.
-  - Unit and UI tests: disabled until ticked, "Not now", agree, withdraw, version change; smoke set.
-
-### M22-T15 iOS: the four coach features are off without the AI-terms answer
-- status: todo
-- owner: ios-engineer
-- batch: consent-settings-ios (T12, T13, T14, T15)
-- depends: M22-T14
-- implements: ADR 0114; ADR 0109 (the typed question stays only in Help me brew); invariant 1
-- acceptance:
-  - Without the answer: no coach request is built or sent by Help me brew (coach words and the typed question field are not shown; the plain, non-AI step text stays), the Explain card, or the coach shop ranking; the coach entry points show the terms sheet (T14) on tap. A test over the request builders proves nothing is sent without the answer and that the typed question is never held in a variable outside `BrewQuestionField` when the answer is false. With the answer the features are as today.
-  - Unit tests per feature in both states; UI tests for Help me brew with and without the answer; the exceptions register `contracts/free-text-exceptions.json` is unchanged and `scripts/check-no-free-text.sh` passes; smoke set.
 
 ### M22-T16 iOS: What's new entry and one flow test for the lawyer walkthrough
 - status: todo

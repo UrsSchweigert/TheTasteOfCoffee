@@ -212,6 +212,8 @@ final class UITestHarness {
                         let store = try UITestFixtures.shelfStore(withProfile: withProfile)
                         // What a pull would have learned about sharing, for the launches that ask for it.
                         UITestSharing.seed(store, entitlement: launch.entitlement)
+                        // The answers the launch names (`-CupmarkUITestSharingAnswers`), as for the screens shown on their own.
+                        UITestLawyerPreview.seedAnswers(store)
                         return store
                     },
                     // The engine sends nothing, unless the launch has the stubbed network of the sharing flow: then the
