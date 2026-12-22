@@ -37,15 +37,14 @@ enum UITestLawyerPreview {
 
     /// `-CupmarkUITestCoachConsent on` seeds the person's yes to the coach; while the lawyer preview is on that yes is also a
     /// yes to the current AI usage terms (their version), so a test of an answer does not go through the terms sheet. The
-    /// profile stays synced: nothing is queued. Without the consent argument, or with the switch off, nothing is added.
+    /// version goes in as the person's own edit, like the answers of `seedAnswers`. Without the consent argument, or with the switch off, nothing is added.
     @MainActor
     static func seedAITerms(_ store: AccountStore, arguments: [String] = ProcessInfo.processInfo.arguments) {
         guard isOn(arguments: arguments), UITestCoach.seededConsent(arguments: arguments) == true else {
             return
         }
-        try? store.writeApart {
-            try store.profile()?.aiTermsVersion = AITermsVersion.current
-            try store.save()
+        if let profile = (try? store.profile()) ?? nil {
+            try? store.update(profile) { $0.aiTermsVersion = AITermsVersion.current }
         }
     }
 
