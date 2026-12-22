@@ -28486,13 +28486,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Im Hintergrund ist die App jetzt bereit für Einstellungen dazu, was du teilst, und für den KI-Coach."
+            "value" : "In den Einstellungen kannst du jetzt jede Entscheidung zum Teilen und den Schalter für Angebote jederzeit ändern."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Behind the scenes, the app is now ready for settings about what you share and for the AI coach."
+            "value" : "In Settings you can now change each sharing choice and the offers switch at any time."
           }
         }
       }
@@ -28504,13 +28504,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für dich ändert sich noch nichts."
+            "value" : "Bevor du den KI-Coach zum ersten Mal nutzt, stimmst du jetzt seinen Bedingungen zu. In den Einstellungen kannst du sie noch einmal lesen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing changes for you yet."
+            "value" : "Before you first use the AI coach, you now agree to its terms. You can read them again in Settings."
           }
         }
       }

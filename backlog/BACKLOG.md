@@ -2416,6 +2416,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - It appears on the coffee page only when the setting is on, the server says available and the offers route returned an offer for that coffee; otherwise nothing is drawn and no space is kept. It is never in a list, a search result, a ranking, Explore, a widget or a notification (a test lists the views that may host the card: the coffee page and the bag screen).
   - Events: `shown` once per placement and day when the card is on screen, `tapped` on "Open shop", through the existing batcher and its consent (nothing recorded before consent, ADR 0043 addendum).
   - VoiceOver reads "Ad" first, then the card; Dynamic Type wraps and scrolls; light and dark; strings en and de.
+  - While the build switch `lawyerPreviewConsent` is on (ADR 0113): the card uses `.offerCard(.placement)` / `.offerCard(.dealsEntry)` from `Sharing/OfferCards.swift` (label "Werbung" in en and de, instead of "Ad"/"Anzeige"); a card shows only when `OfferCardKind.isShown(in: OffersState)` is true; a tap on the Deals row calls `AccountStore.turnOffersOnFromDealsRow()` before the list opens (no confirm sheet); the list shows `OfferCommissionNote`; `scripts/offer-card-label.test.mjs` passes. With the switch off: as written above.
   - Tests: model tests (every visibility rule above), snapshot-free UI test with a faked offer: the tag is inside the card; tapping "Open shop" asks the URL opener with the expected URL; with the setting off no card exists.
 
 ### M12-T14 iOS: the offer card on the bag screen
@@ -2772,6 +2773,7 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - One home-screen row "Deals" / "Angebote" directly under "Highlight of the day", with the tag "Ads" / "Anzeigen" on the row and no deal content; present only when `GET /offers/status` (at most once a day, signed in) says `deals_available`; absent otherwise and on any error.
   - A tap opens the list: `GET /deals` once per opening, each deal in the `OfferCard` of M12-T13 (tag "Ad" / "Anzeige" in the card, the commission sentence under it, "Open shop" opens `/go/<placement_id>` with `openURL` in Safari); no picture; an empty answer says "No deals right now".
   - Events `shown` and `tapped` through the existing batcher and its consent only (test). Nothing is stored beyond the session.
+  - While the build switch `lawyerPreviewConsent` is on (ADR 0113): the card uses `.offerCard(.placement)` / `.offerCard(.dealsEntry)` from `Sharing/OfferCards.swift` (label "Werbung" in en and de, instead of "Ad"/"Anzeige"); a card shows only when `OfferCardKind.isShown(in: OffersState)` is true; a tap on the Deals row calls `AccountStore.turnOffersOnFromDealsRow()` before the list opens (no confirm sheet); the list shows `OfferCommissionNote`; `scripts/offer-card-label.test.mjs` passes. With the switch off: as written above.
   - Tests: model tests for the row rule and the list; a UI test with a faked status and deals: the tag is on the row and in each card, "Open shop" asks the URL opener with the expected URL. Strings en and de.
 
 ### M12-T64 iOS: audits and UI tests of the batch
