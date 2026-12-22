@@ -28270,13 +28270,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meine Kaffees und Bewertungen in den Community-Werten"
+            "value" : "Deine Kaffees und Bewertungen in den Community-Werten"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My coffees and ratings in the community numbers"
+            "value" : "Your coffees and ratings in the community numbers"
           }
         }
       }
@@ -28288,13 +28288,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mein Regal in den Statistiken des Mokiva Teams"
+            "value" : "Dein Regal in den Statistiken des Mokiva Teams"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My shelf in the Mokiva Team statistics"
+            "value" : "Your shelf in the Mokiva Team statistics"
           }
         }
       }

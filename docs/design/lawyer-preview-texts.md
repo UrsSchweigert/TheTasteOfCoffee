@@ -65,8 +65,8 @@ The sheet shown when a switch is turned on again repeats the matching `consent.b
 | Key | English | German |
 | --- | --- | --- |
 | `settings.consent.group` | Sharing | Teilen |
-| `settings.consent.row.community` | My coffees and ratings in the community numbers | Meine Kaffees und Bewertungen in den Community-Werten |
-| `settings.consent.row.shelf` | My shelf in the Mokiva Team statistics | Mein Regal in den Statistiken des Mokiva Teams |
+| `settings.consent.row.community` | Your coffees and ratings in the community numbers | Deine Kaffees und Bewertungen in den Community-Werten |
+| `settings.consent.row.shelf` | Your shelf in the Mokiva Team statistics | Dein Regal in den Statistiken des Mokiva Teams |
 | `settings.consent.row.roasters` | Combined numbers in talks with roasters | Zusammengefasste Zahlen in Gesprächen mit Röstereien |
 | `settings.consent.row.offers` | Special offers and curated discounts | Sonderangebote und ausgewählte Rabatte |
 | `settings.consent.row.date` | Answered on | Beantwortet am |

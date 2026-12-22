@@ -46,7 +46,7 @@ final class ConsentSettingsUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(element.frame.height, 44, "\(name) is at least 44 pt")
             XCTAssertFalse(element.label.isEmpty, "\(name) has a label")
         }
-        XCTAssertEqual(toggle("community", in: app).label, "My coffees and ratings in the community numbers")
+        XCTAssertEqual(toggle("community", in: app).label, "Your coffees and ratings in the community numbers")
         XCTAssertFalse(app.switches["settings-consent"].exists, "the old consent row is gone")
         XCTAssertFalse(app.switches["settings-shelf-statistics"].exists, "the old shelf statistics row is gone")
         XCTAssertFalse(app.switches["settings-sharing"].exists)
