@@ -876,10 +876,10 @@ describe('the question in the brew prompt', () => {
     expect(plain).not.toContain('QUESTION');
   });
 
-  it('the new rules are at most about 250 estimated tokens', () => {
+  it('the new rules are at most about 270 estimated tokens', () => {
     const plain = buildBrewPrompt(brewRequest(), config.inputTokenBound).system;
     const asked = buildBrewPrompt(withQuestion('Is my grind too fine?'), config.inputTokenBound).system;
-    expect(Math.ceil(Buffer.byteLength(asked, 'utf8') / 3) - Math.ceil(Buffer.byteLength(plain, 'utf8') / 3)).toBeLessThanOrEqual(250);
+    expect(Math.ceil(Buffer.byteLength(asked, 'utf8') / 3) - Math.ceil(Buffer.byteLength(plain, 'utf8') / 3)).toBeLessThanOrEqual(270);
   });
 
   it.each([
