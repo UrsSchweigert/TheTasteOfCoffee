@@ -564,6 +564,11 @@ Routes, read first: placements, placement counters per day, feedback, subscripti
 - Changelog: `Consent` gains the optional booleans `contribute_roaster_talks` (answer 3) and `offers` (default false; a `PUT /profile` that omits them stores false, the safe direction) and the optional integers `agreements_version` and `ai_terms_version` (1 to 1000, never a string). `contribute_to_aggregates` is answer 1, `contribute_shelf_statistics` answer 2, `ai_coach` the AI-terms answer; their descriptions say so, and that with the sharing switch on the server counts a person only with all three. `Profile` gains the read-only `agreements` object (`answered_at` and `ai_terms_at`, server-set; the two versions echoed back); `ProfileInput` and `Consent` stay closed, so a client-written date is 400. The export gains the columns `contribute_roaster_talks`, `offers`, `agreements_version` and `ai_terms_version` after `contribute_shelf_statistics`. `sharing_opt_out` and `Sharing` stay, described as superseded in the preview (removed in M22-F3).
 - Additive, not breaking: an older app sends none of the new fields and gets the old behaviour. No new string field and no vocabulary change. The server stores and enforces in M22-T4 to T6; the app follows in M22-T7 and later.
 
+### The profile reads answer 503 when the sharing switch cannot be read (API 0.53.0, M22-F7, ADR 0112)
+
+- Changelog: `GET /profile` and `PUT /profile` declare a 503 (`ProfileUnavailable`, no body). The server answers it when it cannot read the sharing switch, never an answer that looks like a switch that is off. The app keeps the data it holds and tries again later.
+- Additive, not breaking: no schema, field or vocabulary change. The backend follows in M22-F7; the app already treats a 5xx as "try again later".
+
 ### Tutorials: audit/v6 (M10-T11, ADR 0092 point 2)
 
 `audit/v6/audit.json` is v5 with ids appended (v5 stays, a test pins its hash): process `tutorials`; subject kind `tutorial_method`; decisions `tutorial_draft_saved`, `tutorial_photo_set`, `tutorial_photo_removed`, `tutorial_draft_discarded`, `tutorial_published`. The audit record names the method and the revision by id and holds no text. A photo set or removed on the hero uses the same two decisions as one on a step.

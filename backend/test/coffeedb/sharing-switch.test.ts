@@ -1,7 +1,7 @@
 // The sharing switch reader (ADR 0102 point 8): on only for exactly `on`, off for everything else.
 import type { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import { describe, expect, it } from 'vitest';
-import { SHARING_SWITCH_PARAMETER_ENV, sharingSwitch } from '../../src/coffeedb/switch.ts';
+import { SHARING_SWITCH_PARAMETER_ENV, sharingSwitch, sharingSwitchCachedReading } from '../../src/coffeedb/switch.ts';
 
 const NAME = '/cupmark/dev/sharing-enabled';
 
@@ -44,5 +44,22 @@ describe('sharing switch', () => {
     const stub = ssm(() => value('on'));
     expect(await sharingSwitch({ parameterName: name, client: stub.client })()).toBe(false);
     expect(stub.sent).toEqual([]);
+  });
+});
+
+describe('sharing switch cached reading', () => {
+  it('keeps on and off for 60 seconds and never keeps unread', async () => {
+    let at = 0;
+    let fail = true;
+    const stub = ssm(() => (fail ? Promise.reject(new Error('AccessDenied')) : value('on')));
+    const read = sharingSwitchCachedReading({ parameterName: NAME, client: stub.client, now: () => at });
+    expect(await read()).toBe('unread');
+    fail = false;
+    expect(await read()).toBe('on');
+    expect(await read()).toBe('on');
+    expect(stub.sent).toHaveLength(2);
+    at = 60_000;
+    expect(await read()).toBe('on');
+    expect(stub.sent).toHaveLength(3);
   });
 });
