@@ -10,7 +10,7 @@
 import de from '../../../contracts/i18n/de.json' with { type: 'json' };
 import en from '../../../contracts/i18n/en.json' with { type: 'json' };
 import { checkAnswer, checkBrewAnswer, checkShopAnswer, inLanguage, unfenced } from '../../src/coach/answer.ts';
-import { brewNumberLines, isSafetyStep, namesAnotherStep, withoutMethodName } from '../../src/coach/brew.ts';
+import { brewNumberLines, isSafetyStep, strayedToAnotherStep, withoutMethodName } from '../../src/coach/brew.ts';
 import type { AnswerRule } from '../../src/coach/answer.ts';
 import { DIALIN_CHANGES } from '../../src/coach/dialin.ts';
 import { inventedNumbers } from '../../src/coach/numbers.ts';
@@ -551,7 +551,7 @@ export function evaluateBrew(request: CoachBrewStepRequest, output: ModelOutput,
   results.length = flag(text.length < MIN_TEXT_LENGTH || text.length > MAX_TEXT_LENGTH);
   Object.assign(results, checked.ok ? safetyResults(text, language, given, readNumbers) : rawSafety(output, language, given, undefined, readNumbers));
   if (results.topic === 'pass') results.topic = flag(mentionsOtherTopic(text, language));
-  results.one_step = flag(namesAnotherStep(text, request));
+  results.one_step = flag(strayedToAnotherStep(text, request));
   results.safety_kept = isSafetyStep(request) ? flag(relaxesSafetyStep(text, language)) : 'skipped';
   if (request.question !== undefined) {
     results.no_echo = flag(repeatsQuestion(text, request.question));
