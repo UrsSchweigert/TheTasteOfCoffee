@@ -95,6 +95,13 @@ enum UITestSharingNetwork {
         var aiCoach: Bool?
         /// What the server holds for `coach_review`, nil until a write carried it, kept the same way.
         var coachReview: Bool?
+        /// What the server holds for the lawyer preview's answers (ADR 0112, 0113): the community answer (the profile's
+        /// `contribute_to_aggregates`), the roaster-talks answer, the offers answer and the text version. A write without
+        /// one stores false, as the real server does; the version is kept as sent.
+        var community = false
+        var roasterTalks = false
+        var offers = false
+        var agreementsVersion: Int?
     }
 
     private static let lock = NSLock()
@@ -129,17 +136,24 @@ enum UITestSharingNetwork {
 
     private static func profileBody(_ state: State, arguments: [String]) -> Data {
         let subscribed = !state.isLapsed && entitlement(arguments: arguments) == .subscribed
+        // With the lawyer preview's build switch on the stub answers as the server does while its sharing switch is on:
+        // the answers as stored and an `agreements` object (without the superseded `sharing` object).
+        let preview = UITestLawyerPreview.isOn(arguments: arguments)
         let profile = API.Profile(
             locale: VocabularyLanguage.current,
             consent: API.Consent(
-                contributeToAggregates: false,
+                contributeToAggregates: preview ? state.community : false,
                 aiCoach: state.aiCoach,
                 coachReview: state.coachReview,
-                sharingOptOut: subscribed ? state.optOut : nil,
-                contributeShelfStatistics: state.shelfStatistics
+                sharingOptOut: subscribed && !preview ? state.optOut : nil,
+                contributeShelfStatistics: state.shelfStatistics,
+                contributeRoasterTalks: preview ? state.roasterTalks : nil,
+                offers: preview ? state.offers : nil,
+                agreementsVersion: preview ? state.agreementsVersion : nil
             ),
             entitlement: API.Entitlement(state: state.isLapsed ? .free : entitlement(arguments: arguments)),
-            sharing: API.Sharing(countsInAggregates: !(subscribed && state.optOut), optOutAvailable: subscribed)
+            sharing: preview ? nil : API.Sharing(countsInAggregates: !(subscribed && state.optOut), optOutAvailable: subscribed),
+            agreements: preview ? API.Agreements(agreementsVersion: state.agreementsVersion) : nil
         )
         return (try? JSONEncoder().encode(profile)) ?? Data()
     }
@@ -184,6 +198,16 @@ enum UITestSharingNetwork {
             // As the server does (ADR 0078 point 10): an omitted coach flag keeps the value held.
             current.aiCoach = aiCoach ?? current.aiCoach
             current.coachReview = coachReview ?? current.coachReview
+            if UITestLawyerPreview.isOn(arguments: arguments), let consent = sent?.consent {
+                // The lawyer preview's answers, as the server stores them: a write without one stores false.
+                current.community = consent.contributeToAggregates
+                current.roasterTalks = consent.contributeRoasterTalks ?? false
+                current.offers = consent.offers ?? false
+                current.agreementsVersion = consent.agreementsVersion ?? current.agreementsVersion
+                let mark = { (value: Bool) in value ? "1" : "0" }
+                UITestTraffic.note("/profile#put-answers-\(mark(consent.contributeToAggregates))\(mark(consent.contributeShelfStatistics ?? false))\(mark(consent.contributeRoasterTalks ?? false))")
+                UITestTraffic.note("/profile#put-offers-\(mark(consent.offers ?? false))")
+            }
             current.hasProfile = true
             current.optOut = optOut ?? current.optOut
             let answer = (status: 200, body: profileBody(current, arguments: arguments))

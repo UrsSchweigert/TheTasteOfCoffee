@@ -157,6 +157,7 @@ struct OpenFoodFactsConfirmView: View {
     /// The community line of a coffee the catalogue does not have yet (M4-T24): no request, see `CommunityState.withoutCatalogueBean`.
     @State private var community = CommunityModel()
     @Environment(\.entitlementProvider) private var entitlementProvider
+    @Environment(\.sharingMode) private var sharingMode
 
     var body: some View {
         Form {
@@ -285,8 +286,8 @@ struct OpenFoodFactsConfirmView: View {
         .onChange(of: bag == nil) {
             bag?.setConfirmingProduct(name: product.name, brand: product.brand)
         }
-        .task {
-            await community.loadWithoutCatalogueBean(provider: entitlementProvider)
+        .task(id: sharingMode) {
+            await community.loadWithoutCatalogueBean(provider: entitlementProvider, mode: sharingMode)
         }
         .marbleScreen()
         .safeAreaInset(edge: .bottom) {

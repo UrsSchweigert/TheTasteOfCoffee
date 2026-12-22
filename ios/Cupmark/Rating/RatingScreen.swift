@@ -59,6 +59,7 @@ struct RatingScreen: View {
     /// The community numbers of the brew's bean (M4-T23): read from the server, kept for the session only.
     @State var community = CommunityModel()
     @Environment(\.communityLoader) var communityLoader
+    @Environment(\.sharingMode) var sharingMode
     @Environment(\.entitlementProvider) var entitlementProvider
     @Environment(\.resolvedCoachService) var coachService
     /// The "Next time" card of a brew that is already rated, with "Explain this".
@@ -250,7 +251,7 @@ struct RatingScreen: View {
         }
         // The bean's community numbers (M4-T23): the ring on a bean row once its score is set (M2-T48's rule, in
         // `RatingFormModel.markers`). Offline or a failed read: nothing shows, the screen works as before.
-        .task(id: model.beanServerID) {
+        .task(id: "\(model.beanServerID ?? "")#\(sharingMode)") {
             await loadCommunity()
         }
         // The "Next time" card of a rated brew, once the entitlement is known. A brew still to rate has none; the short
@@ -289,7 +290,7 @@ struct RatingScreen: View {
             if mode.paywallAccess == .allowed {
                 UpgradeEntry(text: L10n.coffeeAveragesCommunityUpgrade, access: .allowed, identifier: "rating-community-upgrade")
             }
-        case .hidden, .numbers:
+        case .hidden, .numbers, .localOnly:
             EmptyView()
         }
     }

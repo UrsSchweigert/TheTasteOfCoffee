@@ -315,17 +315,26 @@ final class AccountStore {
     /// apart (`writeApart`): on failure nothing changes.
     @discardableResult
     func setProfile(_ values: API.Profile) throws -> StoredProfile {
+        try setProfile(values, adjusting: { _ in })
+    }
+
+    /// `setProfile(_:)` with `adjust` applied to the stored profile in the same save, so a field the API values do not
+    /// carry (the lawyer preview's answers) is on the profile before it is queued and the first write already holds it.
+    @discardableResult
+    func setProfile(_ values: API.Profile, adjusting adjust: (StoredProfile) -> Void) throws -> StoredProfile {
         // The body returns nothing: a model of the throwaway context is never read after the
         // write (`writeApart`). The profile is the one per store, read again afterwards.
         try writeApart {
             if let existing = try profile() {
                 existing.apply(values)
+                adjust(existing)
                 existing.syncState = existing.syncState.afterLocalEdit
                 try enqueueEdit(of: existing)
                 try save()
                 return
             }
             let created = StoredProfile(values)
+            adjust(created)
             created.syncState = .pendingCreate
             context.insert(created)
             try enqueueEdit(of: created)

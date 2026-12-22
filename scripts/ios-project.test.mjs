@@ -373,6 +373,8 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     join('BrewPhoto', 'BrewPhotoBackupSetting.swift'),
     // M2-T50: the kept method id of the statistics picker (reason CA92.1).
     join('Statistics', 'StatisticsMethodChoice.swift'),
+    // The consent screen's choice kept on the phone between the screen and sign-in (reason CA92.1).
+    join('Sharing', 'ConsentChoice.swift'),
     // M2-T73b: the two radius ids, the switch and the asked flag of the nearby section (reason CA92.1).
     join('Nearby', 'NearbySettings.swift'),
     // M4-T18: the last entitlement the server answered, with its fetch time and account (reason CA92.1).

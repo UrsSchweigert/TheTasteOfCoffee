@@ -332,6 +332,32 @@ enum L10n {
     static func communityOwnRating(_ value: String) -> String { String(localized: "community.own_rating \(value)") }
     static func communityOwnRatingSpoken(_ value: String, bundle: Bundle = .main) -> String { String(localized: "community.own_rating_spoken \(value)", bundle: bundle) }
     static func communityRowsCaption(_ raters: String) -> String { String(localized: "community.rows_caption \(raters)") }
+    static var consentBoxCommunity: LocalizedStringKey { "consent.box.community" }
+    static var consentBoxHint: LocalizedStringKey { "consent.box.hint" }
+    static var consentBoxNotTicked: LocalizedStringKey { "consent.box.not_ticked" }
+    static var consentBoxRoasters: LocalizedStringKey { "consent.box.roasters" }
+    static var consentBoxShelf: LocalizedStringKey { "consent.box.shelf" }
+    static var consentBoxTicked: LocalizedStringKey { "consent.box.ticked" }
+    static var consentButtonContinue: LocalizedStringKey { "consent.button.continue" }
+    static var consentLineAddBody: LocalizedStringKey { "consent.line.add.body" }
+    static var consentLineAddTitle: LocalizedStringKey { "consent.line.add.title" }
+    static var consentLineChangeBody: LocalizedStringKey { "consent.line.change.body" }
+    static var consentLineChangeTitle: LocalizedStringKey { "consent.line.change.title" }
+    static var consentLineShelfBody: LocalizedStringKey { "consent.line.shelf.body" }
+    static var consentLineShelfTitle: LocalizedStringKey { "consent.line.shelf.title" }
+    static var consentLineUseBody: LocalizedStringKey { "consent.line.use.body" }
+    static var consentLineUseTitle: LocalizedStringKey { "consent.line.use.title" }
+    static var consentLineWhoBody: LocalizedStringKey { "consent.line.who.body" }
+    static var consentLineWhoTitle: LocalizedStringKey { "consent.line.who.title" }
+    static var consentLocalonlyAction: LocalizedStringKey { "consent.localonly.action" }
+    static var consentLocalonlyHint: LocalizedStringKey { "consent.localonly.hint" }
+    static var consentLocalonlyNote: LocalizedStringKey { "consent.localonly.note" }
+    static var consentMission: LocalizedStringKey { "consent.mission" }
+    static var consentNoteAllThree: LocalizedStringKey { "consent.note.all_three" }
+    static var consentOffersNote: LocalizedStringKey { "consent.offers.note" }
+    static var consentOffersSwitch: LocalizedStringKey { "consent.offers.switch" }
+    static var consentSaveFailed: LocalizedStringKey { "consent.save_failed" }
+    static var consentTitle: LocalizedStringKey { "consent.title" }
     static var dialInNextTimeLocked: LocalizedStringKey { "dial_in.next_time.locked" }
     static var dialInNextTimeNote: LocalizedStringKey { "dial_in.next_time.note" }
     static var dialInNextTimeTitle: LocalizedStringKey { "dial_in.next_time.title" }
@@ -1431,6 +1457,8 @@ enum L10n {
     static var whatsNewR79Line2: LocalizedStringKey { "whats_new.r79.line2" }
     static var whatsNewR8Line1: LocalizedStringKey { "whats_new.r8.line1" }
     static var whatsNewR8Line2: LocalizedStringKey { "whats_new.r8.line2" }
+    static var whatsNewR80Line1: LocalizedStringKey { "whats_new.r80.line1" }
+    static var whatsNewR80Line2: LocalizedStringKey { "whats_new.r80.line2" }
     static var whatsNewR9Line1: LocalizedStringKey { "whats_new.r9.line1" }
     static var whatsNewR9Line2: LocalizedStringKey { "whats_new.r9.line2" }
     static var whatsNewTitle: LocalizedStringKey { "whats_new.title" }

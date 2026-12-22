@@ -29,3 +29,22 @@ test('no text says operator, uses Sie, or the old number 3', () => {
     assert.ok(!/\bat least (3|three)\b|mindestens (3|drei)\b/i.test(en + de), `${key}: old number`);
   }
 });
+
+// The consent screen's texts in the app's String Catalog are the drafted texts, word for word, English and German.
+const catalog = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'ios', 'Cupmark', 'Localizable.xcstrings'), 'utf8')).strings;
+const inApp = (key) => ({
+  en: catalog[key]?.localizations?.en?.stringUnit?.value,
+  de: catalog[key]?.localizations?.de?.stringUnit?.value,
+});
+
+test('the consent screen texts in the app are the drafted texts', () => {
+  const screenKeys = rows
+    .map(([key]) => key.replace(/`/g, ''))
+    .filter((key) => /^consent\.(title|mission|line\.|box\.|note\.|button\.continue|offers\.(switch|note)|localonly\.(note|action))/.test(key));
+  assert.ok(screenKeys.length >= 18, `expected the screen's keys, got ${screenKeys.length}`);
+  for (const [rawKey, en, de] of rows) {
+    const key = rawKey.replace(/`/g, '');
+    if (!screenKeys.includes(key)) continue;
+    assert.deepEqual(inApp(key), { en, de }, `${key} differs between the draft and the catalogue`);
+  }
+});

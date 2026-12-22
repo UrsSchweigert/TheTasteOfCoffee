@@ -90,10 +90,14 @@ final class LookupModel {
     var looksLikeCoffee: Bool?
 
     private let client: APIClient
+    /// True when the sharing mode is local only (nothing leaves the phone); false where there is no account (the mode is
+    /// then `community`).
+    private let isLocalOnly: () -> Bool
 
-    init(barcode: CanonicalBarcode, client: APIClient) {
+    init(barcode: CanonicalBarcode, client: APIClient, isLocalOnly: @escaping () -> Bool = { false }) {
         self.barcode = barcode
         self.client = client
+        self.isLocalOnly = isLocalOnly
     }
 
     /// Whether `lookUp()` would start a lookup now.
@@ -181,6 +185,13 @@ final class LookupModel {
         }
         guard let path = barcode.lookupBarcode else {
             state = .pickList(.failed)
+            return
+        }
+        // Local-only mode (ADR 0112 point 3): `POST /beans` is not sent. The barcode is kept for later like one that could
+        // not be looked up: the bag goes on the shelf, and the outbox, which holds the look-up in this mode, asks again
+        // once all three sharing answers are on.
+        if isLocalOnly() {
+            state = .keptForLater
             return
         }
         state = .confirming(product)

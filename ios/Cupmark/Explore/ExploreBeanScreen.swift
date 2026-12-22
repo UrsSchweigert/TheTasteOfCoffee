@@ -16,6 +16,7 @@ struct ExploreBeanScreen: View {
     @State private var reloads = 0
     @Environment(\.entitlementProvider) private var entitlementProvider
     @Environment(\.locale) private var locale
+    @Environment(\.sharingMode) private var sharingMode
 
     init(route: ExploreBeanRoute, reader: (any ExploreReading)?, names: ExploreNames, vocabulary: VocabularyStore, language: VocabularyLanguage) {
         self.vocabulary = vocabulary
@@ -26,15 +27,22 @@ struct ExploreBeanScreen: View {
 
     var body: some View {
         List {
-            content
-            notesSection
+            if sharingMode.isLocalOnly {
+                Section {
+                    LocalOnlyNote(identifier: "explore-bean-local-only")
+                }
+                .cardRow()
+            } else {
+                content
+                notesSection
+            }
         }
         .listSectionSpacing(.compact)
         .marbleScreen()
         .navigationTitle(Text(verbatim: title))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("explore-bean")
-        .task(id: reloads) {
+        .task(id: "\(reloads)#\(sharingMode)") {
             await reload()
         }
         // A method picked in the recipe section is read once (M4-T26), and again on Try Again after a failed read;
@@ -56,7 +64,7 @@ struct ExploreBeanScreen: View {
         guard !Task.isCancelled else {
             return
         }
-        await model.load(entitlement: entitlement)
+        await model.load(entitlement: entitlement, mode: sharingMode)
     }
 
     /// The list's title, else the shelf's or the read bean's, else a plain word.

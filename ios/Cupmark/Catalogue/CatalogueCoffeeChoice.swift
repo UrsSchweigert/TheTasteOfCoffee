@@ -246,6 +246,11 @@ final class CatalogueCoffeeConfirmModel {
 
     private func makeBean() async -> Bean? {
         let body = request
+        // Local-only mode (ADR 0112 point 3): `POST /beans` is not sent. The bean is saved on the device with its queued
+        // create and the coffee's kept name and link, as for a failure that may pass; the outbox holds the create.
+        if bag.store.sharingMode().isLocalOnly {
+            return saveBeanOnDevice(body)
+        }
         do {
             return .server(try await client.createBean(body))
         } catch APIError.conflict {
@@ -295,6 +300,11 @@ final class CatalogueCoffeeConfirmModel {
             state = .editing
             return nil
         }
+        return saveBeanOnDevice(body)
+    }
+
+    /// The bean with its queued create and the coffee's kept name and link, on the device.
+    private func saveBeanOnDevice(_ body: API.BeanCreate) -> Bean? {
         do {
             let result = try bag.store.addOfflineBean(body, catalogueCoffee: keptCoffee)
             return .device(result.bean.localID)

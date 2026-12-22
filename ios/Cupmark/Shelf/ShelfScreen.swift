@@ -63,6 +63,8 @@ struct ShelfScreen: View {
     /// The community numbers under the shelf's bags and the open panel: in memory for the life of the title screen.
     @State var shelfCommunity = ShelfCommunityModel()
     @Environment(\.accessibilityReduceMotion) var systemReduceMotion
+    /// Whether the app works with the community or on the phone only (ADR 0112 point 3).
+    @Environment(\.sharingMode) var sharingMode
     /// The welcome (M2-T124): made for the signed-in account when the screen first appears. It is offered once per
     /// account on this device (M14-T10); afterwards it is a row in Settings.
     @State var welcome: WelcomeModel?

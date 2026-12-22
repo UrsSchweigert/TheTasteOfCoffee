@@ -84,7 +84,7 @@ extension ShelfScreen {
         .task {
             await loadHighlight()
         }
-        .task {
+        .task(id: sharingMode) {
             await loadCommunity()
         }
         // The trial banner reads the entitlement here (M4-T44, M4-T57), and again whenever the cached answer changes.

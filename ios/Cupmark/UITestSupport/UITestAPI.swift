@@ -191,6 +191,11 @@ final class UITestStubURLProtocol: URLProtocol {
         let path = url.path(percentEncoded: true)
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let request = self.request
+        if method != "GET", UITestLawyerPreview.isOn() {
+            // The lawyer preview's tests say what was written, not only where (`/shelf#post`): a write is a note of its own,
+            // for the launches with the build switch on only, so no other test's marker changes.
+            UITestTraffic.note("\(path)#\(method.lowercased())")
+        }
         if UITestCoach.failsOffline(method: method, path: path) {
             // The coach's request alone fails like a lost connection; the status before it was answered.
             UITestTraffic.note("\(path)#asked")

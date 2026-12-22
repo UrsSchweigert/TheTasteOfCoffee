@@ -141,7 +141,15 @@ final class ShelfCommunityModel {
     /// The request runs in a task of its own, so a screen task that is cancelled while it waits (the screen asks again
     /// because the beans changed) neither loses the answer nor leaves the model waiting: whoever calls while a read is
     /// running only says what is wanted now, and the running read goes on with that.
-    func load(beanIDs: [String], reader: (any ShelfCommunityReading)?, now: Date = Date()) async {
+    func load(beanIDs: [String], reader: (any ShelfCommunityReading)?, mode: SharingMode = .community, now: Date = Date()) async {
+        // Local-only mode (ADR 0112 point 3): no community on your bags, no request.
+        guard !mode.isLocalOnly else {
+            wanted = nil
+            tags = [:]
+            loadedKey = nil
+            closePanel()
+            return
+        }
         var unique: [String] = []
         for id in beanIDs where ResourceID(id) != nil && !unique.contains(id) {
             unique.append(id)
@@ -214,7 +222,7 @@ final class ShelfCommunityModel {
     /// Reads `GET /beans/{bean_id}/community` when a paid panel unfolds. An answer that was read is kept for the session
     /// and not asked again; a failed or cancelled read is asked again at the next unfold. Returns the model.
     @discardableResult
-    func loadDetails(forBean beanID: String, reader: (any ExploreReading)?, names: ExploreNames, entitlement: Entitlement?) async -> ExploreBeanModel {
+    func loadDetails(forBean beanID: String, reader: (any ExploreReading)?, names: ExploreNames, entitlement: Entitlement?, mode: SharingMode = .community) async -> ExploreBeanModel {
         let model = details(forBean: beanID, reader: reader, names: names)
         if case .numbers = model.state {
             return model
@@ -226,7 +234,7 @@ final class ShelfCommunityModel {
         defer {
             detailsReading.remove(beanID)
         }
-        await model.load(entitlement: entitlement)
+        await model.load(entitlement: entitlement, mode: mode)
         return model
     }
 

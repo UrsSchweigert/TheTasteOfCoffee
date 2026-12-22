@@ -93,3 +93,46 @@ extension AccountStore {
         return true
     }
 }
+
+extension StoredProfile {
+    /// Puts the consent screen's choice on this profile: the three sharing answers, the offers answer and the version of
+    /// the text, each as a plain yes or no (a "no" is stored, not left absent). The AI-terms answer is not touched.
+    func take(_ choice: ConsentChoice) {
+        contributeToAggregates = choice.answers.communityNumbers
+        contributeShelfStatistics = choice.answers.shelfStatistics
+        contributeRoasterTalks = choice.answers.roasterTalks
+        offers = choice.offers
+        agreementsVersion = choice.version
+    }
+}
+
+extension AccountStore {
+    /// Creates the profile with the consent screen's choice already on it, or, when the store has one, puts the choice on
+    /// it: one save and one queued profile write, so the first write carries the answers and no upload can come before
+    /// them (ADR 0112 point 3, `OutboxGate`). `values` gives the locale. Throws `AgreementTextVersion.OutOfRange` for a
+    /// version the contract does not take, before anything changes.
+    @discardableResult
+    func setProfile(_ values: API.Profile, answering choice: ConsentChoice) throws -> StoredProfile {
+        try AgreementTextVersion.check(choice.version)
+        return try setProfile(values, adjusting: { stored in stored.take(choice) })
+    }
+
+    /// Puts the consent screen's choice on the existing profile in one save. Returns false when the store has no profile,
+    /// true otherwise (also when nothing had to change).
+    @discardableResult
+    func setConsentChoice(_ choice: ConsentChoice) throws -> Bool {
+        try AgreementTextVersion.check(choice.version)
+        guard let profile = try profile() else {
+            return false
+        }
+        let unchanged = profile.contributeToAggregates == choice.answers.communityNumbers
+            && profile.isContributingShelfStatistics == choice.answers.shelfStatistics
+            && profile.isContributingRoasterTalks == choice.answers.roasterTalks
+            && profile.isReceivingOffers == choice.offers
+            && profile.agreementsVersion == choice.version
+        if !unchanged {
+            try update(profile) { stored in stored.take(choice) }
+        }
+        return true
+    }
+}
