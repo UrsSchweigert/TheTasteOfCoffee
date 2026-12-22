@@ -5,11 +5,40 @@ import Foundation
 // set only by the person's own choice; a choice is a plain profile write queued like any other, and a choice equal to
 // what is stored (answers and version) writes and queues nothing. A "no" is stored as false, not left absent, so a stored
 // version and a false answer together say the person answered. The dates are the server's and are never set here.
+//
+// A text version is an integer from 1 to 1000 (the contract's range for `agreements_version` and `ai_terms_version`); a
+// setter refuses any other number before it changes anything (`AgreementTextVersion.check`), so the profile write never
+// carries one the server would answer with 400, which would park the write and every later answer with it.
+
+/// The text versions of the lawyer preview's texts (ADR 0112, 0113, 0114).
+enum AgreementTextVersion {
+    /// The numbers the contract accepts for `agreements_version` and `ai_terms_version`.
+    static let validRange: ClosedRange<Int> = 1...1000
+
+    /// The version a setter is given was not a contract number. Nothing was stored.
+    struct OutOfRange: Error, Equatable {
+        let version: Int
+    }
+
+    /// Throws `OutOfRange` for a number outside `validRange`.
+    static func check(_ version: Int) throws {
+        guard validRange.contains(version) else {
+            throw OutOfRange(version: version)
+        }
+    }
+
+    /// `version` when it is a contract number, nil otherwise: a stored number is sent only when the server takes it.
+    static func sendable(_ version: Int?) -> Int? {
+        version.flatMap { value in validRange.contains(value) ? value : nil }
+    }
+}
+
 extension AccountStore {
     /// Stores the three sharing answers and the version of the text they were given to. Returns false when the store has
     /// no profile, true otherwise (also when nothing had to change).
     @discardableResult
     func setSharingAnswers(_ answers: SharingAnswers, version: Int) throws -> Bool {
+        try AgreementTextVersion.check(version)
         guard let profile = try profile() else {
             return false
         }
@@ -32,6 +61,7 @@ extension AccountStore {
     /// version, ADR 0113 point 4). Returns false when the store has no profile, true otherwise.
     @discardableResult
     func setOffersAnswer(_ value: Bool, version: Int) throws -> Bool {
+        try AgreementTextVersion.check(version)
         guard let profile = try profile() else {
             return false
         }
@@ -45,9 +75,12 @@ extension AccountStore {
     }
 
     /// Stores the AI-terms answer (`aiCoach`, ADR 0114 point 5) and the version of the terms it was given to. The
-    /// session-review consent is not touched. Returns false when the store has no profile, true otherwise.
+    /// session-review consent is not touched. Returns false when the store has no profile, true otherwise. A withdrawal
+    /// (false) stores the version of the terms it withdraws from, and the profile write sends it with the false (ADR
+    /// 0025 addendum 2026-12-22).
     @discardableResult
     func setAITermsAnswer(_ value: Bool, version: Int) throws -> Bool {
+        try AgreementTextVersion.check(version)
         guard let profile = try profile() else {
             return false
         }

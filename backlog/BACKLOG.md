@@ -4585,16 +4585,6 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 | alone (dev rollout) | M22-T17 | lead, dev only |
 | alone (human) | M22-T18 | lawyer walkthrough |
 
-### M22-T8 iOS sync: local-only mode and the answers in the profile PUT
-- status: todo
-- owner: ios-engineer
-- batch: alone (sync)
-- depends: M22-T4, M22-T7
-- implements: ADR 0112 (what is uploaded), ADR 0025 (rules otherwise unchanged)
-- acceptance:
-  - In `localOnly` the sync engine sends no coffee, rating, brew, bag or shelf change and starts no community pull; the pending changes stay in the outbox and are sent when the mode becomes `community` (or are kept until then, per ADR 0112); the profile PUT (the answers, the versions) is the only write and is sent after sign-in and on every change of an answer. The pull adopts the server's answers only when no local edit waits; a conflict keeps the more private answer (false wins). Turning an answer off stops new uploads at once (test: the next outbox run sends nothing).
-  - With the switch off the engine is as today. Replay, conflict and offline tests; a PUT that fails queues the answer and never sends an upload meanwhile; `scripts/check-no-free-text.sh`. Mac as in T7.
-
 ### M22-T9 iOS: the consent screen (title, mission, five lines, three boxes, offers switch)
 - status: todo
 - owner: ios-engineer

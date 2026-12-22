@@ -902,18 +902,97 @@ extension StoredProfile {
     /// consent goes only once the person has set it, true or false, and is left out while it was never set (ADR 0078):
     /// the server keeps a flag a write leaves out, so a device that never had the choice cannot turn another device's
     /// "yes" off (a false `coach_review` deletes the review records), and a withdrawal is one plain write of false.
-    func apiProfile() throws -> API.Profile {
+    ///
+    /// `carryingAnswers` (the lawyer preview's build switch is on, `AgreementsSyncState.carriesAnswers`; ADR 0112, 0113,
+    /// 0114): the body also carries the roaster-talks answer and the offers answer, always, false when never set (the
+    /// server stores a write without either as false, so leaving one out would withdraw it), the one version of the
+    /// sharing and offers text when one is stored, and the version of the AI terms when one is stored (with the answer,
+    /// a yes or a withdrawal). A stored number outside the contract's range is left out (`AgreementTextVersion`).
+    /// Without it the body is as before the preview.
+    func apiProfile(carryingAnswers: Bool = false) throws -> API.Profile {
         guard let locale else {
             throw LocalStoreError.unknownLanguage(localeID)
         }
-        return API.Profile(
-            locale: locale,
-            consent: API.Consent(
-                contributeToAggregates: contributeToAggregates,
-                aiCoach: aiCoach,
-                coachReview: coachReview,
-                contributeShelfStatistics: isContributingShelfStatistics
-            )
+        var consent = API.Consent(
+            contributeToAggregates: contributeToAggregates,
+            aiCoach: aiCoach,
+            coachReview: coachReview,
+            contributeShelfStatistics: isContributingShelfStatistics
         )
+        if carryingAnswers {
+            consent.contributeRoasterTalks = isContributingRoasterTalks
+            consent.offers = isReceivingOffers
+            consent.agreementsVersion = AgreementTextVersion.sendable(agreementsVersion)
+            consent.aiTermsVersion = AgreementTextVersion.sendable(aiTermsVersion)
+        }
+        return API.Profile(locale: locale, consent: consent)
+    }
+
+    /// Takes the server's word on the lawyer preview's answers (ADR 0112, 0113, 0114) when no local edit waits: the
+    /// roaster-talks and offers answers both ways, each version the server states, and the server's two dates from
+    /// `agreements`. A value the answer leaves out keeps the local one (an older server, or a server that never had
+    /// it); a local nil that the server confirms as false stays nil (both read as false). The dates are only ever the
+    /// server's. The three older answers are taken by `apply(_:)` (`contributeToAggregates`) and
+    /// `adoptShelfStatistics(from:)`, the AI-terms answer by `adoptCoachConsent(from:)`. True when a value changed.
+    @discardableResult
+    func adoptAgreements(from profile: API.Profile) -> Bool {
+        var changed = false
+        let consent = profile.consent
+        if let server = consent.contributeRoasterTalks, server != isContributingRoasterTalks {
+            contributeRoasterTalks = server
+            changed = true
+        }
+        if let server = consent.offers, server != isReceivingOffers {
+            offers = server
+            changed = true
+        }
+        if let server = consent.agreementsVersion, server != agreementsVersion {
+            agreementsVersion = server
+            changed = true
+        }
+        if let server = consent.aiTermsVersion, server != aiTermsVersion {
+            aiTermsVersion = server
+            changed = true
+        }
+        if let date = profile.agreements?.answeredAt?.date, date != answeredAt {
+            answeredAt = date
+            changed = true
+        }
+        if let date = profile.agreements?.aiTermsAt?.date, date != aiTermsAt {
+            aiTermsAt = date
+            changed = true
+        }
+        return changed
+    }
+
+    /// A conflict (ADR 0025 addendum 2026-12-22): a local edit that already waited when the server's profile was read
+    /// meets it. Each of the five answers (the three sharing answers, the offers answer and the AI-terms answer) is
+    /// false if either side says false, the more private answer; a side that has no value says nothing. Versions and
+    /// dates stay as they are: the waiting write sends the versions and its answer brings the dates. True when a
+    /// value changed.
+    @discardableResult
+    func mergeAnswersPrivately(with consent: API.Consent) -> Bool {
+        var changed = false
+        if contributeToAggregates, !consent.contributeToAggregates {
+            contributeToAggregates = false
+            changed = true
+        }
+        if isContributingShelfStatistics, consent.contributeShelfStatistics == false {
+            contributeShelfStatistics = false
+            changed = true
+        }
+        if isContributingRoasterTalks, consent.contributeRoasterTalks == false {
+            contributeRoasterTalks = false
+            changed = true
+        }
+        if isReceivingOffers, consent.offers == false {
+            offers = false
+            changed = true
+        }
+        if isUsingAICoach, consent.aiCoach == false {
+            aiCoach = false
+            changed = true
+        }
+        return changed
     }
 }

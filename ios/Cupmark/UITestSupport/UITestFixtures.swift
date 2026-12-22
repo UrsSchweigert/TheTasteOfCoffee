@@ -268,7 +268,10 @@ enum UITestFixtures {
         let store = try AccountStore.inMemory(
             brewPhotoFiles: BrewPhotoFileStore(directory: brewPhotoFolder),
             bagLabelPhotos: BagLabelPhotoStore(directory: bagPhotoFolder),
-            bagLooks: BagLookStore(directory: bagLookFolder)
+            bagLooks: BagLookStore(directory: bagLookFolder),
+            // The lawyer preview's build switch as the launch sets it (off unless `-CupmarkUITestLawyerPreview on`),
+            // so the sync's local-only gate follows it like in the app.
+            previewSwitch: .live
         )
         store.packageVision = packageVision
         if withProfile {
@@ -297,7 +300,10 @@ enum UITestFixtures {
         let store = try AccountStore.inMemory(
             brewPhotoFiles: BrewPhotoFileStore(directory: brewPhotoFolder),
             bagLabelPhotos: BagLabelPhotoStore(directory: bagPhotoFolder),
-            bagLooks: BagLookStore(directory: bagLookFolder)
+            bagLooks: BagLookStore(directory: bagLookFolder),
+            // The lawyer preview's build switch as the launch sets it (off unless `-CupmarkUITestLawyerPreview on`),
+            // so the sync's local-only gate follows it like in the app.
+            previewSwitch: .live
         )
         store.packageVision = packageVision
         if withProfile {

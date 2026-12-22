@@ -27254,6 +27254,42 @@
           }
         }
       }
+    },
+    "whats_new.r79.line1" : {
+      "comment" : "What's new, line 1 of release 79.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund behandelt die App deine Einstellungen jetzt noch sorgfältiger."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the app now handles your settings with even more care."
+          }
+        }
+      }
+    },
+    "whats_new.r79.line2" : {
+      "comment" : "What's new, line 2 of release 79.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
