@@ -4565,18 +4565,6 @@ What a person sees: a coffee that had 3 or 4 raters shows the existing "not enou
   - Historical task text, ADR bodies and `backlog/DONE.md` are not edited.
   - A search of `docs/` (without `docs/decisions/` and `backlog/`) for "3 distinct", "three raters", "at least 3" finds only unrelated hits.
 
-### M21-T9 Site pages, site test and lawyer checklist
-- status: todo
-- owner: contract-keeper (text only)
-- batch: alone
-- depends: M21-T1
-- implements: ADR 0111; `site/` (en and de); M2-T187 (this task replaces its site and checklist part; M2-T187 stays as the lawyer check)
-- needs: human (owner): the lawyer check of the changed number is an owner action (one line in the lawyer letter, not blocking, owner 2026-12-10: build and test as if ok). Upload of the site to prod is the lead's own call (owner 2026-12-10); no domain name is written in the backlog or pull request.
-- acceptance:
-  - `site/index.html`, `site/privacy/`, `site/terms/` and the `site/de/` pages say "at least five different people" / "mindestens fünf verschiedene Personen" where they said three; `scripts/site.test.mjs` asserts the new text (the three places that match "three different people"); the privacy and terms text otherwise unchanged.
-  - `docs/design/privacy-lawyer-checklist.md`: the roaster line and the entry of M2-T187 say 5, with the question "is a mean of 5 pseudonymous ratings anonymous enough" and the old rules (5, then 3, then 5) for comparison; status "open, lawyer check, not blocking".
-  - Tests: `scripts/site.test.mjs`, `scripts/check-no-free-text.sh`.
-
 ### M21-T10 Dev rollout and owner list
 - status: todo
 - owner: backend-engineer (dev only, by the lead session under ADR 0054)
@@ -4651,6 +4639,7 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 - acceptance:
   - With the build switch on, the order is: onboarding page one, the consent screen of T9, then Sign in with Apple; no sign-in request is made before the screen is left; answers are kept on the phone and sent in the profile PUT after sign-in (T8); a person who closes the app on the screen sees it again at the next start before the shelf; a person already signed in with no stored answers sees it once with the same Continue. M20 onboarding screen two does not show while the new switch is on; with the switch off the flow is as today.
   - UI tests: the order, nothing ticked then Continue gives a working local-only app (log and rate work), the stub server sees no coffee or rating upload; all three ticked then uploads start; the smoke set.
+  - Direct writes outside the sync engine are gated or held in local-only mode, with a stub-server test: POST /beans from BeanEntryModel, LookupModel and CatalogueCoffeeChoice (scan, look-up, catalogue pick).
 
 ### M22-T11 iOS: community features follow the mode
 - status: todo
@@ -4661,6 +4650,7 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 - acceptance:
   - One rule (`SharingMode`) hides, in `localOnly`: community numbers on the bean page and the confirm screen, the give-to-get score, Explore rankings and top recipes, and community on your bags; each place shows the short local-only note of T2 with a button to the Settings answers instead of an empty state. Log, rate, statistics, notes, export and coach (if its own terms are agreed) keep working; nothing says a function broke. A search test lists the community call sites and proves each reads the rule; the app makes no community request in `localOnly` (stub server test).
   - Unit tests for each place in both modes; UI tests for the Explore tab and a bean page in both modes; the smoke set; strings en and de only through the catalogue; VoiceOver.
+  - Direct writes outside the sync engine are gated or held in local-only mode, with a stub-server test: POST /beans from BeanEntryModel, LookupModel and CatalogueCoffeeChoice (scan, look-up, catalogue pick).
 
 ### M22-T12 iOS Settings: change each answer and the offers switch at any time
 - status: todo
@@ -4741,6 +4731,7 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 - M22-F4 The rating plus typed reason that replaces the opt-in coach session review (`consent.coach_review`): a new text exception, needs an owner decision, an ADR and a register entry in one change (invariant 1).
 - M22-F5 The 5-rater change is M21 (not repeated here; M22 text tasks depend on it).
 - M22-F6 Prod: pages, App Privacy answers, both switches (M20-T13, extended to this text).
+- M22-F7 Backend (after M22-T6): `GET /profile` reads the sharing switch with the three-state reader (unread vs off, like the nightly job's `sharingSwitchReading`) and answers 503 on unread instead of leaving the agreements out, so a failed SSM read never looks like a switch that is off; test.
 
 ### M22-T19 Site and app texts stay in step until the app is live
 - status: todo
