@@ -3,8 +3,9 @@
 - Status: accepted (owner, 2026-12-22: the feature, the sealed memory with the new wording of invariant 1 exceptions (5) and (10), and the limit stays at 12 requests per brew). CLAUDE.md and the register change together with the contract task (M15-T54).
 - Date: 2026-12-22
 - Decided by: owner (follow-ups, memory, cost); planner under ADR 0014 (the design below)
-- Task: chain M15-T52 to M15-T61
-- Extends: ADR 0109 (the typed question), ADR 0078 (the coach)
+- Task: chain M15-T52 to M15-T67
+- Extends: ADR 0109 (the typed question, which this partly supersedes), ADR 0078 (the coach)
+- Read with: ADR 0116 (the same day: one brew guide, no automatic coach text per step; every request of a brew is a typed question). Where this ADR says "Help me brew" or "brew guide", it is the one guide screen of ADR 0116.
 
 ## Context
 
@@ -34,8 +35,8 @@ The model has no memory of its own, so the earlier questions and answers must be
 - **Block.** AES-256-GCM (Node `crypto`, no dependency), a fresh random 12-byte IV, encoded as base64url of version, IV, ciphertext and tag. The plaintext is at most 2 earlier exchanges `{question, answer}`. The bound data (AAD) is the version, session id, method, step, step index and language, so a block of another step, brew, person or language does not open.
 - **Request.** `CoachBrewStepRequest` gets an optional `memory` (base64url, at most 12,000 characters; the whole body stays under the 16 KB limit). It requires `question` and `brew_session`.
 - **Response.** `CoachBrewStep` gets an optional `memory`: present only when the request had a question, the answer has a text, and the request carried fewer than 2 exchanges. It holds the earlier exchanges plus this one. A `not_coffee` or dropped answer adds nothing, so a refused question (off-topic, health, orders to the coach) never reaches a later prompt.
-- **A block that does not open** (changed, foreign, other step, session ended, session from before this change) is a 400 before the lock, any credit or any model call. It is opened after validation and before the reservation; the key is read with one `GetItem`.
-- **Server stores nothing of the exchange.** The block is never written to the table, a bucket, a log line, a metric, an error, a cache key or a review record.
+- **A block that does not open** (changed, foreign, other step, session ended, session from before this change) is a 400 before the lock, any credit or any model call. It is opened after validation and before the reservation; the key is read with one `GetItem`. The read treats an item past its `expires_at` as absent, because DynamoDB deletes expired items late.
+- **Server stores nothing of the exchange.** The block is never written to the table, a bucket, a log line, a metric, an error body, a validation (zod) issue, a cache key or a review record. This matters because the key is in the table, and so in its point-in-time backups for up to 35 days, long after the session: a block that was stored or logged anywhere could be opened with a restored key. "The server stores nothing of the exchange" is true only as long as the block is kept out of all of these, and a test holds it (M15-T56).
 - **In the app.** The block and the count of questions are held in memory by the brew guide. The block is dropped when the step changes, the guide closes or the app is ended; going to the background keeps it (the typed draft is still cleared, as in ADR 0109). It is never stored, restored, queued, logged or exported. The count per step stays for the life of the guide, so leaving a step and coming back does not give three new questions.
 
 ### How it reaches the model
@@ -62,8 +63,17 @@ Numbers still come only from the request's own numbers lines; an earlier answer 
 
 The worst brew prompt today is 1,496 of 1,500 estimated tokens, so memory does not fit. The bound of 1,500 stays for every request without a block. A request with a block has its own bound of **2,500** (a constant next to the coach configuration, so no configuration or infra change).
 
-- Budget: 1,496 today, plus 2 exchanges of ordinary German at their longest (about 200 tokens per 300-character question and 220 per 600-character answer, about 840), plus at most 100 for the heading and the new rule: about 2,440. A test holds this.
-- Rare characters (4 bytes each) can exceed it. Then the server drops the oldest exchange, then both, and answers without that memory. A long memory is never a 400, and a prompt over its bound is never sent.
+- The estimate is the code's own `estimateTokens`: UTF-8 bytes divided by 3, rounded up. It over-counts real tokens.
+- **Whole exchanges are dropped, oldest first, when the prompt would exceed 2,500.** If one exchange still does not fit, it is dropped too and the question is answered without memory. A long memory is never a 400, a prompt over its bound is never sent, and an exchange is never cut. Dropping changes only the prompt, not the block that is returned.
+
+| Case, on the worst prompt of today (1,496) plus at most 100 for heading and rule | Estimate | Sent |
+| --- | --- | --- |
+| Two typical exchanges (100-character question, 300-character answer, German: about 160 each) | about 1,920 | both |
+| Two long answers (600 `ä`, 400 tokens) with short questions (about 445 each) | about 2,490 | both |
+| One exchange at full length (300 `ä` 200 + 600 `ä` 400, about 610) | about 2,210 | it |
+| Two exchanges at full length | about 2,820 | the newer one only (about 2,210) |
+
+So only very long answers to long questions lose the older exchange. The bound of 2,500 and the 5 credits stay as the owner approved them. ADR 0116 rewrites the brew prompt for questions only, which should lower the base; the test holds the bound, not these figures.
 
 ### Credits, reservation and cost
 
@@ -77,15 +87,18 @@ Prices: 1.10 USD per million input tokens, 5.50 per million output tokens (Claud
 | Worst with the one retry | 8 credits, 0.0088 USD | 10 credits, 0.011 USD |
 
 - **No new credit price.** A follow-up is charged its real units like any step.
-- **Typical (estimate, not measured):** a question today about 950 input and 100 output tokens (about 1.45 credits, 0.0016 USD). The first follow-up adds about 150 input tokens (about 10 percent), the second about 300 (about 20 percent). This fits the "about a quarter" the owner was told.
-- **Worst per brew** (12 requests, every one reserved at its worst): today 48 credits, 0.053 USD. The app's own pattern (3 steps with 3 questions each) reaches 54 credits, 0.059 USD. A changed app that replays a block on 11 requests reaches 59 credits, 0.065 USD.
+- **Typical (estimate, not measured):** a question about 950 input and 100 output tokens (1.45 credits, 0.0016 USD); the first follow-up about 1,100 input (1.6 credits, 0.0018 USD), the second about 1,250 (1.75 credits, 0.0019 USD). A full thread of three is about 4.8 credits, 0.0053 USD. Each follow-up with memory is about 10 to 20 percent dearer than a first question, within the "about a quarter" the owner was told.
+- **Against docs/04**, which says a step is typically 3 credits: that is the planning figure of ADR 0078 (1,500 input and 300 output tokens, every part at its plan size). The figures above use the real size of the brew prompt and a short answer. Both are estimates; M15-T53 writes "about 1.5 to 2 credits a question, planned at up to 3" and M15-T61 measures.
+- **Worst per brew** (12 questions, every one reserved at its worst): the app's own pattern (4 steps with 3 questions each: 4, 5 and 5 credits) reaches 56 credits, 0.062 USD. A changed app that replays a block on 11 requests reaches 59 credits, 0.065 USD.
 - **The monthly cap does not move:** 500 credits (150 trial) per person, 20 USD for the prod stage (2 USD dev).
 
-The store reserves, extends (retry) and counts the global spend with the worst case of the request at hand instead of the one configured worst case. A person with less than 5 credits left gets `allowance_used_up` for a follow-up.
+The store reserves, extends (retry) and counts the global spend with the worst case of the request at hand instead of the one configured worst case. The configuration check ("one worst-case request fits the smaller allowance and the global cap") uses the dearer case, 5 credits and 0.0055 USD. A person with less than 5 credits left gets `allowance_used_up` for a follow-up.
 
 ### Rate limits and the brew cap: unchanged
 
-10 seconds between requests, one in flight, 12 credits in 3 minutes, 100 a day, the month, the global cap, the error brake. **Every question uses one of the 12 requests of a brew.** A brew of 8 steps therefore leaves 4 questions; at the cap the fixed step text shows, as today. Raising the cap would raise the cost and the contract's bound, so it is not part of this decision (question for the owner, M15-T52).
+10 seconds between requests, one in flight, 12 credits in 3 minutes, 100 a day, the month, the global cap, the error brake. **Every question uses one of the 12 requests of a brew** (the owner kept 12). With ADR 0116 no request is spent on wording steps, so all 12 are questions.
+
+**Effect of 12 credits in 3 minutes.** The window admits a request while it is under 12 credits and counts real units once settled, so typical questions allow about 8 in 3 minutes. A failed or dropped call keeps its worst case (4 or 5 credits, twice that with the retry), so three failed follow-ups, or two that were retried, close the window for up to 3 minutes; the fixed step text stays. Follow-ups make this a little likelier than before; the limit is not changed.
 
 The limit of 3 questions per step is the app's rule, as "one question per step" was; the server holds at most 2 earlier exchanges and bounds everything else by the limits above. Each Ask uses one of the three, whatever the outcome; after `not_coffee` or a failed answer the person may still use the rest, with the memory of the last good exchange.
 
