@@ -21826,13 +21826,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Im Hintergrund ist die App jetzt bereit für neue Bildschirme dazu, was du teilst."
+            "value" : "Du wählst jetzt auf einem Bildschirm, was du teilst."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Behind the scenes, the app is now ready for new screens about what you share."
+            "value" : "You now choose on one screen what you share."
           }
         }
       }
@@ -21844,13 +21844,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für dich ändert sich noch nichts."
+            "value" : "Kreuzt du weniger als drei Kästchen an, bleiben deine Kaffees auf deinem Handy."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing changes for you yet."
+            "value" : "If you tick fewer than three boxes, your coffees stay on your phone."
           }
         }
       }
@@ -27352,13 +27352,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Doppeltippen, um dieses Kästchen anzukreuzen oder die Markierung zu entfernen."
+            "value" : "Kreuzt dieses Kästchen an oder entfernt das Kreuz."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Double tap to tick or untick this box."
+            "value" : "Ticks or unticks this box."
           }
         }
       }
