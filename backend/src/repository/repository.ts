@@ -112,8 +112,8 @@ export class Repository {
     return getProfileRecord(this.#ctx, user);
   }
 
-  public putProfile(user: UserId, profile: ProfileInput): Promise<ProfileInput> {
-    return putProfile(this.#ctx, user, profile);
+  public putProfile(user: UserId, profile: ProfileInput, at?: Date): Promise<ProfileInput> {
+    return putProfile(this.#ctx, user, profile, at);
   }
 
 
