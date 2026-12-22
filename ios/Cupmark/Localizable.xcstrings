@@ -27182,6 +27182,42 @@
           }
         }
       }
+    },
+    "whats_new.r77.line1" : {
+      "comment" : "What's new, line 1 of release 77.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund kann die App jetzt ein paar weitere deiner Einstellungen auf diesem iPhone speichern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the app can now keep a few more of your settings on this iPhone."
+          }
+        }
+      }
+    },
+    "whats_new.r77.line2" : {
+      "comment" : "What's new, line 2 of release 77.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

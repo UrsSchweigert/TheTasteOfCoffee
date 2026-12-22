@@ -7835,3 +7835,14 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - A test table over every coach route (dial-in advice, Explain card, shop ranking, brew step with and without `question`): no `ai_coach` true on the profile means the existing refusal (no model call, nothing charged, nothing stored, the typed question never logged); a withdrawal takes effect on the next request. If a route does not check it today, this task adds the check.
   - The terms version stored by T4 is not compared on the server in the preview (a newer text version only makes the app ask again); stated in a code comment and the ADR.
   - `npm test` in `backend/`; `scripts/check-no-free-text.sh`.
+
+### M22-T7 iOS store: answers, offers, AI terms and the build switch
+- status: done
+- owner: ios-engineer
+- batch: alone (store)
+- depends: M22-T3
+- implements: ADR 0112, 0113, 0114; ADR 0091 pattern; M20-T6 pattern
+- acceptance:
+  - New schema step (lightweight migration) on the consent record: `contributeRoasterTalks`, `offers`, `agreementsVersion`, `aiTermsVersion`, `answeredAt`, `aiTermsAt`, all absent for existing records and read as false; every existing stored value (`contributeToAggregates`, `contributeShelfStatistics`, `aiCoach`, `sharingOptOut`) unchanged by the migration, proved by tests.
+  - Build switch `lawyerPreviewConsent`, false in App Store builds, true in Debug, UI-test and dev TestFlight builds, read in one place; one derived value `SharingMode` (`localOnly` unless all three answers are true, then `community`) and one `OffersState`, with unit tests for 0, 1, 2, 3 answers; with the switch off the mode is `community` as today (nothing changes). "Remove local data" and account deletion clear the new fields.
+  - What's new entry neutral until M22-T16 (repo rule); unit tests; `scripts/check-no-free-text.sh`. Mac: the `ios` job and the smoke set; `needs-mac-verification` on Linux.

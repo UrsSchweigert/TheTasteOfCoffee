@@ -27,8 +27,9 @@ import SwiftData
 //
 // Version 14 (`StoreSchemaV14.swift`, ADR 0102) changes `StoredProfile` only, and version 15 (`StoreSchemaV15.swift`,
 // ADR 0086) `StoredShelfEntry` only (with copies of the bean and brew that point to it), version 16
-// (`StoreSchemaV16.swift`, ADR 0086) `StoredProfile` again, and version 17 (`StoreSchemaV17.swift`, ADR 0078)
-// `StoredProfile` once more; this file keeps the baseline's copies, which the migrations need.
+// (`StoreSchemaV16.swift`, ADR 0086) `StoredProfile` again, version 17 (`StoreSchemaV17.swift`, ADR 0078) `StoredProfile`
+// once more, and version 18 (`StoreSchemaV18.swift`, ADR 0112 to 0114) `StoredProfile` again; this file keeps the
+// baseline's copies, which the migrations need.
 
 /// The baseline of the local schema (version 13, M19-T83). The models of `Store/PrivateNoteModel.swift`,
 /// `Store/BagTextModel.swift`, `Store/LocalOnlyMarkModel.swift` and `Store/SyncCursorModel.swift` belong to it too.
@@ -488,7 +489,7 @@ typealias StoredBean = CupmarkSchemaV15.StoredBean
 typealias StoredShelfEntry = CupmarkSchemaV15.StoredShelfEntry
 typealias StoredBrew = CupmarkSchemaV15.StoredBrew
 typealias StoredRecipe = CupmarkSchemaV13.StoredRecipe
-typealias StoredProfile = CupmarkSchemaV17.StoredProfile
+typealias StoredProfile = CupmarkSchemaV18.StoredProfile
 typealias OutboxOperation = CupmarkSchemaV13.OutboxOperation
 typealias QueuedLabelPhoto = CupmarkSchemaV13.QueuedLabelPhoto
 typealias StoredBrewPhoto = CupmarkSchemaV13.StoredBrewPhoto
