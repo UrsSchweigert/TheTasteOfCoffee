@@ -4698,7 +4698,7 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 - M22-F4 The rating plus typed reason that replaces the opt-in coach session review (`consent.coach_review`): a new text exception, needs an owner decision, an ADR and a register entry in one change (invariant 1).
 - M22-F5 The 5-rater change is M21 (not repeated here; M22 text tasks depend on it).
 - M22-F6 Prod: pages, App Privacy answers, both switches (M20-T13, extended to this text).
-- M22-F7 Backend (after M22-T6): `GET /profile` reads the sharing switch with the three-state reader (unread vs off, like the nightly job's `sharingSwitchReading`) and answers 503 on unread instead of leaving the agreements out, so a failed SSM read never looks like a switch that is off; test.
+- M22-F7 Backend (after M22-T6): `GET /profile` reads the sharing switch with the three-state reader (unread vs off, like the nightly job's `sharingSwitchReading`) and answers 503 on unread instead of leaving the agreements out, so a failed SSM read never looks like a switch that is off; test. Done: contract 0.53.0 declares the 503 `ProfileUnavailable` on `GET` and `PUT /profile`; the API reads the switch with a cached three-state reader (`unread` is never kept) and both routes answer 503 on unread, the PUT before it writes.
 
 ### M22-T19 Site and app texts stay in step until the app is live
 - status: todo

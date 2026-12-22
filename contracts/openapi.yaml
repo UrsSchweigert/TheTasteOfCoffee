@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.52.0
+  version: 0.53.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). Since 0.47.0 (ADR 0109, the tenth free-text
     exception) the optional question of CoachBrewStepRequest is the one more typed request text, marked
@@ -2066,6 +2066,8 @@ paths:
           description: No profile yet. The app runs onboarding, asks for consent, then sends PUT.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ProfileUnavailable'
     put:
       operationId: putProfile
       summary: Create or replace the caller's consent and locale.
@@ -2099,6 +2101,8 @@ paths:
           $ref: '#/components/responses/SharingOptOutRefused'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ProfileUnavailable'
 
   /subscription/transactions:
     post:
@@ -2696,6 +2700,13 @@ components:
         Only the pick flow and a bean create from a catalogue coffee answer
         this; every other route, the bean reads included, is unaffected.
         Lookups that are off or not set up are not 503 (see each route).
+    ProfileUnavailable:
+      description: >-
+        Since 0.53.0. The server could not read the sharing switch, so it
+        cannot say what the profile holds. It answers 503 and never an answer
+        that looks like a switch that is off (no `sharing` object left out as
+        if the switch were off). No body; nothing was changed. The app keeps
+        the data it holds and tries again later.
     FeedbackTooManyRequests:
       description: >-
         The per-user daily feedback limit is reached (ADR 0043). No body.
