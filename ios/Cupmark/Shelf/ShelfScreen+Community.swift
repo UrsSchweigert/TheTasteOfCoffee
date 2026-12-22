@@ -17,12 +17,12 @@ extension ShelfScreen {
 
     /// What a new read depends on: the set of beans (the order of the shelf does not matter) and the paid flag.
     var communityReadID: [String] {
-        communityBeanIDs.sorted() + [shelfCommunity.isPaid ? "paid" : "free"]
+        communityBeanIDs.sorted() + [shelfCommunity.isPaid ? "paid" : "free", sharingMode.isLocalOnly ? "local" : "community"]
     }
 
     /// The row of tags is drawn for paid access or when at least one current bag has a rated brew.
     var showsCommunityTags: Bool {
-        shelfCommunity.showsRow(hasRatedBag: communityRows.contains { row in row.averages.bag != nil })
+        !sharingMode.isLocalOnly && shelfCommunity.showsRow(hasRatedBag: communityRows.contains { row in row.averages.bag != nil })
     }
 
     /// The tag under a bag of the scene, nil for an empty slot.
@@ -42,7 +42,7 @@ extension ShelfScreen {
 
     func loadShelfCommunity() async {
         shelfCommunity.setPaid(await entitlementProvider?.current().canAddOrEditPaidContent() == true)
-        await shelfCommunity.load(beanIDs: communityBeanIDs, reader: apiClient)
+        await shelfCommunity.load(beanIDs: communityBeanIDs, reader: apiClient, mode: sharingMode)
     }
 
     /// A tap on a tag: opens its panel in place, or closes it.
@@ -76,7 +76,7 @@ extension ShelfScreen {
             return
         }
         let entitlement = await entitlementProvider?.current()
-        await shelfCommunity.loadDetails(forBean: beanID, reader: apiClient, names: exploreNames, entitlement: entitlement)
+        await shelfCommunity.loadDetails(forBean: beanID, reader: apiClient, names: exploreNames, entitlement: entitlement, mode: sharingMode)
     }
 
     /// The open panel, under the carousel row with its page controls and above Add Brew.

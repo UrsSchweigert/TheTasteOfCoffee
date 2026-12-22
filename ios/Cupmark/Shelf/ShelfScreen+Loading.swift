@@ -63,7 +63,8 @@ extension ShelfScreen {
             reader: apiClient,
             owned: ExploreCoffee.list(from: store, vocabulary: vocabulary, language: language),
             vocabulary: vocabulary,
-            language: language
+            language: language,
+            mode: sharingMode
         )
     }
 

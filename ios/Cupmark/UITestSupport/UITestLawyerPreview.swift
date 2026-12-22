@@ -17,5 +17,35 @@ enum UITestLawyerPreview {
         }
         return arguments[index + 1] == "on"
     }
+
+    /// `-CupmarkUITestSharingAnswers all|none`: the answers the seeded store of a screen shown on its own holds (the
+    /// launches through `RootView` ask the person instead). Without it the store has no answer.
+    static let answersArgument = "-CupmarkUITestSharingAnswers"
+    /// `-CupmarkUITestExploreBean on`: the Explore launch opens the bean page of the first fixture bean at once.
+    static let exploreBeanArgument = "-CupmarkUITestExploreBean"
+
+    /// Gives a seeded store the answers the launch names, `all` three or `none`, with the current text version.
+    @MainActor
+    static func seedAnswers(_ store: AccountStore, arguments: [String] = ProcessInfo.processInfo.arguments) {
+        guard isOn(arguments: arguments), let index = arguments.firstIndex(of: answersArgument), index + 1 < arguments.endIndex else {
+            return
+        }
+        let given = arguments[index + 1] == "all"
+        let answers = SharingAnswers(communityNumbers: given, shelfStatistics: given, roasterTalks: given)
+        _ = try? store.setSharingAnswers(answers, version: ConsentTextVersion.current)
+    }
+
+    /// Whether the Explore launch opens the bean page.
+    static func opensExploreBean(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+        guard let index = arguments.firstIndex(of: exploreBeanArgument), index + 1 < arguments.endIndex else {
+            return false
+        }
+        return arguments[index + 1] == "on"
+    }
+
+    /// Whether `arguments` are a UI-test launch with the build switch asked for.
+    static func isOn(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+        buildSwitch(arguments: arguments) == true
+    }
 }
 #endif

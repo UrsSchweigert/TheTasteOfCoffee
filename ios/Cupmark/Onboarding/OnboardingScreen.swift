@@ -8,6 +8,8 @@ import SwiftUI
 struct OnboardingGate<Content: View>: View {
     let sync: SyncHost
     @State private var model: OnboardingGateModel
+    /// The consent screen's state when it is asked here (the person did not answer before sign-in).
+    @State private var askModel = ConsentScreenModel()
     private let content: Content
 
     init(store: AccountStore, sync: SyncHost, @ViewBuilder content: () -> Content) {
@@ -18,26 +20,70 @@ struct OnboardingGate<Content: View>: View {
 
     var body: some View {
         Group {
-            switch model.decision(server: sync.serverProfile) {
-            case .done:
-                content
-            case .onboarding:
-                OnboardingScreen(model: model.onboarding)
-            case .checking:
-                ProgressView()
-                    .accessibilityLabel(Text(L10n.onboardingChecking))
-                    .task {
-                        // Never wait for the server forever: offline, onboarding shows anyway.
-                        try? await Task.sleep(for: OnboardingRules.serverWait)
-                        if !Task.isCancelled {
-                            model.waitedLongEnough = true
-                        }
-                    }
+            if let step = model.consentStep(server: sync.serverProfile) {
+                consent(step)
+            } else {
+                flow
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: model.store)) { _ in
             // Onboarding's own save, or a pull that stored the server's profile.
             model.reload()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AgreementsSyncState.didChangeNotification, object: model.store.shared.agreements)) { _ in
+            // The server's switch became known: the consent screen's step may change.
+            model.reload()
+        }
+    }
+
+    /// The usual flow: onboarding, then the shelf.
+    @ViewBuilder
+    private var flow: some View {
+        switch model.decision(server: sync.serverProfile) {
+        case .done:
+            content
+        case .onboarding:
+            OnboardingScreen(model: model.onboarding)
+        case .checking:
+            checking
+        }
+    }
+
+    private var checking: some View {
+        ProgressView()
+            .accessibilityLabel(Text(L10n.onboardingChecking))
+            .task {
+                // Never wait for the server forever: offline, onboarding shows anyway.
+                try? await Task.sleep(for: OnboardingRules.serverWait)
+                if !Task.isCancelled {
+                    model.waitedLongEnough = true
+                }
+            }
+    }
+
+    /// The consent screen's own steps (ADR 0112): ask, or put on the profile what was chosen before sign-in.
+    @ViewBuilder
+    private func consent(_ step: ConsentStep) -> some View {
+        switch step {
+        case .checking:
+            checking
+        case .ask:
+            ConsentScreen(model: askModel, saveFailed: model.consentSaveFailed) {
+                model.commit(askModel.choice)
+            }
+        case .createProfile(let choice), .apply(let choice):
+            if model.consentSaveFailed {
+                // The choice could not be stored: the screen is asked again, so nothing is lost silently.
+                ConsentScreen(model: askModel, saveFailed: true) {
+                    model.commit(askModel.choice)
+                }
+            } else {
+                ProgressView()
+                    .accessibilityLabel(Text(L10n.onboardingChecking))
+                    .task {
+                        model.commit(choice)
+                    }
+            }
         }
     }
 }
@@ -139,14 +185,7 @@ struct OnboardingScreen: View {
 
     /// One short line with its picture; the picture is decoration.
     private func line(_ icon: Theme.Icon, _ text: LocalizedStringKey, identifier: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            ThemeIcon(.art(icon), family: .row)
-            Text(text)
-                .foregroundStyle(Theme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier(identifier)
-        }
+        OnboardingLine(icon: icon, text: text, identifier: identifier)
     }
 
     private var controls: some View {
@@ -190,6 +229,25 @@ struct OnboardingScreen: View {
         switch page {
         case .intro: return L10n.onboardingLogTitle
         case .consent: return model.usesSharingScreen ? L10n.onboardingSharingTitle : L10n.onboardingConsentTitle
+        }
+    }
+}
+
+/// One short line with its picture; the picture is decoration. The intro page of onboarding and the page before sign-in
+/// (`PreSignInConsentFlow`) use it.
+struct OnboardingLine: View {
+    let icon: Theme.Icon
+    let text: LocalizedStringKey
+    let identifier: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            ThemeIcon(.art(icon), family: .row)
+            Text(text)
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier(identifier)
         }
     }
 }

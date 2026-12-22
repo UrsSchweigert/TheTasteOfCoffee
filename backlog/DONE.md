@@ -7917,3 +7917,40 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - `docs/design/privacy-lawyer-checklist.md`: the roaster line and the entry of M2-T187 say 5, with the question "is a mean of 5 pseudonymous ratings anonymous enough" and the old rules (5, then 3, then 5) for comparison; status "open, lawyer check, not blocking".
   - Tests: `scripts/site.test.mjs`, `scripts/check-no-free-text.sh`.
   - Done 2026-12-22: the pages already said five except two digit spellings (privacy en/de, box 3 and the heading), now words; the site test also fails on "at least 5 people" / "mindestens 5 Personen" in digits; the lawyer checklist has the 5-3-5 entry, the roaster line and two new questions (local-only deletion, the two server-set dates).
+
+### M22-T9 iOS: the consent screen (title, mission, five lines, three boxes, offers switch)
+- status: done
+- owner: ios-engineer
+- batch: consent-screens-ios (T9, T10, T11)
+- depends: M22-T2, M22-T7, M21-T7
+- implements: owner decision 2026-12-21; docs/04 (Onboarding); ADR 0112, 0113
+- needs: nothing open (the owner confirmed the texts on 2026-12-21)
+- acceptance:
+  - A screen with the title, the mission, the five lines, three separate boxes (all unticked at first), the offers switch (off), the offers note, and a Continue button that is always enabled; no preselected answer, no combined "agree all" control, no Skip. Boxes are tappable controls with their own text; ticking one never ticks another; Continue with fewer than three stores the answers and leaves local-only mode on. Every string comes from the catalogue under the keys of T2, en and de (du form), none hard-coded; the number in the text equals `CommunityState.minimumRaters` (a test).
+  - VoiceOver reads title, mission, lines, then each box with its state; 44 pt targets; Dynamic Type up to the largest accessibility size without cut-off on the smallest phone in en and de; no typed-text control (invariant 1; `scripts/check-no-free-text.sh`).
+  - Unit tests of the screen model (answers, Continue always enabled, no cross-ticking) and UI tests for nothing ticked, one ticked, all three ticked; the smoke set. `needs-mac-verification` on Linux.
+  - Done 2026-12-22: `Sharing/ConsentScreen.swift` and `ConsentChoice.swift` (the model, three boxes with a ticked state read out, offers switch, always-enabled Continue); the 26 `consent.*` catalogue keys en and de, equal to the draft word for word (`scripts/lawyer-preview-texts.test.mjs`); the 5 equals `CommunityState.minimumRaters` (test); 21 unit tests; UI tests for nothing ticked and all three ticked.
+
+### M22-T10 iOS: the flow, the screen comes before Sign in with Apple
+- status: done
+- owner: ios-engineer
+- batch: consent-screens-ios (T9, T10, T11)
+- depends: M22-T8, M22-T9
+- implements: docs/04 (Onboarding); ADR 0112
+- acceptance:
+  - With the build switch on, the order is: onboarding page one, the consent screen of T9, then Sign in with Apple; no sign-in request is made before the screen is left; answers are kept on the phone and sent in the profile PUT after sign-in (T8); a person who closes the app on the screen sees it again at the next start before the shelf; a person already signed in with no stored answers sees it once with the same Continue. M20 onboarding screen two does not show while the new switch is on; with the switch off the flow is as today.
+  - UI tests: the order, nothing ticked then Continue gives a working local-only app (log and rate work), the stub server sees no coffee or rating upload; all three ticked then uploads start; the smoke set.
+  - Direct writes outside the sync engine are gated or held in local-only mode, with a stub-server test: POST /beans from BeanEntryModel, LookupModel and CatalogueCoffeeChoice (scan, look-up, catalogue pick).
+  - Done 2026-12-22: `Onboarding/PreSignInConsentFlow.swift` (page one, then the screen, before Sign in with Apple; the choice is kept in `PendingConsentStore` and put on the profile after sign-in); a signed-in person with no answer sees the screen once in `OnboardingGate`; POST /beans from `BeanEntryModel`, `LookupModel` and `CatalogueCoffeeConfirmModel` (the catalogue pick) are held on the phone in local-only mode, with stub-server tests; the repeat-brew path stays 4 taps.
+
+### M22-T11 iOS: community features follow the mode
+- status: done
+- owner: ios-engineer
+- batch: consent-screens-ios (T9, T10, T11)
+- depends: M22-T7, M22-T9
+- implements: owner decision 2026-12-21; docs/04 (Explore, bean page, shelf); ADR 0098
+- acceptance:
+  - One rule (`SharingMode`) hides, in `localOnly`: community numbers on the bean page and the confirm screen, the give-to-get score, Explore rankings and top recipes, and community on your bags; each place shows the short local-only note of T2 with a button to the Settings answers instead of an empty state. Log, rate, statistics, notes, export and coach (if its own terms are agreed) keep working; nothing says a function broke. A search test lists the community call sites and proves each reads the rule; the app makes no community request in `localOnly` (stub server test).
+  - Unit tests for each place in both modes; UI tests for the Explore tab and a bean page in both modes; the smoke set; strings en and de only through the catalogue; VoiceOver.
+  - Direct writes outside the sync engine are gated or held in local-only mode, with a stub-server test: POST /beans from BeanEntryModel, LookupModel and CatalogueCoffeeChoice (scan, look-up, catalogue pick).
+  - Done 2026-12-22: `CommunityState.localOnly`, the loaders, the shelf community, Explore rankings and the bean page read `SharingMode` (`Sharing/SharingModeEnvironment.swift`, `LocalOnlyNote` with a button to Settings); no community request in local-only mode (stub-server tests in both modes, a call-site list test); UI tests for Explore and a bean page in both modes.

@@ -26,15 +26,22 @@ final class CommunityLoader {
     }
 
     private let reader: any CommunityReading
+    private let mode: @MainActor () -> SharingMode
     private var cache: [Key: CommunityState] = [:]
 
-    init(reader: any CommunityReading) {
+    /// `mode` is the account's sharing mode now (`AccountStore.sharingMode()`); in local-only mode no request is made
+    /// (ADR 0112 point 3).
+    init(reader: any CommunityReading, mode: @escaping @MainActor () -> SharingMode = { .community }) {
         self.reader = reader
+        self.mode = mode
     }
 
     /// The state for the bean with server id `beanServerID`; `.hidden` for no id, an id that is not
     /// a ULID, and any failed read except the locked 403.
     func state(forBean beanServerID: String?, entitlement: Entitlement?) async -> CommunityState {
+        guard !mode().isLocalOnly else {
+            return .localOnly
+        }
         guard let beanServerID, let id = ResourceID(beanServerID) else {
             return .hidden
         }
@@ -80,11 +87,11 @@ final class CommunityLoaderCache {
 
     var hasLoader: Bool { loader != nil }
 
-    func loader(for account: AccountID, client: APIClient) -> CommunityLoader {
+    func loader(for account: AccountID, client: APIClient, mode: @escaping @MainActor () -> SharingMode = { .community }) -> CommunityLoader {
         if let loader, self.account == account {
             return loader
         }
-        let made = CommunityLoader(reader: client)
+        let made = CommunityLoader(reader: client, mode: mode)
         self.account = account
         loader = made
         return made
@@ -113,7 +120,11 @@ final class CommunityModel {
 
     /// The confirm screen of a coffee the catalogue does not have yet (M4-T24): no request, the state follows from
     /// the entitlement the device knows (`CommunityState.withoutCatalogueBean`).
-    func loadWithoutCatalogueBean(provider: (any EntitlementProvider)?) async {
+    func loadWithoutCatalogueBean(provider: (any EntitlementProvider)?, mode: SharingMode = .community) async {
+        guard !mode.isLocalOnly else {
+            state = .localOnly
+            return
+        }
         let entitlement = await provider?.current()
         if !Task.isCancelled {
             state = CommunityState.withoutCatalogueBean(entitlement: entitlement)

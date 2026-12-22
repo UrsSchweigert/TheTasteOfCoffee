@@ -15,6 +15,9 @@ enum CommunityState: Equatable, Sendable {
     case notEnoughRatings
     /// The numbers the server returned, by criterion.
     case numbers(CommunityNumbers)
+    /// Local-only mode (ADR 0112 point 3): no community request is made, no number shows, and the screen says so with the
+    /// short local-only note where it has a place for community numbers. Never read from a server answer.
+    case localOnly
 
     /// The community value by criterion; empty unless there are numbers.
     var values: [Vocabulary.Criterion: CommunityValue] {

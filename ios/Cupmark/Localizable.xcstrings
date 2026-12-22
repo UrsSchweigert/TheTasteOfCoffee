@@ -21819,6 +21819,42 @@
         }
       }
     },
+    "whats_new.r80.line1" : {
+      "comment" : "What's new, line 1 of release 80.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du wählst jetzt auf einem Bildschirm, was du teilst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You now choose on one screen what you share."
+          }
+        }
+      }
+    },
+    "whats_new.r80.line2" : {
+      "comment" : "What's new, line 2 of release 80.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreuzt du weniger als drei Kästchen an, bleiben deine Kaffees auf deinem Handy."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you tick fewer than three boxes, your coffees stay on your phone."
+          }
+        }
+      }
+    },
     "whats_new.r9.line1" : {
       "comment" : "What's new, line 1 of release 9 (M7-T152): a bag whose package outline is not found is drawn from the whole picture, in a colour from the picture.",
       "extractionState" : "manual",
@@ -27287,6 +27323,474 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nothing changes for you."
+          }
+        }
+      }
+    },
+    "consent.box.community" : {
+      "comment" : "The sentence of one of the three separate boxes of the consent screen (ADR 0112).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich bin einverstanden, dass meine Kaffees und Bewertungen in die Community-Werte eingehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I agree that my coffees and ratings go into the community numbers."
+          }
+        }
+      }
+    },
+    "consent.box.hint" : {
+      "comment" : "VoiceOver hint of a box of the consent screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreuzt dieses Kästchen an oder entfernt das Kreuz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ticks or unticks this box."
+          }
+        }
+      }
+    },
+    "consent.box.not_ticked" : {
+      "comment" : "What VoiceOver reads as the value of a box of the consent screen that is not ticked.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht angekreuzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not ticked"
+          }
+        }
+      }
+    },
+    "consent.box.roasters" : {
+      "comment" : "The sentence of one of the three separate boxes of the consent screen (ADR 0112).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich bin einverstanden, dass zusammengefasste Zahlen in Gesprächen mit Röstereien genutzt werden dürfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I agree that combined numbers may be used in talks with roasters."
+          }
+        }
+      }
+    },
+    "consent.box.shelf" : {
+      "comment" : "The sentence of one of the three separate boxes of the consent screen (ADR 0112).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich bin einverstanden, dass mein Regal in die genauen Statistiken eingeht, die nur das Mokiva Team sieht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I agree that my shelf goes into the exact statistics that only the Mokiva Team sees."
+          }
+        }
+      }
+    },
+    "consent.box.ticked" : {
+      "comment" : "What VoiceOver reads as the value of a ticked box of the consent screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angekreuzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ticked"
+          }
+        }
+      }
+    },
+    "consent.button.continue" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        }
+      }
+    },
+    "consent.line.add.body" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Kaffees und deine Bewertungen: was du zubereitet hast, wie du es bewertet hast und welche Aromen du gewählt hast."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coffees and your ratings: what you brewed, how you rated it, and the flavour notes you picked."
+          }
+        }
+      }
+    },
+    "consent.line.add.title" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was du einbringst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you add"
+          }
+        }
+      }
+    },
+    "consent.line.change.body" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst jede Entscheidung jederzeit in den Einstellungen ändern. Wenn du dein Konto löschst, verschwinden deine Bewertungen und dein Regal mit dem nächsten nächtlichen Update aus den Zahlen, innerhalb eines Tages."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can change each choice in Settings at any time. If you delete your account, your ratings and your shelf leave the numbers with the next nightly update, within a day."
+          }
+        }
+      }
+    },
+    "consent.line.change.title" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst es dir anders überlegen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change your mind"
+          }
+        }
+      }
+    },
+    "consent.line.shelf.body" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genaue Zahlen dazu, welche Kaffees in deinem Regal stehen und wie lange eine Packung hält. Nur das Mokiva Team sieht sie, auch bei Kaffees, die nur wenige haben. Keine Namen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exact numbers about which coffees are on your shelf and how long a bag lasts. Only the Mokiva Team sees them, also for coffees few people have. No names."
+          }
+        }
+      }
+    },
+    "consent.line.shelf.title" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Regal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your shelf"
+          }
+        }
+      }
+    },
+    "consent.line.use.body" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Community-Bewertungen und Ranglisten. Zusammengefasste Zahlen können wir nutzen, um mit Röstereien über Angebote und Rabatte zu sprechen. Nie etwas über dich persönlich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For community ratings and rankings. Combined numbers may be used to talk with roasters about deals and discounts. Never anything about you personally."
+          }
+        }
+      }
+    },
+    "consent.line.use.title" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wofür wir es nutzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What it is used for"
+          }
+        }
+      }
+    },
+    "consent.line.who.body" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community-Werte erscheinen nur, wenn mindestens 5 verschiedene Personen einen Kaffee bewertet haben. Andere sehen nie deinen Namen oder deine Bewertungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community numbers appear only when at least 5 different people rated a coffee. Others never see your name or your ratings."
+          }
+        }
+      }
+    },
+    "consent.line.who.title" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wer was sieht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who sees what"
+          }
+        }
+      }
+    },
+    "consent.localonly.action" : {
+      "comment" : "The note where a community feature is replaced in local-only mode, and its button to the sharing choices (ADR 0112).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entscheidungen zum Teilen öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open sharing choices"
+          }
+        }
+      }
+    },
+    "consent.localonly.hint" : {
+      "comment" : "VoiceOver hint of the button of the local-only note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Einstellungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens Settings."
+          }
+        }
+      }
+    },
+    "consent.localonly.note" : {
+      "comment" : "The note where a community feature is replaced in local-only mode, and its button to the sharing choices (ADR 0112).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community-Werte brauchen alle drei Entscheidungen in den Einstellungen. Deine Kaffees und Bewertungen bleiben auf deinem Telefon."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community numbers need all three choices in Settings. Your coffees and ratings stay on your phone."
+          }
+        }
+      }
+    },
+    "consent.mission" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mokiva beruht auf einer Idee: Wir finden alle besseren Kaffee, wenn wir voneinander lernen. Jede Person, die mitmacht, bringt ein, was sie schmeckt, und alle bekommen dafür bessere Tipps zurück. Das Teilen ist deine Entscheidung. Ohne Teilen kannst du deine Kaffees weiter eintragen und bewerten, nur auf deinem Telefon."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mokiva is built on one idea: we all find better coffee when we learn from each other. Everyone who joins adds what they taste, and everyone gets better advice back. Sharing is your choice. Without it you can still log and rate your coffee, on your phone only."
+          }
+        }
+      }
+    },
+    "consent.note.all_three" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Community-Funktionen brauchen alle drei. Ohne sie funktioniert die App nur auf deinem Telefon."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community features need all three. Without them the app works on your phone only."
+          }
+        }
+      }
+    },
+    "consent.offers.note" : {
+      "comment" : "The offers switch of the consent screen and its note (ADR 0113).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angebote sind als Werbung gekennzeichnet. Mokiva kann eine Provision erhalten, wenn du kaufst. Das ändert nie eine Bewertung oder eine Rangliste."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offers are marked Werbung (advertising). Mokiva may earn a commission if you buy. This never changes a rating or a ranking."
+          }
+        }
+      }
+    },
+    "consent.offers.switch" : {
+      "comment" : "The offers switch of the consent screen and its note (ADR 0113).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonderangebote und ausgewählte Rabatte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Special offers and curated discounts"
+          }
+        }
+      }
+    },
+    "consent.save_failed" : {
+      "comment" : "Shown on the consent screen when storing the choice failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Entscheidung konnte nicht gespeichert werden. Bitte versuche es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your choice could not be saved. Please try again."
+          }
+        }
+      }
+    },
+    "consent.title" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffee wird gemeinsam besser"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffee gets better together"
           }
         }
       }

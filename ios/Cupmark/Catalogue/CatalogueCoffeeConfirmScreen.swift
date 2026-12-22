@@ -13,6 +13,7 @@ struct CatalogueCoffeeConfirmScreen: View {
     @State private var community = CommunityModel()
     @State private var describing: BeanEntryModel?
     @Environment(\.entitlementProvider) private var entitlementProvider
+    @Environment(\.sharingMode) private var sharingMode
 
     init(flow: CataloguePickFlow, coffee: API.CatalogueCoffeeDetail, roaster: API.RoasterSummary, countryCode: String) {
         self.flow = flow
@@ -118,8 +119,8 @@ struct CatalogueCoffeeConfirmScreen: View {
         .marbleScreen()
         .navigationTitle(Text(L10n.lookupTitle))
         .navigationBarTitleDisplayMode(.inline)
-        .task {
-            await community.loadWithoutCatalogueBean(provider: entitlementProvider)
+        .task(id: sharingMode) {
+            await community.loadWithoutCatalogueBean(provider: entitlementProvider, mode: sharingMode)
         }
         .safeAreaInset(edge: .bottom) {
             saveBar

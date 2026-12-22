@@ -118,16 +118,31 @@ final class OnboardingGateModel {
     /// The store could not be read: the shelf shows (with its own error), never a flow that
     /// could not save.
     private(set) var readFailed = false
+    /// Counts the reads of the store; `consentStep(server:)` depends on it, so a changed answer redraws the gate.
+    private(set) var revision = 0
     /// Set once `OnboardingRules.serverWait` passed without an answer from the server.
     var waitedLongEnough = false
+
+    /// True when the last attempt to store the consent screen's choice failed; the screen says so.
+    private(set) var consentSaveFailed = false
+
+    @ObservationIgnored private let preferredLanguages: () -> [String]
+    @ObservationIgnored private let marker: SharingNoticeMarker
+    @ObservationIgnored private let choiceMarker: ShelfStatisticsChoiceMarker
+    @ObservationIgnored private let pendingConsent: PendingConsentStore
 
     init(
         store: AccountStore,
         preferredLanguages: @escaping () -> [String] = { Locale.preferredLanguages },
         usesSharingScreen: Bool = false,
-        marker: SharingNoticeMarker = .standard
+        marker: SharingNoticeMarker = .standard,
+        pendingConsent: PendingConsentStore = .standard
     ) {
         self.store = store
+        self.preferredLanguages = preferredLanguages
+        self.marker = marker
+        self.choiceMarker = ShelfStatisticsChoiceMarker(defaults: .standard)
+        self.pendingConsent = pendingConsent
         self.onboarding = OnboardingModel(store: store, preferredLanguages: preferredLanguages, usesSharingScreen: usesSharingScreen, marker: marker)
         reload()
     }
@@ -135,11 +150,66 @@ final class OnboardingGateModel {
     /// Reads whether the store has a profile. Called after every save of the store, so a
     /// profile the pull stored, or onboarding's own, ends the flow.
     func reload() {
+        // The consent step reads the stored answers, which the view does not observe: a new revision makes it read again.
+        revision += 1
         do {
             hasLocalProfile = try store.profile() != nil
             readFailed = false
         } catch {
             readFailed = true
+        }
+    }
+
+    /// What the consent screen does now, nil when it has nothing to do (the build switch is off, or the person answered
+    /// already, or the server's switch is off): then `decision(server:)` is the whole flow, as before the preview.
+    func consentStep(server: ServerProfileAnswer) -> ConsentStep? {
+        _ = revision
+        if readFailed {
+            return nil
+        }
+        let profile = try? store.profile()
+        let agreements = store.shared.agreements
+        let hasAnswered = profile?.hasGivenSharingAnswer ?? false
+        if hasAnswered {
+            // The profile holds an answer: a choice kept from before sign-in is no longer waiting.
+            pendingConsent.clearPending()
+        }
+        return ConsentFlowRules.step(
+            previewSwitch: agreements.previewSwitch,
+            hasLocalProfile: hasLocalProfile,
+            hasAnswered: hasAnswered,
+            pending: pendingConsent.pending,
+            server: server,
+            serverSwitch: agreements.serverSwitch,
+            waitedLongEnough: waitedLongEnough
+        )
+    }
+
+    /// Stores what the person chose: makes the profile with the answers on it, or puts them on the one that is there, in
+    /// one save, and records that the older sharing notices are not for this person. A failed save keeps the screen open
+    /// and says so; the choice kept from before sign-in stays until a save worked.
+    func commit(_ choice: ConsentChoice) {
+        consentSaveFailed = false
+        do {
+            // Before the save, which opens the shelf at once: the older notices of the sharing rule (ADR 0102) and the
+            // shelf statistics sheet (ADR 0086) must already find their markers set; the screen asked the same questions.
+            marker.markSeen(SharingNotice.version, account: store.shared.accountID)
+            choiceMarker.markSeen(account: store.shared.accountID)
+            if try store.profile() == nil {
+                let values = OnboardingRules.profile(
+                    agreed: choice.answers.communityNumbers,
+                    shelfStatistics: choice.answers.shelfStatistics,
+                    preferredLanguages: preferredLanguages()
+                )
+                try store.setProfile(values, answering: choice)
+            } else {
+                try store.setConsentChoice(choice)
+            }
+            pendingConsent.markLeft()
+            pendingConsent.clearPending()
+            reload()
+        } catch {
+            consentSaveFailed = true
         }
     }
 
