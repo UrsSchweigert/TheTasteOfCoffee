@@ -161,9 +161,14 @@ final class LocalOnlySyncTests: XCTestCase {
                 XCTAssertEqual(SharingMode(answers: answers, previewSwitch: off, serverSwitch: server), .community)
                 XCTAssertEqual(OutboxGate(answers: answers, previewSwitch: off, serverSwitch: server), .asBefore)
             }
-            // The server's switch known off: as before.
+            // The server's switch known off and the person never answered: as before.
             XCTAssertEqual(SharingMode(answers: answers, previewSwitch: on, serverSwitch: .off), .community)
             XCTAssertEqual(OutboxGate(answers: answers, previewSwitch: on, serverSwitch: .off), .asBefore)
+            // The person answered: the server's "off" (which a failed read of its switch looks like) opens nothing.
+            let answered = answers.areAllGiven
+            XCTAssertEqual(SharingMode(answers: answers, previewSwitch: on, serverSwitch: .off, hasAnswered: true), answered ? .community : .localOnly)
+            XCTAssertEqual(OutboxGate(answers: answers, previewSwitch: on, serverSwitch: .off, hasAnswered: true), answered ? .profileFirst : .profileOnly)
+            XCTAssertEqual(OutboxGate(answers: answers, previewSwitch: off, serverSwitch: .off, hasAnswered: true), .asBefore)
             // On, or not known yet (the private side): the answers decide.
             for server in [AgreementsSyncState.ServerSwitch.unknown, .on] {
                 let community = answers.areAllGiven
@@ -459,11 +464,15 @@ final class LocalOnlySyncTests: XCTestCase {
         XCTAssertTrue(try reopened.outboxOperations().isEmpty)
     }
 
-    func testWhenTheServerSaysItsSwitchIsOffTheOutboxSendsAsBefore() async throws {
+    func testWhenTheServerSaysItsSwitchIsOffAPersonWhoNeverAnsweredSendsAsBefore() async throws {
         let server = try FakeSyncServer()
         server.backend.setAgreements(switchOn: false)
         let phone = try device(server: server)
-        try syncedProfile(phone, .none)
+        // A profile from before the preview: no answer of it stored.
+        let never = API.Profile(locale: VocabularyLanguage.fallback, consent: API.Consent(contributeToAggregates: false))
+        server.backend.seed(profile: never)
+        try phone.store.addSyncedProfile(never)
+        XCTAssertEqual(try phone.store.profile()?.hasGivenSharingAnswer, false)
         try logCoffee(phone.store)
 
         var result = await phone.engine.drain()
@@ -478,6 +487,42 @@ final class LocalOnlySyncTests: XCTestCase {
 
         XCTAssertEqual(result, .idle)
         XCTAssertEqual(uploads(server).filter { $0.hasPrefix("POST") }, ["POST /beans", "POST /shelf", "POST /brews", "POST /recipes"])
+    }
+
+    func testTheServersOffNeverOpensTheOutboxOfAPersonWhoAnswered() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "LocalOnlySyncTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        folders.append(folder)
+        let account = StoreAccountID(stableID: "local-only-server-off")
+        let server = try FakeSyncServer()
+        // The server's own read of its switch failed: its answers carry no `agreements`, as when the switch is off.
+        server.backend.setAgreements(switchOn: false)
+
+        do {
+            let phone = try device(server: server, store: try AccountStore.open(for: account, in: folder, previewSwitch: on))
+            try syncedProfile(phone, twoOfThree)
+            try logCoffee(phone.store)
+            try await pull(phone)
+            XCTAssertEqual(phone.store.shared.agreements.serverSwitch, .off)
+            XCTAssertEqual(phone.store.sharingMode(), .localOnly)
+            let result = await phone.engine.drain()
+            XCTAssertEqual(result, .idle)
+            XCTAssertFalse(phone.store.outboxGate() == .asBefore)
+            XCTAssertTrue(uploads(server).filter { !$0.hasPrefix("GET") }.isEmpty, "nothing the person keeps on the phone goes")
+        }
+
+        // After a restart, and another read without `agreements`, still nothing.
+        let reopened = try AccountStore.open(for: account, in: folder, previewSwitch: on)
+        let phone = try device(server: server, store: reopened)
+        try await pull(phone)
+        let result = await phone.engine.drain()
+        XCTAssertEqual(result, .idle)
+        XCTAssertTrue(uploads(server).filter { !$0.hasPrefix("GET") }.isEmpty)
+        XCTAssertEqual(try queue(reopened), ["create bean", "create shelf_entry", "create brew", "create recipe"])
+
+        // Only the person's own three answers open it.
+        try reopened.setSharingAnswers(allThree, version: 1)
+        _ = await phone.engine.drain()
+        XCTAssertEqual(uploads(server).filter { !$0.hasPrefix("GET") }, ["POST /beans", "POST /shelf", "POST /brews", "POST /recipes"])
     }
 
     func testAPullThatBringsAllThreeAnswersFreesTheOutboxAtOnce() async throws {
@@ -523,6 +568,144 @@ final class LocalOnlySyncTests: XCTestCase {
         XCTAssertLessThan(try XCTUnwrap(log.firstIndex(of: "GET /profile")), try XCTUnwrap(log.firstIndex(of: "POST /recipes")))
         XCTAssertFalse(log.contains("PUT /profile"), "the pull's answers are the server's: nothing to write")
         XCTAssertFalse(host.holdsUploads)
+    }
+
+    func testLocalOnlyHoldsTheLabelPhotoQueueUntilTheModeIsCommunity() async throws {
+        let server = try FakeSyncServer()
+        server.backend.setAgreements(switchOn: true)
+        server.backend.seed(profile: profileValues(twoOfThree, offers: false, version: 1))
+        let client = server.client()
+        let root = FileManager.default.temporaryDirectory.appending(path: "LocalOnlySyncTests-\(UUID().uuidString)")
+        folders.append(root)
+        let labelFolders = LabelPhotoFolders(root: root)
+        let account = AccountID(subject: AuthFixtures.subject)
+        let queueFiles = labelFolders.queue(for: account)
+        let uploader = RecordingUploader(files: queueFiles)
+        let host = SyncHost(
+            makeStore: { _ in
+                let store = try AccountStore.inMemory(previewSwitch: LawyerPreviewConsent(isOn: true))
+                try store.writeAndSave {
+                    let profile = StoredProfile(localeID: VocabularyLanguage.fallback.rawValue, contributeToAggregates: true)
+                    profile.contributeShelfStatistics = true
+                    profile.contributeRoasterTalks = false
+                    profile.offers = false
+                    profile.agreementsVersion = 1
+                    profile.syncState = .synced
+                    store.context.insert(profile)
+                }
+                // A coffee the server already has, with a label photo waiting for its upload.
+                var bean = StoredBean(serverID: FakeSyncBackend.id(900), barcode: nil)
+                try store.addBean(&bean, syncState: .synced)
+                let file = try queueFiles.write(LabelPhotoFixtures.jpeg)
+                let beanID = bean.localID
+                try store.writeAndSave {
+                    store.queueLabelPhoto(fileName: file.lastPathComponent, beanLocalID: beanID)
+                }
+                return store
+            },
+            makeEngine: { _, store in SyncEngine(store: store, client: client) },
+            makePuller: { _, store in Puller(store: store, client: client) },
+            makeLabelPhotoQueue: { account, store, files in
+                LabelPhotoQueue(store: store, account: account, files: files, uploader: uploader)
+            },
+            labelPhotos: labelFolders,
+            brewPhotos: nil
+        )
+        defer { host.switchTo(nil) }
+
+        host.switchTo(account)
+        let store = try XCTUnwrap(host.store)
+        XCTAssertTrue(host.holdsUploads)
+        try await waitUntil("first pull") { host.lastPull != nil }
+        // A few more idle slots: still nothing.
+        host.requestPull()
+        try await waitUntil("second pull") { self.count("GET /profile", in: server) == 2 }
+        var runs = await uploader.runs
+        XCTAssertEqual(runs, 0, "local-only: no label photo goes up")
+        XCTAssertEqual(try store.queuedLabelPhotos().count, 1)
+        XCTAssertTrue(host.holdsUploads)
+
+        try store.setSharingAnswers(allThree, version: 1)
+        let deadline = Date().addingTimeInterval(10)
+        repeat {
+            runs = await uploader.runs
+            if runs == 1 {
+                break
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        } while Date() < deadline
+        XCTAssertEqual(runs, 1, "community: the photo goes")
+        XCTAssertFalse(host.holdsUploads)
+    }
+
+    func testAHeldScanLookUpIsNotSentAndWakesNothing() async throws {
+        for preview in [true, false] {
+            let server = try FakeSyncServer()
+            server.backend.setAgreements(switchOn: true)
+            let store = try AccountStore.inMemory(previewSwitch: preview ? on : off)
+            let clock = TestClock()
+            let sleeps = Locked<[TimeInterval]>([])
+            let engine = SyncEngine(
+                store: store,
+                client: server.client(),
+                now: { clock.now },
+                jitter: { 1 },
+                sleep: { seconds in
+                    sleeps.change { list in list.append(seconds) }
+                    try await Task.sleep(for: .seconds(3600))
+                },
+                idleWait: 3600
+            )
+            let phone = Device(store: store, server: server, engine: engine, puller: Puller(store: store, client: server.client()), clock: clock)
+            try syncedProfile(phone, twoOfThree)
+            // A coffee scanned while the look-up could not answer: its look-up waits a minute.
+            var bean = StoredBean(API.BeanCreate(
+                vocabularyVersion: Vocabulary.version,
+                barcode: "4006381333931",
+                attributes: API.BeanAttributes(process: try StoreFixtures.first(Vocabulary.Process.self))
+            ))
+            try store.addBean(&bean)
+            try store.writeAndSave {
+                let lookUp = try XCTUnwrap(try store.outboxOperations().first)
+                lookUp.actionRaw = OutboxAction.lookUp.rawValue
+                lookUp.nextAttemptAt = clock.now.addingTimeInterval(60)
+            }
+
+            engine.start()
+            let deadline = Date().addingTimeInterval(10)
+            while sleeps.value.isEmpty, Date() < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            engine.stop()
+            // Held, the look-up wakes nothing: the engine rests as long as it does with nothing to do.
+            XCTAssertEqual(sleeps.value.first, preview ? 3600 : 60, "preview \(preview)")
+
+            if preview {
+                // Due now, and still held: nothing goes.
+                clock.advance(120)
+                let again = SyncEngine(store: store, client: server.client(), now: { clock.now }, jitter: { 1 }, sleep: { _ in })
+                let result = await again.drain()
+                XCTAssertEqual(result, .idle)
+                XCTAssertTrue(server.log.isEmpty, "\(server.log)")
+                XCTAssertEqual(try queue(store), ["look_up bean"])
+            }
+        }
+    }
+
+    /// Waits on the main actor until `condition` holds, at most `timeout` seconds.
+    private func waitUntil(timeout: TimeInterval = 10, _ message: String, _ condition: () throws -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while try !condition() {
+            guard Date() < deadline else {
+                XCTFail("timed out: \(message)")
+                return
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    private func count(_ line: String, in server: FakeSyncServer) -> Int {
+        server.log.filter { $0 == line }.count
     }
 
     // MARK: - The write
@@ -774,5 +957,21 @@ final class LocalOnlySyncTests: XCTestCase {
         XCTAssertEqual(local.syncState, .synced)
         XCTAssertEqual(local.answeredAt, try XCTUnwrap(dates.answeredAt).date)
         XCTAssertTrue(try phone.store.outboxOperations().isEmpty)
+    }
+}
+
+/// Records the label photo uploads the queue runs; each one completes.
+private actor RecordingUploader: LabelPhotoUploading {
+    private(set) var runs = 0
+    private let files: LabelPhotoFileStore
+
+    init(files: LabelPhotoFileStore) {
+        self.files = files
+    }
+
+    func run(_ job: LabelPhotoUploadJob) async -> LabelPhotoUploadResult {
+        runs += 1
+        files.delete(job.file)
+        return LabelPhotoUploadResult(outcome: .completed, job: job)
     }
 }

@@ -55,8 +55,16 @@ enum SharingMode: Equatable, Sendable {
     /// The community features, as the app has them without the switch.
     case community
 
-    init(answers: SharingAnswers, previewSwitch: LawyerPreviewConsent, serverSwitch: AgreementsSyncState.ServerSwitch = .unknown) {
-        guard previewSwitch.isOn, serverSwitch != .off else {
+    /// `hasAnswered`: the person has given an answer in this store (`StoredProfile.hasGivenSharingAnswer`). Then the
+    /// server's "off" no longer counts: a failed read of the server's switch looks the same, and must never open what
+    /// the person keeps on the phone (ADR 0112 addendum 2026-12-22).
+    init(
+        answers: SharingAnswers,
+        previewSwitch: LawyerPreviewConsent,
+        serverSwitch: AgreementsSyncState.ServerSwitch = .unknown,
+        hasAnswered: Bool = false
+    ) {
+        guard previewSwitch.isOn, !(serverSwitch == .off && !hasAnswered) else {
             self = .community
             return
         }
@@ -65,7 +73,12 @@ enum SharingMode: Equatable, Sendable {
 
     /// The mode of `profile` (none: no answer given) under `previewSwitch` and `serverSwitch`.
     init(_ profile: StoredProfile?, previewSwitch: LawyerPreviewConsent = .live, serverSwitch: AgreementsSyncState.ServerSwitch = .unknown) {
-        self.init(answers: SharingAnswers(profile), previewSwitch: previewSwitch, serverSwitch: serverSwitch)
+        self.init(
+            answers: SharingAnswers(profile),
+            previewSwitch: previewSwitch,
+            serverSwitch: serverSwitch,
+            hasAnswered: profile?.hasGivenSharingAnswer ?? false
+        )
     }
 
     var isLocalOnly: Bool { self == .localOnly }

@@ -71,13 +71,13 @@ final class FakeSyncBackend: @unchecked Sendable {
     private var idempotencyKeys: [String: (body: Data, id: String)] = [:]
     /// False: the server ignores the header, as one before contract 0.41.0.
     private var honoursIdempotencyKey = true
-    /// The pick lists (M7-T27): the countries, the roasters by country id, the listed coffees by roaster id.
     /// See `setAgreements(switchOn:)`.
     private var agreementsSwitch: Bool?
     private var answeredAt: API.Timestamp?
     private var aiTermsAt: API.Timestamp?
     /// The fake's clock for the two dates: one second later for every date it sets.
     private var agreementClock: Int64 = 1_797_000_000_000
+    /// The pick lists (M7-T27): the countries, the roasters by country id, the listed coffees by roaster id.
     private var roasterCountries: [API.RoasterCountry] = []
     private var roastersByCountry: [String: [API.RoasterSummary]] = [:]
     private var coffeesByRoaster: [String: [API.CatalogueCoffee]] = [:]

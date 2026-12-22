@@ -75,6 +75,14 @@ final class UITestSupportTests: XCTestCase {
     // MARK: - Fixtures
 
     @MainActor
+    func testTheFixtureStoresTakeTheLawyerPreviewSwitchAsTheLaunchSetsIt() throws {
+        // Outside a UI-test launch `.live` is the build's switch; in one it is off unless the launch asks for it, so
+        // `-CupmarkUITestLawyerPreview on` reaches the sync's local-only gate.
+        XCTAssertEqual(try UITestFixtures.seed(withProfile: true).store.shared.agreements.previewSwitch, LawyerPreviewConsent.live)
+        XCTAssertEqual(try UITestFixtures.shelfStore(withProfile: true, arguments: [UITestFixtures.emptyShelfArgument]).shared.agreements.previewSwitch, LawyerPreviewConsent.live)
+    }
+
+    @MainActor
     func testTheFixtureStoreHasEverythingTheScreensShowAndSendsNothing() throws {
         let seeded = try UITestFixtures.seed(withProfile: true)
         let store = seeded.store

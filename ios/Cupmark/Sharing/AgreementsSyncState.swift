@@ -12,8 +12,11 @@ import Foundation
 /// The rules (ADR 0112 point 8, "with either switch off nothing changes"; ADR 0025 addendum 2026-12-22):
 /// - Build switch off: everything as before. The profile write carries no new field, the pull takes none, the outbox
 ///   sends as it always did.
-/// - Build switch on, server switch known off: the outbox sends as before (`community`), but the profile write still
-///   carries the answers, so the server keeps what the person said.
+/// - Build switch on, server switch known off, and the person never answered in this store: the outbox sends as before
+///   (`community`), but the profile write still carries the answers, so the server keeps what the person said.
+/// - Build switch on and the person has answered (`StoredProfile.hasGivenSharingAnswer`): the server's "off" is not
+///   believed. The server answers without `agreements` also when its own read of the switch failed, so an "off" could
+///   open uploads the person said no to, which cannot be undone. Only the person's own three answers open them.
 /// - Build switch on, server switch on or not known yet: the answers decide. Unknown counts as on, the private side: a
 ///   restart must not send what the person keeps on the phone before the first pull has answered.
 final class AgreementsSyncState: @unchecked Sendable {
@@ -68,12 +71,22 @@ final class AgreementsSyncState: @unchecked Sendable {
 
     /// The mode of `profile` (nil: no profile, no answer given) under both switches.
     func sharingMode(of profile: StoredProfile?) -> SharingMode {
-        SharingMode(answers: SharingAnswers(profile), previewSwitch: previewSwitch, serverSwitch: serverSwitch)
+        SharingMode(
+            answers: SharingAnswers(profile),
+            previewSwitch: previewSwitch,
+            serverSwitch: serverSwitch,
+            hasAnswered: profile?.hasGivenSharingAnswer ?? false
+        )
     }
 
     /// What the outbox may send for `profile` now.
     func outboxGate(for profile: StoredProfile?) -> OutboxGate {
-        OutboxGate(answers: SharingAnswers(profile), previewSwitch: previewSwitch, serverSwitch: serverSwitch)
+        OutboxGate(
+            answers: SharingAnswers(profile),
+            previewSwitch: previewSwitch,
+            serverSwitch: serverSwitch,
+            hasAnswered: profile?.hasGivenSharingAnswer ?? false
+        )
     }
 }
 
@@ -91,8 +104,14 @@ enum OutboxGate: Equatable, Sendable {
     /// the label photo queue waits too.
     case profileOnly
 
-    init(answers: SharingAnswers, previewSwitch: LawyerPreviewConsent, serverSwitch: AgreementsSyncState.ServerSwitch) {
-        guard previewSwitch.isOn, serverSwitch != .off else {
+    /// `hasAnswered` as in `SharingMode`: once the person answered, the server's "off" does not open the outbox.
+    init(
+        answers: SharingAnswers,
+        previewSwitch: LawyerPreviewConsent,
+        serverSwitch: AgreementsSyncState.ServerSwitch,
+        hasAnswered: Bool = false
+    ) {
+        guard previewSwitch.isOn, !(serverSwitch == .off && !hasAnswered) else {
             self = .asBefore
             return
         }
@@ -101,6 +120,16 @@ enum OutboxGate: Equatable, Sendable {
 
     /// True while nothing but the profile write may go.
     var holdsUploads: Bool { self == .profileOnly }
+}
+
+extension StoredProfile {
+    /// Whether the person has given a sharing or offers answer in this store: a stored text version, a stored
+    /// roaster-talks, offers or shelf-statistics answer (true or false), or a yes to the community numbers. A profile
+    /// with none of these never answered, and only for it does the server's "off" mean "as before".
+    var hasGivenSharingAnswer: Bool {
+        agreementsVersion != nil || contributeRoasterTalks != nil || offers != nil || contributeShelfStatistics != nil
+            || contributeToAggregates
+    }
 }
 
 extension AccountStore {
