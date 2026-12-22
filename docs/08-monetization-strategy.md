@@ -258,7 +258,7 @@ Three consequences:
 
 ### How monetization avoids selling emptiness
 
-1. **Coverage gate before the paid tier is sold.** Do not offer the subscription in a storefront until both hold [A]: at least 200 beans have 3 raters, and at least 30% of users active in the last 30 days have 3 or more beans on their shelf with community data. Both are counts the nightly job can write to its log line. Until then the app is free and says "community data is growing".
+1. **Coverage gate before the paid tier is sold.** Do not offer the subscription in a storefront until both hold [A]: at least 200 beans have 5 raters, and at least 30% of users active in the last 30 days have 3 or more beans on their shelf with community data. Both are counts the nightly job can write to its log line. Until then the app is free and says "community data is growing".
 2. **The paywall appears only on a bean that has data.** A bean below the threshold shows "not enough ratings yet", with no purchase prompt. This is already the mitigation in docs/03 [D].
 3. **The paywall states coverage as a number**: "Community data for N coffees, M of them on your shelf". A number from the nightly job, not text.
 4. **Launch price while thin**: a first-year offer of 19.99 (not used for now, owner 2026-12-14).
@@ -266,7 +266,7 @@ Three consequences:
 
 ### Roaster-driven onboarding
 
-A roaster adds an App Store link and a code to bags, shipping notes and the shop. Its customers all own the same few beans, so those beans pass 3 raters within weeks. The roaster gets the aggregate view (section 3). Two Apple mechanisms make this measurable without tracking: App Store Connect campaign links attribute downloads to a source, and offer codes can be custom words whose redemptions are reported by App Store Server Notifications [V]. One code per roaster gives a per-roaster count with no SDK and no user-level data.
+A roaster adds an App Store link and a code to bags, shipping notes and the shop. Its customers all own the same few beans, so those beans pass 5 raters within weeks. The roaster gets the aggregate view (section 3). Two Apple mechanisms make this measurable without tracking: App Store Connect campaign links attribute downloads to a source, and offer codes can be custom words whose redemptions are reported by App Store Server Notifications [V]. One code per roaster gives a per-roaster count with no SDK and no user-level data.
 
 Risk: a roaster's fans rate kindly. The daily one-vote rule, the cap and the plausibility rules of ADR 0035 limit volume, not bias [D]. Mitigation in section 8.
 
@@ -364,7 +364,7 @@ Invariant 5 needs an approved ADR for each [D]. A rule the owner can apply [A]: 
 
 Counts only, no user id, no bean id, no text, written to the nightly job's one log line (ADR 0035 keeps custom metrics out, and they would cost a fee per metric) [D]:
 
-- beans with 3 or more raters, in total and added this week;
+- beans with 5 or more raters, in total and added this week;
 - share of shelf entries whose bean has community data (the coverage the user actually feels);
 - profiles that consent to sharing, as a count;
 - profiles with an active entitlement, by product id (a closed list);
@@ -418,7 +418,7 @@ Family Sharing, lifetime, tip jar, free trial, roaster portal, affiliate links, 
 | Lapsed subscriber | Explore locks; everything else stays; win-back offers after one month | Holding own data back would break the free promise |
 | Price ids | Products configurable in App Store Connect, not hard-coded prices in the app | Every price test needs a release |
 | Top-recipe ranges | Part of paid; minimum cups per method decided in M4 [D] | This is the prosumer's and the café's reason to pay |
-| Ranking rule | Rank only beans with a higher minimum than 3 raters and by a cautious estimate, not the raw mean [A] | Rankings of 3-rater beans are noise and easy to game |
+| Ranking rule | Rank only beans above the floor of 5 raters (ADR 0111), with a higher minimum if the data allows, and by a cautious estimate, not the raw mean [A] | Rankings of beans just at the floor are noise and easy to game |
 
 ## 8 Legal, ethical and trust risks
 
@@ -498,7 +498,7 @@ First-party or App Store Connect signals only. Review at 6 and 12 months after t
 
 | Signal | Source | Continue | Rethink |
 | --- | --- | --- | --- |
-| Beans with 3 or more raters | Nightly log line | 200 at month 6; 500 at month 12 (docs/03 aims at the 500 most-logged beans within six months [D]) | Under 50 at month 6 |
+| Beans with 5 or more raters | Nightly log line | 200 at month 6; 500 at month 12 (docs/03 aims at the 500 most-logged beans within six months [D]) | Under 50 at month 6 |
 | Share of shelf entries with community data | Nightly log line | 30% or more | Under 10% |
 | Share of users who consent to sharing | Count of profiles | 60% or more | Under 30%: the wording or the trust is wrong |
 | First rated brew on day one | Count of profiles with a rated brew within a day of creation | 60% (docs/03 target [D]) | Under 30% |

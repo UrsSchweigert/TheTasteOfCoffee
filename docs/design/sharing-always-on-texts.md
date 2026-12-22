@@ -17,7 +17,7 @@ What really depends on shared data, checked against `docs/04-specification.md` a
 
 | Depends on shared data | Source |
 | --- | --- |
-| Community overall score of a coffee, bean page (raters, mean, spread, buy-again, flavour notes), method breakdown | docs/04 "Bean page", "Method breakdown"; shown only with at least 3 distinct raters |
+| Community overall score of a coffee, bean page (raters, mean, spread, buy-again, flavour notes), method breakdown | docs/04 "Bean page", "Method breakdown"; shown only with at least 5 distinct raters |
 | Top recipes | docs/04 "Top recipes" (paid; at least 20 raters of the method, 3 per parameter) |
 | Rankings | docs/04 "Rankings" |
 | For free people, the community score of a coffee they rated themselves (give-to-get) | docs/04 "Give-to-get", ADR 0046 point 4 |
@@ -132,7 +132,7 @@ Proposal, the lawyer approves. Shown once to people who used the app under the o
 - EN: "From now on everybody's coffees and ratings go into the common database, including yours. Others see only combined numbers, from at least 5 different people, never your name or a single rating. Subscribers see all of them; without a subscription you see a coffee's overall score only for coffees you rated yourself. Roasters get only combined numbers of at least 5 people. Subscribers can switch sharing off in Settings. Your own log, statistics and export work as before."
 - EN button: "Got it"
 - DE title: "So funktioniert das Teilen jetzt"
-- DE: "Ab jetzt fließen die Kaffees und Bewertungen aller in die gemeinsame Datenbank, auch deine. Andere sehen nur zusammengefasste Werte, von mindestens 3 verschiedenen Personen, nie deinen Namen oder eine einzelne Bewertung. Abonnentinnen und Abonnenten sehen alle; ohne Abo siehst du den Gesamtwert eines Kaffees nur für Kaffees, die du selbst bewertet hast. Röstereien bekommen nur zusammengefasste Werte von mindestens 5 Personen. Abonnentinnen und Abonnenten können das Teilen in den Einstellungen ausschalten. Dein Tagebuch, deine Statistik und der Export funktionieren wie bisher."
+- DE: "Ab jetzt fließen die Kaffees und Bewertungen aller in die gemeinsame Datenbank, auch deine. Andere sehen nur zusammengefasste Werte, von mindestens 5 verschiedenen Personen, nie deinen Namen oder eine einzelne Bewertung. Abonnentinnen und Abonnenten sehen alle; ohne Abo siehst du den Gesamtwert eines Kaffees nur für Kaffees, die du selbst bewertet hast. Röstereien bekommen nur zusammengefasste Werte von mindestens 5 Personen. Abonnentinnen und Abonnenten können das Teilen in den Einstellungen ausschalten. Dein Tagebuch, deine Statistik und der Export funktionieren wie bisher."
 - DE button: "Verstanden"
 
 ## 7. What's new lines (M20-T12, two lines)
