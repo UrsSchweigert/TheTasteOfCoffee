@@ -122,6 +122,22 @@ final class ConsentFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testAPersonWithOldAnswersSeesTheScreenAndNotTheShelfStatisticsSheet() throws {
+        let app = UITestKit.launch(
+            screen: "shelf",
+            extraArguments: [UITestKit.trafficArgument, "-CupmarkUITestShelfStatisticsChoice", "on"] + build
+                + ["-CupmarkUITestSharingNetwork", "old-answers"]
+        )
+        assertScreenAndNothingTicked(app)
+        XCTAssertFalse(UITestKit.element("shelf-statistics-choice", in: app).exists, "the screen asks it")
+        app.buttons["consent-continue"].tap()
+        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["put-answers-000": 1], in: app), "the answers were written: \(traffic(app))")
+        XCTAssertTrue(app.buttons["home-add-brew"].waitForExistence(timeout: 30), "the home screen did not follow")
+        XCTAssertFalse(UITestKit.element("shelf-statistics-choice-title", in: app).waitForExistence(timeout: 3), "no second question")
+        XCTAssertFalse(traffic(app).contains("#post"), "nothing was uploaded: \(traffic(app))")
+    }
+
+    @MainActor
     private func brewAndRate(_ app: XCUIApplication) {
         let addBrew = app.buttons["home-add-brew"]
         XCTAssertTrue(addBrew.waitForExistence(timeout: 30), "the home screen did not appear")

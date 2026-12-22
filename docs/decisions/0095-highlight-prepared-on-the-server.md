@@ -226,3 +226,7 @@ Requested by the owner ("only include coffees that have one in the today shelf";
    - **What the check cap counts.** The 13 counts every coffee looked at, cache hits included, because the daily source does not tell the service whether a read went to CoffeeDB. A run of warm coffees without a description can therefore use up the checks.
 6. **Log.** The request's line gains a count `filtered` (entries left out for no description or no picture); counts only.
 7. **Tests.** `backend/test/coffeedb/daily-description-read.test.ts`, `daily-description-filter.test.ts` and `backend/test/api/catalogue-daily-filter.test.ts`.
+
+## Addendum 2026-12-22: nothing to show, nothing drawn (owner)
+
+The app draws the section only while it has a coffee to show (a current or kept list), or the locked card of a free person. No skeleton and no calm line any more (this replaces the "never hides the section silently" rule of the M14-T78 addendum), the Home loading gate does not wait for it, and an empty 200 is not retried.

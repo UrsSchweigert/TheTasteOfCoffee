@@ -18678,42 +18678,6 @@
         }
       }
     },
-    "home.new_today.waiting" : {
-      "comment" : "Calm placeholder in the Highlight of the day place when every try failed and no list is kept; the list replaces it when a try succeeds (M14-T78).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Highlights erscheinen gleich"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Highlights will appear shortly"
-          }
-        }
-      }
-    },
-    "home.new_today.loading" : {
-      "comment" : "VoiceOver label of the loading skeleton in the Highlight of the day place (M14-T78).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Highlights werden geladen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loading highlights"
-          }
-        }
-      }
-    },
     "home.explore.browse" : {
       "comment" : "Row of the Explore section: browse the roasters CoffeeDB lists, read-only (M7-T85, M7-T86).",
       "extractionState" : "manual",
@@ -28547,6 +28511,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The step buttons are now much smaller. They are hidden while you type."
+          }
+        }
+      }
+    },
+    "whats_new.r83.line1" : {
+      "comment" : "What's new, line 1 of release 83.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hattest du schon etwas zum Teilen gewählt, siehst du einmal den neuen Bildschirm mit drei Kästchen, ohne die ältere Regal-Frage."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you made a sharing choice before, you now see the new three-box screen once, without the older shelf question."
+          }
+        }
+      }
+    },
+    "whats_new.r83.line2" : {
+      "comment" : "What's new, line 2 of release 83.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Das einschalten?“ zeigt beide Buttons ganz. Das Highlight des Tages ist ausgeblendet, solange es nichts zeigen kann."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Turn this on?” shows both buttons in full. Highlight of the day is hidden while it has nothing to show."
           }
         }
       }

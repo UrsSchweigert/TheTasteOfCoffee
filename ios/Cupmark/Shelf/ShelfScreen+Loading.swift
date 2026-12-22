@@ -118,7 +118,8 @@ extension ShelfScreen {
     }
 
     /// The Highlight's state or cards changed (the kept list, the answer, a failure): tell the gate and start the looks'
-    /// tests. Once per change; the section is never reported as empty while a load runs or a calm line is shown.
+    /// tests. Once per change. With no coffee to show the section is reported as empty at once, also while a load
+    /// runs, so the gate never waits for it; coffees that come later make it appear.
     func highlightChanged() {
         let state = newToday.state
         let cards = newToday.cards
@@ -137,7 +138,7 @@ extension ShelfScreen {
         looks.onSettled = { imageID, good in
             reporter.settled(imageID: imageID, good: good)
         }
-        screen.gate.report(.highlight, state == .unavailable && !teaser ? .empty : .ready, value: signature.hashValue)
+        screen.gate.report(.highlight, cards.isEmpty && !teaser ? .empty : .ready, value: signature.hashValue)
         if !cards.isEmpty {
             startHighlightTests(testingFirst: cards.filter(\.lookUnchecked).map(\.imageID))
         }

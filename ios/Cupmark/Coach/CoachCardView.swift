@@ -133,35 +133,30 @@ struct CoachConsentSheet: View {
     let decline: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(title)
-                    .themeTitle(.title2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                Text(message)
-                    .foregroundStyle(Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("coach-consent-message")
-                Button {
-                    agree()
-                } label: {
-                    ThemePillLabel(kind: .amber, title: agreeTitle)
-                }
-                .buttonStyle(.titlePill(.amber))
-                .accessibilityIdentifier("coach-consent-agree")
-                Button {
-                    decline()
-                } label: {
-                    ThemePillLabel(kind: .dark, title: L10n.coachConsentDecline)
-                }
-                .buttonStyle(.titlePill(.dark))
-                .accessibilityIdentifier("coach-consent-decline")
+        ChoiceSheetLayout(identifier: "coach-consent") {
+            Text(title)
+                .themeTitle(.title2)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(message)
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("coach-consent-message")
+        } buttons: {
+            Button {
+                agree()
+            } label: {
+                ThemePillLabel(kind: .amber, title: agreeTitle)
             }
-            .padding(20)
+            .buttonStyle(.titlePill(.amber))
+            .accessibilityIdentifier("coach-consent-agree")
+            Button {
+                decline()
+            } label: {
+                ThemePillLabel(kind: .dark, title: L10n.coachConsentDecline)
+            }
+            .buttonStyle(.titlePill(.dark))
+            .accessibilityIdentifier("coach-consent-decline")
         }
-        .marbleScreen()
-        .presentationDetents([.medium, .large])
-        .accessibilityIdentifier("coach-consent")
     }
 }

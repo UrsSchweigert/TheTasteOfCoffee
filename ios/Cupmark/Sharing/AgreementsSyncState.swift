@@ -123,6 +123,10 @@ enum OutboxGate: Equatable, Sendable {
 }
 
 extension StoredProfile {
+    /// Whether the person has answered the consent screen: the version of its text is stored. Narrower than
+    /// `hasGivenSharingAnswer`, and only for deciding what to ask; it never opens or closes the outbox.
+    var hasAnsweredConsentScreen: Bool { agreementsVersion != nil }
+
     /// Whether the person has given a sharing or offers answer in this store: a stored text version, a stored
     /// roaster-talks, offers or shelf-statistics answer (true or false), or a yes to the community numbers. A profile
     /// with none of these never answered, and only for it does the server's "off" mean "as before".

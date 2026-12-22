@@ -72,6 +72,8 @@ enum UITestSharing {
 ///
 /// - `new`: no profile until the first `PUT` (`GET` is 404), as for a person who has just signed in.
 /// - `existing`: a profile from the start.
+/// - `old-answers`: a profile from the start whose person said yes to the community numbers and to the shelf statistics
+///   before the consent screen existed (no text version).
 ///
 /// The entitlement of the answers is the launch's (`-CupmarkUITestEntitlement`). A person who is subscribed has the
 /// opt-out available; whoever is not does not. Every `PUT` is noted in the traffic marker as
@@ -178,7 +180,12 @@ enum UITestSharingNetwork {
         }
         lock.lock()
         defer { lock.unlock() }
-        var current = state ?? State(hasProfile: launchMode == "existing")
+        let answeredBefore = launchMode == "old-answers"
+        var current = state ?? State(
+            hasProfile: launchMode == "existing" || answeredBefore,
+            shelfStatistics: answeredBefore,
+            community: answeredBefore
+        )
         switch method {
         case "GET":
             state = current

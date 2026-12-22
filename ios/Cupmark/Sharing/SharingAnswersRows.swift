@@ -103,55 +103,50 @@ struct SharingTurnOnSheet: View {
     let cancel: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(L10n.consentTurnonTitle)
-                    .themeTitle(.title2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("sharing-turn-on-title")
-                VStack(alignment: .leading, spacing: 12) {
-                    switch item {
-                    case .community:
-                        Text(L10n.consentBoxCommunity).font(.body.weight(.semibold))
-                        line(L10n.consentLineAddTitle, L10n.consentLineAddBody)
-                        line(L10n.consentLineWhoTitle, L10n.consentLineWhoBody)
-                    case .shelf:
-                        Text(L10n.consentBoxShelf).font(.body.weight(.semibold))
-                        line(L10n.consentLineShelfTitle, L10n.consentLineShelfBody)
-                    case .roasters:
-                        Text(L10n.consentBoxRoasters).font(.body.weight(.semibold))
-                        line(L10n.consentLineUseTitle, L10n.consentLineUseBody)
-                    case .offers:
-                        Text(L10n.consentOffersSwitch).font(.body.weight(.semibold))
-                        Text(L10n.consentOffersNote)
-                    }
-                }
-                .foregroundStyle(Theme.textPrimary)
+        ChoiceSheetLayout(identifier: "sharing-turn-on") {
+            Text(L10n.consentTurnonTitle)
+                .themeTitle(.title2)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("sharing-turn-on-text")
-                Button {
-                    confirm()
-                } label: {
-                    ThemePillLabel(kind: .amber, title: L10n.consentTurnonConfirm)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("sharing-turn-on-title")
+            VStack(alignment: .leading, spacing: 12) {
+                switch item {
+                case .community:
+                    Text(L10n.consentBoxCommunity).font(.body.weight(.semibold))
+                    line(L10n.consentLineAddTitle, L10n.consentLineAddBody)
+                    line(L10n.consentLineWhoTitle, L10n.consentLineWhoBody)
+                case .shelf:
+                    Text(L10n.consentBoxShelf).font(.body.weight(.semibold))
+                    line(L10n.consentLineShelfTitle, L10n.consentLineShelfBody)
+                case .roasters:
+                    Text(L10n.consentBoxRoasters).font(.body.weight(.semibold))
+                    line(L10n.consentLineUseTitle, L10n.consentLineUseBody)
+                case .offers:
+                    Text(L10n.consentOffersSwitch).font(.body.weight(.semibold))
+                    Text(L10n.consentOffersNote)
                 }
-                .buttonStyle(.titlePill(.amber))
-                .accessibilityIdentifier("sharing-turn-on-confirm")
-                Button {
-                    cancel()
-                } label: {
-                    ThemePillLabel(kind: .dark, title: L10n.consentTurnonCancel)
-                }
-                .buttonStyle(.titlePill(.dark))
-                .accessibilityIdentifier("sharing-turn-on-cancel")
             }
-            .padding(20)
+            .foregroundStyle(Theme.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("sharing-turn-on-text")
+        } buttons: {
+            Button {
+                confirm()
+            } label: {
+                ThemePillLabel(kind: .amber, title: L10n.consentTurnonConfirm)
+            }
+            .buttonStyle(.titlePill(.amber))
+            .accessibilityIdentifier("sharing-turn-on-confirm")
+            Button {
+                cancel()
+            } label: {
+                ThemePillLabel(kind: .dark, title: L10n.consentTurnonCancel)
+            }
+            .buttonStyle(.titlePill(.dark))
+            .accessibilityIdentifier("sharing-turn-on-cancel")
         }
-        .marbleScreen()
-        .presentationDetents([.medium, .large])
-        .accessibilityIdentifier("sharing-turn-on")
     }
 
     private func line(_ title: LocalizedStringKey, _ body: LocalizedStringKey) -> some View {

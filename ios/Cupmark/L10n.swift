@@ -530,9 +530,7 @@ enum L10n {
     static var homeFirstBag: LocalizedStringKey { "home.first_bag" }
     static var homeNewTodayGone: LocalizedStringKey { "home.new_today.gone" }
     static var homeNewTodayHeader: LocalizedStringKey { "home.new_today.header" }
-    static var homeNewTodayLoading: LocalizedStringKey { "home.new_today.loading" }
     static func homeNewTodaySpoken(_ coffee: String, _ roaster: String, bundle: Bundle = .main) -> String { String(localized: "home.new_today.spoken \(coffee) \(roaster)", bundle: bundle) }
-    static var homeNewTodayWaiting: LocalizedStringKey { "home.new_today.waiting" }
     static func homePhotoCaption(_ method: String, day: String, bundle: Bundle = .main) -> String { String(localized: "home.photo.caption \(method) \(day)", bundle: bundle) }
     static var homePhotoHint: LocalizedStringKey { "home.photo.hint" }
     static var homePhotosHeader: LocalizedStringKey { "home.photos.header" }
@@ -1501,6 +1499,8 @@ enum L10n {
     static var whatsNewR81Line2: LocalizedStringKey { "whats_new.r81.line2" }
     static var whatsNewR82Line1: LocalizedStringKey { "whats_new.r82.line1" }
     static var whatsNewR82Line2: LocalizedStringKey { "whats_new.r82.line2" }
+    static var whatsNewR83Line1: LocalizedStringKey { "whats_new.r83.line1" }
+    static var whatsNewR83Line2: LocalizedStringKey { "whats_new.r83.line2" }
     static var whatsNewR9Line1: LocalizedStringKey { "whats_new.r9.line1" }
     static var whatsNewR9Line2: LocalizedStringKey { "whats_new.r9.line2" }
     static var whatsNewTitle: LocalizedStringKey { "whats_new.title" }
