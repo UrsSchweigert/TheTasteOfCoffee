@@ -72,12 +72,32 @@ final class FakeSyncBackend: @unchecked Sendable {
     /// False: the server ignores the header, as one before contract 0.41.0.
     private var honoursIdempotencyKey = true
     /// The pick lists (M7-T27): the countries, the roasters by country id, the listed coffees by roaster id.
+    /// See `setAgreements(switchOn:)`.
+    private var agreementsSwitch: Bool?
+    private var answeredAt: API.Timestamp?
+    private var aiTermsAt: API.Timestamp?
+    /// The fake's clock for the two dates: one second later for every date it sets.
+    private var agreementClock: Int64 = 1_797_000_000_000
     private var roasterCountries: [API.RoasterCountry] = []
     private var roastersByCountry: [String: [API.RoasterSummary]] = [:]
     private var coffeesByRoaster: [String: [API.CatalogueCoffee]] = [:]
 
     func setOverride(_ override: Override?) {
         lock.withLock { self.override = override }
+    }
+
+    /// The answers of the lawyer preview (contract 0.52.0, ADR 0112, 0113, 0114): nil (the default) is a server before
+    /// them, which stores a profile write as it is. Set, the fake stores a write as the server does (the roaster-talks
+    /// and offers answers left out are false, `ai_terms_version` left out keeps the stored one, `agreements_version` left
+    /// out stores none), sets the two dates when their answers change, and sends `agreements` in every profile answer
+    /// while `switchOn` is true (the server's `sharing-enabled`), none while it is false.
+    func setAgreements(switchOn: Bool?) {
+        lock.withLock { agreementsSwitch = switchOn }
+    }
+
+    /// The dates the fake set, as `agreements` states them.
+    var storedAgreementDates: (answeredAt: API.Timestamp?, aiTermsAt: API.Timestamp?) {
+        lock.withLock { (answeredAt, aiTermsAt) }
     }
 
     /// Makes the fake answer like a server of contract 0.41.0 (true) or an older one (false, the default).
@@ -466,7 +486,7 @@ final class FakeSyncBackend: @unchecked Sendable {
                 return StubResponse(status: 204)
 
             case ("GET", "profile", 1):
-                return try profile.map { values in try reply(200, values) } ?? StubResponse(status: 404)
+                return try profile.map { values in try reply(200, withAgreements(values)) } ?? StubResponse(status: 404)
             case ("PUT", "profile", 1):
                 var values = try decode(API.Profile.self, request)
                 // The entitlement and the sharing state are the server's own: a write never changes them.
@@ -485,15 +505,67 @@ final class FakeSyncBackend: @unchecked Sendable {
                 }
                 // Like the real server: a write that leaves `contribute_shelf_statistics` out stores false.
                 values.consent.contributeShelfStatistics = values.consent.contributeShelfStatistics ?? false
+                values.agreements = nil
+                if agreementsSwitch != nil, !storeAgreements(&values, prior: profile) {
+                    return StubResponse(status: 400)
+                }
                 profile = values
                 // Like the real server: the answer is the stored profile plus `sharing`, never the entitlement.
-                var answer = values
+                var answer = withAgreements(values)
                 answer.entitlement = nil
                 return try reply(200, answer)
             default:
                 return StubResponse(status: 500)
             }
         }
+    }
+
+    /// A write of contract 0.52.0 over `prior`, as the server stores it (`putProfile`, `agreementDatesAfter`): a version
+    /// outside 1 to 1000 is 400, the full-replace answers left out are false, the AI-terms version left out is kept, and
+    /// each date moves when its answers or version change. False (nothing stored) for a version the server answers with
+    /// 400. Called with `lock` held.
+    private func storeAgreements(_ values: inout API.Profile, prior: API.Profile?) -> Bool {
+        for version in [values.consent.agreementsVersion, values.consent.aiTermsVersion].compactMap({ $0 }) where !(1...1000).contains(version) {
+            return false
+        }
+        values.consent.contributeRoasterTalks = values.consent.contributeRoasterTalks ?? false
+        values.consent.offers = values.consent.offers ?? false
+        if values.consent.aiTermsVersion == nil {
+            values.consent.aiTermsVersion = prior?.consent.aiTermsVersion
+        }
+        func answers(_ consent: API.Consent?) -> [Bool] {
+            [
+                consent?.contributeToAggregates == true, consent?.contributeShelfStatistics == true,
+                consent?.contributeRoasterTalks == true, consent?.offers == true,
+            ]
+        }
+        let sharingChanged = answers(values.consent) != answers(prior?.consent)
+            || values.consent.agreementsVersion != prior?.consent.agreementsVersion
+        let aiChanged = (values.consent.aiCoach == true) != (prior?.consent.aiCoach == true)
+            || values.consent.aiTermsVersion != prior?.consent.aiTermsVersion
+        if sharingChanged {
+            agreementClock += 1000
+            answeredAt = API.Timestamp(millisecondsSince1970: agreementClock)
+        }
+        if aiChanged {
+            agreementClock += 1000
+            aiTermsAt = API.Timestamp(millisecondsSince1970: agreementClock)
+        }
+        return true
+    }
+
+    /// `values` with `agreements` while the fake's sharing switch is on. Called with `lock` held.
+    private func withAgreements(_ values: API.Profile) -> API.Profile {
+        var answer = values
+        answer.agreements = agreementsSwitch == true
+            ? API.Agreements(
+                answeredAt: answeredAt,
+                aiTermsAt: aiTermsAt,
+                agreementsVersion: values.consent.agreementsVersion,
+                aiTermsVersion: values.consent.aiTermsVersion
+            )
+            : nil
+        return answer
     }
 
     /// One page of a list route: `limit` items (the contract's default, 50, without one)

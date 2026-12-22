@@ -86,12 +86,22 @@ final class StoreShared: @unchecked Sendable {
     /// What the sync learned about sharing for this account (ADR 0102): in memory, shared by the pull, the engine and
     /// the screens.
     let sharing: SharingSyncState
+    /// The lawyer preview's switches for this account (ADR 0112 point 8): in memory, shared by the pull, the engine and
+    /// the screens.
+    let agreements: AgreementsSyncState
 
     /// The signed-in account of this store, nil for a store made for tests or previews.
     let accountID: AccountID?
 
-    init(sharing: SharingSyncState = SharingSyncState(), accountID: AccountID? = nil) {
+    /// A store made for tests or previews has the lawyer preview off unless it is given one; the app's stores take the
+    /// build's switch (`AccountStore.open`, called by `SyncHost.live`).
+    init(
+        sharing: SharingSyncState = SharingSyncState(),
+        agreements: AgreementsSyncState = AgreementsSyncState(previewSwitch: LawyerPreviewConsent(isOn: false)),
+        accountID: AccountID? = nil
+    ) {
         self.sharing = sharing
+        self.agreements = agreements
         self.accountID = accountID
     }
 

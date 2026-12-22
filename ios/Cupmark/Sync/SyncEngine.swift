@@ -43,6 +43,9 @@ extension StoredRecipe: ServerIdentified {}
 ///
 /// - When the outbox is empty the run loop runs `onIdle` in the drain's slot: `SyncHost`
 ///   pulls there, so a pull never overlaps a drain and local writes go out first.
+/// - The lawyer preview (ADR 0112, `OutboxGate`): in local-only mode only the profile write goes and every other
+///   operation stays queued, in its order, until the mode is community; in community mode a waiting profile write goes
+///   first and holds the rest while it backs off. With either switch off the order is as above.
 ///
 /// It runs off the main actor, in its own actor with a sync store: its own context on the app
 /// store's container (`Store/AccountStore+SyncContext.swift`). The screens see its saves through
@@ -245,10 +248,17 @@ actor SyncEngine {
         while !Task.isCancelled, !isStopped {
             switch await drain() {
             case .idle:
+                let held = holdsUploads()
                 guard await runIdleWork() else {
                     return
                 }
-                await rest(for: await restAfterIdle())
+                // The idle work (the pull) may have freed what the outbox held: another device's answers, or the
+                // server's word that its switch is off. Then the outbox goes at once, not after the rest.
+                let stillHeld = holdsUploads()
+                if held, !stillHeld {
+                    continue
+                }
+                await rest(for: await restAfterIdle(holdingUploads: stillHeld))
             case .waiting(let until):
                 await rest(for: max(0, until.timeIntervalSince(now())))
             case .busy:
@@ -274,12 +284,25 @@ actor SyncEngine {
         return true
     }
 
-    /// `idleWait`, or less when a bean look-up or the idle work wants to run again sooner.
-    private func restAfterIdle() async -> TimeInterval {
+    /// True while the outbox sends nothing but a profile write (`OutboxGate.profileOnly`, local-only mode). Read from a
+    /// new context: a pull's save does not count as a write of the main store, and must be seen here.
+    func holdsUploads() -> Bool {
+        if isDraining {
+            // A drain (or the idle work) is on its way: its context is not swapped under it.
+            store.beginSyncStep()
+        } else {
+            store.freshSyncContext()
+        }
+        return store.outboxGate().holdsUploads
+    }
+
+    /// `idleWait`, or less when a bean look-up or the idle work wants to run again sooner. A look-up that the
+    /// local-only mode holds wakes nothing.
+    private func restAfterIdle(holdingUploads: Bool) async -> TimeInterval {
         store.beginSyncStep()
         let current = now()
         var wakes: [Date] = []
-        if let lookUp = try? store.nextLookUpAttempt(after: current) {
+        if !holdingUploads, let lookUp = try? store.nextLookUpAttempt(after: current) {
             wakes.append(lookUp)
         }
         if let nextIdleWake, let idle = await nextIdleWake() {
@@ -360,7 +383,8 @@ actor SyncEngine {
             }
             let next: OutboxOperation?
             do {
-                next = try store.nextOutboxOperation(at: now(), skipping: deferred)
+                // Asked before every operation: an answer turned off holds the next upload at once (ADR 0112).
+                next = try store.nextOutboxOperation(at: now(), skipping: deferred, gate: store.outboxGate())
             } catch {
                 return .waiting(until: now().addingTimeInterval(backoff.maximum))
             }

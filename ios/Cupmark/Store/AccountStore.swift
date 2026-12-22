@@ -145,12 +145,15 @@ final class AccountStore {
     /// account's file is ever opened. CloudKit is off: data leaves the device only through
     /// our API (invariant 6). Its brew photos live in `brewPhotos`' folder of the account
     /// (`BrewPhotoFolders`, named by the `AccountID` as the label photo folders are); an
-    /// account whose stable id is not an `AccountID` gets no photo folder.
+    /// account whose stable id is not an `AccountID` gets no photo folder. `previewSwitch` is the lawyer preview's build
+    /// switch for the sync (`AgreementsSyncState`): the app passes `LawyerPreviewConsent.live` (`SyncHost.live`); off
+    /// when none is given, so a test sees the sync as it was unless it asks.
     static func open(
         for account: some StoreAccount,
         in directory: URL = StoreLocation.defaultDirectory,
         brewPhotos: BrewPhotoFolders = .standard,
-        labelPhotos: LabelPhotoFolders = .standard
+        labelPhotos: LabelPhotoFolders = .standard,
+        previewSwitch: LawyerPreviewConsent = LawyerPreviewConsent(isOn: false)
     ) throws -> AccountStore {
         let url = try StoreLocation.fileURL(for: account, in: directory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -170,7 +173,7 @@ final class AccountStore {
         let bagPhotos = accountID.map { id in labelPhotos.bags(for: id) }
         let looks = accountID.map { id in labelPhotos.looks(for: id) }
         let sharing = SharingSyncState(lapseFlag: accountID.map { id in SharingLapseFlag(account: id) })
-        let store = AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos, bagLooks: looks, shared: StoreShared(sharing: sharing, accountID: accountID))
+        let store = AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos, bagLooks: looks, shared: StoreShared(sharing: sharing, agreements: AgreementsSyncState(previewSwitch: previewSwitch), accountID: accountID))
         store.openOutcome = outcome
         return store
     }
@@ -183,6 +186,7 @@ final class AccountStore {
         bagLabelPhotos: BagLabelPhotoStore? = nil,
         bagLooks: BagLookStore? = nil,
         sharing: SharingSyncState = SharingSyncState(),
+        previewSwitch: LawyerPreviewConsent = LawyerPreviewConsent(isOn: false),
         accountID: AccountID? = nil
     ) throws -> AccountStore {
         let configuration = ModelConfiguration(
@@ -194,7 +198,7 @@ final class AccountStore {
             cloudKitDatabase: .none
         )
         let container = try ModelContainer(for: schema, configurations: configuration)
-        return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles, bagLabelPhotos: bagLabelPhotos, bagLooks: bagLooks, shared: StoreShared(sharing: sharing, accountID: accountID))
+        return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles, bagLabelPhotos: bagLabelPhotos, bagLooks: bagLooks, shared: StoreShared(sharing: sharing, agreements: AgreementsSyncState(previewSwitch: previewSwitch), accountID: accountID))
     }
 
     // MARK: - Writes

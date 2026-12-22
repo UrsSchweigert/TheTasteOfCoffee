@@ -43,8 +43,11 @@ struct SharingAnswers: Equatable, Sendable {
 }
 
 /// Whether the app works with the community or on the phone only (ADR 0112 point 3), the one rule every community place
-/// reads. With the build switch (`LawyerPreviewConsent`) off it is always `community`: the app is as it was. With the
-/// switch on it is `community` only when all three sharing answers are true and `localOnly` with 0, 1 or 2.
+/// reads. With the build switch (`LawyerPreviewConsent`) off it is always `community`: the app is as it was. The same
+/// holds when the server said its sharing switch is off (ADR 0112 point 8, "with either switch off nothing changes";
+/// `AgreementsSyncState`). Otherwise, also while the server's switch is not known yet, it is `community` only when all
+/// three sharing answers are true and `localOnly` with 0, 1 or 2. The store's own value, with the switches the sync
+/// learned, is `AccountStore.sharingMode()`.
 enum SharingMode: Equatable, Sendable {
     /// No upload of coffees, ratings or shelf, no community numbers, no rankings, no community on your bags. Logging,
     /// rating, own statistics, Dial-in help and export work as before.
@@ -52,17 +55,17 @@ enum SharingMode: Equatable, Sendable {
     /// The community features, as the app has them without the switch.
     case community
 
-    init(answers: SharingAnswers, previewSwitch: LawyerPreviewConsent) {
-        guard previewSwitch.isOn else {
+    init(answers: SharingAnswers, previewSwitch: LawyerPreviewConsent, serverSwitch: AgreementsSyncState.ServerSwitch = .unknown) {
+        guard previewSwitch.isOn, serverSwitch != .off else {
             self = .community
             return
         }
         self = answers.areAllGiven ? .community : .localOnly
     }
 
-    /// The mode of `profile` (none: no answer given) under `previewSwitch`.
-    init(_ profile: StoredProfile?, previewSwitch: LawyerPreviewConsent = .live) {
-        self.init(answers: SharingAnswers(profile), previewSwitch: previewSwitch)
+    /// The mode of `profile` (none: no answer given) under `previewSwitch` and `serverSwitch`.
+    init(_ profile: StoredProfile?, previewSwitch: LawyerPreviewConsent = .live, serverSwitch: AgreementsSyncState.ServerSwitch = .unknown) {
+        self.init(answers: SharingAnswers(profile), previewSwitch: previewSwitch, serverSwitch: serverSwitch)
     }
 
     var isLocalOnly: Bool { self == .localOnly }
