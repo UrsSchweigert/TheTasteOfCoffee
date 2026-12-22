@@ -8000,3 +8000,14 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - Without the answer: no coach request is built or sent by Help me brew (coach words and the typed question field are not shown; the plain, non-AI step text stays), the Explain card, or the coach shop ranking; the coach entry points show the terms sheet (T14) on tap. A test over the request builders proves nothing is sent without the answer and that the typed question is never held in a variable outside `BrewQuestionField` when the answer is false. With the answer the features are as today.
   - Unit tests per feature in both states; UI tests for Help me brew with and without the answer; the exceptions register `contracts/free-text-exceptions.json` is unchanged and `scripts/check-no-free-text.sh` passes; smoke set.
   - Done 2026-12-22: the card model and the guide model read `AITermsRule`; without the answer no request is built or sent, the question field is not shown and nothing typed is kept (the draft is cleared when the field goes); `AITermsOffNote` is the fixed description. The register `contracts/free-text-exceptions.json` is unchanged.
+
+### M22-T16 iOS: What's new entry and one flow test for the lawyer walkthrough
+- status: done
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: M22-T12, M22-T13, M22-T15
+- implements: CLAUDE.md rule "every app PR carries a What's new entry"; owner decision 2026-12-21
+- acceptance:
+  - A What's new entry (en and de, `scripts/check-whats-new.mjs` passes) shown only while the build switch is on; says only what is true (you choose what you share; offers are marked Werbung; the coach asks for your agreement), never that something stops working.
+  - One UI test with a stubbed network walks: first start, nothing ticked, Continue, log and rate locally, no upload; Settings: tick all three, confirm sheets, uploads start; turn one off, no further upload; Deals row, offers on, "Werbung" visible; first coach tap, terms sheet, "Not now", then agree, coach works; withdraw, coach off. Marked `needs-mac-verification` on Linux; the smoke set and `scripts/check-no-free-text.sh` pass.
+  - Done 2026-12-22: What's new release 84 (`requires: lawyer_preview`, so only with the build switch on) and `CupmarkUITests/LawyerWalkthroughUITests.swift` (three tests: sharing, offers with the first coach use, withdrawal; each under the 180 s allowance). The app has no Deals row, list or offer card on a screen (M22-T13), so the offers part is the Settings switch with its confirm sheet and the "Werbung" note; the Deals row was not built. The smoke set is run by the lead before the merge.

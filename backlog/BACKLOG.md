@@ -4587,16 +4587,6 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 | alone (dev rollout) | M22-T17 | lead, dev only |
 | alone (human) | M22-T18 | lawyer walkthrough |
 
-### M22-T16 iOS: What's new entry and one flow test for the lawyer walkthrough
-- status: todo
-- owner: ios-engineer
-- batch: alone (ios)
-- depends: M22-T12, M22-T13, M22-T15
-- implements: CLAUDE.md rule "every app PR carries a What's new entry"; owner decision 2026-12-21
-- acceptance:
-  - A What's new entry (en and de, `scripts/check-whats-new.mjs` passes) shown only while the build switch is on; says only what is true (you choose what you share; offers are marked Werbung; the coach asks for your agreement), never that something stops working.
-  - One UI test with a stubbed network walks: first start, nothing ticked, Continue, log and rate locally, no upload; Settings: tick all three, confirm sheets, uploads start; turn one off, no further upload; Deals row, offers on, "Werbung" visible; first coach tap, terms sheet, "Not now", then agree, coach works; withdraw, coach off. Marked `needs-mac-verification` on Linux; the smoke set and `scripts/check-no-free-text.sh` pass.
-
 ### M22-T17 Dev rollout and walkthrough build
 - status: todo
 - owner: backend-engineer (dev only, run by the lead session under ADR 0054)

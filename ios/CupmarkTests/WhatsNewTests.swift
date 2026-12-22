@@ -81,7 +81,7 @@ final class WhatsNewTests: XCTestCase {
         let releases = WhatsNewLines.releases(bundle: appBundle)
         let newest = try XCTUnwrap(releases.last, "the app has no notes file")
         XCTAssertGreaterThan(releases.count, 1, "release 1 and the release of this build")
-        let all: Set = [WhatsNewLines.sharingAlwaysOnFeature]
+        let all: Set = [WhatsNewLines.sharingAlwaysOnFeature, WhatsNewLines.lawyerPreviewFeature]
         XCTAssertEqual(WhatsNewLines.keys(bundle: appBundle, features: all), newest.lines)
         let expected = WhatsNewLines.lines(keys: newest.lines, strings: appBundle)
         for running in [version, WhatsNewVersion(short: "0.1.0", build: "99"), WhatsNewVersion(short: "9.9.9", build: "1")] {
@@ -102,7 +102,8 @@ final class WhatsNewTests: XCTestCase {
         // Later neutral releases may follow the sharing one: it is gated, not necessarily the newest.
         XCTAssertGreaterThan(sharing.release, 0)
         XCTAssertGreaterThanOrEqual(newestOverall.release, sharing.release)
-        let withSwitch = try XCTUnwrap(WhatsNewLines.newest(bundle: appBundle, features: [WhatsNewLines.sharingAlwaysOnFeature]))
+        let all: Set = [WhatsNewLines.sharingAlwaysOnFeature, WhatsNewLines.lawyerPreviewFeature]
+        let withSwitch = try XCTUnwrap(WhatsNewLines.newest(bundle: appBundle, features: all))
         XCTAssertEqual(withSwitch.release, newestOverall.release, "switch on: every release is included")
         if newestOverall.requires == WhatsNewLines.sharingAlwaysOnFeature {
             XCTAssertEqual(withSwitch.release, sharing.release)
@@ -138,6 +139,28 @@ final class WhatsNewTests: XCTestCase {
         for line in en + de {
             for word in ["need", "stop", "only works", "ohne Teilen", "sonst", "funktioniert nur", "consent", "agree", "Zustimmung"] {
                 XCTAssertFalse(line.contains(word), "\(line): \(word)")
+            }
+        }
+    }
+
+    /// The release about the lawyer preview shows only while its build switch is on, and says only what is true: nothing
+    /// about something that stops working.
+    func testTheLawyerPreviewReleaseIsShownOnlyWhileTheBuildSwitchIsOn() throws {
+        let releases = WhatsNewLines.releases(bundle: appBundle)
+        let preview = try XCTUnwrap(releases.last { $0.requires == WhatsNewLines.lawyerPreviewFeature }, "the release about the preview")
+        let withSwitch = try XCTUnwrap(WhatsNewLines.newest(bundle: appBundle, features: [WhatsNewLines.lawyerPreviewFeature]))
+        XCTAssertEqual(withSwitch.release, preview.release)
+        let withoutSwitch = try XCTUnwrap(WhatsNewLines.newest(bundle: appBundle, features: []))
+        XCTAssertNil(withoutSwitch.requires, "switch off: the preview release is skipped")
+        for language in ["en", "de"] {
+            let strings = try XCTUnwrap(appBundle.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
+            let texts = WhatsNewLines.lines(keys: preview.lines, strings: strings)
+            XCTAssertEqual(texts.count, 3, language)
+            XCTAssertTrue(texts[1].contains("Werbung"), texts[1])
+            for line in texts {
+                for word in ["stop", "only works", "ohne Teilen", "sonst", "funktioniert nur", "no longer", "nicht mehr"] {
+                    XCTAssertFalse(line.contains(word), "\(line): \(word)")
+                }
             }
         }
     }

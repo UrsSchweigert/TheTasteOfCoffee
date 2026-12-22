@@ -499,6 +499,19 @@
       "date": "2026-12-22",
       "tasks": ["M22-T9"],
       "lines": ["whats_new.r83.line1", "whats_new.r83.line2"]
+    },
+    {
+      "release": 84,
+      "date": "2026-12-22",
+      "requires": "lawyer_preview",
+      "tasks": [
+        "M22-T16"
+      ],
+      "lines": [
+        "whats_new.r84.line1",
+        "whats_new.r84.line2",
+        "whats_new.r84.line3"
+      ]
     }
   ]
 }
