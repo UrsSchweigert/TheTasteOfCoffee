@@ -205,6 +205,12 @@ export interface ApiDependencies {
    * missing or unreadable parameter is false) and never throws.
    */
   readonly sharingOn?: () => Promise<boolean>;
+  /**
+   * The sharing switch with the three states. When present it replaces `sharingOn`: `unread` (the parameter could not
+   * be read) makes GET and PUT /profile answer 503 with no body and the PUT writes nothing, so a failed read never
+   * looks like a switch that is off.
+   */
+  readonly sharingState?: () => Promise<'on' | 'off' | 'unread'>;
   /** The label photo store in the photo bucket and its daily cap; absent without a usable PHOTO_BUCKET (both routes 500). */
   readonly labelPhotos?: LabelPhotoConfig;
   /** The photo bucket, deletion log and user pool for DELETE /account; a missing part makes it 500 before anything changes. */
@@ -261,6 +267,18 @@ const WITHDRAWABLE = ['contribute_to_aggregates', 'contribute_shelf_statistics',
  * on. An answer a full replace leaves out is false; `ai_coach` left out keeps its value. A write that withdraws nothing
  * answers false, and no record is made. The record holds ids only (the process, the user id, the outcome), never which answer.
  */
+/** The sharing switch as the profile routes read it; `unread` only with `sharingState`. */
+async function sharingReading(deps: ApiDependencies): Promise<'on' | 'off' | 'unread'> {
+  if (deps.sharingState !== undefined) {
+    try {
+      return await deps.sharingState();
+    } catch {
+      return 'unread';
+    }
+  }
+  return (await deps.sharingOn?.()) === true ? 'on' : 'off';
+}
+
 async function consentBefore(deps: ApiDependencies, user: UserId, input: ProfileInput, sharingOn: boolean, prior: ProfileRecord | undefined | 'unread'): Promise<boolean | 'unread'> {
   if (deps.audit === undefined) return false;
   if (!sharingOn) {
@@ -314,8 +332,9 @@ const accountRoutes: RouteDef[] = [
         if (record === undefined) return empty(404);
         // The entitlement is computed here at the request's time, never stored (ADR 0046).
         const now = (deps.now ?? defaultNow)();
-        const on = (await deps.sharingOn?.()) === true;
-        const sharing = on ? { sharing: sharingOf(record, now), agreements: agreementsOf(record.values, record) } : {};
+        const state = await sharingReading(deps);
+        if (state === 'unread') return empty(503);
+        const sharing = state === 'on' ? { sharing: sharingOf(record, now), agreements: agreementsOf(record.values, record) } : {};
         return json(200, { ...record.values, entitlement: computeEntitlement(record, now), ...sharing });
       });
     },
@@ -330,7 +349,9 @@ const accountRoutes: RouteDef[] = [
     handle: async ({ event, user, deps }) => {
       const input = parseJsonBody(event, ProfileInputSchema);
       if (input === undefined) return BAD_REQUEST;
-      const sharingOn = (await deps.sharingOn?.()) === true;
+      const state = await sharingReading(deps);
+      if (state === 'unread') return failed(503, new Error('unread'));
+      const sharingOn = state === 'on';
       // The profile as it is before the write: the opt-out check, the audit line and the `sharing` answer all use this
       // one read (the entitlement fields do not change in a profile write), so a failing read after the write cannot
       // turn a stored opt-out into a 500.
