@@ -118,6 +118,83 @@ final class ConsentSettingsUITests: XCTestCase {
         flip(toggle("offers", in: app), to: "0")
     }
 
+    // MARK: - The buttons of the sheets
+
+    /// The button is on the screen as a whole and can be tapped: nothing of it is cut off at an edge.
+    @MainActor
+    private func assertFullyOnScreen(_ button: XCUIElement, in app: XCUIApplication, _ message: String) {
+        XCTAssertTrue(button.waitForExistence(timeout: 10), message)
+        let frame = UITestKit.settledFrame(of: button)
+        let window = app.windows.firstMatch.frame
+        XCTAssertTrue(window.contains(frame), "\(message): \(frame) is not inside \(window)")
+        XCTAssertTrue(button.isHittable, message)
+    }
+
+    @MainActor
+    private func attachScreenshot(_ name: String, of app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    /// Opens the turn-on sheet of the community switch and of the offers switch: both buttons are whole without scrolling.
+    @MainActor
+    private func assertTurnOnSheetsShowBothButtons(_ app: XCUIApplication, language: String) {
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings did not appear")
+        for name in ["community", "offers"] {
+            toggle(name, in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            let confirm = app.buttons["sharing-turn-on-confirm"]
+            let cancel = app.buttons["sharing-turn-on-cancel"]
+            assertFullyOnScreen(confirm, in: app, "Turn on, \(name), \(language)")
+            assertFullyOnScreen(cancel, in: app, "Not now, \(name), \(language)")
+            attachScreenshot("turn-on-\(name)-\(language)", of: app)
+            cancel.tap()
+            XCTAssertTrue(cancel.waitForNonExistence(timeout: 5), "Not now closes the sheet")
+        }
+    }
+
+    @MainActor
+    func testTheTurnOnSheetShowsBothButtonsInFullInEnglish() throws {
+        let app = UITestKit.launch(screen: "settings", extraArguments: build + ["-CupmarkUITestSharingAnswers", "none"])
+        assertTurnOnSheetsShowBothButtons(app, language: "en")
+    }
+
+    @MainActor
+    func testTheTurnOnSheetShowsBothButtonsInFullInGerman() throws {
+        let app = UITestKit.launch(screen: "settings", extraArguments: build + ["-CupmarkUITestSharingAnswers", "none"], language: "de", locale: "de_DE")
+        assertTurnOnSheetsShowBothButtons(app, language: "de")
+    }
+
+    @MainActor
+    func testAtLargeTextTheSheetScrollsToBothButtons() throws {
+        let size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        let app = UITestKit.launch(screen: "settings", extraArguments: build + ["-CupmarkUITestSharingAnswers", "none"] + size)
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings did not appear")
+        toggle("community", in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let cancel = app.buttons["sharing-turn-on-cancel"]
+        XCTAssertTrue(UITestKit.element("sharing-turn-on-title", in: app).waitForExistence(timeout: 10), "the sheet did not come")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(cancel, in: app, attempts: 12), "Not now is in reach")
+        for _ in 0..<3 where !app.windows.firstMatch.frame.contains(cancel.frame) {
+            app.swipeUp()
+        }
+        assertFullyOnScreen(cancel, in: app, "Not now at large text")
+        attachScreenshot("turn-on-large-text", of: app)
+    }
+
+    @MainActor
+    func testTheTermsSheetScrollsToNotNowInFull() throws {
+        let app = openSettings(["-CupmarkUITestSharingAnswers", "all"])
+        aiSwitchTap(app)
+        let notNow = app.buttons["aiterms-notnow"]
+        XCTAssertTrue(UITestKit.element("aiterms-title", in: app).waitForExistence(timeout: 10), "the terms sheet")
+        for _ in 0..<6 where !(notNow.exists && notNow.isHittable && app.windows.firstMatch.frame.contains(notNow.frame)) {
+            app.swipeUp()
+        }
+        assertFullyOnScreen(notNow, in: app, "Not now on the terms")
+        attachScreenshot("terms-not-now", of: app)
+    }
+
     // MARK: - The AI coach terms in Settings
 
     @MainActor

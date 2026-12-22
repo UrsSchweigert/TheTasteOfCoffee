@@ -161,7 +161,7 @@ final class OnboardingGateModel {
     }
 
     /// What the consent screen does now, nil when it has nothing to do (the build switch is off, or the person answered
-    /// already, or the server's switch is off): then `decision(server:)` is the whole flow, as before the preview.
+    /// the screen already, or the server's switch is off): then `decision(server:)` is the whole flow, as before the preview.
     func consentStep(server: ServerProfileAnswer) -> ConsentStep? {
         _ = revision
         if readFailed {
@@ -169,15 +169,15 @@ final class OnboardingGateModel {
         }
         let profile = try? store.profile()
         let agreements = store.shared.agreements
-        let hasAnswered = profile?.hasGivenSharingAnswer ?? false
-        if hasAnswered {
-            // The profile holds an answer: a choice kept from before sign-in is no longer waiting.
+        let hasAnsweredScreen = profile?.hasAnsweredConsentScreen ?? false
+        if hasAnsweredScreen {
+            // The profile holds an answer to the screen: a choice kept from before sign-in is no longer waiting.
             pendingConsent.clearPending()
         }
         return ConsentFlowRules.step(
             previewSwitch: agreements.previewSwitch,
             hasLocalProfile: hasLocalProfile,
-            hasAnswered: hasAnswered,
+            hasAnsweredScreen: hasAnsweredScreen,
             pending: pendingConsent.pending,
             server: server,
             serverSwitch: agreements.serverSwitch,

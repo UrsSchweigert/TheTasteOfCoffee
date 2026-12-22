@@ -145,7 +145,7 @@ final class ConsentScreensTests: XCTestCase {
         ConsentFlowRules.step(
             previewSwitch: preview ?? on,
             hasLocalProfile: profile,
-            hasAnswered: answered,
+            hasAnsweredScreen: answered,
             pending: pending,
             server: server,
             serverSwitch: serverSwitch,
@@ -272,6 +272,101 @@ final class ConsentScreensTests: XCTestCase {
         XCTAssertNil(gate.consentStep(server: .found), "the server's answers win")
         XCTAssertNil(pending.pending)
         XCTAssertFalse(try XCTUnwrap(try store.profile()).contributeToAggregates, "nothing was put on it")
+    }
+
+    // MARK: - Answers from before the screen
+
+    /// A synced profile with a yes to the community numbers and to the shelf statistics, and no text version.
+    private func storeWithOldAnswers(previewSwitch: LawyerPreviewConsent) throws -> AccountStore {
+        let store = try AccountStore.inMemory(previewSwitch: previewSwitch)
+        try store.addSyncedProfile(API.Profile(locale: .en, consent: API.Consent(contributeToAggregates: true)))
+        let profile = try XCTUnwrap(try store.profile())
+        profile.contributeShelfStatistics = true
+        try store.context.save()
+        return store
+    }
+
+    private func learnServerSwitch(on isOn: Bool, in store: AccountStore) {
+        let answer = API.Profile(
+            locale: .en,
+            consent: API.Consent(contributeToAggregates: true),
+            agreements: isOn ? API.Agreements() : nil
+        )
+        store.shared.agreements.learn(from: answer, isRead: true)
+    }
+
+    func testOldAnswersDoNotCountAsAnAnswerToTheScreenAndUploadsStayHeld() throws {
+        let store = try storeWithOldAnswers(previewSwitch: on)
+        let gate = try gate(store: store, pending: try pendingStore())
+        let profile = try XCTUnwrap(try store.profile())
+        XCTAssertTrue(profile.hasGivenSharingAnswer)
+        XCTAssertFalse(profile.hasAnsweredConsentScreen)
+        XCTAssertEqual(store.outboxGate(), .profileOnly, "nothing goes before the server's switch is known")
+        XCTAssertEqual(gate.consentStep(server: .found), .checking)
+
+        learnServerSwitch(on: true, in: store)
+        XCTAssertEqual(gate.consentStep(server: .found), .ask(createsProfile: false))
+        XCTAssertEqual(store.outboxGate(), .profileOnly, "nothing but the profile until the screen is answered")
+
+        gate.commit(ConsentChoice(answers: allThree, offers: false))
+        XCTAssertNil(gate.consentStep(server: .found), "once")
+        XCTAssertEqual(store.outboxGate(), .profileFirst)
+    }
+
+    func testOldAnswersWithTheServerSwitchOffAreNotAskedAndStillHoldUploads() throws {
+        let store = try storeWithOldAnswers(previewSwitch: on)
+        let gate = try gate(store: store, pending: try pendingStore())
+        learnServerSwitch(on: false, in: store)
+        XCTAssertNil(gate.consentStep(server: .found))
+        XCTAssertEqual(store.outboxGate(), .profileOnly, "a server off never releases what an answer holds")
+    }
+
+    func testTheChoiceMadeBeforeSignInReplacesOldAnswers() throws {
+        let store = try storeWithOldAnswers(previewSwitch: on)
+        let pending = try pendingStore()
+        let chosen = ConsentChoice(answers: .none, offers: false)
+        pending.leave(with: chosen)
+        let gate = try gate(store: store, pending: pending)
+        XCTAssertEqual(gate.consentStep(server: .found), .apply(chosen))
+        XCTAssertEqual(pending.pending, chosen, "still waiting")
+        gate.commit(chosen)
+        XCTAssertFalse(try XCTUnwrap(try store.profile()).contributeToAggregates)
+        XCTAssertNil(pending.pending)
+    }
+
+    func testOldAnswersWithTheBuildSwitchOffChangeNothing() throws {
+        let store = try storeWithOldAnswers(previewSwitch: off)
+        let gate = try gate(store: store, pending: try pendingStore())
+        XCTAssertNil(gate.consentStep(server: .found))
+        XCTAssertEqual(store.outboxGate(), .asBefore)
+    }
+
+    // MARK: - The older shelf statistics sheet
+
+    private func shelfChoice(store: AccountStore) throws -> ShelfStatisticsChoiceModel {
+        let name = "ConsentScreensTests-choice-\(UUID().uuidString)"
+        suites.append(name)
+        let marker = ShelfStatisticsChoiceMarker(defaults: try XCTUnwrap(UserDefaults(suiteName: name)))
+        let model = ShelfStatisticsChoiceModel(store: store, marker: marker, isBuildOn: true)
+        model.refresh()
+        return model
+    }
+
+    func testTheShelfStatisticsSheetStaysAwayWhileTheScreenCoversIt() throws {
+        let store = try storeWithOldAnswers(previewSwitch: on)
+        XCTAssertFalse(try shelfChoice(store: store).isShowing, "the server's switch is not known yet")
+        learnServerSwitch(on: true, in: store)
+        XCTAssertFalse(try shelfChoice(store: store).isShowing)
+        try store.setSharingAnswers(.none, version: ConsentTextVersion.current)
+        learnServerSwitch(on: false, in: store)
+        XCTAssertFalse(try shelfChoice(store: store).isShowing, "answered on the screen")
+    }
+
+    func testTheShelfStatisticsSheetIsAsBeforeWithEitherSwitchOff() throws {
+        XCTAssertTrue(try shelfChoice(store: try storeWithOldAnswers(previewSwitch: off)).isShowing)
+        let serverOff = try storeWithOldAnswers(previewSwitch: on)
+        learnServerSwitch(on: false, in: serverOff)
+        XCTAssertTrue(try shelfChoice(store: serverOff).isShowing)
     }
 
     func testWithTheSwitchOffTheGateHasNoConsentStep() throws {

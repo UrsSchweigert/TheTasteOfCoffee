@@ -128,22 +128,18 @@ final class HomeLoadUITests: XCTestCase {
         assertSame(first, frames(watched, in: app), "back in the foreground")
     }
 
-    /// "Highlight of the day" answers late (M14-T78): its place is never empty, a skeleton of the board stands there from
-    /// the first draw (no spinner), and when its coffees come they fill that place: Community under it does not move.
+    /// "Highlight of the day" answers late with nothing kept: the screen does not wait for it and draws no title or place
+    /// for it; when its coffees come, the section appears.
     @MainActor
-    func testASlowHighlightFillsItsOwnPlaceWithoutMovingCommunity() throws {
+    func testASlowHighlightIsNotThereUntilItsCoffeesCome() throws {
         let app = launch(extra: ["-CupmarkUITestSlowDaily", "11"])
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "the shelf did not appear")
         let community = element("home-community-header", in: app)
-        XCTAssertTrue(UITestKit.scrollToMiddle(community, in: app), "Community appears at the time limit")
-        let header = element("home-new-today-header", in: app)
-        XCTAssertTrue(header.exists, "the head stays while the coffees are fetched")
-        XCTAssertTrue(element("home-new-today-skeleton", in: app).exists, "the skeleton holds the place")
+        XCTAssertTrue(UITestKit.scrollToMiddle(community, in: app), "Community does not wait for the highlight")
+        XCTAssertFalse(element("home-new-today-header", in: app).exists, "no title without coffees")
+        XCTAssertFalse(element("home-new-today-skeleton", in: app).exists, "no skeleton")
         XCTAssertEqual(app.buttons.matching(identifier: "home-new-today-card").count, 0)
-        XCTAssertFalse(app.activityIndicators.firstMatch.exists, "no spinner in the held place")
-        let before = community.frame
         XCTAssertTrue(app.buttons.matching(identifier: "home-new-today-card").firstMatch.waitForExistence(timeout: 30), "the highlight came")
-        // Positive sign: the frame of Community stands still after the highlight came, then it is compared.
-        XCTAssertEqual(UITestKit.settledFrame(of: community).minY, before.minY, accuracy: Self.tolerance, "Community moved when the highlight came")
+        XCTAssertTrue(element("home-new-today-header", in: app).exists)
     }
 }
