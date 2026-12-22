@@ -64,6 +64,8 @@ struct BrewQuestionField: View {
     @Bindable var draft: BrewQuestionDraft
     /// The guide can send a question now (the gap, the cap and any request on its way are the guide's to say).
     let canAsk: Bool
+    /// Set while the field has the keyboard; the screen makes room for the field and Ask.
+    let focus: FocusState<Bool>.Binding
     let ask: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -76,7 +78,13 @@ struct BrewQuestionField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // At the accessibility text sizes the long hint stands above the field: under it, it would push Ask behind
+            // the keyboard.
+            if dynamicTypeSize.isAccessibilitySize {
+                hint
+            }
             TextField(L10n.brewQuestionLabel, text: $shown)
+                .focused(focus)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled(true)
                 .privacySensitive()
@@ -92,10 +100,9 @@ struct BrewQuestionField: View {
                 .padding(.horizontal, 12)
                 .frame(minHeight: 44)
                 .background(Theme.formBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            Text(L10n.brewQuestionHint)
-                .font(.footnote)
-                .secondaryText()
-                .fixedSize(horizontal: false, vertical: true)
+            if !dynamicTypeSize.isAccessibilitySize {
+                hint
+            }
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 8) {
                     counter
@@ -131,6 +138,13 @@ struct BrewQuestionField: View {
         }
     }
 
+    private var hint: some View {
+        Text(L10n.brewQuestionHint)
+            .font(.footnote)
+            .secondaryText()
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     private var counter: some View {
         Text(verbatim: L10n.brewQuestionCount(draft.count.formatted(), BrewQuestionDraft.maximumLength.formatted()))
             .font(.footnote)
@@ -142,7 +156,7 @@ struct BrewQuestionField: View {
     private var askButton: some View {
         Button(action: ask) {
             Text(L10n.brewQuestionAsk)
-                .frame(minWidth: 44, minHeight: 44)
+                .frame(minWidth: 44)
         }
         .buttonStyle(.prominent)
         .disabled(!submits)

@@ -20,6 +20,8 @@ struct BrewGuideLaunch: Identifiable {
 ///
 /// Text never sits straight on the marble: the method's name is on a plate, the step on a card, the counter and the buttons
 /// on a solid strip. At the accessibility text sizes the name, the counter and the buttons scroll with the card.
+/// While the question field has the keyboard, the strip is not pinned: there is no room for it and it would lie over Ask.
+/// It is back when the keyboard closes (a drag down onto the keyboard, or its send key).
 /// Identifiers: `guide-method`, `guide-step-count`, `guide-credits`, `guide-back`, `guide-next`, `guide-done`,
 /// `guide-coach-text`, `tutorial-step-text`, `tutorial-picture`.
 struct BrewGuideScreen: View {
@@ -31,6 +33,9 @@ struct BrewGuideScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     /// The typed question of the step on screen (ADR 0109): in memory here only, cleared as the type says.
     @State private var question = BrewQuestionDraft()
+    /// The question field has the keyboard. False again when the field goes away or the keyboard closes.
+    @FocusState private var isAsking: Bool
+    private static let questionBlockID = "guide-question-block"
 
     private var guide: BrewGuideModel { launch.guide }
     private var tutorial: TutorialModel { launch.tutorial }
@@ -45,31 +50,41 @@ struct BrewGuideScreen: View {
                     methodHeader
                         .padding(.top, 8)
                 }
-                ScrollView {
-                    VStack(spacing: 16) {
-                        if scrollsControls {
-                            methodHeader
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            if scrollsControls {
+                                methodHeader
+                            }
+                            card
+                            if guide.hasDeclinedTerms {
+                                AITermsOffNote(identifier: "guide-terms-off-note")
+                                    .themeCardPanel()
+                            }
+                            questionBlock
+                                .id(Self.questionBlockID)
+                            if scrollsControls {
+                                strip
+                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            }
                         }
-                        card
-                        if guide.hasDeclinedTerms {
-                            AITermsOffNote(identifier: "guide-terms-off-note")
-                                .themeCardPanel()
-                        }
-                        questionBlock
-                        if scrollsControls {
-                            strip
-                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .padding()
+                    }
+                    .accessibilityIdentifier("guide-scroll")
+                    .scrollDismissesKeyboard(.interactively)
+                    // Once the keyboard is up (the room is final then), the end of the question block, with Ask, is
+                    // brought just above it.
+                    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                        guard isAsking else { return }
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
+                            proxy.scrollTo(Self.questionBlockID, anchor: .bottom)
                         }
                     }
-                    .padding()
                 }
-                .accessibilityIdentifier("guide-scroll")
-                .scrollDismissesKeyboard(.interactively)
             }
-            // The strip is an inset of the screen, not a row of the stack: the scroll content takes the room above it and
-            // above the keyboard, and the strip stays above the keyboard with Next step in reach.
+            // The strip is an inset of the screen, not a row of the stack: the scroll content takes the room above it.
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !scrollsControls {
+                if !scrollsControls && !isAsking {
                     strip
                 }
             }
@@ -150,7 +165,7 @@ struct BrewGuideScreen: View {
         } else if guide.offersQuestion {
             // The Ask button's state depends on the clock (the 10 second gap), so it is looked at once a second.
             TimelineView(.periodic(from: .now, by: 1)) { _ in
-                BrewQuestionField(draft: question, canAsk: guide.canAskQuestion) {
+                BrewQuestionField(draft: question, canAsk: guide.canAskQuestion, focus: $isAsking) {
                     sendQuestion()
                 }
             }
@@ -193,71 +208,92 @@ struct BrewGuideScreen: View {
             .accessibilityIdentifier("guide-method")
     }
 
-    /// The counter, the credits and the buttons on a solid strip.
+    /// The buttons, the counter and the credits on a low solid strip: one row, stacked at the accessibility text sizes.
     private var strip: some View {
-        VStack(spacing: 0) {
-            progress
-            controls
+        Group {
+            if scrollsControls {
+                VStack(spacing: 8) {
+                    progress
+                    backButton(keepsItsPlace: false)
+                    forwardButton
+                }
+            } else {
+                HStack(spacing: 8) {
+                    backButton(keepsItsPlace: true)
+                    progress
+                        .frame(maxWidth: .infinity)
+                    forwardButton
+                }
+            }
         }
+        .padding(.horizontal)
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity)
         .background(Theme.listBackground)
     }
 
     private var progress: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 2) {
             Text(verbatim: L10n.howToStepOf((guide.index + 1).formatted(), guide.stepCount.formatted()))
                 .font(.footnote)
                 .secondaryText()
+                .multilineTextAlignment(.center)
                 .accessibilityIdentifier("guide-step-count")
             if let credits = guide.creditsLeft {
                 Text(verbatim: CoachCreditsText.left(credits))
-                    .font(.footnote)
+                    .font(.caption2)
                     .secondaryText()
+                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("guide-credits")
             }
         }
-        .padding(.vertical, 8)
     }
 
-    private var controls: some View {
-        HStack {
-            // Back is left out on the first step, not greyed out: a disabled control is faded and fails the contrast audit.
-            if !guide.isFirst {
-                Button {
-                    move { guide.back() }
-                } label: {
-                    Text(L10n.brewGuideBack)
-                        .frame(minWidth: 44, minHeight: 44)
-                }
-                .accessibilityIdentifier("guide-back")
-            }
-            Spacer()
-            if guide.isLast {
-                Button {
-                    question.clear()
-                    guide.done()
-                    dismiss()
-                } label: {
-                    Text(L10n.brewGuideDone)
-                        .frame(minWidth: 44, minHeight: 44)
-                }
-                .buttonStyle(.prominent)
-                .accessibilityIdentifier("guide-done")
-            } else {
-                Button {
-                    move { guide.next() }
-                } label: {
-                    Text(L10n.brewGuideNext)
-                        .frame(minWidth: 44, minHeight: 44)
-                }
-                // The app's filled style writes OnAccent on the accent (ADR 0032).
-                .buttonStyle(.prominent)
-                .accessibilityIdentifier("guide-next")
-            }
+    /// Back is left out on the first step, not greyed out: a disabled control is faded and fails the contrast audit. In the
+    /// one row its place is kept (hidden: not drawn, not tappable, not read), so the counter stays where it is.
+    @ViewBuilder
+    private func backButton(keepsItsPlace: Bool) -> some View {
+        let button = Button {
+            move { guide.back() }
+        } label: {
+            Text(L10n.brewGuideBack)
+                .frame(minWidth: 44)
         }
-        .padding(.horizontal)
-        .padding(.bottom, 12)
+        .buttonStyle(.compactAction)
+        if !guide.isFirst {
+            button
+                .accessibilityIdentifier("guide-back")
+        } else if keepsItsPlace {
+            button
+                .hidden()
+        }
+    }
+
+    /// Next step, or Done on the last step: a small capsule, whose hit area is at least 44 pt high.
+    @ViewBuilder
+    private var forwardButton: some View {
+        if guide.isLast {
+            Button {
+                question.clear()
+                guide.done()
+                dismiss()
+            } label: {
+                Text(L10n.brewGuideDone)
+                    .frame(minWidth: 44)
+            }
+            .buttonStyle(.compactActionFilled)
+            .accessibilityIdentifier("guide-done")
+        } else {
+            Button {
+                move { guide.next() }
+            } label: {
+                Text(L10n.brewGuideNext)
+                    .frame(minWidth: 44)
+            }
+            .buttonStyle(.compactActionFilled)
+            .accessibilityIdentifier("guide-next")
+        }
     }
 
     /// Moves the step, animated unless the person has Reduce Motion on.
