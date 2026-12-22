@@ -3644,16 +3644,6 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
 
 Owner decision, 2026-12-22: in "Help me brew" the person may ask up to 2 follow-up questions per step (3 typed questions in all), and the coach remembers the earlier exchange of that step; it is forgotten when the step is left. Each follow-up is one more model call, about a quarter more expensive with memory, inside the existing monthly cap (ADR 0115). Order: M15-T52 (owner's yes to the wording), T53 and T54 (docs, contract), T55 and T56 (backend), T57 and T58 (iOS), T59 (quality cases), T60 (lawyer line), T61 (dev check).
 
-### M15-T52 Human: approve the new wording of exceptions 5 and 10 for follow-ups
-- status: blocked (owner action)
-- owner: human
-- batch: alone (human)
-- depends: none
-- implements: ADR 0115, "Proposed wording"
-- needs: human. The lead shows the owner the two wording changes of ADR 0115 in plain words: the earlier answer travels to the phone and back inside a sealed block that the app cannot read or change. Also two points: each question uses one of the 12 requests of a brew (keep 12, the recommendation), and without a yes the follow-ups would have no memory or the chain stops. After the yes the lead edits CLAUDE.md invariant 1.
-- acceptance:
-  - A `human` issue records the owner's answers; CLAUDE.md invariant 1 holds the approved wording; the status of ADR 0115 says accepted.
-
 ### M15-T53 Docs: follow-up questions in the specification, design and cost estimate
 - status: todo
 - owner: contract-keeper
@@ -3669,6 +3659,7 @@ Owner decision, 2026-12-22: in "Help me brew" the person may ask up to 2 follow-
 - batch: alone (contract)
 - depends: M15-T52
 - implements: ADR 0115, "The sealed memory", "Register change"
+- note: the same change edits CLAUDE.md invariant 1, exceptions (5) and (10), to the wording of ADR 0115 (approved by the owner 2026-12-22).
 - acceptance:
   - A new contract version adds the optional `memory` (base64url pattern, maxLength 12000) to `CoachBrewStepRequest` and `CoachBrewStep`, with the descriptions that it requires `question` and `brew_session` (the server's 400) and when the response has it; no other field changes; the register holds the entries and texts of ADR 0115 and its test ties both properties to them; the generated zod schemas are updated; contract tests (a body without `memory` still valid, a non-base64url or over-long `memory` refused), `scripts/check-no-free-text.sh` and its test pass.
 

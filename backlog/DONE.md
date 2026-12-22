@@ -8000,3 +8000,14 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - Without the answer: no coach request is built or sent by Help me brew (coach words and the typed question field are not shown; the plain, non-AI step text stays), the Explain card, or the coach shop ranking; the coach entry points show the terms sheet (T14) on tap. A test over the request builders proves nothing is sent without the answer and that the typed question is never held in a variable outside `BrewQuestionField` when the answer is false. With the answer the features are as today.
   - Unit tests per feature in both states; UI tests for Help me brew with and without the answer; the exceptions register `contracts/free-text-exceptions.json` is unchanged and `scripts/check-no-free-text.sh` passes; smoke set.
   - Done 2026-12-22: the card model and the guide model read `AITermsRule`; without the answer no request is built or sent, the question field is not shown and nothing typed is kept (the draft is cleared when the field goes); `AITermsOffNote` is the fixed description. The register `contracts/free-text-exceptions.json` is unchanged.
+
+### M15-T52 Human: approve the new wording of exceptions 5 and 10 for follow-ups
+- status: done
+- owner: human
+- batch: alone (human)
+- depends: none
+- implements: ADR 0115, "Proposed wording"
+- needs: human. The lead shows the owner the two wording changes of ADR 0115 in plain words: the earlier answer travels to the phone and back inside a sealed block that the app cannot read or change. Also two points: each question uses one of the 12 requests of a brew (keep 12, the recommendation), and without a yes the follow-ups would have no memory or the chain stops. After the yes the lead edits CLAUDE.md invariant 1 in the same change as the register entry (M15-T54).
+- acceptance:
+  - A `human` issue records the owner's answers; the status of ADR 0115 says accepted; CLAUDE.md invariant 1 takes the wording with M15-T54.
+  - Done 2026-12-22: yes to the sealed memory; keep 12 requests per brew.

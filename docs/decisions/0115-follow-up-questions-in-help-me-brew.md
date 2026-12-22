@@ -1,6 +1,6 @@
 # 0115 Follow-up questions in "Help me brew", with a sealed memory of the step (extends ADR 0109)
 
-- Status: accepted for the feature (owner, 2026-12-22); proposed for the design and for the new wording of invariant 1 exceptions (5) and (10), which wait for the owner (M15-T52)
+- Status: accepted (owner, 2026-12-22: the feature, the sealed memory with the new wording of invariant 1 exceptions (5) and (10), and the limit stays at 12 requests per brew). CLAUDE.md and the register change together with the contract task (M15-T54).
 - Date: 2026-12-22
 - Decided by: owner (follow-ups, memory, cost); planner under ADR 0014 (the design below)
 - Task: chain M15-T52 to M15-T61
