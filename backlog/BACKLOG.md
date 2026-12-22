@@ -4620,17 +4620,6 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 | alone (dev rollout) | M22-T17 | lead, dev only |
 | alone (human) | M22-T18 | lawyer walkthrough |
 
-### M22-T7 iOS store: answers, offers, AI terms and the build switch
-- status: todo
-- owner: ios-engineer
-- batch: alone (store)
-- depends: M22-T3
-- implements: ADR 0112, 0113, 0114; ADR 0091 pattern; M20-T6 pattern
-- acceptance:
-  - New schema step (lightweight migration) on the consent record: `contributeRoasterTalks`, `offers`, `agreementsVersion`, `aiTermsVersion`, `answeredAt`, `aiTermsAt`, all absent for existing records and read as false; every existing stored value (`contributeToAggregates`, `contributeShelfStatistics`, `aiCoach`, `sharingOptOut`) unchanged by the migration, proved by tests.
-  - Build switch `lawyerPreviewConsent`, false in App Store builds, true in Debug, UI-test and dev TestFlight builds, read in one place; one derived value `SharingMode` (`localOnly` unless all three answers are true, then `community`) and one `OffersState`, with unit tests for 0, 1, 2, 3 answers; with the switch off the mode is `community` as today (nothing changes). "Remove local data" and account deletion clear the new fields.
-  - What's new entry neutral until M22-T16 (repo rule); unit tests; `scripts/check-no-free-text.sh`. Mac: the `ios` job and the smoke set; `needs-mac-verification` on Linux.
-
 ### M22-T8 iOS sync: local-only mode and the answers in the profile PUT
 - status: todo
 - owner: ios-engineer
