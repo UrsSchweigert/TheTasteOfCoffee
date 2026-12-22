@@ -147,7 +147,7 @@ test('site: the app is named Mokiva everywhere, offers are called Ad / Anzeige',
   for (const [url] of all) {
     const html = read(url);
     assert.doesNotMatch(html, /Cupmark|Sponsored/, url);
-    assert.doesNotMatch(html, /three (different )?(people|raters)|drei (verschiedene )?(Personen|Bewertende)|at least 3 |mindestens 3 /i, url);
+    assert.doesNotMatch(html, /three (different )?(people|raters)|drei (verschiedene )?(Personen|Bewertende)|at least 3 |mindestens 3 |at least 5 (different )?(people|raters)|mindestens 5 (verschiedene )?(Personen|Bewertende)/i, url);
   }
   assert.match(read('/offers/'), /<strong>Ad<\/strong>/);
   assert.match(read('/de/offers/'), /<strong>Anzeige<\/strong>/);

@@ -7880,3 +7880,16 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - acceptance:
   - In `localOnly` the sync engine sends no coffee, rating, brew, bag or shelf change and starts no community pull; the pending changes stay in the outbox and are sent when the mode becomes `community` (or are kept until then, per ADR 0112); the profile PUT (the answers, the versions) is the only write and is sent after sign-in and on every change of an answer. The pull adopts the server's answers only when no local edit waits; a conflict keeps the more private answer (false wins). Turning an answer off stops new uploads at once (test: the next outbox run sends nothing).
   - With the switch off the engine is as today. Replay, conflict and offline tests; a PUT that fails queues the answer and never sends an upload meanwhile; `scripts/check-no-free-text.sh`. Mac as in T7.
+
+### M21-T9 Site pages, site test and lawyer checklist
+- status: done
+- owner: contract-keeper (text only)
+- batch: alone
+- depends: M21-T1
+- implements: ADR 0111; `site/` (en and de); M2-T187 (this task replaces its site and checklist part; M2-T187 stays as the lawyer check)
+- needs: human (owner): the lawyer check of the changed number is an owner action (one line in the lawyer letter, not blocking, owner 2026-12-10: build and test as if ok). Upload of the site to prod is the lead's own call (owner 2026-12-10); no domain name is written in the backlog or pull request.
+- acceptance:
+  - `site/index.html`, `site/privacy/`, `site/terms/` and the `site/de/` pages say "at least five different people" / "mindestens fünf verschiedene Personen" where they said three; `scripts/site.test.mjs` asserts the new text (the three places that match "three different people"); the privacy and terms text otherwise unchanged.
+  - `docs/design/privacy-lawyer-checklist.md`: the roaster line and the entry of M2-T187 say 5, with the question "is a mean of 5 pseudonymous ratings anonymous enough" and the old rules (5, then 3, then 5) for comparison; status "open, lawyer check, not blocking".
+  - Tests: `scripts/site.test.mjs`, `scripts/check-no-free-text.sh`.
+  - Done 2026-12-22: the pages already said five except two digit spellings (privacy en/de, box 3 and the heading), now words; the site test also fails on "at least 5 people" / "mindestens 5 Personen" in digits; the lawyer checklist has the 5-3-5 entry, the roaster line and two new questions (local-only deletion, the two server-set dates).
