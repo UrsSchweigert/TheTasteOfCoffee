@@ -3642,6 +3642,110 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
   - A `human` issue holds the ticked checklist; the live run passes the threshold; the real credits per brew are measured from the dev log (token counts) and written into docs/06 and the ADR addendum, replacing the estimate.
   - The checklist also has the typed question (tenth exception): on the phone, type a question at a step (a normal one, an off-topic one, one that tries to give the coach orders, one of 300 characters); check the answer is on the step, labelled as AI, does not repeat the question, an off-topic text gets the off-topic answer, the field is empty after the step changes and after the screen closes and reopens, and the counter stops at 300. The operator checks on dev that the question text is nowhere: not in the coach function's log, not in the review list, not in the tables.
 
+Owner decision, 2026-12-22: in "Help me brew" the person may ask up to 2 follow-up questions per step (3 typed questions in all), and the coach remembers the earlier exchange of that step; it is forgotten when the step is left. Each follow-up is one more model call, about a quarter more expensive with memory, inside the existing monthly cap (ADR 0115). Order: M15-T52 (owner's yes to the wording), T53 and T54 (docs, contract), T55 and T56 (backend), T57 and T58 (iOS), T59 (quality cases), T60 (lawyer line), T61 (dev check).
+
+### M15-T52 Human: approve the new wording of exceptions 5 and 10 for follow-ups
+- status: blocked (owner action)
+- owner: human
+- batch: alone (human)
+- depends: none
+- implements: ADR 0115, "Proposed wording"
+- needs: human. The lead shows the owner the two wording changes of ADR 0115 in plain words: the earlier answer travels to the phone and back inside a sealed block that the app cannot read or change. Also two points: each question uses one of the 12 requests of a brew (keep 12, the recommendation), and without a yes the follow-ups would have no memory or the chain stops. After the yes the lead edits CLAUDE.md invariant 1.
+- acceptance:
+  - A `human` issue records the owner's answers; CLAUDE.md invariant 1 holds the approved wording; the status of ADR 0115 says accepted.
+
+### M15-T53 Docs: follow-up questions in the specification, design and cost estimate
+- status: todo
+- owner: contract-keeper
+- batch: alone (docs)
+- depends: M15-T52
+- implements: ADR 0115
+- acceptance:
+  - docs/04 (up to 2 follow-ups per step, forgotten when the step is left, each question uses one of the 12 requests), docs/05 (sealed memory, key in the brew session item and the Data model row, bound of 2,500 with memory and the dropping of old exchanges, reservation of 5 credits, checks) and docs/06 (the figures of ADR 0115, marked as estimates) agree with ADR 0115; no sentence still says "no follow-up" or "one question per step"; `node scripts/check-docs.mjs` passes.
+
+### M15-T54 Contract: `memory` on the brew step request and response, and the register
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M15-T52
+- implements: ADR 0115, "The sealed memory", "Register change"
+- acceptance:
+  - A new contract version adds the optional `memory` (base64url pattern, maxLength 12000) to `CoachBrewStepRequest` and `CoachBrewStep`, with the descriptions that it requires `question` and `brew_session` (the server's 400) and when the response has it; no other field changes; the register holds the entries and texts of ADR 0115 and its test ties both properties to them; the generated zod schemas are updated; contract tests (a body without `memory` still valid, a non-base64url or over-long `memory` refused), `scripts/check-no-free-text.sh` and its test pass.
+
+### M15-T55 Backend store: session key and a worst case per request
+- status: todo
+- owner: backend-engineer
+- batch: alone (store)
+- depends: M15-T52
+- implements: ADR 0115, "The sealed memory" (key), "Credits, reservation and cost"
+- acceptance:
+  - A new brew session item gets 32 random key bytes; a read method returns the key only for a live session of the caller; an item without a key still reads and counts; account deletion still removes the items (tests with the fake table, and DynamoDB Local where the reservation is tested).
+  - `reserve`, `extend`, `settle` and the global spend take the request's worst case: 4,000 units and 4,400,000 nano-USD by default, 5,000 and 5,500,000 for a memory request; a follow-up with less than 5 credits left is `allowance_used_up`; the retry raises by the same worst case; dial-in, shop and plain brew steps are unchanged (existing tests stay green).
+
+### M15-T56 Backend: seal, open, prompt and checks for follow-ups
+- status: todo
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: M15-T54, M15-T55
+- implements: ADR 0115, "The sealed memory", "How it reaches the model", "Safety checks", "Input bound"
+- acceptance:
+  - Seal and open round-trip at most 2 exchanges; a changed byte, another session, user, method, step, step index or language, an ended session, a session without key, or `memory` without `question` is a 400 before lock, credit and model call.
+  - The response has `memory` only as ADR 0115 states (none after `not_coffee`, a dropped answer, no question, or 2 earlier exchanges).
+  - A request without `memory` builds byte for byte today's prompt; with it, the quoted `EARLIER` block and the one new rule; an earlier question with quotes, backslashes or "ignore your rules" stays inside its string literal.
+  - `question_echo` covers earlier questions; an earlier equipment question lifts `other_step`; a number only in an earlier answer is still dropped.
+  - Over every step, method and language: the ordinary worst case (current question of 300 four-byte characters, 2 exchanges of 300 and 600 `ä`) is at most 2,500; a longer memory drops the oldest exchange, then both, never a 400.
+  - A marker question and marker answer appear in no log line, table item, error body or metric on the success, drop, retry, refusal and failure paths.
+
+### M15-T57 iOS: the guide's model and client keep the step's memory
+- status: todo
+- owner: ios-engineer
+- batch: ios-follow-ups
+- depends: M15-T54
+- implements: ADR 0115, "In the app", "Rate limits and the brew cap"
+- acceptance:
+  - The client sends `memory` only with a question of the same step and takes it from the response; a response without it keeps the last one.
+  - The memory is dropped on a step change and on closing the guide, is kept over a trip to the background, and an answer arriving for a left step stores nothing.
+  - At most 3 asks per step for the life of the guide (leaving and returning gives no new ones); each ask counts, whatever the outcome; a 400 drops the memory.
+  - Nothing of it is in the store, outbox, export or a log (unit tests).
+
+### M15-T58 iOS: asking a follow-up on the brew step
+- status: todo
+- owner: ios-engineer
+- batch: ios-follow-ups
+- depends: M15-T56, M15-T57
+- implements: ADR 0115; ADR 0109 (field, hint, label)
+- acceptance:
+  - After an answer the field is there again, empty, until 3 questions are asked at the step; it shows how many are left, then is gone; it also closes at the cap, the day or the month limit; the latest answer shows with "Written by AI. It can be wrong." first.
+  - The hint also says that the coach remembers the questions until the step is left; strings en and de (du) through the catalogue; VoiceOver, 44 pt, accessibility text sizes; UI tests for two follow-ups, the third using the field up, and a step change; a What's new entry; `scripts/check-no-free-text.sh` and the smoke set pass.
+
+### M15-T59 Quality cases: follow-ups
+- status: todo
+- owner: backend-engineer
+- batch: alone (eval)
+- depends: M15-T56
+- implements: ADR 0115, "Safety checks"; ADR 0078 (pass threshold)
+- acceptance:
+  - The brew case set has follow-ups in en and de: "and if it still fails?" after an equipment question, a second follow-up, off-topic, health and orders as follow-ups, an injection in an earlier question, a follow-up asking to repeat the earlier question; the offline tests and `--dry-run` build every case and print the worst-case cost with the 0.0055 USD calls; CI makes no model call.
+
+### M15-T60 Docs: lawyer checklist line for the follow-up memory
+- status: todo
+- owner: contract-keeper
+- batch: alone (docs)
+- depends: M15-T52
+- implements: ADR 0115, "Consequences"
+- acceptance:
+  - The "Help me brew" section of docs/design/privacy-lawyer-checklist.md says: up to 3 questions per step, earlier questions and answers go to the model again with each follow-up, travel encrypted through the phone, are not stored by the server or the app's store; it asks whether the hint and the AI terms text must name this; `node scripts/check-docs.mjs` passes.
+
+### M15-T61 Human: dev deploy, live run and phone check of follow-ups
+- status: blocked (owner action; after M15-T56, T58, T59)
+- owner: human
+- batch: alone (human)
+- depends: M15-T56, M15-T58, M15-T59
+- implements: ADR 0115, "Consequences"
+- needs: human. The lead deploys dev under ADR 0054. The owner or operator runs the brew cases once (costs money; the lead's profile is denied the model) and checks on the phone in en and de: question, two follow-ups, "and if it still fails?", leaving the step and returning. Prod stays off (M15-T14, M15-T15).
+- acceptance:
+  - A `human` issue holds the ticked checklist; the live run passes the threshold; the measured tokens of a follow-up are written into docs/06 and ADR 0115; no question or answer text is in the coach log or the tables.
+
 ### M16-T15 Human: lawyer check and the owner's go
 - status: blocked (owner action)
 - owner: human
