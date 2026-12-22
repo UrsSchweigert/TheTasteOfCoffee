@@ -7789,6 +7789,30 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - A ranking list written before the deploy (items with 3 or 4 raters) is served without those beans.
   - `npm test` in `backend/`; `scripts/check-no-free-text.sh` passes.
 
+### M21-T5 Dev seed tool and made-up raters (ADR 0085)
+- status: done
+- owner: backend-engineer
+- batch: alone
+- depends: M21-T3
+- implements: ADR 0085; ADR 0111; `scripts/seed-dev-test-data.mjs`
+- acceptance:
+  - The tool has no second copy of the number: it reads `MIN_RATERS` from `backend/src/aggregation/config.ts` (if Node 22 cannot import the file from a script, a test asserts the script's value equals the config's and the script says so); `--raters` is refused below the minimum; the default and the help text follow.
+  - `backend/test/seed-dev-test-data.test.ts` covers `MIN_RATERS - 1` refused and `MIN_RATERS` accepted.
+  - ADR 0085 text says "5 distinct raters" (addendum already in T1) and the tool's header comment too.
+  - Tests only; the tool is not run against AWS in this task.
+
+### M21-T6 Docs and READMEs: the number in the product documents
+- status: done
+- owner: contract-keeper (docs only)
+- batch: alone
+- depends: M21-T1
+- implements: ADR 0111; docs/02, docs/04, docs/05, docs/08
+- acceptance:
+  - `docs/02-usp.md`, `docs/04-specification.md`, `docs/05-system-design.md`, `docs/design/community-on-your-bags.md`, `docs/design/sharing-always-on-texts.md`, `backend/README.md`, `admin/README.md`, `ios/README.md`, `contracts/README.md` say 5 where they mean this rule; `docs/04` keeps the sentence "so one user cannot be read out of a part" correct for 5; the ADR-0086 exception sentences say "below 5".
+  - `docs/08-monetization-strategy.md`: the ranking rule and the coverage-gate figures are NOT changed here (a product decision, see Proposed additions); only the plain statement of the rule is.
+  - Historical task text, ADR bodies and `backlog/DONE.md` are not edited.
+  - A search of `docs/` (without `docs/decisions/` and `backlog/`) for "3 distinct", "three raters", "at least 3" finds only unrelated hits.
+
 ### M22-T3 Contract: the answers, the offers and the AI terms on the profile
 - status: done
 - owner: contract-keeper
