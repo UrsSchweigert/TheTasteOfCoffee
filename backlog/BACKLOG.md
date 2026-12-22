@@ -4541,30 +4541,6 @@ ADRs: new ADR 0111 (check the highest number at the start; 0109 on 2026-12-21) s
 
 What a person sees: a coffee that had 3 or 4 raters shows the existing "not enough ratings" state, with no number, no count and no ring, because the server never sends a count below the minimum (ADR 0098) and the app guard (`minimumRaters`) also hides an older cached answer. Under the bags on the shelf nothing shows (owner 2026-12-18, `ShelfCommunity`). Wording of the sentence (proposed, en/de, du form): "Community numbers appear once 5 people have rated this coffee." / "Community-Werte erscheinen, sobald 5 Personen diesen Kaffee bewertet haben." The footers: "Shown when at least 5 people rated." / "Gezeigt, sobald mindestens 5 Personen bewertet haben." In the first weeks fewer coffees have numbers and each appears later, so the community feels emptier at the start (ADR 0083 already treats "empty at launch" as the normal case, "community data is growing").
 
-### M21-T5 Dev seed tool and made-up raters (ADR 0085)
-- status: todo
-- owner: backend-engineer
-- batch: alone
-- depends: M21-T3
-- implements: ADR 0085; ADR 0111; `scripts/seed-dev-test-data.mjs`
-- acceptance:
-  - The tool has no second copy of the number: it reads `MIN_RATERS` from `backend/src/aggregation/config.ts` (if Node 22 cannot import the file from a script, a test asserts the script's value equals the config's and the script says so); `--raters` is refused below the minimum; the default and the help text follow.
-  - `backend/test/seed-dev-test-data.test.ts` covers `MIN_RATERS - 1` refused and `MIN_RATERS` accepted.
-  - ADR 0085 text says "5 distinct raters" (addendum already in T1) and the tool's header comment too.
-  - Tests only; the tool is not run against AWS in this task.
-
-### M21-T6 Docs and READMEs: the number in the product documents
-- status: todo
-- owner: contract-keeper (docs only)
-- batch: alone
-- depends: M21-T1
-- implements: ADR 0111; docs/02, docs/04, docs/05, docs/08
-- acceptance:
-  - `docs/02-usp.md`, `docs/04-specification.md`, `docs/05-system-design.md`, `docs/design/community-on-your-bags.md`, `docs/design/sharing-always-on-texts.md`, `backend/README.md`, `admin/README.md`, `ios/README.md`, `contracts/README.md` say 5 where they mean this rule; `docs/04` keeps the sentence "so one user cannot be read out of a part" correct for 5; the ADR-0086 exception sentences say "below 5".
-  - `docs/08-monetization-strategy.md`: the ranking rule and the coverage-gate figures are NOT changed here (a product decision, see Proposed additions); only the plain statement of the rule is.
-  - Historical task text, ADR bodies and `backlog/DONE.md` are not edited.
-  - A search of `docs/` (without `docs/decisions/` and `backlog/`) for "3 distinct", "three raters", "at least 3" finds only unrelated hits.
-
 ### M21-T9 Site pages, site test and lawyer checklist
 - status: todo
 - owner: contract-keeper (text only)
