@@ -4620,41 +4620,6 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 | alone (dev rollout) | M22-T17 | lead, dev only |
 | alone (human) | M22-T18 | lawyer walkthrough |
 
-### M22-T4 Backend: store the answers, versions and dates
-- status: todo
-- owner: backend-engineer
-- batch: backend-consent (T4, T5, T6)
-- depends: M22-T3
-- implements: ADR 0112, 0113, 0114; invariant 3; docs/05 (profile)
-- acceptance:
-  - `PUT /profile` stores the new booleans and versions; the user id comes only from the token (a body with a user id is 400); `answered_at` is set by the server when any of the four answers changes, `ai_terms_at` when `ai_coach` or `ai_terms_version` changes; the answer carries the `agreements` object. With the sharing switch off the route behaves as today (a test over the old fixtures).
-  - The consent audit line (M20-T3) covers each new flag and the versions, ids and booleans only, no text; the export carries the columns; account deletion removes the fields with the profile (existing deletion test extended).
-  - Tests on a fake store and DynamoDB Local where available: first write, change one answer, omit a field, replayed PUT, a body with `answered_at` (400); `npm test` in `backend/`; `scripts/check-no-free-text.sh`.
-  - From the review of the contract: the PUT omits `contribute_roaster_talks` and `offers` means false, implemented and tested in `repository-profile.ts`; a client-written `agreements` object or date is a 400 over HTTP (a handler test); the two server-set dates are stored personal data, so the export gets `agreements_answered_at` and `ai_terms_at` columns (an additive minor bump), or an ADR note says why not.
-
-### M22-T5 Backend: a person counts only with all three answers
-- status: todo
-- owner: backend-engineer
-- batch: backend-consent (T4, T5, T6)
-- depends: M22-T4, M21-T3
-- implements: ADR 0112 (enforcement split); ADR 0079 and 0111 (minimum); ADR 0086; docs/05 (aggregation)
-- acceptance:
-  - With the sharing switch on, the rebuild's consent input is true only for a user whose profile has `contribute_to_aggregates`, `contribute_shelf_statistics` and `contribute_roaster_talks` all true; the entitlement rule and `sharing_opt_out` of M20-T4 are not used (one function, `countsInAggregates`, used by the rebuild and by the tests; a test proves it). A person with two of three counts nowhere (a bean falling from `MIN_RATERS` to `MIN_RATERS - 1` raters through one withdrawal is a test). With the switch off the rebuild is unchanged.
-  - The admin shelf statistics (ADR 0086) include only people with answer 2; any roaster-facing combined number code path (ADR 0081, if present at build time; search) uses answer 3 and is covered by a test; no new Scan and no user id in a log line.
-  - The change shows at the next nightly rebuild (ADR 0035), and a test says so; the text file says "from the next nightly update".
-  - `npm test` in `backend/` and `infra/`; `cdk synth`.
-
-### M22-T6 Backend: every coach route is closed without the AI-terms answer
-- status: todo
-- owner: backend-engineer
-- batch: backend-consent (T4, T5, T6)
-- depends: M22-T4
-- implements: ADR 0114; ADR 0078; ADR 0109
-- acceptance:
-  - A test table over every coach route (dial-in advice, Explain card, shop ranking, brew step with and without `question`): no `ai_coach` true on the profile means the existing refusal (no model call, nothing charged, nothing stored, the typed question never logged); a withdrawal takes effect on the next request. If a route does not check it today, this task adds the check.
-  - The terms version stored by T4 is not compared on the server in the preview (a newer text version only makes the app ask again); stated in a code comment and the ADR.
-  - `npm test` in `backend/`; `scripts/check-no-free-text.sh`.
-
 ### M22-T7 iOS store: answers, offers, AI terms and the build switch
 - status: todo
 - owner: ios-engineer

@@ -122,12 +122,12 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
       expect(await repo.getProfile(user)).toBeUndefined();
       // The shelf-statistics flag is stored as given, and false when the write omits it.
       const first = ProfileSchema.parse({ locale: 'de', consent: { contribute_to_aggregates: true } });
-      const firstStored = { locale: 'de', consent: { contribute_to_aggregates: true, contribute_shelf_statistics: false } };
+      const firstStored = { locale: 'de', consent: { contribute_to_aggregates: true, contribute_shelf_statistics: false, contribute_roaster_talks: false, offers: false } };
       expect(await repo.putProfile(user, first)).toEqual(firstStored);
       expect(await repo.getProfile(user)).toEqual(firstStored);
       const second = ProfileSchema.parse({ locale: 'en', consent: { contribute_to_aggregates: false, contribute_shelf_statistics: true } });
       await repo.putProfile(user, second);
-      expect(await repo.getProfile(user)).toEqual(second);
+      expect(await repo.getProfile(user)).toEqual({ ...second, consent: { ...second.consent, contribute_roaster_talks: false, offers: false } });
       expect((await raw({ pk: userPk(user), sk: 'PROFILE' }))?.type).toBe('PROFILE');
     });
 
