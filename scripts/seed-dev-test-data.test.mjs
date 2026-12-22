@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DELETE_CONDITION, FAKE_USER_PREFIX, PUT_CONDITION, PARTITION_PREFIX, RefusedError, buildItems, checkInput, checkTarget, latestVocabulary, main, parseArgs } from './seed-dev-test-data.mjs';
+import { DELETE_CONDITION, FAKE_USER_PREFIX, PUT_CONDITION, PARTITION_PREFIX, MIN_RATERS, RefusedError, buildItems, checkInput, checkTarget, latestVocabulary, main, parseArgs } from './seed-dev-test-data.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const vocab = latestVocabulary();
@@ -84,7 +84,7 @@ test('plausibility: consent, past dates, no burst, no straight-lining, under the
 });
 
 test('the same input gives the same items', () => {
-  assert.deepEqual(buildItems({ beans: [BEAN_A], raters: 3, now, vocab }), buildItems({ beans: [BEAN_A], raters: 3, now, vocab }));
+  assert.deepEqual(buildItems({ beans: [BEAN_A], raters: MIN_RATERS, now, vocab }), buildItems({ beans: [BEAN_A], raters: MIN_RATERS, now, vocab }));
 });
 
 test('refuses anything but the dev stage, a dev cupmark table and eu-central-1', () => {
@@ -100,14 +100,15 @@ test('input rules: bean ids, rater count, no beans', () => {
   checkInput(base);
   assert.throws(() => checkInput({ ...base, beans: ['nope'] }), RefusedError);
   assert.throws(() => checkInput({ ...base, beans: [] }), RefusedError);
-  assert.throws(() => checkInput({ ...base, raters: 2 }), RefusedError);
+  assert.throws(() => checkInput({ ...base, raters: MIN_RATERS - 1 }), RefusedError);
+  checkInput({ ...base, raters: MIN_RATERS });
   assert.throws(() => checkInput({ ...base, raters: 41 }), RefusedError);
   assert.throws(() => parseArgs(['--bogus']), RefusedError);
 });
 
 test('dry run prints the beans and writes nothing; prod is refused before any AWS call', async () => {
   const lines = [];
-  const result = await main(['--beans', `${BEAN_A},${BEAN_B}`, '--machine-beans', MACHINE, '--raters', '5'], (l) => lines.push(l));
+  const result = await main(['--beans', `${BEAN_A},${BEAN_B}`, '--machine-beans', MACHINE, '--raters', String(MIN_RATERS)], (l) => lines.push(l));
   assert.equal(result.written, 0);
   const text = lines.join('\n');
   for (const id of [BEAN_A, BEAN_B, MACHINE]) assert.ok(text.includes(id));
@@ -158,12 +159,12 @@ function fakeAws({ stored = [], beans = [BEAN_A], tags = { project: 'cupmark' },
     },
   };
 }
-const seedArgs = ['--beans', BEAN_A, '--raters', '3', '--account', ACCOUNT, '--apply'];
+const seedArgs = ['--beans', BEAN_A, '--raters', String(MIN_RATERS), '--account', ACCOUNT, '--apply'];
 
 test('--apply checks table, account and tag, then bean, then writes with conditional puts', async () => {
   const aws = fakeAws({ stored: OTHER });
   const r = await main(seedArgs, () => {}, { aws, now });
-  assert.equal(r.written, buildItems({ beans: [BEAN_A], raters: 3, now, vocab }).length);
+  assert.equal(r.written, buildItems({ beans: [BEAN_A], raters: MIN_RATERS, now, vocab }).length);
   assert.equal(aws.calls.describe, 1);
   assert.equal(aws.calls.tags, 1);
   assert.ok(aws.calls.put.every((i) => i.pk.startsWith(PARTITION_PREFIX) && i.seed_data === true));
@@ -193,7 +194,7 @@ test('--apply refuses while seed items exist', async () => {
 
 test('--apply stops on a put that finds an item (never overwrites)', async () => {
   const aws = fakeAws();
-  const first = buildItems({ beans: [BEAN_A], raters: 3, now, vocab })[0];
+  const first = buildItems({ beans: [BEAN_A], raters: MIN_RATERS, now, vocab })[0];
   const real = aws.scanPrefix;
   aws.scanPrefix = async () => []; // the guard scan sees nothing, but the put condition must still protect
   aws.db.set(`${first.pk}|${first.sk}`, first);

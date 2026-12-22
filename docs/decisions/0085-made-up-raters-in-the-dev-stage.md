@@ -6,7 +6,7 @@
 
 ## Context
 
-Community numbers (averages, method numbers, rankings, top recipes of a machine coffee) need 3 distinct raters (ADR 0079; a top recipe 20, ADR 0047). The single tester cannot see any of it in the dev stage. The owner decided on 2026-12-09 that made-up raters may be put into the dev server so the numbers can be seen and checked.
+Community numbers (averages, method numbers, rankings, top recipes of a machine coffee) need 5 distinct raters (ADR 0111; a top recipe 20, ADR 0047). The single tester cannot see any of it in the dev stage. The owner decided on 2026-12-09 that made-up raters may be put into the dev server so the numbers can be seen and checked.
 
 ## Decision
 
