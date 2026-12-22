@@ -308,6 +308,11 @@ export class ConditionTable {
       const condition = op.ConditionExpression as string | undefined;
       const names = op.ExpressionAttributeNames as Names | undefined;
       const values = op.ExpressionAttributeValues as Values | undefined;
+      // DynamoDB refuses a name that no expression uses (a ValidationException); the in-memory table does the same.
+      const expressions = `${String(op.UpdateExpression ?? '')} ${condition ?? ''}`;
+      for (const name of Object.keys(names ?? {})) {
+        if (!expressions.includes(name)) throw new Error(`Value provided in ExpressionAttributeNames unused in expressions: keys: {${name}}`);
+      }
       if (condition !== undefined && !evaluate(condition, current, names, values)) return 'ConditionalCheckFailed';
       if (entry.Put !== undefined) staged.set(id(key), structuredClone(op.Item as Doc));
       if (entry.Delete !== undefined) removed.add(id(key));

@@ -91,13 +91,13 @@ export async function putProfile(ctx: RepoContext, user: UserId, profile: Profil
   const datesMoved = dates.answeredAt !== prior?.answeredAt || dates.aiTermsAt !== prior?.aiTermsAt;
   let setDates = '';
   if (datesMoved) {
-    names['#answeredAt'] = 'answeredAt';
-    names['#aiTermsAt'] = 'aiTermsAt';
     if (dates.answeredAt !== undefined) {
+      names['#answeredAt'] = 'answeredAt';
       dateValues[':answeredAt'] = dates.answeredAt;
       setDates += ', #answeredAt = :answeredAt';
     }
     if (dates.aiTermsAt !== undefined) {
+      names['#aiTermsAt'] = 'aiTermsAt';
       dateValues[':aiTermsAt'] = dates.aiTermsAt;
       setDates += ', #aiTermsAt = :aiTermsAt';
     }
