@@ -98,3 +98,17 @@ The sheet shown when a switch is turned on again repeats the matching `consent.b
 | `settings.aiterms.date` | Agreed on | Zugestimmt am |
 
 "Agree and continue" is disabled until the box is ticked. Without the answer the coach words and the typed question in Help me brew, the Explain card and the coach shop ranking are off.
+
+## Added while building the Settings rows and the AI gating (M22-T12 to T15)
+
+Lines the app needed that the drafts above do not have. Written by the builder in the same tone; the lawyer approves them with the rest. The VoiceOver hints are read aloud only.
+
+| Key | English | German |
+| --- | --- | --- |
+| `aiterms.off.features` | Without the AI coach there are no coach words at the steps of Help me brew, no question at a step, no Explain this card and no Explain this order. The steps and timers of Help me brew still work. | Ohne den KI-Coach gibt es keine Coach-Worte bei den Schritten von Hilf mir beim Brühen, keine Frage zu einem Schritt, keine Karte „Erkläre das“ und kein „Erkläre die Reihenfolge“. Die Schritte und Timer von Hilf mir beim Brühen funktionieren weiter. |
+| `aiterms.button.done` | Done | Fertig |
+| `settings.aiterms.row.hint` | Opens the AI coach terms. | Öffnet die Bedingungen für den KI-Coach. |
+| `settings.aiterms.hint.agree` | Shows the AI coach terms first, then asks you to agree. | Zeigt zuerst die Bedingungen für den KI-Coach und fragt dann nach deiner Zustimmung. |
+| `settings.aiterms.hint.withdraw` | Turns the AI coach off now. | Schaltet den KI-Coach jetzt aus. |
+| `settings.consent.hint.turn_on` | Shows the text first, then asks you to confirm. | Zeigt zuerst den Text und bittet dann um deine Bestätigung. |
+| `settings.consent.hint.turn_off` | Turns this off now. | Schaltet das jetzt aus. |

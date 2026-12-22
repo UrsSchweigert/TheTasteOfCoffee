@@ -4585,48 +4585,6 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 | alone (dev rollout) | M22-T17 | lead, dev only |
 | alone (human) | M22-T18 | lawyer walkthrough |
 
-### M22-T12 iOS Settings: change each answer and the offers switch at any time
-- status: todo
-- owner: ios-engineer
-- batch: consent-settings-ios (T12, T13, T14, T15)
-- depends: M22-T10, M22-T11
-- implements: owner decision 2026-12-21; docs/04 (Settings, group "Privacy"); ADR 0112, 0113
-- acceptance:
-  - In the group "Privacy" three switches (community numbers; shelf statistics; combined numbers in roaster talks) and the offers switch, stored state shown. Turning one on shows the same text of that box again in a sheet with a confirm and a cancel button; confirm stores the answer, the new text version and sends the profile PUT; turning one off applies at once (no sheet), stops new uploads at the next outbox run (T8) and shows "from the next nightly update the numbers change" only where T2 says so. Dropping below three answers switches to local-only mode immediately and the community screens follow (T11). The row stands once in `SettingsLayout`, replaces the M20 sharing row and the shelf statistics switch of M16 while the build switch is on; as today with the switch off.
-  - Unit and UI tests for each switch on and off, cancel leaves the answer unchanged, a failed PUT snaps the switch back and shows the existing offline note; VoiceOver states state and action; smoke set.
-
-### M22-T13 iOS: the Deals row turns offers on, "Werbung" on offer cards
-- status: todo
-- owner: ios-engineer
-- batch: consent-settings-ios (T12, T13, T14, T15)
-- depends: M22-T7, M22-T9
-- implements: ADR 0113; ADR 0093, 0110 (the Deals row); docs/04 (Deals)
-- acceptance:
-  - A tap on the Deals row sets the offers answer to true at once, with no confirm sheet (owner decision 2026-12-21: the tap turns offers on directly; ADR 0113 records it) and opens the list; the Settings switch shows the new state, and the same stored answer, date and text version are written as for the onboarding switch; with offers off no offer or placement card of any kind is shown on the shelf or elsewhere, and the row is the only entry.
-  - One reusable label view "Werbung" (en and de both read "Werbung", as the owner's text says) is on every offer card the app has at build time (search for each card type and list them in the task note) and on every Deals list entry; the commission note is reachable from the list. A test fails when an offer card type has no label. If the Deals list is not built yet (M12-T56 and later), only the label view and the existing placement offer cards are done and the note says so.
-  - Unit and UI tests offers off and on; smoke set; strings through the catalogue.
-
-### M22-T14 iOS: the AI usage terms sheet and the Settings row
-- status: todo
-- owner: ios-engineer
-- batch: consent-settings-ios (T12, T13, T14, T15)
-- depends: M22-T2, M22-T7, M22-T6
-- implements: ADR 0114; ADR 0078; docs/04 (Coach, Settings)
-- acceptance:
-  - Before the first coach use (any of the four features) a sheet shows the terms, one unticked box and "Agree and continue", disabled until the box is ticked, and a second button "Not now" that closes the sheet, leaves the coach off and shows the short note of T2. Agreeing stores `ai_coach` true, the terms version and the date and sends the profile PUT. A newer text version asks again once. The sheet does not appear again after "Not now" until the person taps a coach feature or the Settings row.
-  - Settings row "AI coach terms": shows the terms, the date of agreement (formatted locally) and a switch to agree or withdraw; withdrawing sets `ai_coach` false at once. Strings en and de, VoiceOver, 44 pt.
-  - Unit and UI tests: disabled until ticked, "Not now", agree, withdraw, version change; smoke set.
-
-### M22-T15 iOS: the four coach features are off without the AI-terms answer
-- status: todo
-- owner: ios-engineer
-- batch: consent-settings-ios (T12, T13, T14, T15)
-- depends: M22-T14
-- implements: ADR 0114; ADR 0109 (the typed question stays only in Help me brew); invariant 1
-- acceptance:
-  - Without the answer: no coach request is built or sent by Help me brew (coach words and the typed question field are not shown; the plain, non-AI step text stays), the Explain card, or the coach shop ranking; the coach entry points show the terms sheet (T14) on tap. A test over the request builders proves nothing is sent without the answer and that the typed question is never held in a variable outside `BrewQuestionField` when the answer is false. With the answer the features are as today.
-  - Unit tests per feature in both states; UI tests for Help me brew with and without the answer; the exceptions register `contracts/free-text-exceptions.json` is unchanged and `scripts/check-no-free-text.sh` passes; smoke set.
-
 ### M22-T16 iOS: What's new entry and one flow test for the lawyer walkthrough
 - status: todo
 - owner: ios-engineer

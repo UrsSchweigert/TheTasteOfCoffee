@@ -27794,6 +27794,726 @@
           }
         }
       }
+    },
+    "aiterms.title" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bevor du den KI-Coach nutzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before you use the AI coach"
+          }
+        }
+      }
+    },
+    "aiterms.what.title" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was es ist"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What it is"
+          }
+        }
+      }
+    },
+    "aiterms.what.body" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Coach ist eine KI. Er kann sich irren. Seine Vorschläge sind keine professionelle Beratung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The coach is an AI. It can be wrong. Its suggestions are not professional advice."
+          }
+        }
+      }
+    },
+    "aiterms.coffee.title" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Kaffee"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffee only"
+          }
+        }
+      }
+    },
+    "aiterms.coffee.body" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Coach beantwortet Fragen zu Kaffee und Zubereitung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The coach answers questions about coffee and brewing."
+          }
+        }
+      }
+    },
+    "aiterms.personal.title" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte gib keine persönlichen Daten ein"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please do not share personal data"
+          }
+        }
+      }
+    },
+    "aiterms.personal.body" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib keine Gesundheitsdaten, Namen, Adressen oder Kontaktdaten ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do not type health information, names, addresses or contact details."
+          }
+        }
+      }
+    },
+    "aiterms.sent.title" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was gesendet wird"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What is sent"
+          }
+        }
+      }
+    },
+    "aiterms.sent.body" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahlen und Kennungen aus deinem Brew und, wenn du eine tippst, deine Frage. Sie gehen an einen KI-Dienst in der EU. Mokiva speichert sie nicht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Numbers and ids from your brew and, if you type one, your question. They go to an AI service in the EU. Mokiva does not save them."
+          }
+        }
+      }
+    },
+    "aiterms.credits.title" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guthaben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credits"
+          }
+        }
+      }
+    },
+    "aiterms.credits.body" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Antwort verbraucht Guthaben. Die App zeigt, wie viel du verbraucht hast und was übrig ist. Du kannst mehr kaufen. Dein Abo nennt die enthaltene Menge."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each answer uses credits. The app shows how much you used and what is left. You can buy more. Your plan states the amount it includes."
+          }
+        }
+      }
+    },
+    "aiterms.choice.title" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Entscheidung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your choice"
+          }
+        }
+      }
+    },
+    "aiterms.choice.body" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst diese Bedingungen in den Einstellungen noch einmal lesen und deine Entscheidung ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can read these terms again and change your choice in Settings."
+          }
+        }
+      }
+    },
+    "aiterms.box" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich habe das verstanden und bin mit diesen Bedingungen für die Nutzung des KI-Coachs einverstanden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I understand this and agree to these terms for using the AI coach."
+          }
+        }
+      }
+    },
+    "aiterms.button.agree" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zustimmen und weiter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agree and continue"
+          }
+        }
+      }
+    },
+    "aiterms.button.notnow" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt nicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        }
+      }
+    },
+    "aiterms.notnow.note" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der KI-Coach bleibt aus. Du kannst ihn später in den Einstellungen einschalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The AI coach stays off. You can turn it on later in Settings."
+          }
+        }
+      }
+    },
+    "consent.turnon.title" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das einschalten?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn this on?"
+          }
+        }
+      }
+    },
+    "consent.turnon.confirm" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einschalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on"
+          }
+        }
+      }
+    },
+    "consent.turnon.cancel" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt nicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        }
+      }
+    },
+    "consent.turnoff.note" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du das ausschaltest, wird ab jetzt nichts Neues mehr geteilt. Zahlen, die du schon eingebracht hast, bleiben, bis du dein Konto löschst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turning this off stops new sharing now. Numbers you already added stay until you delete your account."
+          }
+        }
+      }
+    },
+    "offers.label.werbung" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werbung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werbung"
+          }
+        }
+      }
+    },
+    "settings.aiterms.row" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedingungen für den KI-Coach"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI coach terms"
+          }
+        }
+      }
+    },
+    "settings.aiterms.switch" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Coach nutzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the AI coach"
+          }
+        }
+      }
+    },
+    "settings.aiterms.date" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugestimmt am"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agreed on"
+          }
+        }
+      }
+    },
+    "settings.consent.group" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teilen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sharing"
+          }
+        }
+      }
+    },
+    "settings.consent.row.community" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Kaffees und Bewertungen in den Community-Werten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My coffees and ratings in the community numbers"
+          }
+        }
+      }
+    },
+    "settings.consent.row.shelf" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mein Regal in den Statistiken des Mokiva Teams"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My shelf in the Mokiva Team statistics"
+          }
+        }
+      }
+    },
+    "settings.consent.row.roasters" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusammengefasste Zahlen in Gesprächen mit Röstereien"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combined numbers in talks with roasters"
+          }
+        }
+      }
+    },
+    "settings.consent.row.offers" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonderangebote und ausgewählte Rabatte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Special offers and curated discounts"
+          }
+        }
+      }
+    },
+    "settings.consent.row.date" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beantwortet am"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answered on"
+          }
+        }
+      }
+    },
+    "aiterms.off.features" : {
+      "comment" : "The fixed description of what is off without the AI coach terms (ADR 0114 point 3). Written for M22-T14/T15; not in the lawyer drafts yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne den KI-Coach gibt es keine Coach-Worte bei den Schritten von Hilf mir beim Brühen, keine Frage zu einem Schritt, keine Karte „Erkläre das“ und kein „Erkläre die Reihenfolge“. Die Schritte und Timer von Hilf mir beim Brühen funktionieren weiter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without the AI coach there are no coach words at the steps of Help me brew, no question at a step, no Explain this card and no Explain this order. The steps and timers of Help me brew still work."
+          }
+        }
+      }
+    },
+    "aiterms.button.done" : {
+      "comment" : "Closes the AI coach terms when they are only read (Settings).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "settings.aiterms.row.hint" : {
+      "comment" : "VoiceOver hint of the Settings row that opens the AI coach terms.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Bedingungen für den KI-Coach."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the AI coach terms."
+          }
+        }
+      }
+    },
+    "settings.aiterms.hint.agree" : {
+      "comment" : "VoiceOver hint of the AI coach switch while it is off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt zuerst die Bedingungen für den KI-Coach und fragt dann nach deiner Zustimmung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the AI coach terms first, then asks you to agree."
+          }
+        }
+      }
+    },
+    "settings.aiterms.hint.withdraw" : {
+      "comment" : "VoiceOver hint of the AI coach switch while it is on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet den KI-Coach jetzt aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turns the AI coach off now."
+          }
+        }
+      }
+    },
+    "settings.consent.hint.turn_on" : {
+      "comment" : "VoiceOver hint of a sharing or offers switch that is off: the text and a confirmation come first.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt zuerst den Text und bittet dann um deine Bestätigung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the text first, then asks you to confirm."
+          }
+        }
+      }
+    },
+    "settings.consent.hint.turn_off" : {
+      "comment" : "VoiceOver hint of a sharing or offers switch that is on: it turns off at once.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet das jetzt aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turns this off now."
+          }
+        }
+      }
+    },
+    "whats_new.r81.line1" : {
+      "comment" : "What's new, line 1 of release 81.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund ist die App jetzt bereit für Einstellungen dazu, was du teilst, und für den KI-Coach."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the app is now ready for settings about what you share and for the AI coach."
+          }
+        }
+      }
+    },
+    "whats_new.r81.line2" : {
+      "comment" : "What's new, line 2 of release 81.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich noch nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you yet."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

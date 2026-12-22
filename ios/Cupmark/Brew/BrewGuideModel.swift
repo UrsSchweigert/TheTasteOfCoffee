@@ -10,14 +10,18 @@ struct BrewGuideConsentGate: Sendable {
     var give: @MainActor @Sendable () -> Bool
     /// The yes has reached the server (the profile is marked sent), so a request is not refused for the consent.
     var isSettled: @MainActor @Sendable () -> Bool
+    /// The sheet is the AI usage terms of ADR 0114 (the build switch of the store is on), not the older consent sheet.
+    var usesTerms = false
 
-    /// The gate of the stored profile.
+    /// The gate of the stored profile. With the build switch on, the yes is the yes to the current AI usage terms
+    /// (`AITermsRule`).
     @MainActor
     static func stored(in store: AccountStore?) -> BrewGuideConsentGate {
         BrewGuideConsentGate(
-            isGiven: { ((try? store?.profile()) ?? nil)?.isUsingAICoach ?? false },
-            give: { (try? store?.setAICoachConsent(true)) ?? false },
-            isSettled: { ((try? store?.profile()) ?? nil)?.syncState == .synced }
+            isGiven: { store?.isAICoachAgreed() ?? false },
+            give: { (try? store?.giveAICoachAnswer()) ?? false },
+            isSettled: { ((try? store?.profile()) ?? nil)?.syncState == .synced },
+            usesTerms: store?.previewSwitch.isOn ?? false
         )
     }
 }
@@ -194,6 +198,13 @@ final class BrewGuideModel {
     }
 
     var isShowingConsent: Bool { consent == .asking }
+
+    /// The first-use sheet is the AI usage terms (ADR 0114), and after "Not now" the screen says what is off.
+    var usesTermsSheet: Bool { gate.usesTerms }
+
+    /// The person said "Not now" to the terms: no coach words and no question field for this brew, and the screen shows
+    /// the short note and the fixed description.
+    var hasDeclinedTerms: Bool { gate.usesTerms && consent == .declined }
 
     /// The whole seconds since the guide opened, on the app's clock, within the contract's two hours.
     var elapsedSeconds: Int {

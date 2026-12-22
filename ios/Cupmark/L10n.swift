@@ -40,6 +40,25 @@ enum L10n {
     static var accountDeletionWhatHeader: LocalizedStringKey { "account_deletion.what.header" }
     static var accountDeletionWhatPhotos: LocalizedStringKey { "account_deletion.what.photos" }
     static var accountDeletionWhatSignIn: LocalizedStringKey { "account_deletion.what.sign_in" }
+    static var aitermsBox: LocalizedStringKey { "aiterms.box" }
+    static var aitermsButtonAgree: LocalizedStringKey { "aiterms.button.agree" }
+    static var aitermsButtonDone: LocalizedStringKey { "aiterms.button.done" }
+    static var aitermsButtonNotnow: LocalizedStringKey { "aiterms.button.notnow" }
+    static var aitermsChoiceBody: LocalizedStringKey { "aiterms.choice.body" }
+    static var aitermsChoiceTitle: LocalizedStringKey { "aiterms.choice.title" }
+    static var aitermsCoffeeBody: LocalizedStringKey { "aiterms.coffee.body" }
+    static var aitermsCoffeeTitle: LocalizedStringKey { "aiterms.coffee.title" }
+    static var aitermsCreditsBody: LocalizedStringKey { "aiterms.credits.body" }
+    static var aitermsCreditsTitle: LocalizedStringKey { "aiterms.credits.title" }
+    static var aitermsNotnowNote: LocalizedStringKey { "aiterms.notnow.note" }
+    static var aitermsOffFeatures: LocalizedStringKey { "aiterms.off.features" }
+    static var aitermsPersonalBody: LocalizedStringKey { "aiterms.personal.body" }
+    static var aitermsPersonalTitle: LocalizedStringKey { "aiterms.personal.title" }
+    static var aitermsSentBody: LocalizedStringKey { "aiterms.sent.body" }
+    static var aitermsSentTitle: LocalizedStringKey { "aiterms.sent.title" }
+    static var aitermsTitle: LocalizedStringKey { "aiterms.title" }
+    static var aitermsWhatBody: LocalizedStringKey { "aiterms.what.body" }
+    static var aitermsWhatTitle: LocalizedStringKey { "aiterms.what.title" }
     static var appStatusPremium: LocalizedStringKey { "app.status.premium" }
     static var appStatusTrial: LocalizedStringKey { "app.status.trial" }
     static var appTitle: LocalizedStringKey { "app.title" }
@@ -358,6 +377,10 @@ enum L10n {
     static var consentOffersSwitch: LocalizedStringKey { "consent.offers.switch" }
     static var consentSaveFailed: LocalizedStringKey { "consent.save_failed" }
     static var consentTitle: LocalizedStringKey { "consent.title" }
+    static var consentTurnoffNote: LocalizedStringKey { "consent.turnoff.note" }
+    static var consentTurnonCancel: LocalizedStringKey { "consent.turnon.cancel" }
+    static var consentTurnonConfirm: LocalizedStringKey { "consent.turnon.confirm" }
+    static var consentTurnonTitle: LocalizedStringKey { "consent.turnon.title" }
     static var dialInNextTimeLocked: LocalizedStringKey { "dial_in.next_time.locked" }
     static var dialInNextTimeNote: LocalizedStringKey { "dial_in.next_time.note" }
     static var dialInNextTimeTitle: LocalizedStringKey { "dial_in.next_time.title" }
@@ -715,6 +738,7 @@ enum L10n {
     static func noteTooLong(_ over: String) -> String { String(localized: "note.too_long \(over)") }
     static var noteUpgrade: LocalizedStringKey { "note.upgrade" }
     static var noteValueNone: LocalizedStringKey { "note.value.none" }
+    static var offersLabelWerbung: LocalizedStringKey { "offers.label.werbung" }
     static var onboardingChecking: LocalizedStringKey { "onboarding.checking" }
     static var onboardingConsentAgree: LocalizedStringKey { "onboarding.consent.agree" }
     static var onboardingConsentChangeLater: LocalizedStringKey { "onboarding.consent.change_later" }
@@ -911,8 +935,22 @@ enum L10n {
     static var scannerTitle: LocalizedStringKey { "scanner.title" }
     static var scannerUnsupportedMessage: LocalizedStringKey { "scanner.unsupported.message" }
     static var scannerUnsupportedTitle: LocalizedStringKey { "scanner.unsupported.title" }
+    static var settingsAitermsDate: LocalizedStringKey { "settings.aiterms.date" }
+    static var settingsAitermsHintAgree: LocalizedStringKey { "settings.aiterms.hint.agree" }
+    static var settingsAitermsHintWithdraw: LocalizedStringKey { "settings.aiterms.hint.withdraw" }
+    static var settingsAitermsRow: LocalizedStringKey { "settings.aiterms.row" }
+    static var settingsAitermsRowHint: LocalizedStringKey { "settings.aiterms.row.hint" }
+    static var settingsAitermsSwitch: LocalizedStringKey { "settings.aiterms.switch" }
     static var settingsConsentFooter: LocalizedStringKey { "settings.consent.footer" }
+    static var settingsConsentGroup: LocalizedStringKey { "settings.consent.group" }
     static var settingsConsentHint: LocalizedStringKey { "settings.consent.hint" }
+    static var settingsConsentHintTurnOff: LocalizedStringKey { "settings.consent.hint.turn_off" }
+    static var settingsConsentHintTurnOn: LocalizedStringKey { "settings.consent.hint.turn_on" }
+    static var settingsConsentRowCommunity: LocalizedStringKey { "settings.consent.row.community" }
+    static var settingsConsentRowDate: LocalizedStringKey { "settings.consent.row.date" }
+    static var settingsConsentRowOffers: LocalizedStringKey { "settings.consent.row.offers" }
+    static var settingsConsentRowRoasters: LocalizedStringKey { "settings.consent.row.roasters" }
+    static var settingsConsentRowShelf: LocalizedStringKey { "settings.consent.row.shelf" }
     static var settingsConsentSaveFailed: LocalizedStringKey { "settings.consent.save_failed" }
     static var settingsConsentSummary: LocalizedStringKey { "settings.consent.summary" }
     static var settingsConsentToggle: LocalizedStringKey { "settings.consent.toggle" }
@@ -1459,6 +1497,8 @@ enum L10n {
     static var whatsNewR8Line2: LocalizedStringKey { "whats_new.r8.line2" }
     static var whatsNewR80Line1: LocalizedStringKey { "whats_new.r80.line1" }
     static var whatsNewR80Line2: LocalizedStringKey { "whats_new.r80.line2" }
+    static var whatsNewR81Line1: LocalizedStringKey { "whats_new.r81.line1" }
+    static var whatsNewR81Line2: LocalizedStringKey { "whats_new.r81.line2" }
     static var whatsNewR9Line1: LocalizedStringKey { "whats_new.r9.line1" }
     static var whatsNewR9Line2: LocalizedStringKey { "whats_new.r9.line2" }
     static var whatsNewTitle: LocalizedStringKey { "whats_new.title" }

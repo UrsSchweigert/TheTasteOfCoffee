@@ -51,6 +51,10 @@ struct BrewGuideScreen: View {
                             methodHeader
                         }
                         card
+                        if guide.hasDeclinedTerms {
+                            AITermsOffNote(identifier: "guide-terms-off-note")
+                                .themeCardPanel()
+                        }
                         questionBlock
                         if scrollsControls {
                             strip
@@ -76,13 +80,17 @@ struct BrewGuideScreen: View {
         .sheet(isPresented: Binding(get: { guide.isShowingConsent }, set: { shown in
             if !shown { guide.decline() }
         })) {
-            CoachConsentSheet(
-                title: L10n.brewGuideConsentTitle,
-                message: L10n.brewGuideConsentMessage,
-                agreeTitle: L10n.brewGuideConsentAgree,
-                agree: { Task { await guide.agree() } },
-                decline: { guide.decline() }
-            )
+            if guide.usesTermsSheet {
+                AITermsSheet(mode: .ask, agree: { Task { await guide.agree() } }, close: { guide.decline() })
+            } else {
+                CoachConsentSheet(
+                    title: L10n.brewGuideConsentTitle,
+                    message: L10n.brewGuideConsentMessage,
+                    agreeTitle: L10n.brewGuideConsentAgree,
+                    agree: { Task { await guide.agree() } },
+                    decline: { guide.decline() }
+                )
+            }
         }
         .task {
             tutorial.attach(client: apiClient)
@@ -96,6 +104,12 @@ struct BrewGuideScreen: View {
         }
         .onChange(of: guide.index) {
             question.clear()
+        }
+        .onChange(of: guide.offersQuestion) { _, offered in
+            // The field is gone (no answer to the terms, a cap, a refusal): nothing typed stays behind.
+            if !offered {
+                question.clear()
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active {

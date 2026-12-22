@@ -66,6 +66,9 @@ final class CoachCardModel {
 
     private(set) var availability: Availability = .unknown
     private(set) var phase: Phase = .idle
+    /// The person pressed "Not now" on the AI usage terms (ADR 0114 point 2): the card shows the short note and the fixed
+    /// description of what is off, until the next tap on the button. Never set while the build switch is off.
+    private(set) var hasDeclinedTerms = false
 
     /// Waits before the next look at the consent's sync state; a test passes a no-op.
     typealias Pause = @Sendable (Duration) async throws -> Void
@@ -129,6 +132,10 @@ final class CoachCardModel {
 
     var isShowingConsent: Bool { phase == .consent }
 
+    /// The sheet the first use shows is the AI usage terms (ADR 0114), not the older consent sheet: the build switch of the
+    /// store is on.
+    var usesTermsSheet: Bool { store?.previewSwitch.isOn ?? false }
+
     // MARK: - Status
 
     /// Reads the status once the entitlement is known. Without paid access nothing is asked at all.
@@ -157,6 +164,7 @@ final class CoachCardModel {
         guard case .available = availability, hasRequest, phase != .loading, phase != .consent else {
             return
         }
+        hasDeclinedTerms = false
         if hasConsent {
             ask(afterConsent: false)
         } else {
@@ -170,7 +178,7 @@ final class CoachCardModel {
         guard phase == .consent else {
             return
         }
-        let saved = (try? store?.setAICoachConsent(true)) ?? false
+        let saved = (try? store?.giveAICoachAnswer()) ?? false
         guard saved else {
             phase = .notice(.notAvailable)
             return
@@ -183,6 +191,7 @@ final class CoachCardModel {
         guard phase == .consent else {
             return
         }
+        hasDeclinedTerms = usesTermsSheet
         phase = .idle
     }
 
@@ -192,8 +201,9 @@ final class CoachCardModel {
         asking = nil
     }
 
+    /// The person's yes (`AITermsRule`): with the build switch on, a yes to the current AI usage terms.
     private var hasConsent: Bool {
-        ((try? store?.profile()) ?? nil)?.isUsingAICoach ?? false
+        store?.isAICoachAgreed() ?? false
     }
 
     private func ask(afterConsent: Bool) {
