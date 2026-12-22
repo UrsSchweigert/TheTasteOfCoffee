@@ -24,8 +24,8 @@ final class NotEnoughRatersTests: XCTestCase {
         state == .notEnoughRatings && state.values.isEmpty && state.overall == nil
     }
 
-    func testZeroOneAndTwoRatersGiveTheSentenceOnlyThroughTheLoader() async {
-        for raters in [0, 1, 2] {
+    func testRatersBelowTheMinimumGiveTheSentenceOnlyThroughTheLoader() async {
+        for raters in [0, 1, CommunityState.minimumRaters - 1] {
             for status in [API.CommunityStatus.ok, .overallOnly] {
                 let loader = CommunityLoader(reader: FakeAggregate(body: body(status: status, raters: raters)))
                 let state = await loader.state(forBean: beanID, entitlement: entitled)
@@ -37,33 +37,45 @@ final class NotEnoughRatersTests: XCTestCase {
         XCTAssertTrue(isSentenceOnly(answered))
     }
 
+    func testTheMinimumIsTheContractsMinimumForRaterTotal() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let yaml = try String(contentsOf: root.appendingPathComponent("contracts/openapi.yaml"), encoding: .utf8)
+        let lines = yaml.components(separatedBy: "\n")
+        let start = try XCTUnwrap(lines.firstIndex { $0 == "    RaterTotal:" }, "RaterTotal is not in the contract")
+        let minimumLine = try XCTUnwrap(lines[start...].prefix(8).first { $0.trimmingCharacters(in: .whitespaces).hasPrefix("minimum:") })
+        let value = minimumLine.split(separator: ":").last.flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+        XCTAssertEqual(CommunityState.minimumRaters, value, "the app's minimum differs from RaterTotal.minimum in the contract")
+    }
+
     func testTheCommunityThresholdShowsTheNumber() async {
-        XCTAssertEqual(CommunityState.minimumRaters, 3)
-        let loader = CommunityLoader(reader: FakeAggregate(body: body(status: .overallOnly, raters: 3)))
+        let loader = CommunityLoader(reader: FakeAggregate(body: body(status: .overallOnly, raters: CommunityState.minimumRaters)))
         let state = await loader.state(forBean: beanID, entitlement: entitled)
-        XCTAssertEqual(state.overall, CommunityValue(mean: 4.1, raters: 3))
+        XCTAssertEqual(state.overall, CommunityValue(mean: 4.1, raters: CommunityState.minimumRaters))
     }
 
     func testTheBeanPageGivesTheSentenceAndTheShelfTagNothingBelowTheThreshold() {
-        for raters in [0, 1, 2] {
+        for raters in [0, 1, CommunityState.minimumRaters - 1] {
             XCTAssertEqual(BeanPageState.state(from: body(status: .overallOnly, raters: raters), entitlement: entitled), .notEnoughRatings)
             let item = API.ShelfCommunityItem(beanId: beanID, status: .ok, verified: true, overall: 4.1, raters: raters)
             XCTAssertNil(ShelfCommunityTag.tag(from: item, paid: true), "\(raters) raters: no tag under the bag")
         }
-        let three = API.ShelfCommunityItem(beanId: beanID, status: .ok, verified: true, overall: 4.1, raters: 3)
-        guard case .numbers(let numbers)? = ShelfCommunityTag.tag(from: three, paid: true) else {
-            return XCTFail("3 raters show the number")
+        let enough = API.ShelfCommunityItem(beanId: beanID, status: .ok, verified: true, overall: 4.1, raters: CommunityState.minimumRaters)
+        guard case .numbers(let numbers)? = ShelfCommunityTag.tag(from: enough, paid: true) else {
+            return XCTFail("the minimum of raters shows the number")
         }
-        XCTAssertEqual(numbers.raters, 3)
-        guard case .numbers = BeanPageState.state(from: body(status: .overallOnly, raters: 3), entitlement: entitled) else {
-            return XCTFail("3 raters show the number on the bean page")
+        XCTAssertEqual(numbers.raters, CommunityState.minimumRaters)
+        guard case .numbers = BeanPageState.state(from: body(status: .overallOnly, raters: CommunityState.minimumRaters), entitlement: entitled) else {
+            return XCTFail("the minimum of raters shows the number on the bean page")
         }
     }
 
     func testRankingsNeverShowAPlaceUnderTheThreshold() async throws {
         let page = API.RankingPage(status: .ok, items: [
-            API.RankingItem(beanId: beanID, overall: 4.5, raters: 2),
-            API.RankingItem(beanId: "01JD00000000000000000000B2", overall: 4.0, raters: 3)
+            API.RankingItem(beanId: beanID, overall: 4.5, raters: CommunityState.minimumRaters - 1),
+            API.RankingItem(beanId: "01JD00000000000000000000B2", overall: 4.0, raters: CommunityState.minimumRaters)
         ])
         let model = ExploreRankingsModel(reader: StubRankings(page: page), names: ExploreNames())
         await model.load(entitlement: entitled)
@@ -72,7 +84,7 @@ final class NotEnoughRatersTests: XCTestCase {
     }
 
     func testAPageOfPlacesAllUnderTheThresholdIsNotEmptyWhileACursorRemains() async throws {
-        let page = API.RankingPage(status: .ok, items: [API.RankingItem(beanId: beanID, overall: 4.5, raters: 2)], nextCursor: "next")
+        let page = API.RankingPage(status: .ok, items: [API.RankingItem(beanId: beanID, overall: 4.5, raters: CommunityState.minimumRaters - 1)], nextCursor: "next")
         let model = ExploreRankingsModel(reader: StubRankings(page: page), names: ExploreNames())
         await model.load(entitlement: entitled)
         XCTAssertTrue(model.rows.isEmpty)

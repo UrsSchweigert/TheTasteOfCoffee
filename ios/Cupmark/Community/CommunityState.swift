@@ -26,7 +26,7 @@ enum CommunityState: Equatable, Sendable {
 
     /// The fewest raters behind any number the app shows (invariant 4; the server enforces it, the
     /// app refuses a body that says otherwise).
-    static let minimumRaters = 3
+    static let minimumRaters = 5
 
     /// The state for a 200 answer. `entitlement` is what the device knows; nil, free and expired
     /// show the overall only even if a body held more (give-to-get, T11), so the device never

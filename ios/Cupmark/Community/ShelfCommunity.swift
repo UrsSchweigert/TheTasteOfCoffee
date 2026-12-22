@@ -31,7 +31,7 @@ enum ShelfCommunityTag: Equatable, Sendable {
     }
 
     /// The tag for one item of the server's answer, nil for an empty slot: `not_enough_ratings`, a body that names fewer
-    /// than 3 raters (owner, 2026-12-18: under the bags nothing shows for too few raters, no sentence and no number, and
+    /// than the minimum of raters (owner, 2026-12-18: under the bags nothing shows for too few raters, no sentence and no number, and
     /// the row keeps its place), `not_available`, and a body that breaks the contract (a mean off the scale, no overall).
     /// `paid` is what the device knows; the device never widens what the server sent.
     static func tag(from item: API.ShelfCommunityItem, paid: Bool) -> ShelfCommunityTag? {

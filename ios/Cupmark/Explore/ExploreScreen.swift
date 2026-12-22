@@ -101,7 +101,7 @@ struct ExploreScreen: View {
         .cardRow()
     }
 
-    /// "Shown when at least 3 people rated", once for the whole screen, and how fresh the numbers are.
+    /// "Shown when at least 5 people rated", once for the whole screen, and how fresh the numbers are.
     private var notesSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 4) {

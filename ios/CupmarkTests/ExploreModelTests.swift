@@ -369,9 +369,9 @@ final class ExploreModelTests: XCTestCase {
     }
 
     func testAPartTheServerWithheldIsAbsent() throws {
-        let body = API.Community(status: .ok, verified: true, overall: 3.7, raters: 5, criteria: criteria())
+        let body = API.Community(status: .ok, verified: true, overall: 3.7, raters: CommunityState.minimumRaters, criteria: criteria())
         let shown = try XCTUnwrap(numbers(BeanPageState.state(from: body, entitlement: subscribed)))
-        XCTAssertEqual(shown.raters, 5)
+        XCTAssertEqual(shown.raters, CommunityState.minimumRaters)
         XCTAssertNil(shown.flavourNotes)
         XCTAssertNil(shown.buyAgainShare)
         XCTAssertTrue(shown.intensities.isEmpty)
@@ -394,13 +394,13 @@ final class ExploreModelTests: XCTestCase {
         XCTAssertEqual(numbers(BeanPageState.state(from: giveToGet, entitlement: free))?.isOverallOnly, true)
     }
 
-    func testTwoRatersShowNoNumberAndThreeAndFourDo() {
-        XCTAssertEqual(BeanPageState.state(from: fullBody(raters: 2), entitlement: subscribed), .notEnoughRatings)
-        XCTAssertNotNil(numbers(BeanPageState.state(from: fullBody(raters: 3), entitlement: subscribed)))
-        XCTAssertNotNil(numbers(BeanPageState.state(from: fullBody(raters: 4), entitlement: subscribed)))
+    func testBelowTheMinimumOfRatersShowsNoNumberAndTheMinimumDoes() {
+        XCTAssertEqual(BeanPageState.state(from: fullBody(raters: CommunityState.minimumRaters - 1), entitlement: subscribed), .notEnoughRatings)
+        XCTAssertNotNil(numbers(BeanPageState.state(from: fullBody(raters: CommunityState.minimumRaters), entitlement: subscribed)))
+        XCTAssertNotNil(numbers(BeanPageState.state(from: fullBody(raters: CommunityState.minimumRaters + 1), entitlement: subscribed)))
         // Give-to-get overall only: the same threshold.
-        XCTAssertEqual(BeanPageState.state(from: API.Community(status: .overallOnly, verified: true, overall: 3.7, raters: 2), entitlement: free), .notEnoughRatings)
-        XCTAssertEqual(numbers(BeanPageState.state(from: API.Community(status: .overallOnly, verified: true, overall: 3.7, raters: 3), entitlement: free))?.isOverallOnly, true)
+        XCTAssertEqual(BeanPageState.state(from: API.Community(status: .overallOnly, verified: true, overall: 3.7, raters: CommunityState.minimumRaters - 1), entitlement: free), .notEnoughRatings)
+        XCTAssertEqual(numbers(BeanPageState.state(from: API.Community(status: .overallOnly, verified: true, overall: 3.7, raters: CommunityState.minimumRaters), entitlement: free))?.isOverallOnly, true)
         XCTAssertEqual(BeanPageState.state(from: API.Community(status: .notEnoughRatings), entitlement: subscribed), .notEnoughRatings)
         XCTAssertEqual(BeanPageState.state(from: API.Community(status: .notAvailable), entitlement: subscribed), .notAvailable)
     }

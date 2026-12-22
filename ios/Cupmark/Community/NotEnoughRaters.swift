@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The words of the honest empty state (ADR 0083 point a): where a community number would show and fewer people rated
 /// than the minimum (ADR 0079), the screen says "Not enough raters yet" and puts the person's own rating beside it.
-/// Never a count, never "x of 3", no bar that fills, in any language: a count of 1 or 2 hints at who rated. Nothing here
+/// Never a count, never "x of 5", no bar that fills, in any language: a count below the minimum hints at who rated. Nothing here
 /// takes a rater count, so no screen can pass one on.
 enum NotEnoughRaters {
     /// "3.5", the person's own mean in the shown locale.

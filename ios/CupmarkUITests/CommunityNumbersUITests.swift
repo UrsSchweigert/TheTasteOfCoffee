@@ -131,17 +131,17 @@ final class CommunityNumbersUITests: XCTestCase {
         XCTAssertTrue((withCommunity.firstMatch.value as? String ?? "").contains("Community average 3.7 of 5, from 12 raters"))
     }
 
-    /// A bean under 3 raters says so and shows no number.
+    /// A bean under the minimum of raters says so and shows no number.
     @MainActor
-    func testABeanUnderThreeRatersSaysNotEnoughRatingsYet() throws {
-        let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "subscribed", communityArgument, "not-enough"])
+    func testABeanUnderTheMinimumOfRatersSaysNotEnoughRatingsYet() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "subscribed", communityArgument, "below-minimum"])
         XCTAssertTrue(openBagWithAverages(app), "the bag with averages did not open")
         let sentence = element("coffee-averages-community-not-enough", in: app)
         XCTAssertTrue(sentence.waitForExistence(timeout: 15), "no 'not enough ratings' line")
         XCTAssertEqual(sentence.label, "Not enough raters yet")
         XCTAssertFalse(sentence.label.contains(where: \.isNumber), "a count in the sentence")
         let withCommunity = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND value CONTAINS %@", "coffee-average-row", "Community"))
-        XCTAssertEqual(withCommunity.count, 0, "a number is shown for a bean under 3 raters")
+        XCTAssertEqual(withCommunity.count, 0, "a number is shown for a bean under the minimum of raters")
     }
 
     /// No answer from the server (the stub's 503, as offline): nothing community shows and the averages still do.
@@ -174,7 +174,7 @@ final class CommunityNumbersUITests: XCTestCase {
         XCTAssertNotNil(value.range(of: #"Community [^;]+ \d+(\.\d)? of 5"#, options: .regularExpression), "the diagram reads '\(value)'")
         above.terminate()
 
-        let below = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "subscribed", communityArgument, "not-enough"])
+        let below = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "subscribed", communityArgument, "below-minimum"])
         XCTAssertTrue(openBagWithAverages(below), "the bag with averages did not open")
         XCTAssertTrue(element("coffee-averages-community-not-enough", in: below).waitForExistence(timeout: 15), "no 'not enough ratings' line")
         let ownOnly = element("criteria-radar", in: below)
