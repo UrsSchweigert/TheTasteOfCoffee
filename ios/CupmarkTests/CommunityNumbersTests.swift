@@ -63,27 +63,26 @@ final class CommunityNumbersTests: XCTestCase {
         XCTAssertEqual(CommunityState.state(from: API.Community(status: .ok, raters: 8), entitlement: entitled), .hidden)
     }
 
-    func testABeanUnderThreeRatersSaysNotEnoughRatingsAndNeverShowsANumber() {
+    func testABeanUnderTheMinimumOfRatersSaysNotEnoughRatingsAndNeverShowsANumber() {
         XCTAssertEqual(CommunityState.state(from: API.Community(status: .notEnoughRatings), entitlement: entitled), .notEnoughRatings)
-        // A body that says 2 raters with numbers breaks invariant 4: the app shows none of them.
+        // A body that says too few raters with numbers breaks invariant 4: the app shows none of them.
         for entitlement: Entitlement? in [entitled, .free] {
-            let state = CommunityState.state(from: okBody(raters: 2), entitlement: entitlement)
+            let state = CommunityState.state(from: okBody(raters: CommunityState.minimumRaters - 1), entitlement: entitlement)
             XCTAssertEqual(state, .notEnoughRatings)
             XCTAssertTrue(state.values.isEmpty)
         }
-        XCTAssertEqual(CommunityState.minimumRaters, 3)
-        // 3 and 4 raters are enough.
-        for raters in [3, 4] {
+        // The minimum and one more are enough.
+        for raters in [CommunityState.minimumRaters, CommunityState.minimumRaters + 1] {
             XCTAssertEqual(CommunityState.state(from: okBody(raters: raters), entitlement: entitled).values[.overall]?.raters, raters)
         }
     }
 
-    func testTheGiveToGetOverallOnlyAnswerNeedsThreeRatersToo() {
-        for raters in [3, 4] {
+    func testTheGiveToGetOverallOnlyAnswerNeedsTheMinimumOfRatersToo() {
+        for raters in [CommunityState.minimumRaters, CommunityState.minimumRaters + 1] {
             let body = API.Community(status: .overallOnly, verified: true, overall: 3.2, raters: raters)
             XCTAssertEqual(CommunityState.state(from: body, entitlement: .free).values, [.overall: CommunityValue(mean: 3.2, raters: raters)])
         }
-        let two = API.Community(status: .overallOnly, verified: true, overall: 3.2, raters: 2)
+        let two = API.Community(status: .overallOnly, verified: true, overall: 3.2, raters: CommunityState.minimumRaters - 1)
         XCTAssertEqual(CommunityState.state(from: two, entitlement: .free), .notEnoughRatings)
     }
 

@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// - Paid: the bag's name and "Community", the overall large with the number of raters, "Would buy again" and up to three
 ///   most-picked flavour notes as plain chips, a closed "Details" group with the criteria, intensities, method breakdown
-///   and recipe ranges of the bean page, and the line about 3 raters.
+///   and recipe ranges of the bean page, and the line about the minimum of raters.
 /// - Free with a rated coffee (give-to-get): the head, the overall and the locked outline with "View plans".
 ///
 /// Every number is the server's. The panel is one container for VoiceOver named "Community for <coffee>"; when it opens,

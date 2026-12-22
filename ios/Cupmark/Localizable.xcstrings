@@ -7076,19 +7076,19 @@
       }
     },
     "onboarding.consent.message" : {
-      "comment" : "Consent page: what is shared if the user agrees. Must stay plain and exact: ratings with method and recipe values, no identity, shown only from 3 raters; all rated brews count, earlier ones too; turning off removes them at the next successful nightly update; figures usually up to a day old (ADR 0035).",
+      "comment" : "Consent page: what is shared if the user agrees. Must stay plain and exact: ratings with method and recipe values, no identity, shown only from 5 raters; all rated brews count, earlier ones too; turning off removes them at the next successful nightly update; figures usually up to a day old (ADR 0035).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mokiva kann für jeden Kaffee Werte der Community zeigen, etwa durchschnittliche Bewertungen und die häufigsten Aromen. Diese Werte sehen Abonnentinnen und Abonnenten sowie Personen, die denselben Kaffee bewertet haben. Wenn du zustimmst, fließen alle deine bewerteten Brews in diese Werte ein, auch frühere, solange das Teilen an ist, zusammen mit der Zubereitungsart und den Rezeptwerten, aber nie mit deinem Namen oder deinem Konto. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 3 verschiedene Personen bewertet haben. Schaltest du das Teilen aus, werden deine Bewertungen bei der nächsten erfolgreichen nächtlichen Aktualisierung wieder entfernt. Die Werte sind in der Regel bis zu einen Tag alt."
+            "value" : "Mokiva kann für jeden Kaffee Werte der Community zeigen, etwa durchschnittliche Bewertungen und die häufigsten Aromen. Diese Werte sehen Abonnentinnen und Abonnenten sowie Personen, die denselben Kaffee bewertet haben. Wenn du zustimmst, fließen alle deine bewerteten Brews in diese Werte ein, auch frühere, solange das Teilen an ist, zusammen mit der Zubereitungsart und den Rezeptwerten, aber nie mit deinem Namen oder deinem Konto. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 5 verschiedene Personen bewertet haben. Schaltest du das Teilen aus, werden deine Bewertungen bei der nächsten erfolgreichen nächtlichen Aktualisierung wieder entfernt. Die Werte sind in der Regel bis zu einen Tag alt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mokiva can show community figures for each coffee, such as average scores and the most common flavour notes. Subscribers, and people who rated the same coffee, see these figures. If you agree, then while sharing is on all your rated brews, including earlier ones, are counted into them, together with the brew method and recipe values, but never with your name or account. A coffee's figures are shown only once at least 3 different people have rated it. If you turn sharing off, your ratings are removed again at the next successful nightly update. The figures are usually up to a day old."
+            "value" : "Mokiva can show community figures for each coffee, such as average scores and the most common flavour notes. Subscribers, and people who rated the same coffee, see these figures. If you agree, then while sharing is on all your rated brews, including earlier ones, are counted into them, together with the brew method and recipe values, but never with your name or account. A coffee's figures are shown only once at least 5 different people have rated it. If you turn sharing off, your ratings are removed again at the next successful nightly update. The figures are usually up to a day old."
           }
         }
       }
@@ -9242,13 +9242,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solange eingeschaltet, fließen deine Bewertungen mit Zubereitungsart und Rezeptwerten ohne deinen Namen und ohne dein Konto in die Werte der Community für jeden Kaffee ein. Diese Werte sehen Abonnentinnen und Abonnenten sowie Personen, die denselben Kaffee bewertet haben. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 3 verschiedene Personen bewertet haben. Sonst wird nichts geteilt. Wenn du das Teilen ausschaltest, werden deine Bewertungen bei der nächsten erfolgreichen nächtlichen Aktualisierung aus den Werten entfernt. Schaltest du es ein, jetzt oder später wieder, zählen alle deine bewerteten Brews, auch frühere. Wenn du einen Brew oder dein Konto löschst, werden die zugehörigen Bewertungen ebenfalls bei der nächsten erfolgreichen nächtlichen Aktualisierung entfernt. Die Werte sind in der Regel bis zu einen Tag alt. Regal, Brews, Rezepte und Statistik funktionieren in beiden Fällen gleich."
+            "value" : "Solange eingeschaltet, fließen deine Bewertungen mit Zubereitungsart und Rezeptwerten ohne deinen Namen und ohne dein Konto in die Werte der Community für jeden Kaffee ein. Diese Werte sehen Abonnentinnen und Abonnenten sowie Personen, die denselben Kaffee bewertet haben. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 5 verschiedene Personen bewertet haben. Sonst wird nichts geteilt. Wenn du das Teilen ausschaltest, werden deine Bewertungen bei der nächsten erfolgreichen nächtlichen Aktualisierung aus den Werten entfernt. Schaltest du es ein, jetzt oder später wieder, zählen alle deine bewerteten Brews, auch frühere. Wenn du einen Brew oder dein Konto löschst, werden die zugehörigen Bewertungen ebenfalls bei der nächsten erfolgreichen nächtlichen Aktualisierung entfernt. Die Werte sind in der Regel bis zu einen Tag alt. Regal, Brews, Rezepte und Statistik funktionieren in beiden Fällen gleich."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "While on, your ratings, with their brew method and recipe values, are counted without your name or account into community figures for each coffee. Subscribers, and people who rated the same coffee, see these figures. A coffee's figures are shown only once at least 3 different people have rated it. Nothing else is shared. Turning sharing off removes your ratings from the figures at the next successful nightly update. Turning it on, now or again later, counts all your rated brews, including earlier ones. Deleting a brew, or your account, removes its ratings the same way. The figures are usually up to a day old. Your shelf, brews, recipes and statistics work the same whether sharing is on or off."
+            "value" : "While on, your ratings, with their brew method and recipe values, are counted without your name or account into community figures for each coffee. Subscribers, and people who rated the same coffee, see these figures. A coffee's figures are shown only once at least 5 different people have rated it. Nothing else is shared. Turning sharing off removes your ratings from the figures at the next successful nightly update. Turning it on, now or again later, counts all your rated brews, including earlier ones. Deleting a brew, or your account, removes its ratings the same way. The figures are usually up to a day old. Your shelf, brews, recipes and statistics work the same whether sharing is on or off."
           }
         }
       }
@@ -16609,19 +16609,19 @@
       }
     },
     "paywall.coverage" : {
-      "comment" : "Honest note that most coffees have no community data yet (the 3-rater rule, docs/08).",
+      "comment" : "Honest note that most coffees have no community data yet (the 5-rater rule, docs/08).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community-Daten gibt es nur zu Kaffees mit mindestens 3 Bewertenden, deshalb haben viele Kaffees noch keine."
+            "value" : "Community-Daten gibt es nur zu Kaffees mit mindestens 5 Bewertenden, deshalb haben viele Kaffees noch keine."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community data appears only for coffees with at least 3 raters, so many coffees have none yet."
+            "value" : "Community data appears only for coffees with at least 5 raters, so many coffees have none yet."
           }
         }
       }
@@ -18499,7 +18499,7 @@
       }
     },
     "community.not_enough" : {
-      "comment" : "The one honest empty state of community numbers: fewer people rated than the minimum. Never a count, never x of 3.",
+      "comment" : "The one honest empty state of community numbers: fewer people rated than the minimum. Never a count, never x of 5.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -18841,19 +18841,19 @@
       }
     },
     "explore.min_raters" : {
-      "comment" : "Explore and the bean page, one line for the whole screen: parts show only from 3 raters.",
+      "comment" : "Explore and the bean page, one line for the whole screen: parts show only from 5 raters.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gezeigt, sobald mindestens 3 Personen bewertet haben."
+            "value" : "Gezeigt, sobald mindestens 5 Personen bewertet haben."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shown when at least 3 people rated."
+            "value" : "Shown when at least 5 people rated."
           }
         }
       }
@@ -19315,31 +19315,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community: die mittlere Hälfte des bestbewerteten Viertels der Tassen mit dieser Methode, jeweils von mindestens 3 Bewertenden. Referenz: typische Zahlen veröffentlichter Rezepte der Methode, keine Bewertungen und keine Community-Daten."
+            "value" : "Community: die mittlere Hälfte des bestbewerteten Viertels der Tassen mit dieser Methode, jeweils von mindestens 5 Bewertenden. Referenz: typische Zahlen veröffentlichter Rezepte der Methode, keine Bewertungen und keine Community-Daten."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community: the middle half of the top-scoring quarter of cups with this method, each from at least 3 raters. Reference: typical numbers of published recipes for the method, not ratings and not community data."
+            "value" : "Community: the middle half of the top-scoring quarter of cups with this method, each from at least 5 raters. Reference: typical numbers of published recipes for the method, not ratings and not community data."
           }
         }
       }
     },
     "explore.recipes.footer" : {
-      "comment" : "Bean page, under the recipe section: the community ranges need at least 3 raters; the server sends no rater count (ADR 0047). At most 2 lines on the smallest phone.",
+      "comment" : "Bean page, under the recipe section: the community ranges need at least 5 raters; the server sends no rater count (ADR 0047). At most 2 lines on the smallest phone.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community-Bereiche stammen von jeweils mindestens 3 Bewertenden."
+            "value" : "Community-Bereiche stammen von jeweils mindestens 5 Bewertenden."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community ranges come from at least 3 raters each."
+            "value" : "Community ranges come from at least 5 raters each."
           }
         }
       }
@@ -25552,13 +25552,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Andere sehen nur zusammengefasste Werte, und erst wenn einen Kaffee mindestens 3 verschiedene Personen bewertet haben. Abonnentinnen und Abonnenten sehen alle. Ohne Abo siehst du den Gesamtwert eines Kaffees nur für Kaffees, die du selbst bewertet hast."
+            "value" : "Andere sehen nur zusammengefasste Werte, und erst wenn einen Kaffee mindestens 5 verschiedene Personen bewertet haben. Abonnentinnen und Abonnenten sehen alle. Ohne Abo siehst du den Gesamtwert eines Kaffees nur für Kaffees, die du selbst bewertet hast."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Others see only combined numbers, and only once at least 3 different people have rated a coffee. Subscribers see all of them. Without a subscription you see a coffee's overall score only for coffees you rated yourself."
+            "value" : "Others see only combined numbers, and only once at least 5 different people have rated a coffee. Subscribers see all of them. Without a subscription you see a coffee's overall score only for coffees you rated yourself."
           }
         }
       }
@@ -25570,13 +25570,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nie sichtbar für andere: dein Name, eine einzelne Bewertung oder etwas pro Person. Röstereien bekommen nur zusammengefasste Werte von mindestens 3 Personen, nichts über dich."
+            "value" : "Nie sichtbar für andere: dein Name, eine einzelne Bewertung oder etwas pro Person. Röstereien bekommen nur zusammengefasste Werte von mindestens 5 Personen, nichts über dich."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Never shown to anyone: your name, a single rating or anything per person. Roasters get combined numbers of at least 3 people, nothing about you."
+            "value" : "Never shown to anyone: your name, a single rating or anything per person. Roasters get combined numbers of at least 5 people, nothing about you."
           }
         }
       }
@@ -25606,13 +25606,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mokiva hat für jeden Kaffee Werte der Community: Durchschnittsbewertungen, die häufigsten Aromen, Top-Rezepte und Ranglisten. Es gibt sie, weil die Kaffees und Bewertungen aller in eine gemeinsame Datenbank fließen. Dazu gehören deine Kaffees und deine bewerteten Brews, auch frühere, zusammen mit der Zubereitungsart und den Rezeptwerten. Nie dazu gehören dein Name oder dein Konto.\n\nNiemand sieht Namen, Daten einer einzelnen Person oder eine einzelne Bewertung. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 3 verschiedene Personen bewertet haben. Abonnentinnen und Abonnenten sehen alle Community-Werte, auch Top-Rezepte und Ranglisten. Wer kein Abo hat, sieht den Gesamtwert eines Kaffees nur für Kaffees, die er oder sie selbst bewertet hat. Die Werte werden jede Nacht neu berechnet und sind in der Regel bis zu einen Tag alt.\n\nWir nutzen die zusammengefassten Werte auch, um Kaffees zu bewerten und um mit Röstereien über Angebote und Rabatte zu verhandeln. Röstereien bekommen nie persönliche Daten oder Daten einzelner Personen, nur zusammengefasste Werte von mindestens 3 Personen.\n\nDein eigenes Tagebuch, deine Statistik, die Einstellhilfe, der Coach und der Export funktionieren genauso, egal ob deine Bewertungen in den gemeinsamen Werten sind. Abonnentinnen und Abonnenten können das Teilen in den Einstellungen ausschalten. Diese Wahl gilt, solange das Abo läuft."
+            "value" : "Mokiva hat für jeden Kaffee Werte der Community: Durchschnittsbewertungen, die häufigsten Aromen, Top-Rezepte und Ranglisten. Es gibt sie, weil die Kaffees und Bewertungen aller in eine gemeinsame Datenbank fließen. Dazu gehören deine Kaffees und deine bewerteten Brews, auch frühere, zusammen mit der Zubereitungsart und den Rezeptwerten. Nie dazu gehören dein Name oder dein Konto.\n\nNiemand sieht Namen, Daten einer einzelnen Person oder eine einzelne Bewertung. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 5 verschiedene Personen bewertet haben. Abonnentinnen und Abonnenten sehen alle Community-Werte, auch Top-Rezepte und Ranglisten. Wer kein Abo hat, sieht den Gesamtwert eines Kaffees nur für Kaffees, die er oder sie selbst bewertet hat. Die Werte werden jede Nacht neu berechnet und sind in der Regel bis zu einen Tag alt.\n\nWir nutzen die zusammengefassten Werte auch, um Kaffees zu bewerten und um mit Röstereien über Angebote und Rabatte zu verhandeln. Röstereien bekommen nie persönliche Daten oder Daten einzelner Personen, nur zusammengefasste Werte von mindestens 5 Personen.\n\nDein eigenes Tagebuch, deine Statistik, die Einstellhilfe, der Coach und der Export funktionieren genauso, egal ob deine Bewertungen in den gemeinsamen Werten sind. Abonnentinnen und Abonnenten können das Teilen in den Einstellungen ausschalten. Diese Wahl gilt, solange das Abo läuft."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mokiva has community numbers for each coffee: average scores, the most common flavour notes, top recipes and rankings. They exist because everybody's coffees and ratings go into one common database. That includes your coffees and your rated brews, also earlier ones, together with the brew method and the recipe values. It never includes your name or your account.\n\nNobody sees names, data of a single person or a single rating. A coffee's numbers are shown only once at least 3 different people have rated it. Subscribers see all the community numbers, including top recipes and rankings. People without a subscription see a coffee's overall score only for coffees they rated themselves. The numbers are rebuilt every night and are usually up to a day old.\n\nWe also use the combined numbers to evaluate coffees and to negotiate deals and discounts with roasters. Roasters never get personal or per-person data, only combined numbers of at least 3 people.\n\nYour own log, your statistics, Dial-in help, the coach and the export work the same whether or not your ratings are in the common numbers. Subscribers can switch sharing off in Settings. That choice lasts as long as the subscription."
+            "value" : "Mokiva has community numbers for each coffee: average scores, the most common flavour notes, top recipes and rankings. They exist because everybody's coffees and ratings go into one common database. That includes your coffees and your rated brews, also earlier ones, together with the brew method and the recipe values. It never includes your name or your account.\n\nNobody sees names, data of a single person or a single rating. A coffee's numbers are shown only once at least 5 different people have rated it. Subscribers see all the community numbers, including top recipes and rankings. People without a subscription see a coffee's overall score only for coffees they rated themselves. The numbers are rebuilt every night and are usually up to a day old.\n\nWe also use the combined numbers to evaluate coffees and to negotiate deals and discounts with roasters. Roasters never get personal or per-person data, only combined numbers of at least 5 people.\n\nYour own log, your statistics, Dial-in help, the coach and the export work the same whether or not your ratings are in the common numbers. Subscribers can switch sharing off in Settings. That choice lasts as long as the subscription."
           }
         }
       }
@@ -25642,13 +25642,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Kaffees und Bewertungen sind Teil der Community-Werte. Niemand sieht deinen Namen oder eine einzelne Bewertung, und Werte gibt es erst ab 3 Personen. Abonnentinnen und Abonnenten können das Teilen ausschalten. Im kostenlosen ersten Monat ist das Teilen für alle an."
+            "value" : "Deine Kaffees und Bewertungen sind Teil der Community-Werte. Niemand sieht deinen Namen oder eine einzelne Bewertung, und Werte gibt es erst ab 5 Personen. Abonnentinnen und Abonnenten können das Teilen ausschalten. Im kostenlosen ersten Monat ist das Teilen für alle an."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your coffees and ratings are part of the community numbers. Nobody sees your name or a single rating, and numbers are shown only for at least 3 people. Subscribers can switch sharing off. In the free first month sharing is on for everyone."
+            "value" : "Your coffees and ratings are part of the community numbers. Nobody sees your name or a single rating, and numbers are shown only for at least 5 people. Subscribers can switch sharing off. In the free first month sharing is on for everyone."
           }
         }
       }
@@ -25750,13 +25750,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ab jetzt fließen die Kaffees und Bewertungen aller in die gemeinsame Datenbank, auch deine. Andere sehen nur zusammengefasste Werte, von mindestens 3 verschiedenen Personen, nie deinen Namen oder eine einzelne Bewertung. Abonnentinnen und Abonnenten sehen alle; ohne Abo siehst du den Gesamtwert eines Kaffees nur für Kaffees, die du selbst bewertet hast. Röstereien bekommen nur zusammengefasste Werte von mindestens 3 Personen. Abonnentinnen und Abonnenten können das Teilen in den Einstellungen ausschalten. Dein Tagebuch, deine Statistik und der Export funktionieren wie bisher."
+            "value" : "Ab jetzt fließen die Kaffees und Bewertungen aller in die gemeinsame Datenbank, auch deine. Andere sehen nur zusammengefasste Werte, von mindestens 5 verschiedenen Personen, nie deinen Namen oder eine einzelne Bewertung. Abonnentinnen und Abonnenten sehen alle; ohne Abo siehst du den Gesamtwert eines Kaffees nur für Kaffees, die du selbst bewertet hast. Röstereien bekommen nur zusammengefasste Werte von mindestens 5 Personen. Abonnentinnen und Abonnenten können das Teilen in den Einstellungen ausschalten. Dein Tagebuch, deine Statistik und der Export funktionieren wie bisher."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "From now on everybody's coffees and ratings go into the common database, including yours. Others see only combined numbers, from at least 3 different people, never your name or a single rating. Subscribers see all of them; without a subscription you see a coffee's overall score only for coffees you rated yourself. Roasters get only combined numbers of at least 3 people. Subscribers can switch sharing off in Settings. Your own log, statistics and export work as before."
+            "value" : "From now on everybody's coffees and ratings go into the common database, including yours. Others see only combined numbers, from at least 5 different people, never your name or a single rating. Subscribers see all of them; without a subscription you see a coffee's overall score only for coffees you rated yourself. Roasters get only combined numbers of at least 5 people. Subscribers can switch sharing off in Settings. Your own log, statistics and export work as before."
           }
         }
       }
@@ -25822,13 +25822,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Kaffees und Bewertungen fließen jetzt in die Community-Werte, ohne Namen und nur ab 3 Personen."
+            "value" : "Deine Kaffees und Bewertungen fließen jetzt in die Community-Werte, ohne Namen und nur ab 5 Personen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your coffees and ratings now go into the community numbers, with no names and only for at least 3 people."
+            "value" : "Your coffees and ratings now go into the community numbers, with no names and only for at least 5 people."
           }
         }
       }
@@ -27190,6 +27190,42 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "Community-Werte erscheinen jetzt, sobald 5 Personen einen Kaffee bewertet haben, vorher waren es 3."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community numbers now appear once 5 people have rated a coffee, up from 3."
+          }
+        }
+      }
+    },
+    "whats_new.r77.line2" : {
+      "comment" : "What's new, line 2 of release 77.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So kann niemand aus einer Zahl leicht auf eine einzelne Bewertung schließen. Am Anfang haben weniger Kaffees Zahlen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This makes it harder to work out a single rating from a number. At the start fewer coffees have numbers."
+          }
+        }
+      }
+    },
+    "whats_new.r78.line1" : {
+      "comment" : "What's new, line 1 of release 78.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
             "value" : "Im Hintergrund kann die App jetzt ein paar weitere deiner Einstellungen auf diesem iPhone speichern."
           }
         },
@@ -27201,8 +27237,8 @@
         }
       }
     },
-    "whats_new.r77.line2" : {
-      "comment" : "What's new, line 2 of release 77.",
+    "whats_new.r78.line2" : {
+      "comment" : "What's new, line 2 of release 78.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {

@@ -246,6 +246,10 @@ enum UITestCommunityMode: String, Sendable {
     case overallOnly = "overall-only"
     /// Status `not_enough_ratings`: no number.
     case notEnough = "not-enough"
+    /// Status `ok` with one rater fewer than the minimum, as an old cached or wrongly stubbed body: the app shows no number.
+    case belowMinimum = "below-minimum"
+    /// Status `ok` with exactly the minimum of raters: the numbers show.
+    case atMinimum = "at-minimum"
     /// 403 `entitlement_required`.
     case forbidden
 
@@ -283,6 +287,12 @@ enum UITestCommunityMode: String, Sendable {
             return (200, (try? encoder.encode(API.Community(status: .notEnoughRatings))) ?? Data())
         case .overallOnly:
             return (200, (try? encoder.encode(API.Community(status: .overallOnly, verified: verified, overall: 3.7, raters: 12))) ?? Data())
+        case .belowMinimum:
+            let body = API.Community(status: .ok, verified: verified, overall: 3.7, raters: CommunityState.minimumRaters - 1)
+            return (200, (try? encoder.encode(body)) ?? Data())
+        case .atMinimum:
+            let body = API.Community(status: .ok, verified: verified, overall: 3.7, raters: CommunityState.minimumRaters)
+            return (200, (try? encoder.encode(body)) ?? Data())
         case .full:
             let stats = { (mean: Double) in API.CriterionStats(mean: mean, spread: 0.6) }
             let criteria = API.CommunityCriteria(

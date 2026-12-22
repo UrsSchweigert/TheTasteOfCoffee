@@ -460,8 +460,15 @@
     {
       "release": 77,
       "date": "2026-12-22",
-      "tasks": ["M22-T7"],
+      "tasks": ["M21-T7", "M21-T8"],
+      "requires": "sharing_always_on",
       "lines": ["whats_new.r77.line1", "whats_new.r77.line2"]
+    },
+    {
+      "release": 78,
+      "date": "2026-12-22",
+      "tasks": ["M22-T7"],
+      "lines": ["whats_new.r78.line1", "whats_new.r78.line2"]
     }
   ]
 }

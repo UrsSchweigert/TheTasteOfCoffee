@@ -7801,6 +7801,30 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - API minor version rises; export columns for the new fields; generated zod schemas, export columns and `ios/Cupmark/Generated/API.swift` regenerated, not edited by hand; no new string field.
   - Tests: contract tests for optional fields, absent means false, a string version is refused, a client-written date is 400; `scripts/ios-api.test.mjs`; `scripts/check-no-free-text.sh`.
 
+### M21-T7 iOS: the one constant, the texts and the empty states
+- status: done
+- owner: ios-engineer
+- batch: with M21-T8 (one macOS run)
+- depends: M21-T2, M21-T3
+- implements: ADR 0111; docs/04 (community numbers); ADR 0098
+- acceptance:
+  - `CommunityState.minimumRaters` is the only number in the app for this rule: it equals `RaterTotal.minimum` of the contract (a unit test reads `contracts/openapi.yaml` or the generated value and fails on a mismatch); `ShelfCommunity`, `ExploreBeanModel` and `ExploreRankingsModel` keep using it; no other `>= 3` for this rule (search).
+  - Every string and comment that names the number says 5 in en and de (du form): the not-enough-ratings sentence, "Shown when at least 5 people rated.", the recipe-range footnote, the roaster sentence, the consent and sharing-agreement texts; the string audit passes; the strings are changed together, none is left saying 3. The release 1 What's new lines stay.
+  - A coffee served with `raters` 3 or 4 (an old cached or stubbed body) shows the not-enough-ratings state with no number; 5 shows the numbers; unit tests at `minimumRaters - 1` and `minimumRaters` for the bean page, the confirm screen, the give-to-get overall-only state, the ranking list and the shelf panel (nothing under the bag).
+  - What's new entry for the release; `scripts/check-whats-new.mjs` passes; VoiceOver sentence checked by the accessibility audit.
+  - Mac: the `ios` job, the unit tests named above and the smoke set (`scripts/local-check.sh --ui-smoke`). Status `needs-mac-verification` on Linux.
+
+### M21-T8 iOS UI tests and fixtures at the new edge
+- status: done
+- owner: ios-engineer
+- batch: with M21-T7
+- depends: M21-T7
+- implements: ADR 0111; docs/04
+- acceptance:
+  - `ExploreUITests`, `CommunityNumbersUITests`, `CommunityBeforeRatingUITests`, `SmallPhoneLayoutUITests`, `RoastersNearMeUITests` and the stub-server fixtures they use are changed to the new number (not weakened): a coffee with 4 raters shows the empty state, one with 5 shows numbers; the footer fits on the smallest phone in en and de.
+  - `ios/README.md` states the number once, pointing at `minimumRaters`.
+  - Mac: the touched UI tests and the smoke set.
+
 ### M22-T4 Backend: store the answers, versions and dates
 - status: done
 - owner: backend-engineer

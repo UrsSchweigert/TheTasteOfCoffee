@@ -42,7 +42,7 @@ struct RankingRow: Identifiable, Equatable, Sendable {
     let rank: Int
     let beanID: String
     let overall: Double
-    /// The server's number of distinct raters (3 or more); nil when the server sent none.
+    /// The server's number of distinct raters (the minimum or more); nil when the server sent none.
     var raters: Int?
 
     var id: Int { rank }
