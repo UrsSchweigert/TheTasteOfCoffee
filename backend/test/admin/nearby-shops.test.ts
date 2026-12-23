@@ -258,7 +258,7 @@ describe('the mapping (by code only)', () => {
   });
 
   it.each([{ shop: 'hairdresser' }, { amenity: 'bank' }, { shop: 'yes' }, {}, { building: 'yes' }])('drops a place that is no shop of interest: %j', (tags) => {
-    expect(classify(tags as Record<string, string>)).toBeUndefined();
+    expect(classify(tags)).toBeUndefined();
   });
 
   it('every chain the mapping can return is in the contract list', () => {
