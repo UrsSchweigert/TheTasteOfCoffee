@@ -208,20 +208,21 @@
         }
       ],
       "files": [],
-      "visible_to": "The person who asked, labelled as written by AI; the operator on the admin page for opted-in session reviews (GET /admin/coach_sessions, no user id, at most 30 days); never in an aggregate; never typed by a user and never accepted from the app"
+      "visible_to": "The person who asked, labelled as written by AI; the operator on the admin page for opted-in session reviews (GET /admin/coach_sessions, no user id, at most 30 days); never in an aggregate; never typed by a user and accepted from the app only unchanged inside the sealed memory"
     },
     {
       "id": "brew_question",
       "adrs": [
-        "0109"
+        "0109",
+        "0115"
       ],
       "exception_number": 10,
       "direction": "request",
       "status": "in_contract",
-      "subject": "The one question a person types at a brew step in Help me brew, sent in the brew step request (POST /coach/brew_steps) to the model only",
+      "subject": "The questions a person types at a brew step in How to brew (at most three per step), sent in the brew step request (POST /coach/brew_steps) to the model only",
       "limit": {
         "max_characters": 300,
-        "note": "One line, 1 to 300 characters, no control characters, trimmed. Request only: never kept (not stored, logged, put in analytics, the coach session review, counts, exports or crash data), never in a response, never in an aggregate. Only in Help me brew."
+        "note": "One line, 1 to 300 characters, no control characters, trimmed. Request only: never kept (not stored, logged, put in analytics, the coach session review, counts, exports or crash data), in no response except inside the sealed memory (entry brew_memory), never in an aggregate. Only in How to brew."
       },
       "contract_paths": [
         {
@@ -237,6 +238,54 @@
         "TextField"
       ],
       "visible_to": "Nobody: the text goes from the phone to the model and is gone; the answer to it is shown, labelled as written by AI, only to the person who asked"
+    },
+    {
+      "id": "brew_memory",
+      "adrs": [
+        "0109",
+        "0115"
+      ],
+      "exception_number": 10,
+      "direction": "request",
+      "status": "in_contract",
+      "subject": "The sealed memory of the brew step the app returns unchanged in the brew step request (POST /coach/brew_steps)",
+      "limit": {
+        "max_characters": 12000,
+        "note": "Ciphertext of at most two question and answer pairs, sealed by the server with a per brew session key; never stored; the app holds it in memory only."
+      },
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/CoachBrewStepRequest/properties/memory",
+          "max_length": 12000
+        }
+      ],
+      "files": [],
+      "visible_to": "Nobody"
+    },
+    {
+      "id": "brew_memory_response",
+      "adrs": [
+        "0109",
+        "0115"
+      ],
+      "exception_number": 10,
+      "direction": "response",
+      "status": "in_contract",
+      "subject": "The sealed memory of the brew step the server returns in the brew step answer (POST /coach/brew_steps)",
+      "limit": {
+        "max_characters": 12000,
+        "note": "Ciphertext of at most two question and answer pairs, sealed by the server with a per brew session key; never stored; the app holds it in memory only."
+      },
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/CoachBrewStep/properties/memory",
+          "max_length": 12000
+        }
+      ],
+      "files": [],
+      "visible_to": "Nobody"
     },
     {
       "id": "capture_pack_reading",

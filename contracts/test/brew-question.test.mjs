@@ -112,7 +112,7 @@ test('the register entry brew_question is the tenth exception and matches the co
   const entry = register.entries.find((e) => e.id === 'brew_question');
   assert.ok(entry);
   assert.equal(entry.exception_number, 10);
-  assert.deepEqual(entry.adrs, ['0109']);
+  assert.deepEqual(entry.adrs, ['0109', '0115']);
   assert.equal(entry.direction, 'request');
   assert.equal(entry.status, 'in_contract');
   assert.equal(entry.limit.max_characters, 300);
@@ -127,7 +127,9 @@ test('the register entry brew_question is the tenth exception and matches the co
   assertProblem(checkFreeTextRegister(wrong, docs), 'max_length 140');
   const missing = structuredClone(register);
   missing.entries = missing.entries.filter((e) => e.id !== 'brew_question');
-  assertProblem(checkFreeTextRegister(missing, docs), 'exception 10 has no register entry');
+  // The sealed memory (ADR 0115) sits under the same exception, so all of its entries have to go.
+  const none = { ...missing, entries: missing.entries.filter((e) => e.exception_number !== 10) };
+  assertProblem(checkFreeTextRegister(none, docs), 'exception 10 has no register entry');
   assertProblem(checkFreeTextRegister(missing, docs), 'CoachBrewStepRequest/properties/question: free-text string is not in the register');
   // The subject of the coach answer names the typed question.
   assert.match(register.entries.find((e) => e.id === 'coach_answer_text').subject, /typed question \(exception 10\)/);

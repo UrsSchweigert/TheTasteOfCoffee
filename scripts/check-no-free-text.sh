@@ -21,6 +21,9 @@
 #   (TYPED_TEXT_FIELDS, checkBrewQuestion) allows exactly that field and nothing
 #   else; the app's one input file, ios/Cupmark/Coach/BrewQuestionField.swift (TextField
 #   only), is listed in the register by M15-T48.
+# - Part of the tenth exception (ADR 0115, since contract 0.54.0): `memory` of the
+#   brew step request and answer, ciphertext only the server makes, on those two
+#   fields only (checkBrewMemory).
 # - The app's typed curated fields (ADR 0060, ADR 0069) are allowed in the
 #   contract since 0.23.0; their one input directory in ios/
 #   (ios/Cupmark/ContributorText/, one file, TextField only) is added here with

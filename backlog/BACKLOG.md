@@ -3624,15 +3624,6 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
 
 Owner decisions, 2026-12-22: (1) the person may ask up to 2 follow-up questions per step (3 typed questions in all), and the coach remembers the earlier exchange of that step; it is forgotten when the step is left. Each follow-up is one more model call, about a quarter more expensive with memory, inside the existing monthly cap (ADR 0115). (2) "How to brew" and "Help me brew" become one screen with the tutorials as the basis, one button: everyone, free too, gets the steps and pictures; paid users also get the question field with follow-ups; no automatic AI text per step, so all 12 requests of a brew are typed questions (ADR 0116). Order: M15-T52 (done, the wording), T62 (the button's name), T53 and T54 (docs, contract), T55, T63 and T56 (backend), T65, T57, T58 and T67 (iOS), T64 (contract tidy-up), T59 (quality cases), T60 and T66 (lawyer and public texts), T61 (dev check).
 
-### M15-T54 Contract: `memory` on the brew step request and response, and the register
-- status: todo
-- owner: contract-keeper
-- batch: alone (contract)
-- depends: M15-T52
-- implements: ADR 0115, "The sealed memory", "Register change"
-- note: the same change edits CLAUDE.md invariant 1, exceptions (5) and (10), to the wording of ADR 0115 (approved by the owner 2026-12-22).
-- acceptance:
-  - A new contract version adds the optional `memory` (base64url pattern, maxLength 12000) to `CoachBrewStepRequest` and `CoachBrewStep`, with the descriptions that it requires `question` and `brew_session` (the server's 400) and when the response has it; the descriptions of the route and request say it answers typed questions only, that a request without `question` is a 400 and that a request without `brew_session` may have any `step_index` (ADR 0116; `question` stays optional in the schema until M15-T64); no other field changes; the register holds the entries and texts of ADR 0115 and its test ties both properties to them; the generated zod schemas and Swift types are updated and the app's call sites compile; contract tests (a body without `memory` still valid, a non-base64url or over-long `memory` refused), `scripts/check-no-free-text.sh` and its test pass.
 
 ### M15-T55 Backend store: session key and a worst case per request
 - status: todo
