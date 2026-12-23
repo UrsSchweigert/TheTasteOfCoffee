@@ -1,6 +1,6 @@
 # 0078 An AI coach that explains the dial-in advice, with Claude Haiku on Amazon Bedrock
 
-- Status: accepted (the feature, the model and its cost: owner). The points under "Open for the owner" were decided on 2026-12-09 (addendum of that date). Nothing may call a model with real data before M15-T1 has verified the region.
+- Status: accepted (the feature, the model and its cost: owner). The points under "Open for the owner" were decided on 2026-12-09 (addendum of that date). Nothing may call a model with real data before M15-T1 has verified the region. The addendum of 2026-12-20 (the coach words every step) is partly superseded by [ADR 0116](0116-one-brew-guide.md) (2026-12-22).
 - Date: 2026-12-08
 - Decided by: owner (add a coach with Haiku 5.5; the added cloud cost is accepted); planner (the design below, under ADR 0014)
 
