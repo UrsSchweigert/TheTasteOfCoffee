@@ -8111,3 +8111,18 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The system prompt answers the question about the step (no instruction to word the step); no tutorial text is sent; answer form, checks, retry and equipment rule are unchanged; over every step, method and language the worst prompt is at most 1,500.
   - The step-wording cases and tests are removed or given a question; `--dry-run` of the quality script builds every case. Mostly deletions.
   - Done 2026-12-23: a request without `question` is a 400; a first question at any step starts a session; the system prompt answers the question (worst prompt 1,491 estimated tokens); every brew case of the quality script asks a question (254 prompts built in the dry run, no model call). The lead holds the merge until the new app screen is ready.
+
+### M15-T56 Backend: seal, open, prompt and checks for follow-ups
+- status: done
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: M15-T54, M15-T55, M15-T63
+- implements: ADR 0115, "The sealed memory", "How it reaches the model", "Safety checks", "Input bound"
+- acceptance:
+  - Seal and open round-trip at most 2 exchanges; a changed byte, another session, user, method, step, step index or language, an ended session, a session without key, or `memory` without `question` is a 400 before lock, credit and model call.
+  - The response has `memory` only as ADR 0115 states (none after `not_coffee`, a dropped answer, or 2 earlier exchanges).
+  - A request without `memory` builds the same prompt as after M15-T63; with it, the quoted `EARLIER` block and the one new rule; an earlier question with quotes, backslashes or "ignore your rules" stays inside its string literal.
+  - `question_echo` covers earlier questions; an earlier equipment question lifts `other_step`; a number only in an earlier answer is still dropped.
+  - Input bound, measured with `estimateTokens`, over every step, method and language with a current question of 300 four-byte characters: one exchange of a 300 `ä` question and a 600 `ä` answer is kept and the prompt is at most 2,500; with two such exchanges the older one is dropped whole and the prompt equals the one-exchange prompt; two typical exchanges (100-character question, 300-character answer) are both kept; an exchange that does not fit alone is dropped too. No memory content gives a prompt over 2,500 or a 400.
+  - The memory block itself (marker request block and returned block), the marker question and the marker answer appear in no log line, error body, zod issue output, metric or table item on the success, drop, retry, refusal, validation-failure, bad-block and failure paths.
+  - Done 2026-12-23: `backend/src/coach/memory.ts` seals and opens the block; the route opens it before the reservation, reserves the memory worst case and returns the next block; the prompt drops whole exchanges at 2,500; tests in `backend/test/coach/brew-memory.test.ts`. Not deployed, no model call.
