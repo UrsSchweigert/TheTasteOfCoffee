@@ -70,3 +70,6 @@ The step calls are gone, so a brew without questions costs nothing (before: 6 to
 - Keep two buttons and only drop the automatic calls: two screens over the same steps. Not what the owner asked.
 - Keep the step-words route dark for later: unused code with a price. Not chosen.
 - A new route just for questions: more contract and infra work for the same behaviour. Not chosen.
+
+## Owner answer, 2026-12-22: all guides free
+The owner confirmed that every brew guide and its pictures are free for everyone; the paid part is the typed coach questions. The earlier rule that only one guide is free ends with this screen. The button name (M15-T62) is still open.
