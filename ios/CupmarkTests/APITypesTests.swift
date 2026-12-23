@@ -275,7 +275,8 @@ final class APITypesTests: XCTestCase {
             brewTimeS: 180,
             machineStrength: try first(Vocabulary.MachineStrength.self),
             machineAmount: try first(Vocabulary.MachineAmount.self),
-            question: "Is my grind too fine?"
+            question: "Is my grind too fine?",
+            memory: "AQ_c2VhbGVk-bWVtb3J5"
         )
         let coachBrewAnswer = API.CoachBrewStep(
             topic: try XCTUnwrap(API.CoachTopic.allCases.first),
@@ -284,7 +285,8 @@ final class APITypesTests: XCTestCase {
             stepsLeft: 3,
             language: .en,
             creditsLeftThisMonth: 149,
-            creditsAllowanceThisMonth: 150
+            creditsAllowanceThisMonth: 150,
+            memory: "AQ_c2VhbGVk-bWVtb3J5"
         )
         let coachStatus = API.CoachStatus(available: true, creditsLeftThisMonth: 150, creditsAllowanceThisMonth: 150)
         let coachError = API.CoachError(code: try XCTUnwrap(API.CoachErrorCode.allCases.first), retryAfterSeconds: 10)

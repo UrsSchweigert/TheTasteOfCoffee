@@ -69,7 +69,9 @@ export const FREE_TEXT_KEYWORD = 'x-free-text-from';
 // operator wrote on the admin page and the server returns, the coupon code of an offer (fixed pattern) and, from
 // the tasks that add them, the title and short text of an editorial list and a curated deal's texts. Only on the
 // schemas of OPERATOR_TEXT (checkOperatorText).
-export const FREE_TEXT_SOURCES = ['open_food_facts', 'coffeedb', 'curated', 'tutorial', 'model_generated', 'operator'];
+// `sealed_memory` since 0.54.0 (ADR 0115): the encrypted block of a brew step's earlier questions and answers.
+// Only on the response field of BREW_MEMORY (checkBrewMemory).
+export const FREE_TEXT_SOURCES = ['open_food_facts', 'coffeedb', 'curated', 'tutorial', 'model_generated', 'operator', 'sealed_memory'];
 export const OPERATOR_SOURCE = 'operator';
 /**
  * The operator text of the app contract (response only, `x-free-text-from: operator`, readOnly): component string
@@ -183,6 +185,26 @@ export const BREW_QUESTION = {
 };
 const BREW_QUESTION_POINTER = `#/components/schemas/${BREW_QUESTION.schema}/properties/${BREW_QUESTION.property}`;
 /**
+ * 5c. The sealed memory of a brew step (ADR 0115, part of the tenth exception, since 0.54.0): the optional `memory`
+ *    of CoachBrewStepRequest (`x-free-text: brew_memory`) and of CoachBrewStep (`x-free-text-from: sealed_memory`,
+ *    readOnly). Ciphertext in base64url that only the server makes and opens, not typed text. checkBrewMemory fails
+ *    if a marker sits anywhere else, a field differs from this table, or anything but the body and the 200 answer of
+ *    POST /coach/brew_steps reaches it.
+ */
+export const BREW_MEMORY_MARKER = 'brew_memory';
+export const BREW_MEMORY_SOURCE = 'sealed_memory';
+export const BREW_MEMORY = {
+  request: 'CoachBrewStepRequest',
+  response: 'CoachBrewStep',
+  property: 'memory',
+  maxLength: 12000,
+  pattern: '^[A-Za-z0-9_-]+$',
+  route: '/coach/brew_steps',
+  method: 'post',
+};
+const BREW_MEMORY_REQUEST_POINTER = `#/components/schemas/${BREW_MEMORY.request}/properties/${BREW_MEMORY.property}`;
+const BREW_MEMORY_RESPONSE_POINTER = `#/components/schemas/${BREW_MEMORY.response}/properties/${BREW_MEMORY.property}`;
+/**
  * Where `x-free-text: <marker>` may sit in a document, with the marker and the
  * exact maxLength: the feedback message and the two typed curated fields.
  * lintSchemas takes this table; the admin contract passes its own.
@@ -190,6 +212,7 @@ const BREW_QUESTION_POINTER = `#/components/schemas/${BREW_QUESTION.schema}/prop
 export const TYPED_TEXT_FIELDS = {
   [FEEDBACK_POINTER]: { marker: FEEDBACK_MARKER, maxLength: FEEDBACK_MAX_LENGTH, label: 'feedback text' },
   [BREW_QUESTION_POINTER]: { marker: BREW_QUESTION_MARKER, maxLength: BREW_QUESTION.maxLength, label: 'brew question', pattern: BREW_QUESTION.pattern },
+  [BREW_MEMORY_REQUEST_POINTER]: { marker: BREW_MEMORY_MARKER, maxLength: BREW_MEMORY.maxLength, label: 'brew memory', pattern: BREW_MEMORY.pattern },
   ...Object.fromEntries(CURATED_TYPED_TEXT.map(({ schema, maxLength }) => [`${SCHEMAS_PREFIX}${schema}`, { marker: CURATED_MARKER, maxLength, label: 'curated text' }])),
 };
 export const HEALTH_STATUS_KEYWORD = 'x-health-status';
@@ -552,7 +575,8 @@ export function lintSchemas(doc, typedText = TYPED_TEXT_FIELDS, freeTextSources 
         // which names the characters it refuses and so uses a negated class and an unbounded quantifier.
         const ownPattern = FEEDBACK_KEYWORD in schema && Object.hasOwn(typedText, pointerOf(path)) ? typedText[pointerOf(path)].pattern : undefined;
         if (hasPattern && !isAnchored(schema.pattern)) add(path, `pattern ${schema.pattern} is not anchored with ^ and $`);
-        if (hasPattern && ownPattern === undefined) for (const problem of patternProblems(schema.pattern)) add(path, problem);
+        const pinnedMemory = pointerOf(path) === BREW_MEMORY_RESPONSE_POINTER && schema.pattern === BREW_MEMORY.pattern;
+        if (hasPattern && ownPattern === undefined && !pinnedMemory) for (const problem of patternProblems(schema.pattern)) add(path, problem);
         if (hasPattern && ownPattern !== undefined) {
           try {
             new RegExp(schema.pattern, 'u');
@@ -578,10 +602,13 @@ export function lintSchemas(doc, typedText = TYPED_TEXT_FIELDS, freeTextSources 
           // The operator's coupon code is the one response-only text with a pattern: exactly the pinned one.
           const operatorField = source === OPERATOR_SOURCE ? OPERATOR_TEXT_BY_POINTER()[pointerOf(path)] : undefined;
           const ownOperatorPattern = operatorField?.pattern !== undefined && schema.pattern === operatorField.pattern;
-          if (hasEnum || (hasPattern && !ownOperatorPattern) || hasFormat || 'contentMediaType' in schema) {
+          const sealedMemory = source === BREW_MEMORY_SOURCE && pointerOf(path) === BREW_MEMORY_RESPONSE_POINTER;
+          const ownSealedPattern = sealedMemory && schema.pattern === BREW_MEMORY.pattern;
+          if (hasEnum || (hasPattern && !ownOperatorPattern && !ownSealedPattern) || hasFormat || 'contentMediaType' in schema) {
             add(path, `${FREE_TEXT_KEYWORD} is only for a string without enum, pattern, format or contentMediaType`);
           }
           const longest = operatorField !== undefined ? operatorField.maxLength
+            : sealedMemory ? BREW_MEMORY.maxLength
             : pointerOf(path) === LONG_FREE_TEXT_POINTER ? LONG_FREE_TEXT.maxLength
             : pointerOf(path) === COACH_TEXT_POINTER && source === 'model_generated' ? COACH_TEXT_MAX_LENGTH : FREE_TEXT_MAX_LENGTH;
           if (!Number.isInteger(schema.maxLength) || schema.maxLength < 1 || schema.maxLength > longest) {
@@ -889,6 +916,9 @@ export function checkResponseOnlyFields(doc, responseOnly = RESPONSE_ONLY_FIELDS
   return problems;
 }
 
+/** The `x-free-text` markers that are not the feedback message's. */
+const OTHER_TYPED_MARKERS = [CURATED_MARKER, BREW_QUESTION_MARKER, BREW_MEMORY_MARKER];
+
 /**
  * The request-only free text of the feedback message. Fails if
  * - the marker `x-free-text` sits anywhere but FEEDBACK_FIELD, or nowhere
@@ -917,8 +947,8 @@ export function checkFeedbackText(doc) {
     if (Array.isArray(node)) node.forEach((child, i) => scan(child, [...path, i]));
     else if (isMap(node)) {
       for (const [key, child] of Object.entries(node)) {
-        // The curated marker is checkCuratedText's and the brew question marker checkBrewQuestion's; every other value counts here.
-        if (key === FEEDBACK_KEYWORD && child !== CURATED_MARKER && child !== BREW_QUESTION_MARKER) marked.push(path.join('/'));
+        // The curated marker is checkCuratedText's, the brew markers checkBrewQuestion's and checkBrewMemory's; every other value counts here.
+        if (key === FEEDBACK_KEYWORD && !OTHER_TYPED_MARKERS.includes(child)) marked.push(path.join('/'));
         scan(child, [...path, key]);
       }
     }
@@ -941,7 +971,7 @@ export function checkFeedbackText(doc) {
       if (Array.isArray(node)) return node.forEach(walk);
       if (!isMap(node)) return;
       // The export's media type object is the one marked place a response may reach.
-      if (FEEDBACK_KEYWORD in node && node[FEEDBACK_KEYWORD] !== CURATED_MARKER && node[FEEDBACK_KEYWORD] !== BREW_QUESTION_MARKER && !(exempt && node === exportMedia)) found = true;
+      if (FEEDBACK_KEYWORD in node && !OTHER_TYPED_MARKERS.includes(node[FEEDBACK_KEYWORD]) && !(exempt && node === exportMedia)) found = true;
       for (const [key, child] of Object.entries(node)) {
         if (key === '$ref' && typeof child === 'string') {
           if (seen.has(child)) continue;
@@ -2346,6 +2376,103 @@ export function checkTutorialTexts(doc, maxLength = loadTutorialMaxLength()) {
 }
 
 /**
+ * The sealed memory of a brew step (ADR 0115, since 0.54.0). Fails if
+ * - `x-free-text: brew_memory` or `x-free-text-from: sealed_memory` sits anywhere but on its field of BREW_MEMORY,
+ *   or the field loses it;
+ * - a field is not a string with minLength 1, BREW_MEMORY.maxLength and exactly BREW_MEMORY.pattern, carries enum,
+ *   format or contentMediaType, or is required; the response field is not readOnly;
+ * - anything but the JSON body of POST /coach/brew_steps reaches the request field, or anything but its 200 answer
+ *   reaches the response field.
+ */
+export function checkBrewMemory(doc) {
+  const problems = [];
+  const { property, maxLength, pattern, route, method } = BREW_MEMORY;
+  const sides = [
+    { holder: BREW_MEMORY.request, key: FEEDBACK_KEYWORD, value: BREW_MEMORY_MARKER, refused: ['readOnly', FREE_TEXT_KEYWORD] },
+    { holder: BREW_MEMORY.response, key: FREE_TEXT_KEYWORD, value: BREW_MEMORY_SOURCE, refused: [FEEDBACK_KEYWORD] },
+  ];
+  for (const side of sides) {
+    const expected = `components/schemas/${side.holder}/properties/${property}`;
+    const marked = [];
+    const scan = (node, path) => {
+      if (Array.isArray(node)) node.forEach((child, i) => scan(child, [...path, i]));
+      else if (isMap(node)) {
+        if (node[side.key] === side.value) marked.push(path.join('/'));
+        for (const [key, child] of Object.entries(node)) scan(child, [...path, key]);
+      }
+    };
+    scan(doc, []);
+    if (!marked.includes(expected)) problems.push(`${expected}: must carry ${side.key}: ${side.value}`);
+    for (const where of marked) {
+      if (where !== expected) problems.push(`${where}: ${side.key}: ${side.value} is allowed only on ${expected}`);
+    }
+    const node = doc?.components?.schemas?.[side.holder]?.properties?.[property];
+    if (!isMap(node)) problems.push(`${expected}: missing (the sealed memory of ADR 0115)`);
+    else {
+      if (node.type !== 'string') problems.push(`${expected}: the memory is a string`);
+      if (node.minLength !== 1) problems.push(`${expected}: the memory needs minLength 1`);
+      if (node.maxLength !== maxLength) problems.push(`${expected}: the memory needs maxLength ${maxLength}`);
+      if (node.pattern !== pattern) problems.push(`${expected}: the memory needs exactly the pattern ${pattern}`);
+      for (const key of ['enum', 'format', 'contentMediaType', ...side.refused]) {
+        if (key in node) problems.push(`${expected}: the memory takes no ${key}`);
+      }
+      if (side.holder === BREW_MEMORY.response && node.readOnly !== true) problems.push(`${expected}: the returned memory needs readOnly: true`);
+    }
+    if ((doc?.components?.schemas?.[side.holder]?.required ?? []).includes(property)) {
+      problems.push(`components/schemas/${side.holder}: ${property} must stay optional`);
+    }
+  }
+
+  const requestSchema = SCHEMAS_PREFIX + BREW_MEMORY.request;
+  const responseSchema = SCHEMAS_PREFIX + BREW_MEMORY.response;
+  // Which of the two holders a node reaches through $ref.
+  const reaches = (start) => {
+    const seen = new Set();
+    const walk = (value) => {
+      if (Array.isArray(value)) return value.forEach(walk);
+      if (!isMap(value)) return;
+      for (const [key, child] of Object.entries(value)) {
+        if (key === '$ref' && typeof child === 'string') {
+          if (seen.has(child)) continue;
+          seen.add(child);
+          const target = resolveRef(doc, child);
+          if (target !== undefined) walk(target);
+        } else walk(child);
+      }
+    };
+    walk(start);
+    return seen;
+  };
+  const check = (node, where, allowed) => {
+    const found = reaches(node);
+    for (const schema of [requestSchema, responseSchema]) {
+      if (found.has(schema) && schema !== allowed) problems.push(`${where}: reaches ${schema}, so the memory; only ${method.toUpperCase()} ${route} takes and returns it`);
+    }
+  };
+  for (const [path, item] of Object.entries(isMap(doc?.paths) ? doc.paths : {})) {
+    if (!isMap(item)) continue;
+    check(item.parameters, `${path} parameters`);
+    for (const verb of HTTP_METHODS) {
+      const op = item[verb];
+      if (!isMap(op)) continue;
+      const own = path === route && verb === method;
+      const where = `${verb.toUpperCase()} ${path}`;
+      check(op.requestBody, `${where} request body`, own ? requestSchema : undefined);
+      check(op.parameters, `${where} parameters`);
+      check(op.callbacks, `${where} callbacks`);
+      for (const [status, response] of Object.entries(isMap(op.responses) ? op.responses : {})) {
+        check(response, `${where} ${status}`, own && status === '200' ? responseSchema : undefined);
+      }
+    }
+  }
+  for (const kind of ['responses', 'requestBodies', 'parameters', 'callbacks']) {
+    for (const [name, value] of Object.entries(isMap(doc?.components?.[kind]) ? doc.components[kind] : {})) check(value, `components.${kind}.${name}`);
+  }
+  for (const [name, item] of Object.entries(isMap(doc?.webhooks) ? doc.webhooks : {})) check(item, `webhooks.${name}`);
+  return [...new Set(problems)];
+}
+
+/**
  * 6. The AI coach's answer text (ADR 0078 and its addendum of 2026-12-09, section 4; M15-T4, since 0.35.0):
  *    written by the model on the server from ids and numbers, response only. It is the string schema
  *    CoachAnswerText, marked `x-free-text-from: model_generated`, readOnly, at most COACH_TEXT_MAX_LENGTH
@@ -2491,6 +2618,7 @@ export function checkOpenApi(doc, context) {
     ...checkCuratedText(doc),
     ...checkOperatorText(doc),
     ...checkBrewQuestion(doc),
+    ...checkBrewMemory(doc),
     ...checkRoasterDescription(doc),
     ...checkTutorialTexts(doc),
     ...checkCoachText(doc),

@@ -364,6 +364,7 @@ test('the brew step request: the fields, closed, ids and bounded numbers only', 
   assert.deepEqual(Object.keys(schema.properties), [
     'vocabulary_version', 'language', 'method', 'step', 'step_index', 'step_total', 'elapsed_seconds', 'brew_session',
     'dose_dg', 'water_g', 'water_temp_c', 'grind_normalised', 'brew_time_s', 'machine_strength', 'machine_amount', 'question',
+    'memory', // 0.54.0, ADR 0115: the sealed block, test/brew-memory.test.mjs
   ]);
   assert.deepEqual(schema.required, ['vocabulary_version', 'language', 'method', 'step', 'step_index', 'step_total', 'elapsed_seconds']);
   assert.deepEqual(brewStepProblems(brewRequest), []);
