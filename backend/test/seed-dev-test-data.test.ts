@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { MIN_RATERS } from '../src/aggregation/config.ts';
 import { rebuild } from '../src/aggregation/rebuild/rebuild.ts';
+import { countsInAggregates } from '../src/entitlement/sharing.ts';
 import type { RebuildBrew, RebuildShelfEntry } from '../src/aggregation/rebuild/types.ts';
 import { BrewItem, ProfileItem, ShelfItem } from '../src/repository/repository.ts';
 
@@ -28,7 +29,7 @@ function run(raters: number) {
   const consentByUser = new Map<string, boolean>();
   for (const item of items) {
     const userId = item.pk.slice('USER#'.length);
-    if (item.type === 'PROFILE') consentByUser.set(userId, ProfileItem.parse(item).values.consent.contribute_to_aggregates);
+    if (item.type === 'PROFILE') consentByUser.set(userId, countsInAggregates(ProfileItem.parse(item).values));
     else if (item.type === 'SHELF') {
       const stored = ShelfItem.parse(item);
       shelfEntries.push({ userId, entry: { shelf_entry_id: stored.shelfEntryId, values: stored.values } });
