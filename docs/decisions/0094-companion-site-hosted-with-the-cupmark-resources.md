@@ -258,3 +258,6 @@ Recorded by the infra engineer for M18-T6 (reopened a second time).
 `infra/test/policies.test.ts` pins the new Deny exactly, that neither KMS call is denied on a us-east-1 key of this account and that both are denied in eu-west-1, in us-west-2 and on another account's key, that the other KMS calls stay denied outside eu-central-1, and that neither policy allows a KMS action. Its policy evaluator now supports `NotResource` and refuses (throws) on a condition key the test does not supply, so a conditioned Deny can no longer be skipped silently.
 
 Cost: none (IAM managed policies are free; the AWS-managed key `aws/acm` has no monthly fee).
+
+## Addendum (2026-12-21): ADR 0111
+The number is 5 since ADR 0111 (owner, 2026-12-21).

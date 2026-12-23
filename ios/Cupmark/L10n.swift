@@ -40,6 +40,25 @@ enum L10n {
     static var accountDeletionWhatHeader: LocalizedStringKey { "account_deletion.what.header" }
     static var accountDeletionWhatPhotos: LocalizedStringKey { "account_deletion.what.photos" }
     static var accountDeletionWhatSignIn: LocalizedStringKey { "account_deletion.what.sign_in" }
+    static var aitermsBox: LocalizedStringKey { "aiterms.box" }
+    static var aitermsButtonAgree: LocalizedStringKey { "aiterms.button.agree" }
+    static var aitermsButtonDone: LocalizedStringKey { "aiterms.button.done" }
+    static var aitermsButtonNotnow: LocalizedStringKey { "aiterms.button.notnow" }
+    static var aitermsChoiceBody: LocalizedStringKey { "aiterms.choice.body" }
+    static var aitermsChoiceTitle: LocalizedStringKey { "aiterms.choice.title" }
+    static var aitermsCoffeeBody: LocalizedStringKey { "aiterms.coffee.body" }
+    static var aitermsCoffeeTitle: LocalizedStringKey { "aiterms.coffee.title" }
+    static var aitermsCreditsBody: LocalizedStringKey { "aiterms.credits.body" }
+    static var aitermsCreditsTitle: LocalizedStringKey { "aiterms.credits.title" }
+    static var aitermsNotnowNote: LocalizedStringKey { "aiterms.notnow.note" }
+    static var aitermsOffFeatures: LocalizedStringKey { "aiterms.off.features" }
+    static var aitermsPersonalBody: LocalizedStringKey { "aiterms.personal.body" }
+    static var aitermsPersonalTitle: LocalizedStringKey { "aiterms.personal.title" }
+    static var aitermsSentBody: LocalizedStringKey { "aiterms.sent.body" }
+    static var aitermsSentTitle: LocalizedStringKey { "aiterms.sent.title" }
+    static var aitermsTitle: LocalizedStringKey { "aiterms.title" }
+    static var aitermsWhatBody: LocalizedStringKey { "aiterms.what.body" }
+    static var aitermsWhatTitle: LocalizedStringKey { "aiterms.what.title" }
     static var appStatusPremium: LocalizedStringKey { "app.status.premium" }
     static var appStatusTrial: LocalizedStringKey { "app.status.trial" }
     static var appTitle: LocalizedStringKey { "app.title" }
@@ -171,6 +190,15 @@ enum L10n {
     static var brewWaterCup: LocalizedStringKey { "brew.water.cup" }
     static var brewWaterCupClear: LocalizedStringKey { "brew.water.cup.clear" }
     static var brewWaterType: LocalizedStringKey { "brew.water_type" }
+    static var brewGuideBack: LocalizedStringKey { "brew_guide.back" }
+    static var brewGuideButton: LocalizedStringKey { "brew_guide.button" }
+    static var brewGuideButtonHint: LocalizedStringKey { "brew_guide.button.hint" }
+    static var brewGuideConsentAgree: LocalizedStringKey { "brew_guide.consent.agree" }
+    static var brewGuideConsentMessage: LocalizedStringKey { "brew_guide.consent.message" }
+    static var brewGuideConsentTitle: LocalizedStringKey { "brew_guide.consent.title" }
+    static var brewGuideDone: LocalizedStringKey { "brew_guide.done" }
+    static var brewGuideNext: LocalizedStringKey { "brew_guide.next" }
+    static var brewGuideTitle: LocalizedStringKey { "brew_guide.title" }
     static func brewListAverage(_ mean: String) -> String { String(localized: "brew_list.average \(mean)") }
     static func brewListAverageSpoken(_ mean: String) -> String { String(localized: "brew_list.average_spoken \(mean)") }
     static var brewListDelete: LocalizedStringKey { "brew_list.delete" }
@@ -208,6 +236,13 @@ enum L10n {
     static var brewPhotosPick: LocalizedStringKey { "brew_photos.pick" }
     static func brewPhotosSummary(_ count: String, of limit: String, bundle: Bundle = .main) -> String { String(localized: "brew_photos.summary \(count) \(limit)", bundle: bundle) }
     static var brewPhotosTake: LocalizedStringKey { "brew_photos.take" }
+    static var brewQuestionAsk: LocalizedStringKey { "brew_question.ask" }
+    static var brewQuestionAskHint: LocalizedStringKey { "brew_question.ask.hint" }
+    static func brewQuestionCount(_ typed: String, _ limit: String, bundle: Bundle = .main) -> String { String(localized: "brew_question.count \(typed) \(limit)", bundle: bundle) }
+    static var brewQuestionHint: LocalizedStringKey { "brew_question.hint" }
+    static var brewQuestionLabel: LocalizedStringKey { "brew_question.label" }
+    static var brewQuestionLimitReached: String { String(localized: "brew_question.limit_reached") }
+    static var brewQuestionNotCoffee: LocalizedStringKey { "brew_question.not_coffee" }
     static func buttonOffValue(_ reason: LocalizedStringKey) -> Text { Text("button.off.value \(Text(reason))") }
     static var catalogueCoffee: LocalizedStringKey { "catalogue.coffee" }
     static var catalogueCoffeeAddToShelf: LocalizedStringKey { "catalogue.coffee.add_to_shelf" }
@@ -316,10 +351,41 @@ enum L10n {
     static func communityOwnRating(_ value: String) -> String { String(localized: "community.own_rating \(value)") }
     static func communityOwnRatingSpoken(_ value: String, bundle: Bundle = .main) -> String { String(localized: "community.own_rating_spoken \(value)", bundle: bundle) }
     static func communityRowsCaption(_ raters: String) -> String { String(localized: "community.rows_caption \(raters)") }
+    static var consentBoxCommunity: LocalizedStringKey { "consent.box.community" }
+    static var consentBoxHint: LocalizedStringKey { "consent.box.hint" }
+    static var consentBoxNotTicked: LocalizedStringKey { "consent.box.not_ticked" }
+    static var consentBoxRoasters: LocalizedStringKey { "consent.box.roasters" }
+    static var consentBoxShelf: LocalizedStringKey { "consent.box.shelf" }
+    static var consentBoxTicked: LocalizedStringKey { "consent.box.ticked" }
+    static var consentButtonContinue: LocalizedStringKey { "consent.button.continue" }
+    static var consentLineAddBody: LocalizedStringKey { "consent.line.add.body" }
+    static var consentLineAddTitle: LocalizedStringKey { "consent.line.add.title" }
+    static var consentLineChangeBody: LocalizedStringKey { "consent.line.change.body" }
+    static var consentLineChangeTitle: LocalizedStringKey { "consent.line.change.title" }
+    static var consentLineShelfBody: LocalizedStringKey { "consent.line.shelf.body" }
+    static var consentLineShelfTitle: LocalizedStringKey { "consent.line.shelf.title" }
+    static var consentLineUseBody: LocalizedStringKey { "consent.line.use.body" }
+    static var consentLineUseTitle: LocalizedStringKey { "consent.line.use.title" }
+    static var consentLineWhoBody: LocalizedStringKey { "consent.line.who.body" }
+    static var consentLineWhoTitle: LocalizedStringKey { "consent.line.who.title" }
+    static var consentLocalonlyAction: LocalizedStringKey { "consent.localonly.action" }
+    static var consentLocalonlyHint: LocalizedStringKey { "consent.localonly.hint" }
+    static var consentLocalonlyNote: LocalizedStringKey { "consent.localonly.note" }
+    static var consentMission: LocalizedStringKey { "consent.mission" }
+    static var consentNoteAllThree: LocalizedStringKey { "consent.note.all_three" }
+    static var consentOffersNote: LocalizedStringKey { "consent.offers.note" }
+    static var consentOffersSwitch: LocalizedStringKey { "consent.offers.switch" }
+    static var consentSaveFailed: LocalizedStringKey { "consent.save_failed" }
+    static var consentTitle: LocalizedStringKey { "consent.title" }
+    static var consentTurnoffNote: LocalizedStringKey { "consent.turnoff.note" }
+    static var consentTurnonCancel: LocalizedStringKey { "consent.turnon.cancel" }
+    static var consentTurnonConfirm: LocalizedStringKey { "consent.turnon.confirm" }
+    static var consentTurnonTitle: LocalizedStringKey { "consent.turnon.title" }
     static var dialInNextTimeLocked: LocalizedStringKey { "dial_in.next_time.locked" }
     static var dialInNextTimeNote: LocalizedStringKey { "dial_in.next_time.note" }
     static var dialInNextTimeTitle: LocalizedStringKey { "dial_in.next_time.title" }
     static var exploreBeanLocked: LocalizedStringKey { "explore.bean.locked" }
+    static var exploreBeanOnShelf: LocalizedStringKey { "explore.bean.on_shelf" }
     static var exploreBeanOverallOnly: LocalizedStringKey { "explore.bean.overall_only" }
     static var exploreBuyAgain: LocalizedStringKey { "explore.buy_again" }
     static var exploreCoffeeFallback: String { String(localized: "explore.coffee_fallback") }
@@ -465,9 +531,7 @@ enum L10n {
     static var homeFirstBag: LocalizedStringKey { "home.first_bag" }
     static var homeNewTodayGone: LocalizedStringKey { "home.new_today.gone" }
     static var homeNewTodayHeader: LocalizedStringKey { "home.new_today.header" }
-    static var homeNewTodayLoading: LocalizedStringKey { "home.new_today.loading" }
     static func homeNewTodaySpoken(_ coffee: String, _ roaster: String, bundle: Bundle = .main) -> String { String(localized: "home.new_today.spoken \(coffee) \(roaster)", bundle: bundle) }
-    static var homeNewTodayWaiting: LocalizedStringKey { "home.new_today.waiting" }
     static func homePhotoCaption(_ method: String, day: String, bundle: Bundle = .main) -> String { String(localized: "home.photo.caption \(method) \(day)", bundle: bundle) }
     static var homePhotoHint: LocalizedStringKey { "home.photo.hint" }
     static var homePhotosHeader: LocalizedStringKey { "home.photos.header" }
@@ -673,6 +737,7 @@ enum L10n {
     static func noteTooLong(_ over: String) -> String { String(localized: "note.too_long \(over)") }
     static var noteUpgrade: LocalizedStringKey { "note.upgrade" }
     static var noteValueNone: LocalizedStringKey { "note.value.none" }
+    static var offersLabelWerbung: LocalizedStringKey { "offers.label.werbung" }
     static var onboardingChecking: LocalizedStringKey { "onboarding.checking" }
     static var onboardingConsentAgree: LocalizedStringKey { "onboarding.consent.agree" }
     static var onboardingConsentChangeLater: LocalizedStringKey { "onboarding.consent.change_later" }
@@ -869,8 +934,22 @@ enum L10n {
     static var scannerTitle: LocalizedStringKey { "scanner.title" }
     static var scannerUnsupportedMessage: LocalizedStringKey { "scanner.unsupported.message" }
     static var scannerUnsupportedTitle: LocalizedStringKey { "scanner.unsupported.title" }
+    static var settingsAitermsDate: LocalizedStringKey { "settings.aiterms.date" }
+    static var settingsAitermsHintAgree: LocalizedStringKey { "settings.aiterms.hint.agree" }
+    static var settingsAitermsHintWithdraw: LocalizedStringKey { "settings.aiterms.hint.withdraw" }
+    static var settingsAitermsRow: LocalizedStringKey { "settings.aiterms.row" }
+    static var settingsAitermsRowHint: LocalizedStringKey { "settings.aiterms.row.hint" }
+    static var settingsAitermsSwitch: LocalizedStringKey { "settings.aiterms.switch" }
     static var settingsConsentFooter: LocalizedStringKey { "settings.consent.footer" }
+    static var settingsConsentGroup: LocalizedStringKey { "settings.consent.group" }
     static var settingsConsentHint: LocalizedStringKey { "settings.consent.hint" }
+    static var settingsConsentHintTurnOff: LocalizedStringKey { "settings.consent.hint.turn_off" }
+    static var settingsConsentHintTurnOn: LocalizedStringKey { "settings.consent.hint.turn_on" }
+    static var settingsConsentRowCommunity: LocalizedStringKey { "settings.consent.row.community" }
+    static var settingsConsentRowDate: LocalizedStringKey { "settings.consent.row.date" }
+    static var settingsConsentRowOffers: LocalizedStringKey { "settings.consent.row.offers" }
+    static var settingsConsentRowRoasters: LocalizedStringKey { "settings.consent.row.roasters" }
+    static var settingsConsentRowShelf: LocalizedStringKey { "settings.consent.row.shelf" }
     static var settingsConsentSaveFailed: LocalizedStringKey { "settings.consent.save_failed" }
     static var settingsConsentSummary: LocalizedStringKey { "settings.consent.summary" }
     static var settingsConsentToggle: LocalizedStringKey { "settings.consent.toggle" }
@@ -1400,8 +1479,34 @@ enum L10n {
     static var whatsNewR72Line2: LocalizedStringKey { "whats_new.r72.line2" }
     static var whatsNewR73Line1: LocalizedStringKey { "whats_new.r73.line1" }
     static var whatsNewR73Line2: LocalizedStringKey { "whats_new.r73.line2" }
+    static var whatsNewR74Line1: LocalizedStringKey { "whats_new.r74.line1" }
+    static var whatsNewR74Line2: LocalizedStringKey { "whats_new.r74.line2" }
+    static var whatsNewR74Line3: LocalizedStringKey { "whats_new.r74.line3" }
+    static var whatsNewR75Line1: LocalizedStringKey { "whats_new.r75.line1" }
+    static var whatsNewR75Line2: LocalizedStringKey { "whats_new.r75.line2" }
+    static var whatsNewR76Line1: LocalizedStringKey { "whats_new.r76.line1" }
+    static var whatsNewR76Line2: LocalizedStringKey { "whats_new.r76.line2" }
+    static var whatsNewR77Line1: LocalizedStringKey { "whats_new.r77.line1" }
+    static var whatsNewR77Line2: LocalizedStringKey { "whats_new.r77.line2" }
+    static var whatsNewR78Line1: LocalizedStringKey { "whats_new.r78.line1" }
+    static var whatsNewR78Line2: LocalizedStringKey { "whats_new.r78.line2" }
+    static var whatsNewR79Line1: LocalizedStringKey { "whats_new.r79.line1" }
+    static var whatsNewR79Line2: LocalizedStringKey { "whats_new.r79.line2" }
     static var whatsNewR8Line1: LocalizedStringKey { "whats_new.r8.line1" }
     static var whatsNewR8Line2: LocalizedStringKey { "whats_new.r8.line2" }
+    static var whatsNewR80Line1: LocalizedStringKey { "whats_new.r80.line1" }
+    static var whatsNewR80Line2: LocalizedStringKey { "whats_new.r80.line2" }
+    static var whatsNewR81Line1: LocalizedStringKey { "whats_new.r81.line1" }
+    static var whatsNewR81Line2: LocalizedStringKey { "whats_new.r81.line2" }
+    static var whatsNewR82Line1: LocalizedStringKey { "whats_new.r82.line1" }
+    static var whatsNewR82Line2: LocalizedStringKey { "whats_new.r82.line2" }
+    static var whatsNewR83Line1: LocalizedStringKey { "whats_new.r83.line1" }
+    static var whatsNewR83Line2: LocalizedStringKey { "whats_new.r83.line2" }
+    static var whatsNewR84Line1: LocalizedStringKey { "whats_new.r84.line1" }
+    static var whatsNewR84Line2: LocalizedStringKey { "whats_new.r84.line2" }
+    static var whatsNewR84Line3: LocalizedStringKey { "whats_new.r84.line3" }
+    static var whatsNewR85Line1: LocalizedStringKey { "whats_new.r85.line1" }
+    static var whatsNewR85Line2: LocalizedStringKey { "whats_new.r85.line2" }
     static var whatsNewR9Line1: LocalizedStringKey { "whats_new.r9.line1" }
     static var whatsNewR9Line2: LocalizedStringKey { "whats_new.r9.line2" }
     static var whatsNewTitle: LocalizedStringKey { "whats_new.title" }

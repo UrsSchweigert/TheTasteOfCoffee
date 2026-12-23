@@ -5,8 +5,10 @@
 // job's own (coffeedb/daily.ts).
 //
 // - 200: `{ date, next_change_at, coffees: [{ coffee, roaster }] }`, possibly
-//   fewer than three or none. Each coffee is the CatalogueCoffee of the coffee
-//   read (with `image_id` while pictures are on), each roaster a RoasterSummary;
+//   fewer than three or none (an empty list is a normal answer: while the
+//   descriptions switch is on, a coffee without a picture or a roaster's
+//   description is left out, ADR 0095 addendum 2026-12-21). Each coffee is the
+//   CatalogueCoffee of the coffee read (with `image_id` while pictures are on), each roaster a RoasterSummary;
 //   the answer is checked against the contract before it is sent and is
 //   `Cache-Control: private, no-store` (CoffeeDB text).
 // - 503: the feature or lookups are off or not set up, the source is paused, or
@@ -38,9 +40,9 @@ export async function getCatalogueDaily(
 ): Promise<PickFlowOutcome> {
   if (daily === undefined) return UNAVAILABLE;
   const countryCode = askedCountryId === undefined ? undefined : countryCodeOfId(askedCountryId);
-  const found = await daily.get(now, { countryCode, lookLimit });
-  if (found.kind !== 'ok') return UNAVAILABLE;
   const pictures = coffeeDb !== undefined && (await picturesAreOn(coffeeDb));
+  const found = await daily.get(now, { countryCode, lookLimit, picturesOn: pictures });
+  if (found.kind !== 'ok') return UNAVAILABLE;
   const body = {
     date: found.date,
     next_change_at: found.nextChangeAt.toISOString(),

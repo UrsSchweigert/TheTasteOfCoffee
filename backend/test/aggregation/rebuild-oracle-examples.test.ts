@@ -1,9 +1,9 @@
 // Explicit examples of M3-T6 that are not properties: the three rules for which "a rejected
 // brew leaves the output equal to a history without it" does NOT hold (bag dose, straight-lining,
-// daily cap), and the 2-versus-3 rater boundaries of the method and price band lists. Each
+// daily cap), and the rater boundaries at MIN_RATERS - 1 and MIN_RATERS of the method and price band lists. Each
 // expected number is written out; the oracle is run alongside as a second opinion.
 import { describe, expect, it } from 'vitest';
-import { WEIGHT_DENOMINATOR } from '../../src/aggregation/config.ts';
+import { MIN_RATERS, WEIGHT_DENOMINATOR } from '../../src/aggregation/config.ts';
 import { rebuild } from '../../src/aggregation/rebuild/rebuild.ts';
 import type { RebuildInput } from '../../src/aggregation/rebuild/types.ts';
 import type { Method, PriceBand } from '../../src/generated/contract.ts';
@@ -146,32 +146,34 @@ describe('the 2-versus-3 rater boundary of the method and price band lists', () 
   };
   const users = (n: number): string[] => Array.from({ length: n }, (_, i) => `u${String(i + 1)}`);
 
-  it('method: 2 + 1 gives no method list, 3 + 0 and 4 + 0 give one, 2 + 2 gives none; a user with both methods counts in both', () => {
+  const last = `u${String(MIN_RATERS)}`;
+
+  it('method: one rater short of the minimum gives no method list, the minimum gives one; a user with both methods counts in both', () => {
     const split = (v60: number, espresso: number): RebuildInput => crowd([...users(v60).map((user) => ({ user, methods: ['v60' as const] })), ...users(v60 + espresso).slice(v60).map((user) => ({ user, methods: ['espresso' as const] }))]);
-    expect(lists(split(2, 0))).toEqual([]);
-    expect(lists(split(2, 1))).toEqual(['all']);
-    expect(lists(split(2, 2))).toEqual(['all']);
-    expect(lists(split(3, 0))).toEqual(['all', 'method/v60']);
-    expect(lists(split(4, 0))).toEqual(['all', 'method/v60']);
-    // 2 users with v60 only, a third with both: v60 has 3 raters, espresso has 1.
-    const both = crowd([...users(2).map((user) => ({ user, methods: ['v60' as const] })), { user: 'u3', methods: ['v60' as const, 'espresso' as const] }]);
+    expect(lists(split(MIN_RATERS - 1, 0))).toEqual([]);
+    expect(lists(split(MIN_RATERS - 1, 1))).toEqual(['all']);
+    expect(lists(split(MIN_RATERS - 1, MIN_RATERS - 1))).toEqual(['all']);
+    expect(lists(split(MIN_RATERS, 0))).toEqual(['all', 'method/v60']);
+    expect(lists(split(MIN_RATERS + 1, 0))).toEqual(['all', 'method/v60']);
+    // One user fewer than the minimum with v60 only, one more with both: v60 has the minimum, espresso has 1.
+    const both = crowd([...users(MIN_RATERS - 1).map((user) => ({ user, methods: ['v60' as const] })), { user: last, methods: ['v60' as const, 'espresso' as const] }]);
     expect(lists(both)).toEqual(['all', 'method/v60']);
-    // All three raters of the bean exist in the split case, so the aggregate item has them all.
-    expect(rebuild(split(2, 1)).aggregates.filter((i) => i.method === undefined).map((i) => i.raters)).toEqual([3]);
+    // All raters of the bean exist in the split case, so the aggregate item has them all.
+    expect(rebuild(split(MIN_RATERS - 1, 1)).aggregates.filter((i) => i.method === undefined).map((i) => i.raters)).toEqual([MIN_RATERS]);
   });
 
-  it('price band: 2 raters in a band give no band list, 3 and 4 do; a third rater in another band or without a band does not help', () => {
+  it('price band: one rater short in a band gives no band list, the minimum does; a rater in another band or without a band does not help', () => {
     const inBand = (n: number, band: PriceBand): Rater[] => users(n).map((user) => ({ user, methods: ['v60' as const], band }));
-    expect(lists(crowd([...inBand(2, 'from_15_to_30'), { user: 'u3', methods: ['v60'], band: 'from_30_to_45' }]))).toEqual(['all', 'method/v60']);
-    expect(lists(crowd([...inBand(2, 'from_15_to_30'), { user: 'u3', methods: ['v60'] }]))).toEqual(['all', 'method/v60']);
-    for (const n of [3, 4]) expect(lists(crowd(inBand(n, 'from_15_to_30')))).toEqual(['all', 'method/v60', 'price_band/from_15_to_30']);
-    // Four raters, 3 in one band and 1 in another: only the band with 3 has a list.
-    expect(lists(crowd([...inBand(3, 'from_15_to_30'), { user: 'u4', methods: ['v60'], band: 'from_45_to_60' }]))).toEqual(['all', 'method/v60', 'price_band/from_15_to_30']);
-    // A user who also bought the bean in a second band counts as a rater of both bands: 2 + u3 in band X with a second entry in Y gives X 3 raters, Y 1.
-    const second = crowd([...inBand(2, 'from_15_to_30'), { user: 'u3', methods: ['v60'], band: 'from_15_to_30', second: 'from_30_to_45' }]);
+    expect(lists(crowd([...inBand(MIN_RATERS - 1, 'from_15_to_30'), { user: last, methods: ['v60'], band: 'from_30_to_45' }]))).toEqual(['all', 'method/v60']);
+    expect(lists(crowd([...inBand(MIN_RATERS - 1, 'from_15_to_30'), { user: last, methods: ['v60'] }]))).toEqual(['all', 'method/v60']);
+    for (const n of [MIN_RATERS, MIN_RATERS + 1]) expect(lists(crowd(inBand(n, 'from_15_to_30')))).toEqual(['all', 'method/v60', 'price_band/from_15_to_30']);
+    // One rater more in another band: only the band with the minimum has a list.
+    expect(lists(crowd([...inBand(MIN_RATERS, 'from_15_to_30'), { user: `u${String(MIN_RATERS + 1)}`, methods: ['v60'], band: 'from_45_to_60' }]))).toEqual(['all', 'method/v60', 'price_band/from_15_to_30']);
+    // A user who also bought the bean in a second band counts as a rater of both bands: X gets the minimum, Y gets 1.
+    const second = crowd([...inBand(MIN_RATERS - 1, 'from_15_to_30'), { user: last, methods: ['v60'], band: 'from_15_to_30', second: 'from_30_to_45' }]);
     expect(lists(second)).toEqual(['all', 'method/v60', 'price_band/from_15_to_30']);
-    // And with the second band held by 3 users, both bands are listed.
-    const both = crowd(users(3).map((user) => ({ user, methods: ['v60' as const], band: 'from_15_to_30' as const, second: 'from_30_to_45' as const })));
+    // And with the second band held by the minimum number of users, both bands are listed.
+    const both = crowd(users(MIN_RATERS).map((user) => ({ user, methods: ['v60' as const], band: 'from_15_to_30' as const, second: 'from_30_to_45' as const })));
     expect(lists(both)).toEqual(['all', 'method/v60', 'price_band/from_15_to_30', 'price_band/from_30_to_45']);
   });
 });

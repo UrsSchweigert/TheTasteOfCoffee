@@ -5,36 +5,69 @@ import SwiftUI
 /// the method breakdown. Each part the server left out (fewer than the minimum of contributors) is simply absent; one line says so
 /// for the whole page. A free user sees the overall of a bean they rated (give-to-get) and the paywall entry, or the
 /// locked state for a bean they did not rate. Every number is the server's; nothing is computed, stored or queued.
+/// With a shelf to add to, the page starts with "Add to shelf" (`ExploreBeanShelfModel`).
 struct ExploreBeanScreen: View {
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
     /// The title the list showed, until the page has read the bean.
     let shownTitle: String?
     @State private var model: ExploreBeanModel
+    /// Nil where there is no shelf to add to.
+    private let shelf: ShelfAddContext?
+    @State private var shelfModel: ExploreBeanShelfModel?
     /// Counts the reasons to read again (an entitlement change, Try Again): the task's id, so a running read is
     /// cancelled and replaced, never doubled.
     @State private var reloads = 0
     @Environment(\.entitlementProvider) private var entitlementProvider
     @Environment(\.locale) private var locale
+    @Environment(\.sharingMode) private var sharingMode
 
-    init(route: ExploreBeanRoute, reader: (any ExploreReading)?, names: ExploreNames, vocabulary: VocabularyStore, language: VocabularyLanguage) {
+    init(route: ExploreBeanRoute, reader: (any ExploreReading)?, names: ExploreNames, vocabulary: VocabularyStore, language: VocabularyLanguage, shelf: ShelfAddContext? = nil) {
         self.vocabulary = vocabulary
         self.language = language
         shownTitle = route.title
         _model = State(initialValue: ExploreBeanModel(beanID: route.beanID, reader: reader, names: names))
+        self.shelf = shelf
+        _shelfModel = State(initialValue: shelf.map { shelf in
+            var read: ExploreBeanShelfModel.BeanRead?
+            if let reader {
+                read = { id in try await reader.getBean(id) }
+            }
+            return ExploreBeanShelfModel(beanID: route.beanID, store: shelf.store, read: read)
+        })
     }
 
     var body: some View {
         List {
-            content
-            notesSection
+            if sharingMode.isLocalOnly {
+                Section {
+                    LocalOnlyNote(identifier: "explore-bean-local-only")
+                }
+                .cardRow()
+                shelfSection
+            } else {
+                shelfSection
+                content
+                notesSection
+            }
         }
         .listSectionSpacing(.compact)
         .marbleScreen()
         .navigationTitle(Text(verbatim: title))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("explore-bean")
-        .task(id: reloads) {
+        .onAppear {
+            shelfModel?.refresh(mode: sharingMode)
+        }
+        .onChange(of: sharingMode) { _, mode in
+            shelfModel?.refresh(mode: mode)
+        }
+        .navigationDestination(item: shelfDestination) { destination in
+            if let shelf {
+                confirmBag(destination, shelf: shelf)
+            }
+        }
+        .task(id: "\(reloads)#\(sharingMode)") {
             await reload()
         }
         // A method picked in the recipe section is read once (M4-T26), and again on Try Again after a failed read;
@@ -47,6 +80,43 @@ struct ExploreBeanScreen: View {
         }
     }
 
+    @ViewBuilder
+    private var shelfSection: some View {
+        if let shelfModel {
+            ExploreBeanShelfSection(model: shelfModel, coffee: title)
+        }
+    }
+
+    private var shelfDestination: Binding<ExploreBeanShelfDestination?> {
+        Binding(
+            get: { shelfModel?.destination },
+            set: { destination in shelfModel?.destination = destination }
+        )
+    }
+
+    /// The bag screen of the add flow, whose Save writes the bag.
+    private func confirmBag(_ destination: ExploreBeanShelfDestination, shelf: ShelfAddContext) -> some View {
+        let mode: ShelfEntryEditorModel.Mode
+        switch destination {
+        case .server(let bean):
+            mode = .add(bean)
+        case .stored(let localID):
+            mode = .addStored(localID)
+        }
+        return ShelfEntryEditorScreen(
+            store: shelf.store,
+            mode: mode,
+            vocabulary: vocabulary,
+            language: language,
+            isEmbedded: true,
+            onFinished: { localID in
+                if let localID {
+                    shelf.onSaved(localID)
+                }
+            }
+        )
+    }
+
     private var sections: ExploreBeanSections {
         ExploreBeanSections(model: model, vocabulary: vocabulary, language: language, locale: locale)
     }
@@ -56,7 +126,7 @@ struct ExploreBeanScreen: View {
         guard !Task.isCancelled else {
             return
         }
-        await model.load(entitlement: entitlement)
+        await model.load(entitlement: entitlement, mode: sharingMode)
     }
 
     /// The list's title, else the shelf's or the read bean's, else a plain word.
@@ -198,7 +268,7 @@ struct ExploreBeanScreen: View {
         }
     }
 
-    /// "Shown when at least 3 people rated", once for the page, and how fresh the numbers are.
+    /// "Shown when at least 5 people rated", once for the page, and how fresh the numbers are.
     private var notesSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 4) {

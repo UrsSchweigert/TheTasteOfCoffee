@@ -1,7 +1,7 @@
 {
   "kind": "dialin_rules",
   "version": 1,
-  "vocabulary_version": 7,
+  "vocabulary_version": 8,
   "note": "Which change to try first, per method, when a brew is rated too high or too low on a criterion. Ids only, no text, no ratings, no community data. The phrases live in the app's string catalogue.",
   "directions": [
     "too_high",

@@ -42,7 +42,7 @@ struct RankingRow: Identifiable, Equatable, Sendable {
     let rank: Int
     let beanID: String
     let overall: Double
-    /// The server's number of distinct raters (3 or more); nil when the server sent none.
+    /// The server's number of distinct raters (the minimum or more); nil when the server sent none.
     var raters: Int?
 
     var id: Int { rank }
@@ -125,10 +125,15 @@ final class ExploreRankingsModel {
 
     /// Reads the first page for the current choice. Without paid access (as the device knows it) nothing is asked and
     /// the state is `locked`; a 403 from the server says the same.
-    func load(entitlement: Entitlement?) async {
+    func load(entitlement: Entitlement?, mode: SharingMode = .community) async {
         rows = []
         placesSeen = 0
         nextCursor = nil
+        // Local-only mode (ADR 0112 point 3): no rankings and no request; the screen shows the local-only note.
+        guard !mode.isLocalOnly else {
+            state = .needsValue
+            return
+        }
         guard entitlement?.canAddOrEditPaidContent() == true else {
             state = .locked
             return

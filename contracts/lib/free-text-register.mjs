@@ -27,13 +27,13 @@ const pointerOf = (path) => (typeof path[0] === 'string' && path[0].startsWith('
   : '#/' + path.map(escapeKey).join('/'));
 
 /**
- * A string schema that is free text: no enum or format, and no pattern unless it carries the typed-text marker x-free-text (the brew question has a pattern), and not the raw body of a binary response.
+ * A string schema that is free text: no enum or format, and no pattern unless it carries the typed-text marker x-free-text (the brew question has a pattern) or the response-only marker x-free-text-from (the operator's coupon code has one), and not the raw body of a binary response.
  * The contentMediaType exemption is safe because checkOpenApi allows contentMediaType only on the raw body of an
  * operation's response (RAW_RESPONSE_MEDIA_TYPES), never on a request or a property.
  */
 const isFreeTextString = (schema) =>
   isMap(schema) && schema.type === 'string' && !('enum' in schema) && !('format' in schema)
-  && !('contentMediaType' in schema) && (!('pattern' in schema) || schema['x-free-text'] !== undefined);
+  && !('contentMediaType' in schema) && (!('pattern' in schema) || schema['x-free-text'] !== undefined || schema['x-free-text-from'] !== undefined);
 
 /** Pointers of every free-text string schema of a document. */
 export function freeTextPointers(doc) {

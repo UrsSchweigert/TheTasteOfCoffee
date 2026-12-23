@@ -111,6 +111,7 @@ import type { CoffeeDbDependencies } from './catalogue-coffees.ts';
 import { fingerprintFields } from '../log/fingerprint.ts';
 import { ENTITLEMENT_REQUIRED, requirePaid } from './paid.ts';
 import { canOptOut, sharingOf } from '../entitlement/sharing.ts';
+import { agreementDatesAfter, agreementsOf } from '../repository/agreements.ts';
 import { writeRateRetryAfter } from './write-rate-limit.ts';
 import type { WriteRateLimit } from './write-rate-limit.ts';
 import type { LookResultStore } from './look-result.ts';
@@ -204,6 +205,12 @@ export interface ApiDependencies {
    * missing or unreadable parameter is false) and never throws.
    */
   readonly sharingOn?: () => Promise<boolean>;
+  /**
+   * The sharing switch with the three states. When present it replaces `sharingOn`: `unread` (the parameter could not
+   * be read) makes GET and PUT /profile answer 503 with no body and the PUT writes nothing, so a failed read never
+   * looks like a switch that is off.
+   */
+  readonly sharingState?: () => Promise<'on' | 'off' | 'unread'>;
   /** The label photo store in the photo bucket and its daily cap; absent without a usable PHOTO_BUCKET (both routes 500). */
   readonly labelPhotos?: LabelPhotoConfig;
   /** The photo bucket, deletion log and user pool for DELETE /account; a missing part makes it 500 before anything changes. */
@@ -250,26 +257,46 @@ async function auditUserRequest(deps: ApiDependencies, user: UserId, process: Au
   });
 }
 
+/** The answers whose turn from yes to no is a withdrawal while the sharing switch is on (ADR 0112, 0113, 0114). */
+const WITHDRAWABLE = ['contribute_to_aggregates', 'contribute_shelf_statistics', 'contribute_roaster_talks', 'offers', 'ai_coach'] as const;
+
 /**
  * Whether the caller shared before a PUT /profile that withdraws; 'unread' if that could not be read.
- * Switch off: a write of `contribute_to_aggregates` false. Switch on (ADR 0102): a write of `sharing_opt_out` true.
- * A write that withdraws nothing answers false, and no record is made.
+ * Switch off: a write of `contribute_to_aggregates` false. Switch on (ADR 0112): a write that turns one of the three
+ * sharing answers, the offers answer or the AI-terms answer from true to false, or the superseded opt-out (ADR 0102)
+ * on. An answer a full replace leaves out is false; `ai_coach` left out keeps its value. A write that withdraws nothing
+ * answers false, and no record is made. The record holds ids only (the process, the user id, the outcome), never which answer.
  */
-async function consentBefore(deps: ApiDependencies, user: UserId, input: ProfileInput, sharingOn: boolean, prior: ProfileRecord | undefined | 'unread'): Promise<boolean | 'unread'> {
-  if (deps.audit === undefined) return false;
-  if (sharingOn ? input.consent.sharing_opt_out !== true : input.consent.contribute_to_aggregates) return false;
-  try {
-    // Switch on: the record read before the write (the one the opt-out check used), so no further read can fail.
-    const stored = (sharingOn ? throwIfUnread(prior) : await deps.store.getProfileRecord(user))?.values.consent;
-    return sharingOn ? stored !== undefined && stored.sharing_opt_out !== true : stored?.contribute_to_aggregates === true;
-  } catch {
-    return 'unread';
+/** The sharing switch as the profile routes read it; `unread` only with `sharingState`. */
+async function sharingReading(deps: ApiDependencies): Promise<'on' | 'off' | 'unread'> {
+  if (deps.sharingState !== undefined) {
+    try {
+      return await deps.sharingState();
+    } catch {
+      return 'unread';
+    }
   }
+  return (await deps.sharingOn?.()) === true ? 'on' : 'off';
 }
 
-function throwIfUnread(prior: ProfileRecord | undefined | 'unread'): ProfileRecord | undefined {
-  if (prior === 'unread') throw new Error('unread');
-  return prior;
+async function consentBefore(deps: ApiDependencies, user: UserId, input: ProfileInput, sharingOn: boolean, prior: ProfileRecord | undefined | 'unread'): Promise<boolean | 'unread'> {
+  if (deps.audit === undefined) return false;
+  if (!sharingOn) {
+    if (input.consent.contribute_to_aggregates) return false;
+    try {
+      return (await deps.store.getProfileRecord(user))?.values.consent.contribute_to_aggregates === true;
+    } catch {
+      return 'unread';
+    }
+  }
+  const next = input.consent;
+  const wouldWithdraw = WITHDRAWABLE.some((flag) => next[flag] !== true && !(flag === 'ai_coach' && next.ai_coach === undefined)) || next.sharing_opt_out === true;
+  if (!wouldWithdraw) return false;
+  if (prior === 'unread') return 'unread';
+  const stored = prior?.values.consent;
+  if (stored === undefined) return false;
+  const answerWithdrawn = WITHDRAWABLE.some((flag) => stored[flag] === true && next[flag] !== true && !(flag === 'ai_coach' && next.ai_coach === undefined));
+  return answerWithdrawn || (next.sharing_opt_out === true && stored.sharing_opt_out !== true);
 }
 
 /** A withdrawal is a PUT /profile that turns consent from yes to no (switch on: turns sharing into an opt-out). */
@@ -305,7 +332,9 @@ const accountRoutes: RouteDef[] = [
         if (record === undefined) return empty(404);
         // The entitlement is computed here at the request's time, never stored (ADR 0046).
         const now = (deps.now ?? defaultNow)();
-        const sharing = (await deps.sharingOn?.()) === true ? { sharing: sharingOf(record, now) } : {};
+        const state = await sharingReading(deps);
+        if (state === 'unread') return empty(503);
+        const sharing = state === 'on' ? { sharing: sharingOf(record, now), agreements: agreementsOf(record.values, record) } : {};
         return json(200, { ...record.values, entitlement: computeEntitlement(record, now), ...sharing });
       });
     },
@@ -320,7 +349,9 @@ const accountRoutes: RouteDef[] = [
     handle: async ({ event, user, deps }) => {
       const input = parseJsonBody(event, ProfileInputSchema);
       if (input === undefined) return BAD_REQUEST;
-      const sharingOn = (await deps.sharingOn?.()) === true;
+      const state = await sharingReading(deps);
+      if (state === 'unread') return failed(503, new Error('unread'));
+      const sharingOn = state === 'on';
       // The profile as it is before the write: the opt-out check, the audit line and the `sharing` answer all use this
       // one read (the entitlement fields do not change in a profile write), so a failing read after the write cannot
       // turn a stored opt-out into a 500.
@@ -339,11 +370,14 @@ const accountRoutes: RouteDef[] = [
       }
       const before = await consentBefore(deps, user, input, sharingOn, prior);
       let outcome = await run(async () => {
-        const values = await attempt(() => deps.store.putProfile(user, input), deps.retryDelayMs ?? jitteredDelay);
+        const at = (deps.now ?? defaultNow)();
+        const values = await attempt(() => deps.store.putProfile(user, input, at), deps.retryDelayMs ?? jitteredDelay);
         if (!sharingOn || prior === 'unread') return json(200, values);
         // Computed from the stored values of this write and the creation time and subscription read before it (a first write starts the trial now).
-        const record = { ...(prior ?? { createdAt: (deps.now ?? defaultNow)().toISOString() }), values };
-        return json(200, { ...values, sharing: sharingOf(record, (deps.now ?? defaultNow)()) });
+        const record = { ...(prior ?? { createdAt: at.toISOString() }), values };
+        // The dates the repository stored for this write, from the same function and the same time (a replayed PUT keeps them).
+        const dates = agreementDatesAfter(prior === undefined ? undefined : { values: prior.values, answeredAt: prior.answeredAt, aiTermsAt: prior.aiTermsAt }, values, at.toISOString());
+        return json(200, { ...values, sharing: sharingOf(record, at), agreements: agreementsOf(values, dates) });
       });
       // Switching the coach review off deletes the session records at once (ADR 0078 addendum section 7).
       if (outcome.result.statusCode === 200 && input.consent.coach_review === false) {

@@ -10,6 +10,8 @@ struct RootView: View {
     @Environment(\.apiClient) private var apiClient
     /// The signed-in account, which the navigation stack is keyed by (M2-T18).
     @Environment(AuthModel.self) private var auth: AuthModel?
+    /// The host of the signed-in account's store, for the sharing mode (ADR 0112 point 3).
+    @Environment(SyncHost.self) private var sync: SyncHost?
     /// A UI-test launch's fixed provider instead of the account's server provider (M4-T22); nil in the app.
     @Environment(\.entitlementProviderOverride) private var entitlementOverride
     /// The account's real provider, kept across body evaluations (M4-T20).
@@ -34,6 +36,8 @@ struct RootView: View {
         .offerPreviewBanner(offerPreview)
         // The community numbers' loader, the same way (M4-T23): above the stack, for the shelf entry and the rating.
         .environment(\.communityLoader, communityLoader)
+        // Whether the app works with the community or on the phone only (ADR 0112 point 3), above the stack for the same reason.
+        .sharingMode(host: sync)
         // A new stack on every account change and on sign-out, so no pushed screen (a shelf
         // entry, the scan flow) of the previous account stays on the path.
         .id(auth?.accountID)
@@ -59,7 +63,8 @@ struct RootView: View {
             communityLoaders.reset()
             return nil
         }
-        return communityLoaders.loader(for: account, client: apiClient)
+        let host = sync
+        return communityLoaders.loader(for: account, client: apiClient, mode: { host?.store?.sharingMode() ?? .community })
     }
 
     // The path of the stack is owned by `RootStack`, inside `.id`, so it is new with the account.

@@ -56,6 +56,7 @@ import { SHELF_COMMUNITY_LIMIT } from '../../src/repository/index.ts';
 import { AccountDeletedError, CatalogueCoffeeTakenError, TOMBSTONE_TTL_SECONDS } from '../../src/repository/index.ts';
 import type { AccountPhotos, AccountTombstone, ExportItems, ProfileRecord } from '../../src/repository/index.ts';
 import type { StoredSubscription } from '../../src/entitlement/entitlement.ts';
+import { agreementDatesAfter } from '../../src/repository/agreements.ts';
 
 interface Partition {
   readonly shelf: Map<string, ShelfEntry>;
@@ -122,7 +123,7 @@ export class FakeStore implements ApiStore {
   /** Profiles by user partition key. */
   public readonly profiles = new Map<string, Profile>();
   /** What the profile item holds besides its values: the server-set creation time and the subscription record (tests set the latter). */
-  public readonly profileMeta = new Map<string, { createdAt?: string | undefined; subscription?: StoredSubscription | undefined }>();
+  public readonly profileMeta = new Map<string, { createdAt?: string | undefined; subscription?: StoredSubscription | undefined; answeredAt?: string | undefined; aiTermsAt?: string | undefined }>();
   /** Account tombstones by user partition key (the repository keeps them under `DELETED#<sub>`). */
   public readonly tombstones = new Map<string, { deletedAt: string; expiresAt: number; photoIds: Set<string>; logged: boolean }>();
   /** Ids are made one millisecond apart, so newest first is deterministic. */
@@ -619,24 +620,34 @@ export class FakeStore implements ApiStore {
     const values = this.profiles.get(pk);
     if (values === undefined) return Promise.resolve(undefined);
     const meta = this.profileMeta.get(pk) ?? {};
-    return Promise.resolve(structuredClone({ values: { locale: values.locale, consent: values.consent }, createdAt: meta.createdAt, subscription: meta.subscription }));
+    return Promise.resolve(structuredClone({ values: { locale: values.locale, consent: values.consent }, createdAt: meta.createdAt, subscription: meta.subscription, answeredAt: meta.answeredAt, aiTermsAt: meta.aiTermsAt }));
   }
 
-  public putProfile(user: UserId, profile: Profile): Promise<Profile> {
+  public putProfile(user: UserId, profile: Profile, at?: Date): Promise<Profile> {
     this.calls.push('putProfile');
     return this.#write(user, () => {
       const pk = userPk(user);
       // Like the repository's `if_not_exists(createdAt, :now)`; the subscription record is kept.
       const meta = this.profileMeta.get(pk) ?? {};
+      const when = (at ?? this.now).toISOString();
       this.profileMeta.set(pk, { ...meta, createdAt: meta.createdAt ?? this.now.toISOString() });
       // Like the repository: a coach consent flag the write leaves out keeps its stored value (ADR 0078).
       const before = this.profiles.get(pk)?.consent;
-      const consent = { ...profile.consent, contribute_shelf_statistics: profile.consent.contribute_shelf_statistics ?? false };
+      const consent = {
+        ...profile.consent,
+        contribute_shelf_statistics: profile.consent.contribute_shelf_statistics ?? false,
+        contribute_roaster_talks: profile.consent.contribute_roaster_talks ?? false,
+        offers: profile.consent.offers ?? false,
+      };
       for (const flag of ['ai_coach', 'coach_review', 'sharing_opt_out'] as const) {
         const kept = before?.[flag];
         if (consent[flag] === undefined && kept !== undefined) consent[flag] = kept;
       }
+      if (consent.ai_terms_version === undefined && before?.ai_terms_version !== undefined) consent.ai_terms_version = before.ai_terms_version;
       const values = { ...profile, consent };
+      const previous = this.profiles.get(pk);
+      const dates = agreementDatesAfter(previous === undefined ? undefined : { values: previous, ...meta }, values, when);
+      this.profileMeta.set(pk, { ...this.profileMeta.get(pk), ...dates });
       this.profiles.set(pk, structuredClone(values));
       return Promise.resolve(structuredClone(values));
     });

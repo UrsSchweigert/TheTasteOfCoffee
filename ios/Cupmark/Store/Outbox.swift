@@ -166,12 +166,27 @@ extension AccountStore {
     ///   move that waits holds the bag deletes behind it; everything else keeps its order.
     /// - `skipping` lists sequences the caller already deferred in this pass (the engine's
     ///   drain), treated as waiting, so a deferred operation is never picked twice in a row.
-    func nextOutboxOperation(at now: Date = Date(), skipping: Set<Int> = []) throws -> OutboxOperation? {
+    /// - `gate` (ADR 0112, `OutboxGate`): `asBefore` is all of the above. `profileFirst` returns a waiting profile write
+    ///   first, also while it backs off (the caller then waits for it, so nothing overtakes it). `profileOnly` returns
+    ///   only a profile write, nil when there is none: every other operation stays queued in its order. The profile
+    ///   needs no other operation first, so taking it out of order changes no reference.
+    func nextOutboxOperation(at now: Date = Date(), skipping: Set<Int> = [], gate: OutboxGate = .asBefore) throws -> OutboxOperation? {
         let descriptor = FetchDescriptor<OutboxOperation>(
             predicate: #Predicate<OutboxOperation> { operation in operation.parked == false },
             sortBy: [SortDescriptor(\OutboxOperation.sequence)]
         )
         let candidates = try context.fetch(descriptor)
+        if gate != .asBefore {
+            let profileWrite = candidates.first { operation in
+                operation.resource == .profile && !skipping.contains(operation.sequence)
+            }
+            if let profileWrite {
+                return profileWrite
+            }
+            if gate == .profileOnly {
+                return nil
+            }
+        }
         let queue = OutboxDependencies(operations: candidates, now: now, catalogueBeans: try catalogueBeansAwaitingCreate())
         var moveWaits = false
         for operation in candidates {
@@ -360,6 +375,18 @@ extension AccountStore {
         if !carried {
             try enqueue(.update, resource, localID: item.localID)
         }
+    }
+
+    /// Whether the profile has an edit that waits: it was never confirmed by the server, or it has an operation (parked
+    /// ones included). False when there is no profile.
+    func profileHasWaitingEdit() throws -> Bool {
+        guard let profile = try profile() else {
+            return false
+        }
+        if profile.syncState != .synced {
+            return true
+        }
+        return try !outboxOperations(for: profile.localID).isEmpty
     }
 
     /// Whether the server may already have an item that is still `pendingCreate`: its create

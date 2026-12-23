@@ -14,6 +14,8 @@ export interface LotSpec {
   picture?: boolean;
   available?: boolean;
   name?: string;
+  /** The roaster's description, given only by a one-coffee read that asks for the field; null or absent: none. */
+  description?: string | null;
 }
 
 export const uuidOf = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -48,6 +50,10 @@ export interface World {
   down: boolean;
   /** List offsets whose page fails (a 500). */
   failOffsets?: Set<number>;
+  /** Every one-coffee read, in order: the coffee's number and whether the description field was asked. */
+  singleReads?: { n: number; described: boolean }[];
+  /** Coffees whose one-coffee read fails (a 500). */
+  failSingle?: Set<number>;
 }
 
 export function respondWith(world: World): (url: URL) => Response {
@@ -64,7 +70,11 @@ export function respondWith(world: World): (url: URL) => Response {
     const one = /^\/coffee-lots\/(.+)$/.exec(path);
     if (one !== null) {
       const spec = world.lots.find((l) => uuidOf(l.n) === one[1]);
-      return spec === undefined || world.gone.has(spec.n) ? json({ error: { code: 'not_found' } }, 404) : json({ data: lotRecord(spec) });
+      if (spec === undefined || world.gone.has(spec.n)) return json({ error: { code: 'not_found' } }, 404);
+      const described = (url.searchParams.get('fields') ?? '').split(',').includes('description');
+      world.singleReads?.push({ n: spec.n, described });
+      if (world.failSingle?.has(spec.n) === true) return json({ error: { code: 'unavailable' } }, 500);
+      return json({ data: described && spec.description !== undefined ? { ...lotRecord(spec), description: spec.description } : lotRecord(spec) });
     }
     const roaster = /^\/roasters\/(.+)$/.exec(path);
     if (roaster !== null) {

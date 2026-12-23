@@ -34,15 +34,15 @@ struct NewTodayRoute: Hashable {
     let coffeeID: String
 }
 
-/// What the "Highlight of the day" place of the title screen shows (M14-T78). It is never silently empty.
+/// How far the "Highlight of the day" is. The title screen draws the section only for `shown`.
 enum HighlightLoadState: Equatable, Sendable {
     /// No client (signed out, or a test without a server): nothing is asked, so the section is not there.
     case unavailable
-    /// A load is under way (or about to start) and there is no list to show: a skeleton of the board.
+    /// A load is under way (or about to start) and there is no list to show.
     case loading
     /// Up to three coffees are shown: the answer, or the kept list while the answer is awaited.
     case shown
-    /// Every try failed and no list is kept: a calm line, in the board's place. A try that succeeds later replaces it.
+    /// The server has no coffee, or every try failed and no list is kept. A later load can still bring some.
     case waiting
 }
 
@@ -54,10 +54,11 @@ enum HighlightLoadState: Equatable, Sendable {
 ///   start the kept list is shown at once and a new answer is fetched behind it; the new list replaces it.
 /// - One shared load: every call while a load is under way waits for that load and starts no request of its own, and a
 ///   caller that is cancelled (a view's task that ends) does not cancel the load.
-/// - A failed request (no network, 429, 503, no answer within `deadline`, an empty list) is tried again after 2, 5 and 15
+/// - A failed request (no network, 429, 503, no answer within `deadline`) is tried again after 2, 5 and 15
 ///   seconds (`retryDelays`); each request is cancelled at `deadline` (12 s, above the server's own budget of 6.5 s).
-/// - The section is never hidden silently: `state` is `loading` (skeleton) while a load runs and nothing is kept, `waiting`
-///   (a calm line) when all tries failed and nothing is kept, `shown` otherwise. Only no client hides it.
+/// - An answer without a coffee to show is an answer (ADR 0095 addendum 2026-12-21): the held and the kept list are
+///   dropped, nothing is retried, and the next load asks again.
+/// - `state` is `shown` while there are coffees and only then the section is drawn.
 /// - Each try is logged on `HomeLoad` (an outcome word, the try's number and its duration; no id, no text).
 @MainActor
 @Observable
@@ -281,8 +282,12 @@ final class NewTodayModel {
             }
             if let result {
                 if NewTodayModel.cards(from: result).isEmpty {
+                    answer = nil
+                    freshUntil = nil
+                    shownUntil = nil
+                    keeper?.remove()
                     Self.log.info("try \(attempt + 1, privacy: .public) empty after \(milliseconds, privacy: .public) ms")
-                    continue
+                    return
                 }
                 answer = result
                 freshUntil = min(result.nextChangeAt.date, started.addingTimeInterval(CatalogueSession.maximumAge))

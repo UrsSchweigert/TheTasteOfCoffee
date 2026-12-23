@@ -25,6 +25,9 @@ final class CoachSettingsModel {
     private(set) var status: API.CoachStatus?
     /// The person has paid access (the trial counts), as the entitlement said.
     private(set) var hasPaidAccess = false
+    /// The time the server set for the person's last answer to the AI usage terms; nil until it has stated one, and always
+    /// nil while the build switch is off.
+    private(set) var termsAnsweredAt: Date?
 
     init(store: AccountStore) {
         self.store = store
@@ -35,7 +38,8 @@ final class CoachSettingsModel {
     func reload() {
         do {
             let profile = try store.profile()
-            isCoachOn = profile?.isUsingAICoach ?? false
+            isCoachOn = AITermsRule.isGiven(profile, previewSwitch: store.previewSwitch)
+            termsAnsweredAt = store.previewSwitch.isOn && isCoachOn ? profile?.aiTermsAt : nil
             isReviewOn = profile?.isAllowingCoachReview ?? false
             loadFailed = false
         } catch {
@@ -46,7 +50,8 @@ final class CoachSettingsModel {
     /// The coach row shows for a person with paid access while the coach can be asked, and for anyone who has agreed (so a
     /// withdrawal is always possible, also while the coach is switched off).
     var showsCoachRow: Bool {
-        if isCoachOn {
+        // The AI coach terms row stands for everyone while the lawyer preview is on (ADR 0114 point 4).
+        if isCoachOn || usesTerms {
             return true
         }
         return hasPaidAccess && status?.available == true
@@ -60,14 +65,18 @@ final class CoachSettingsModel {
         return (status.creditsLeftThisMonth, status.creditsAllowanceThisMonth)
     }
 
+    /// The Settings row is the AI coach terms row (ADR 0114), not the older coach consent switch.
+    var usesTerms: Bool { store.previewSwitch.isOn }
+
     func setCoach(_ value: Bool) {
         saveFailed = false
         do {
-            guard try store.setAICoachConsent(value) else {
+            guard try (value ? store.giveAICoachAnswer() : store.withdrawAICoachAnswer()) else {
                 saveFailed = true
                 return
             }
             isCoachOn = value
+            reload()
         } catch {
             saveFailed = true
             reload()
@@ -167,7 +176,9 @@ struct CoachSettingsRows: View {
 
     @ViewBuilder
     private var coachRows: some View {
-        if model.showsCoachRow {
+        if model.usesTerms {
+            AITermsSettingsRows(model: model)
+        } else if model.showsCoachRow {
             RowWithInfo(InfoSpec(L10n.coachSettingsFull, identifier: "info-settings-coach"), subject: L10n.coachSettingsTitle) {
                 Toggle(isOn: Binding(get: { model.isCoachOn }, set: { model.setCoach($0) })) {
                     Label {

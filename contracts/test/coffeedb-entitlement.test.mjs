@@ -30,6 +30,7 @@ const COFFEEDB = {
 const OTHER_403 = [
   'getBeanCommunity', 'getBeanTopRecipes', 'listRankings', 'putCatalogueCoffeeLookResult', 'putContributorConsent',
   'createContribution', 'createContributionPhotoUpload', 'postCoachExplanation', 'postCoachShopExplanation', 'postCoachBrewStep', 'getCoachStatus', 'putProfile',
+  'getEditorialList',
 ];
 
 test('every CoffeeDB route has the 403 and no other route gains one', () => {

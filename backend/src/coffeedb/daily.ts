@@ -28,6 +28,13 @@
 //    the list is topped up with candidates marked `look_unchecked`; the phone
 //    tests their look and reports it.
 //
+// 4b. Every shown coffee has a picture and a roaster's description (ADR 0095 addendum 2026-12-21). While the descriptions switch is
+//    on, a coffee without a description (or, while pictures are on, without a picture) is left out of the list, the fill and the
+//    top-up alike, in the same order, so the fill and the top-up take the next ones; the shelf may be shorter or empty (200).
+//    The description is read with the coffee (DailySource.coffee), looked at and dropped: it is never kept here, answered or logged.
+//    At most DESCRIPTION_CHECKS_MAX coffees are checked by one request (the list's own are always read), and the request's
+//    time budget stops the rest. With the descriptions switch off nothing is filtered.
+//
 // Time: the request has REQUEST_BUDGET_MS from its start. The list (steps 2 to 4) always comes first and its reads are
 // never cut; the fill, the candidates and the top-up get what is left (the candidates at most CANDIDATES_BUDGET_MS). The candidates
 // are kept per UTC day in the store for CANDIDATES_CACHE_MS, so a request reads them from there (no page, no flag query, no seed)
@@ -73,6 +80,8 @@ export const REQUEST_BUDGET_MS = 6500;
 export const CANDIDATES_CACHE_MS = 15 * 60 * 1000;
 /** How many other good flags are tried, at most, to fill a list whose coffees are dead. Cached dead coffees cost nothing; the job's cap bounds the rest. */
 export const FILL_ATTEMPTS = 10;
+/** How many coffees one request checks for a description at most (a list of three, then the fill's ten attempts); the list's own reads are never cut. */
+export const DESCRIPTION_CHECKS_MAX = 13;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const byCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -120,6 +129,8 @@ export interface DailyRequest {
   readonly countryCode?: string | undefined;
   /** How many look candidates to carry: 1 to LOOK_CANDIDATE_MAX, default LOOK_CANDIDATE_DEFAULT (the handler checks the query). */
   readonly lookLimit?: number | undefined;
+  /** Whether pictures are on (the handler reads the switch). Only then a coffee with no picture is left out of the shelf. Absent: the picture rule is not applied. */
+  readonly picturesOn?: boolean | undefined;
 }
 
 /** The asked look limit, kept to 1 to LOOK_CANDIDATE_MAX; anything else (never asked by the handler) is the default. */
@@ -146,8 +157,10 @@ export interface DailyLogLine {
   readonly picked: number;
   /** Coffees shown. */
   readonly shown: number;
-  /** Entries left out: not found, not offered, or not readable now. */
+  /** Entries left out: not found, not offered, not readable now, or (descriptions on) without a description or a picture. */
   readonly dropped: number;
+  /** Of `dropped`, the coffees left out for having no description or no picture; 0 while the descriptions switch is off. */
+  readonly filtered: number;
   /** The name of the error that stopped the day's build from the flags (outcome build_failed); no list is served from the flags then. */
   readonly error?: string;
   /** Wall time of the whole request in milliseconds: a number only. */
@@ -265,6 +278,15 @@ function nameOf(error: unknown): string {
 }
 
 const dayEnd = (date: string): Date => new Date(Date.parse(`${date}T00:00:00.000Z`) + DAY_MS);
+
+/**
+ * The coffee without its description, and whether it has one: the description is only looked at here, so that no copy of it travels
+ * on to a response or a log.
+ */
+function withoutDescription(coffee: LookupCoffee): { readonly coffee: LookupCoffee; readonly hasDescription: boolean } {
+  const { description, ...rest } = coffee;
+  return { coffee: description === undefined ? coffee : rest, hasDescription: description !== undefined };
+}
 
 const entryOfFlag = (flag: { readonly catalogueCoffeeId: string; readonly coffeeId: string; readonly roasterSlug: string }): DailyPickEntry => ({
   catalogueCoffeeId: flag.catalogueCoffeeId,
@@ -452,7 +474,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
       // The request's own clock: every stage below is measured from here.
       const started = clock();
       const date = now.toISOString().slice(0, 10);
-      const counts = { picked: 0, shown: 0, dropped: 0 };
+      const counts = { picked: 0, shown: 0, dropped: 0, filtered: 0 };
       let budgetStage: BudgetStage = 'none';
       let candidatesFromCache = false;
       /** True when the request's budget is spent; records the stage as the one that found it so (the first one only). */
@@ -481,6 +503,12 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
         line('not_available');
         return unavailable;
       }
+
+      // The descriptions switch decides whether the shelf is filtered; unreadable is off (the source never throws for it).
+      const filtering = await source.descriptionsOn();
+      const picturesRequired = filtering && request?.picturesOn === true;
+      let checks = 0;
+      const checksLeft = (): boolean => !filtering || checks < DESCRIPTION_CHECKS_MAX;
 
       const asked = request?.countryCode;
       let lists = await readLists(asked, date);
@@ -514,15 +542,25 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
       // Read through functions: the flags are set inside the helpers below, which the control flow does not follow.
       const isUnreachable = (): boolean => reach.unreachable;
       const stageSoFar = (): BudgetStage => budgetStage;
+      /** While filtering: a description is there, and (pictures on) a picture id. */
+      const qualifies = (checkedCoffee: { readonly coffee: LookupCoffee; readonly hasDescription: boolean }): boolean =>
+        !filtering || (checkedCoffee.hasDescription && (!picturesRequired || checkedCoffee.coffee.imageId !== undefined));
       const readEntry = async (entry: DailyPickEntry): Promise<StepRead> => {
         read.add(entry.catalogueCoffeeId);
-        const coffee = await source.coffee(entry);
+        checks += 1;
+        const coffee = await source.coffee(entry, { description: filtering });
         if (coffee.kind === 'not_available' || coffee.kind === 'not_reachable') {
           counts.dropped += 1;
           return { outcome: 'unreachable' };
         }
         if (coffee.kind === 'not_found' || !coffee.value.available || coffee.value.archived) {
           counts.dropped += 1;
+          return { outcome: 'dropped' };
+        }
+        const checkedCoffee = withoutDescription(coffee.value);
+        if (!qualifies(checkedCoffee)) {
+          counts.dropped += 1;
+          counts.filtered += 1;
           return { outcome: 'dropped' };
         }
         const roaster = await source.roaster(entry.roasterSlug);
@@ -534,7 +572,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
           counts.dropped += 1;
           return { outcome: 'dropped' };
         }
-        return { outcome: 'shown', item: { coffee: coffee.value, roaster: roaster.value } };
+        return { outcome: 'shown', item: { coffee: checkedCoffee.coffee, roaster: roaster.value } };
       };
       const accept = (entry: DailyPickEntry, result: StepRead): void => {
         if (result.outcome === 'unreachable') reach.unreachable = true;
@@ -567,7 +605,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
           let attempts = 0;
           for (const onePerRoaster of [true, false]) {
             for (const entry of pool) {
-              if (shown.length >= PICK_SIZE || attempts >= FILL_ATTEMPTS || isUnreachable()) break;
+              if (shown.length >= PICK_SIZE || attempts >= FILL_ATTEMPTS || isUnreachable() || !checksLeft()) break;
               if (read.has(entry.catalogueCoffeeId) || (onePerRoaster && shownSlugs.has(entry.roasterSlug))) continue;
               if (cut('fill')) break;
               attempts += 1;
@@ -590,12 +628,19 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
       for (const entry of found.entries) {
         if (shown.length >= PICK_SIZE) break;
         if (shownIds.has(entry.catalogueCoffeeId)) continue;
-        if (cut('top_up')) break;
-        const coffee = await source.coffee(entry);
+        if (!checksLeft() || cut('top_up')) break;
+        checks += 1;
+        const coffee = await source.coffee(entry, { description: filtering });
         if (coffee.kind !== 'ok' || !coffee.value.available || coffee.value.archived) continue;
+        const checkedCoffee = withoutDescription(coffee.value);
+        if (!qualifies(checkedCoffee)) {
+          counts.dropped += 1;
+          counts.filtered += 1;
+          continue;
+        }
         const roaster = await source.roaster(entry.roasterSlug);
         if (roaster.kind !== 'ok') continue;
-        shown.push({ coffee: coffee.value, roaster: roaster.value, lookUnchecked: true });
+        shown.push({ coffee: checkedCoffee.coffee, roaster: roaster.value, lookUnchecked: true });
         shownIds.add(entry.catalogueCoffeeId);
       }
       const items = shown;

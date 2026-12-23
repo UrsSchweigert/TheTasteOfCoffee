@@ -318,9 +318,9 @@ describe('plausibility, orphans and counts', () => {
 describe('rankings', () => {
   const atMinimum = (over: Parameters<typeof crowd>[1] = {}) => crowd(MIN_RATERS, over);
 
-  it('a bean with 2 raters has its aggregate item but no ranking, however many cups each has; with 3 and 4 it is ranked', () => {
+  it('a bean one rater short has its aggregate item but no ranking, however many cups each has; at the minimum and above it is ranked', () => {
     const two = rebuild(input(crowd(MIN_RATERS - 1, { perUser: 3 })));
-    expect(two.aggregates.map((i) => i.raters)).toEqual([2, 2]);
+    expect(two.aggregates.map((i) => i.raters)).toEqual([MIN_RATERS - 1, MIN_RATERS - 1]);
     expect(two.rankings).toEqual([]);
     expect(two.counts.beans_ranked).toBe(0);
     expect(rebuild(input(crowd(MIN_RATERS + 1))).counts.beans_ranked).toBe(1);
@@ -332,10 +332,10 @@ describe('rankings', () => {
   });
 
   it('orders by exact mean of overall, best first, ties by bean id', () => {
-    const a = crowd(5, { bean: 'bB', overall: () => 8 });
-    const b = crowd(5, { bean: 'bA', overall: () => 8 });
-    const c = crowd(5, { bean: 'bC', overall: () => 9 });
-    const d = crowd(5, { bean: 'bD', overall: (u) => (u === 1 ? 7.5 : 8) });
+    const a = crowd(MIN_RATERS, { bean: 'bB', overall: () => 8 });
+    const b = crowd(MIN_RATERS, { bean: 'bA', overall: () => 8 });
+    const c = crowd(MIN_RATERS, { bean: 'bC', overall: () => 9 });
+    const d = crowd(MIN_RATERS, { bean: 'bD', overall: (u) => (u === 1 ? 7.5 : 8) });
     const merge = (parts: ReturnType<typeof crowd>[]) => {
       // Distinct user ids per bean group: prefix the users.
       return parts.flatMap((p, i) => ({ brews: p.brews.map((x) => ({ ...x, userId: `g${String(i)}${x.userId}`, brew: { ...x.brew, brew_id: `g${String(i)}${x.brew.brew_id}` } })), shelfEntries: p.shelfEntries.map((x) => ({ ...x, userId: `g${String(i)}${x.userId}` })) }));
@@ -380,7 +380,7 @@ describe('rankings', () => {
     expect(list('price_band')).toEqual(['beanX', 'beanY']);
   });
 
-  it('the minimum holds per method facet: 3 raters split 2 and 1 give no method list, 3 in one method do', () => {
+  it('the minimum holds per method facet: the minimum of raters split one short and 1 give no method list, the minimum in one method does', () => {
     const split = (v60: number, espresso: number) => {
       const users = v60 + espresso;
       const base = crowd(users);
@@ -388,25 +388,25 @@ describe('rankings', () => {
       return rebuild(input({ ...base, brews }));
     };
     const kinds = (r: ReturnType<typeof split>) => r.rankings.map((x) => (x.facet.kind === 'method' ? `method/${x.facet.value}` : x.facet.kind));
-    expect(kinds(split(2, 1))).toEqual(['all']);
-    expect(kinds(split(2, 2))).toEqual(['all']);
-    expect(kinds(split(3, 0))).toEqual(['all', 'method/v60']);
-    expect(find(split(2, 1).aggregates, 'bean1').raters).toBe(3);
+    expect(kinds(split(MIN_RATERS - 1, 1))).toEqual(['all']);
+    expect(kinds(split(MIN_RATERS - 1, MIN_RATERS - 1))).toEqual(['all']);
+    expect(kinds(split(MIN_RATERS, 0))).toEqual(['all', 'method/v60']);
+    expect(find(split(MIN_RATERS - 1, 1).aggregates, 'bean1').raters).toBe(MIN_RATERS);
   });
 
-  it('the minimum holds per price band: 2 in a band give no band list, 3 and 4 do', () => {
+  it('the minimum holds per price band: one short in a band gives no band list, the minimum and above do', () => {
     const run = (inBand: number) => {
-      const base = crowd(4);
+      const base = crowd(MIN_RATERS + 1);
       const shelfEntries = base.shelfEntries.map((e, i) => entry({ user: e.userId, priceBand: i < inBand ? 'under_15' : 'from_80' }));
       return rebuild(input({ brews: base.brews, shelfEntries })).rankings.flatMap((r) => (r.facet.kind === 'price_band' ? [r.facet.value] : []));
     };
-    expect(run(2)).toEqual([]);
-    expect(run(3)).toEqual(['under_15']);
-    expect(run(4)).toEqual(['under_15']);
+    expect(run(MIN_RATERS - 1)).toEqual([]);
+    expect(run(MIN_RATERS)).toEqual(['under_15']);
+    expect(run(MIN_RATERS + 1)).toEqual(['under_15']);
   });
 
   it('ranks origin, process and roast level only for operator-verified beans, using the operator values', () => {
-    const base = crowd(5);
+    const base = crowd(MIN_RATERS);
     const verified = bean('bean1', { verified: true, picked_attributes: { process: 'natural' }, operator_attributes: { process: 'washed', roast_level: 'light', origin: 'sumatra' } });
     const facets = rebuild(input({ ...base, beans: [verified] })).rankings.map((r) => r.facet);
     expect(facets).toContainEqual({ kind: 'process', value: 'washed' });

@@ -59,7 +59,11 @@ struct RatingScreen: View {
     /// The community numbers of the brew's bean (M4-T23): read from the server, kept for the session only.
     @State var community = CommunityModel()
     @Environment(\.communityLoader) var communityLoader
+    @Environment(\.sharingMode) var sharingMode
     @Environment(\.entitlementProvider) var entitlementProvider
+    @Environment(\.resolvedCoachService) var coachService
+    /// The "Next time" card of a brew that is already rated, with "Explain this".
+    @State var nextTime: RatedBrewNextTimeModel
     let mode: Mode
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
@@ -91,6 +95,7 @@ struct RatingScreen: View {
 #endif
         _model = State(initialValue: RatingFormModel(brew: localID, store: store, repeatedFrom: repeatedFrom, layers: layers))
         _photos = State(initialValue: BrewPhotosModel(brew: localID, store: store))
+        _nextTime = State(initialValue: RatedBrewNextTimeModel(brew: localID, store: store))
         self.mode = mode
         self.vocabulary = vocabulary
         self.language = language
@@ -144,6 +149,9 @@ struct RatingScreen: View {
             }
             // A rating made with a newer vocabulary is shown, not changed.
             .disabled(model.isReadOnly)
+            if nextTime.showsCard, result == nil {
+                RatedBrewNextTimeSection(model: nextTime)
+            }
             // Photos stay on the device and belong to the saved brew, so they can be added and
             // deleted even when the rating is read-only (M2-T42b).
             BrewPhotosSection(model: photos)
@@ -243,9 +251,19 @@ struct RatingScreen: View {
         }
         // The bean's community numbers (M4-T23): the ring on a bean row once its score is set (M2-T48's rule, in
         // `RatingFormModel.markers`). Offline or a failed read: nothing shows, the screen works as before.
-        .task(id: model.beanServerID) {
+        .task(id: "\(model.beanServerID ?? "")#\(sharingMode)") {
             await loadCommunity()
         }
+        // The "Next time" card of a rated brew, once the entitlement is known. A brew still to rate has none; the short
+        // card after saving shows it then.
+        .task {
+            guard model.wasRated, !model.isReadOnly else {
+                return
+            }
+            let entitlement = await entitlementProvider?.current() ?? .free
+            await nextTime.load(entitlement: entitlement, service: coachService)
+        }
+        .onDisappear { nextTime.stop() }
         // Again when the entitlement changes (a purchase), as on the shelf entry screen.
         .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification)) { _ in
             Task {
@@ -272,7 +290,7 @@ struct RatingScreen: View {
             if mode.paywallAccess == .allowed {
                 UpgradeEntry(text: L10n.coffeeAveragesCommunityUpgrade, access: .allowed, identifier: "rating-community-upgrade")
             }
-        case .hidden, .numbers:
+        case .hidden, .numbers, .localOnly:
             EmptyView()
         }
     }

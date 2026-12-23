@@ -57,7 +57,7 @@ function world(options: { withAggregates?: boolean } = {}): World {
     list(facet: RankFacet, beans: readonly string[], runDay = RUN_DAY) {
       table.put(storedRanking({ facet, run_day: runDay, bean_ids: beans }));
     },
-    agg(beanId: string, raters = 5, runDay = RUN_DAY, overallSum?: number) {
+    agg(beanId: string, raters = MIN_RATERS, runDay = RUN_DAY, overallSum?: number) {
       const item: AggregateItem = aggItem({ bean: beanId, raters, runDay });
       if (overallSum === undefined) table.put(storedAggregate(item));
       else {
@@ -105,7 +105,7 @@ describe('the entitlement (paid only, no give-to-get)', () => {
     w.agg(bean(1), 5, RUN_DAY, 17);
     const response = await w.get();
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ status: 'ok', items: [{ bean_id: bean(1), overall: 4.3, raters: 5 }] });
+    expect(response.body).toEqual({ status: 'ok', items: [{ bean_id: bean(1), overall: 4.3, raters: MIN_RATERS }] });
   });
 
   it('the entitlement comes before the query check (M19-T18): a free caller gets 403, a paid one 400, and nothing is read from the table', async () => {
@@ -117,8 +117,8 @@ describe('the entitlement (paid only, no give-to-get)', () => {
   });
 });
 
-describe.each(FACETS)('facet $name: 2, 3 and 4 raters', ({ query, facet }) => {
-  it('lists a bean with 3 or 4 raters and never one with 2', async () => {
+describe.each(FACETS)('facet $name: one short of the minimum, the minimum and one more', ({ query, facet }) => {
+  it('lists a bean at MIN_RATERS or more raters and never one below', async () => {
     const w = world();
     w.entitle('trial');
     w.list(facet, [bean(1), bean(2), bean(3), bean(4)]);
@@ -238,7 +238,7 @@ describe('order and numbers', () => {
     const response = await w.get('method=v60');
     expect(page(response).items).toEqual([
       { bean_id: bean(3), overall: 4.8, raters: 7 },
-      { bean_id: bean(1), overall: 4.3, raters: 5 },
+      { bean_id: bean(1), overall: 4.3, raters: MIN_RATERS },
       { bean_id: bean(2), overall: 3.8, raters: 6 },
     ]);
     // Only these three fields: the id, the overall and the distinct raters; no sum, spread or other number.
@@ -290,13 +290,25 @@ describe('paging with the cursor', () => {
     const w = world();
     w.entitle('trial');
     w.list({ kind: 'method', value: 'v60' }, beans);
-    w.agg(beans[0] ?? '', 5);
+    w.agg(beans[0] ?? '', MIN_RATERS);
     w.agg(beans[1] ?? '', MIN_RATERS - 1);
-    w.agg(beans[2] ?? '', 5, day(-MAX_AGE_DAYS - 1));
-    w.agg(beans[3] ?? '', 5, day(-MAX_AGE_DAYS));
-    w.agg(beans[4] ?? '', 5);
+    w.agg(beans[2] ?? '', MIN_RATERS, day(-MAX_AGE_DAYS - 1));
+    w.agg(beans[3] ?? '', MIN_RATERS, day(-MAX_AGE_DAYS));
+    w.agg(beans[4] ?? '', MIN_RATERS);
     const { pages } = await walk(w, 'method=v60&limit=2');
     expect(pages.flat()).toEqual([beans[0], beans[3], beans[4]]);
+  });
+
+  it('a list written before the minimum went up is served without the beans that had fewer raters than MIN_RATERS, whatever they held', async () => {
+    const w = world();
+    w.entitle('trial');
+    const listed = Array.from({ length: MIN_RATERS }, (_, i) => bean(i + 1));
+    w.list({ kind: 'all' }, listed);
+    // Beans 1 to MIN_RATERS - 1 hold one rater fewer each time (including the 3 and 4 the old rule served); the last holds the minimum.
+    for (const [i, id] of listed.entries()) w.agg(id, i + 1);
+    const response = await w.get('limit=100');
+    expect(ids(response)).toEqual([bean(MIN_RATERS)]);
+    expect(page(response).items.map((item) => item.raters)).toEqual([MIN_RATERS]);
   });
 
   it('a page reads at most `limit` aggregates', async () => {
@@ -374,7 +386,7 @@ describe('stale items', () => {
     w.list({ kind: 'all' }, [bean(1), bean(2)]);
     w.agg(bean(1), 5, day(-MAX_AGE_DAYS - 1));
     w.agg(bean(2));
-    expect(page(await w.get())).toEqual({ status: 'ok', items: [{ bean_id: bean(2), overall: 4, raters: 5 }] });
+    expect(page(await w.get())).toEqual({ status: 'ok', items: [{ bean_id: bean(2), overall: 4, raters: MIN_RATERS }] });
   });
 });
 

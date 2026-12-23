@@ -1,5 +1,5 @@
 // Checks of contracts/admin.openapi.yaml (the operator API, ADR 0048, task
-// M4-T34) and of contracts/audit/v7/audit.json (its closed lists). Like the
+// M4-T34) and of contracts/audit/v8/audit.json (its closed lists). Like the
 // other libs, every check is a pure function that returns a list of problem
 // strings (empty means ok), so tests can feed broken in-memory documents to
 // the same code that guards the real files.
@@ -17,6 +17,9 @@
 //     `x-free-text: tutorial` on the one schema TutorialText, taken only by the save-step
 //     route and returned only by the tutorial reads and draft writes
 //     (checkAdminTutorialText); the limit is read from reference/tutorial-rules.v1.json;
+//   - the operator text (ADR 0084, since 0.16.0) is marked `x-free-text: operator` on the schemas of
+//     ADMIN_OPERATOR_TEXT (an editorial list's title and blurb), taken only by the list edit
+//     and returned only by the list read (checkAdminOperatorText);
 //   - one route answers a JPEG (ADMIN_RAW_RESPONSES), every other one JSON;
 //   - catalogue text (`x-free-text-from`, ADR 0053 point 6) is response-only
 //     and lives in the fields of ADMIN_CATALOGUE_TEXT only
@@ -47,7 +50,7 @@ export const ADMIN_OPENAPI_FILE = join(CONTRACTS_DIR, 'admin.openapi.yaml');
 export const ADMIN_RESPONSE_ONLY_FIELDS = { country_code: 'CountryCode', coffeedb_url: 'CoffeeDbRoasterUrl' };
 export const AUDIT_DIR = join(CONTRACTS_DIR, 'audit');
 /** The audit lists the admin contract binds. */
-export const AUDIT_VERSION = 7;
+export const AUDIT_VERSION = 8;
 
 /** The marker of the one free-text field, and where it may sit (ADR 0043, ADR 0048 point 10). */
 export const ADMIN_FREE_TEXT_KEYWORD = 'x-free-text';
@@ -94,6 +97,21 @@ export const ADMIN_TUTORIAL_TEXT = {
   ],
   properties: ['text_en', 'text_de'],
 };
+
+/**
+ * The operator text of the admin API (ADR 0084; since 0.16.0): component string schemas
+ * marked `x-free-text: operator` that the operator types on the admin page and the server stores and later returns to
+ * the app (OPERATOR_TEXT in lib/openapi.mjs lists the app's side). Each has its exact limits, a `pattern` where the
+ * value has a fixed form (none today), and the only operations that take it (`requests`) and
+ * return it (`responses`). checkAdminOperatorText holds the rules. The operator id is never part of a request.
+ */
+export const OPERATOR_MARKER = 'operator';
+const LIST_WRITES = ['adminEditList', 'adminEditListDryRun'];
+export const ADMIN_OPERATOR_TEXT = [
+  // An editorial list's title and blurb (ADR 0084): no pattern, bounded.
+  { schema: 'ListTitle', minLength: 1, maxLength: 60, requests: LIST_WRITES, responses: ['adminListLists'] },
+  { schema: 'ListBlurb', minLength: 1, maxLength: 140, requests: LIST_WRITES, responses: ['adminListLists'] },
+];
 
 /** The one admin route that answers something other than JSON: a stored JPEG (ADR 0069 point 6). */
 export const ADMIN_RAW_RESPONSES = { adminGetPhoto: 'image/jpeg' };
@@ -614,13 +632,13 @@ export function checkAdminStructure(doc) {
   return problems;
 }
 
-/** Every node that holds the free-text marker with a value other than curated (checkAdminCuratedText's), with its path. */
+/** Every node that holds the free-text marker with a value other than curated, tutorial or operator (their own checks'), with its path. */
 function markedNodes(doc) {
   const found = [];
   const walk = (node, path) => {
     if (Array.isArray(node)) node.forEach((child, i) => walk(child, [...path, i]));
     else if (isMap(node)) {
-      if (ADMIN_FREE_TEXT_KEYWORD in node && node[ADMIN_FREE_TEXT_KEYWORD] !== CURATED_MARKER && node[ADMIN_FREE_TEXT_KEYWORD] !== TUTORIAL_MARKER) found.push({ node, path });
+      if (ADMIN_FREE_TEXT_KEYWORD in node && node[ADMIN_FREE_TEXT_KEYWORD] !== CURATED_MARKER && node[ADMIN_FREE_TEXT_KEYWORD] !== TUTORIAL_MARKER && node[ADMIN_FREE_TEXT_KEYWORD] !== OPERATOR_MARKER) found.push({ node, path });
       for (const [key, child] of Object.entries(node)) walk(child, [...path, key]);
     }
   };
@@ -675,11 +693,12 @@ export function checkAdminFreeText(doc) {
 
   // No other property is named like text.
   const curatedRefs = ADMIN_CURATED_TEXT.map((f) => SCHEMAS_PREFIX + f.schema);
+  const operatorRefs = ADMIN_OPERATOR_TEXT.map((f) => SCHEMAS_PREFIX + f.schema);
   forEachSchema(doc, (schema, path) => {
     if (!isMap(schema?.properties)) return;
     for (const [name, child] of Object.entries(schema.properties)) {
       const isCatalogueText = path.length === 1 && ADMIN_CATALOGUE_TEXT.some((f) => path[0] === SCHEMAS_PREFIX + f.schema && name === f.property);
-      const isCuratedText = isMap(child) && curatedRefs.includes(child.$ref) && Object.keys(child).every((k) => ['$ref', 'description'].includes(k));
+      const isCuratedText = isMap(child) && [...curatedRefs, ...operatorRefs].includes(child.$ref) && Object.keys(child).every((k) => ['$ref', 'description'].includes(k));
       if (TEXT_LIKE_NAMES.includes(name) && !isCatalogueText && !isCuratedText && !(path[0] === SCHEMAS_PREFIX + FEEDBACK_SCHEMA && name === FEEDBACK_PROPERTY)) {
         problems.push(`${path.join('/')}: property ${name} is named like text; the feedback message is the only text`);
       }
@@ -851,6 +870,68 @@ export function checkAdminTutorialText(doc, maxLength = ADMIN_TUTORIAL_TEXT.maxL
 }
 
 /**
+ * The operator text (ADR 0084; since 0.16.0). Fails if
+ * - `x-free-text: operator` sits anywhere but on the schemas of ADMIN_OPERATOR_TEXT, or one of them lacks it, or one
+ *   is not a string with exactly its minLength, maxLength and pattern, or has enum, format, readOnly,
+ *   `x-free-text-from` or contentMediaType (a field without a pattern in the table takes none);
+ * - a request body of any operation not in its `requests` reaches it, or any parameter, callback or
+ *   components.requestBodies/parameters/callbacks entry;
+ * - a response of any operation not in its `responses` reaches it, or a components.responses entry does.
+ */
+export function checkAdminOperatorText(doc, table = ADMIN_OPERATOR_TEXT) {
+  const problems = [];
+  const pointers = table.map((f) => `components/schemas/${f.schema}`);
+  const scan = (node, path) => {
+    if (Array.isArray(node)) node.forEach((child, i) => scan(child, [...path, i]));
+    else if (isMap(node)) {
+      if (node[ADMIN_FREE_TEXT_KEYWORD] === OPERATOR_MARKER && !pointers.includes(path.join('/'))) {
+        problems.push(`#/${path.join('/')}: ${ADMIN_FREE_TEXT_KEYWORD}: ${OPERATOR_MARKER} is allowed only on ${pointers.map((p) => `#/${p}`).join(', ')}`);
+      }
+      for (const [key, child] of Object.entries(node)) scan(child, [...path, key]);
+    }
+  };
+  scan(doc, []);
+  for (const field of table) {
+    const schema = doc?.components?.schemas?.[field.schema];
+    const where = `#/components/schemas/${field.schema}`;
+    if (!isMap(schema)) {
+      problems.push(`${where}: missing (operator text, ADR 0084)`);
+      continue;
+    }
+    if (schema[ADMIN_FREE_TEXT_KEYWORD] !== OPERATOR_MARKER) problems.push(`${where}: must carry ${ADMIN_FREE_TEXT_KEYWORD}: ${OPERATOR_MARKER}`);
+    if (schema.type !== 'string') problems.push(`${where}: operator text is a string`);
+    if (schema.maxLength !== field.maxLength) problems.push(`${where}: operator text needs maxLength ${field.maxLength}`);
+    if (schema.minLength !== field.minLength) problems.push(`${where}: operator text needs minLength ${field.minLength}`);
+    if (schema.pattern !== field.pattern) problems.push(`${where}: operator text needs ${field.pattern === undefined ? 'no pattern' : `exactly the pattern ${field.pattern}`}`);
+    for (const key of ['enum', 'format', 'readOnly', FREE_TEXT_KEYWORD, 'contentMediaType']) {
+      if (key in schema) problems.push(`${where}: operator text takes no ${key}`);
+    }
+  }
+  const reaches = (node, name) => reachableSchemas(doc, node).has(name);
+  for (const { op, where } of operations(doc)) {
+    for (const field of table) {
+      if (op.requestBody !== undefined && reaches(op.requestBody, field.schema) && !field.requests.includes(op.operationId)) {
+        problems.push(`${where}: its request body reaches ${field.schema}; only ${field.requests.join(', ')} take it`);
+      }
+      for (const key of ['parameters', 'callbacks']) {
+        if (op[key] !== undefined && reaches(op[key], field.schema)) problems.push(`${where}: its ${key} reach ${field.schema}`);
+      }
+      if (op.responses !== undefined && reaches(op.responses, field.schema) && !field.responses.includes(op.operationId)) {
+        problems.push(`${where}: its responses reach ${field.schema}; only ${field.responses.join(', ')} return it`);
+      }
+    }
+  }
+  for (const kind of ['requestBodies', 'parameters', 'callbacks', 'responses']) {
+    for (const [entry, value] of Object.entries(isMap(doc?.components?.[kind]) ? doc.components[kind] : {})) {
+      for (const field of table) {
+        if (reaches(value, field.schema)) problems.push(`components.${kind}.${entry}: reaches ${field.schema}`);
+      }
+    }
+  }
+  return [...new Set(problems)];
+}
+
+/**
  * The generic schema lint of lib/openapi.mjs on the admin document. The one
  * valid free-text node is rewritten to the shape that lint already accepts
  * (checkAdminFreeText proves it is the right node), and the audit keywords are
@@ -879,6 +960,7 @@ export function lintAdminSchemas(doc) {
   // The typed curated text: lintSchemas' own table, with the admin's schemas.
   const typedText = Object.fromEntries(ADMIN_CURATED_TEXT.map((f) => [SCHEMAS_PREFIX + f.schema, { marker: CURATED_MARKER, maxLength: f.maxLength, label: 'curated text' }]));
   typedText[SCHEMAS_PREFIX + ADMIN_TUTORIAL_TEXT.schema] = { marker: TUTORIAL_MARKER, maxLength: ADMIN_TUTORIAL_TEXT.maxLength, label: 'tutorial text' };
+  for (const f of ADMIN_OPERATOR_TEXT) typedText[SCHEMAS_PREFIX + f.schema] = { marker: OPERATOR_MARKER, maxLength: f.maxLength, label: 'operator text', pattern: f.pattern };
   // The coach's answer text of a session record (admin 0.15.0): lintSchemas caps free text at 200 and would
   // refuse the source on its own, so only the one valid node is rewritten here; checkAdminCoachText holds the
   // real rules (a string of 1 to 600, readOnly, nowhere else).
@@ -1047,6 +1129,7 @@ export function checkAdminOpenApi(doc, audit, languages, vocabulary = undefined)
     ...checkAdminFreeText(doc),
     ...checkAdminCuratedText(doc),
     ...checkAdminTutorialText(doc),
+    ...checkAdminOperatorText(doc),
     ...checkAdminCatalogueText(doc),
     ...checkAdminCoachText(doc),
     ...lintAdminSchemas(doc),

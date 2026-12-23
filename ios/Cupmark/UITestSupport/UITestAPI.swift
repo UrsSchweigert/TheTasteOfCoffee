@@ -114,8 +114,10 @@ enum UITestAPI {
             let picked = query.first { item in item.name == "method" }?.value
             return mode.topRecipes(method: picked.flatMap(Vocabulary.Method.init(rawValue:)))
         }
-        // The second bag's bean, which has no brews and is not verified (M4-T24): the same mode, `verified: false`.
-        if method == "GET", path == "/beans/\(UITestFixtures.describedBeanID)/community",
+        // The second bag's bean, which has no brews and is not verified (M4-T24): the same mode, `verified: false`. The
+        // unowned coffee of the `unowned` ranking answers the same.
+        let unverifiedPaths = [UITestFixtures.describedBeanID, UITestFixtures.unownedBeanID].map { id in "/beans/\(id)/community" }
+        if method == "GET", unverifiedPaths.contains(path),
            let mode = UITestCommunityMode.ofProcess {
             return mode.answer(verified: false)
         }
@@ -133,6 +135,10 @@ enum UITestAPI {
                 return (200, body)
             }
             if path == "/beans/\(UITestFixtures.describedBeanID)", let body = try? JSONEncoder().encode(UITestFixtures.describedBean()) {
+                return (200, body)
+            }
+            if mode == .unowned, path == "/beans/\(UITestFixtures.unownedBeanID)",
+               let body = try? JSONEncoder().encode(UITestFixtures.unownedBean()) {
                 return (200, body)
             }
             if mode == .many, let id = UITestFixtures.moreRankedBeanIDs.first(where: { path == "/beans/\($0)" }) {
@@ -191,6 +197,11 @@ final class UITestStubURLProtocol: URLProtocol {
         let path = url.path(percentEncoded: true)
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let request = self.request
+        if method != "GET", UITestLawyerPreview.isOn() {
+            // The lawyer preview's tests say what was written, not only where (`/shelf#post`): a write is a note of its own,
+            // for the launches with the build switch on only, so no other test's marker changes.
+            UITestTraffic.note("\(path)#\(method.lowercased())")
+        }
         if UITestCoach.failsOffline(method: method, path: path) {
             // The coach's request alone fails like a lost connection; the status before it was answered.
             UITestTraffic.note("\(path)#asked")
@@ -246,6 +257,10 @@ enum UITestCommunityMode: String, Sendable {
     case overallOnly = "overall-only"
     /// Status `not_enough_ratings`: no number.
     case notEnough = "not-enough"
+    /// Status `ok` with one rater fewer than the minimum, as an old cached or wrongly stubbed body: the app shows no number.
+    case belowMinimum = "below-minimum"
+    /// Status `ok` with exactly the minimum of raters: the numbers show.
+    case atMinimum = "at-minimum"
     /// 403 `entitlement_required`.
     case forbidden
 
@@ -283,6 +298,12 @@ enum UITestCommunityMode: String, Sendable {
             return (200, (try? encoder.encode(API.Community(status: .notEnoughRatings))) ?? Data())
         case .overallOnly:
             return (200, (try? encoder.encode(API.Community(status: .overallOnly, verified: verified, overall: 3.7, raters: 12))) ?? Data())
+        case .belowMinimum:
+            let body = API.Community(status: .ok, verified: verified, overall: 3.7, raters: CommunityState.minimumRaters - 1)
+            return (200, (try? encoder.encode(body)) ?? Data())
+        case .atMinimum:
+            let body = API.Community(status: .ok, verified: verified, overall: 3.7, raters: CommunityState.minimumRaters)
+            return (200, (try? encoder.encode(body)) ?? Data())
         case .full:
             let stats = { (mean: Double) in API.CriterionStats(mean: mean, spread: 0.6) }
             let criteria = API.CommunityCriteria(
@@ -346,6 +367,8 @@ enum UITestRankingsMode: String, Sendable {
     case ok
     /// Status `ok` with five beans that can all be read (M14-T54): the community shelf's four and a second page.
     case many
+    /// Status `ok`: the first fixture bean, which is on the shelf, and one readable coffee that is not.
+    case unowned
     /// Status `ok` with no item: nothing ranks yet.
     case empty
     /// Status `not_available`: the ranking is too old.
@@ -376,6 +399,11 @@ enum UITestRankingsMode: String, Sendable {
                 API.RankingItem(beanId: UITestFixtures.catalogueBeanID, overall: 4.2, raters: 23),
                 API.RankingItem(beanId: UITestFixtures.describedBeanID, overall: 3.9, raters: 12),
             ] + more)
+        case .unowned:
+            page = API.RankingPage(status: .ok, items: [
+                API.RankingItem(beanId: UITestFixtures.catalogueBeanID, overall: 4.2, raters: 23),
+                API.RankingItem(beanId: UITestFixtures.unownedBeanID, overall: 3.9, raters: 12),
+            ])
         case .empty:
             page = API.RankingPage(status: .ok, items: [])
         case .notAvailable:

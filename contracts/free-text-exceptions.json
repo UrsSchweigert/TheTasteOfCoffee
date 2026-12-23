@@ -107,16 +107,80 @@
       ],
       "exception_number": 4,
       "direction": "response",
-      "status": "planned",
-      "subject": "A coupon code and an editorial list's title and short text, written by the operator on the server",
+      "status": "in_contract",
+      "subject": "The operator's coupon code of an offer (OfferCode), written by the operator on the admin page",
       "limit": {
-        "max_characters": null,
+        "max_characters": 20,
         "pattern": "^[A-Z0-9]{4,20}$",
-        "note": "The pattern is for the coupon code. No contract field exists yet and the title and short text have no limit set; the contract task that adds them sets the limit and a register entry with contract paths. The coupon code has a fixed pattern and the fields are marked in the contract."
+        "note": "Fixed pattern, upper-case letters and digits, 4 to 20 characters; response only, marked x-free-text-from: operator on the one schema OfferCode (ADR 0084, ADR 0081 point i). The title and blurb of an editorial list have their own entry, editorial_list_text."
       },
-      "contract_paths": [],
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/OfferCode",
+          "max_length": 20
+        }
+      ],
       "files": [],
       "visible_to": "People who use the offers and editorial lists in the app; never typed by a user, never accepted from the app"
+    },
+    {
+      "id": "editorial_list_text",
+      "adrs": [
+        "0084",
+        "0081"
+      ],
+      "exception_number": 4,
+      "direction": "response",
+      "status": "in_contract",
+      "subject": "An editorial list's title and short blurb, written by the operator on the admin page",
+      "limit": {
+        "max_characters": 140,
+        "note": "Title at most 60, blurb at most 140 characters; response only, marked x-free-text-from: operator on ListTitle and ListBlurb (ADR 0084, M12-T30)."
+      },
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/ListTitle",
+          "max_length": 60
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/ListBlurb",
+          "max_length": 140
+        }
+      ],
+      "files": [],
+      "visible_to": "People who open the editorial lists in the app; never typed by a user, never accepted from the app"
+    },
+    {
+      "id": "editorial_list_text_admin_write",
+      "adrs": [
+        "0084",
+        "0081"
+      ],
+      "exception_number": 4,
+      "direction": "request",
+      "status": "in_contract",
+      "subject": "An editorial list's title and blurb the operator types on the admin page (adminEditList) and reads back",
+      "limit": {
+        "max_characters": 140,
+        "note": "Title at most 60, blurb at most 140 characters; operator only, marked x-free-text: operator on ListTitle and ListBlurb of the admin contract; never written to an audit record or a log (ADR 0084, M12-T30)."
+      },
+      "contract_paths": [
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/ListTitle",
+          "max_length": 60
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/ListBlurb",
+          "max_length": 140
+        }
+      ],
+      "files": [],
+      "visible_to": "The operator on the admin page; accepted from the operator only, never from an app user"
     },
     {
       "id": "coach_answer_text",
@@ -166,7 +230,9 @@
           "max_length": 300
         }
       ],
-      "files": [],
+      "files": [
+        "ios/Cupmark/Coach/BrewQuestionField.swift"
+      ],
       "ios_controls": [
         "TextField"
       ],
@@ -254,13 +320,29 @@
       ],
       "exception_number": 8,
       "direction": "response",
-      "status": "planned",
+      "status": "in_contract",
       "subject": "A curated deal's shop name, title and short text, written by the operator on the admin page",
       "limit": {
-        "max_characters": null,
-        "note": "Not in either contract yet (ADR 0093 point 11, M12-T72 and later) and no limit set; the task that adds them sets the limit and the register entry. The texts get a length limit."
+        "max_characters": 140,
+        "note": "Shop name at most 40, title at most 60, short text at most 140 characters, response only, marked x-free-text-from: operator on DealShopName, DealTitle and DealShortText (ADR 0093 point 11, M12-T51)."
       },
-      "contract_paths": [],
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/DealShopName",
+          "max_length": 40
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/DealTitle",
+          "max_length": 60
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/DealShortText",
+          "max_length": 140
+        }
+      ],
       "files": [],
       "visible_to": "People who switched offers on or opened the Deals list; never typed in the app, never accepted from an app user, never in an aggregate"
     },

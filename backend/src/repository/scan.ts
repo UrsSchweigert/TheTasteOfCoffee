@@ -33,8 +33,8 @@ import { CorruptItemError } from './errors.ts';
 import { ExistingAggregates, keyText } from './existing-aggregates.ts';
 import { PREFIX, SORT_KEY, parseAggregateSortKey, parseBeanPk, parseBrewSortKey, parseRankingPk, parseShelfSortKey } from './keys.ts';
 import type { Key } from './keys.ts';
-import { BeanItem, BrewItem, ProfileItem, ProfileRecordItem, ShelfItem, beanOf } from './repository.ts';
-import { sharingOf } from '../entitlement/sharing.ts';
+import { BeanItem, BrewItem, ProfileItem, ShelfItem, beanOf } from './repository.ts';
+import { countsInAggregates, countsInShelfStatistics } from '../entitlement/sharing.ts';
 
 /** Items per Scan request (`Limit`). A page is at most 1 MB whatever this is. */
 export const SCAN_PAGE_SIZE = 500;
@@ -53,8 +53,8 @@ export interface RebuildScan {
 
 /**
  * How a profile becomes the rebuild's consent. Absent: the stored `contribute_to_aggregates` (the opt-in rule of
- * before). Present (the sharing switch is on, ADR 0102): the person counts unless subscribed at `runTimeMs` and
- * opted out, from the same function the profile routes use; `contribute_to_aggregates` is not read.
+ * before). Present (the sharing switch is on, ADR 0112): the person counts only with all three sharing answers true
+ * (`countsInAggregates`); the entitlement and `sharing_opt_out` are not read.
  */
 export interface SharingRule {
   readonly runTimeMs: number;
@@ -160,10 +160,9 @@ function classify(raw: unknown, rule: SharingRule | undefined): Scanned {
   if (pk.startsWith(PREFIX.user)) {
     if (sk === SORT_KEY.profile) {
       const profile = decode(ProfileItem, item, pk, 'profile');
-      const shelfStats = profile.values.consent.contribute_shelf_statistics === true;
+      const shelfStats = countsInShelfStatistics(profile.values);
       if (rule === undefined) return { kind: 'profile', pk, userId: userOf(pk), consent: profile.values.consent.contribute_to_aggregates, shelfStats };
-      const record = decode(ProfileRecordItem, item, pk, 'profile');
-      return { kind: 'profile', pk, userId: userOf(pk), consent: sharingOf(record, new Date(rule.runTimeMs)).counts_in_aggregates, shelfStats };
+      return { kind: 'profile', pk, userId: userOf(pk), consent: countsInAggregates(profile.values), shelfStats };
     }
     if (sk.startsWith(PREFIX.shelf)) {
       const stored = decode(ShelfItem, item, pk, 'shelf entry');

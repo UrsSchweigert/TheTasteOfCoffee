@@ -160,9 +160,11 @@ export function wrappedLines(text, perLine = CHARS_PER_LINE) {
  * Footers and notes that the law or the store requires on the screen, so they never move behind the info icon:
  * the paywall's renewal and cancellation terms (App Store 3.1.2). The consent text is behind the icon in Settings
  * since M2-T114 (one summary sentence beside the toggle); onboarding's consent screen has it
- * behind the icon too, under three short lines (M14-T21, owner 2026-12-07).
+ * behind the icon too, under three short lines (M14-T21, owner 2026-12-07). The lawyer preview's consent screen keeps
+ * the note of the offers switch visible (the owner confirmed the text and its place, 2026-12-21), and the local-only
+ * note stands where a community feature would be: a person must read at once why it is not there.
  */
-export const STAYS_VISIBLE = new Set(['paywall.terms']);
+export const STAYS_VISIBLE = new Set(['paywall.terms', 'consent.offers.note', 'consent.localonly.note']);
 
 /** The L10n member of each plain key: `static var shelfEntryDelete: LocalizedStringKey { "shelf.entry.delete" }`. */
 export function l10nNames(source) {

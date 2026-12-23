@@ -3,6 +3,8 @@
 // server and the evaluation read a text the same way.
 //
 // Pure. The question is a parameter of each call and is never kept; nothing here logs.
+import type { Locale } from '../generated/contract.ts';
+import { uni } from './patterns.ts';
 
 /** The most code points a question has (the contract's `maxLength`). */
 export const QUESTION_MAX_CODE_POINTS = 300;
@@ -55,4 +57,19 @@ export function repeatsQuestion(answer: string, question: string): boolean {
     if (given.includes(` ${asked.slice(start, start + run).join(' ')} `)) return true;
   }
   return false;
+}
+
+/**
+ * Words that show a question is about the equipment or about trouble with it, per language. Used only to lift the
+ * other-step check: safe checks for a machine that does not work name actions of other steps (warm up, lock in the
+ * portafilter, open nothing), which a step's own wording must not.
+ */
+const EQUIPMENT: Readonly<Record<Locale, RegExp>> = {
+  en: uni(/\b(?:machine|grinder|moka|kettle|appliance|device|button|switch\w*|pump|plug\w*|socket|cable|power|broken|leak\w*|smok(?:e|es|ing)|sparks?|burning|nothing (?:happens|comes)|no water|(?:not|never|won['’]t|\w+n['’]t) (?:\w+ )?(?:work\w*|start\w*|run\w*|turn\w* on|switch\w* on|com(?:e|es|ing) (?:out|through)|bubbl\w*|heat\w*))\b/iu),
+  de: uni(/\b(?:\w*maschine|\w*mühle|mahlwerk|\w*kocher|\w*kanne|gerät|knopf\w*|taste|schalter|pumpe|stecker|steckdose|kabel|strom|kaputt|defekt|undicht|leckt|rauch\w*|qualm\w*|funken|nichts (?:passiert|kommt|tut)|kein wasser|(?:geht|läuft|startet|funktioniert|sprudelt|blubbert|brodelt|reagiert|heizt) (?:\w+ )?nicht|riecht (?:\w+ )?(?:verbrannt|verschmort)|nicht (?:an|los))\b/iu),
+};
+
+/** True if the question, in the request's language, is about coffee equipment or trouble with it. */
+export function asksAboutEquipment(question: string, language: Locale): boolean {
+  return EQUIPMENT[language].test(question);
 }

@@ -57,3 +57,6 @@ More ratings in the community numbers from day one, which helps the cold start (
 - A person who lapsed after opting out, and whose app still sends `sharing_opt_out: true` in a full profile write, gets 403 for the whole write (nothing is stored, also not the locale). After a lapse the app must leave the field out or send `false` (M20-T7).
 - The nightly rebuild reads the switch with three answers: `on`, `off` (any other value, or no such parameter) and `unread` (any other failure). On `unread` the run fails before the scan and writes nothing, so last night's numbers stand (ADR 0035); falling back to the old rule could count a subscriber who opted out. The API keeps the simple fail-closed reading, because it only decides the shape of one answer.
 - Screens (M20-T8 to T10): a new person has no profile, so the app cannot know the server switch during onboarding. With the build switch on and the server switch off (dev or TestFlight only), onboarding screen two overstates the sharing. Accepted: no server probe, and no App Store build has the build switch on.
+
+## Addendum (2026-12-21): ADR 0111 and ADR 0112
+The number is 5 since ADR 0111 (where this ADR says 3, read 5). Superseded in the preview by ADR 0112 (three separate answers, voluntary, local-only mode); the always-on and paid opt-out model is not built further, and its removal is follow-up M22-F3.

@@ -21,6 +21,8 @@ struct SettingsScreen: View {
     /// The sharing row (ADR 0102): the opt-in switch, the subscriber's switch or the explanation.
     @State private var sharingRow: SharingRowModel
     @State private var isShowingSharingPaywall = false
+    /// The three sharing answers and the offers switch while the lawyer preview is on (ADR 0112, 0113).
+    @State private var sharingAnswers: SharingAnswersModel
     /// The shelf statistics switch (ADR 0086 point 4).
     @State private var shelfStatistics: ShelfStatisticsModel
     /// The coach consent, its credits and the review switch (ADR 0078).
@@ -69,6 +71,7 @@ struct SettingsScreen: View {
         self.testDataGate = testDataGate
         _model = State(initialValue: SettingsModel(store: store, backup: backup, folders: folders))
         _sharingRow = State(initialValue: SharingRowModel(store: store))
+        _sharingAnswers = State(initialValue: SharingAnswersModel(store: store))
         _shelfStatistics = State(initialValue: ShelfStatisticsModel(store: store))
         _coach = State(initialValue: CoachSettingsModel(store: store))
         _localData = State(initialValue: account.map { LocalDataModel(account: $0) })
@@ -83,7 +86,7 @@ struct SettingsScreen: View {
                     subscriptionGroup(group)
                 } else {
                     Section {
-                        ForEach(SettingsLayout.rows(in: group), id: \.self) { row in
+                        ForEach(SettingsLayout.rows(in: group, previewSwitch: store.previewSwitch), id: \.self) { row in
                             rowView(row)
                         }
                     } header: {
@@ -112,6 +115,7 @@ struct SettingsScreen: View {
         .onAppear {
             model.reload()
             sharingRow.reload()
+            sharingAnswers.reload()
             shelfStatistics.reload()
             coach.reload()
             localData?.reload()
@@ -120,6 +124,7 @@ struct SettingsScreen: View {
             // A pull may bring the consent chosen on another device.
             model.reload()
             sharingRow.reload()
+            sharingAnswers.reload()
             shelfStatistics.reload()
             coach.reload()
         }
@@ -182,10 +187,15 @@ struct SettingsScreen: View {
     @ViewBuilder
     private var consentRows: some View {
         let preview = offerPreview?.mode
-        switch sharingRow.presentation(preview: preview) {
-        case .optIn: optInRows
-        case .subscriberSwitch: subscriberSharingRows(preview: preview)
-        case .explanation: sharingExplanationRows
+        if store.previewSwitch.isOn {
+            // The lawyer preview (ADR 0112, 0113): the three answers and the offers switch replace the rows below.
+            SharingAnswersRows(model: sharingAnswers)
+        } else {
+            switch sharingRow.presentation(preview: preview) {
+            case .optIn: optInRows
+            case .subscriberSwitch: subscriberSharingRows(preview: preview)
+            case .explanation: sharingExplanationRows
+            }
         }
     }
 

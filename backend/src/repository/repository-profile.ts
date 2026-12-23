@@ -9,11 +9,18 @@ import type { RepoContext } from './repository-core.ts';
 import { ProfileItem, ProfileRecordItem } from './repository-schemas.ts';
 import type { ProfileRecord } from './repository-schemas.ts';
 import { ITEM_TYPE, KEPT_CONSENT_FLAGS } from './repository-types.ts';
+import { agreementDatesAfter } from './agreements.ts';
 
 export async function getProfile(ctx: RepoContext, user: UserId): Promise<Profile | undefined> {
   const key = profileKey(user);
   const item = await getItem(ctx, key);
   return item === undefined ? undefined : storedItem(ProfileItem, item, key.pk, 'profile').values;
+}
+
+async function readStored(ctx: RepoContext, user: UserId): Promise<ReturnType<typeof ProfileRecordItem.parse> | undefined> {
+  const key = profileKey(user);
+  const item = await getItem(ctx, key);
+  return item === undefined ? undefined : storedItem(ProfileRecordItem, item, key.pk, 'profile');
 }
 
 /**
@@ -22,11 +29,9 @@ export async function getProfile(ctx: RepoContext, user: UserId): Promise<Profil
  * profile write is seen by the next call.
  */
 export async function getProfileRecord(ctx: RepoContext, user: UserId): Promise<ProfileRecord | undefined> {
-  const key = profileKey(user);
-  const item = await getItem(ctx, key);
-  if (item === undefined) return undefined;
-  const stored = storedItem(ProfileRecordItem, item, key.pk, 'profile');
-  return { values: stored.values, createdAt: stored.createdAt, subscription: stored.subscription };
+  const stored = await readStored(ctx, user);
+  if (stored === undefined) return undefined;
+  return { values: stored.values, createdAt: stored.createdAt, subscription: stored.subscription, answeredAt: stored.answeredAt, aiTermsAt: stored.aiTermsAt };
 }
 
 /**
@@ -40,18 +45,33 @@ export async function getProfileRecord(ctx: RepoContext, user: UserId): Promise<
  * older app builds), so the profile is read first and the write is conditional on the flags it
  * kept being unchanged; a write that raced is WriteConflictError, which the API retries.
  * Returns the stored values: the update sets exactly these.
+ *
+ * The answers of ADR 0112, 0113 and 0114: `contribute_shelf_statistics`, `contribute_roaster_talks` and `offers` are
+ * full-replace, so a body that leaves one out stores false (withdrawal is the safe direction for an older build) and
+ * `agreements_version` left out stores no version; `ai_terms_version` goes with `ai_coach` and is kept when left out.
+ * The two dates are set here from `at` (default: the repository clock), never from a request: `answeredAt` when an
+ * answer or the sharing text version changes, `aiTermsAt` when `ai_coach` or the AI-terms version changes
+ * (`agreementDatesAfter`). A write that changes none leaves them alone, so a replayed PUT stores the same dates.
  */
-export async function putProfile(ctx: RepoContext, user: UserId, profile: ProfileInput): Promise<ProfileInput> {
+export async function putProfile(ctx: RepoContext, user: UserId, profile: ProfileInput, at: Date = ctx.now()): Promise<ProfileInput> {
   const key = profileKey(user);
   const input = validValues(ProfileInputSchema, profile, 'profile');
   const kept = KEPT_CONSENT_FLAGS.filter((flag) => input.consent[flag] === undefined);
-  const stored = kept.length === 0 ? undefined : (await getProfile(ctx, user))?.consent;
+  const prior = await readStored(ctx, user);
+  const stored = prior?.values.consent;
   // The shelf-statistics flag (ADR 0086 point 4) is stored as given; a body without it (an older build) stores false,
-  // unlike the kept flags above: the safe direction here is withdrawal.
-  const consent = { ...input.consent, contribute_shelf_statistics: input.consent.contribute_shelf_statistics ?? false };
+  // unlike the kept flags above: the safe direction here is withdrawal. The same holds for the roaster-talks and offers answers.
+  const consent = {
+    ...input.consent,
+    contribute_shelf_statistics: input.consent.contribute_shelf_statistics ?? false,
+    contribute_roaster_talks: input.consent.contribute_roaster_talks ?? false,
+    offers: input.consent.offers ?? false,
+  };
+  if (consent.ai_terms_version === undefined && stored?.ai_terms_version !== undefined) consent.ai_terms_version = stored.ai_terms_version;
   const names: Record<string, string> = { '#type': 'type', '#values': 'values' };
   const conditionValues: Record<string, unknown> = {};
   const conditions: string[] = [];
+  const dateValues: Record<string, unknown> = {};
   for (const flag of kept) {
     const value = stored?.[flag];
     names['#consent'] = 'consent';
@@ -65,7 +85,30 @@ export async function putProfile(ctx: RepoContext, user: UserId, profile: Profil
     }
   }
   const values = validValues(ProfileInputSchema, { ...input, consent }, 'profile');
-  const now = utcOf(ctx.now());
+  const now = utcOf(at);
+  const dates = agreementDatesAfter(prior, values, now);
+  // The dates move only with the answers: the update then also depends on the item not having changed since it was read.
+  const datesMoved = dates.answeredAt !== prior?.answeredAt || dates.aiTermsAt !== prior?.aiTermsAt;
+  let setDates = '';
+  if (datesMoved) {
+    if (dates.answeredAt !== undefined) {
+      names['#answeredAt'] = 'answeredAt';
+      dateValues[':answeredAt'] = dates.answeredAt;
+      setDates += ', #answeredAt = :answeredAt';
+    }
+    if (dates.aiTermsAt !== undefined) {
+      names['#aiTermsAt'] = 'aiTermsAt';
+      dateValues[':aiTermsAt'] = dates.aiTermsAt;
+      setDates += ', #aiTermsAt = :aiTermsAt';
+    }
+    names['#updatedAt'] = 'updatedAt';
+    if (prior?.updatedAt === undefined) {
+      conditions.push('attribute_not_exists(#updatedAt)');
+    } else {
+      conditions.push('#updatedAt = :priorUpdatedAt');
+      dateValues[':priorUpdatedAt'] = prior.updatedAt;
+    }
+  }
   // The coach review key (M15-T19; ADR 0078 addendum section 7) is created when the review flag is first set, and kept
   // after that; only the review store replaces it (when the flag is turned off). Never in `values`, never served.
   const reviewKey: Record<string, unknown> = {};
@@ -83,9 +126,9 @@ export async function putProfile(ctx: RepoContext, user: UserId, profile: Profil
         Update: {
           TableName: ctx.table,
           Key: key,
-          UpdateExpression: `SET #type = :type, #values = :values, updatedAt = :now, createdAt = if_not_exists(createdAt, :now)${setReviewKey}`,
+          UpdateExpression: `SET #type = :type, #values = :values, updatedAt = :now, createdAt = if_not_exists(createdAt, :now)${setDates}${setReviewKey}`,
           ExpressionAttributeNames: names,
-          ExpressionAttributeValues: { ':type': ITEM_TYPE.profile, ':values': values, ':now': now, ...conditionValues, ...reviewKey },
+          ExpressionAttributeValues: { ':type': ITEM_TYPE.profile, ':values': values, ':now': now, ...conditionValues, ...dateValues, ...reviewKey },
           ...(conditions.length === 0 ? {} : { ConditionExpression: conditions.join(' AND ') }),
         },
       },

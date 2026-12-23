@@ -111,6 +111,8 @@
   {"key":"home.week.empty_spoken","name":"homeWeekEmptySpoken","kind":"function","params":"bundle: Bundle = .main"},
   {"key":"home.week.none","name":"homeWeekNone","kind":"function","params":"bundle: Bundle = .main"},
   {"key":"home.week.spoken %@ %@ %@","name":"homeWeekSpoken","kind":"function","params":"_ brews: String, _ average: String, _ note: String, bundle: Bundle = .main","args":["brews","average","note"]},
+  {"key":"brew_question.count %@ %@","name":"brewQuestionCount","kind":"function","params":"_ typed: String, _ limit: String, bundle: Bundle = .main","args":["typed","limit"]},
+  {"key":"brew_question.limit_reached","name":"brewQuestionLimitReached","kind":"string"},
   {"key":"howto.back","name":"howToBack"},
   {"key":"howto.button","name":"howToButton"},
   {"key":"howto.close","name":"howToClose"},

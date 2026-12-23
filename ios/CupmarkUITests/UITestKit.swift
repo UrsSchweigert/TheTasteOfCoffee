@@ -19,17 +19,17 @@ enum UITestKit {
     static let ratingRowsOpenArgument = "-CupmarkUITestRatingRowsOpen"
     static let ratingFoldedArgument = "-CupmarkUITestRatingFolded"
 
-    /// Launches the app on `screen`, in English, without animations.
+    /// Launches the app on `screen`, in English (or `language`), without animations.
     @MainActor
-    static func launch(screen: String, extraArguments: [String] = []) -> XCUIApplication {
+    static func launch(screen: String, extraArguments: [String] = [], language: String = "en", locale: String = "en_US") -> XCUIApplication {
         let app = XCUIApplication()
         let opensRows = screen.hasPrefix("rating") && !extraArguments.contains(ratingFoldedArgument)
         app.launchArguments = [screenArgument, screen] + extraArguments + (opensRows ? [ratingRowsOpenArgument] : []) + [
             noAnimationsArgument,
             // No particle burst after a bag was added (M2-T101), so a screenshot or a query is never in its way.
             "-CupmarkNoParticles",
-            "-AppleLanguages", "(en)",
-            "-AppleLocale", "en_US",
+            "-AppleLanguages", "(\(language))",
+            "-AppleLocale", locale,
         ]
         app.launch()
         return app

@@ -28,6 +28,7 @@ const PAID = {
   postCoachShopExplanation: 'coach/api.ts',
   postCoachBrewStep: 'coach/api.ts',
   getCoachStatus: 'coach/api.ts',
+  getEditorialList: 'lists (a non-free list only; the free list is open to everyone)',
 };
 
 test('the marked operations are exactly the paid ones', () => {

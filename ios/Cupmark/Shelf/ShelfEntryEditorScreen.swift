@@ -79,6 +79,7 @@ struct ShelfEntryEditorScreen: View {
     /// The roaster of a bean from a catalogue coffee, read when the screen shows it (M7-T16); never stored.
     @State var roasterReader = CatalogueRoasterReader()
     @Environment(\.communityLoader) var communityLoader
+    @Environment(\.sharingMode) var sharingMode
     @Environment(\.entitlementProvider) var entitlementProvider
     @Environment(\.coffeeDBProvider) var coffeeDBProvider
 
@@ -231,7 +232,7 @@ struct ShelfEntryEditorScreen: View {
         }
         // The bean's community numbers (M4-T23), for a stored bag only: asked of the server, kept for the session,
         // hidden while offline or on a failed read. Again when the entitlement changes (a purchase).
-        .task(id: communityReadKey) {
+        .task(id: "\(communityReadKey ?? "")#\(sharingMode)") {
             await loadCommunity()
         }
         // The roaster of a bean from a catalogue coffee, read when shown (M7-T16): once per showing at most, only this
