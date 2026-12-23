@@ -114,8 +114,10 @@ enum UITestAPI {
             let picked = query.first { item in item.name == "method" }?.value
             return mode.topRecipes(method: picked.flatMap(Vocabulary.Method.init(rawValue:)))
         }
-        // The second bag's bean, which has no brews and is not verified (M4-T24): the same mode, `verified: false`.
-        if method == "GET", path == "/beans/\(UITestFixtures.describedBeanID)/community",
+        // The second bag's bean, which has no brews and is not verified (M4-T24): the same mode, `verified: false`. The
+        // unowned coffee of the `unowned` ranking answers the same.
+        let unverifiedPaths = [UITestFixtures.describedBeanID, UITestFixtures.unownedBeanID].map { id in "/beans/\(id)/community" }
+        if method == "GET", unverifiedPaths.contains(path),
            let mode = UITestCommunityMode.ofProcess {
             return mode.answer(verified: false)
         }
@@ -133,6 +135,10 @@ enum UITestAPI {
                 return (200, body)
             }
             if path == "/beans/\(UITestFixtures.describedBeanID)", let body = try? JSONEncoder().encode(UITestFixtures.describedBean()) {
+                return (200, body)
+            }
+            if mode == .unowned, path == "/beans/\(UITestFixtures.unownedBeanID)",
+               let body = try? JSONEncoder().encode(UITestFixtures.unownedBean()) {
                 return (200, body)
             }
             if mode == .many, let id = UITestFixtures.moreRankedBeanIDs.first(where: { path == "/beans/\($0)" }) {
@@ -361,6 +367,8 @@ enum UITestRankingsMode: String, Sendable {
     case ok
     /// Status `ok` with five beans that can all be read (M14-T54): the community shelf's four and a second page.
     case many
+    /// Status `ok`: the first fixture bean, which is on the shelf, and one readable coffee that is not.
+    case unowned
     /// Status `ok` with no item: nothing ranks yet.
     case empty
     /// Status `not_available`: the ranking is too old.
@@ -391,6 +399,11 @@ enum UITestRankingsMode: String, Sendable {
                 API.RankingItem(beanId: UITestFixtures.catalogueBeanID, overall: 4.2, raters: 23),
                 API.RankingItem(beanId: UITestFixtures.describedBeanID, overall: 3.9, raters: 12),
             ] + more)
+        case .unowned:
+            page = API.RankingPage(status: .ok, items: [
+                API.RankingItem(beanId: UITestFixtures.catalogueBeanID, overall: 4.2, raters: 23),
+                API.RankingItem(beanId: UITestFixtures.unownedBeanID, overall: 3.9, raters: 12),
+            ])
         case .empty:
             page = API.RankingPage(status: .ok, items: [])
         case .notAvailable:

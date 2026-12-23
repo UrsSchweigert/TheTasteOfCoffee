@@ -512,6 +512,12 @@
         "whats_new.r84.line2",
         "whats_new.r84.line3"
       ]
+    },
+    {
+      "release": 85,
+      "date": "2026-12-23",
+      "tasks": ["M7-T166"],
+      "lines": ["whats_new.r85.line1", "whats_new.r85.line2"]
     }
   ]
 }

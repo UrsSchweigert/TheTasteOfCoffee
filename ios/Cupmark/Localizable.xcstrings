@@ -1405,6 +1405,24 @@
         }
       }
     },
+    "explore.bean.on_shelf" : {
+      "comment" : "Community page of a coffee that has a current bag on the shelf, in place of Add to shelf.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schon in deinem Regal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already on your shelf"
+          }
+        }
+      }
+    },
     "move_brews.title" : {
       "comment" : "Title of the move-brews screen and the row that opens it on the bag screen.",
       "extractionState" : "manual",
@@ -21815,6 +21833,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "If you tick fewer than three boxes, your coffees stay on your phone."
+          }
+        }
+      }
+    },
+    "whats_new.r85.line1" : {
+      "comment" : "What's new, release 85.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Seite eines Kaffees mit seinen Bewertungen hat jetzt den Button „Zum Regal hinzufügen“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The page of a coffee with its scores now has an Add to shelf button."
+          }
+        }
+      }
+    },
+    "whats_new.r85.line2" : {
+      "comment" : "What's new, release 85.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liegt der Kaffee schon in deinem Regal, zeigt dir die Seite das an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If the coffee is already on your shelf, the page tells you."
           }
         }
       }

@@ -385,6 +385,7 @@ enum L10n {
     static var dialInNextTimeNote: LocalizedStringKey { "dial_in.next_time.note" }
     static var dialInNextTimeTitle: LocalizedStringKey { "dial_in.next_time.title" }
     static var exploreBeanLocked: LocalizedStringKey { "explore.bean.locked" }
+    static var exploreBeanOnShelf: LocalizedStringKey { "explore.bean.on_shelf" }
     static var exploreBeanOverallOnly: LocalizedStringKey { "explore.bean.overall_only" }
     static var exploreBuyAgain: LocalizedStringKey { "explore.buy_again" }
     static var exploreCoffeeFallback: String { String(localized: "explore.coffee_fallback") }
@@ -1504,6 +1505,8 @@ enum L10n {
     static var whatsNewR84Line1: LocalizedStringKey { "whats_new.r84.line1" }
     static var whatsNewR84Line2: LocalizedStringKey { "whats_new.r84.line2" }
     static var whatsNewR84Line3: LocalizedStringKey { "whats_new.r84.line3" }
+    static var whatsNewR85Line1: LocalizedStringKey { "whats_new.r85.line1" }
+    static var whatsNewR85Line2: LocalizedStringKey { "whats_new.r85.line2" }
     static var whatsNewR9Line1: LocalizedStringKey { "whats_new.r9.line1" }
     static var whatsNewR9Line2: LocalizedStringKey { "whats_new.r9.line2" }
     static var whatsNewTitle: LocalizedStringKey { "whats_new.title" }
