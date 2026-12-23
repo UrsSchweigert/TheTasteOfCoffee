@@ -2,11 +2,14 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.53.0
+  version: 0.54.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). Since 0.47.0 (ADR 0109, the tenth free-text
     exception) the optional question of CoachBrewStepRequest is the one more typed request text, marked
-    x-free-text: brew_question, never kept. No other request carries free
+    x-free-text: brew_question, never kept. Since
+    0.54.0 (ADR 0115) the same route also takes and returns memory, an opaque
+    block only the server can make and open (request x-free-text: brew_memory,
+    response x-free-text-from: sealed_memory). No other request carries free
     text: every string a client sends is an id from the closed vocabulary in
     contracts/vocabulary, a server-generated id, a digit-only barcode or an
     ISO date. There are two kinds of text. One is response-only: the product name and
@@ -1480,41 +1483,49 @@ paths:
     post:
       operationId: postCoachBrewStep
       x-cupmark-entitlement: paid
-      summary: Word one step of a guided brew in plain words (ADR 0078 addendum of 2026-12-20, Help me brew). Paid tier, with consent.
+      summary: Answer one typed question at a step of a guided brew (ADR 0109, 0115, 0116; How to brew). Paid tier, with consent.
       description: >-
-        Since 0.46.0. In a guided brew the app drives the steps and the timers;
-        this route only asks a model to word the current step. The model never
-        starts, stops or changes a timer or an amount and never adds, skips or
-        reorders a step. One request per step, one answer: no chat, no
-        follow-up, no history.
+        Since 0.46.0; since ADR 0116 (0.54.0) this route answers typed
+        questions only. In a guided brew the app drives the steps and the
+        timers and shows the fixed step texts; the model never starts, stops
+        or changes a timer or an amount and never adds, skips or reorders a
+        step. No request is made to word a step, and there is no free chat.
+        A request without question is a 400 (question stays optional in this
+        schema until a later version).
 
-        The request carries ids and bounded numbers only: the method, the step
+        The request carries ids and bounded numbers: the method, the step
         id, the place of the step (step_index below step_total), the seconds
         the brew has run, the recipe numbers the method has, the language and
-        the brew session id the server gave. Since 0.47.0 (ADR 0109, the tenth
-        free-text exception) it may also carry one typed question, the
-        optional field question: 1 to 300 characters, never kept (the server
-        puts it in the prompt and drops it with the request: not stored, not
-        logged, not in a metric, an error body, a cache key or the session
-        review). It carries no name, bean, brew,
-        roaster, note, date, place or picture, and no user id (the user is the
-        token's subject). The server refuses unknown fields, unknown ids,
-        numbers out of range, a step id that the method's list in
-        contracts/reference/tutorials.v1.json does not hold, a step_index at
-        or above step_total, a recipe number the method does not allow (the
-        rules of BrewParameters) and a brew_session that is unknown, expired
-        or not the caller's (400, and nothing starts). No request carries a
-        picture: this contract has no picture field, and the picture rule of
-        POST /coach/explanations applies to any future one.
+        the brew session id the server gave. It carries the typed question
+        (ADR 0109, the tenth free-text exception): 1 to 300 characters, never
+        kept (the server puts it in the prompt and drops it with the request:
+        not stored, not logged, not in a metric, an error body, a cache key or
+        the session review). A follow-up may carry memory (ADR 0115): the
+        sealed block of the step's earlier questions and answers, at most two
+        pairs, which the server made and the app returns unchanged. It
+        requires question and brew_session; a memory without them, or one that
+        does not open (changed, foreign, another step or language, an ended
+        session or one without a key), is a 400 before any lock, credit or
+        model call. The server stores, logs and counts nothing of it. The
+        request carries no name, bean, brew, roaster, note, date, place or
+        picture, and no user id (the user is the token's subject). The server
+        refuses unknown fields, unknown ids, numbers out of range, a step id
+        that the method's list in contracts/reference/tutorials.v1.json does
+        not hold, a step_index at or above step_total, a recipe number the
+        method does not allow (the rules of BrewParameters) and a
+        brew_session that is unknown, expired or not the caller's (400, and
+        nothing starts). No request carries a picture: this contract has no
+        picture field, and the picture rule of POST /coach/explanations
+        applies to any future one.
 
-        A request without brew_session must have step_index 0; the server
-        starts a session and returns its id, which the app sends with every
-        later step of the same brew. At most 12 steps are answered per brew
-        session (the cap comes from stage configuration). At the cap the
-        server answers 409 with the code brew_cap_reached before any model
-        call or credit, and the app shows the fixed step texts for the rest
-        of the brew. The server keeps only the number of steps of a session,
-        no content.
+        A request without brew_session may have any step_index (ADR 0116); the
+        server starts a session and returns its id, which the app sends with
+        every later question of the same brew. At most 12 questions are
+        answered per brew session (the cap comes from stage configuration). At
+        the cap the server answers 409 with the code brew_cap_reached before
+        any model call or credit, and the app goes on with the fixed step
+        texts. The server keeps only the number of questions of a session and
+        the random key that seals its memory, no content.
 
         The same consent (consent.ai_coach), the same paid-or-trial check, the
         same stage switch, coaching credits, one-at-a-time lock, error brake,
@@ -1525,8 +1536,10 @@ paths:
 
         The answer is the fixed form of the addendum section 6: a topic
         (preparation, process, tasting, or not_coffee), the brew session id,
-        the steps left in it and one text of at most 600 characters in the
-        asked language. The text is written by a model: it is the same
+        the questions left in it (steps_left) and one text of at most 600
+        characters in the asked language. memory is present only when the
+        request had a question, the answer has a text and the request carried
+        fewer than 2 earlier exchanges. The text is written by a model: it is the same
         CoachAnswerText, marked x-free-text-from: model_generated, readOnly,
         never accepted from a client, and the app always shows it labelled as
         written by AI. With the topic not_coffee there is no text. The answer
@@ -1541,7 +1554,7 @@ paths:
               $ref: '#/components/schemas/CoachBrewStepRequest'
       responses:
         '200':
-          description: The step text, or the topic not_coffee without text.
+          description: The answer to the question, or the topic not_coffee without text.
           headers:
             Cache-Control:
               $ref: '#/components/headers/NoStore'
@@ -6117,7 +6130,7 @@ components:
         credits_allowance_this_month:
           $ref: '#/components/schemas/CoachCreditsAllowance'
 
-    # ---- Help me brew (API 0.46.0, ADR 0078 addendum of 2026-12-20) ----
+    # ---- The coach in a guided brew (API 0.46.0, ADR 0078 addendum of 2026-12-20; ADR 0115, 0116) ----
 
     CoachBrewStepIndex:
       description: The place of the step in the method's list, counted from 0. Below step_total; the server checks that.
@@ -6146,16 +6159,19 @@ components:
     CoachBrewStepRequest:
       description: >-
         Ids and bounded numbers only: no name, bean, brew, roaster, note, date,
-        place, user id or picture, and no free string, with one exception
-        (since 0.47.0, ADR 0109, the tenth free-text exception): the optional
-        question the person types at a brew step. step is an id of the
-        method's list in contracts/reference/tutorials.v1.json (the server
-        answers 400 for another id; a schema cannot say which id belongs to
-        which method), step_index is below step_total, and a request without
-        brew_session has step_index 0. The recipe numbers are those the method
-        has, with the ranges and per-method rules of BrewParameters (a number
-        the method does not allow is a 400; the machine wheels need
-        vocabulary_version 7). grinder and grind_setting are not sent.
+        place, user id or picture, and no free string, with two exceptions: the
+        question the person types at a brew step (since 0.47.0, ADR 0109, the
+        tenth free-text exception) and memory, the sealed block the server made
+        (since 0.54.0, ADR 0115). The route answers typed questions only (ADR
+        0116): a request without question is a 400, although the schema keeps
+        question optional until a later version. step is an id of the method's
+        list in contracts/reference/tutorials.v1.json (the server answers 400
+        for another id; a schema cannot say which id belongs to which method),
+        step_index is below step_total, and a request without brew_session may
+        have any step_index. The recipe numbers are those the method has, with
+        the ranges and per-method rules of BrewParameters (a number the method
+        does not allow is a 400; the machine wheels need vocabulary_version 7).
+        grinder and grind_setting are not sent.
       type: object
       additionalProperties: false
       required: [vocabulary_version, language, method, step, step_index, step_total, elapsed_seconds]
@@ -6193,10 +6209,12 @@ components:
           $ref: '#/components/schemas/MachineAmount'
         question:
           description: >-
-            The tenth free-text exception (ADR 0109, owner 2026-12-21): the one
-            question a person types at a brew step in Help me brew. Request
-            only, marked x-free-text: brew_question; no response returns it and
-            no other request has such a field. One line, 1 to 300 Unicode code
+            The tenth free-text exception (ADR 0109, owner 2026-12-21; ADR
+            0115): a question a person types at a brew step in How to brew, at
+            most three per step. Request only, marked x-free-text:
+            brew_question; no response returns it (except inside the sealed
+            memory, which only the server can open) and no other request has
+            such a field. One line, 1 to 300 Unicode code
             points (maxLength counts code points here, as everywhere in this
             contract; the app trims the ends before it counts). The pattern
             refuses a first or last white-space character, every control
@@ -6213,12 +6231,29 @@ components:
           maxLength: 300
           pattern: '^[^\s\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069](?:[^\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069]*[^\s\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069])?$'
           x-free-text: brew_question
+        memory:
+          description: >-
+            The sealed memory of this step (ADR 0115): the block of the last
+            answer's memory, returned unchanged. Opaque base64url text that
+            only the server can make and open; the app never reads or writes
+            it and holds it in memory only. Never stored, logged, counted or
+            put in an error body by the server. It requires question and
+            brew_session (without them, or if it does not open, the server's
+            400).
+          type: string
+          minLength: 1
+          maxLength: 12000
+          pattern: '^[A-Za-z0-9_-]+$'
+          x-free-text: brew_memory
 
     CoachBrewStep:
       description: >-
         The answer in the fixed form. text is absent when topic is not_coffee.
-        brew_session is the id to send with the next step of this brew (the
-        session the request started, or the one it sent).
+        brew_session is the id to send with the next question of this brew (the
+        session the request started, or the one it sent). memory is present
+        only when the request had a question, the answer has a text and the
+        request carried fewer than 2 earlier exchanges; it holds the earlier
+        exchanges plus this one.
       type: object
       additionalProperties: false
       required: [topic, brew_session, steps_left, language, credits_left_this_month, credits_allowance_this_month]
@@ -6237,6 +6272,19 @@ components:
           $ref: '#/components/schemas/CoachCreditsLeft'
         credits_allowance_this_month:
           $ref: '#/components/schemas/CoachCreditsAllowance'
+        memory:
+          description: >-
+            The sealed memory of this step (ADR 0115), to return unchanged in
+            the request's memory with a follow-up at the same step. Present
+            only when the request had a question, the answer has a text and
+            the request carried fewer than 2 earlier exchanges. Opaque: the
+            app can neither read nor make it.
+          type: string
+          minLength: 1
+          maxLength: 12000
+          pattern: '^[A-Za-z0-9_-]+$'
+          readOnly: true
+          x-free-text-from: sealed_memory
 
     CoachStatus:
       type: object

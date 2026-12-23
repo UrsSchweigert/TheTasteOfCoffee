@@ -1,6 +1,6 @@
 # 0083 Early appeal: paid personal features, the honest empty state and the trial order
 
-- Status: accepted (lead, ADR 0014); no owner decision needed, nothing here spends money or changes an invariant
+- Status: accepted (lead, ADR 0014); no owner decision needed, nothing here spends money or changes an invariant. Point (d) (only the first tutorial is free) is superseded by [ADR 0116](0116-one-brew-guide.md) (2026-12-22).
 - Date: 2026-12-09
 - Decided by: lead (ADR 0014), task M12-T17, on the owner's request of 2026-12-07 and the research report sections D and E (report decision 4: which new features are paid); the owner may change any point
 - Note: the backlog says "ADR 0078 at planning time"; 0078 is the coach, so this is 0083.

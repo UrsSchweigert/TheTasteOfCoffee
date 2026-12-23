@@ -8047,6 +8047,16 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - If the chosen name is not "Help me brew", CLAUDE.md invariant 1 (exception 10) and the free-text register use the new name in the same change.
   - Done 2026-12-23: the owner chose "How to brew" / "So brühst du es".
 
+### M15-T53 Docs: one brew guide and follow-up questions in the specification, design and cost estimate
+- status: done
+- owner: contract-keeper
+- batch: alone (docs)
+- depends: M15-T52
+- implements: ADR 0115, ADR 0116
+- acceptance:
+  - docs/04 (one button, steps and pictures for everyone, no coach text per step, question field for paid and trial only, up to 2 follow-ups per step, forgotten when the step is left, each question uses one of the 12 requests; the typical cost "about 1.5 to 2 credits a question, planned at up to 3" in place of the step figures), docs/05 (route answers questions only, sealed memory, key in the brew session item and the Data model row, bound of 2,500 with memory and whole exchanges dropped, reservation of 5 credits, checks) and docs/06 (the figures of ADR 0115 and 0116, marked as estimates) agree with both ADRs; no sentence still says "no follow-up", "one question per step", that the coach words each step or that only one guide is free.
+  - The Status lines of ADR 0109 (partly superseded by 0115 and 0116), ADR 0078 (the addendum of 2026-12-20 partly superseded by 0116), ADR 0083 and 0084 (free-tutorial point superseded by 0116) and ADR 0114 (point 3 changed by 0116) say so; docs/decisions/README.md lists 0115 and 0116; `node scripts/check-docs.mjs` passes.
+
 ### M7-T166 iOS: "Add to shelf" on the community page of a coffee
 - status: done (issue #885)
 - owner: ios-engineer
@@ -8078,3 +8088,14 @@ Re-planned 2026-12-06 for batches of six (owner, 2026-12-06: "include 6 tasks in
 | alone (human) | M8-T27 to T29 | admin page deploy and logins, the check in dev and on the phone, the lawyer |
 
 A batch starts when every dependency outside it is done; inside it the tasks are built in id order, each with its own acceptance, tests, review and status. "As M8-T1 settles" marks a point that M8-T1's ADR decides (the user code, consent, account deletion, the no-barcode path, where picture sizes are made, how a submission travels). If that design needs a store, sync or contract change that no task below foresees, that part becomes a task of its own that stands alone and comes before its batch; it is not folded into a batch.
+
+### M15-T54 Contract: `memory` on the brew step request and response, and the register
+- status: done
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M15-T52
+- implements: ADR 0115, "The sealed memory", "Register change"
+- note: the same change edits CLAUDE.md invariant 1, exceptions (5) and (10), to the wording of ADR 0115 (approved by the owner 2026-12-22).
+- acceptance:
+  - A new contract version adds the optional `memory` (base64url pattern, maxLength 12000) to `CoachBrewStepRequest` and `CoachBrewStep`, with the descriptions that it requires `question` and `brew_session` (the server's 400) and when the response has it; the descriptions of the route and request say it answers typed questions only, that a request without `question` is a 400 and that a request without `brew_session` may have any `step_index` (ADR 0116; `question` stays optional in the schema until M15-T64); no other field changes; the register holds the entries and texts of ADR 0115 and its test ties both properties to them; the generated zod schemas and Swift types are updated and the app's call sites compile; contract tests (a body without `memory` still valid, a non-base64url or over-long `memory` refused), `scripts/check-no-free-text.sh` and its test pass.
+  - Done 2026-12-23: contract 0.54.0 (not breaking; no vocabulary change), register entries `brew_memory` and `brew_memory_response`, `checkBrewMemory`, CLAUDE.md exceptions (5) and (10) with the screen name "How to brew"; local check with the iOS unit tests green.

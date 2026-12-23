@@ -3624,25 +3624,6 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
 
 Owner decisions, 2026-12-22: (1) the person may ask up to 2 follow-up questions per step (3 typed questions in all), and the coach remembers the earlier exchange of that step; it is forgotten when the step is left. Each follow-up is one more model call, about a quarter more expensive with memory, inside the existing monthly cap (ADR 0115). (2) "How to brew" and "Help me brew" become one screen with the tutorials as the basis, one button: everyone, free too, gets the steps and pictures; paid users also get the question field with follow-ups; no automatic AI text per step, so all 12 requests of a brew are typed questions (ADR 0116). Order: M15-T52 (done, the wording), T62 (the button's name), T53 and T54 (docs, contract), T55, T63 and T56 (backend), T65, T57, T58 and T67 (iOS), T64 (contract tidy-up), T59 (quality cases), T60 and T66 (lawyer and public texts), T61 (dev check).
 
-### M15-T53 Docs: one brew guide and follow-up questions in the specification, design and cost estimate
-- status: todo
-- owner: contract-keeper
-- batch: alone (docs)
-- depends: M15-T52
-- implements: ADR 0115, ADR 0116
-- acceptance:
-  - docs/04 (one button, steps and pictures for everyone, no coach text per step, question field for paid and trial only, up to 2 follow-ups per step, forgotten when the step is left, each question uses one of the 12 requests; the typical cost "about 1.5 to 2 credits a question, planned at up to 3" in place of the step figures), docs/05 (route answers questions only, sealed memory, key in the brew session item and the Data model row, bound of 2,500 with memory and whole exchanges dropped, reservation of 5 credits, checks) and docs/06 (the figures of ADR 0115 and 0116, marked as estimates) agree with both ADRs; no sentence still says "no follow-up", "one question per step", that the coach words each step or that only one guide is free.
-  - The Status lines of ADR 0109 (partly superseded by 0115 and 0116), ADR 0078 (the addendum of 2026-12-20 partly superseded by 0116), ADR 0083 and 0084 (free-tutorial point superseded by 0116) and ADR 0114 (point 3 changed by 0116) say so; docs/decisions/README.md lists 0115 and 0116; `node scripts/check-docs.mjs` passes.
-
-### M15-T54 Contract: `memory` on the brew step request and response, and the register
-- status: todo
-- owner: contract-keeper
-- batch: alone (contract)
-- depends: M15-T52
-- implements: ADR 0115, "The sealed memory", "Register change"
-- note: the same change edits CLAUDE.md invariant 1, exceptions (5) and (10), to the wording of ADR 0115 (approved by the owner 2026-12-22).
-- acceptance:
-  - A new contract version adds the optional `memory` (base64url pattern, maxLength 12000) to `CoachBrewStepRequest` and `CoachBrewStep`, with the descriptions that it requires `question` and `brew_session` (the server's 400) and when the response has it; the descriptions of the route and request say it answers typed questions only, that a request without `question` is a 400 and that a request without `brew_session` may have any `step_index` (ADR 0116; `question` stays optional in the schema until M15-T64); no other field changes; the register holds the entries and texts of ADR 0115 and its test ties both properties to them; the generated zod schemas and Swift types are updated and the app's call sites compile; contract tests (a body without `memory` still valid, a non-base64url or over-long `memory` refused), `scripts/check-no-free-text.sh` and its test pass.
 
 ### M15-T63 Backend: the brew step route answers typed questions only
 - status: todo

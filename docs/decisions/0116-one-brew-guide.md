@@ -1,6 +1,6 @@
 # 0116 One brew guide: the tutorials for everyone, questions for paid users, no coach text per step
 
-- Status: accepted (owner, 2026-12-22: the merge, one button, steps and pictures for everyone, the question field with follow-ups for paid users, no automatic coach text); the design below by the planner under ADR 0014; the button's name is open (M15-T62)
+- Status: accepted (owner, 2026-12-22: the merge, one button, steps and pictures for everyone, the question field with follow-ups for paid users, no automatic coach text); the design below by the planner under ADR 0014; the button is named "How to brew" / "So brühst du es" (owner, 2026-12-23)
 - Date: 2026-12-22
 - Task: M15-T53, T54, T62 to T67 and T57, T58
 - Supersedes in part: ADR 0083 point (d) and ADR 0084 point 3 (only the first tutorial is free); ADR 0078 addendum of 2026-12-20 (the coach words every step); ADR 0109 (where the question field is); ADR 0114 point 3 (the coach's words per step as a feature)
@@ -72,4 +72,4 @@ The step calls are gone, so a brew without questions costs nothing (before: 6 to
 - A new route just for questions: more contract and infra work for the same behaviour. Not chosen.
 
 ## Owner answer, 2026-12-22: all guides free
-The owner confirmed that every brew guide and its pictures are free for everyone; the paid part is the typed coach questions. The earlier rule that only one guide is free ends with this screen. The button name (M15-T62) is still open.
+The owner confirmed that every brew guide and its pictures are free for everyone; the paid part is the typed coach questions. The earlier rule that only one guide is free ends with this screen. The button is named "How to brew" / "So brühst du es" (owner, 2026-12-23).
