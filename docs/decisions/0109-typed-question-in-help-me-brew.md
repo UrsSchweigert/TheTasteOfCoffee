@@ -1,6 +1,6 @@
 # 0109 A typed question in "Help me brew": the tenth exception to invariant 1
 
-- Status: accepted (owner, 2026-12-21, three answers given one at a time); the CLAUDE.md invariant 1 text is the lead's to edit (proposed wording below)
+- Status: accepted (owner, 2026-12-21, three answers given one at a time); the CLAUDE.md invariant 1 text is the lead's to edit (proposed wording below) Partly superseded on 2026-12-22 by [ADR 0115](0115-follow-up-questions-in-help-me-brew.md) (follow-ups and their sealed memory) and [ADR 0116](0116-one-brew-guide.md) (where the question field is).
 - Date: 2026-12-21
 - Decided by: owner (the exception, where, keeping and length); contract-keeper, under ADR 0014, for the safeguards and the check rules
 - Task: M15-T45; the chain M15-T46 (contract and register), M15-T47 (backend), M15-T48 (iOS), M15-T44 (human check)

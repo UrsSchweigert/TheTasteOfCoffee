@@ -1,6 +1,6 @@
 # 0114 AI usage terms: acknowledged before the first coach use
 
-- Status: accepted for the dev-stage lawyer preview (M22); built dark with the coach; prod stays off
+- Status: accepted for the dev-stage lawyer preview (M22); built dark with the coach; prod stays off. Point 3 is changed by [ADR 0116](0116-one-brew-guide.md) (2026-12-22): the coach words no step, and the guide shows a terms row in place of the question field.
 - Date: 2026-12-21
 - Decided by: owner (2026-12-21; coach first-use agreement of the same day)
 - Touches: ADR [0078](0078-ai-coach-with-claude-haiku.md), [0088](0088-operator-shop-capture-and-ai-proposals.md), [0109](0109-typed-question-in-help-me-brew.md)
