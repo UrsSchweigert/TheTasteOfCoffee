@@ -29,6 +29,11 @@
 // global spend: every call); a failed, timed-out or dropped request is released from the person's
 // month and counted for the brake once, and only for a failed call, not for a dropped answer.
 //
+// A brew question may carry the sealed memory of the step's earlier exchanges (ADR 0115): it is opened
+// with the session's key after the validation and before the reservation (a block that does not open:
+// 400), and the answer's response may carry the next block. Neither the block nor anything in it is
+// logged, stored or put in an error.
+//
 // The answer is returned and never written anywhere: not to the table, a bucket or a log, with one
 // exception (M15-T19; ADR 0078 addendum section 7): while the review switch
 // `/cupmark/<stage>/coach-review-enabled` is on and the person's `consent.coach_review` was true
@@ -52,10 +57,12 @@ import { isRecordableRule, retryableDrop } from './answer.ts';
 import { buildBrewPrompt, brewRulesHold } from './brew.ts';
 import { checkBrewContent, checkDialinAnswer, checkShopContent } from './content-checks.ts';
 import type { CheckedAnswer, CheckedBrewAnswer, CheckedShopAnswer, DropRule } from './answer.ts';
-import { COACH_FUNCTION_TIMEOUT_MS, MIN_MODEL_CALL_MS, MODEL_DEADLINE_MARGIN_MS, RETRY_LATEST_START_MS, RETRY_SETTLE_MARGIN_MS, UNITS_PER_CREDIT, unitsOf, wholeCredits } from './config.ts';
+import { COACH_FUNCTION_TIMEOUT_MS, MEMORY_INPUT_TOKEN_BOUND, MIN_MODEL_CALL_MS, MODEL_DEADLINE_MARGIN_MS, RETRY_LATEST_START_MS, RETRY_SETTLE_MARGIN_MS, UNITS_PER_CREDIT, unitsOf, wholeCredits } from './config.ts';
 import type { CoachConfig } from './config.ts';
 import { changesAllowed } from './dialin.ts';
 import { globalWarning } from './limits.ts';
+import { MAX_EXCHANGES, openMemory, sealMemory } from './memory.ts';
+import type { Exchange } from './memory.ts';
 import type { Refusal } from './limits.ts';
 import { CoachModelError } from './model-client.ts';
 import type { CoachModelClient, CoachModelResponse, ModelFailureKind } from './model-client.ts';
@@ -230,6 +237,10 @@ async function extendQuietly(work: () => Promise<Reservation | undefined>): Prom
 interface ExplanationKind<Request, Answer> {
   /** The request, or undefined for a 400 (the contract schema, the vocabulary and the rules the schema cannot state). */
   readonly parse: (event: ApiEvent) => Request | undefined;
+  /** What the request needs from the store before its prompt is built, before any reservation; undefined: a 400. Absent: nothing. */
+  readonly open?: (request: Request, user: UserId, store: CoachStore, now: Date) => Promise<Request | undefined>;
+  /** The sealed memory to return with an answer; absent: the route has none. */
+  readonly seal?: (request: Request, answer: Answer, context: { readonly reservation: Reservation; readonly store: CoachStore; readonly user: UserId; readonly now: Date }) => Promise<string | undefined>;
   readonly prompt: (request: Request, inputTokenBound: number) => CoachPrompt;
   /** `promptUser` is the user text of the prompt that was sent: the numbers of the data the answer may use. */
   readonly check: (output: CoachModelResponse, request: Request, promptUser: string) => { readonly ok: true; readonly answer: Answer } | { readonly ok: false; readonly rule: DropRule };
@@ -238,7 +249,7 @@ interface ExplanationKind<Request, Answer> {
     answer: Answer,
     request: Request,
     credits: { readonly left: number; readonly allowance: number },
-    context: { readonly reservation: Reservation; readonly config: CoachConfig },
+    context: { readonly reservation: Reservation; readonly config: CoachConfig; readonly memory: string | undefined },
   ) => { readonly success: true; readonly data: unknown } | { readonly success: false };
   /** The brew session the store checks and counts with the reservation; absent: not a brew step (the explanation routes' windows). */
   readonly brewSession?: (request: Request) => BrewSessionRequest;
@@ -309,28 +320,75 @@ export function postCoachShopExplanation(deps: CoachDependencies | undefined, pr
   return explain(SHOP, deps, profiles, event, user, options);
 }
 
+/** A brew step request, with what its memory holds (none until it was opened) and the session's key if it was read. */
+interface BrewStep {
+  readonly body: CoachBrewStepRequest;
+  readonly earlier: readonly Exchange[];
+  readonly key?: Uint8Array | undefined;
+}
+
+/** Opens the request's memory with the key of the caller's session; undefined if there is no key or it does not open. */
+async function openBrewStep(step: BrewStep, user: UserId, store: CoachStore, now: Date): Promise<BrewStep | undefined> {
+  const { memory, brew_session: session } = step.body;
+  if (memory === undefined) return step;
+  // `brewRulesHold` has refused a memory without a session.
+  if (session === undefined) return undefined;
+  const key = await store.brewSessionKey(user, session, now);
+  if (key === undefined) return undefined;
+  const earlier = openMemory(key, { ...step.body, session }, memory);
+  return earlier === undefined ? undefined : { ...step, earlier, key };
+}
+
+/**
+ * The block for the next follow-up: the earlier exchanges and this one. None without an answer text (not_coffee adds
+ * nothing), after MAX_EXCHANGES earlier ones, or without the session's key. Never fails the answer.
+ */
+async function sealBrewStep(
+  step: BrewStep,
+  answer: CheckedBrewAnswer,
+  context: { readonly reservation: Reservation; readonly store: CoachStore; readonly user: UserId; readonly now: Date },
+): Promise<string | undefined> {
+  const session = context.reservation.brew?.session;
+  const { question } = step.body;
+  if (session === undefined || question === undefined || answer.text === undefined || step.earlier.length >= MAX_EXCHANGES) return undefined;
+  try {
+    const key = step.key ?? (await context.store.brewSessionKey(context.user, session, context.now));
+    return key === undefined ? undefined : sealMemory(key, { ...step.body, session }, [...step.earlier, { question, answer: answer.text }]);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The brew step: the same flow with its own request, prompt and answer form `{topic, text}`, and no session record
  * (the review switch is not even read). The store checks the brew session with the reservation and counts the
  * request on it (a request without a session, at whatever step it is asked, starts one), so
  * every admitted request counts toward the cap whatever its answer: a dropped answer, a failed call or no time left
  * for a call still used a step, and going Back and Next cannot ask more. `brew_session` is the session's id and
- * `steps_left` the cap less the requests counted on it.
+ * `steps_left` the cap less the requests counted on it. A request with a memory reserves the larger worst case and
+ * has the larger input bound, whether or not its exchanges fit the prompt.
  */
-const BREW: ExplanationKind<CoachBrewStepRequest, CheckedBrewAnswer> = {
-  parse: (event) => (parseQuery(event, [])?.size === 0 ? parseBody(event, CoachBrewStepRequestSchema, 'CoachBrewStepRequest', brewRulesHold) : undefined),
-  prompt: buildBrewPrompt,
-  check: (output, request) => checkBrewContent(output, request),
-  brewSession: (request) => ({ session: request.brew_session }),
-  body: (answer, request, credits, context) =>
+const BREW: ExplanationKind<BrewStep, CheckedBrewAnswer> = {
+  parse: (event) => {
+    const body = parseQuery(event, [])?.size === 0 ? parseBody(event, CoachBrewStepRequestSchema, 'CoachBrewStepRequest', brewRulesHold) : undefined;
+    return body === undefined ? undefined : { body, earlier: [] };
+  },
+  open: openBrewStep,
+  prompt: (step, inputTokenBound) =>
+    buildBrewPrompt(step.body, step.body.memory === undefined ? inputTokenBound : Math.max(inputTokenBound, MEMORY_INPUT_TOKEN_BOUND), step.earlier),
+  check: (output, step) => checkBrewContent(output, step.body, step.earlier.map((exchange) => exchange.question)),
+  brewSession: ({ body }) => ({ session: body.brew_session, ...(body.memory === undefined ? {} : { memory: true }) }),
+  seal: sealBrewStep,
+  body: (answer, step, credits, context) =>
     CoachBrewStepSchema.safeParse({
       topic: answer.topic,
       ...(answer.text === undefined ? {} : { text: answer.text }),
       brew_session: context.reservation.brew?.session,
       steps_left: context.reservation.brew === undefined ? undefined : context.config.brewStepCap - context.reservation.brew.stepsUsed,
-      language: request.language,
+      language: step.body.language,
       credits_left_this_month: credits.left,
       credits_allowance_this_month: credits.allowance,
+      ...(context.memory === undefined ? {} : { memory: context.memory }),
     }),
   isNotCoffee: (answer) => answer.topic === 'not_coffee',
 };
@@ -372,8 +430,9 @@ async function explain<Request, Answer>(
   // The review flag at the time of the request (ADR 0078 addendum section 7); the store checks it again when it writes.
   const reviewConsented = kind.review !== undefined && record.values.consent.coach_review === true;
 
-  // 6. validation, then the fixed prompt.
-  const request = kind.parse(event);
+  // 6. validation, what the request needs from the store, then the fixed prompt.
+  const parsed = kind.parse(event);
+  const request = parsed === undefined || kind.open === undefined ? parsed : await kind.open(parsed, user, deps.store, now);
   if (request === undefined) return { result: empty(400), coach: { outcome: 'bad_request' } };
   const entryOf = (entry: CoachReviewEntry | undefined): Promise<Partial<CoachLog>> => (entry === undefined ? Promise.resolve({}) : recordForReview(deps.review, reviewConsented, user, entry, nowOf()));
   const review = (result: Parameters<NonNullable<typeof kind.review>>[1], units: number): Promise<Partial<CoachLog>> =>
@@ -465,7 +524,8 @@ async function explain<Request, Answer>(
   }
 
   const settledUnits = await settleQuietly(() => deps.store.settle(user, reservation, { kind: 'charged', units, billedUnits: usedUnits }, used, nowOf()));
-  const body = kind.body(checked.answer, request, { left: creditsLeft(allowance, settledUnits ?? reservation.monthUnits), allowance: allowance / UNITS_PER_CREDIT }, { reservation, config });
+  const memory = await kind.seal?.(request, checked.answer, { reservation, store: deps.store, user, now });
+  const body = kind.body(checked.answer, request, { left: creditsLeft(allowance, settledUnits ?? reservation.monthUnits), allowance: allowance / UNITS_PER_CREDIT }, { reservation, config, memory });
   if (!body.success) return { result: empty(500), error: 'ResponseInvalid', coach: { outcome: 'response_invalid', ...retried, ...tokens, duration_ms: elapsed() } };
   const outcome = kind.isNotCoffee(checked.answer) ? 'not_coffee' : 'answered';
   const reviewLog = await review({ answer: checked.answer }, usedUnits);
