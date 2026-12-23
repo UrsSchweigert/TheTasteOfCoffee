@@ -4587,6 +4587,17 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 | alone (dev rollout) | M22-T17 | lead, dev only |
 | alone (human) | M22-T18 | lawyer walkthrough |
 
+### M22-T20 iOS: preview-only What's new lines do not show in a build without the preview
+- status: todo (before any App Store build)
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: M22-T16
+- implements: CLAUDE.md rule "every app PR carries a What's new entry"; ADR 0112
+- acceptance:
+  - Releases 80 and 81 carry `requires: "lawyer_preview"`.
+  - Release 83 is split: the three-box screen line and the "Turn this on?" sentence are gated; the hidden Highlight sentence stays visible in every build (a release needs 2 to 4 lines).
+  - `scripts/check-whats-new.mjs` and the What's new tests pass, with the switch on and off.
+
 ### M22-T17 Dev rollout and walkthrough build
 - status: todo
 - owner: backend-engineer (dev only, run by the lead session under ADR 0054)
