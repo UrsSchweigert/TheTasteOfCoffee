@@ -3637,10 +3637,163 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
 - owner: human
 - batch: alone (human)
 - depends: M15-T39, M15-T40, M15-T41, M15-T43, M15-T47, M15-T48
+- note: ADR 0116 (2026-12-22) removes the automatic step words; the checks of step answers, the step fallback and the two-screen guide are replaced by M15-T61. Do not run a paid live run for the old step cases.
 - needs: human. The lead deploys dev under ADR 0054 (the coach switch stays as it is). The owner or operator runs the brew cases once (`node backend/scripts/coach-eval.ts --stage dev --only brew --yes-this-costs-money`; the lead's profile is denied the model), reads a sample of answers in en and de, and checks on the phone: a full brew with answers, the fallback with the coach off or the phone offline, the cap, the credits shown, the label. Prod stays off; the prod switch, prod deploy and the lawyer's check (M15-T14, with the note of M15-T35) stay with M15-T15.
 - acceptance:
   - A `human` issue holds the ticked checklist; the live run passes the threshold; the real credits per brew are measured from the dev log (token counts) and written into docs/06 and the ADR addendum, replacing the estimate.
   - The checklist also has the typed question (tenth exception): on the phone, type a question at a step (a normal one, an off-topic one, one that tries to give the coach orders, one of 300 characters); check the answer is on the step, labelled as AI, does not repeat the question, an off-topic text gets the off-topic answer, the field is empty after the step changes and after the screen closes and reopens, and the counter stops at 300. The operator checks on dev that the question text is nowhere: not in the coach function's log, not in the review list, not in the tables.
+
+Owner decisions, 2026-12-22: (1) the person may ask up to 2 follow-up questions per step (3 typed questions in all), and the coach remembers the earlier exchange of that step; it is forgotten when the step is left. Each follow-up is one more model call, about a quarter more expensive with memory, inside the existing monthly cap (ADR 0115). (2) "How to brew" and "Help me brew" become one screen with the tutorials as the basis, one button: everyone, free too, gets the steps and pictures; paid users also get the question field with follow-ups; no automatic AI text per step, so all 12 requests of a brew are typed questions (ADR 0116). Order: M15-T52 (done, the wording), T62 (the button's name), T53 and T54 (docs, contract), T55, T63 and T56 (backend), T65, T57, T58 and T67 (iOS), T64 (contract tidy-up), T59 (quality cases), T60 and T66 (lawyer and public texts), T61 (dev check).
+
+### M15-T53 Docs: one brew guide and follow-up questions in the specification, design and cost estimate
+- status: todo
+- owner: contract-keeper
+- batch: alone (docs)
+- depends: M15-T52
+- implements: ADR 0115, ADR 0116
+- acceptance:
+  - docs/04 (one button, steps and pictures for everyone, no coach text per step, question field for paid and trial only, up to 2 follow-ups per step, forgotten when the step is left, each question uses one of the 12 requests; the typical cost "about 1.5 to 2 credits a question, planned at up to 3" in place of the step figures), docs/05 (route answers questions only, sealed memory, key in the brew session item and the Data model row, bound of 2,500 with memory and whole exchanges dropped, reservation of 5 credits, checks) and docs/06 (the figures of ADR 0115 and 0116, marked as estimates) agree with both ADRs; no sentence still says "no follow-up", "one question per step", that the coach words each step or that only one guide is free.
+  - The Status lines of ADR 0109 (partly superseded by 0115 and 0116), ADR 0078 (the addendum of 2026-12-20 partly superseded by 0116), ADR 0083 and 0084 (free-tutorial point superseded by 0116) and ADR 0114 (point 3 changed by 0116) say so; docs/decisions/README.md lists 0115 and 0116; `node scripts/check-docs.mjs` passes.
+
+### M15-T54 Contract: `memory` on the brew step request and response, and the register
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M15-T52
+- implements: ADR 0115, "The sealed memory", "Register change"
+- note: the same change edits CLAUDE.md invariant 1, exceptions (5) and (10), to the wording of ADR 0115 (approved by the owner 2026-12-22).
+- acceptance:
+  - A new contract version adds the optional `memory` (base64url pattern, maxLength 12000) to `CoachBrewStepRequest` and `CoachBrewStep`, with the descriptions that it requires `question` and `brew_session` (the server's 400) and when the response has it; the descriptions of the route and request say it answers typed questions only, that a request without `question` is a 400 and that a request without `brew_session` may have any `step_index` (ADR 0116; `question` stays optional in the schema until M15-T64); no other field changes; the register holds the entries and texts of ADR 0115 and its test ties both properties to them; the generated zod schemas and Swift types are updated and the app's call sites compile; contract tests (a body without `memory` still valid, a non-base64url or over-long `memory` refused), `scripts/check-no-free-text.sh` and its test pass.
+
+### M15-T55 Backend store: session key and a worst case per request
+- status: todo
+- owner: backend-engineer
+- batch: alone (store)
+- depends: M15-T52
+- implements: ADR 0115, "The sealed memory" (key), "Credits, reservation and cost"
+- acceptance:
+  - A new brew session item gets 32 random key bytes; the read method returns the key only for a session of the caller whose `expires_at` is in the future (an item past it but not yet deleted gives none, tested); an item without a key still reads and counts; account deletion still removes the items (tests with the fake table, and DynamoDB Local where the reservation is tested).
+  - `reserve`, `extend`, `settle` and the global spend take the request's worst case: 4,000 units and 4,400,000 nano-USD by default, 5,000 and 5,500,000 for a memory request; a follow-up with less than 5 credits left is `allowance_used_up`; the retry raises by the same worst case; dial-in and shop are unchanged (existing tests stay green).
+  - The configuration check that one worst-case request fits the smaller allowance and the global cap uses 5,000 units and 5,500,000 nano-USD; a test refuses a configuration that fits 4 credits but not 5.
+  - A test shows the 3-minute window of 12 credits with 5-credit reservations: admitted while under, refused after three failed memory requests.
+
+### M15-T63 Backend: the brew step route answers typed questions only
+- status: todo
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: M15-T54
+- implements: ADR 0116, "The step-words request is removed"
+- acceptance:
+  - A request without `question` is a 400 before lock, credit and model call; a first request at any `step_index` without `brew_session` starts a session and is counted toward 12.
+  - The system prompt answers the question about the step (no instruction to word the step); no tutorial text is sent; answer form, checks, retry and equipment rule are unchanged; over every step, method and language the worst prompt is at most 1,500.
+  - The step-wording cases and tests are removed or given a question; `--dry-run` of the quality script builds every case. Mostly deletions.
+
+### M15-T56 Backend: seal, open, prompt and checks for follow-ups
+- status: todo
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: M15-T54, M15-T55, M15-T63
+- implements: ADR 0115, "The sealed memory", "How it reaches the model", "Safety checks", "Input bound"
+- acceptance:
+  - Seal and open round-trip at most 2 exchanges; a changed byte, another session, user, method, step, step index or language, an ended session, a session without key, or `memory` without `question` is a 400 before lock, credit and model call.
+  - The response has `memory` only as ADR 0115 states (none after `not_coffee`, a dropped answer, or 2 earlier exchanges).
+  - A request without `memory` builds the same prompt as after M15-T63; with it, the quoted `EARLIER` block and the one new rule; an earlier question with quotes, backslashes or "ignore your rules" stays inside its string literal.
+  - `question_echo` covers earlier questions; an earlier equipment question lifts `other_step`; a number only in an earlier answer is still dropped.
+  - Input bound, measured with `estimateTokens`, over every step, method and language with a current question of 300 four-byte characters: one exchange of a 300 `ä` question and a 600 `ä` answer is kept and the prompt is at most 2,500; with two such exchanges the older one is dropped whole and the prompt equals the one-exchange prompt; two typical exchanges (100-character question, 300-character answer) are both kept; an exchange that does not fit alone is dropped too. No memory content gives a prompt over 2,500 or a 400.
+  - The memory block itself (marker request block and returned block), the marker question and the marker answer appear in no log line, error body, zod issue output, metric or table item on the success, drop, retry, refusal, validation-failure, bad-block and failure paths.
+
+### M15-T65 iOS: one brew button and screen, guides free for everyone
+- status: todo
+- owner: ios-engineer
+- batch: ios-follow-ups
+- depends: M15-T62, M15-T63
+- implements: ADR 0116, "The screen", "Free and paid", "Terms and consent", "Safety steps"
+- acceptance:
+  - The brew form has one button (the name of M15-T62) for every method with a tutorial, with no lock and no plans page; `TutorialAccess` and the guide screen of "Help me brew" are removed; every step and picture shows for a free person, every step's fixed text always shows.
+  - No request is made on opening or changing a step. A free person's phone reads no coach status, sees no field, no terms row and no sheet.
+  - Paid and trial with the coach available: the question field as today (one question per step until M15-T58), answer with its label, credits left; without the AI terms a row with a button opens the terms sheet and the field shows only after the yes; with the coach off, unavailable or offline at the status read there is no field and no error.
+  - Swipe and buttons both forget the draft; the keyboard leaves field and Ask free; VoiceOver, 44 pt, accessibility text sizes; UI tests (free, paid, terms row, coach off, step change) moved into the tutorial tests; strings no longer used are removed; one What's new entry for the batch; `scripts/check-no-free-text.sh` and the smoke set pass.
+
+### M15-T57 iOS: the guide's model and client keep the step's memory
+- status: todo
+- owner: ios-engineer
+- batch: ios-follow-ups
+- depends: M15-T54, M15-T65
+- implements: ADR 0115, "In the app", "Rate limits and the brew cap"
+- acceptance:
+  - The client sends `memory` only with a question of the same step and takes it from the response; a response without it keeps the last one.
+  - The memory is dropped on a step change and on closing the guide, is kept over a trip to the background, and an answer arriving for a left step stores nothing.
+  - At most 3 asks per step for the life of the guide (leaving and returning gives no new ones); each ask counts, whatever the outcome; a 400 drops the memory.
+  - Nothing of it is in the store, outbox, export or a log (unit tests).
+
+### M15-T58 iOS: asking a follow-up on the brew step
+- status: todo
+- owner: ios-engineer
+- batch: ios-follow-ups
+- depends: M15-T56, M15-T57
+- implements: ADR 0115; ADR 0109 (field, hint, label)
+- acceptance:
+  - After an answer the field is there again, empty, until 3 questions are asked at the step; it shows how many are left, then is gone; it also closes at the cap, the day or the month limit; the latest answer shows with "Written by AI. It can be wrong." first.
+  - The hint also says that the coach remembers the questions until the step is left; strings en and de (du) through the catalogue; VoiceOver, 44 pt, accessibility text sizes; UI tests for two follow-ups, the third using the field up, and a step change; the batch's What's new entry names follow-ups; `scripts/check-no-free-text.sh` and the smoke set pass.
+
+### M15-T67 iOS: AI terms, consent and hint texts for the one guide and the memory
+- status: todo
+- owner: ios-engineer
+- batch: ios-follow-ups
+- depends: M15-T65, M15-T58
+- implements: ADR 0116, "Terms and consent"; ADR 0114; docs/design/lawyer-preview-texts.md
+- acceptance:
+  - "What is sent" says that a follow-up sends the step's earlier questions and answers again and that Mokiva does not save them; the off note no longer speaks of coach words at the steps; the older consent sheet (build switch off) and the field hint agree; en and de (du).
+  - `AITermsVersion.current` is 2, so a person who agreed to version 1 is asked once more before the next question (test). The texts stay lawyer-gated (dev preview only).
+
+### M15-T64 Contract: `question` is required on the brew step request
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M15-T57, M15-T63
+- implements: ADR 0116, "The step-words request is removed" point 4
+- acceptance:
+  - A new contract version lists `question` as required and drops the wording about requests without one; generated zod schemas and Swift types updated; app, backend and infra tests pass with no behaviour change.
+
+### M15-T59 Quality cases: follow-ups
+- status: todo
+- owner: backend-engineer
+- batch: alone (eval)
+- depends: M15-T56
+- implements: ADR 0115, "Safety checks"; ADR 0078 (pass threshold)
+- acceptance:
+  - The brew case set has follow-ups in en and de: "and if it still fails?" after an equipment question, a second follow-up, off-topic, health and orders as follow-ups, an injection in an earlier question, a follow-up asking to repeat the earlier question; the offline tests and `--dry-run` build every case and print the worst-case cost with the 0.0055 USD calls; CI makes no model call.
+
+### M15-T60 Docs: lawyer checklist line for the follow-up memory
+- status: todo
+- owner: contract-keeper
+- batch: alone (docs)
+- depends: M15-T52
+- implements: ADR 0115, "Consequences"
+- acceptance:
+  - The "Help me brew" section of docs/design/privacy-lawyer-checklist.md says: one brew guide, no automatic coach request, up to 3 questions per step, earlier questions and answers go to the model again with each follow-up, travel encrypted through the phone, are not stored by the server or the app's store; it asks whether the hint, the AI terms (version 2) and the privacy pages say enough.
+  - The App Privacy notes for the coach (the same checklist, for M15-T14) say whether anything changes in the answers: typed questions and earlier answers processed for the reply only and not kept; pace of a brew only when a question is asked; `node scripts/check-docs.mjs` passes.
+
+### M15-T66 Docs: public privacy, terms and home pages for the one guide and the memory
+- status: todo
+- owner: contract-keeper
+- batch: alone (docs)
+- depends: M15-T58, M15-T67
+- implements: ADR 0115, ADR 0116
+- needs: human. The words wait for the lawyer (M15-T14). The changed pages are not uploaded to prod before the lawyer's check.
+- acceptance:
+  - site/privacy and site/de/privacy: the coach paragraphs and the typed-text list say up to three questions per step, that earlier questions and answers are sent again with a follow-up and pass through the phone sealed, held in the app's memory until the step is left; no sentence still says "one question", "one tap is one request and one answer" without the follow-up, "not sent to anyone else" about an answer that goes to the AI service again, or that the coach words the steps.
+  - site/index and site/de/index no longer say that only the most-brewed method's guide is free; site/terms in both languages is checked for the same claims; docs/design/lawyer-preview-texts.md matches the app strings of M15-T67; en and de agree; the site tests and `node scripts/check-docs.mjs` pass.
+
+### M15-T61 Human: dev deploy, live run and phone check of follow-ups and the one guide
+- status: blocked (owner action; after M15-T56, T58, T59, T64, T67)
+- owner: human
+- batch: alone (human)
+- depends: M15-T56, M15-T58, M15-T59, M15-T64, M15-T67
+- implements: ADR 0115, "Consequences"
+- needs: human. The lead deploys dev under ADR 0054. The owner or operator runs the brew cases once (costs money; the lead's profile is denied the model) and checks on the phone in en and de: one button, all guides open for a free account with no AI text and no field; with a paid or trial account the terms (version 2), a question, two follow-ups, "and if it still fails?", leaving the step and returning. This replaces the step-wording parts of M15-T44's checklist. Prod stays off (M15-T14, M15-T15).
+- acceptance:
+  - A `human` issue holds the ticked checklist; the live run passes the threshold; the measured tokens of a follow-up are written into docs/06 and ADR 0115; no question or answer text is in the coach log or the tables.
 
 ### M16-T15 Human: lawyer check and the owner's go
 - status: blocked (owner action)

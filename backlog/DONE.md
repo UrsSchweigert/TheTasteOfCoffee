@@ -8011,3 +8011,26 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - A What's new entry (en and de, `scripts/check-whats-new.mjs` passes) shown only while the build switch is on; says only what is true (you choose what you share; offers are marked Werbung; the coach asks for your agreement), never that something stops working.
   - One UI test with a stubbed network walks: first start, nothing ticked, Continue, log and rate locally, no upload; Settings: tick all three, confirm sheets, uploads start; turn one off, no further upload; Deals row, offers on, "Werbung" visible; first coach tap, terms sheet, "Not now", then agree, coach works; withdraw, coach off. Marked `needs-mac-verification` on Linux; the smoke set and `scripts/check-no-free-text.sh` pass.
   - Done 2026-12-22: What's new release 84 (`requires: lawyer_preview`, so only with the build switch on) and `CupmarkUITests/LawyerWalkthroughUITests.swift` (three tests: sharing, offers with the first coach use, withdrawal; each under the 180 s allowance). The app has no Deals row, list or offer card on a screen (M22-T13), so the offers part is the Settings switch with its confirm sheet and the "Werbung" note; the Deals row was not built. The smoke set is run by the lead before the merge.
+
+### M15-T52 Human: approve the new wording of exceptions 5 and 10 for follow-ups
+- status: done
+- owner: human
+- batch: alone (human)
+- depends: none
+- implements: ADR 0115, "Proposed wording"
+- needs: human. The lead shows the owner the two wording changes of ADR 0115 in plain words: the earlier answer travels to the phone and back inside a sealed block that the app cannot read or change. Also two points: each question uses one of the 12 requests of a brew (keep 12, the recommendation), and without a yes the follow-ups would have no memory or the chain stops. After the yes the lead edits CLAUDE.md invariant 1 in the same change as the register entry (M15-T54).
+- acceptance:
+  - A `human` issue records the owner's answers; the status of ADR 0115 says accepted; CLAUDE.md invariant 1 takes the wording with M15-T54.
+  - Done 2026-12-22: yes to the sealed memory; keep 12 requests per brew.
+
+### M15-T62 Human: the name of the one brew button
+- status: done
+- owner: human
+- batch: alone (human)
+- depends: none
+- implements: ADR 0116, "For the owner"
+- needs: human. The owner picks the name of the one button and screen; proposed "How to brew" / "So brühst du es". The approved wording of invariant 1 exception (10) says "Help me brew", so with another name the lead changes only that name in CLAUDE.md and the register. The lead also tells the owner once: the other guides stop being a paid benefit, and the coach no longer speaks unless asked.
+- acceptance:
+  - A `human` issue records the name; ADR 0116 says it.
+  - If the chosen name is not "Help me brew", CLAUDE.md invariant 1 (exception 10) and the free-text register use the new name in the same change.
+  - Done 2026-12-23: the owner chose "How to brew" / "So brühst du es".
