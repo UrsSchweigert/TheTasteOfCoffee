@@ -5265,7 +5265,8 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       "machine_amount": {
         "ref": "MachineAmount"
       },
-      "question": {}
+      "question": {},
+      "memory": {}
     }
   },
   "CoachBrewStep": {
@@ -5290,7 +5291,8 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "credits_allowance_this_month": {
         "ref": "CoachCreditsAllowance"
-      }
+      },
+      "memory": {}
     }
   },
   "CoachStatus": {

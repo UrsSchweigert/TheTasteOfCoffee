@@ -8066,3 +8066,14 @@ Re-planned 2026-12-06 for batches of six (owner, 2026-12-06: "include 6 tasks in
 | alone (human) | M8-T27 to T29 | admin page deploy and logins, the check in dev and on the phone, the lawyer |
 
 A batch starts when every dependency outside it is done; inside it the tasks are built in id order, each with its own acceptance, tests, review and status. "As M8-T1 settles" marks a point that M8-T1's ADR decides (the user code, consent, account deletion, the no-barcode path, where picture sizes are made, how a submission travels). If that design needs a store, sync or contract change that no task below foresees, that part becomes a task of its own that stands alone and comes before its batch; it is not folded into a batch.
+
+### M15-T54 Contract: `memory` on the brew step request and response, and the register
+- status: done
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M15-T52
+- implements: ADR 0115, "The sealed memory", "Register change"
+- note: the same change edits CLAUDE.md invariant 1, exceptions (5) and (10), to the wording of ADR 0115 (approved by the owner 2026-12-22).
+- acceptance:
+  - A new contract version adds the optional `memory` (base64url pattern, maxLength 12000) to `CoachBrewStepRequest` and `CoachBrewStep`, with the descriptions that it requires `question` and `brew_session` (the server's 400) and when the response has it; the descriptions of the route and request say it answers typed questions only, that a request without `question` is a 400 and that a request without `brew_session` may have any `step_index` (ADR 0116; `question` stays optional in the schema until M15-T64); no other field changes; the register holds the entries and texts of ADR 0115 and its test ties both properties to them; the generated zod schemas and Swift types are updated and the app's call sites compile; contract tests (a body without `memory` still valid, a non-base64url or over-long `memory` refused), `scripts/check-no-free-text.sh` and its test pass.
+  - Done 2026-12-23: contract 0.54.0 (not breaking; no vocabulary change), register entries `brew_memory` and `brew_memory_response`, `checkBrewMemory`, CLAUDE.md exceptions (5) and (10) with the screen name "How to brew"; local check with the iOS unit tests green.
