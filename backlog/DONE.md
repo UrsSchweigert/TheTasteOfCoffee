@@ -5872,6 +5872,18 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 
 ## M15 AI coach
 
+### M15-T55 Backend store: session key and a worst case per request
+- status: done
+- owner: backend-engineer
+- batch: alone (store)
+- depends: M15-T52
+- implements: ADR 0115, "The sealed memory" (key), "Credits, reservation and cost"
+- acceptance:
+  - A new brew session item gets 32 random key bytes; the read method returns the key only for a session of the caller whose `expires_at` is in the future (an item past it but not yet deleted gives none, tested); an item without a key still reads and counts; account deletion still removes the items (tests with the fake table, and DynamoDB Local where the reservation is tested).
+  - `reserve`, `extend`, `settle` and the global spend take the request's worst case: 4,000 units and 4,400,000 nano-USD by default, 5,000 and 5,500,000 for a memory request; a follow-up with less than 5 credits left is `allowance_used_up`; the retry raises by the same worst case; dial-in and shop are unchanged (existing tests stay green).
+  - The configuration check that one worst-case request fits the smaller allowance and the global cap uses 5,000 units and 5,500,000 nano-USD; a test refuses a configuration that fits 4 credits but not 5.
+  - A test shows the 3-minute window of 12 credits with 5-credit reservations: admitted while under, refused after three failed memory requests.
+
 ### M15-T51 Coach eval: read numbers like the server and rescore a saved report offline
 - status: done
 - owner: backend-engineer

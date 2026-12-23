@@ -610,7 +610,7 @@ describe('POST /coach/brew_steps: the answer and the credits', () => {
     expect(body.brew_session).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/u);
     expect(body.brew_session).not.toBe(SESSION);
     expect(body.steps_left).toBe(11);
-    expect(w.table.get(userPk(ALICE), `COACH#BREW#${body.brew_session}`)).toEqual({ pk: userPk(ALICE), sk: `COACH#BREW#${body.brew_session}`, type: 'COACH_BREW', steps: 1, expires_at: T0_SECONDS + SESSION_SECONDS });
+    expect(w.table.get(userPk(ALICE), `COACH#BREW#${body.brew_session}`)).toEqual({ pk: userPk(ALICE), sk: `COACH#BREW#${body.brew_session}`, type: 'COACH_BREW', steps: 1, memoryKey: expect.any(Uint8Array) as unknown, expires_at: T0_SECONDS + SESSION_SECONDS });
     w.advance(11);
     const next = CoachBrewStepSchema.parse((await w.post(brewRequest({ step_index: 1, step_total: 7, brew_session: body.brew_session }))).body);
     expect(next).toMatchObject({ brew_session: body.brew_session, steps_left: 10 });
