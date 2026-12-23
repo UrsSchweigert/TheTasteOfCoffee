@@ -149,9 +149,11 @@ final class WhatsNewTests: XCTestCase {
         let releases = WhatsNewLines.releases(bundle: appBundle)
         let preview = try XCTUnwrap(releases.last { $0.requires == WhatsNewLines.lawyerPreviewFeature }, "the release about the preview")
         let withSwitch = try XCTUnwrap(WhatsNewLines.newest(bundle: appBundle, features: [WhatsNewLines.lawyerPreviewFeature]))
-        XCTAssertEqual(withSwitch.release, preview.release)
+        // Later neutral releases may follow the preview one: it is gated, not necessarily the newest.
+        XCTAssertGreaterThanOrEqual(withSwitch.release, preview.release)
         let withoutSwitch = try XCTUnwrap(WhatsNewLines.newest(bundle: appBundle, features: []))
         XCTAssertNil(withoutSwitch.requires, "switch off: the preview release is skipped")
+        XCTAssertNotEqual(withoutSwitch.release, preview.release)
         for language in ["en", "de"] {
             let strings = try XCTUnwrap(appBundle.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
             let texts = WhatsNewLines.lines(keys: preview.lines, strings: strings)
