@@ -4801,3 +4801,14 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 - acceptance:
   - Before the app goes live in prod (M20-T13, the owner's go), every statement of `site/` (privacy, terms, home, offers, roasters) is checked once against the dev build and against `contracts/free-text-exceptions.json`: three sharing boxes, the minimum of 5 (M21), the AI terms sheet, the coach rating with the skippable typed reason (its ADR, register entry and contract field: M22-F4), the offers switch and the Werbung label.
   - The retention period of the coach rating and reason (proposal: 12 months at most, like the feedback message) is decided in the ADR and the privacy text says the same.
+
+### M7-T167 iOS: keep the curated name of a coffee added from its community page
+- status: todo
+- owner: ios-engineer
+- batch: alone (store)
+- depends: M7-T166
+- implements: GitHub #885 (review follow-up)
+- acceptance:
+  - A coffee whose only name is the curated one keeps name and maker on the shelf instead of asking for an own name (needs a store schema version).
+  - "Add to shelf" also checks for a waiting bean with the same barcode; unit tests for both and for the waiting catalogue coffee.
+
