@@ -255,6 +255,21 @@
       "tapped": "Angetippt",
       "opened_in_store": "Im Store geöffnet"
     },
+    "offer_kinds": {
+      "coupon_code": "Rabattcode",
+      "partner_link": "Partnerlink",
+      "own_shop_link": "Eigener Shop der Rösterei"
+    },
+    "offer_discounts": {
+      "pct_5": "5 % Rabatt",
+      "pct_10": "10 % Rabatt",
+      "pct_15": "15 % Rabatt",
+      "pct_20": "20 % Rabatt"
+    },
+    "offer_sources": {
+      "operator_curated": "Von Cupmark ausgewählt",
+      "coffeedb": "Von coffeeDB"
+    },
     "flavour_categories": {
       "fruity": "Fruchtig",
       "citrus": "Zitrus",

@@ -143,7 +143,9 @@ final class WhatsNewUITests: XCTestCase {
             .appendingPathComponent("Cupmark")
         let notes = try JSONSerialization.jsonObject(with: Data(contentsOf: app.appendingPathComponent("WhatsNew/WhatsNewNotes.json"))) as? [String: Any]
         let releases = try XCTUnwrap(notes?["releases"] as? [[String: Any]])
-        let newest = try XCTUnwrap(releases.max { ($0["release"] as? Int ?? 0) < ($1["release"] as? Int ?? 0) })
+        // The launch has every build switch off, so a release that needs one is skipped.
+        let shown = releases.filter { $0["requires"] == nil }
+        let newest = try XCTUnwrap(shown.max { ($0["release"] as? Int ?? 0) < ($1["release"] as? Int ?? 0) })
         let key = try XCTUnwrap((newest["lines"] as? [String])?.first)
         let catalogue = try JSONSerialization.jsonObject(with: Data(contentsOf: app.appendingPathComponent("Localizable.xcstrings"))) as? [String: Any]
         let strings = try XCTUnwrap(catalogue?["strings"] as? [String: Any])

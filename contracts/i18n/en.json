@@ -255,6 +255,21 @@
       "tapped": "Tapped",
       "opened_in_store": "Opened in the store"
     },
+    "offer_kinds": {
+      "coupon_code": "Coupon code",
+      "partner_link": "Partner link",
+      "own_shop_link": "The roaster's own shop"
+    },
+    "offer_discounts": {
+      "pct_5": "5 % off",
+      "pct_10": "10 % off",
+      "pct_15": "15 % off",
+      "pct_20": "20 % off"
+    },
+    "offer_sources": {
+      "operator_curated": "Curated by Cupmark",
+      "coffeedb": "From coffeeDB"
+    },
     "flavour_categories": {
       "fruity": "Fruity",
       "citrus": "Citrus",

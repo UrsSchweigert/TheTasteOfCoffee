@@ -85,12 +85,21 @@ enum CoachShopOutcome: Equatable, Sendable {
     }
 }
 
+/// How `POST /coach/brew_steps` ended when the server answered (ADR 0078 addendum of 2026-12-20, Help me brew). The
+/// per-brew cap (`brew_cap_reached`) is read as `.refused(.notAvailable)`: the brew goes on with the fixed step texts.
+enum CoachBrewOutcome: Equatable, Sendable {
+    case step(API.CoachBrewStep)
+    case refused(CoachRefusal)
+}
+
 /// What the coach's route may be asked, so the card and the Settings row are tested with a fake. `APIClient` is the real
 /// one. Errors thrown are `APIError`s: `transport` for no network.
 protocol CoachService: Sendable {
     func coachStatus() async throws -> API.CoachStatus
     func explainDialIn(_ request: API.CoachExplanationRequest) async throws -> CoachOutcome
     func explainShop(_ request: API.CoachShopRequest) async throws -> CoachShopOutcome
+    /// One step of a guided brew. The request is ids and numbers, and the optional typed question of one call.
+    func explainBrewStep(_ request: API.CoachBrewStepRequest) async throws -> CoachBrewOutcome
 }
 
 extension APIClient: CoachService {}

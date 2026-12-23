@@ -71,6 +71,11 @@ struct PullReport: Equatable, Sendable {
 /// - A list item that does not decode is skipped and counted, never fatal. So is an item
 ///   whose bean or shelf entry the device cannot get.
 /// - `GET /profile` 404 means no profile yet: none is created.
+/// - The lawyer preview (ADR 0112, 0113, 0114), while its build switch is on: a profile with no waiting edit takes the
+///   server's answers, versions and dates; an edit that already waited when `GET /profile` was sent keeps its values
+///   but each answer becomes false where the server says false; an edit made after that is kept as it is. The answer
+///   also tells `AgreementsSyncState` whether the server's sharing switch is on. The pull reads only the account's own
+///   items and profile, never community numbers, and runs in local-only mode too.
 ///
 /// It runs off the main actor, like `SyncEngine`: in its own actor with a sync store, its own
 /// context on the app store's container (`Store/AccountStore+SyncContext.swift`), whose save the
@@ -228,6 +233,9 @@ actor Puller {
         var profileFound: Bool
         /// When `GET /profile` started.
         var profileRequestedAt: Date
+        /// True when the local profile had an edit waiting (an operation, or never confirmed) just before `GET /profile`
+        /// was sent: such an edit meets the answer as a conflict. An edit made later is newer than the answer.
+        var profileWaitedAtRead: Bool
         /// The beans `GET /beans/{bean_id}` returned, by bean id.
         var beans: [String: API.Bean]
         /// Single answers (a bean, the profile) that did not decode and were skipped.
@@ -242,6 +250,14 @@ actor Puller {
         var undecodable = 0
         var profile: API.Profile?
         var profileFound = true
+        // Read before the request, so an edit made while it is on its way counts as newer than its answer.
+        store.beginSyncStep()
+        let profileWaitedAtRead: Bool
+        do {
+            profileWaitedAtRead = try store.profileHasWaitingEdit()
+        } catch {
+            throw Stop.store
+        }
         let profileRequestedAt = Date()
         do {
             profile = try await call { try await self.client.getProfile() }
@@ -285,6 +301,7 @@ actor Puller {
             profile: profile,
             profileFound: profileFound,
             profileRequestedAt: profileRequestedAt,
+            profileWaitedAtRead: profileWaitedAtRead,
             beans: beans,
             undecodableItems: undecodable
         )
@@ -636,9 +653,18 @@ actor Puller {
             report.entitlement = Entitlement(server.entitlement)
             let sharing = store.shared.sharing
             sharing.learn(from: server)
+            // The server's sharing switch (ADR 0112 point 8): a read with `agreements` says on, one without says off.
+            let agreements = store.shared.agreements
+            agreements.learn(from: server, isRead: true)
             if let local = try store.profile() {
                 if isPending(local) {
                     report.keptPending += 1
+                    // The lawyer preview's answers (ADR 0025 addendum 2026-12-22): an edit made after the read is newer
+                    // than the server's answer and is kept as it is. An edit that already waited meets the server's
+                    // answers as a conflict: false wins for each, and the waiting write sends the result.
+                    if agreements.carriesAnswers, fetched.profileWaitedAtRead {
+                        local.mergeAnswersPrivately(with: server.consent)
+                    }
                     // A waiting edit meets the server's opt-out: true if either says true (never off by itself).
                     if sharing.isActive, !sharing.isLapse(localOptOut: local.isSharingOptedOut) {
                         let merged = sharing.mergedOptOut(localOptOut: local.isSharingOptedOut, server: server.consent)
@@ -659,6 +685,10 @@ actor Puller {
                     }
                     // The coach consents the same way, each on its own.
                     if local.adoptCoachConsent(from: server.consent) {
+                        changed = true
+                    }
+                    // The lawyer preview's answers, versions and dates the same way (ADR 0112, 0113, 0114).
+                    if agreements.carriesAnswers, local.adoptAgreements(from: server) {
                         changed = true
                     }
                     if sharing.isActive {
@@ -684,6 +714,9 @@ actor Puller {
                 }
             } else {
                 let profile = StoredProfile(server)
+                if agreements.carriesAnswers {
+                    profile.adoptAgreements(from: server)
+                }
                 profile.syncState = .synced
                 context.insert(profile)
                 report.inserted += 1

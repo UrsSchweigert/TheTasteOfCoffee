@@ -38,9 +38,11 @@ describe('the generated scales', () => {
 });
 
 describe('toScoreUnits', () => {
-  it('has the cases of the contract file, all of them onto the latest version', () => {
+  it('has the cases of the contract file, all of them onto a version with the latest scale (v7 and v8 have the same one, M12-T5)', () => {
     expect(cases.length).toBeGreaterThan(10);
-    expect(new Set(cases.map((c) => c.to_version))).toEqual(new Set([LATEST_SCORE_VERSION]));
+    const latestScale = SCORE_SCALES[LATEST_SCORE_VERSION];
+    expect(new Set(cases.map((c) => c.to_version))).toEqual(new Set([7, LATEST_SCORE_VERSION]));
+    for (const c of cases) expect(SCORE_SCALES[c.to_version], `to v${String(c.to_version)}`).toEqual(latestScale);
   });
 
   it.each(cases)('v$from_version $score is $converted beans', ({ from_version: from, score, converted }) => {
@@ -75,7 +77,7 @@ describe('toScoreUnits', () => {
     [4.25, 6],
     [Number.NaN, 5],
     [3, 0],
-    [3, 8],
+    [3, 9],
     [3, 99],
     [3, 5.5],
   ])('fails the run for the score %s of version %s', (score, version) => {
@@ -90,7 +92,7 @@ describe('toScoreUnits', () => {
     const run = (value: number, version: number): unknown =>
       rebuild(input({ brews: [brew({ id: 'a', at: T0, version: version as 6, rating: { scores: scores(value, 3, 3, 3, 3, 3, 3, 3) } })], shelfEntries: [entry()] }));
     expect(() => run(8, 6)).toThrow(RebuildInputError);
-    expect(() => run(3, 8)).toThrow(RebuildInputError);
+    expect(() => run(3, 9)).toThrow(RebuildInputError);
     expect(() => run(5, 6)).not.toThrow();
   });
 });

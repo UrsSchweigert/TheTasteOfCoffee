@@ -21,11 +21,17 @@ export const ProfileRecordItem = KeyAttributes.extend({
   values: ProfileInputSchema,
   createdAt: TimestampSchema.optional(),
   subscription: StoredSubscriptionSchema.optional(),
+  /** Server-set dates of the sharing and offers answers and of the AI-terms answer (ADR 0112, 0114); never from a request. */
+  answeredAt: TimestampSchema.optional(),
+  aiTermsAt: TimestampSchema.optional(),
+  updatedAt: z.string().optional(),
 });
 
 /** The profile's values with what the entitlement is computed from. Never returned as is by a route. */
 export interface ProfileRecord extends EntitlementInput {
   readonly values: ProfileInput;
+  readonly answeredAt?: string | undefined;
+  readonly aiTermsAt?: string | undefined;
 }
 export const ShelfItem = KeyAttributes.extend({
   shelfEntryId: IdSchema,

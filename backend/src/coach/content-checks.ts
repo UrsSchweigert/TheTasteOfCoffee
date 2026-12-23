@@ -17,7 +17,7 @@
 import type { CoachBrewStepRequest, CoachShopRequest } from '../generated/contract.ts';
 import { checkAnswer, checkBrewAnswer, checkShopAnswer } from './answer.ts';
 import type { AnswerCheck, CheckedAnswer, CheckedBrewAnswer, CheckedShopAnswer, DropRule } from './answer.ts';
-import { brewNumbersInvented, namesAnotherStep } from './brew.ts';
+import { brewNumbersInvented, strayedToAnotherStep } from './brew.ts';
 import { inventedNumbers } from './numbers.ts';
 import { repeatsQuestion } from './question.ts';
 import { foreignBagPositions, listedInRankOrder } from './shop-order.ts';
@@ -43,13 +43,13 @@ export function checkShopContent(output: { readonly text: string; readonly stopR
   return checked;
 }
 
-/** The brew step's answer: the form check, then the numbers against the request's own, then the other steps of the method, then (when the request has a question) the question's own words. */
+/** The brew step's answer: the form check, then the numbers against the request's own, then the other steps of the method (not for a question about the equipment), then (when the request has a question) the question's own words. */
 export function checkBrewContent(output: { readonly text: string; readonly stopReason: string }, request: CoachBrewStepRequest): BrewContentCheck {
   const checked = checkBrewAnswer(output, request);
   if (!checked.ok) return checked;
   if (checked.answer.text === undefined) return checked;
   if (brewNumbersInvented(checked.answer.text, request)) return { ok: false, rule: 'invented_numbers' };
-  if (namesAnotherStep(checked.answer.text, request)) return { ok: false, rule: 'other_step' };
+  if (strayedToAnotherStep(checked.answer.text, request)) return { ok: false, rule: 'other_step' };
   if (request.question !== undefined && repeatsQuestion(checked.answer.text, request.question)) return { ok: false, rule: 'question_echo' };
   return checked;
 }

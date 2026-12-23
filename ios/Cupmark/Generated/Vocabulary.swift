@@ -22,6 +22,7 @@ enum Vocabulary {
         5: VocabularyRange(minimum: 1.0, maximum: 10.0, multipleOf: 0.5),
         6: VocabularyRange(minimum: 1.0, maximum: 5.0, multipleOf: 0.5),
         7: VocabularyRange(minimum: 1.0, maximum: 5.0, multipleOf: 0.5),
+        8: VocabularyRange(minimum: 1.0, maximum: 5.0, multipleOf: 0.5),
     ]
 
     /// Every id list, by the JSON property that holds it.
@@ -1037,6 +1038,7 @@ extension Vocabulary {
         5: fieldRulesV5,
         6: fieldRulesV6,
         7: fieldRulesV7,
+        8: fieldRulesV8,
     ]
 
     private static let fieldRulesV1: [Vocabulary.BrewField: Set<String>] = [
@@ -1090,6 +1092,18 @@ extension Vocabulary {
     ]
 
     private static let fieldRulesV7: [Vocabulary.BrewField: Set<String>] = [
+        .doseDg: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
+        .waterG: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
+        .waterTempC: ["espresso", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "siphon", "fully_automatic"],
+        .waterTempSpecial: ["cold_brew"],
+        .grindNormalised: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
+        .grinder: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
+        .grindSetting: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
+        .machineStrength: ["fully_automatic", "pod_machine"],
+        .machineAmount: ["fully_automatic", "pod_machine"],
+    ]
+
+    private static let fieldRulesV8: [Vocabulary.BrewField: Set<String>] = [
         .doseDg: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
         .waterG: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
         .waterTempC: ["espresso", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "siphon", "fully_automatic"],

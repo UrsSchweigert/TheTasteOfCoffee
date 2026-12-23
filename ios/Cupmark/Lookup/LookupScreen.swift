@@ -367,7 +367,7 @@ struct ScanFlowView: View {
         } else {
             ScannerScreen(
                 onScanned: { barcode in
-                    lookup = LookupModel(barcode: barcode, client: client)
+                    lookup = LookupModel(barcode: barcode, client: client, isLocalOnly: { shelf?.store.sharingMode().isLocalOnly ?? false })
                 },
                 onPickListEntry: {
                     openEntry(barcode: nil)

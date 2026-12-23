@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "offers.schema.json",
+  "title": "Offer vocabulary, from version 8: offer kinds, discounts and sources (ADR 0081, ADR 0093)",
+  "type": "object",
+  "required": ["version", "status", "offer_kinds", "offer_discounts", "offer_sources"],
+  "properties": {
+    "version": { "$ref": "common.schema.json#/$defs/version" },
+    "status": { "$ref": "common.schema.json#/$defs/status" },
+    "offer_kinds": { "$ref": "common.schema.json#/$defs/id_list" },
+    "offer_discounts": { "$ref": "common.schema.json#/$defs/id_list" },
+    "offer_sources": { "$ref": "common.schema.json#/$defs/id_list" }
+  },
+  "additionalProperties": false
+}

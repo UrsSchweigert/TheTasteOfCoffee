@@ -137,20 +137,23 @@ final class AccountStore {
 
     // MARK: - Containers
 
-    /// The current schema (`StoreSchemaV17.swift`); `CupmarkMigrationPlan` takes a store of the baseline or of versions 14
-    /// to 16 to it.
-    static var schema: Schema { Schema(versionedSchema: CupmarkSchemaV17.self) }
+    /// The current schema (`StoreSchemaV18.swift`); `CupmarkMigrationPlan` takes a store of the baseline or of versions 14
+    /// to 17 to it.
+    static var schema: Schema { Schema(versionedSchema: CupmarkSchemaV18.self) }
 
     /// The store of `account`: its own file in `directory` (`StoreLocation`). No other
     /// account's file is ever opened. CloudKit is off: data leaves the device only through
     /// our API (invariant 6). Its brew photos live in `brewPhotos`' folder of the account
     /// (`BrewPhotoFolders`, named by the `AccountID` as the label photo folders are); an
-    /// account whose stable id is not an `AccountID` gets no photo folder.
+    /// account whose stable id is not an `AccountID` gets no photo folder. `previewSwitch` is the lawyer preview's build
+    /// switch for the sync (`AgreementsSyncState`): the app passes `LawyerPreviewConsent.live` (`SyncHost.live`); off
+    /// when none is given, so a test sees the sync as it was unless it asks.
     static func open(
         for account: some StoreAccount,
         in directory: URL = StoreLocation.defaultDirectory,
         brewPhotos: BrewPhotoFolders = .standard,
-        labelPhotos: LabelPhotoFolders = .standard
+        labelPhotos: LabelPhotoFolders = .standard,
+        previewSwitch: LawyerPreviewConsent = LawyerPreviewConsent(isOn: false)
     ) throws -> AccountStore {
         let url = try StoreLocation.fileURL(for: account, in: directory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -170,7 +173,7 @@ final class AccountStore {
         let bagPhotos = accountID.map { id in labelPhotos.bags(for: id) }
         let looks = accountID.map { id in labelPhotos.looks(for: id) }
         let sharing = SharingSyncState(lapseFlag: accountID.map { id in SharingLapseFlag(account: id) })
-        let store = AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos, bagLooks: looks, shared: StoreShared(sharing: sharing, accountID: accountID))
+        let store = AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos, bagLooks: looks, shared: StoreShared(sharing: sharing, agreements: AgreementsSyncState(previewSwitch: previewSwitch), accountID: accountID))
         store.openOutcome = outcome
         return store
     }
@@ -183,6 +186,7 @@ final class AccountStore {
         bagLabelPhotos: BagLabelPhotoStore? = nil,
         bagLooks: BagLookStore? = nil,
         sharing: SharingSyncState = SharingSyncState(),
+        previewSwitch: LawyerPreviewConsent = LawyerPreviewConsent(isOn: false),
         accountID: AccountID? = nil
     ) throws -> AccountStore {
         let configuration = ModelConfiguration(
@@ -194,7 +198,7 @@ final class AccountStore {
             cloudKitDatabase: .none
         )
         let container = try ModelContainer(for: schema, configurations: configuration)
-        return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles, bagLabelPhotos: bagLabelPhotos, bagLooks: bagLooks, shared: StoreShared(sharing: sharing, accountID: accountID))
+        return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles, bagLabelPhotos: bagLabelPhotos, bagLooks: bagLooks, shared: StoreShared(sharing: sharing, agreements: AgreementsSyncState(previewSwitch: previewSwitch), accountID: accountID))
     }
 
     // MARK: - Writes
@@ -311,17 +315,26 @@ final class AccountStore {
     /// apart (`writeApart`): on failure nothing changes.
     @discardableResult
     func setProfile(_ values: API.Profile) throws -> StoredProfile {
+        try setProfile(values, adjusting: { _ in })
+    }
+
+    /// `setProfile(_:)` with `adjust` applied to the stored profile in the same save, so a field the API values do not
+    /// carry (the lawyer preview's answers) is on the profile before it is queued and the first write already holds it.
+    @discardableResult
+    func setProfile(_ values: API.Profile, adjusting adjust: (StoredProfile) -> Void) throws -> StoredProfile {
         // The body returns nothing: a model of the throwaway context is never read after the
         // write (`writeApart`). The profile is the one per store, read again afterwards.
         try writeApart {
             if let existing = try profile() {
                 existing.apply(values)
+                adjust(existing)
                 existing.syncState = existing.syncState.afterLocalEdit
                 try enqueueEdit(of: existing)
                 try save()
                 return
             }
             let created = StoredProfile(values)
+            adjust(created)
             created.syncState = .pendingCreate
             context.insert(created)
             try enqueueEdit(of: created)

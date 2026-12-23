@@ -15,6 +15,9 @@ enum CommunityState: Equatable, Sendable {
     case notEnoughRatings
     /// The numbers the server returned, by criterion.
     case numbers(CommunityNumbers)
+    /// Local-only mode (ADR 0112 point 3): no community request is made, no number shows, and the screen says so with the
+    /// short local-only note where it has a place for community numbers. Never read from a server answer.
+    case localOnly
 
     /// The community value by criterion; empty unless there are numbers.
     var values: [Vocabulary.Criterion: CommunityValue] {
@@ -26,7 +29,7 @@ enum CommunityState: Equatable, Sendable {
 
     /// The fewest raters behind any number the app shows (invariant 4; the server enforces it, the
     /// app refuses a body that says otherwise).
-    static let minimumRaters = 3
+    static let minimumRaters = 5
 
     /// The state for a 200 answer. `entitlement` is what the device knows; nil, free and expired
     /// show the overall only even if a body held more (give-to-get, T11), so the device never

@@ -162,6 +162,12 @@ final class BeanEntryModel {
             await saveDescription(of: describing, in: offlineStore)
             return
         }
+        // Local-only mode (ADR 0112 point 3): the bean is not sent now. It is saved on the device with its queued create,
+        // which the outbox holds until all three sharing answers are on; the bag goes on it as for any bean saved offline.
+        if let offlineStore, offlineStore.sharingMode().isLocalOnly {
+            await saveOffline(body, in: offlineStore)
+            return
+        }
         do {
             let saved = try await client.createBean(body)
             await didSave(saved)

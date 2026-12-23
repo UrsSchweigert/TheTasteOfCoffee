@@ -60,6 +60,22 @@ enum UITestFixtures {
     /// the described bean under its own id.
     static let moreRankedBeanIDs = ["01JD00000000000000000000BA", "01JD00000000000000000000BB", "01JD00000000000000000000BC"]
 
+    /// The coffee of the `unowned` ranking that is not on the shelf.
+    static let unownedBeanID = "01JD00000000000000000000BD"
+    static let unownedBeanName = "Cupmark Test Newcomer"
+
+    static func unownedBean() -> API.Bean {
+        API.Bean(
+            beanId: unownedBeanID,
+            vocabularyVersion: Vocabulary.version,
+            verified: true,
+            openFoodFactsMatch: true,
+            openFoodFacts: API.OpenFoodFactsProduct(name: unownedBeanName, brand: "Cupmark Test Roastery"),
+            pickedAttributes: API.BeanAttributes(),
+            operatorAttributes: API.BeanAttributes()
+        )
+    }
+
     /// Launch argument: on the describe screen a made-up label photo is attached; on the `shelf`
     /// launch the first bag has its own label photo on the device and the catalogue bean has an Open Food Facts picture
     /// (`catalogueImageID`, which the stub serves), so the bag screen shows the own photo there and the catalogue picture
@@ -268,11 +284,15 @@ enum UITestFixtures {
         let store = try AccountStore.inMemory(
             brewPhotoFiles: BrewPhotoFileStore(directory: brewPhotoFolder),
             bagLabelPhotos: BagLabelPhotoStore(directory: bagPhotoFolder),
-            bagLooks: BagLookStore(directory: bagLookFolder)
+            bagLooks: BagLookStore(directory: bagLookFolder),
+            // The lawyer preview's build switch as the launch sets it (off unless `-CupmarkUITestLawyerPreview on`),
+            // so the sync's local-only gate follows it like in the app.
+            previewSwitch: .live
         )
         store.packageVision = packageVision
         if withProfile {
             try store.addSyncedProfile(API.Profile(locale: VocabularyLanguage.current, consent: API.Consent(contributeToAggregates: false, aiCoach: UITestCoach.seededConsent())))
+            UITestLawyerPreview.seedAITerms(store)
         }
         return store
     }
@@ -297,11 +317,15 @@ enum UITestFixtures {
         let store = try AccountStore.inMemory(
             brewPhotoFiles: BrewPhotoFileStore(directory: brewPhotoFolder),
             bagLabelPhotos: BagLabelPhotoStore(directory: bagPhotoFolder),
-            bagLooks: BagLookStore(directory: bagLookFolder)
+            bagLooks: BagLookStore(directory: bagLookFolder),
+            // The lawyer preview's build switch as the launch sets it (off unless `-CupmarkUITestLawyerPreview on`),
+            // so the sync's local-only gate follows it like in the app.
+            previewSwitch: .live
         )
         store.packageVision = packageVision
         if withProfile {
             try store.addSyncedProfile(API.Profile(locale: VocabularyLanguage.current, consent: API.Consent(contributeToAggregates: false, aiCoach: UITestCoach.seededConsent())))
+            UITestLawyerPreview.seedAITerms(store)
         }
         // Every add is a write apart that returns the new model's local id; the model is read again
         // from the store afterwards.

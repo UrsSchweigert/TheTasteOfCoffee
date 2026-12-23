@@ -55,6 +55,7 @@ export const GENERATED_FILE = join(root, 'ios', 'Cupmark', 'Generated', 'API.swi
 export const EXCLUDED_OPERATIONS = {
   getHealth: 'the deploy smoke test calls it (ADR 0007); the app does not',
   postAppleNotification: 'Apple calls it, not the app (ADR 0046)',
+  goToPlacement: 'the app opens the counted redirect in Safari with openURL, never through the API client (ADR 0081 point j)',
 };
 
 /**
@@ -126,6 +127,8 @@ const refName = (ref, prefix = SCHEMAS_PREFIX) => {
 
 function checkKeywords(schema, where) {
   for (const key of Object.keys(schema)) {
+    // `const: true` on a boolean (EditorialList.editorial): the app reads a Bool, the server sends only true.
+    if (key === 'const' && schema.type === 'boolean' && schema.const === true) continue;
     if (!CONSTRAINT_KEYWORDS.has(key) && !MAPPED_KEYWORDS.has(key)) {
       throw new Error(`${where}: keyword ${key} is not supported by generate-ios-api.mjs`);
     }

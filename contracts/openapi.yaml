@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.47.0
+  version: 0.53.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). Since 0.47.0 (ADR 0109, the tenth free-text
     exception) the optional question of CoachBrewStepRequest is the one more typed request text, marked
@@ -90,7 +90,16 @@ info:
     with a request of ids and numbers only and the same fixed answer form and text marker. Since 0.46.0 (M15-T37,
     ADR 0078 addendum of 2026-12-20) POST /coach/brew_steps (paid) words one step of a guided brew, with a request of
     ids and numbers only, the same answer form and text marker, a brew session id and the closed error code
-    brew_cap_reached. Rules
+    brew_cap_reached. Since 0.48.0 (M12-T5, ADR 0081, ADR 0084, vocabulary v8) the offers read routes GET /offers/status and
+    GET /beans/{bean_id}/offers (authenticated, free, nothing paid is shown unless the person switched offers on) and
+    the redirect GET /go/{placement_id} (the one more route without the token; 302 with a Location header and no body;
+    the app learns only the placement id, never the target). The coupon code of an offer is the fourth kind of
+    response-only text: the operator typed it on the admin page, fixed pattern ^[A-Z0-9]{4,20}$, marked
+    x-free-text-from: operator on OfferCode and nowhere else, never in a request. Since 0.52.0 (M22-T3, ADR 0112, ADR 0113,
+    ADR 0114) Consent has the optional booleans contribute_roaster_talks and offers and the optional integers
+    agreements_version and ai_terms_version, and Profile has the read-only agreements object (answered_at, ai_terms_at,
+    the two versions); no new string field, and a client cannot write a date (400). The export has the four new
+    columns. Rules
     for this file, including the x-vocabulary extensions and the exceptions, are in contracts/README.md.
 
 security:
@@ -259,14 +268,14 @@ paths:
       summary: Read the community numbers of one bean (paid; give-to-get for a bean the caller rated).
       description: >-
         Paid (Explore, ADR 0046). Reads only through readAggregate, so every
-        number comes from at least 3 distinct raters (invariant 4). The
+        number comes from at least 5 distinct raters (invariant 4). The
         status says what the body holds. ok: the full view; every part with
-        its own rater count below 3 (buy_again, an intensity, the notes, a
+        its own rater count below 5 (buy_again, an intensity, the notes, a
         method of the breakdown) is left out and the response does not say
         which or why. overall_only: the caller is not entitled but has a rated
         brew of this bean (derived by the server from the caller's own items,
         never sent), so the body holds the overall and the rater count only.
-        not_enough_ratings: the bean has fewer than 3 raters; the body holds
+        not_enough_ratings: the bean has fewer than 5 raters; the body holds
         no number at all. not_available: the stored numbers are too old
         (ADR 0035 point 7a). A caller who is not entitled and has not rated
         the bean gets 403 entitlement_required, whatever the bean holds. 404
@@ -304,12 +313,12 @@ paths:
         caller who is not trial or subscribed gets 403 entitlement_required,
         whatever the bean holds. method is a vocabulary id and required; a
         missing or unknown method is 400. Reads only through readAggregate,
-        so every part comes from at least 3 distinct raters of the top group
+        so every part comes from at least 5 distinct raters of the top group
         (invariant 4). The status says what the body holds. ok: at least one
         part is present; each of ratio, water_temp_c, grind_normalised and
-        brew_time_s is its own part and is left out when it has fewer than 3
+        brew_time_s is its own part and is left out when it has fewer than 5
         raters, and the response does not say which or why. not_enough_ratings:
-        no top group, fewer than 3 raters, every part withheld, or the top
+        no top group, fewer than 5 raters, every part withheld, or the top
         group was never written because a tie swallowed the quarter; the body
         holds no number. not_available: the stored numbers are too old (ADR
         0035 point 7a). A range is the middle half of the top group's cups,
@@ -343,6 +352,171 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /offers/status:
+    get:
+      operationId: getOffersStatus
+      summary: Whether the server has offers to show (ADR 0081 point b).
+      description: >-
+        Since 0.48.0 (M12-T5, ADR 0081). Free; the token only rate-limits. The
+        one field is true only when the server's offers switch is on for the
+        stage and at least one placement is active; the answer says nothing
+        about which, how many, for which coffee or of which kind. The app asks
+        it once after the first finished bag, and shows nothing paid and
+        requests no offer for a bean until the person has switched "Show
+        offers" on in Settings (ADR 0059 and its addendum). deals_available
+        is read regardless of that switch: the Deals row is visible without
+        "Show offers" (ADR 0110 point 1). No request body, no user field.
+      responses:
+        '200':
+          description: The status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OffersStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /beans/{bean_id}/offers:
+    get:
+      operationId: getBeanOffers
+      summary: Read the offer for one bean, at most one (ADR 0081 points d and e).
+      description: >-
+        Since 0.48.0 (M12-T5, ADR 0081, ADR 0084). Free route, never 403. The
+        offers list holds at most one offer, picked by one neutral rule: the
+        roaster's own shop first, else the partner that stocks the coffee,
+        never the one that pays most. The list is empty when the server
+        switch is off, no placement is active for the bean, the offer is not
+        in its from and until days, or the offer is a CoffeeDB-sourced one and
+        the caller has no paid access (the answer does not say which).
+        Nothing here reads or changes an aggregate, ranking, order or search
+        result. The offer holds the placement id, the kind, an optional
+        discount, the source and, for a coupon_code offer only, the operator's
+        code (response-only text, fixed pattern, marked x-free-text-from:
+        operator). The shop's display name is the catalogue roaster name that
+        the bean answer already has; no shop, price, count, link or picture
+        field exists. The link is never here: the app opens GET
+        /go/{placement_id} in Safari and learns no target. The token's user
+        is read only to rate-limit. 404
+        means the bean is not in the catalogue, as for GET /beans/{bean_id}.
+      parameters:
+        - $ref: '#/components/parameters/BeanIdPath'
+      responses:
+        '200':
+          description: The offers, an empty list when nothing applies.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BeanOffers'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /deals:
+    get:
+      operationId: listDeals
+      summary: The operator's curated deals, at most 50 (ADR 0093).
+      description: >-
+        Since 0.49.0 (M12-T51, ADR 0093, ADR 0081). Authenticated, free; the
+        token only rate-limits. No request field. The list holds the
+        operator's curated deals that are active today (not yet started and
+        expired ones are left out), at most 50, ordered by the oldest
+        placement id first, never by price, count, rating, commission or
+        what pays most. A deal has no bean, no
+        catalogue coffee id, no CoffeeDB id, no picture, no price, no count,
+        no aggregate and no ranking field. Its shop name, title and short
+        text are operator text (the eighth exception of invariant 1, ADR
+        0093), response only, shown as plain text. The link is never here: the
+        app opens GET /go/{placement_id} in Safari and learns no target. The
+        list is empty when the server switch is off.
+      responses:
+        '200':
+          description: The deals, an empty list when none applies.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deals'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /lists:
+    get:
+      operationId: listEditorialLists
+      summary: The operator's published editorial lists, newest first (ADR 0083 point j, ADR 0084).
+      description: >-
+        Since 0.50.0 (M12-T30, ADR 0081, ADR 0084). Authenticated, free to
+        read; the token only rate-limits and the answer is the same for
+        everyone. No request field besides the paging cursor. Each list has
+        a server id, a title and a short blurb (operator text, the fourth
+        exception of invariant 1, response only, plain text), the number of
+        coffees and a free flag: the newest list is free and the others are
+        for subscribers, the server decides. editorial is always true: a
+        list is the operator's pick, never a result of ratings. No score,
+        rater count, average, rank or ordering by ratings exists on a list or
+        a coffee in it. An empty page when nothing is published.
+      parameters:
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: One page of lists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditorialListPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /lists/{list_id}:
+    get:
+      operationId: getEditorialList
+      x-cupmark-entitlement: paid
+      summary: The coffees of one editorial list, in the operator's order (paid except the free list; ADR 0083 point j, ADR 0084).
+      description: >-
+        Since 0.50.0 (M12-T30). Only the catalogue bean ids, in the order the
+        operator set, at most 50; the app resolves each through its normal
+        catalogue reads (GET /beans/{bean_id}), so a coffee the catalogue no
+        longer shows is simply not resolved and the server leaves it out. No
+        score, count, rank or text of a coffee is here. 404 means the list is
+        not published or unknown. Paid for every list but the free one (ADR
+        0083 points c and j, ADR 0046, ADR 0093): a caller whose entitlement
+        is not trial or subscribed gets 403 entitlement_required, no body,
+        for a list whose free flag is false, and the ids of the one free list
+        (the newest published) for everyone. The server decides; the app's own
+        gating is never the only check. 404 is checked before the
+        entitlement.
+      parameters:
+        - $ref: '#/components/parameters/ListIdPath'
+      responses:
+        '200':
+          description: The ordered bean ids.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditorialListCoffees'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/EntitlementRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /rankings:
     get:
       operationId: listRankings
@@ -361,7 +535,7 @@ paths:
         origin, and other and unknown process or roast level, are not ranked
         and return an ok page with no items. A bean can appear under several
         price bands. Items are in rank order, each with a bean id and the
-        overall mean, only for beans with at least 3 raters; the page continues
+        overall mean, only for beans with at least 5 raters; the page continues
         with the cursor. overall is the bean's overall mean over all methods
         (the all-methods aggregate), also for the method and price band
         facets; the order follows the stored list of the facet. An empty list
@@ -1480,11 +1654,11 @@ paths:
         rated, not removed brew of the caller's own (derived by the server,
         never sent) and locked for every other bean, whatever it holds; a
         locked bean's numbers are not read. Reads only through the aggregate
-        read path, so every number comes from at least 3 distinct raters
+        read path, so every number comes from at least 5 distinct raters
         (invariant 4, ADR 0079). The status says what an item holds. ok and
         overall_only: overall, raters and verified; with ok only, and only
-        when that part has 3 raters, buy_again_share and flavour_notes (at
-        most 3, most picked first); a part below 3 raters is left out and the
+        when that part has 5 raters, buy_again_share and flavour_notes (at
+        most 3, most picked first); a part below 5 raters is left out and the
         response does not say which or why. not_enough_ratings, not_available
         (the stored numbers are too old) and locked: bean_id and status
         and nothing else, no count and no "x of 3". The numbers are rebuilt
@@ -1892,6 +2066,8 @@ paths:
           description: No profile yet. The app runs onboarding, asks for consent, then sends PUT.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ProfileUnavailable'
     put:
       operationId: putProfile
       summary: Create or replace the caller's consent and locale.
@@ -1925,6 +2101,8 @@ paths:
           $ref: '#/components/responses/SharingOptOutRefused'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ProfileUnavailable'
 
   /subscription/transactions:
     post:
@@ -2062,6 +2240,48 @@ paths:
             attempts, or the placement cap setting is invalid. Nothing was
             counted; the app may send the batch again later.
 
+  /go/{placement_id}:
+    get:
+      operationId: goToPlacement
+      summary: Open an offer's shop through the counted redirect (ADR 0081 point g).
+      description: >-
+        Since 0.48.0 (M12-T5, ADR 0081 point g). The one route besides GET
+        /health and POST /apple/notifications without the bearer token, so no
+        user id can reach it (invariant 3 by construction). The path names
+        only the placement id the offers answer gave. A registered, active
+        placement with the offers switch on answers 302 with a Location header
+        (always https, from the operator's registry and its host allow-list,
+        never from the request) and no body, and adds one to the anonymous
+        counter of placement and UTC day (the opened_in_store event of ADR
+        0043). Every other case, an unknown or inactive placement, an unlisted
+        host, the switch off, a malformed id, answers 404 with no body and
+        writes nothing. The route sets no cookie (no Set-Cookie header), takes
+        no query, header or body input that changes the target, and logs
+        neither the IP address nor the user agent. The target is not a schema:
+        no response body or field names it, and the app learns only the
+        placement id. The app opens the redirect in Safari, never in a web
+        view (ADR 0081 point j).
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/PlacementIdPath'
+      responses:
+        '302':
+          description: >-
+            Redirect to the shop. No body and no Set-Cookie header; Location is
+            the https address of the shop, Cache-Control is no-store.
+          headers:
+            Location:
+              $ref: '#/components/headers/RedirectLocation'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        '404':
+          description: >-
+            No body. The placement is not registered or not active, the host is
+            not on the allow-list, or the offers switch is off. Nothing was
+            counted.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /health:
     get:
       operationId: getHealth
@@ -2168,7 +2388,7 @@ paths:
 
         item_types: profile,shelf_entry,brew,recipe,label_photo,feedback,contributor,contribution,contribution_photo
 
-        columns: item_type,locale,contribute_to_aggregates,ai_coach,coach_review,sharing_opt_out,contribute_shelf_statistics,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,finished_date,position,attribute_overrides_process,attribute_overrides_roast_level,attribute_overrides_origin,attribute_overrides_species,attribute_overrides_variety,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,machine_strength,machine_amount,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id,created_at,topic,satisfaction,message,contributor_code,contributor,publication_consent,role_granted_at,consent_given_at,contribution_id,state,barcode,name,maker,maker_id,attributes_process,attributes_roast_level,attributes_origin,attributes_species,attributes_variety
+        columns: item_type,locale,contribute_to_aggregates,ai_coach,coach_review,sharing_opt_out,contribute_shelf_statistics,contribute_roaster_talks,offers,agreements_version,ai_terms_version,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,finished_date,position,attribute_overrides_process,attribute_overrides_roast_level,attribute_overrides_origin,attribute_overrides_species,attribute_overrides_variety,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,machine_strength,machine_amount,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id,created_at,topic,satisfaction,message,contributor_code,contributor,publication_consent,role_granted_at,consent_given_at,contribution_id,state,barcode,name,maker,maker_id,attributes_process,attributes_roast_level,attributes_origin,attributes_species,attributes_variety
 
         Item types:
 
@@ -2212,6 +2432,10 @@ paths:
         | `coach_review` | profile | boolean (since 0.35.0; empty when the profile has no value, which means false) |
         | `sharing_opt_out` | profile | boolean (since 0.42.0; empty when the profile has no value, which means false) |
         | `contribute_shelf_statistics` | profile | boolean (since 0.44.0, ADR 0086; empty when the profile has no value, which means false) |
+        | `contribute_roaster_talks` | profile | boolean (since 0.52.0, ADR 0112; empty when the profile has no value, which means false) |
+        | `offers` | profile | boolean (since 0.52.0, ADR 0113; empty when the profile has no value, which means false) |
+        | `agreements_version` | profile | integer (since 0.52.0, ADR 0112; the version of the sharing and offers text the person answered; empty when none) |
+        | `ai_terms_version` | profile | integer (since 0.52.0, ADR 0114; the version of the AI terms the person agreed to; empty when none) |
         | `shelf_entry_id` | shelf_entry, brew | Id. For a brew, its shelf entry. |
         | `vocabulary_version` | shelf_entry, brew, recipe, contribution | VocabularyVersion of the item |
         | `bean_id` | shelf_entry, label_photo, contribution | Id |
@@ -2304,6 +2528,10 @@ paths:
                 - coach_review
                 - sharing_opt_out
                 - contribute_shelf_statistics
+                - contribute_roaster_talks
+                - offers
+                - agreements_version
+                - ai_terms_version
                 - shelf_entry_id
                 - vocabulary_version
                 - bean_id
@@ -2472,6 +2700,13 @@ components:
         Only the pick flow and a bean create from a catalogue coffee answer
         this; every other route, the bean reads included, is unaffected.
         Lookups that are off or not set up are not 503 (see each route).
+    ProfileUnavailable:
+      description: >-
+        Since 0.53.0. The server could not read the sharing switch, so it
+        cannot say what the profile holds. It answers 503 and never an answer
+        that looks like a switch that is off (no `sharing` object left out as
+        if the switch were off). No body; nothing was changed. The app keeps
+        the data it holds and tries again later.
     FeedbackTooManyRequests:
       description: >-
         The per-user daily feedback limit is reached (ADR 0043). No body.
@@ -2575,6 +2810,16 @@ components:
         type: string
         maxLength: 16
         pattern: '^(private, )?no-store$'
+    RedirectLocation:
+      description: >-
+        The shop address of the 302 of GET /go/{placement_id}: https only, at
+        most 500 characters. A header, never a field of a body; the target is
+        the operator's registry value (ADR 0081 point g).
+      required: true
+      schema:
+        type: string
+        maxLength: 508
+        pattern: '^https://[A-Za-z0-9._~:/?#%&=+@!$()*,;-]{1,500}$'
     RetryAfterShort:
       description: Whole seconds to wait before the next try (RFC 9110), 1 to 60. Optional (M19-T89).
       required: false
@@ -2595,6 +2840,12 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/Barcode'
+    PlacementIdPath:
+      name: placement_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/PlacementId'
     BeanIdPath:
       name: bean_id
       in: path
@@ -2615,6 +2866,12 @@ components:
         $ref: '#/components/schemas/Id'
     CatalogueCoffeeIdPath:
       name: catalogue_coffee_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    ListIdPath:
+      name: list_id
       in: path
       required: true
       schema:
@@ -2800,7 +3057,7 @@ components:
       description: Published vocabulary version the values were picked from. Maximum is the latest published version.
       type: integer
       minimum: 1
-      maximum: 7
+      maximum: 8
       x-vocabulary-version: true
 
     # ---- Feedback and placement counters (M4-T6, ADR 0043) ----
@@ -2828,6 +3085,231 @@ components:
       description: A placement id the operator registers (lowercase snake_case).
       type: string
       pattern: '^[a-z][a-z0-9_]{2,39}$'
+
+    # ---- Offers (M12-T5, ADR 0081, ADR 0084, ADR 0093; vocabulary v8) ----
+
+    OfferKind:
+      description: >-
+        What an offer is, from vocabulary v8. coupon_code: a roaster deal, the
+        code is the proof. partner_link: a network link. own_shop_link: a
+        plain link to the roaster's own shop, unpaid and never labelled as an
+        ad.
+      type: string
+      enum: [coupon_code, partner_link, own_shop_link]
+      x-vocabulary: offer_kinds
+
+    OfferDiscount:
+      description: The size of a discount, from vocabulary v8.
+      type: string
+      enum: [pct_5, pct_10, pct_15, pct_20]
+      x-vocabulary: offer_discounts
+
+    OfferSource:
+      description: >-
+        Where an offer comes from, from vocabulary v8 (ADR 0093 point 7).
+        operator_curated: the operator's own curated placement (free).
+        coffeedb: CoffeeDB's product link, needs paid access, never a
+        partner_link.
+      type: string
+      enum: [operator_curated, coffeedb]
+      x-vocabulary: offer_sources
+
+    OfferCode:
+      description: >-
+        The operator's coupon code (ADR 0081 point i, ADR 0084, the fourth
+        exception of invariant 1): typed by the operator on the admin page
+        only, upper-case letters and digits, 4 to 20 characters, response only,
+        shown as plain text, never typed by a person and never accepted from the
+        app.
+      type: string
+      pattern: '^[A-Z0-9]{4,20}$'
+      minLength: 4
+      maxLength: 20
+      readOnly: true
+      x-free-text-from: operator
+
+    Offer:
+      description: >-
+        One offer. No price, count, rating, ranking, link, target, picture or
+        shop field: the shop is the roaster the bean answer already names, and
+        the link is reached only through GET /go/{placement_id}.
+      type: object
+      additionalProperties: false
+      required: [placement_id, offer_kind, source]
+      properties:
+        placement_id:
+          $ref: '#/components/schemas/PlacementId'
+        offer_kind:
+          $ref: '#/components/schemas/OfferKind'
+        discount:
+          $ref: '#/components/schemas/OfferDiscount'
+        source:
+          $ref: '#/components/schemas/OfferSource'
+        code:
+          $ref: '#/components/schemas/OfferCode'
+
+    BeanOffers:
+      description: The offers for one bean, at most one, an empty list when nothing applies.
+      type: object
+      additionalProperties: false
+      required: [offers]
+      properties:
+        offers:
+          type: array
+          maxItems: 1
+          items:
+            $ref: '#/components/schemas/Offer'
+
+    OffersStatus:
+      description: >-
+        Whether offers exist (ADR 0081 point b): true only when the server
+        switch is on and at least one placement is active. Since 0.49.0
+        (ADR 0093) deals_available says the same for the curated deals list.
+        No other field.
+      type: object
+      additionalProperties: false
+      required: [available, deals_available]
+      properties:
+        available:
+          type: boolean
+        deals_available:
+          description: True only when the switch is on and at least one curated deal is active today.
+          type: boolean
+
+    DealShopName:
+      description: A curated deal's shop name (ADR 0093), operator text, plain text, 1 to 40 characters, response only.
+      type: string
+      minLength: 1
+      maxLength: 40
+      readOnly: true
+      x-free-text-from: operator
+
+    DealTitle:
+      description: A curated deal's title (ADR 0093), operator text, plain text, 1 to 60 characters, response only.
+      type: string
+      minLength: 1
+      maxLength: 60
+      readOnly: true
+      x-free-text-from: operator
+
+    DealShortText:
+      description: A curated deal's short text (ADR 0093), operator text, plain text, 1 to 140 characters, response only.
+      type: string
+      minLength: 1
+      maxLength: 140
+      readOnly: true
+      x-free-text-from: operator
+
+    Deal:
+      description: >-
+        One curated deal. No bean, catalogue coffee, CoffeeDB id, picture,
+        price, count, rating, ranking, link or target field: the link is
+        reached only through GET /go/{placement_id}.
+      type: object
+      additionalProperties: false
+      required: [placement_id, offer_kind, source, shop_name, title, short_text]
+      properties:
+        placement_id:
+          $ref: '#/components/schemas/PlacementId'
+        offer_kind:
+          $ref: '#/components/schemas/OfferKind'
+        source:
+          description: Always operator_curated for a deal; the server never sends another value here.
+          $ref: '#/components/schemas/OfferSource'
+        discount:
+          $ref: '#/components/schemas/OfferDiscount'
+        code:
+          $ref: '#/components/schemas/OfferCode'
+        valid_until:
+          $ref: '#/components/schemas/CalendarDate'
+        shop_name:
+          $ref: '#/components/schemas/DealShopName'
+        title:
+          $ref: '#/components/schemas/DealTitle'
+        short_text:
+          $ref: '#/components/schemas/DealShortText'
+
+    Deals:
+      description: The curated deals, at most 50, an empty list when none applies.
+      type: object
+      additionalProperties: false
+      required: [deals]
+      properties:
+        deals:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/Deal'
+
+    ListTitle:
+      description: An editorial list's title (ADR 0084), operator text, plain text, 1 to 60 characters, response only.
+      type: string
+      minLength: 1
+      maxLength: 60
+      readOnly: true
+      x-free-text-from: operator
+
+    ListBlurb:
+      description: An editorial list's one-line blurb (ADR 0084), operator text, plain text, 1 to 140 characters, response only.
+      type: string
+      minLength: 1
+      maxLength: 140
+      readOnly: true
+      x-free-text-from: operator
+
+    EditorialList:
+      description: >-
+        One published editorial list. editorial is always true. No score,
+        rater count, average, rank or coffee text.
+      type: object
+      additionalProperties: false
+      required: [list_id, title, blurb, coffee_total, free, editorial]
+      properties:
+        list_id:
+          $ref: '#/components/schemas/Id'
+        title:
+          $ref: '#/components/schemas/ListTitle'
+        blurb:
+          $ref: '#/components/schemas/ListBlurb'
+        coffee_total:
+          description: How many coffees the list holds.
+          type: integer
+          minimum: 1
+          maximum: 50
+        free:
+          description: True for the one list that is free to open; the others need paid access.
+          type: boolean
+        editorial:
+          description: Always true; a list is the operator's pick.
+          type: boolean
+          const: true
+
+    EditorialListPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EditorialList'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    EditorialListCoffees:
+      description: The coffees of one list, ordered, as catalogue bean ids only.
+      type: object
+      additionalProperties: false
+      required: [list_id, bean_ids]
+      properties:
+        list_id:
+          $ref: '#/components/schemas/Id'
+        bean_ids:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/Id'
 
     AppVersion:
       description: The app version that sent a feedback message, such as 1.2 or 1.2.3.
@@ -4543,18 +5025,24 @@ components:
       properties:
         contribute_to_aggregates:
           description: >-
-            Deprecated since 0.42.0 (ADR 0102); kept required for older app
-            builds and for the export. Opt-in (D1, ADR 0017). Asked once at
-            onboarding; a new person's value is whatever the app sends. While
-            the sharing switch is on the server ignores it and counts by the
-            computed entitlement and sharing_opt_out instead (see sharing on
-            Profile). No stored value is rewritten by the contract.
+            Answer 1 of the three sharing answers (ADR 0112): "my coffees and
+            ratings go into the community numbers". Deprecated since 0.42.0
+            (ADR 0102) and ignored by the server; since 0.52.0 that ends
+            while the sharing switch is on: the server then counts a person
+            only when all three answers are true (this one,
+            contribute_shelf_statistics and contribute_roaster_talks).
+            Required, as before, so older app builds keep working. Opt-in
+            (D1, ADR 0017), never pre-set. No stored value is rewritten by the
+            contract.
           type: boolean
         ai_coach:
           description: >-
             Since 0.35.0 (ADR 0078 point 10). Consent to send the ids and
-            numbers of a dial-in to the AI coach. Asked at the first tap on
-            the coach button, withdrawable in Settings. Absent means false; a
+            numbers of a dial-in to the AI coach. Since 0.52.0 (ADR 0114) this
+            is the AI-terms answer: the person agrees to the AI usage terms
+            before the first coach use, with ai_terms_version and a server-set
+            date (Profile.agreements.ai_terms_at); withdrawable in Settings,
+            independent of the three sharing answers. Absent means false; a
             write that leaves the field out does not change a stored value
             (for older app builds). The server checks it on every coach
             request.
@@ -4569,7 +5057,8 @@ components:
           type: boolean
         sharing_opt_out:
           description: >-
-            Since 0.42.0 (ADR 0102). True stops the person's coffees and
+            Superseded in the preview by ADR 0112, removed in M22-F3; nothing
+            is deleted here. Since 0.42.0 (ADR 0102). True stops the person's coffees and
             ratings from counting in the combined numbers. Absent means
             false; a write that leaves the field out does not change a stored
             value (like ai_coach). Honoured only while the server computes
@@ -4590,8 +5079,55 @@ components:
             (a full replace, the safe direction for an older app build);
             a client must always send the current value. Withdrawing it is a
             plain PUT with false. A value that is not a boolean is 400.
+            Since 0.52.0 (ADR 0112) this is answer 2 of the three sharing
+            answers; no new meaning, no stored value rewritten. The server
+            counts a person in the combined numbers only with all three
+            answers true, and in the operator shelf statistics only with this
+            one.
           type: boolean
           default: false
+        contribute_roaster_talks:
+          description: >-
+            Since 0.52.0 (ADR 0112). Answer 3 of the three sharing answers:
+            "combined numbers of at least 5 people may be used in talks with
+            roasters about deals and discounts". Default false; absent means
+            false. A PUT /profile that omits the field sets it to false (a
+            full replace, the safe direction, like
+            contribute_shelf_statistics); a client must always send the current
+            value. Never pre-set. A value that is not a boolean is 400. The
+            server counts roaster combined numbers only with this answer true.
+          type: boolean
+          default: false
+        offers:
+          description: >-
+            Since 0.52.0 (ADR 0113). "Special offers and curated discounts":
+            a separate answer, not one of the three sharing answers and
+            independent of them. Default false; absent means false. A PUT
+            /profile that omits the field sets it to false. Set by the person
+            on the onboarding switch, in Settings, or by a tap on the Deals
+            row; never pre-set. A value that is not a boolean is 400.
+          type: boolean
+          default: false
+        agreements_version:
+          description: >-
+            Since 0.52.0 (ADR 0112, ADR 0113). The version of the sharing and
+            offers text the person answered, an integer from the text file
+            (docs/design/lawyer-preview-texts.md), never a string. Optional;
+            absent means no version. A value that is not an integer from 1 to
+            1000 is 400. The server sets the date (Profile.agreements.answered_at).
+          type: integer
+          minimum: 1
+          maximum: 1000
+        ai_terms_version:
+          description: >-
+            Since 0.52.0 (ADR 0114). The version of the AI usage terms the
+            person agreed to, an integer from the text file, never a string.
+            Optional; absent means no version. A value that is not an integer
+            from 1 to 1000 is 400. The server sets the date
+            (Profile.agreements.ai_terms_at).
+          type: integer
+          minimum: 1
+          maximum: 1000
 
     ProfileInput:
       description: >-
@@ -4629,10 +5165,40 @@ components:
           $ref: '#/components/schemas/Entitlement'
         sharing:
           $ref: '#/components/schemas/Sharing'
+        agreements:
+          $ref: '#/components/schemas/Agreements'
+
+    Agreements:
+      description: >-
+        Since 0.52.0 (ADR 0112, ADR 0113, ADR 0114). Read-only: the server
+        dates and echoes the person's answers. ProfileInput has no such field,
+        so a client cannot write a date or this object (a body with it is
+        400); the versions are written through consent. Every field is absent
+        until the person has answered.
+      type: object
+      additionalProperties: false
+      properties:
+        answered_at:
+          description: Server-set time of the last write of the sharing or offers answers.
+          $ref: '#/components/schemas/Timestamp'
+        ai_terms_at:
+          description: Server-set time of the last write of the AI-terms answer.
+          $ref: '#/components/schemas/Timestamp'
+        agreements_version:
+          description: The stored consent.agreements_version, echoed back.
+          type: integer
+          minimum: 1
+          maximum: 1000
+        ai_terms_version:
+          description: The stored consent.ai_terms_version, echoed back.
+          type: integer
+          minimum: 1
+          maximum: 1000
 
     Sharing:
       description: >-
-        Since 0.42.0 (ADR 0102). Read-only, computed by the server from its
+        Superseded in the preview by ADR 0112, removed in M22-F3; nothing is
+        deleted here. Since 0.42.0 (ADR 0102). Read-only, computed by the server from its
         entitlement and the stored sharing_opt_out (ADR 0046); no request
         writes it, and ProfileInput has no such field (a body with it is
         400). Absent while the server switch is off; the app then treats
@@ -4763,8 +5329,8 @@ components:
 
     CommunityStatus:
       description: >-
-        ok: the full view, parts below 3 raters left out. overall_only: give-to-get,
-        the overall and the rater count only. not_enough_ratings: fewer than 3
+        ok: the full view, parts below 5 raters left out. overall_only: give-to-get,
+        the overall and the rater count only. not_enough_ratings: fewer than 5
         raters, no number. not_available: the stored numbers are too old. A
         ranking page has its own status, RankingStatus.
       type: string
@@ -4801,9 +5367,9 @@ components:
       maximum: 1
 
     RaterTotal:
-      description: Distinct users behind the numbers, never cups. Served only when 3 or more.
+      description: Distinct users behind the numbers, never cups. Served only when 5 or more.
       type: integer
-      minimum: 3
+      minimum: 5
       maximum: 10000000
 
     CriterionStats:
@@ -4858,7 +5424,7 @@ components:
           $ref: '#/components/schemas/Share'
 
     CommunityIntensities:
-      description: Level shares per intensity dimension; a dimension below 3 raters is left out.
+      description: Level shares per intensity dimension; a dimension below 5 raters is left out.
       type: object
       additionalProperties: false
       x-vocabulary-keys: intensity_dimensions
@@ -4919,7 +5485,7 @@ components:
             $ref: '#/components/schemas/FlavourNote'
         methods:
           description: >-
-            The overall mean per method, best first; a method below 3 raters is
+            The overall mean per method, best first; a method below 5 raters is
             left out. At most one per method of vocabulary v7 (13).
           type: array
           uniqueItems: true
@@ -5017,13 +5583,13 @@ components:
       description: >-
         The answer of GET /beans/{bean_id}/recipes/top. Only status is always
         present. With ok: at least one part, each optional because each is its
-        own part with its own 3-rater minimum. With not_enough_ratings and
+        own part with its own 5-rater minimum. With not_enough_ratings and
         not_available: nothing else. Never a count, a rater number, a score
         cut or a bucket id (ADR 0047 point 7). Since 0.25.0 (ADR 0071 point
         6.3) a machine method (fully_automatic, pod_machine) answers in steps:
         machine_strength and machine_amount are the step chosen by the largest
         weighted count of the top group, a tie going to the smaller step
-        order of the vocabulary; each is its own part with its own 3-rater
+        order of the vocabulary; each is its own part with its own 5-rater
         minimum and is left out below it. A machine method never returns
         ratio or grind_normalised for steps, and steps are never mixed with
         grams; a fully_automatic bean that holds only old gram cups keeps
@@ -5059,7 +5625,7 @@ components:
         overall is the bean's overall mean over all methods (the all-methods
         aggregate), whatever the facet of the ranking; the order follows the
         stored list of the facet. Since 0.37.0 (M4-T46, ADR 0098) raters, the
-        bean's distinct raters behind the overall (always 3 or more), is
+        bean's distinct raters behind the overall (always 5 or more), is
         present on every item the server sends.
       type: object
       additionalProperties: false
@@ -5089,9 +5655,9 @@ components:
 
     ShelfCommunityStatus:
       description: >-
-        ok: paid, headline numbers, parts below 3 raters left out. overall_only:
+        ok: paid, headline numbers, parts below 5 raters left out. overall_only:
         give-to-get, the overall, the rater count and verified only.
-        not_enough_ratings: fewer than 3 raters, no number. not_available: the
+        not_enough_ratings: fewer than 5 raters, no number. not_available: the
         stored numbers are too old. locked: the caller is free or expired and
         has no rated brew of the bean; answered whatever the bean holds.
       type: string
@@ -5103,7 +5669,7 @@ components:
         One bean of the caller's shelf. Only bean_id and status are always
         present. With ok or overall_only: verified, overall and raters are
         present. With ok only: buy_again_share and flavour_notes, each only
-        when that part has 3 raters. With the other statuses: nothing else.
+        when that part has 5 raters. With the other statuses: nothing else.
       type: object
       additionalProperties: false
       required: [bean_id, status]

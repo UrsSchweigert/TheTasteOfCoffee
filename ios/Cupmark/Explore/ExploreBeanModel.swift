@@ -238,7 +238,19 @@ final class ExploreBeanModel {
         self.references = references
     }
 
-    func load(entitlement: Entitlement?) async {
+    /// True once a load found the app in local-only mode (ADR 0112 point 3): nothing is asked, the page shows the
+    /// local-only note, and the recipe section asks nothing either.
+    private(set) var isLocalOnly = false
+
+    /// Reads the page's community numbers. In local-only mode nothing is asked: no community read, no top recipes and no
+    /// bean name.
+    func load(entitlement: Entitlement?, mode: SharingMode = .community) async {
+        isLocalOnly = mode.isLocalOnly
+        guard !isLocalOnly else {
+            state = .loading
+            topRecipes = [:]
+            return
+        }
         guard let reader, let id = ResourceID(beanID) else {
             state = .failed
             return
@@ -288,7 +300,7 @@ final class ExploreBeanModel {
     /// Reads the top recipes of the picked method unless this page has them or is reading them; a failed read is
     /// read again. A read that is cancelled (the page reloads, another method is picked) leaves no answer behind.
     func loadRecipes() async {
-        guard let reader, let method = recipeMethod, let id = ResourceID(beanID) else {
+        guard !isLocalOnly, let reader, let method = recipeMethod, let id = ResourceID(beanID) else {
             return
         }
         switch topRecipes[method] {

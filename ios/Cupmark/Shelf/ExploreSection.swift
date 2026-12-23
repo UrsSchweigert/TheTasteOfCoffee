@@ -286,12 +286,18 @@ struct CommunitySection: View {
     var screenHeight: CGFloat = 0
     @Environment(\.rootNavigationPath) private var rootPath
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.sharingMode) private var sharingMode
 
     var body: some View {
         Section {
             HomeSectionHead(title: L10n.homeCommunityHeader, identifier: "home-community-header")
                 .homeRow(above: .block)
-            if shelfPhase == .placeholder {
+            if sharingMode.isLocalOnly {
+                // Local-only mode (ADR 0112 point 3): no community coffees and no way into the rankings; the short note
+                // and its button to the sharing choices stand in their place.
+                LocalOnlyNote(identifier: "home-community-local-only")
+                    .homeRow(above: .item)
+            } else if shelfPhase == .placeholder {
                 // The shelf's exact height for the most bags, empty (M14-T48, M14-T49): its board and, with more than one
                 // page, the page dots (M14-T54).
                 HomePlaceholder(height: CommunitySection.height(layout(.bags(CommunityShelfModel.maximumBags)), bags: CommunityShelfModel.maximumBags))
@@ -303,14 +309,16 @@ struct CommunitySection: View {
             }
             // Paid: open to everyone; the screen shows the locked state with the paywall entry to a user without paid
             // access (M4-T25, unchanged).
-            HomeNavigationRow(
-                title: L10n.homeExploreCommunity,
-                icon: .art(Theme.Icon.group),
-                identifier: "home-explore-community"
-            ) {
-                rootPath?.wrappedValue.append(ExploreRoute())
+            if !sharingMode.isLocalOnly {
+                HomeNavigationRow(
+                    title: L10n.homeExploreCommunity,
+                    icon: .art(Theme.Icon.group),
+                    identifier: "home-explore-community"
+                ) {
+                    rootPath?.wrappedValue.append(ExploreRoute())
+                }
+                .homeRow(above: .item)
             }
-            .homeRow(above: .item)
         }
     }
 

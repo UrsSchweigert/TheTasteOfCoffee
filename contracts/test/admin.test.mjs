@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import {
   ADMIN_CATALOGUE_TEXT,
   ADMIN_CURATED_TEXT,
+  ADMIN_OPERATOR_TEXT,
   ADMIN_ENUMS,
   ADMIN_OWN_RECORD_WRITES,
   ADMIN_SHARED_DRY_RUNS,
@@ -20,6 +21,7 @@ import {
   checkAuditSuccession,
   checkAdminFreeText,
   checkAdminOpenApi,
+  checkAdminOperatorText,
   checkAdminStructure,
   checkAuditLists,
   checkMirroredLists,
@@ -117,6 +119,8 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
     'GET /admin/visits', 'GET /admin/visits/{visit_id}/captures', 'GET /admin/barcodes/{barcode}',
     // M11-T4 and M11-T32.
     'GET /admin/nearby_shops', 'GET /admin/runs/{run_id}', 'GET /admin/capture_proposals',
+    // ADR 0081: the editorial lists (the writes are below).
+    'GET /admin/lists',
     // M7-T146, ADR 0095.
     'GET /admin/highlight_pool', 'GET /admin/shelf_stats',
     // M10-T12, ADR 0092.
@@ -125,7 +129,7 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
     'GET /admin/coach_sessions',
   ];
   const writes = [
-    '/admin/placements', '/admin/thresholds', '/admin/bean_states', '/admin/proposal_decisions', '/admin/overrides', '/admin/brands/{brand_id}/roaster_link',
+    '/admin/placements', '/admin/lists', '/admin/list_publications', '/admin/thresholds', '/admin/bean_states', '/admin/proposal_decisions', '/admin/overrides', '/admin/brands/{brand_id}/roaster_link',
     '/admin/curated_makers', '/admin/curated_entries', '/admin/curated_publications', '/admin/contribution_rejections', '/admin/contributors',
   ];
   assert.deepEqual(found.filter((r) => r.startsWith('GET')).sort(), reads.sort());
@@ -154,10 +158,10 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
 });
 
 test('every write route requires a confirmation_id returned by a dry-run route', () => {
-  // The 15 pairs of ADR 0048, ADR 0088 and ADR 0092 (11 plus the analysis start and the proposal decision, M11-T4, the tutorial publish, M10-T12, and the picture withdrawal, M10-T26a); the capture writes are tested below (ADMIN_OWN_RECORD_WRITES, ADMIN_SHARED_DRY_RUNS).
+  // The 17 pairs of ADR 0048, ADR 0088, ADR 0092 and ADR 0081 (the list edit and publication, M12-T30; 11 plus the analysis start and the proposal decision, M11-T4, the tutorial publish, M10-T12, and the picture withdrawal, M10-T26a); the capture writes are tested below (ADMIN_OWN_RECORD_WRITES, ADMIN_SHARED_DRY_RUNS).
   const own = Object.keys(ADMIN_OWN_RECORD_WRITES);
   const writes = ops(doc).filter(({ method, route, op }) => method !== 'get' && !route.endsWith('/dry_run') && !own.includes(op.operationId) && !route.includes('/capture_picture'));
-  assert.equal(writes.length, 15);
+  assert.equal(writes.length, 17);
   for (const { route, op } of writes) {
     const body = schemas(doc)[op.requestBody.content['application/json'].schema.$ref.split('/').pop()];
     assert.ok(body.required.includes('confirmation_id'), route);
@@ -185,8 +189,8 @@ test('the feedback message is the only free-text field, read only, and only GET 
   // The curated text (ADR 0069) carries the same keyword with the value curated; see its own tests.
   const marked = JSON.stringify(doc).split('"x-free-text":"feedback"').length - 1;
   assert.equal(marked, 1);
-  // feedback, the curated texts and (since 0.9.0, ADR 0092) the tutorial text.
-  assert.equal(JSON.stringify(doc).split('"x-free-text"').length - 1, 1 + ADMIN_CURATED_TEXT.length + 1);
+  // feedback, the curated texts, (since 0.9.0, ADR 0092) the tutorial text and (since 0.16.0, ADR 0084) the operator texts.
+  assert.equal(JSON.stringify(doc).split('"x-free-text"').length - 1, 1 + ADMIN_CURATED_TEXT.length + 1 + ADMIN_OPERATOR_TEXT.length);
   const returning = ops(doc).filter(({ op }) => JSON.stringify(op.responses).includes('FeedbackPage') || JSON.stringify(op.responses).includes('FeedbackItem'));
   assert.deepEqual(returning.map(({ op }) => op.operationId), [FEEDBACK_OPERATION]);
 });
@@ -350,7 +354,7 @@ test('the marked message is the only string the generic lint lets through withou
 
 test('bindings fail: an enum that differs from its list, without a binding, or from an unknown list', () => {
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.push('delete_user'); }), audit), 'not in the list delete_user');
-  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.pop(); }), audit), 'missing tutorial_picture_withdrawn');
+  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.pop(); }), audit), 'missing editorial_list_unpublished');
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Mode.enum.reverse(); }), audit), 'order differs');
   assertProblem(checkAdminBindings(broken((d) => { delete schemas(d).Actor['x-audit-list']; }), audit), 'enum without x-audit-list');
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Actor['x-audit-list'] = 'users'; }), audit), 'is not a list of audit.json');
@@ -468,12 +472,12 @@ test('audit/v3 is untouched: v2 plus exactly the ids of M8-T1 (ADR 0069)', () =>
 });
 
 test('succession fails: an id removed, renamed or reordered, or a skipped version', () => {
-  const v6 = loadAudit(6);
-  assertProblem(checkAuditSuccession(v6, brokenAudit((a) => { a.lists.processes.shift(); })), 'processes: version 7 does not start');
-  assertProblem(checkAuditSuccession(v6, brokenAudit((a) => { a.lists.decisions[0].id = 'renamed'; })), 'decisions: version 7');
-  assertProblem(checkAuditSuccession(v6, brokenAudit((a) => { a.lists.actors.reverse(); })), 'actors: version 7');
-  assertProblem(checkAuditSuccession(v6, brokenAudit((a) => { delete a.lists.modes; })), 'modes: version 7');
-  assertProblem(checkAuditSuccession(v6, brokenAudit((a) => { a.version = 8; })), 'does not follow');
+  const v7 = loadAudit(7);
+  assertProblem(checkAuditSuccession(v7, brokenAudit((a) => { a.lists.processes.shift(); })), 'processes: version 8 does not start');
+  assertProblem(checkAuditSuccession(v7, brokenAudit((a) => { a.lists.decisions[0].id = 'renamed'; })), 'decisions: version 8');
+  assertProblem(checkAuditSuccession(v7, brokenAudit((a) => { a.lists.actors.reverse(); })), 'actors: version 8');
+  assertProblem(checkAuditSuccession(v7, brokenAudit((a) => { delete a.lists.modes; })), 'modes: version 8');
+  assertProblem(checkAuditSuccession(v7, brokenAudit((a) => { a.version = 9; })), 'does not follow');
 });
 
 test('brand and roaster schemas: ids, catalogue text and bounded values only', () => {
@@ -590,7 +594,7 @@ test('the credit link is response-only in the admin contract too, in its roaster
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 
 test('admin 0.11.0: the version is pinned (0.10.0 plus the picture withdrawal pair of M10-T26a and audit/v7)', () => {
-  assert.equal(doc.info.version, '0.15.1');
+  assert.equal(doc.info.version, '0.16.0');  // 0.16.0: the editorial lists (ADR 0081)
 });
 
 test('curated text: two typed schemas, taken only by the maker and entry writes, returned only by the queue, maker and entry reads', () => {
@@ -658,7 +662,7 @@ test('curated attributes are vocabulary ids, bound to the published lists', () =
   assert.deepEqual(Object.keys(schemas(doc).CuratedAttributes.properties), Object.keys(app.components.schemas.BeanAttributes.properties));
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Origin.enum.push('atlantis'); }), audit, context.languages, context), 'enum differs from vocabulary origins');
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Origin['x-vocabulary'] = 'oceans'; }), audit, context.languages, context), 'is not a published vocabulary list');
-  assertProblem(checkAdminBindings(broken((d) => { schemas(d).VocabularyVersion.maximum = 9; }), audit, context.languages, context), 'latest published version 7');
+  assertProblem(checkAdminBindings(broken((d) => { schemas(d).VocabularyVersion.maximum = 9; }), audit, context.languages, context), 'latest published version 8');
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Origin['x-vocabulary-range'] = 'brew.ranges.dose'; }), audit, context.languages, context), 'is not used in the admin API');
   assertProblem(checkAdminBindings(broken((d) => { delete schemas(d).Origin['x-vocabulary']; }), audit, context.languages, context), 'enum without x-audit-list');
   // The contribution state is the app's API enum.
@@ -1051,8 +1055,8 @@ test('the entry read shows capture_image_id, response only; the app contract has
 const CHAINS = ['aldi', 'lidl', 'rewe', 'edeka', 'kaufland', 'penny', 'netto', 'dm', 'rossmann', 'tegut', 'denns', 'alnatura', 'globus', 'real', 'marktkauf', 'nahkauf', 'budni', 'mueller', 'other'];
 
 test('audit/v5 is v4 plus exactly the ids of M11-T4 and the chains of M11-T32, v4 unchanged (v7 is the bound version since admin 0.11.0)', () => {
-  assert.equal(AUDIT_VERSION, 7);
-  assert.equal(audit.version, 7);
+  assert.equal(AUDIT_VERSION, 8);
+  assert.equal(audit.version, 8);
   const v4 = loadAudit(4);
   const audit5 = loadAudit(5);
   assert.deepEqual(validateAudit(audit5, auditSchema), []);
@@ -1291,4 +1295,80 @@ test('pack_reading is an admin-only free-text source: the app lint refuses it, t
   assertProblem(checkAdminCatalogueText(broken((d) => { schemas(d).AdminBrand.properties.brand['x-free-text-from'] = 'pack_reading'; })), 'must carry x-free-text-from: open_food_facts');
   assertProblem(checkAdminCatalogueText(broken((d) => { schemas(d).AdminCaptureProposal.properties.name['x-free-text-from'] = 'open_food_facts'; })), 'must carry x-free-text-from: pack_reading');
   assertProblem(lintAdminSchemas(broken((d) => { schemas(d).AdminCaptureProposal.properties.name['x-free-text-from'] = 'model'; })), 'is not one of');
+});
+
+// ---- Editorial lists in the admin API (M12-T30, ADR 0081, ADR 0084; admin 0.16.0, audit/v8) ----
+
+const LIST_ID = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+const BEAN_A = '01ARZ3NDEKTSV4RRFFQ69G5FAW';
+const BEAN_B = '01ARZ3NDEKTSV4RRFFQ69G5FAX';
+const listGood = () => ({ title: 'Light roasts for summer', blurb: 'Five bright coffees picked by us.', bean_ids: [BEAN_A, BEAN_B] });
+
+test('lists: a read, and two dry-run pairs, one for the list and one for its publication', () => {
+  assert.equal(doc.paths['/admin/lists'].get.operationId, 'adminListLists');
+  assert.equal(doc.paths['/admin/lists'].post.operationId, 'adminEditList');
+  assert.equal(doc.paths['/admin/lists/dry_run'].post.operationId, 'adminEditListDryRun');
+  assert.equal(doc.paths['/admin/list_publications'].post.operationId, 'adminPublishList');
+  assert.equal(doc.paths['/admin/list_publications/dry_run'].post.operationId, 'adminPublishListDryRun');
+  for (const route of ['/admin/lists', '/admin/list_publications']) {
+    assert.ok('409' in doc.paths[route].post.responses, route);
+    assert.equal(doc.paths[`${route}/dry_run`].post.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/DryRun');
+  }
+});
+
+test('lists: the entry is a title, a blurb and 1 to 50 distinct bean ids; the list id is the server\'s; no operator id, score or text of a coffee', () => {
+  const validate = compileAdminSchemas(doc);
+  assert.deepEqual(validate('EditorialListEntry', listGood()), []);
+  assert.deepEqual(validate('EditorialListEntry', { ...listGood(), list_id: LIST_ID }), []);
+  assert.deepEqual(validate('EditorialListEdit', { list: listGood() }), []);
+  assert.deepEqual(validate('EditorialListEditConfirmed', { list: listGood(), confirmation_id: LIST_ID }), []);
+  for (const bad of [
+    { title: '' }, { title: 'x'.repeat(61) }, { blurb: '' }, { blurb: 'x'.repeat(141) }, { bean_ids: [] }, { bean_ids: Array(51).fill(BEAN_A) },
+    { bean_ids: [BEAN_A, BEAN_A] }, { bean_ids: ['not an id'] }, { list_id: 'summer' }, { score: 4 }, { operator_id: 'x' }, { free: true }, { published: true },
+  ]) assert.notDeepEqual(validate('EditorialListEntry', { ...listGood(), ...bad }), [], JSON.stringify(bad).slice(0, 60));
+  assert.notDeepEqual(validate('EditorialListEditConfirmed', { list: listGood() }), []);
+  for (const gone of ['title', 'blurb', 'bean_ids']) {
+    const e = listGood();
+    delete e[gone];
+    assert.notDeepEqual(validate('EditorialListEntry', e), [], gone);
+  }
+});
+
+test('lists: the publication takes a list id and a boolean, and the read says published and free', () => {
+  const validate = compileAdminSchemas(doc);
+  assert.deepEqual(validate('EditorialListPublication', { list_id: LIST_ID, published: true }), []);
+  assert.deepEqual(validate('EditorialListPublicationConfirmed', { list_id: LIST_ID, published: false, confirmation_id: BEAN_A }), []);
+  assert.notDeepEqual(validate('EditorialListPublication', { list_id: LIST_ID, published: 'yes' }), []);
+  assert.notDeepEqual(validate('EditorialListPublication', { list_id: LIST_ID }), []);
+  assert.notDeepEqual(validate('EditorialListPublication', { list_id: LIST_ID, published: true, operator_id: 'x' }), []);
+  assert.deepEqual(validate('EditorialListAdminPage', { items: [{ ...listGood(), list_id: LIST_ID, published: true, free: true }] }), []);
+  assert.equal(schemas(doc).EditorialListAdminPage.properties.items.maxItems, 200);
+});
+
+test('lists: title and blurb are operator text of 60 and 140 characters, taken by the list edit and returned by the list read only', () => {
+  for (const [name, max] of [['ListTitle', 60], ['ListBlurb', 140]]) {
+    assert.equal(schemas(doc)[name]['x-free-text'], 'operator');
+    assert.equal(schemas(doc)[name].maxLength, max);
+    assert.equal(schemas(doc)[name].pattern, undefined);
+  }
+  assert.deepEqual(checkAdminOperatorText(doc), []);
+  assertProblem(checkAdminOperatorText(broken((d) => { schemas(d).ListBlurb.maxLength = 200; })), 'needs maxLength 140');
+  assertProblem(checkAdminOperatorText(broken((d) => {
+    d.paths['/admin/thresholds'].post.requestBody.content['application/json'].schema = { $ref: '#/components/schemas/EditorialListEdit' };
+  })), 'its request body reaches ListTitle');
+  assertProblem(checkAdminOperatorText(broken((d) => {
+    schemas(d).FeedbackPage.properties.leak = { $ref: '#/components/schemas/EditorialListAdminPage' };
+  })), 'its responses reach ListTitle');
+});
+
+test('lists: audit/v8 holds the subject kind and the three decisions, and the admin enums list them', () => {
+  const v8 = loadAudit(8);
+  assert.ok(v8.lists.subject_kinds.some((entry) => entry.id === 'editorial_list'));
+  for (const id of ['editorial_list_saved', 'editorial_list_published', 'editorial_list_unpublished']) {
+    assert.ok(v8.lists.decisions.some((entry) => entry.id === id), id);
+    assert.ok(schemas(doc).Decision.enum.includes(id), id);
+  }
+  assert.ok(schemas(doc).SubjectKind.enum.includes('editorial_list'));
+  assert.equal(schemas(doc).Applied.properties.created_id.description.includes('editorial list'), true);
+  assert.doesNotMatch(JSON.stringify(schemas(doc).AuditRecord), /title|blurb|bean_ids/);
 });

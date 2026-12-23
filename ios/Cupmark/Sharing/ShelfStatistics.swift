@@ -91,13 +91,14 @@ final class ShelfStatisticsModel {
     }
 }
 
-/// When the one-time choice is due, as a pure function so the tests need no view.
+/// When the one-time choice is due, as a pure function so the tests need no view. `consentScreenCovers`: the lawyer
+/// preview's consent screen asks the same question (`ConsentFlowRules.coversShelfChoice`).
 enum ShelfStatisticsChoiceRules {
     /// Due for a person who has a profile (they used the app before this choice existed), was not shown it yet, and when
     /// no other one-time sheet is up. The stored value does not matter: nothing is pre-set, and the server's word may
     /// already be in the store as an explicit off.
-    static func isDue(isBuildOn: Bool, hasProfile: Bool, hasSeen: Bool, otherSheetIsDue: Bool) -> Bool {
-        isBuildOn && hasProfile && !hasSeen && !otherSheetIsDue
+    static func isDue(isBuildOn: Bool, hasProfile: Bool, hasSeen: Bool, otherSheetIsDue: Bool, consentScreenCovers: Bool = false) -> Bool {
+        isBuildOn && hasProfile && !hasSeen && !otherSheetIsDue && !consentScreenCovers
     }
 }
 
@@ -236,7 +237,13 @@ final class ShelfStatisticsChoiceModel {
             storedContribution: ((try? store.profile()) ?? nil)?.contributeToAggregates ?? false,
             hasSeenNotice: SharingNoticeMarker.standard.hasSeen(SharingNotice.version, account: store.shared.accountID)
         )) != nil
-        if ShelfStatisticsChoiceRules.isDue(isBuildOn: isBuildOn, hasProfile: hasProfile, hasSeen: seen, otherSheetIsDue: noticeDue) {
+        let agreements = store.shared.agreements
+        let covered = ConsentFlowRules.coversShelfChoice(
+            previewSwitch: agreements.previewSwitch,
+            serverSwitch: agreements.serverSwitch,
+            hasAnsweredScreen: ((try? store.profile()) ?? nil)?.hasAnsweredConsentScreen ?? false
+        )
+        if ShelfStatisticsChoiceRules.isDue(isBuildOn: isBuildOn, hasProfile: hasProfile, hasSeen: seen, otherSheetIsDue: noticeDue, consentScreenCovers: covered) {
             switchModel.reload()
             isShowing = true
         }
@@ -268,6 +275,10 @@ private struct ShelfStatisticsChoiceModifier: ViewModifier {
                 model.refresh()
             }
             .onReceive(NotificationCenter.default.publisher(for: SharingNoticeModel.didConfirmNotification)) { _ in
+                model.refresh()
+            }
+            // With the lawyer preview on, the choice waits until the server's switch is known to be off.
+            .onReceive(NotificationCenter.default.publisher(for: AgreementsSyncState.didChangeNotification, object: model.store.shared.agreements).receive(on: DispatchQueue.main)) { _ in
                 model.refresh()
             }
             .sheet(isPresented: Binding(get: { model.isShowing }, set: { _ in })) {

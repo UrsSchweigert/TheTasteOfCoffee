@@ -14,13 +14,15 @@
 //                       ajv does) | format date, date-time (real calendar checks in
 //                       src/contract/formats.ts) | minLength, maxLength (code points)
 //                       | response-only free text: `x-free-text-from: open_food_facts`,
-//                       `coffeedb`, `curated`, `tutorial` or `model_generated` (the AI coach's answer, ADR 0078) with `readOnly: true` and `maxLength`
+//                       `coffeedb`, `curated`, `tutorial`, `operator` (the coupon code, ADR 0084, with its own pattern) or `model_generated` (the AI coach's answer, ADR 0078) with `readOnly: true` and `maxLength`
 //                       (ADR 0005, ADR 0053, ADR 0069), emitted as a
 //                       string bounded in code points | request-only free text: the
 //                       feedback message, `x-free-text: feedback` with `maxLength` 1000
 //                       (ADR 0043), and the typed curated name and maker,
 //                       `x-free-text: curated` with `maxLength` 80 or 60 (ADR 0069),
 //                       `x-free-text: brew_question` with `maxLength` 300 and its own pattern (ADR 0109),
+//                       `x-free-text: operator` (admin contract only: an editorial list's title and blurb,
+//                       ADR 0084) with `maxLength` 60 or 140,
 //                       emitted the same way; without a marker a string
 //                       with no enum, pattern or format throws
 //   type integer        z.int(); minimum, maximum (inclusive), multipleOf (exact `%`,
@@ -75,14 +77,14 @@ const ANNOTATIONS = new Set([
 
 /** The sources of response-only free text (contracts/lib/openapi.mjs, FREE_TEXT_SOURCES). */
 const FREE_TEXT_KEYWORD = 'x-free-text-from';
-const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'coffeedb', 'curated', 'tutorial', 'pack_reading', 'model_generated']);
+const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'coffeedb', 'curated', 'tutorial', 'pack_reading', 'model_generated', 'operator']);
 /**
  * Request-only typed text, by marker, with the lengths it may have
  * (contracts/lib/openapi.mjs, TYPED_TEXT_FIELDS): the feedback message and the
  * curated name and maker. Where each may sit is the contract lint's job.
  */
 const FEEDBACK_KEYWORD = 'x-free-text';
-const TYPED_TEXT_LENGTHS: Readonly<Record<string, readonly number[]>> = { feedback: [1000], curated: [80, 60], tutorial: [160], brew_question: [300] };
+const TYPED_TEXT_LENGTHS: Readonly<Record<string, readonly number[]>> = { feedback: [1000], curated: [80, 60], tutorial: [160], brew_question: [300], operator: [60, 140] };
 
 const KEYWORDS_BY_TYPE: Record<string, ReadonlySet<string>> = {
   string: new Set(['type', 'enum', 'pattern', 'format', 'minLength', 'maxLength', 'readOnly', FREE_TEXT_KEYWORD, FEEDBACK_KEYWORD]),
@@ -170,6 +172,7 @@ class Emitter {
     const allowed = KEYWORDS_BY_TYPE[type];
     if (!allowed) fail(path, `type "${type}" is not supported`);
     for (const key of Object.keys(schema)) {
+      if (key === 'const' && type === 'boolean' && schema.const === true) continue; // the one constant of the contract: a boolean that is always true
       if (key === 'default' && type === 'boolean' && schema.default === false) continue; // documentation only: absent reads as false, the schema stays optional
       if (!allowed.has(key) && !ANNOTATIONS.has(key)) {
         fail(path, `keyword "${key}" is not supported on type ${type}`);
@@ -184,7 +187,7 @@ class Emitter {
       case 'number':
         return this.numeric(path, schema, 'z.number()');
       case 'boolean':
-        return 'z.boolean()';
+        return schema.const === true ? 'z.literal(true)' : 'z.boolean()';
       case 'object':
         return this.object(path, schema, indent);
       default:
@@ -225,11 +228,24 @@ class Emitter {
     if (isFreeText) {
       if (!FREE_TEXT_SOURCES.has(schema[FREE_TEXT_KEYWORD])) fail(path, `${FREE_TEXT_KEYWORD} must be one of ${[...FREE_TEXT_SOURCES].join(', ')}`);
       if (schema.readOnly !== true) fail(path, 'response-only free text needs readOnly: true');
-      for (const key of ['enum', 'pattern', 'format']) {
+      // The operator's coupon code (ADR 0084) is the one response-only text with a pattern.
+      const withPattern = schema[FREE_TEXT_KEYWORD] === 'operator';
+      for (const key of withPattern ? ['enum', 'format'] : ['enum', 'pattern', 'format']) {
         if (key in schema) fail(path, `${FREE_TEXT_KEYWORD} together with ${key} is not supported`);
       }
       if (!('maxLength' in schema)) fail(path, 'response-only free text needs maxLength');
-      return this.lengths(path, schema, 'z.string()');
+      let textCode = 'z.string()';
+      if (withPattern && 'pattern' in schema) {
+        const pattern = schema.pattern;
+        if (typeof pattern !== 'string') fail(path, 'pattern must be a string');
+        try {
+          new RegExp(pattern, 'u');
+        } catch {
+          fail(path, `pattern ${pattern} is not a valid unicode regular expression`);
+        }
+        textCode += `.regex(new RegExp(${literal(pattern)}, 'u'))`;
+      }
+      return this.lengths(path, schema, textCode);
     }
 
     if ('enum' in schema) {

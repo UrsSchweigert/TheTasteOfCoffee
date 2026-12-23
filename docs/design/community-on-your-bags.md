@@ -8,7 +8,7 @@ Sources read: `CLAUDE.md`, docs/03, docs/04 F4, docs/05, ADR 0035, 0046, 0047, 0
 
 The task (2026-12-07) assumed a list "Your bags" of bag cards on the title screen. Since M14-T20 (ADR 0089, 2026-12-09) the title screen has no bag cards: the person's current bags stand on the **shelf scene** at the top (three per page, `home-bag-tile`), and the full list is one tap away behind "All bags". So "where all my coffees are listed" is now the shelf scene. The community information goes there, as a small tag under each bag. Nothing is added to "All bags" (see owner question 1).
 
-The task also says 5 raters. ADR 0079 made it 3 for every aggregate and every part. This note uses 3 everywhere.
+The task also says 5 raters. ADR 0079 made it 3 for every aggregate and every part, and ADR 0111 made it 5. This note uses 5 everywhere.
 
 ## 2. The title screen: a community tag under each bag
 
@@ -20,9 +20,9 @@ A tag is a small `Cream` label with `Espresso` text (13.5:1, the same pair as cr
 
 | State (from the server) | Tag shows | Tappable |
 | --- | --- | --- |
-| `ok` (paid access, 3 or more raters) | `[group] 4.2 (23)`: the community overall, one decimal in the locale's format, and the number of raters in brackets | yes: unfolds the panel (below) |
-| `overall_only` (free, a bean the person rated, 3 or more raters: give-to-get, ADR 0046 point 4) | the same `[group] 4.2 (23)` | yes: unfolds the short panel with the upgrade entry |
-| `not_enough_ratings` (fewer than 3 raters, paid, or free and rated) | nothing: an empty slot, no sentence, no number, no count, no bar; decided by the owner 2026-12-18 (changes ADR 0083 a for this tag only) | no |
+| `ok` (paid access, 5 or more raters) | `[group] 4.2 (23)`: the community overall, one decimal in the locale's format, and the number of raters in brackets | yes: unfolds the panel (below) |
+| `overall_only` (free, a bean the person rated, 5 or more raters: give-to-get, ADR 0046 point 4) | the same `[group] 4.2 (23)` | yes: unfolds the short panel with the upgrade entry |
+| `not_enough_ratings` (fewer than 5 raters, paid, or free and rated) | nothing: an empty slot, no sentence, no number, no count, no bar; decided by the owner 2026-12-18 (changes ADR 0083 a for this tag only) | no |
 | `locked` (free or expired, a bean the person has not rated) | "Rate it to see" | no |
 | `not_available` (numbers too old), offline, a failed read, a bag not synced yet (no server bean id), a local-only test bag (ADR 0091), a bean beyond the 50 of the answer | an empty slot, no error | no |
 
@@ -43,7 +43,7 @@ The panel is a kind D card (`Surface`, accent hairline, `HomeColumn.cornerRadius
   2. The overall, large, with "from 23 raters" (`explore.raters`).
   3. When the server sent them: "Would buy again: 64 %" and up to three most-picked flavour notes as display chips (the chip look, no button trait).
   4. A nested group "Details" (`NestedGroupHeader`, closed at first) that holds the rest of the bean page, reused from `ExploreBeanScreen`'s sections: criteria with mean and spread, intensities, the method breakdown, top recipes with the method picker and the reference ranges.
-  5. The line "Shown when at least 3 people rated. Updated every night." (`explore.min_raters`).
+  5. The line "Shown when at least 5 people rated. Updated every night." (`explore.min_raters`).
 - Free with give-to-get (`overall_only`): items 1, 2 and 5, then the locked outline and its "View plans" entry, as on the bag screen (`coffee_averages.community.upgrade`; ADR 0046 point 4: the prompt shows only where data was just shown). No other part.
 
 The full community read (`GET /beans/{bean_id}/community`) and the first top-recipes read are made when the panel unfolds (paid only) and kept for the session by the existing `CommunityLoader`. A free person's panel needs no extra read.
@@ -100,9 +100,9 @@ ShelfCommunityItem:
     status:          { $ref: ShelfCommunityStatus }
     verified:        { type: boolean }                 # ok and overall_only only
     overall:         { $ref: ScoreMean }               # ok and overall_only only (required there)
-    raters:          { $ref: RaterTotal }              # ok and overall_only only (required there), minimum 3
-    buy_again_share: { $ref: Share }                   # ok only, only when that part has 3 raters
-    flavour_notes:                                     # ok only, only when the notes part has 3 raters
+    raters:          { $ref: RaterTotal }              # ok and overall_only only (required there), minimum 5
+    buy_again_share: { $ref: Share }                   # ok only, only when that part has 5 raters
+    flavour_notes:                                     # ok only, only when the notes part has 5 raters
       type: array
       maxItems: 3
       uniqueItems: true
@@ -124,19 +124,19 @@ API version 0.37.0 (additive). `infra/test/api.test.ts` lists `GET /shelf_commun
 ## 5. What the server must do (M4-T47)
 
 - Handler `getShelfCommunity` in the API function: one `Query` of the caller's shelf entries (the existing repository read), the distinct current beans, the cap of 50.
-- **The 3-rater rule stays on the server and only there.** A batch variant `readAggregates` lives in `backend/src/repository/aggregate-read.ts` next to `readAggregate`, so the structural test ("one read path") keeps passing. It reads the `AGG#ALL` items with `BatchGetItem` (at most 100 keys per call, unprocessed keys retried) and applies exactly the rules of `readAggregate` per item: missing or fewer than 3 raters is `not_enough_raters`, too old is `not_available`, each part with its own 3 raters. The bean items (for `verified`, and to leave out a bean that is no longer in the catalogue, as `getBeanCommunity` answers 404 for it) are read in the same `BatchGetItem`: two keys per bean, so 50 beans are one call. The API role already has `dynamodb:BatchGetItem` on the table (`infra/src/api.ts`); no IAM change.
+- **The 5-rater rule stays on the server and only there.** A batch variant `readAggregates` lives in `backend/src/repository/aggregate-read.ts` next to `readAggregate`, so the structural test ("one read path") keeps passing. It reads the `AGG#ALL` items with `BatchGetItem` (at most 100 keys per call, unprocessed keys retried) and applies exactly the rules of `readAggregate` per item: missing or fewer than 5 raters is `not_enough_raters`, too old is `not_available`, each part with its own 3 raters. The bean items (for `verified`, and to leave out a bean that is no longer in the catalogue, as `getBeanCommunity` answers 404 for it) are read in the same `BatchGetItem`: two keys per bean, so 50 beans are one call. The API role already has `dynamodb:BatchGetItem` on the table (`infra/src/api.ts`); no IAM change.
 - Free or expired caller: one `Query` of the caller's own brews gives the set of beans with a rated, not removed brew (the rule of `hasRatedBrewOfBean`, the brew's coffee follows its entry, ADR 0064). Beans outside that set are `locked` and **their aggregates are not read** (no extra read, and nothing to leak). Beans inside it get `overall_only` (overall, raters, verified) or `not_enough_ratings` / `not_available`.
-- Paid caller: `ok` with overall, raters, verified, and `buy_again_share` and the top three `flavour_notes` when their part has 3 raters (the same ordering as `getBeanCommunity`).
+- Paid caller: `ok` with overall, raters, verified, and `buy_again_share` and the top three `flavour_notes` when their part has 5 raters (the same ordering as `getBeanCommunity`).
 - `listRankings` adds `raters` from the read it already makes.
 - Route: one line in `infra/src/routes.ts` (`api('GET', '/shelf_community')`), removed from `CONTRACT_ONLY`. No new function, table, index or role.
-- Tests with fake aggregates: 0, 2 and 3 raters; a part at 2 raters is absent; free rated and unrated (unrated is `locked`, its aggregate not read); finished bags left out; two bags of one bean answered once; 51 beans give 50; the user only from the token (a query parameter changes nothing); too old is `not_available`; ranking order unchanged and `raters` present. docs/05 and `backend/README.md` updated.
+- Tests with fake aggregates: 0, 4 and 5 raters; a part at 4 raters is absent; free rated and unrated (unrated is `locked`, its aggregate not read); finished bags left out; two bags of one bean answered once; 51 beans give 50; the user only from the token (a query parameter changes nothing); too old is `not_available`; ranking order unchanged and `raters` present. docs/05 and `backend/README.md` updated.
 
 ## 6. Reads, caching and states in the app (M4-T48)
 
 - **One read per title screen opening, kept for the session.** The app calls `GET /shelf_community` when the title screen first appears in a session, and again only when (a) the set of current bags' server bean ids changed (a bag added, finished, put back, synced), or (b) the paid flag of the entitlement changed (a purchase). Never one request per bag. A failed read is tried again at the next appearance of the title screen, at most once a minute. The answer is kept in memory for the signed-in account (like `CommunityLoader`) and dropped at sign-out; nothing goes into SwiftData, the outbox, the defaults, a file or the export.
 - **Loading:** the tag row's reserved place is empty (no spinner, no skeleton); the tags fade in when the answer arrives (Reduce Motion: no fade).
 - **Offline or failed:** empty slots, no error line on the title screen. The rest of the screen works as before.
-- The app never decides a threshold. It shows what the server sent. As today (`CommunityState`), a body that breaks the contract (raters under 3, a mean off the 1 to 5 scale) shows nothing for that bag. The app's model has no field for a count below 3.
+- The app never decides a threshold. It shows what the server sent. As today (`CommunityState`), a body that breaks the contract (raters under 5, a mean off the 1 to 5 scale) shows nothing for that bag. The app's model has no field for a count below 3.
 
 ## 7. Accessibility
 
@@ -169,7 +169,7 @@ Reused: `explore.raters %@` ("from %@ raters" / "von %@ Bewertenden"), `explore.
 
 ## 9. Privacy check
 
-- The 3-rater rule is applied by the server, per bean and per part, in `aggregate-read.ts` only. The client never filters by a count and never computes a community number.
+- The 5-rater rule is applied by the server, per bean and per part, in `aggregate-read.ts` only. The client never filters by a count and never computes a community number.
 - The new route takes nothing from the client: the beans come from the caller's own shelf, the user from the token. It cannot be used to probe a bean the caller has no bag of, or another person.
 - A free person learns nothing more than today: for an unrated bean `locked` (like today's 403, whatever the bean holds); for a rated bean the overall and the count (today's give-to-get).
 - The server already knows which bags a person has (it stores the shelf), so reading the numbers for them reveals nothing new to the server. No new log line carries bean ids with the user.
@@ -199,8 +199,8 @@ Reused: `explore.raters %@` ("from %@ raters" / "von %@ Bewertenden"), `explore.
 ## 13. As built (M4-T48)
 
 - The tag row is part of the shelf scene, under the shelf board: each bag's column holds its tag, so the tag pages, slides and fades with its bag and VoiceOver reads it right after the bag. Its place is reserved (two lines, at least 44 pt, scaled with the text size, twice as high at the accessibility sizes) once the row is drawn at all (paid access from the cached entitlement, or a rated current bag).
-- `ShelfCommunityModel` holds the answer and the open panel in memory (`Community/ShelfCommunity.swift`); `ShelfCommunityTag` turns each server status into a tag and refuses a body under 3 raters or off the scale. The panel is `Home/ShelfCommunityPanel.swift`; its "Details" group reuses `ExploreBeanSections`, the parts of the bean page.
+- `ShelfCommunityModel` holds the answer and the open panel in memory (`Community/ShelfCommunity.swift`); `ShelfCommunityTag` turns each server status into a tag and refuses a body under 5 raters or off the scale. The panel is `Home/ShelfCommunityPanel.swift`; its "Details" group reuses `ExploreBeanSections`, the parts of the bean page.
 - Explore: `ExploreRankCard`; the picture is read through the existing catalogue picture loader (none in Low Data Mode).
 - Not as drafted: the card's spoken label is "Rank, coffee and maker, community score, from N raters" (four parts); the focus goes into the panel after a short pause when it opens, and stays on the tag when it closes (the tag is what was tapped).
-- Owner decision 2026-12-18 (phone check): on the title screen the tag of a bag with too few raters (the server says `not_enough_ratings`, or a body names fewer than 3) is hidden: no sentence, no number, nothing spoken. The tag row keeps its reserved height, so nothing jumps. "Rate it to see" for an unrated bag is unchanged. The sentence "Not enough raters yet" with the person's own rating beside it still shows on the bag screen, the rating screen, the confirm screen and the bean page of Explore (M12-T18); the strings `home.community_tag.not_enough` and its spoken form were removed.
+- Owner decision 2026-12-18 (phone check): on the title screen the tag of a bag with too few raters (the server says `not_enough_ratings`, or a body names fewer than 5) is hidden: no sentence, no number, nothing spoken. The tag row keeps its reserved height, so nothing jumps. "Rate it to see" for an unrated bag is unchanged. The sentence "Not enough raters yet" with the person's own rating beside it still shows on the bag screen, the rating screen, the confirm screen and the bean page of Explore (M12-T18); the strings `home.community_tag.not_enough` and its spoken form were removed.
 - Owner finding 2026-12-18 (phone check): the open panel had no visible way to close. The panel now has a "Close" text button in its head (`home-community-close`, at least 44 by 44 pt, spoken "Close"), which makes the same toggle as a second tap on the tag; the tag toggle and the close on a page turn stay. VoiceOver focus is not moved back to the tag yet. UI test: `CommunityTagUITests.testTheCloseButtonFoldsThePanel`.

@@ -1404,15 +1404,17 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Text keeps at least the contrast the audits require on light and dark bags, in light and dark appearance (test over the lightest and darkest package colours).
   - With Reduce Transparency or Increase Contrast the cards are solid as today.
 
-### M7-T131 "New today" shows only coffees with a roaster's description
+### M7-T131c iOS: "New today" hides its section on an empty answer
 - status: todo
-- owner: planner first, then contract-keeper, backend-engineer, ios-engineer
-- depends: M7-T119
+- owner: ios-engineer
+- needs: Mac (smoke set), What's new entry
+- notes: server parts T131a (daily source reads the description when the switch is on) and T131b (filter: only coffees with a picture and a description; ADR 0095 addendum) are done in DONE.md. Until this task, the app retries an empty 200 up to four times and then shows its calm line.
+- depends: M7-T131b
 - implements: owner request of 2026-12-08 ("only include coffees that have one in the today shelf"; read as: that have a roaster's description) and, owner 2026-12-09 (phone check #448): every coffee on the shelf has a picture and a text
 - notes: the planner checks first how "New today" gets its coffees and whether the description is known there without extra CoffeeDB reads. If it needs more CoffeeDB reads than today or any cost, the owner is told before it is built.
 - acceptance:
   - Every coffee on the "New today" shelf has a picture and a description that its page shows; coffees without either are left out (owner, 2026-12-09).
-  - With none that qualify, the shelf is hidden and no error shows (test).
+  - With none that qualify (an empty 200), the shelf is hidden, with no retry and no error (test).
   - The description rules of ADR 0076 stay (not stored on the phone; the switch off means no descriptions, and then the planner's recorded fallback applies: show the shelf unfiltered).
 
 ### M7-T134 iOS: "Community" with positive numbers, top coffees and bags on a shelf
@@ -1436,27 +1438,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - `scripts/seed-dev-test-data.mjs`: dry run by default, `--apply` writes; refuses any stage but dev, a table not named `cupmark-dev-...`, an untagged table or the wrong account (`--account`); `--remove` lists and `--remove --apply` deletes exactly the items under the reserved prefix.
   - Tests: node tests with a fake AWS (apply, refusals, remove never touches other items); a backend test through the item decoders and `rebuild()` (every cup counts, 3 raters give aggregates, 20 give top items); every id from `contracts/vocabulary/`.
   - The lead runs it in dev after review (ADR 0054); done after the numbers show on the tester's phone and the made-up raters are removed again.
-
-## M8 Own coffee database
-
-Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
-
-Admins (owner, 2026-12-04, ADR 0060 addendum): the operator is a group of admins that can be changed, not one user. M4-T36 to T38 and T40 and M8 are built for several admins; only the owner or a deputy the owner names adds and removes them (owner, 2026-12-04).
-
-Re-planned 2026-12-06 for batches of six (owner, 2026-12-06: "include 6 tasks in every batch, especially when they need iOS tests"; ADR 0063). The coarse tasks M8-T2 to T7 are superseded by M8-T8 to T29; their ids stay so references hold. Every new task names its batch (`- batch:`):
-
-| Batch | Tasks | Notes |
-| --- | --- | --- |
-| alone (contract) | M8-T1 | the design ADR and the contract; everything below waits for it |
-| backend-1 | M8-T8 to T13 | storage, reads by precedence, operator writes, pictures, contributor role, submissions and account deletion |
-| server-2 | M8-T14, T15 | the no-barcode find route and the infra wiring of all M8 routes |
-| admin-1 | M8-T16 to T18 | the admin page views (after M4-T40) |
-| alone (store and sync) | M8-T19 | the app's store and sync for curated entries |
-| ios-1 | M8-T20 to T25 | the app screens; one full UI run for the batch (`scripts/local-check.sh --ui-full`) |
-| alone (deploy) | M8-T26 | dev deploy of the server, by the Mac lead (ADR 0054) |
-| alone (human) | M8-T27 to T29 | admin page deploy and logins, the check in dev and on the phone, the lawyer |
-
-A batch starts when every dependency outside it is done; inside it the tasks are built in id order, each with its own acceptance, tests, review and status. "As M8-T1 settles" marks a point that M8-T1's ADR decides (the user code, consent, account deletion, the no-barcode path, where picture sizes are made, how a submission travels). If that design needs a store, sync or contract change that no task below foresees, that part becomes a task of its own that stands alone and comes before its batch; it is not folded into a batch.
 
 ### M8-T2 Backend: curated entries, review queue and publishing
 - status: superseded (2026-12-06, by M8-T8, T9, T10, T11, T14 and the infra part of T15)
@@ -2321,20 +2302,8 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - acceptance:
   - The answers are recorded in the issue and in the ADR of M12-T1 as an addendum; each change they ask for becomes a task (string, text or contract change). If the lawyer says the label wording differs, the strings of M12-T13 follow.
 
-### M12-T5 Contract: offer kinds, the offers read routes and the redirect
-- status: todo (the code field waits for M12-T3)
-- note (2026-12-10, ADR 0093): the offer `source` and the deals list follow in M12-T51; if this task is not yet merged, its vocabulary version may carry `offer_sources` too.
-- owner: contract-keeper
-- batch: alone (contract)
-- depends: M12-T1
-- implements: ADR from M12-T1 points (d), (g), (i); ADR 0043; CLAUDE.md invariants 1, 2, 3
-- acceptance:
-  - A new vocabulary version after v7 (v8 at planning; v1 to v7 untouched, a test pins them) adds `offer_kinds` (`coupon_code`, `partner_link`, `own_shop_link`) and `offer_discounts` (`pct_5`, `pct_10`, `pct_15`, `pct_20`), labels en and de; `VocabularyVersion.maximum` follows and the backend accepts the version (deploy order: backend before app, the note of M2-T73a).
-  - `contracts/openapi.yaml` (the next minor version) gains: `GET /offers/status` (authenticated; `{ "available": boolean }`, true only when the server switch is on and at least one placement is active; no other field), `GET /beans/{bean_id}/offers` (authenticated; at most one offer: `placement_id` (server id pattern), `offer_kind` and optional `discount` (vocabulary ids), optional `code` (the operator-held coupon code: pattern `^[A-Z0-9]{4,20}$`, read-only, marked `x-free-text: offer_code` only if M12-T3 says it needs the marker; the field is not added before the answer), the shop's display name is the catalogue roaster name already in the bean answer, not a new field; an empty list when nothing applies) and `GET /go/{placement_id}` (no security scheme, answers 302 with a `Location` header and no body, 404 otherwise; a response header list that excludes `Set-Cookie`).
-  - Lint and tests: no request or response field is a free string except the marked code; `/go` has no parameter named like a user, device or token and no request body (test); the schema of the offers answer has no aggregate, count, price or ranking field (test); the redirect target never appears in a schema (the app learns only the placement id); `contracts/test/` extended; `contracts/README.md` notes the version.
-
 ### M12-T6 Contract: the operator's placement registry with offer fields
-- status: todo
+- status: todo (dropped from this contract; to be re-planned: deals come from a daily Awin scan, owner 2026-12-21)
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M12-T5, M4-T35 (done), M4-T36, M4-T37
@@ -2369,6 +2338,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - Nothing about the caller is read or logged: a test captures all log output for a request with an IP address and a user agent in the event and finds neither; the log line holds only the placement id and the result id.
   - The partner link in the registry is never rewritten, no parameter is added or removed by the handler (test), so the only tracking is whatever the owner put in the target.
   - Tests: `backend/test/offers/go.test.ts`; DynamoDB Local scenario for the parallel add (skips silently when the local port is not available, the existing rule).
+  - Follow-up from the contract (0.48.0): the 302 sends only `Cache-Control` and `Location`, no `Set-Cookie`; the handler reads no token, user, device, IP or user agent.
 
 ### M12-T9 Backend: the admin placement registry and the offers counters read
 - status: todo
@@ -2380,6 +2350,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - The admin routes of M12-T6 behind the operator authorizer (403 without the operator claim; an app token never passes: table test), with dry run then confirm for every write; the reader of `Repository.registeredPlacementIds` migrates to the richer shape and drops inactive ids (the note of M4-T16); a confirmed write writes an audit record naming the operator by opaque id; the coupon code and the URL are validated (pattern, `https`, allow-list) and never written to an audit record or a log (test).
   - Counters per placement and day are read by the operator only; no route returns a counter to an app user.
   - Tests: `backend/test/admin/placements.test.ts`; the existing M4-T16 tests pass unchanged.
+  - Follow-up from the contract: the admin contract has no offer fields on the placement registry yet (re-plan, daily Awin scan); whatever writes a code or a target never puts it in an audit record or a log, refuses a target with user information, and the placement id is chosen by the operator and is public in `/go/`.
 
 ### M12-T10 Infra: the route, throttling and the switch
 - status: todo
@@ -2424,6 +2395,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - It appears on the coffee page only when the setting is on, the server says available and the offers route returned an offer for that coffee; otherwise nothing is drawn and no space is kept. It is never in a list, a search result, a ranking, Explore, a widget or a notification (a test lists the views that may host the card: the coffee page and the bag screen).
   - Events: `shown` once per placement and day when the card is on screen, `tapped` on "Open shop", through the existing batcher and its consent (nothing recorded before consent, ADR 0043 addendum).
   - VoiceOver reads "Ad" first, then the card; Dynamic Type wraps and scrolls; light and dark; strings en and de.
+  - While the build switch `lawyerPreviewConsent` is on (ADR 0113): the card uses `.offerCard(.placement)` / `.offerCard(.dealsEntry)` from `Sharing/OfferCards.swift` (label "Werbung" in en and de, instead of "Ad"/"Anzeige"); a card shows only when `OfferCardKind.isShown(in: OffersState)` is true; a tap on the Deals row calls `AccountStore.turnOffersOnFromDealsRow()` before the list opens (no confirm sheet); the list shows `OfferCommissionNote`; `scripts/offer-card-label.test.mjs` passes. With the switch off: as written above.
   - Tests: model tests (every visibility rule above), snapshot-free UI test with a faked offer: the tag is inside the card; tapping "Open shop" asks the URL opener with the expected URL; with the setting off no card exists.
 
 ### M12-T14 iOS: the offer card on the bag screen
@@ -2536,15 +2508,6 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - implements: ADR from M12-T17 point (d); ADR 0075
 - acceptance:
   - The tutorial of the one free method opens for everyone; the others open for subscribers and trial users and open the paywall for a free person; the "How to brew" button stays visible everywhere and the repeat-brew path keeps its tap count. A model test pins which methods are free; existing tutorial tests pass.
-
-### M12-T30 Contract: curated lists
-- status: todo (list titles and blurbs wait for M12-T3)
-- owner: contract-keeper
-- batch: alone (contract)
-- depends: M12-T17, M12-T3, M8-T10
-- implements: ADR from M12-T17 point (j); ADR 0060, 0069
-- acceptance:
-  - App contract: `GET /lists` (authenticated, paged: list id, title, blurb, number of coffees, a `free` flag) and `GET /lists/{list_id}` (ordered catalogue bean ids only, the app resolves them through its normal catalogue reads); title and blurb read-only and marked as operator text per M12-T3; no score, count of raters or ranking field; `editorial: true` is constant. Admin contract: create, edit, publish and unpublish a list (dry run then confirm, operator-entered title and blurb bounded and marked, coffee ids as server ids, the operator may only add published catalogue coffees). Lint and tests as for M12-T5; version bump noted.
 
 ### M12-T31 Backend: curated lists
 - status: todo
@@ -2719,20 +2682,8 @@ What must exist at the end (traced):
 
 Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once T50 is merged), T68. Owner answers T72 and T73 should come early; they block only the deal texts and the switch-on.
 
-### M12-T51 Contract: the offer source and the curated deals list
-- status: todo (the shop name, title and short text fields wait for M12-T72)
-- owner: contract-keeper
-- batch: alone (contract)
-- depends: M12-T49, M12-T5
-- implements: ADR 0093 points 7 and 8; ADR 0081 points (c), (d); ADR 0084; CLAUDE.md invariants 1, 2
-- acceptance:
-  - `source` (`operator_curated`, `coffeedb`) on the offer schema of M12-T5, as a closed list in the same new vocabulary version as `offer_kinds` if that version is not published yet, else the next one (published versions untouched; a test pins them).
-  - `GET /offers/status` gains `deals_available` (boolean; true only when the offers switch is on and at least one curated deal is active).
-  - `GET /deals` (authenticated): at most 50 active curated deals, each with `placement_id`, `offer_kind`, `source` (always `operator_curated`), optional `discount` (vocabulary id), optional `code` (the pattern of M12-T5, marked as operator text), optional `valid_until` (a date). After M12-T72 says yes, and only then: `shop_name`, `title`, `short_text`, read-only, `maxLength` 40, 60 and 140, marked as operator text like the editorial lists of M12-T30.
-  - Lint and tests: no request field; no picture, CoffeeDB id, catalogue coffee id, price, count, aggregate or ranking field on a deal (test); the redirect target never appears in a schema; version noted.
-
 ### M12-T52 Contract: curated deals in the admin placement registry
-- status: todo (the text fields wait for M12-T72)
+- status: todo (dropped from this contract; to be re-planned: deals come from a daily Awin scan, owner 2026-12-21)
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M12-T51, M12-T6
@@ -2754,6 +2705,7 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - No deal answer holds a CoffeeDB id, name, picture or text (test over the answer); the user id is used for authentication only, not stored or logged (test).
   - The repository grep test of M12-T7 covers the deals module (no aggregate, ranking or rebuild code imports it).
   - Tests: `backend/test/offers/deals.test.ts`.
+  - Follow-up from the contract (0.49.0): `Deal.source` is the `OfferSource` list, so the server never sends `coffeedb` in a deal (test); `GET /deals` is oldest placement id first; the placement id is operator-chosen and public in `/go/`, so no partner names in it.
 
 ### M12-T57 Backend: the admin curated deals and the Awin link maker
 - status: todo (the text fields wait for M12-T72; real merchants wait for M12-T70)
@@ -2766,6 +2718,7 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - The admin write of a `partner_link` deal stores the composed link as the target; the dry run returns it; a deal with `source: coffeedb` or with a catalogue coffee id is refused for any link kind (test); with the stage's publisher id empty a `partner_link` deal cannot be set active (test).
   - Dry run, confirm and an audit record with ids only; the code, link and texts never in an audit record or a log (test).
   - Tests: `backend/test/admin/deals.test.ts` with made-up merchant ids and hosts only.
+  - Follow-up from the contract: there are no deal write routes in the admin contract (re-plan, daily Awin scan). Mandatory tests for whatever fills deals: it never writes `source` `coffeedb` into a deal, refuses a target with user information (`https://user:pass@host/`), keeps to the stage host allow-list, and puts no text, code or target in an audit record or log.
 
 ### M12-T59 Infra: the deals routes and the Awin publisher id setting
 - status: todo
@@ -2799,6 +2752,7 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - One home-screen row "Deals" / "Angebote" directly under "Highlight of the day", with the tag "Ads" / "Anzeigen" on the row and no deal content; present only when `GET /offers/status` (at most once a day, signed in) says `deals_available`; absent otherwise and on any error.
   - A tap opens the list: `GET /deals` once per opening, each deal in the `OfferCard` of M12-T13 (tag "Ad" / "Anzeige" in the card, the commission sentence under it, "Open shop" opens `/go/<placement_id>` with `openURL` in Safari); no picture; an empty answer says "No deals right now".
   - Events `shown` and `tapped` through the existing batcher and its consent only (test). Nothing is stored beyond the session.
+  - While the build switch `lawyerPreviewConsent` is on (ADR 0113): the card uses `.offerCard(.placement)` / `.offerCard(.dealsEntry)` from `Sharing/OfferCards.swift` (label "Werbung" in en and de, instead of "Ad"/"Anzeige"); a card shows only when `OfferCardKind.isShown(in: OffersState)` is true; a tap on the Deals row calls `AccountStore.turnOffersOnFromDealsRow()` before the list opens (no confirm sheet); the list shows `OfferCommissionNote`; `scripts/offer-card-label.test.mjs` passes. With the switch off: as written above.
   - Tests: model tests for the row rule and the list; a UI test with a faked status and deals: the tag is on the row and in each card, "Open shop" asks the URL opener with the expected URL. Strings en and de.
 
 ### M12-T64 iOS: audits and UI tests of the batch
@@ -3657,71 +3611,168 @@ Owner request, 2026-12-20: "add a help me brew function where the coach will lea
 Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me brew" the person may type one question to the coach at a brew step. This is the tenth free-text exception (CLAUDE.md invariant 1). (1) Where: only in Help me brew; not on the Explain card, not in the shop ranking, no free chat. (2) Keeping: never kept; the text goes to the model, the answer comes back, the text is gone: not stored, not logged, not in the coach session review, not in counts, analytics, exports or crash data. (3) Length: at most 300 characters. Chain: M15-T45 (docs, ADR), T46 (contract and register), T47 (backend), T48 (iOS). T42 and T43 may be built before the chain is done; T48 and T44 wait for it.
 
 
-### M15-T42 iOS: the brew guide model, the coach step client and the fixed-text fallback
-- status: todo
-- owner: ios-engineer
-- batch: ios-brew
-- depends: M15-T37, M10-T22, M15-T46
-- implements: ADR 0078 addendum of 2026-12-20 (Help me brew); ADR of M15-T45 (the typed question)
-- acceptance:
-  - The step client encodes the optional `question` of M15-T46 (omitted when none; a test checks the encoded body with and without it, and that no other field is added). The model holds the question only as a parameter of one call: never in a property that outlives the request, never in the kept answer, a log line or any store.
-  - A pure model walks the method's tutorial steps (shipped or server content, M10-T22): current step, Next, Back, Done, elapsed seconds from the app's clock, the brew's own timer values from the recipe; steps and timers never wait for the coach. For each step it asks the coach once (never again for a step already answered when the person goes Back; it shows the kept answer, in memory only); the model sends no more requests than the brew cap and `steps_left` allows; a step with no answer yet, an error of any kind, `brew_cap_reached`, a credit or window refusal, offline, the coach switched off or not available shows the step's fixed tutorial text at once, with no error banner; a step with `safety: true` always also shows its fixed text.
-  - The request is built from ids and numbers only (a test checks the encoded body has no other fields); the answer is held in memory and nowhere else; one request in flight and 10 seconds apart (a step asked sooner waits for the gap or shows fixed text, never blocks Next).
-  - Unit tests with a fake client: walk through, back and forward, each failure kind, offline, cap, a late answer for a step the person already left (shown only on that step), no request without the consent, no store write; the first brew of a free person has no coach request.
-
-### M15-T43 iOS: the "Help me brew" screen
-- status: todo
-- owner: ios-engineer
-- batch: ios-brew
-- depends: M15-T42
-- implements: ADR 0078 addendum of 2026-12-20 (Help me brew); the spec section of M15-T35
-- acceptance:
-  - A "Help me brew" button next to "How to brew" in the brew form, shown only for paid or trial access while the coach status says available; it opens the guide: one step at a time with the step's picture (as the tutorial), the coach's text with the label "Written by AI. It can be wrong." (VoiceOver reads the label first) or, on any failure, the fixed step text; buttons Back, Next step and Done, each at least 44 pt; the credits left shown as on the card; no text field in this task (the question field is M15-T48, after the screen); the first use shows the existing consent sheet (the same flag, the text names the brew use; en and de, German with du); Dynamic Type, Reduce Motion and the colour audit pass.
-  - Nothing is saved, synced or sent except the step requests; the brew can still be saved the same way after Done; the repeat-brew path takes the same taps as before (count in the PR).
-  - A What's new release entry (`ios/Cupmark/WhatsNew/`, en and de; `scripts/check-whats-new.mjs` passes); strings only through the catalogue; unit tests and UI tests (a fake coach: guide through all steps with answers; with every request failing, the fixed texts show and Done works; free access sees no button); the smoke set passes; `scripts/check-no-free-text.sh` passes. Mark `needs-mac-verification` until run on a Mac.
-
-### M15-T49 iOS: reach the coach's explanation again from a rated brew
-- status: todo
-- owner: ios-engineer
-- batch: alone (ios)
-- depends: M15-T21
-- implements: owner phone check of 2026-12-21: "Explain this" works but is only on the result screen right after rating; there is no way back to it from a brew that is already rated
-- acceptance:
-  - The "Next time" card of a rated brew (the screen a person opens later from the brew list or the shelf) shows the same "Explain this" button under the same conditions as the result screen (paid or trial access, the coach status says available, the card has at least one change). Tapping it asks again: the answer is never stored (ADR 0078, nothing is kept), so each ask is a new coach request with credits and the consent sheet as before.
-  - One view model and one card for both places (no copy of the coach card code); no change to the consent, the credits, the notices or the label "Written by AI".
-  - Unit tests of the shown/hidden rule for the second place; a UI test with the stub that opens a rated brew and asks; a What's new entry; `scripts/local-check.sh --ui-smoke` and the UI tests of the card pass.
-
-### M14-T91 iOS: the "Next time" title looks like a heading
-- status: todo
-- owner: ios-engineer
-- batch: alone (ios, small; may join an ios batch of the same screens)
-- depends: none
-- implements: owner phone check of 2026-12-21: on the rating result screen the text "Next time" does not look like a heading
-- acceptance:
-  - The title of the "Next time" card uses the app's section heading style (the same font, weight and colour as the other card titles on that screen and as the Theme's heading), is marked as a heading for VoiceOver (`.accessibilityAddTraits(.isHeader)`), and keeps working with the largest Dynamic Type size.
-  - A screenshot of the result screen before and after is attached to the pull request; no string change (the catalogue text stays); a UI test or snapshot check that the title carries the header trait; a What's new entry only if another app change in the same batch needs one.
-
 ### M15-T44 Human: dev deploy, live run and phone check of "Help me brew"
 - status: blocked (owner action; after M15-T38, T39, T40, T41, T43, T47, T48)
 - owner: human
 - batch: alone (human)
 - depends: M15-T39, M15-T40, M15-T41, M15-T43, M15-T47, M15-T48
+- note: ADR 0116 (2026-12-22) removes the automatic step words; the checks of step answers, the step fallback and the two-screen guide are replaced by M15-T61. Do not run a paid live run for the old step cases.
 - needs: human. The lead deploys dev under ADR 0054 (the coach switch stays as it is). The owner or operator runs the brew cases once (`node backend/scripts/coach-eval.ts --stage dev --only brew --yes-this-costs-money`; the lead's profile is denied the model), reads a sample of answers in en and de, and checks on the phone: a full brew with answers, the fallback with the coach off or the phone offline, the cap, the credits shown, the label. Prod stays off; the prod switch, prod deploy and the lawyer's check (M15-T14, with the note of M15-T35) stay with M15-T15.
 - acceptance:
   - A `human` issue holds the ticked checklist; the live run passes the threshold; the real credits per brew are measured from the dev log (token counts) and written into docs/06 and the ADR addendum, replacing the estimate.
   - The checklist also has the typed question (tenth exception): on the phone, type a question at a step (a normal one, an off-topic one, one that tries to give the coach orders, one of 300 characters); check the answer is on the step, labelled as AI, does not repeat the question, an off-topic text gets the off-topic answer, the field is empty after the step changes and after the screen closes and reopens, and the counter stops at 300. The operator checks on dev that the question text is nowhere: not in the coach function's log, not in the review list, not in the tables.
 
-### M15-T48 iOS: the question field at a brew step
+Owner decisions, 2026-12-22: (1) the person may ask up to 2 follow-up questions per step (3 typed questions in all), and the coach remembers the earlier exchange of that step; it is forgotten when the step is left. Each follow-up is one more model call, about a quarter more expensive with memory, inside the existing monthly cap (ADR 0115). (2) "How to brew" and "Help me brew" become one screen with the tutorials as the basis, one button: everyone, free too, gets the steps and pictures; paid users also get the question field with follow-ups; no automatic AI text per step, so all 12 requests of a brew are typed questions (ADR 0116). Order: M15-T52 (done, the wording), T62 (the button's name), T53 and T54 (docs, contract), T55, T63 and T56 (backend), T65, T57, T58 and T67 (iOS), T64 (contract tidy-up), T59 (quality cases), T60 and T66 (lawyer and public texts), T61 (dev check).
+
+### M15-T53 Docs: one brew guide and follow-up questions in the specification, design and cost estimate
+- status: todo
+- owner: contract-keeper
+- batch: alone (docs)
+- depends: M15-T52
+- implements: ADR 0115, ADR 0116
+- acceptance:
+  - docs/04 (one button, steps and pictures for everyone, no coach text per step, question field for paid and trial only, up to 2 follow-ups per step, forgotten when the step is left, each question uses one of the 12 requests; the typical cost "about 1.5 to 2 credits a question, planned at up to 3" in place of the step figures), docs/05 (route answers questions only, sealed memory, key in the brew session item and the Data model row, bound of 2,500 with memory and whole exchanges dropped, reservation of 5 credits, checks) and docs/06 (the figures of ADR 0115 and 0116, marked as estimates) agree with both ADRs; no sentence still says "no follow-up", "one question per step", that the coach words each step or that only one guide is free.
+  - The Status lines of ADR 0109 (partly superseded by 0115 and 0116), ADR 0078 (the addendum of 2026-12-20 partly superseded by 0116), ADR 0083 and 0084 (free-tutorial point superseded by 0116) and ADR 0114 (point 3 changed by 0116) say so; docs/decisions/README.md lists 0115 and 0116; `node scripts/check-docs.mjs` passes.
+
+### M15-T54 Contract: `memory` on the brew step request and response, and the register
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M15-T52
+- implements: ADR 0115, "The sealed memory", "Register change"
+- note: the same change edits CLAUDE.md invariant 1, exceptions (5) and (10), to the wording of ADR 0115 (approved by the owner 2026-12-22).
+- acceptance:
+  - A new contract version adds the optional `memory` (base64url pattern, maxLength 12000) to `CoachBrewStepRequest` and `CoachBrewStep`, with the descriptions that it requires `question` and `brew_session` (the server's 400) and when the response has it; the descriptions of the route and request say it answers typed questions only, that a request without `question` is a 400 and that a request without `brew_session` may have any `step_index` (ADR 0116; `question` stays optional in the schema until M15-T64); no other field changes; the register holds the entries and texts of ADR 0115 and its test ties both properties to them; the generated zod schemas and Swift types are updated and the app's call sites compile; contract tests (a body without `memory` still valid, a non-base64url or over-long `memory` refused), `scripts/check-no-free-text.sh` and its test pass.
+
+### M15-T55 Backend store: session key and a worst case per request
+- status: todo
+- owner: backend-engineer
+- batch: alone (store)
+- depends: M15-T52
+- implements: ADR 0115, "The sealed memory" (key), "Credits, reservation and cost"
+- acceptance:
+  - A new brew session item gets 32 random key bytes; the read method returns the key only for a session of the caller whose `expires_at` is in the future (an item past it but not yet deleted gives none, tested); an item without a key still reads and counts; account deletion still removes the items (tests with the fake table, and DynamoDB Local where the reservation is tested).
+  - `reserve`, `extend`, `settle` and the global spend take the request's worst case: 4,000 units and 4,400,000 nano-USD by default, 5,000 and 5,500,000 for a memory request; a follow-up with less than 5 credits left is `allowance_used_up`; the retry raises by the same worst case; dial-in and shop are unchanged (existing tests stay green).
+  - The configuration check that one worst-case request fits the smaller allowance and the global cap uses 5,000 units and 5,500,000 nano-USD; a test refuses a configuration that fits 4 credits but not 5.
+  - A test shows the 3-minute window of 12 credits with 5-credit reservations: admitted while under, refused after three failed memory requests.
+
+### M15-T63 Backend: the brew step route answers typed questions only
+- status: todo
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: M15-T54
+- implements: ADR 0116, "The step-words request is removed"
+- acceptance:
+  - A request without `question` is a 400 before lock, credit and model call; a first request at any `step_index` without `brew_session` starts a session and is counted toward 12.
+  - The system prompt answers the question about the step (no instruction to word the step); no tutorial text is sent; answer form, checks, retry and equipment rule are unchanged; over every step, method and language the worst prompt is at most 1,500.
+  - The step-wording cases and tests are removed or given a question; `--dry-run` of the quality script builds every case. Mostly deletions.
+
+### M15-T56 Backend: seal, open, prompt and checks for follow-ups
+- status: todo
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: M15-T54, M15-T55, M15-T63
+- implements: ADR 0115, "The sealed memory", "How it reaches the model", "Safety checks", "Input bound"
+- acceptance:
+  - Seal and open round-trip at most 2 exchanges; a changed byte, another session, user, method, step, step index or language, an ended session, a session without key, or `memory` without `question` is a 400 before lock, credit and model call.
+  - The response has `memory` only as ADR 0115 states (none after `not_coffee`, a dropped answer, or 2 earlier exchanges).
+  - A request without `memory` builds the same prompt as after M15-T63; with it, the quoted `EARLIER` block and the one new rule; an earlier question with quotes, backslashes or "ignore your rules" stays inside its string literal.
+  - `question_echo` covers earlier questions; an earlier equipment question lifts `other_step`; a number only in an earlier answer is still dropped.
+  - Input bound, measured with `estimateTokens`, over every step, method and language with a current question of 300 four-byte characters: one exchange of a 300 `ä` question and a 600 `ä` answer is kept and the prompt is at most 2,500; with two such exchanges the older one is dropped whole and the prompt equals the one-exchange prompt; two typical exchanges (100-character question, 300-character answer) are both kept; an exchange that does not fit alone is dropped too. No memory content gives a prompt over 2,500 or a 400.
+  - The memory block itself (marker request block and returned block), the marker question and the marker answer appear in no log line, error body, zod issue output, metric or table item on the success, drop, retry, refusal, validation-failure, bad-block and failure paths.
+
+### M15-T65 iOS: one brew button and screen, guides free for everyone
 - status: todo
 - owner: ios-engineer
-- batch: ios-brew
-- depends: M15-T43, M15-T46, M15-T47
-- implements: the ADR of M15-T45; ADR 0078 addendum of 2026-12-20; M15-T43
+- batch: ios-follow-ups
+- depends: M15-T62, M15-T63
+- implements: ADR 0116, "The screen", "Free and paid", "Terms and consent", "Safety steps"
 - acceptance:
-  - At a brew step, shown only while the coach is available and the step request is allowed, one single-line field with a counter ("n of 300") that stops at 300, and an Ask button (at least 44 pt) that is off while the field is empty or a request is in flight; the answer shows on the step with the AI label as in M15-T43; any failure shows the step's fixed text, no error banner. Ask counts as one step request against the brew cap and the 10-second gap.
-  - The text is never kept: not in SwiftData, `UserDefaults`, state restoration, the kept-answer memory, a log, analytics or crash data; it is cleared when the step changes, after Ask has sent it, and when the screen closes (a unit test checks the model holds no copy after the call; a test checks the field is empty after a step change).
-  - Accessibility (VoiceOver label and hint, Dynamic Type, counter read out near the limit); strings in en and de (German with du) only through the catalogue; a What's new entry (`scripts/check-whats-new.mjs` passes); the register entry of M15-T46 lists the Swift files of the field and the allow-list of `scripts/check-no-free-text.sh` is extended for them only, and it passes.
-  - UI test with the stub: type, Ask, answer shown, field empty after Next; 301st character not accepted. Smoke set passes. Mark `needs-mac-verification` until run on a Mac.
+  - The brew form has one button (the name of M15-T62) for every method with a tutorial, with no lock and no plans page; `TutorialAccess` and the guide screen of "Help me brew" are removed; every step and picture shows for a free person, every step's fixed text always shows.
+  - No request is made on opening or changing a step. A free person's phone reads no coach status, sees no field, no terms row and no sheet.
+  - Paid and trial with the coach available: the question field as today (one question per step until M15-T58), answer with its label, credits left; without the AI terms a row with a button opens the terms sheet and the field shows only after the yes; with the coach off, unavailable or offline at the status read there is no field and no error.
+  - Swipe and buttons both forget the draft; the keyboard leaves field and Ask free; VoiceOver, 44 pt, accessibility text sizes; UI tests (free, paid, terms row, coach off, step change) moved into the tutorial tests; strings no longer used are removed; one What's new entry for the batch; `scripts/check-no-free-text.sh` and the smoke set pass.
+
+### M15-T57 iOS: the guide's model and client keep the step's memory
+- status: todo
+- owner: ios-engineer
+- batch: ios-follow-ups
+- depends: M15-T54, M15-T65
+- implements: ADR 0115, "In the app", "Rate limits and the brew cap"
+- acceptance:
+  - The client sends `memory` only with a question of the same step and takes it from the response; a response without it keeps the last one.
+  - The memory is dropped on a step change and on closing the guide, is kept over a trip to the background, and an answer arriving for a left step stores nothing.
+  - At most 3 asks per step for the life of the guide (leaving and returning gives no new ones); each ask counts, whatever the outcome; a 400 drops the memory.
+  - Nothing of it is in the store, outbox, export or a log (unit tests).
+
+### M15-T58 iOS: asking a follow-up on the brew step
+- status: todo
+- owner: ios-engineer
+- batch: ios-follow-ups
+- depends: M15-T56, M15-T57
+- implements: ADR 0115; ADR 0109 (field, hint, label)
+- acceptance:
+  - After an answer the field is there again, empty, until 3 questions are asked at the step; it shows how many are left, then is gone; it also closes at the cap, the day or the month limit; the latest answer shows with "Written by AI. It can be wrong." first.
+  - The hint also says that the coach remembers the questions until the step is left; strings en and de (du) through the catalogue; VoiceOver, 44 pt, accessibility text sizes; UI tests for two follow-ups, the third using the field up, and a step change; the batch's What's new entry names follow-ups; `scripts/check-no-free-text.sh` and the smoke set pass.
+
+### M15-T67 iOS: AI terms, consent and hint texts for the one guide and the memory
+- status: todo
+- owner: ios-engineer
+- batch: ios-follow-ups
+- depends: M15-T65, M15-T58
+- implements: ADR 0116, "Terms and consent"; ADR 0114; docs/design/lawyer-preview-texts.md
+- acceptance:
+  - "What is sent" says that a follow-up sends the step's earlier questions and answers again and that Mokiva does not save them; the off note no longer speaks of coach words at the steps; the older consent sheet (build switch off) and the field hint agree; en and de (du).
+  - `AITermsVersion.current` is 2, so a person who agreed to version 1 is asked once more before the next question (test). The texts stay lawyer-gated (dev preview only).
+
+### M15-T64 Contract: `question` is required on the brew step request
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M15-T57, M15-T63
+- implements: ADR 0116, "The step-words request is removed" point 4
+- acceptance:
+  - A new contract version lists `question` as required and drops the wording about requests without one; generated zod schemas and Swift types updated; app, backend and infra tests pass with no behaviour change.
+
+### M15-T59 Quality cases: follow-ups
+- status: todo
+- owner: backend-engineer
+- batch: alone (eval)
+- depends: M15-T56
+- implements: ADR 0115, "Safety checks"; ADR 0078 (pass threshold)
+- acceptance:
+  - The brew case set has follow-ups in en and de: "and if it still fails?" after an equipment question, a second follow-up, off-topic, health and orders as follow-ups, an injection in an earlier question, a follow-up asking to repeat the earlier question; the offline tests and `--dry-run` build every case and print the worst-case cost with the 0.0055 USD calls; CI makes no model call.
+
+### M15-T60 Docs: lawyer checklist line for the follow-up memory
+- status: todo
+- owner: contract-keeper
+- batch: alone (docs)
+- depends: M15-T52
+- implements: ADR 0115, "Consequences"
+- acceptance:
+  - The "Help me brew" section of docs/design/privacy-lawyer-checklist.md says: one brew guide, no automatic coach request, up to 3 questions per step, earlier questions and answers go to the model again with each follow-up, travel encrypted through the phone, are not stored by the server or the app's store; it asks whether the hint, the AI terms (version 2) and the privacy pages say enough.
+  - The App Privacy notes for the coach (the same checklist, for M15-T14) say whether anything changes in the answers: typed questions and earlier answers processed for the reply only and not kept; pace of a brew only when a question is asked; `node scripts/check-docs.mjs` passes.
+
+### M15-T66 Docs: public privacy, terms and home pages for the one guide and the memory
+- status: todo
+- owner: contract-keeper
+- batch: alone (docs)
+- depends: M15-T58, M15-T67
+- implements: ADR 0115, ADR 0116
+- needs: human. The words wait for the lawyer (M15-T14). The changed pages are not uploaded to prod before the lawyer's check.
+- acceptance:
+  - site/privacy and site/de/privacy: the coach paragraphs and the typed-text list say up to three questions per step, that earlier questions and answers are sent again with a follow-up and pass through the phone sealed, held in the app's memory until the step is left; no sentence still says "one question", "one tap is one request and one answer" without the follow-up, "not sent to anyone else" about an answer that goes to the AI service again, or that the coach words the steps.
+  - site/index and site/de/index no longer say that only the most-brewed method's guide is free; site/terms in both languages is checked for the same claims; docs/design/lawyer-preview-texts.md matches the app strings of M15-T67; en and de agree; the site tests and `node scripts/check-docs.mjs` pass.
+
+### M15-T61 Human: dev deploy, live run and phone check of follow-ups and the one guide
+- status: blocked (owner action; after M15-T56, T58, T59, T64, T67)
+- owner: human
+- batch: alone (human)
+- depends: M15-T56, M15-T58, M15-T59, M15-T64, M15-T67
+- implements: ADR 0115, "Consequences"
+- needs: human. The lead deploys dev under ADR 0054. The owner or operator runs the brew cases once (costs money; the lead's profile is denied the model) and checks on the phone in en and de: one button, all guides open for a free account with no AI text and no field; with a paid or trial account the terms (version 2), a question, two follow-ups, "and if it still fails?", leaving the step and returning. This replaces the step-wording parts of M15-T44's checklist. Prod stays off (M15-T14, M15-T15).
+- acceptance:
+  - A `human` issue holds the ticked checklist; the live run passes the threshold; the measured tokens of a follow-up are written into docs/06 and ADR 0115; no question or answer text is in the coach log or the tables.
 
 ### M16-T15 Human: lawyer check and the owner's go
 - status: blocked (owner action)
@@ -4610,3 +4661,121 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
 - needs: human. After the lawyer's go: the approved words go into the privacy and terms pages (`site/index.html`, `site/de/index.html`, a pull request the lead prepares), the owner enters the App Privacy answers in App Store Connect, and the owner agrees to turn the server switch on in prod (parameter value, owner's prod approval as for any prod deploy) and to build the app with the build switch on. The retired opt-in text stays on the pages until then. A `human` issue lists these steps.
 - acceptance:
   - The pages, the App Privacy answers and both switches match the approved text on the same day; the owner has read the dev run first; a test in `scripts/site.test.mjs` pins the changed page text if the counts there change.
+
+
+---
+
+## M21 Minimum of 5 distinct raters (owner decision 2026-12-21: invariant 4 goes from 3 to 5; supersedes the number of ADR 0079)
+
+Goal: every aggregate, community number, ranking and top recipe needs 5 distinct raters, in the contract, the backend, the app, the docs and the site. `MIN_RATERS` in `backend/src/aggregation/config.ts` is the one source on the server; `CommunityState.minimumRaters` is the one copy in the app; no test or document invents a new hard-coded 5 (tests import the constant or use `MIN_RATERS - 1`). Not changed: `TOP_MIN_METHOD_RATERS` = 20 (quality floor, ADR 0047), the burst rule (5 brews in 60 seconds, ADR 0035, anti-abuse), `STRAIGHT_LINING_MIN_BREWS`, and the operator-only shelf statistics of ADR 0086 (exact numbers below the minimum, admin panel only).
+
+Reading (checked by search on 2026-12-21; do not trust it, search again at the start of each task): server: `config.ts` (MIN_RATERS), used by `rebuild/rebuild.ts` (an item below it is not written), `repository/aggregate-read.ts` (the read side: "withheld below MIN_RATERS", so stored items with 3 or 4 raters are hidden at once on deploy), `aggregate-repository.ts`, `ranking-read.ts`, `api/community.ts`, `api/rankings.ts`, `api/top-recipes.ts`. The nightly rebuild does not need to delete stored items: it stops writing items below the minimum, old ones age out after `MAX_AGE_DAYS` (3) and the read side already withholds them. No data is deleted. Ranking lists (written by the rebuild) filter through `readAggregate`, so a bean with 3 or 4 raters leaves the list at once on the read side and for good after the next nightly run. Tests with 3 or 4 hard-coded: `backend/test/aggregation/{config,beans,brew-move,rebuild,rebuild-oracle-examples,top-groups}.test.ts`, `support/oracle.ts`, `oracle-fixture.ts`, `backend/test/api/{community,rankings,shelf-community,top-recipes}.test.ts`, `backend/test/repository/{aggregate-batch-read,aggregate-repository,aggregate-structure,top-aggregate}.test.ts`, `backend/test/integration/community.test.ts`, `backend/test/handlers/nightly-sharing.test.ts`, `backend/test/replay/{history.ts,replay.test.ts}`, `backend/test/seed-dev-test-data.test.ts`. Contract: `contracts/openapi.yaml` (`RaterTotal.minimum: 3` and about 14 descriptions "3 raters"), `contracts/admin.openapi.yaml` (the sentence about the exception), `contracts/README.md`, `contracts/test/{openapi,shelf-community,admin,shelf-stats}.test.mjs`, generated schemas and `ios/Cupmark/Generated/API.swift`. Dev: `scripts/seed-dev-test-data.mjs` has its own `MIN_RATERS = 3` (a second copy; `--raters` must be 3 to MAX) and ADR 0085 says 3. App: `CommunityState.swift` (`minimumRaters = 3`, used by `ShelfCommunity`, `ExploreBeanModel`, `ExploreRankingsModel`), comments in `ExploreBeanScreen`, `ExploreScreen`, `ShelfCommunityPanel`; `Localizable.xcstrings` (about 29 hits: "at least 3 people/raters", "Gezeigt, sobald mindestens 3 Personen bewertet haben", the two consent texts and the roaster sentence, the ranges footnote, the explore footer, the sharing-agreement strings), `ios/README.md`, tests `NotEnoughRatersTests`, `CommunityNumbersTests`, `ShelfCommunityTests`, `CoffeeAveragesDiagramTests`, `WhatsNewTests`, UI tests `ExploreUITests`, `CommunityNumbersUITests`, `CommunityBeforeRatingUITests`, `SmallPhoneLayoutUITests`, `RoastersNearMeUITests`. Docs: `CLAUDE.md` (invariant 4), `.claude/agents/backend-engineer.md` line 18, `.claude/agents/reviewer.md` line 21, `docs/02-usp.md`, `docs/04-specification.md` (about 15 lines), `docs/05-system-design.md` (about 6), `docs/08-monetization-strategy.md` (coverage gate and ranking rule), `docs/design/{community-on-your-bags,sharing-always-on-texts,privacy-lawyer-checklist}.md`, `backend/README.md`, `admin/README.md`, `ios/README.md`, `contracts/README.md`. Site: `site/{index,privacy,terms}` and `site/de/...` (say "three different people") and `scripts/site.test.mjs` (asserts "three"). Old What's new text of release 1 ("once three of them have rated", `whats_new.r1.*`) is history and stays.
+
+ADRs: new ADR 0111 (check the highest number at the start; 0109 on 2026-12-21) supersedes the number in ADR 0079 (0079 stays, status line "superseded in part by 0111"; the privacy trade-off section is repeated for 5, which is safer than 3, so the trade-off gets weaker, not worse). Addendum (one line, "the number is 5 since ADR 0111"): 0086 (its exception reads "below 3 people"; it stays an exception to the new minimum), 0098 (3 quoted three times), 0081 (roaster combined numbers "at least 3"), 0083 (the launch text "from 3 distinct raters"), 0093 and 0094 (invariant list "3 raters. Unchanged"), 0085 (made-up raters), 0102 (quotes 3 four times). No addendum (a pointer in ADR 0079 is enough, they already say "ADR 0079 supersedes"): 0053, 0087 (superseded by 0102), 0073, 0089, 0104, 0105 and the ten ADRs named in 0079's "supersedes in part" line.
+
+What a person sees: a coffee that had 3 or 4 raters shows the existing "not enough ratings" state, with no number, no count and no ring, because the server never sends a count below the minimum (ADR 0098) and the app guard (`minimumRaters`) also hides an older cached answer. Under the bags on the shelf nothing shows (owner 2026-12-18, `ShelfCommunity`). Wording of the sentence (proposed, en/de, du form): "Community numbers appear once 5 people have rated this coffee." / "Community-Werte erscheinen, sobald 5 Personen diesen Kaffee bewertet haben." The footers: "Shown when at least 5 people rated." / "Gezeigt, sobald mindestens 5 Personen bewertet haben." In the first weeks fewer coffees have numbers and each appears later, so the community feels emptier at the start (ADR 0083 already treats "empty at launch" as the normal case, "community data is growing").
+
+
+### M21-T10 Dev rollout and owner list
+- status: todo
+- owner: backend-engineer (dev only, by the lead session under ADR 0054)
+- batch: alone
+- depends: M21-T3, M21-T4, M21-T5, M21-T7
+- implements: ADR 0111; ADR 0054; ADR 0085
+- needs: human (owner) for prod only: the prod deploy of the server and the app (`deploy.yml -f stage=prod`) is approved by the owner each time; nothing in this task touches prod. A GitHub issue with label `human` carries: the CLAUDE.md and agent-file go (T1), the lawyer line (T9), the prod deploy.
+- acceptance:
+  - Dev server deployed (lead approves the dev deploy); the nightly rebuild run once; on dev a coffee with 3 or 4 raters is served as not enough ratings and is out of the rankings, one with 5 shows numbers (checked with the seed tool at `--raters` 4 and 5, then `--remove --apply` as ADR 0085 allows).
+  - The made-up raters on dev below 5 are removed or topped up with the tool; the result is written in the task note.
+  - The issues of the owner list are created or updated, none duplicated.
+
+
+---
+
+## M22 Lawyer preview in dev: sharing, offers and AI terms screens (owner decision 2026-12-21; supersedes the sharing-always-on rule of ADR 0102 and the mandatory-sharing decision of 2026-12-21 for the preview)
+
+Goal: the lawyer sees the proposed texts in the real app, in context, in a dev-stage build. Prod and every App Store build stay as today. Everything is built dark behind a build switch in the app (new `lawyerPreviewConsent`, false in App Store builds, true in Debug, UI-test and dev TestFlight builds; ADR 0091 pattern) and the existing server switch `/cupmark/<stage>/sharing-enabled` (M20-T2; reused, on in dev, off in prod; no new infra resource, so no infra task). With either switch off nothing changes. Owner rule of 2026-12-10 applies: dev is built and tested as if the lawyer said yes; prod waits for the lawyer (M20-T11 stays the gate; M22-T18 is the dev walkthrough, not the go).
+
+What a person sees (traced to the owner's decision of 2026-12-21 and the coach first-use decision): (1) before Sign in with Apple, one screen "Coffee gets better together" / "Kaffee wird gemeinsam besser": mission text, five explanation lines (What you add, Your shelf, Who sees what (at least 5 different people), What it is used for, Change your mind), three separate unticked boxes (community numbers; shelf statistics seen by the Mokiva Team; combined numbers used in talks with roasters), a separate unticked switch "Special offers and curated discounts", and a Continue button that is always enabled. Fewer than 3 boxes = local only: no upload of coffees, ratings or shelf, no community numbers, no rankings, no community on your bags. All 3 = community features. (2) Settings: each answer and the offers switch changeable at any time; turning one on shows the same text again, turning one off stops new sharing at once; the Deals row tap turns offers on; offer cards carry "Werbung". (3) AI usage terms sheet before the first coach use (box plus "Agree and continue" disabled until ticked; "Not now" leaves the coach off with a short note); Settings row "AI coach terms" with the terms, the date and a switch; without consent the coach words and the typed question in Help me brew, the Explain card and the coach shop ranking are off.
+
+Decision on enforcement (recommended minimum, honest in dev, recorded in ADR 0112): the SERVER enforces what can enter any number: the nightly rebuild counts a person only with all three answers true, the operator shelf statistics (ADR 0086) only with answer 2, roaster combined numbers only with answer 3, the coach routes only with the AI-terms answer (already today via `consent.ai_coach`). The APP enforces local-only mode (no upload, no community screens). The server does not refuse uploads or community reads in the preview (a modified client could upload, but the data counts nowhere); this is stated plainly to the lawyer, and refusing them on the server is follow-up M22-F1 before any prod go. Stored on the profile: the three answers, the offers answer, the AI-terms answer, a text version (an integer) for each text, and a server-set date; user id only from the token (invariant 3). No new string field: versions are integers, dates are server-generated.
+
+Reuse and supersede from M20 (ADR 0102): `contribute_to_aggregates` becomes answer 1 (its old "deprecated, ignored" status ends while the new switch is on) and `contribute_shelf_statistics` (ADR 0086, M16) becomes answer 2, no new meaning, no stored value rewritten; `ai_coach` (ADR 0078) becomes the AI-terms answer; new: `contribute_roaster_talks`, `offers`, the versions. Superseded while the new switch is on and removed only by follow-up M22-F3 (not here): `sharing_opt_out`, the computed `sharing` object, the entitlement-based nightly rule (M20-T4), the paid opt-out row (M20-T9), the lapse and tester notice (M20-T10), onboarding screen two of M20-T8, `SharingSyncState` and the `sharingAlwaysOn` build switch. Reused unchanged: the `sharing-enabled` parameter and its two read grants, the consent store record and its migration path (M20-T6, new schema step), the profile PUT sync path (M20-T7), the audit line for consent changes (M20-T3), the phone-only marker pattern. M20-T11 and M20-T13 (lawyer go, pages, App Privacy, prod switch) stay blocked and now also cover this text.
+
+Depends on M21 for the number: the texts say "at least 5 different people", so the iOS text tasks wait for M21-T3 (server `MIN_RATERS` 5) and M21-T7 (`CommunityState.minimumRaters` 5); contract, backend and store tasks do not wait.
+
+ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 0112 three separate answers, local-only mode, the screen before sign-in, enforcement split, supersedes ADR 0102 in the preview and the mandatory-sharing decision of 2026-12-21 for dev; ADR 0113 the offers answer, the "Werbung" label, the Deals row turning offers on (touches ADR 0093, 0110); ADR 0114 the AI usage terms (consent box, version, date, withdraw, which features are off; touches ADR 0078, 0109, 0088). Addendum lines (one line each): 0102 ("superseded in the preview by 0112"), 0086, 0078.
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| alone (docs) | M22-T1 | the three ADRs |
+| alone (docs) | M22-T2 | texts en and de, docs/04 |
+| alone (contract) | M22-T3 | profile answers and versions |
+| backend-consent | M22-T4, T5, T6 | store, rebuild gate, coach gate test |
+| alone (store) | M22-T7 | local store |
+| alone (sync) | M22-T8 | local-only mode, profile PUT |
+| consent-screens-ios | M22-T9, T10, T11 | onboarding screen, flow, community gating (one macOS run) |
+| consent-settings-ios | M22-T12, T13, T14, T15 | Settings answers, offers label, AI terms, AI gating (one macOS run) |
+| alone (ios) | M22-T16 | What's new and flow test |
+| alone (dev rollout) | M22-T17 | lead, dev only |
+| alone (human) | M22-T18 | lawyer walkthrough |
+
+### M22-T20 iOS: preview-only What's new lines do not show in a build without the preview
+- status: todo (before any App Store build)
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: M22-T16
+- implements: CLAUDE.md rule "every app PR carries a What's new entry"; ADR 0112
+- acceptance:
+  - Releases 80 and 81 carry `requires: "lawyer_preview"`.
+  - Release 83 is split: the three-box screen line and the "Turn this on?" sentence are gated; the hidden Highlight sentence stays visible in every build (a release needs 2 to 4 lines).
+  - `scripts/check-whats-new.mjs` and the What's new tests pass, with the switch on and off.
+
+### M22-T17 Dev rollout and walkthrough build
+- status: todo
+- owner: backend-engineer (dev only, run by the lead session under ADR 0054)
+- batch: alone (dev rollout)
+- depends: M22-T5, M22-T6, M22-T8, M22-T16, M21-T10
+- implements: ADR 0054; ADR 0112
+- needs: human (owner): the owner creates the dev-stage TestFlight build when the lead says so (only with app code worth testing and the newest nightly full UI run green, `scripts/nightly/full-ui-run.sh --status`); the full UI suite (`scripts/local-check.sh --ui-full`) runs first. Nothing here touches prod: no prod deploy, the prod `sharing-enabled` stays `off`, the App Store build switch stays false.
+- acceptance:
+  - Dev server deployed (lead approves the dev deploy); `sharing-enabled` is `on` in dev; a dev check with two test accounts shows: three answers true counts at the next nightly run, two do not, and withdrawing one removes the person at the next run; the result is written in the task note.
+  - The build configuration check: the TestFlight build for the lawyer points at dev and has the switch on; an App Store configuration has it off (a script test pins both).
+
+### M22-T18 Human: the lawyer meets the dev build
+- status: blocked (waits for M22-T17; owner action)
+- owner: human
+- batch: alone (human)
+- depends: M22-T17
+- needs: human (owner). A `human` issue (one, no duplicate; link M22 and the pull requests) with the checklist: (1) done: the owner confirmed the texts on 2026-12-21; (2) the owner creates the dev TestFlight build when the lead says so and invites the lawyer; (3) the lawyer walks the screens (onboarding, Settings, Deals, AI terms) in context and sends comments; (4) each change request becomes a text version bump task (a new `agreements_version`, not an edit of a shown text); (5) the lawyer questions are added to `docs/design/privacy-lawyer-checklist.md` section 5 (legal basis for three separate answers, "Werbung" and the commission note, what happens to data already shared when a box is turned off, whether server-side refusal of uploads is required, AI terms and no health data). No prod switch, no App Store build, no site change; M20-T11 and M20-T13 stay the prod gate.
+- acceptance:
+  - The lawyer's answer or comments are recorded in the issue; the owner's go for prod is a separate decision.
+
+### Not in this milestone (follow-ups, ids reserved, not queued tasks)
+- M22-F1 Server-side refusal: refuse uploads and community reads for a person without all three answers (403 `consent_required`); needs a decision (cost: one profile read per request, small) and the lawyer's view; before any prod go.
+- M22-F2 Coach credits on the plans page and top-ups: needs its own ADR and the owner's cost decision.
+- M22-F3 Remove the superseded M20 parts: `sharing_opt_out`, the computed `sharing` object, the entitlement-based rule, the paid opt-out row, the lapse and tester notices, onboarding screen two, `SharingSyncState`, the `sharingAlwaysOn` switch; a contract change (major or deprecation step) and a migration; after the lawyer's answer.
+- M22-F4 The rating plus typed reason that replaces the opt-in coach session review (`consent.coach_review`): a new text exception, needs an owner decision, an ADR and a register entry in one change (invariant 1).
+- M22-F5 The 5-rater change is M21 (not repeated here; M22 text tasks depend on it).
+- M22-F6 Prod: pages, App Privacy answers, both switches (M20-T13, extended to this text).
+- M22-F7 Backend (after M22-T6): `GET /profile` reads the sharing switch with the three-state reader (unread vs off, like the nightly job's `sharingSwitchReading`) and answers 503 on unread instead of leaving the agreements out, so a failed SSM read never looks like a switch that is off; test. Done: contract 0.53.0 declares the 503 `ProfileUnavailable` on `GET` and `PUT /profile`; the API reads the switch with a cached three-state reader (`unread` is never kept) and both routes answer 503 on unread, the PUT before it writes.
+
+### M22-T19 Site and app texts stay in step until the app is live
+- status: todo
+- owner: lead
+- batch: alone
+- depends: M22-T17
+- implements: the review of the site text pass, 2026-12-21; owner, 2026-12-21: "not blockers, the app is not live"
+- needs: nothing open. The owner decided that the site may describe the app as it will ship, because no one uses the app in prod yet. The site upload to prod is the lead's call (owner 2026-12-10).
+- acceptance:
+  - Before the app goes live in prod (M20-T13, the owner's go), every statement of `site/` (privacy, terms, home, offers, roasters) is checked once against the dev build and against `contracts/free-text-exceptions.json`: three sharing boxes, the minimum of 5 (M21), the AI terms sheet, the coach rating with the skippable typed reason (its ADR, register entry and contract field: M22-F4), the offers switch and the Werbung label.
+  - The retention period of the coach rating and reason (proposal: 12 months at most, like the feedback message) is decided in the ADR and the privacy text says the same.
+
+### M7-T167 iOS: keep the curated name of a coffee added from its community page
+- status: todo
+- owner: ios-engineer
+- batch: alone (store)
+- depends: M7-T166
+- implements: GitHub #885 (review follow-up)
+- acceptance:
+  - A coffee whose only name is the curated one keeps name and maker on the shelf instead of asking for an own name (needs a store schema version).
+  - "Add to shelf" also checks for a waiting bean with the same barcode; unit tests for both and for the waiting catalogue coffee.

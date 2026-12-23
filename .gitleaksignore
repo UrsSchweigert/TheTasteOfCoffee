@@ -1,0 +1,2 @@
+# One false positive in the history of PR 849: a Swift type name read as an API key. The line was fixed in the next commit; the finding stays in that commit, so it is ignored by its exact fingerprint.
+68393faccf286317a4576dabbd4f42a9e2fa6288:ios/Cupmark/Coach/CoachCardView.swift:generic-api-key:124

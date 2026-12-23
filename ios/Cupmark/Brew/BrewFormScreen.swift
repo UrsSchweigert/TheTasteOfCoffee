@@ -54,6 +54,10 @@ struct BrewFormScreen: View {
     @State private var entitlement: Entitlement?
     /// The method whose tutorial is free for this person, worked out from the brews on the phone.
     @State private var freeTutorialMethod: Vocabulary.Method?
+    /// "Help me brew": what the coach's status said (read only for paid or trial access), and the guide that is open.
+    @State private var coachAvailability: CoachCardModel.Availability = .unknown
+    @State private var guideLaunch: BrewGuideLaunch?
+    @Environment(\.resolvedCoachService) private var coachService
     @Environment(\.entitlementProvider) private var entitlementProvider
     @Environment(\.subscriptionStore) private var subscriptionStore
     @Environment(\.dismiss) private var dismiss
@@ -145,8 +149,12 @@ struct BrewFormScreen: View {
         .sheet(isPresented: $isShowingPaywall) {
             PaywallSheet(store: subscriptionStore)
         }
+        .sheet(item: $guideLaunch) { launch in
+            BrewGuideScreen(launch: launch)
+        }
         .task {
             entitlement = await entitlementProvider?.current() ?? .free
+            await readCoachAvailability()
         }
         .task {
             freeTutorialMethod = TutorialAccess.freeMethod(brewMethodIDs: model.brewMethodIDs())
@@ -281,12 +289,70 @@ struct BrewFormScreen: View {
                 }
                 .accessibilityHint(Text(locked ? L10n.howToLockedHint : L10n.howToHint))
                 .accessibilityIdentifier("brew-how-to")
+                if offersGuide {
+                    Button {
+                        openGuide(of: method)
+                    } label: {
+                        Text(L10n.brewGuideButton)
+                            .frame(minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityHint(Text(L10n.brewGuideButtonHint))
+                    .accessibilityIdentifier("brew-help")
+                }
             }
         } footer: {
             Text(L10n.brewMethodFooter)
                 .sectionNotePlate()
         }
         .surfaceRow()
+    }
+
+    /// "Help me brew" shows only for paid or trial access while the coach's status says available (ADR 0078 addendum of
+    /// 2026-12-20). A free person, a coach that is not available and a failed status read show nothing, never an error.
+    private var offersGuide: Bool {
+        guard entitlement?.canAddOrEditPaidContent() == true, case .available = coachAvailability else {
+            return false
+        }
+        return model.draft.parameters != nil
+    }
+
+    /// Reads the coach's status once, for paid or trial access only; a free person's phone asks nothing.
+    private func readCoachAvailability() async {
+        guard entitlement?.canAddOrEditPaidContent() == true, let coachService else {
+            coachAvailability = .unavailable
+            return
+        }
+        do {
+            let status = try await coachService.coachStatus()
+            coachAvailability = status.available
+                ? .available(creditsLeft: status.creditsLeftThisMonth, allowance: status.creditsAllowanceThisMonth)
+                : .unavailable
+        } catch {
+            coachAvailability = .unavailable
+        }
+    }
+
+    /// Opens the guide of the chosen method. Opening it saves and sends nothing; the coach is asked only inside it.
+    private func openGuide(of method: Vocabulary.Method) {
+        guard let content = TutorialContent(methodID: method.rawValue), let parameters = model.draft.parameters else {
+            return
+        }
+        guideLaunch = BrewGuideLaunch(
+            guide: BrewGuideModel(
+                content: content,
+                method: method,
+                language: language,
+                parameters: parameters,
+                vocabularyVersion: model.draft.vocabularyVersion,
+                availability: coachAvailability,
+                service: coachService,
+                gate: .stored(in: model.store),
+                gap: BrewGuideModel.launchGap
+            ),
+            tutorial: TutorialModel(content: content, language: language),
+            methodName: VocabularyLabels.label(for: method, in: vocabulary, language: language)
+        )
     }
 
     /// Opens the tutorial when it opens for this person, else the plans. The entitlement is read again if it is not known

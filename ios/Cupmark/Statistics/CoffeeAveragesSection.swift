@@ -151,7 +151,7 @@ struct CoffeeAveragesSection: View {
             NotEnoughRatersLine(ownRating: averages.summaryOverall, identifier: "coffee-averages-community-not-enough")
         case .locked:
             UpgradeEntry(text: L10n.coffeeAveragesCommunityUpgrade, access: .allowed, identifier: "coffee-averages-community-upgrade")
-        case .hidden, .numbers:
+        case .hidden, .numbers, .localOnly:
             EmptyView()
         }
     }

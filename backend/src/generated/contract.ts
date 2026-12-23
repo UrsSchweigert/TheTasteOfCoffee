@@ -26,7 +26,7 @@ export type CalendarDate = z.infer<typeof CalendarDateSchema>;
 export const TimestampSchema = z.string().refine(isDateTime, { error: 'Invalid date-time' });
 export type Timestamp = z.infer<typeof TimestampSchema>;
 
-export const VocabularyVersionSchema = z.int().min(1).max(7);
+export const VocabularyVersionSchema = z.int().min(1).max(8);
 export type VocabularyVersion = z.infer<typeof VocabularyVersionSchema>;
 
 export const FeedbackTopicSchema = z.enum(['wish', 'problem', 'praise', 'other']);
@@ -40,6 +40,93 @@ export type PlacementEvent = z.infer<typeof PlacementEventSchema>;
 
 export const PlacementIdSchema = z.string().regex(new RegExp('^[a-z][a-z0-9_]{2,39}$', 'u'));
 export type PlacementId = z.infer<typeof PlacementIdSchema>;
+
+export const OfferKindSchema = z.enum(['coupon_code', 'partner_link', 'own_shop_link']);
+export type OfferKind = z.infer<typeof OfferKindSchema>;
+
+export const OfferDiscountSchema = z.enum(['pct_5', 'pct_10', 'pct_15', 'pct_20']);
+export type OfferDiscount = z.infer<typeof OfferDiscountSchema>;
+
+export const OfferSourceSchema = z.enum(['operator_curated', 'coffeedb']);
+export type OfferSource = z.infer<typeof OfferSourceSchema>;
+
+export const OfferCodeSchema = z.string().regex(new RegExp('^[A-Z0-9]{4,20}$', 'u')).refine((value) => codePointLength(value) >= 4, { error: 'Too short' }).refine((value) => codePointLength(value) <= 20, { error: 'Too long' });
+export type OfferCode = z.infer<typeof OfferCodeSchema>;
+
+export const OfferSchema = z.strictObject({
+  placement_id: PlacementIdSchema,
+  offer_kind: OfferKindSchema,
+  discount: OfferDiscountSchema.optional(),
+  source: OfferSourceSchema,
+  code: OfferCodeSchema.optional(),
+});
+export type Offer = z.infer<typeof OfferSchema>;
+
+export const BeanOffersSchema = z.strictObject({
+  offers: z.array(OfferSchema).max(1),
+});
+export type BeanOffers = z.infer<typeof BeanOffersSchema>;
+
+export const OffersStatusSchema = z.strictObject({
+  available: z.boolean(),
+  deals_available: z.boolean(),
+});
+export type OffersStatus = z.infer<typeof OffersStatusSchema>;
+
+export const DealShopNameSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 40, { error: 'Too long' });
+export type DealShopName = z.infer<typeof DealShopNameSchema>;
+
+export const DealTitleSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 60, { error: 'Too long' });
+export type DealTitle = z.infer<typeof DealTitleSchema>;
+
+export const DealShortTextSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 140, { error: 'Too long' });
+export type DealShortText = z.infer<typeof DealShortTextSchema>;
+
+export const DealSchema = z.strictObject({
+  placement_id: PlacementIdSchema,
+  offer_kind: OfferKindSchema,
+  source: OfferSourceSchema,
+  discount: OfferDiscountSchema.optional(),
+  code: OfferCodeSchema.optional(),
+  valid_until: CalendarDateSchema.optional(),
+  shop_name: DealShopNameSchema,
+  title: DealTitleSchema,
+  short_text: DealShortTextSchema,
+});
+export type Deal = z.infer<typeof DealSchema>;
+
+export const DealsSchema = z.strictObject({
+  deals: z.array(DealSchema).max(50),
+});
+export type Deals = z.infer<typeof DealsSchema>;
+
+export const ListTitleSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 60, { error: 'Too long' });
+export type ListTitle = z.infer<typeof ListTitleSchema>;
+
+export const ListBlurbSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 140, { error: 'Too long' });
+export type ListBlurb = z.infer<typeof ListBlurbSchema>;
+
+export const EditorialListSchema = z.strictObject({
+  list_id: IdSchema,
+  title: ListTitleSchema,
+  blurb: ListBlurbSchema,
+  coffee_total: z.int().min(1).max(50),
+  free: z.boolean(),
+  editorial: z.literal(true),
+});
+export type EditorialList = z.infer<typeof EditorialListSchema>;
+
+export const EditorialListPageSchema = z.strictObject({
+  items: z.array(EditorialListSchema).max(100),
+  next_cursor: CursorSchema.optional(),
+});
+export type EditorialListPage = z.infer<typeof EditorialListPageSchema>;
+
+export const EditorialListCoffeesSchema = z.strictObject({
+  list_id: IdSchema,
+  bean_ids: z.array(IdSchema).max(50),
+});
+export type EditorialListCoffees = z.infer<typeof EditorialListCoffeesSchema>;
 
 export const AppVersionSchema = z.string().regex(new RegExp('^[0-9]{1,3}(\\.[0-9]{1,3}){0,2}$', 'u'));
 export type AppVersion = z.infer<typeof AppVersionSchema>;
@@ -829,6 +916,10 @@ export const ConsentSchema = z.strictObject({
   coach_review: z.boolean().optional(),
   sharing_opt_out: z.boolean().optional(),
   contribute_shelf_statistics: z.boolean().optional(),
+  contribute_roaster_talks: z.boolean().optional(),
+  offers: z.boolean().optional(),
+  agreements_version: z.int().min(1).max(1000).optional(),
+  ai_terms_version: z.int().min(1).max(1000).optional(),
 });
 export type Consent = z.infer<typeof ConsentSchema>;
 
@@ -872,11 +963,20 @@ export const SharingSchema = z.strictObject({
 });
 export type Sharing = z.infer<typeof SharingSchema>;
 
+export const AgreementsSchema = z.strictObject({
+  answered_at: TimestampSchema.optional(),
+  ai_terms_at: TimestampSchema.optional(),
+  agreements_version: z.int().min(1).max(1000).optional(),
+  ai_terms_version: z.int().min(1).max(1000).optional(),
+});
+export type Agreements = z.infer<typeof AgreementsSchema>;
+
 export const ProfileSchema = z.strictObject({
   locale: LocaleSchema,
   consent: ConsentSchema,
   entitlement: EntitlementSchema.optional(),
   sharing: SharingSchema.optional(),
+  agreements: AgreementsSchema.optional(),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
@@ -908,7 +1008,7 @@ export type ScoreSpread = z.infer<typeof ScoreSpreadSchema>;
 export const ShareSchema = z.number().min(0).max(1);
 export type Share = z.infer<typeof ShareSchema>;
 
-export const RaterTotalSchema = z.int().min(3).max(10000000);
+export const RaterTotalSchema = z.int().min(5).max(10000000);
 export type RaterTotal = z.infer<typeof RaterTotalSchema>;
 
 export const CriterionStatsSchema = z.strictObject({
@@ -1282,6 +1382,23 @@ export const componentSchemas = {
   FeedbackSatisfaction: FeedbackSatisfactionSchema,
   PlacementEvent: PlacementEventSchema,
   PlacementId: PlacementIdSchema,
+  OfferKind: OfferKindSchema,
+  OfferDiscount: OfferDiscountSchema,
+  OfferSource: OfferSourceSchema,
+  OfferCode: OfferCodeSchema,
+  Offer: OfferSchema,
+  BeanOffers: BeanOffersSchema,
+  OffersStatus: OffersStatusSchema,
+  DealShopName: DealShopNameSchema,
+  DealTitle: DealTitleSchema,
+  DealShortText: DealShortTextSchema,
+  Deal: DealSchema,
+  Deals: DealsSchema,
+  ListTitle: ListTitleSchema,
+  ListBlurb: ListBlurbSchema,
+  EditorialList: EditorialListSchema,
+  EditorialListPage: EditorialListPageSchema,
+  EditorialListCoffees: EditorialListCoffeesSchema,
   AppVersion: AppVersionSchema,
   FeedbackRequest: FeedbackRequestSchema,
   PlacementEventItem: PlacementEventItemSchema,
@@ -1368,6 +1485,7 @@ export const componentSchemas = {
   Consent: ConsentSchema,
   ProfileInput: ProfileInputSchema,
   Profile: ProfileSchema,
+  Agreements: AgreementsSchema,
   Sharing: SharingSchema,
   EntitlementState: EntitlementStateSchema,
   SubscriptionProduct: SubscriptionProductSchema,

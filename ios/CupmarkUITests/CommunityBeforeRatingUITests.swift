@@ -100,9 +100,9 @@ final class CommunityBeforeRatingUITests: XCTestCase {
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "community-average-row").count, 0)
     }
 
-    /// A bean under 3 raters says so on a bag without brews, and shows no number.
+    /// A bean under the minimum of raters says so on a bag without brews, and shows no number.
     @MainActor
-    func testABeanUnderThreeRatersSaysNotEnoughOnABagWithoutBrews() throws {
+    func testABeanUnderTheMinimumOfRatersSaysNotEnoughOnABagWithoutBrews() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "trial", communityArgument, "not-enough"])
         XCTAssertTrue(openBagWithoutBrews(app), "the bag without brews did not open")
         XCTAssertTrue(UITestKit.expandFormSection("form-averages", in: app), "My brews of this coffee did not open")
@@ -136,12 +136,28 @@ final class CommunityBeforeRatingUITests: XCTestCase {
         XCTAssertFalse(element("confirm-community-overall", in: app).exists)
     }
 
-    /// Fewer than 3 raters: "not enough ratings yet".
+    /// Fewer raters than the minimum: "not enough ratings yet".
     @MainActor
-    func testTheConfirmScreenSaysNotEnoughRatingsUnderThreeRaters() throws {
+    func testTheConfirmScreenSaysNotEnoughRatingsUnderTheMinimumOfRaters() throws {
         let app = UITestKit.launch(screen: "lookup-result", extraArguments: [entitlementArgument, "subscribed", communityArgument, "not-enough"])
         XCTAssertTrue(app.buttons["shelf-entry-save"].waitForExistence(timeout: 30), "the confirm screen did not appear")
         XCTAssertTrue(UITestKit.scrollToMiddle(element("confirm-community-not-enough", in: app), in: app), "no 'not enough ratings' line")
+    }
+
+    /// A body one rater under the minimum (an old cached or stubbed answer) shows the sentence and no number; at the
+    /// minimum the numbers show.
+    @MainActor
+    func testTheConfirmScreenIsEmptyOneRaterUnderTheMinimumAndShowsNumbersAtIt() throws {
+        let below = UITestKit.launch(screen: "lookup-result", extraArguments: [entitlementArgument, "subscribed", communityArgument, "below-minimum"])
+        XCTAssertTrue(below.buttons["shelf-entry-save"].waitForExistence(timeout: 30), "the confirm screen did not appear")
+        XCTAssertTrue(UITestKit.scrollToMiddle(element("confirm-community-not-enough", in: below), in: below), "no 'not enough ratings' line")
+        XCTAssertFalse(element("confirm-community-overall", in: below).exists, "a number under the minimum")
+        below.terminate()
+
+        let enough = UITestKit.launch(screen: "lookup-result", extraArguments: [entitlementArgument, "subscribed", communityArgument, "at-minimum"])
+        XCTAssertTrue(enough.buttons["shelf-entry-save"].waitForExistence(timeout: 30), "the confirm screen did not appear")
+        XCTAssertTrue(UITestKit.scrollToMiddle(element("confirm-community-overall", in: enough), in: enough), "no number at the minimum")
+        XCTAssertFalse(element("confirm-community-not-enough", in: enough).exists)
     }
 
     /// An Open Food Facts hit is not in the catalogue yet: "not enough ratings yet" for an entitled user, without a

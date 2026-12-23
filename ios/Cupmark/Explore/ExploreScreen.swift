@@ -19,6 +19,7 @@ struct ExploreScreen: View {
     @State private var reloads = 0
     @Environment(\.entitlementProvider) private var entitlementProvider
     @Environment(\.locale) private var locale
+    @Environment(\.sharingMode) private var sharingMode
 
     init(reader: (any ExploreReading)?, names: ExploreNames, pictures: CataloguePictureLoader? = nil, similar: SimilarCoffeesSource? = nil, vocabulary: VocabularyStore, language: VocabularyLanguage) {
         self.pictures = pictures
@@ -31,20 +32,28 @@ struct ExploreScreen: View {
     var body: some View {
         List {
             SimilarCoffeesSection(model: similar, vocabulary: vocabulary, language: language)
-            if isLocked {
-                lockedSection
+            if sharingMode.isLocalOnly {
+                // Local-only mode (ADR 0112 point 3): no rankings and no top recipes, one short note in their place.
+                Section {
+                    LocalOnlyNote(identifier: "explore-local-only")
+                }
+                .cardRow()
+            } else {
+                if isLocked {
+                    lockedSection
+                }
+                if !isLocked {
+                    rankingsSection
+                }
+                notesSection
             }
-            if !isLocked {
-                rankingsSection
-            }
-            notesSection
         }
         .listSectionSpacing(.compact)
         .marbleScreen()
         .navigationTitle(Text(L10n.exploreTitle))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("explore")
-        .task(id: rankings.requestKey + "#" + String(reloads)) {
+        .task(id: rankings.requestKey + "#" + String(reloads) + "#" + String(describing: sharingMode)) {
             await reload()
         }
         .task(id: reloads) {
@@ -73,7 +82,7 @@ struct ExploreScreen: View {
         guard !Task.isCancelled else {
             return
         }
-        await rankings.load(entitlement: known)
+        await rankings.load(entitlement: known, mode: sharingMode)
     }
 
     /// Locked once the device knows the user has no paid access (or the server said so).
@@ -101,7 +110,7 @@ struct ExploreScreen: View {
         .cardRow()
     }
 
-    /// "Shown when at least 3 people rated", once for the whole screen, and how fresh the numbers are.
+    /// "Shown when at least 5 people rated", once for the whole screen, and how fresh the numbers are.
     private var notesSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 4) {

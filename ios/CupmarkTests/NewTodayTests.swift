@@ -105,7 +105,7 @@ final class NewTodayTests: XCTestCase {
         XCTAssertTrue(model.cards.isEmpty)
     }
 
-    func testAnEmptyAnswerIsNotShownAndIsTriedAgain() async throws {
+    func testAnEmptyAnswerIsNotShownNotRetriedAndAskedAgainByTheNextLoad() async throws {
         let counter = Counter()
         let daily = try answer([])
         let model = makeModel()
@@ -114,8 +114,27 @@ final class NewTodayTests: XCTestCase {
             return daily
         })
         XCTAssertFalse(model.isShown)
-        XCTAssertEqual(counter.reads, 4, "the first try and three more")
+        XCTAssertEqual(counter.reads, 1, "an empty list is an answer")
         XCTAssertEqual(model.state, .waiting)
+    }
+
+    func testCoffeesThatComeBackAreShownByTheNextLoad() async throws {
+        let empty = try answer([])
+        let full = try answer([item(1)])
+        let model = makeModel()
+        await model.load(read: { empty })
+        XCTAssertFalse(model.isShown)
+        await model.load(read: { full })
+        XCTAssertEqual(model.state, .shown)
+    }
+
+    func testTheSectionIsDrawnOnlyWithCoffeesOrTheTeaser() {
+        for phase in [HomeSectionPhase.placeholder, .shown, .collapsed] {
+            XCTAssertEqual(NewTodaySection.drawing(cardCount: 0, phase: phase, showsTeaser: false), .nothing, "no title, no board, no place")
+            XCTAssertEqual(NewTodaySection.drawing(cardCount: 0, phase: phase, showsTeaser: true), .teaser)
+        }
+        XCTAssertEqual(NewTodaySection.drawing(cardCount: 3, phase: .placeholder, showsTeaser: false), .held)
+        XCTAssertEqual(NewTodaySection.drawing(cardCount: 1, phase: .shown, showsTeaser: false), .cards)
     }
 
     func testAFailedLoadShowsTheWaitingStateAndNeverNothing() async {

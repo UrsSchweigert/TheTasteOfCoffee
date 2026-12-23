@@ -111,6 +111,28 @@ export function sharingSwitchReading(options: CoffeeDbSwitchOptions): () => Prom
   return parameterReading(options, SHARING_PARAMETER_NAME);
 }
 
+/**
+ * The sharing switch for the API: the three-state reading, kept for at most 60 seconds when it is `on` or `off`. An
+ * `unread` result is never kept, so the next request reads again and a failed read never stands in for a switch that
+ * is off. Concurrent callers share one read. Never throws.
+ */
+export function sharingSwitchCachedReading(options: CoffeeDbSwitchOptions): () => Promise<SwitchReading> {
+  const now = options.now ?? Date.now;
+  const read = parameterReading(options, SHARING_PARAMETER_NAME);
+  let current: { readonly value: 'on' | 'off'; readonly readAt: number } | undefined;
+  let pending: Promise<SwitchReading> | undefined;
+  return () => {
+    const at = now();
+    if (current !== undefined && at - current.readAt < SWITCH_REFRESH_MS && at >= current.readAt) return Promise.resolve(current.value);
+    pending ??= read().then((value) => {
+      current = value === 'unread' ? undefined : { value, readAt: at };
+      pending = undefined;
+      return value;
+    });
+    return pending;
+  };
+}
+
 /** The same one-read reader for the shelf statistics switch: the job treats `unread` as off but logs it as such. Never throws. */
 export function shelfStatsSwitchReading(options: CoffeeDbSwitchOptions): () => Promise<SwitchReading> {
   return parameterReading(options, SHELF_STATS_PARAMETER_NAME);

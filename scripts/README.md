@@ -8,11 +8,11 @@ Lets the one tester see community numbers (bean averages, method numbers, rankin
 
 What it writes (only `--apply` writes; the default is a dry run that prints the beans and the item counts):
 
-- `--raters N` (3 to 40, default 20) fake users `5eed5eed-0000-0000-0000-<12 hex>`. A Cognito sub is a random version-4 UUID; these have version digit 0, so a real user can never collide. They have the shape the nightly job requires of a user id.
+- `--raters N` (5 to 40, default 20) fake users `5eed5eed-0000-0000-0000-<12 hex>`. A Cognito sub is a random version-4 UUID; these have version digit 0, so a real user can never collide. They have the shape the nightly job requires of a user id.
 - per fake user: a profile with consent to aggregates, and for each given coffee one shelf entry and 3 rated brews on different days in the past (plus the brew pointer item). Ids are server-style ULIDs starting with `0SEED`.
 - plain coffees (`--beans`) are brewed with espresso, v60 and aeropress in turn; coffees under `--machine-beans` with `fully_automatic` or `pod_machine` and a strength and amount from the vocabulary wheels.
-- every value is an id or number from the latest `contracts/vocabulary/v<N>/`; scores vary per cup and per person, so no straight-lining; no cup is in the future, no burst, no daily cap hit. `backend/test/seed-dev-test-data.test.ts` feeds the generated items through the backend's item decoders and `rebuild()`: every cup counts, 3 raters give aggregates, 20 raters give top items.
-- a method's top recipe needs 20 distinct raters (ADR 0047 point 5, unchanged by ADR 0079); with fewer than 20 raters you get averages and ranges but no top recipe.
+- every value is an id or number from the latest `contracts/vocabulary/v<N>/`; scores vary per cup and per person, so no straight-lining; no cup is in the future, no burst, no daily cap hit. `backend/test/seed-dev-test-data.test.ts` feeds the generated items through the backend's item decoders and `rebuild()`: every cup counts, 5 raters give aggregates, 20 raters give top items.
+- a method's top recipe needs 20 distinct raters (ADR 0047 point 5, unchanged by ADR 0111); with fewer than 20 raters you get averages and ranges but no top recipe.
 - every item carries `seed_data: true` and `expires_at` 30 days ahead (the table's TTL removes them even if nobody runs `--remove`).
 
 Run `npm ci` in `backend/` first (the script uses its AWS SDK). Before any write or delete the tool checks that the table's own ARN (DescribeTable) carries the account you name with `--account <12 digits>` and eu-central-1, and that the table is tagged `project=cupmark`; the account id is never stored in the repo. The beans must already exist in the dev table (checked before writing). The coffees are the ones the tester has on the shelf; give their bean ids on the command line or in an untracked local file (never commit them):

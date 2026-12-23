@@ -1,5 +1,5 @@
 """Finish the site art: python3 scripts/art-site/finish.py <work dir> <site/assets/art>
-The hero picture (crema) is 1600 px wide, the others 800 px; webp, quality lowered until each file is under 200 KB."""
+The wide picture (closing) is 1600 px wide, the others 800 px; webp, quality lowered until each file is under 200 KB."""
 import os
 import sys
 
@@ -12,7 +12,7 @@ for f in sorted(os.listdir(src)):
         continue
     name = os.path.splitext(f)[0]
     im = Image.open(os.path.join(src, f)).convert('RGB')
-    w = 1600 if name == 'crema' else 800
+    w = 1600 if name == 'closing' else 800
     if im.width != w:
         im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
     out = os.path.join(dst, name + '.webp')
