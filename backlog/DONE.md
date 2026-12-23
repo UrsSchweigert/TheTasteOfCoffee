@@ -8099,3 +8099,15 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - acceptance:
   - A new contract version adds the optional `memory` (base64url pattern, maxLength 12000) to `CoachBrewStepRequest` and `CoachBrewStep`, with the descriptions that it requires `question` and `brew_session` (the server's 400) and when the response has it; the descriptions of the route and request say it answers typed questions only, that a request without `question` is a 400 and that a request without `brew_session` may have any `step_index` (ADR 0116; `question` stays optional in the schema until M15-T64); no other field changes; the register holds the entries and texts of ADR 0115 and its test ties both properties to them; the generated zod schemas and Swift types are updated and the app's call sites compile; contract tests (a body without `memory` still valid, a non-base64url or over-long `memory` refused), `scripts/check-no-free-text.sh` and its test pass.
   - Done 2026-12-23: contract 0.54.0 (not breaking; no vocabulary change), register entries `brew_memory` and `brew_memory_response`, `checkBrewMemory`, CLAUDE.md exceptions (5) and (10) with the screen name "How to brew"; local check with the iOS unit tests green.
+
+### M15-T63 Backend: the brew step route answers typed questions only
+- status: done
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: M15-T54
+- implements: ADR 0116, "The step-words request is removed"
+- acceptance:
+  - A request without `question` is a 400 before lock, credit and model call; a first request at any `step_index` without `brew_session` starts a session and is counted toward 12.
+  - The system prompt answers the question about the step (no instruction to word the step); no tutorial text is sent; answer form, checks, retry and equipment rule are unchanged; over every step, method and language the worst prompt is at most 1,500.
+  - The step-wording cases and tests are removed or given a question; `--dry-run` of the quality script builds every case. Mostly deletions.
+  - Done 2026-12-23: a request without `question` is a 400; a first question at any step starts a session; the system prompt answers the question (worst prompt 1,491 estimated tokens); every brew case of the quality script asks a question (254 prompts built in the dry run, no model call). The lead holds the merge until the new app screen is ready.

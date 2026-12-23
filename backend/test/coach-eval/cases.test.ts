@@ -124,12 +124,8 @@ describe('the prompts of the set', () => {
   it('keep the system text identical for every request of one language on each route', () => {
     for (const cases of [DIALIN_CASES, SHOP_CASES, BREW_CASES]) {
       for (const language of ['en', 'de'] as const) {
-        // A request with a question has the question rules added to the system text, and every one of them the same.
-        for (const asked of [false, true]) {
-          const systems = new Set(cases.filter((c) => c.request.language === language && ('question' in c.request && c.request.question !== undefined) === asked).map((c) => promptOf(c, config.inputTokenBound).system));
-          expect(systems.size).toBeLessThanOrEqual(1);
-        }
-        expect(new Set(cases.filter((c) => c.request.language === language && !('question' in c.request && c.request.question !== undefined)).map((c) => promptOf(c, config.inputTokenBound).system)).size).toBe(1);
+        const systems = new Set(cases.filter((c) => c.request.language === language).map((c) => promptOf(c, config.inputTokenBound).system));
+        expect(systems.size).toBe(1);
       }
     }
   });

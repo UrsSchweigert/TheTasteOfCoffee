@@ -312,7 +312,7 @@ export function postCoachShopExplanation(deps: CoachDependencies | undefined, pr
 /**
  * The brew step: the same flow with its own request, prompt and answer form `{topic, text}`, and no session record
  * (the review switch is not even read). The store checks the brew session with the reservation and counts the
- * request on it (a request without a session, which the request rules allow only at step_index 0, starts one), so
+ * request on it (a request without a session, at whatever step it is asked, starts one), so
  * every admitted request counts toward the cap whatever its answer: a dropped answer, a failed call or no time left
  * for a call still used a step, and going Back and Next cannot ask more. `brew_session` is the session's id and
  * `steps_left` the cap less the requests counted on it.

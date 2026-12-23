@@ -3625,17 +3625,6 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
 Owner decisions, 2026-12-22: (1) the person may ask up to 2 follow-up questions per step (3 typed questions in all), and the coach remembers the earlier exchange of that step; it is forgotten when the step is left. Each follow-up is one more model call, about a quarter more expensive with memory, inside the existing monthly cap (ADR 0115). (2) "How to brew" and "Help me brew" become one screen with the tutorials as the basis, one button: everyone, free too, gets the steps and pictures; paid users also get the question field with follow-ups; no automatic AI text per step, so all 12 requests of a brew are typed questions (ADR 0116). Order: M15-T52 (done, the wording), T62 (the button's name), T53 and T54 (docs, contract), T55, T63 and T56 (backend), T65, T57, T58 and T67 (iOS), T64 (contract tidy-up), T59 (quality cases), T60 and T66 (lawyer and public texts), T61 (dev check).
 
 
-### M15-T63 Backend: the brew step route answers typed questions only
-- status: todo
-- owner: backend-engineer
-- batch: alone (backend)
-- depends: M15-T54
-- implements: ADR 0116, "The step-words request is removed"
-- acceptance:
-  - A request without `question` is a 400 before lock, credit and model call; a first request at any `step_index` without `brew_session` starts a session and is counted toward 12.
-  - The system prompt answers the question about the step (no instruction to word the step); no tutorial text is sent; answer form, checks, retry and equipment rule are unchanged; over every step, method and language the worst prompt is at most 1,500.
-  - The step-wording cases and tests are removed or given a question; `--dry-run` of the quality script builds every case. Mostly deletions.
-
 ### M15-T56 Backend: seal, open, prompt and checks for follow-ups
 - status: todo
 - owner: backend-engineer
