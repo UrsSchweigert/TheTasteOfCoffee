@@ -3654,6 +3654,7 @@ Owner decisions, 2026-12-22: (1) the person may ask up to 2 follow-up questions 
 - needs: human. The owner picks the name of the one button and screen; proposed "How to brew" / "So brühst du es". The approved wording of invariant 1 exception (10) says "Help me brew", so with another name the lead changes only that name in CLAUDE.md and the register. The lead also tells the owner once: the other guides stop being a paid benefit, and the coach no longer speaks unless asked.
 - acceptance:
   - A `human` issue records the name; ADR 0116 says it.
+  - If the chosen name is not "Help me brew", CLAUDE.md invariant 1 (exception 10) and the free-text register use the new name in the same change.
 
 ### M15-T53 Docs: one brew guide and follow-up questions in the specification, design and cost estimate
 - status: todo
