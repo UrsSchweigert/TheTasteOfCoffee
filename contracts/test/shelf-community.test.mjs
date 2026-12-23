@@ -1,5 +1,5 @@
 // GET /shelf_community (M4-T46, ADR 0098, openapi.yaml 0.37.0): the headline community numbers of the
-// beans on the caller's own shelf. No parameters, the user from the token, 3 raters per part, no free text.
+// beans on the caller's own shelf. No parameters, the user from the token, 5 raters per part, no free text.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { API_ENUMS, checkOpenApi, compileComponentSchemas, findAggregateCounters, findIdentityFields, lintSchemas, loadOpenApi, loadVocabularyContext } from '../lib/openapi.mjs';
@@ -33,7 +33,7 @@ test('the route: no parameters, no body, 200 / 401 / 429 only (never 403), Cache
   assert.deepEqual(op.responses['200'].headers, { 'Cache-Control': { $ref: '#/components/headers/NoStore' } });
   assert.equal(app.paths['/shelf_community'].parameters, undefined);
   assert.deepEqual(Object.keys(app.paths['/shelf_community']), ['get']);
-  for (const phrase of [/never 403/i, /at most 50/, /token's subject/, /locked/, /private, no-store/, /3 distinct raters/]) {
+  for (const phrase of [/never 403/i, /at most 50/, /token's subject/, /locked/, /private, no-store/, /5 distinct raters/]) {
     assert.match(op.description, phrase);
   }
   const header = app.components.headers.NoStore;
@@ -66,7 +66,7 @@ test('ShelfCommunity values: valid answers pass, a count under 3, a 4th note, 51
   const ok = { bean_id: BEAN, status: 'ok', verified: true, overall: 4.2, raters: 23, buy_again_share: 0.8, flavour_notes: ['berry', 'cherry', 'plum'] };
   assert.deepEqual(ajv('ShelfCommunity', { items: [] }), []);
   assert.deepEqual(ajv('ShelfCommunity', { items: [ok] }), []);
-  assert.deepEqual(ajv('ShelfCommunity', { items: [{ bean_id: BEAN, status: 'overall_only', verified: false, overall: 3.9, raters: 3 }] }), []);
+  assert.deepEqual(ajv('ShelfCommunity', { items: [{ bean_id: BEAN, status: 'overall_only', verified: false, overall: 3.9, raters: 5 }] }), []);
   for (const status of ['not_enough_ratings', 'not_available', 'locked']) {
     assert.deepEqual(ajv('ShelfCommunity', { items: [{ bean_id: BEAN, status }] }), [], status);
   }
@@ -89,14 +89,14 @@ test('ShelfCommunity values: valid answers pass, a count under 3, a 4th note, 51
   assert.deepEqual(ajv('ShelfCommunity', { items: Array.from({ length: 50 }, () => ({ bean_id: BEAN, status: 'locked' })) }), []);
 });
 
-test('RankingItem gains an optional raters (RaterTotal, 3 or more) and nothing else', () => {
+test('RankingItem gains an optional raters (RaterTotal, 5 or more) and nothing else', () => {
   assert.deepEqual(schemas.RankingItem.required, ['bean_id', 'overall']);
   assert.deepEqual(Object.keys(schemas.RankingItem.properties), ['bean_id', 'overall', 'raters']);
   assert.equal(schemas.RankingItem.properties.raters.$ref, '#/components/schemas/RaterTotal');
-  assert.equal(schemas.RaterTotal.minimum, 3);
+  assert.equal(schemas.RaterTotal.minimum, 5);
   assert.deepEqual(ajv('RankingItem', { bean_id: BEAN, overall: 4.2 }), []);
-  assert.deepEqual(ajv('RankingItem', { bean_id: BEAN, overall: 4.2, raters: 3 }), []);
-  assert.notDeepEqual(ajv('RankingItem', { bean_id: BEAN, overall: 4.2, raters: 2 }), []);
+  assert.deepEqual(ajv('RankingItem', { bean_id: BEAN, overall: 4.2, raters: 5 }), []);
+  assert.notDeepEqual(ajv('RankingItem', { bean_id: BEAN, overall: 4.2, raters: 4 }), []);
 });
 
 test('the lints still catch a break: a count field or a user parameter on the new route fails', () => {

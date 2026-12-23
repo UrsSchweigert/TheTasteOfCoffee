@@ -1,12 +1,20 @@
 # Site art (companion site)
 
-Pictures are made with fal flux schnell (`scripts/art/fal.mjs`, key from `FAL_KEY`, never printed or written). A ledger line with the
-worst-case price is written before every call. Dry run is the default.
+Model pictures are made with fal (`scripts/art/fal.mjs`, key from `FAL_KEY`, never printed or written): the photographs with flux dev,
+the signature with flux schnell. A ledger line with the worst-case price is written before every call. Dry run is the default.
 
-## Photos (cap 1.00 USD)
+## Pictures from art the project already owns (no model call)
+
+    python3 scripts/art-site/make-site-pictures.py     # site/assets/art/method-*.webp, weigh-dose, roast-*, roastery, cafe-phone
+
+Tutorial step pictures and roasting close-ups of the app, and two crops of the old promo photographs (read from the git history).
+Runs on a Mac (HEIC is read with `sips`).
+
+## Photos (cap 1.00 USD, six planned pictures, see `site/assets/art/README.md`)
 
     node scripts/art-site/make-site-art.mjs                      # dry run
     node scripts/art-site/make-site-art.mjs --run --out <empty dir>
+    node scripts/art-site/make-site-art.mjs --run --out <dir> --only <name> --reroll <name>   # one picture again, second seed
     python3 scripts/art-site/finish.py <dir> site/assets/art
 
 ## Signature wordmark (own ledger `ledger-signature.jsonl`, cap 0.50 USD, 6 calls)

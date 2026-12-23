@@ -12,7 +12,7 @@ describe('rebuild configuration (ADR 0035)', () => {
   it('holds the starting values of the ADR', () => {
     expect(config.WEIGHT_DENOMINATOR).toBe(2520);
     expect(config.DAILY_CAP).toBe(10);
-    expect(config.MIN_RATERS).toBe(3);
+    expect(config.MIN_RATERS).toBe(5);
     expect(config.FUTURE_SKEW_MS).toBe(300_000);
     expect(config.BURST_WINDOW_MS).toBe(60_000);
     expect(config.BURST_COUNT).toBe(5);
@@ -74,6 +74,17 @@ describe('no threshold outside the config', () => {
   it('the other thresholds are imported by name, not assigned', () => {
     for (const { text } of files) {
       expect(/\b(MIN_RATERS|DAILY_CAP|MAX_AGE_DAYS|BURST_COUNT)\s*=\s*\d/.test(text)).toBe(false);
+    }
+  });
+
+  it('no file under src/ assigns MIN_RATERS or compares raters with a literal', () => {
+    const src = join(BACKEND_DIR, 'src');
+    const all = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((f) => f.endsWith('.ts') && f !== join('aggregation', 'config.ts'))
+      .map((f) => ({ name: f, text: readFileSync(join(src, f), 'utf8') }));
+    for (const { name, text } of all) {
+      expect(/\bMIN_RATERS\s*=\s*\d/.test(text), name).toBe(false);
+      expect(/\braters\s*(<|>=|<=|>)\s*\d/.test(text), name).toBe(false);
     }
   });
 });

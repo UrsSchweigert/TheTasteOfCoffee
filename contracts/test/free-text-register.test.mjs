@@ -66,13 +66,16 @@ test('the three local-only exceptions name their screens and have no contract pr
   assertProblem(run(gone), 'does not exist');
 });
 
-test('the two operator-text exceptions that are not in a contract yet are planned and have no path', () => {
-  for (const id of ['operator_text_offers', 'curated_deal_text']) {
-    const entry = find(register, id);
-    assert.equal(entry.status, 'planned');
-    assert.deepEqual(entry.contract_paths, []);
-  }
-  assert.equal(find(register, 'operator_text_offers').limit.pattern, '^[A-Z0-9]{4,20}$');
+test('the operator offer text is in the contract since 0.48.0 (the code) and the deal text since 0.49.0', () => {
+  const offers = find(register, 'operator_text_offers');
+  assert.equal(offers.status, 'in_contract');
+  assert.deepEqual(offers.contract_paths, [{ contract: 'openapi', pointer: '#/components/schemas/OfferCode', max_length: 20 }]);
+  assert.equal(offers.limit.pattern, '^[A-Z0-9]{4,20}$');
+  const deals = find(register, 'curated_deal_text');
+  assert.equal(deals.status, 'in_contract');
+  assert.deepEqual(deals.contract_paths.map((p) => [p.pointer, p.max_length]), [
+    ['#/components/schemas/DealShopName', 40], ['#/components/schemas/DealTitle', 60], ['#/components/schemas/DealShortText', 140],
+  ]);
 });
 
 test('CuratedName and CuratedMakerName are accepted from the app in POST /contributions (since 0.23.0)', () => {
@@ -133,6 +136,7 @@ test('a wrong limit, a second listing and a planned entry with a path fail', () 
   find(twice, 'tutorial_step_text_admin_edit').contract_paths.push({ contract: 'openapi', pointer: '#/components/schemas/TutorialText', max_length: 160 });
   assertProblem(run(twice), 'is already listed by entry tutorial_step_text');
   const planned = copyOf();
+  find(planned, 'curated_deal_text').status = 'planned';
   find(planned, 'curated_deal_text').contract_paths.push({ contract: 'openapi', pointer: '#/components/schemas/CoachAnswerText', max_length: 600 });
   assertProblem(run(planned), 'only status in_contract may have contract_paths');
 });

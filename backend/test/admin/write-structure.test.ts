@@ -141,6 +141,11 @@ describe('the routes are those of the admin contract, and only those this task o
       'adminStartAnalysisDryRun',
       'adminDecideCaptureProposal',
       'adminDecideCaptureProposalDryRun',
+      // The editorial list edit and publication, each with a dry run: in the contract, not served yet.
+      'adminEditList',
+      'adminEditListDryRun',
+      'adminPublishList',
+      'adminPublishListDryRun',
     ]);
     // The tutorial routes (M10-T14, M10-T16) are served by their own Lambda (src/admin/tutorial-api.ts), like the capture routes.
     const open = posts.map((post) => post.id).filter((id) => !WRITE_OPERATIONS.includes(id) && !later.has(id) && !TUTORIAL_OPERATIONS.includes(id));

@@ -120,16 +120,16 @@ describe('consent withdrawal', () => {
   });
 });
 
-describe('consent withdrawal under the sharing switch (ADR 0102)', () => {
+describe('consent withdrawal under the sharing switch (ADR 0112)', () => {
   const SUBSCRIPTION = { product_id: 'explore_annual', expires_at: '2099-01-01T00:00:00.000Z', source: 'apple_transaction', environment: 'production' } as const;
   const OPT_OUT = { locale: 'en', consent: { contribute_to_aggregates: true, sharing_opt_out: true } };
+  const ALL = { locale: 'en', consent: { contribute_to_aggregates: true, contribute_shelf_statistics: true, contribute_roaster_talks: true, offers: true, ai_coach: true, agreements_version: 1, ai_terms_version: 1 } };
+  const on = (): World => world({ sharingOn: () => Promise.resolve(true) });
 
-  it('records a change to an opt-out once, with ids only, and not a write of contribute_to_aggregates false', async () => {
-    const w = world({ sharingOn: () => Promise.resolve(true) });
+  it('records a change to an opt-out once, with ids only', async () => {
+    const w = on();
     await w.call('PUT', '/profile', { json: YES });
     w.store.profileMeta.set(userPk(verifiedUserId(ALICE_SUB)), { ...w.store.profileMeta.get(userPk(verifiedUserId(ALICE_SUB))), subscription: SUBSCRIPTION });
-    expect((await w.call('PUT', '/profile', { json: NO })).status).toBe(200);
-    expect(w.audits.items.size).toBe(0);
     expect((await w.call('PUT', '/profile', { json: OPT_OUT })).status).toBe(200);
     expect((await w.call('PUT', '/profile', { json: OPT_OUT })).status).toBe(200);
     expect(w.seen()).toEqual(['consent_withdrawal/request_completed/none/user']);
@@ -137,12 +137,59 @@ describe('consent withdrawal under the sharing switch (ADR 0102)', () => {
     expectIdsOnly(w.audits.items.values());
   });
 
-  it('records nothing for a refused opt-out (403) or a return to sharing', async () => {
-    const w = world({ sharingOn: () => Promise.resolve(true) });
+  it.each([
+    ['contribute_to_aggregates', { contribute_to_aggregates: false }],
+    ['contribute_shelf_statistics', { contribute_shelf_statistics: false }],
+    ['contribute_roaster_talks', { contribute_roaster_talks: false }],
+    ['offers', { offers: false }],
+    ['ai_coach', { ai_coach: false }],
+  ])('records the turn of %s from yes to no, once, with ids only', async (_flag, change) => {
+    const w = on();
+    await w.call('PUT', '/profile', { json: ALL });
+    expect(w.audits.items.size).toBe(0);
+    const withdrawn = { ...ALL, consent: { ...ALL.consent, ...change } };
+    expect((await w.call('PUT', '/profile', { json: withdrawn })).status).toBe(200);
+    expect((await w.call('PUT', '/profile', { json: withdrawn })).status).toBe(200);
+    expect(w.seen()).toEqual(['consent_withdrawal/request_completed/none/user']);
+    expect(w.audits.records()[0]).toMatchObject({ subject_id: ALICE_SUB });
+    expectIdsOnly(w.audits.items.values());
+    expect(JSON.stringify([...w.audits.items.values()])).not.toMatch(/contribute_|offers|ai_coach|_version/);
+  });
+
+  it('an answer a full replace leaves out is false, so leaving it out is a withdrawal; ai_coach left out keeps its value and is not', async () => {
+    const w = on();
+    await w.call('PUT', '/profile', { json: ALL });
+    const rest = Object.fromEntries(Object.entries(ALL.consent).filter(([name]) => name !== 'contribute_roaster_talks'));
+    await w.call('PUT', '/profile', { json: { ...ALL, consent: rest } });
+    expect(w.seen()).toEqual(['consent_withdrawal/request_completed/none/user']);
+    const again = on();
+    await again.call('PUT', '/profile', { json: ALL });
+    const noCoach = Object.fromEntries(Object.entries(ALL.consent).filter(([name]) => name !== 'ai_coach'));
+    await again.call('PUT', '/profile', { json: { ...ALL, consent: noCoach } });
+    expect(again.audits.items.size).toBe(0);
+  });
+
+  it('records nothing for a refused opt-out (403), a turn from no to yes, a first answer of no, or a version change', async () => {
+    const w = on();
     await w.call('PUT', '/profile', { json: YES });
     expect((await w.call('PUT', '/profile', { json: OPT_OUT })).status).toBe(403);
-    expect((await w.call('PUT', '/profile', { json: { ...YES, consent: { ...YES.consent, sharing_opt_out: false } } })).status).toBe(200);
+    expect((await w.call('PUT', '/profile', { json: ALL })).status).toBe(200);
+    expect((await w.call('PUT', '/profile', { json: { ...ALL, consent: { ...ALL.consent, agreements_version: 2, ai_terms_version: 2 } } })).status).toBe(200);
     expect(w.audits.items.size).toBe(0);
+    const first = on();
+    expect((await first.call('PUT', '/profile', { json: { locale: 'en', consent: { contribute_to_aggregates: false, agreements_version: 1 } } })).status).toBe(200);
+    expect(first.audits.items.size).toBe(0);
+  });
+
+  it('saves the profile when the earlier answers cannot be read, makes no record up and reports it', async () => {
+    const w = on();
+    await w.call('PUT', '/profile', { json: ALL });
+    const real = w.store.getProfileRecord.bind(w.store);
+    let reads = 0;
+    w.store.getProfileRecord = (user) => (reads++ === 0 ? Promise.reject(new Error('down')) : real(user));
+    expect((await w.call('PUT', '/profile', { json: { ...ALL, consent: { ...ALL.consent, offers: false } } })).status).toBe(200);
+    expect(w.audits.items.size).toBe(0);
+    expect(w.auditLines).toEqual(['{"operation":"audit","status":"FAILED","process_id":"consent_withdrawal","error":"Error"}']);
   });
 });
 

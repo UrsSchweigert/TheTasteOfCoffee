@@ -613,6 +613,294 @@
         }
       }
     },
+    "brew_guide.back" : {
+      "comment" : "Help me brew, button to the step before.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        }
+      }
+    },
+    "brew_guide.button" : {
+      "comment" : "Brew form, next to How to brew. Opens Help me brew, the step-by-step guide worded by the AI coach; shown only for paid or trial access while the coach is available.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilf mir beim Brühen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help me brew"
+          }
+        }
+      }
+    },
+    "brew_guide.button.hint" : {
+      "comment" : "Brew form. VoiceOver hint of the Help me brew button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet eine Anleitung Schritt für Schritt. Der KI-Coach formuliert jeden Schritt. Es wird nichts gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens a step-by-step guide. The AI coach words each step. Nothing is saved."
+          }
+        }
+      }
+    },
+    "brew_guide.consent.agree" : {
+      "comment" : "Consent sheet of Help me brew. Gives the consent and starts the guide.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zustimmen und starten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agree and start"
+          }
+        }
+      }
+    },
+    "brew_guide.consent.message" : {
+      "comment" : "Consent sheet of Help me brew: what is sent, to whom, and how to withdraw. The same consent flag as the coach card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um jeden Schritt deines Brews zu formulieren, sendet die App kaum mehr als Kennungen und Zahlen an Amazon Bedrock in der EU: die Methode, den Schritt und seine Stelle in der Liste, die Sekunden seit dem Öffnen der Anleitung, deine Brew-Werte (Dosis, Wasser, Temperatur, Mahlgrad und Zeit) und die Sprache. Wenn du eine Frage zu einem Schritt eintippst, geht dieser eine Text dazu, und nur zu diesem Zweck; er wird nicht gespeichert. Gib darin keine Namen oder persönlichen Angaben ein. Sonst sendet die App nie Text, nie deinen Namen, Packungsnamen, Notizen, Fotos oder dein Ort. Die Schritte und Timer bleiben deine: Der Coach startet, stoppt oder ändert sie nie. Die Antwort gibt keinen Rat zur Gesundheit. Sie wird von einer KI geschrieben und kann falsch sein. Es wird nichts gespeichert. Du kannst deine Zustimmung jederzeit in den Einstellungen zurücknehmen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To word each step of your brew, the app sends little more than ids and numbers to Amazon Bedrock in the EU: the method, the step and its place in the list, the seconds since you opened the guide, your brew numbers (dose, water, temperature, grind and time) and the language. If you type a question about a step, that one text goes along, for that purpose only, and is not saved. Do not put names or personal details in it. Otherwise the app never sends text, and never your name, bag names, notes, photos or place. The steps and timers stay yours: the coach never starts, stops or changes them. The answer gives no health advice. It is written by an AI and can be wrong. Nothing is saved. You can withdraw your consent any time in Settings."
+          }
+        }
+      }
+    },
+    "brew_guide.consent.title" : {
+      "comment" : "Consent sheet of Help me brew, title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soll der KI-Coach dich durch das Brühen führen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let the AI coach guide your brew?"
+          }
+        }
+      }
+    },
+    "brew_guide.done" : {
+      "comment" : "Help me brew, button on the last step; closes the guide. Nothing was saved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "brew_guide.next" : {
+      "comment" : "Help me brew, button to the next step.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächster Schritt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next step"
+          }
+        }
+      }
+    },
+    "brew_guide.title" : {
+      "comment" : "Help me brew screen, navigation title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilf mir beim Brühen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help me brew"
+          }
+        }
+      }
+    },
+    "brew_question.label" : {
+      "comment" : "Field of the question at a brew step in Help me brew (placeholder and VoiceOver label).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frage zu diesem Schritt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask about this step"
+          }
+        }
+      }
+    },
+    "brew_question.hint" : {
+      "comment" : "Shown under the question field before the person types, and as its VoiceOver hint (ADR 0109): the text goes to the AI service and is not saved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Frage geht an den KI-Dienst und wird nicht gespeichert. Bitte gib keine Namen oder persönlichen Angaben ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your question goes to the AI service and is not saved. Please do not type names or personal details."
+          }
+        }
+      }
+    },
+    "brew_question.count %@ %@" : {
+      "comment" : "Counter under the question field: characters typed and the limit. VoiceOver reads it near the limit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ von %@ Zeichen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of %@ characters"
+          }
+        }
+      }
+    },
+    "brew_question.ask" : {
+      "comment" : "Button that sends the typed question at a brew step.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fragen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask"
+          }
+        }
+      }
+    },
+    "brew_question.ask.hint" : {
+      "comment" : "VoiceOver hint of the Ask button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendet deine Frage zu diesem Schritt an den KI-Coach."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sends your question about this step to the AI coach."
+          }
+        }
+      }
+    },
+    "brew_question.limit_reached" : {
+      "comment" : "Announced when the question field reaches its limit of 300 characters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grenze von 300 Zeichen erreicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limit of 300 characters reached"
+          }
+        }
+      }
+    },
+    "brew_question.not_coffee" : {
+      "comment" : "Fixed line shown when the question was not about coffee (never model text).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich kann nur bei Kaffee helfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I can only help with coffee."
+          }
+        }
+      }
+    },
     "coach.answer.label" : {
       "comment" : "Coach card. The label above every answer; VoiceOver reads it before the answer.",
       "extractionState" : "manual",
@@ -1113,6 +1401,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Allow the AI coach"
+          }
+        }
+      }
+    },
+    "explore.bean.on_shelf" : {
+      "comment" : "Community page of a coffee that has a current bag on the shelf, in place of Add to shelf.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schon in deinem Regal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already on your shelf"
           }
         }
       }
@@ -6788,19 +7094,19 @@
       }
     },
     "onboarding.consent.message" : {
-      "comment" : "Consent page: what is shared if the user agrees. Must stay plain and exact: ratings with method and recipe values, no identity, shown only from 3 raters; all rated brews count, earlier ones too; turning off removes them at the next successful nightly update; figures usually up to a day old (ADR 0035).",
+      "comment" : "Consent page: what is shared if the user agrees. Must stay plain and exact: ratings with method and recipe values, no identity, shown only from 5 raters; all rated brews count, earlier ones too; turning off removes them at the next successful nightly update; figures usually up to a day old (ADR 0035).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mokiva kann für jeden Kaffee Werte der Community zeigen, etwa durchschnittliche Bewertungen und die häufigsten Aromen. Diese Werte sehen Abonnentinnen und Abonnenten sowie Personen, die denselben Kaffee bewertet haben. Wenn du zustimmst, fließen alle deine bewerteten Brews in diese Werte ein, auch frühere, solange das Teilen an ist, zusammen mit der Zubereitungsart und den Rezeptwerten, aber nie mit deinem Namen oder deinem Konto. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 3 verschiedene Personen bewertet haben. Schaltest du das Teilen aus, werden deine Bewertungen bei der nächsten erfolgreichen nächtlichen Aktualisierung wieder entfernt. Die Werte sind in der Regel bis zu einen Tag alt."
+            "value" : "Mokiva kann für jeden Kaffee Werte der Community zeigen, etwa durchschnittliche Bewertungen und die häufigsten Aromen. Diese Werte sehen Abonnentinnen und Abonnenten sowie Personen, die denselben Kaffee bewertet haben. Wenn du zustimmst, fließen alle deine bewerteten Brews in diese Werte ein, auch frühere, solange das Teilen an ist, zusammen mit der Zubereitungsart und den Rezeptwerten, aber nie mit deinem Namen oder deinem Konto. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 5 verschiedene Personen bewertet haben. Schaltest du das Teilen aus, werden deine Bewertungen bei der nächsten erfolgreichen nächtlichen Aktualisierung wieder entfernt. Die Werte sind in der Regel bis zu einen Tag alt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mokiva can show community figures for each coffee, such as average scores and the most common flavour notes. Subscribers, and people who rated the same coffee, see these figures. If you agree, then while sharing is on all your rated brews, including earlier ones, are counted into them, together with the brew method and recipe values, but never with your name or account. A coffee's figures are shown only once at least 3 different people have rated it. If you turn sharing off, your ratings are removed again at the next successful nightly update. The figures are usually up to a day old."
+            "value" : "Mokiva can show community figures for each coffee, such as average scores and the most common flavour notes. Subscribers, and people who rated the same coffee, see these figures. If you agree, then while sharing is on all your rated brews, including earlier ones, are counted into them, together with the brew method and recipe values, but never with your name or account. A coffee's figures are shown only once at least 5 different people have rated it. If you turn sharing off, your ratings are removed again at the next successful nightly update. The figures are usually up to a day old."
           }
         }
       }
@@ -8954,13 +9260,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solange eingeschaltet, fließen deine Bewertungen mit Zubereitungsart und Rezeptwerten ohne deinen Namen und ohne dein Konto in die Werte der Community für jeden Kaffee ein. Diese Werte sehen Abonnentinnen und Abonnenten sowie Personen, die denselben Kaffee bewertet haben. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 3 verschiedene Personen bewertet haben. Sonst wird nichts geteilt. Wenn du das Teilen ausschaltest, werden deine Bewertungen bei der nächsten erfolgreichen nächtlichen Aktualisierung aus den Werten entfernt. Schaltest du es ein, jetzt oder später wieder, zählen alle deine bewerteten Brews, auch frühere. Wenn du einen Brew oder dein Konto löschst, werden die zugehörigen Bewertungen ebenfalls bei der nächsten erfolgreichen nächtlichen Aktualisierung entfernt. Die Werte sind in der Regel bis zu einen Tag alt. Regal, Brews, Rezepte und Statistik funktionieren in beiden Fällen gleich."
+            "value" : "Solange eingeschaltet, fließen deine Bewertungen mit Zubereitungsart und Rezeptwerten ohne deinen Namen und ohne dein Konto in die Werte der Community für jeden Kaffee ein. Diese Werte sehen Abonnentinnen und Abonnenten sowie Personen, die denselben Kaffee bewertet haben. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 5 verschiedene Personen bewertet haben. Sonst wird nichts geteilt. Wenn du das Teilen ausschaltest, werden deine Bewertungen bei der nächsten erfolgreichen nächtlichen Aktualisierung aus den Werten entfernt. Schaltest du es ein, jetzt oder später wieder, zählen alle deine bewerteten Brews, auch frühere. Wenn du einen Brew oder dein Konto löschst, werden die zugehörigen Bewertungen ebenfalls bei der nächsten erfolgreichen nächtlichen Aktualisierung entfernt. Die Werte sind in der Regel bis zu einen Tag alt. Regal, Brews, Rezepte und Statistik funktionieren in beiden Fällen gleich."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "While on, your ratings, with their brew method and recipe values, are counted without your name or account into community figures for each coffee. Subscribers, and people who rated the same coffee, see these figures. A coffee's figures are shown only once at least 3 different people have rated it. Nothing else is shared. Turning sharing off removes your ratings from the figures at the next successful nightly update. Turning it on, now or again later, counts all your rated brews, including earlier ones. Deleting a brew, or your account, removes its ratings the same way. The figures are usually up to a day old. Your shelf, brews, recipes and statistics work the same whether sharing is on or off."
+            "value" : "While on, your ratings, with their brew method and recipe values, are counted without your name or account into community figures for each coffee. Subscribers, and people who rated the same coffee, see these figures. A coffee's figures are shown only once at least 5 different people have rated it. Nothing else is shared. Turning sharing off removes your ratings from the figures at the next successful nightly update. Turning it on, now or again later, counts all your rated brews, including earlier ones. Deleting a brew, or your account, removes its ratings the same way. The figures are usually up to a day old. Your shelf, brews, recipes and statistics work the same whether sharing is on or off."
           }
         }
       }
@@ -16321,19 +16627,19 @@
       }
     },
     "paywall.coverage" : {
-      "comment" : "Honest note that most coffees have no community data yet (the 3-rater rule, docs/08).",
+      "comment" : "Honest note that most coffees have no community data yet (the 5-rater rule, docs/08).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community-Daten gibt es nur zu Kaffees mit mindestens 3 Bewertenden, deshalb haben viele Kaffees noch keine."
+            "value" : "Community-Daten gibt es nur zu Kaffees mit mindestens 5 Bewertenden, deshalb haben viele Kaffees noch keine."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community data appears only for coffees with at least 3 raters, so many coffees have none yet."
+            "value" : "Community data appears only for coffees with at least 5 raters, so many coffees have none yet."
           }
         }
       }
@@ -18211,7 +18517,7 @@
       }
     },
     "community.not_enough" : {
-      "comment" : "The one honest empty state of community numbers: fewer people rated than the minimum. Never a count, never x of 3.",
+      "comment" : "The one honest empty state of community numbers: fewer people rated than the minimum. Never a count, never x of 5.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -18390,42 +18696,6 @@
         }
       }
     },
-    "home.new_today.waiting" : {
-      "comment" : "Calm placeholder in the Highlight of the day place when every try failed and no list is kept; the list replaces it when a try succeeds (M14-T78).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Highlights erscheinen gleich"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Highlights will appear shortly"
-          }
-        }
-      }
-    },
-    "home.new_today.loading" : {
-      "comment" : "VoiceOver label of the loading skeleton in the Highlight of the day place (M14-T78).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Highlights werden geladen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loading highlights"
-          }
-        }
-      }
-    },
     "home.explore.browse" : {
       "comment" : "Row of the Explore section: browse the roasters CoffeeDB lists, read-only (M7-T85, M7-T86).",
       "extractionState" : "manual",
@@ -18553,19 +18823,19 @@
       }
     },
     "explore.min_raters" : {
-      "comment" : "Explore and the bean page, one line for the whole screen: parts show only from 3 raters.",
+      "comment" : "Explore and the bean page, one line for the whole screen: parts show only from 5 raters.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gezeigt, sobald mindestens 3 Personen bewertet haben."
+            "value" : "Gezeigt, sobald mindestens 5 Personen bewertet haben."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shown when at least 3 people rated."
+            "value" : "Shown when at least 5 people rated."
           }
         }
       }
@@ -19027,31 +19297,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community: die mittlere Hälfte des bestbewerteten Viertels der Tassen mit dieser Methode, jeweils von mindestens 3 Bewertenden. Referenz: typische Zahlen veröffentlichter Rezepte der Methode, keine Bewertungen und keine Community-Daten."
+            "value" : "Community: die mittlere Hälfte des bestbewerteten Viertels der Tassen mit dieser Methode, jeweils von mindestens 5 Bewertenden. Referenz: typische Zahlen veröffentlichter Rezepte der Methode, keine Bewertungen und keine Community-Daten."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community: the middle half of the top-scoring quarter of cups with this method, each from at least 3 raters. Reference: typical numbers of published recipes for the method, not ratings and not community data."
+            "value" : "Community: the middle half of the top-scoring quarter of cups with this method, each from at least 5 raters. Reference: typical numbers of published recipes for the method, not ratings and not community data."
           }
         }
       }
     },
     "explore.recipes.footer" : {
-      "comment" : "Bean page, under the recipe section: the community ranges need at least 3 raters; the server sends no rater count (ADR 0047). At most 2 lines on the smallest phone.",
+      "comment" : "Bean page, under the recipe section: the community ranges need at least 5 raters; the server sends no rater count (ADR 0047). At most 2 lines on the smallest phone.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community-Bereiche stammen von jeweils mindestens 3 Bewertenden."
+            "value" : "Community-Bereiche stammen von jeweils mindestens 5 Bewertenden."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community ranges come from at least 3 raters each."
+            "value" : "Community ranges come from at least 5 raters each."
           }
         }
       }
@@ -21527,6 +21797,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The daily background test on your phone still tests only 10 coffees a day."
+          }
+        }
+      }
+    },
+    "whats_new.r80.line1" : {
+      "comment" : "What's new, line 1 of release 80.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du wählst jetzt auf einem Bildschirm, was du teilst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You now choose on one screen what you share."
+          }
+        }
+      }
+    },
+    "whats_new.r80.line2" : {
+      "comment" : "What's new, line 2 of release 80.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreuzt du weniger als drei Kästchen an, bleiben deine Kaffees auf deinem Handy."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you tick fewer than three boxes, your coffees stay on your phone."
+          }
+        }
+      }
+    },
+    "whats_new.r85.line1" : {
+      "comment" : "What's new, release 85.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Seite eines Kaffees mit seinen Bewertungen hat jetzt den Button „Zum Regal hinzufügen“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The page of a coffee with its scores now has an Add to shelf button."
+          }
+        }
+      }
+    },
+    "whats_new.r85.line2" : {
+      "comment" : "What's new, release 85.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liegt der Kaffee schon in deinem Regal, zeigt dir die Seite das an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If the coffee is already on your shelf, the page tells you."
           }
         }
       }
@@ -25264,13 +25606,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Andere sehen nur zusammengefasste Werte, und erst wenn einen Kaffee mindestens 3 verschiedene Personen bewertet haben. Abonnentinnen und Abonnenten sehen alle. Ohne Abo siehst du den Gesamtwert eines Kaffees nur für Kaffees, die du selbst bewertet hast."
+            "value" : "Andere sehen nur zusammengefasste Werte, und erst wenn einen Kaffee mindestens 5 verschiedene Personen bewertet haben. Abonnentinnen und Abonnenten sehen alle. Ohne Abo siehst du den Gesamtwert eines Kaffees nur für Kaffees, die du selbst bewertet hast."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Others see only combined numbers, and only once at least 3 different people have rated a coffee. Subscribers see all of them. Without a subscription you see a coffee's overall score only for coffees you rated yourself."
+            "value" : "Others see only combined numbers, and only once at least 5 different people have rated a coffee. Subscribers see all of them. Without a subscription you see a coffee's overall score only for coffees you rated yourself."
           }
         }
       }
@@ -25282,13 +25624,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nie sichtbar für andere: dein Name, eine einzelne Bewertung oder etwas pro Person. Röstereien bekommen nur zusammengefasste Werte von mindestens 3 Personen, nichts über dich."
+            "value" : "Nie sichtbar für andere: dein Name, eine einzelne Bewertung oder etwas pro Person. Röstereien bekommen nur zusammengefasste Werte von mindestens 5 Personen, nichts über dich."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Never shown to anyone: your name, a single rating or anything per person. Roasters get combined numbers of at least 3 people, nothing about you."
+            "value" : "Never shown to anyone: your name, a single rating or anything per person. Roasters get combined numbers of at least 5 people, nothing about you."
           }
         }
       }
@@ -25318,13 +25660,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mokiva hat für jeden Kaffee Werte der Community: Durchschnittsbewertungen, die häufigsten Aromen, Top-Rezepte und Ranglisten. Es gibt sie, weil die Kaffees und Bewertungen aller in eine gemeinsame Datenbank fließen. Dazu gehören deine Kaffees und deine bewerteten Brews, auch frühere, zusammen mit der Zubereitungsart und den Rezeptwerten. Nie dazu gehören dein Name oder dein Konto.\n\nNiemand sieht Namen, Daten einer einzelnen Person oder eine einzelne Bewertung. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 3 verschiedene Personen bewertet haben. Abonnentinnen und Abonnenten sehen alle Community-Werte, auch Top-Rezepte und Ranglisten. Wer kein Abo hat, sieht den Gesamtwert eines Kaffees nur für Kaffees, die er oder sie selbst bewertet hat. Die Werte werden jede Nacht neu berechnet und sind in der Regel bis zu einen Tag alt.\n\nWir nutzen die zusammengefassten Werte auch, um Kaffees zu bewerten und um mit Röstereien über Angebote und Rabatte zu verhandeln. Röstereien bekommen nie persönliche Daten oder Daten einzelner Personen, nur zusammengefasste Werte von mindestens 3 Personen.\n\nDein eigenes Tagebuch, deine Statistik, die Einstellhilfe, der Coach und der Export funktionieren genauso, egal ob deine Bewertungen in den gemeinsamen Werten sind. Abonnentinnen und Abonnenten können das Teilen in den Einstellungen ausschalten. Diese Wahl gilt, solange das Abo läuft."
+            "value" : "Mokiva hat für jeden Kaffee Werte der Community: Durchschnittsbewertungen, die häufigsten Aromen, Top-Rezepte und Ranglisten. Es gibt sie, weil die Kaffees und Bewertungen aller in eine gemeinsame Datenbank fließen. Dazu gehören deine Kaffees und deine bewerteten Brews, auch frühere, zusammen mit der Zubereitungsart und den Rezeptwerten. Nie dazu gehören dein Name oder dein Konto.\n\nNiemand sieht Namen, Daten einer einzelnen Person oder eine einzelne Bewertung. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 5 verschiedene Personen bewertet haben. Abonnentinnen und Abonnenten sehen alle Community-Werte, auch Top-Rezepte und Ranglisten. Wer kein Abo hat, sieht den Gesamtwert eines Kaffees nur für Kaffees, die er oder sie selbst bewertet hat. Die Werte werden jede Nacht neu berechnet und sind in der Regel bis zu einen Tag alt.\n\nWir nutzen die zusammengefassten Werte auch, um Kaffees zu bewerten und um mit Röstereien über Angebote und Rabatte zu verhandeln. Röstereien bekommen nie persönliche Daten oder Daten einzelner Personen, nur zusammengefasste Werte von mindestens 5 Personen.\n\nDein eigenes Tagebuch, deine Statistik, die Einstellhilfe, der Coach und der Export funktionieren genauso, egal ob deine Bewertungen in den gemeinsamen Werten sind. Abonnentinnen und Abonnenten können das Teilen in den Einstellungen ausschalten. Diese Wahl gilt, solange das Abo läuft."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mokiva has community numbers for each coffee: average scores, the most common flavour notes, top recipes and rankings. They exist because everybody's coffees and ratings go into one common database. That includes your coffees and your rated brews, also earlier ones, together with the brew method and the recipe values. It never includes your name or your account.\n\nNobody sees names, data of a single person or a single rating. A coffee's numbers are shown only once at least 3 different people have rated it. Subscribers see all the community numbers, including top recipes and rankings. People without a subscription see a coffee's overall score only for coffees they rated themselves. The numbers are rebuilt every night and are usually up to a day old.\n\nWe also use the combined numbers to evaluate coffees and to negotiate deals and discounts with roasters. Roasters never get personal or per-person data, only combined numbers of at least 3 people.\n\nYour own log, your statistics, Dial-in help, the coach and the export work the same whether or not your ratings are in the common numbers. Subscribers can switch sharing off in Settings. That choice lasts as long as the subscription."
+            "value" : "Mokiva has community numbers for each coffee: average scores, the most common flavour notes, top recipes and rankings. They exist because everybody's coffees and ratings go into one common database. That includes your coffees and your rated brews, also earlier ones, together with the brew method and the recipe values. It never includes your name or your account.\n\nNobody sees names, data of a single person or a single rating. A coffee's numbers are shown only once at least 5 different people have rated it. Subscribers see all the community numbers, including top recipes and rankings. People without a subscription see a coffee's overall score only for coffees they rated themselves. The numbers are rebuilt every night and are usually up to a day old.\n\nWe also use the combined numbers to evaluate coffees and to negotiate deals and discounts with roasters. Roasters never get personal or per-person data, only combined numbers of at least 5 people.\n\nYour own log, your statistics, Dial-in help, the coach and the export work the same whether or not your ratings are in the common numbers. Subscribers can switch sharing off in Settings. That choice lasts as long as the subscription."
           }
         }
       }
@@ -25354,13 +25696,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Kaffees und Bewertungen sind Teil der Community-Werte. Niemand sieht deinen Namen oder eine einzelne Bewertung, und Werte gibt es erst ab 3 Personen. Abonnentinnen und Abonnenten können das Teilen ausschalten. Im kostenlosen ersten Monat ist das Teilen für alle an."
+            "value" : "Deine Kaffees und Bewertungen sind Teil der Community-Werte. Niemand sieht deinen Namen oder eine einzelne Bewertung, und Werte gibt es erst ab 5 Personen. Abonnentinnen und Abonnenten können das Teilen ausschalten. Im kostenlosen ersten Monat ist das Teilen für alle an."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your coffees and ratings are part of the community numbers. Nobody sees your name or a single rating, and numbers are shown only for at least 3 people. Subscribers can switch sharing off. In the free first month sharing is on for everyone."
+            "value" : "Your coffees and ratings are part of the community numbers. Nobody sees your name or a single rating, and numbers are shown only for at least 5 people. Subscribers can switch sharing off. In the free first month sharing is on for everyone."
           }
         }
       }
@@ -25462,13 +25804,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ab jetzt fließen die Kaffees und Bewertungen aller in die gemeinsame Datenbank, auch deine. Andere sehen nur zusammengefasste Werte, von mindestens 3 verschiedenen Personen, nie deinen Namen oder eine einzelne Bewertung. Abonnentinnen und Abonnenten sehen alle; ohne Abo siehst du den Gesamtwert eines Kaffees nur für Kaffees, die du selbst bewertet hast. Röstereien bekommen nur zusammengefasste Werte von mindestens 3 Personen. Abonnentinnen und Abonnenten können das Teilen in den Einstellungen ausschalten. Dein Tagebuch, deine Statistik und der Export funktionieren wie bisher."
+            "value" : "Ab jetzt fließen die Kaffees und Bewertungen aller in die gemeinsame Datenbank, auch deine. Andere sehen nur zusammengefasste Werte, von mindestens 5 verschiedenen Personen, nie deinen Namen oder eine einzelne Bewertung. Abonnentinnen und Abonnenten sehen alle; ohne Abo siehst du den Gesamtwert eines Kaffees nur für Kaffees, die du selbst bewertet hast. Röstereien bekommen nur zusammengefasste Werte von mindestens 5 Personen. Abonnentinnen und Abonnenten können das Teilen in den Einstellungen ausschalten. Dein Tagebuch, deine Statistik und der Export funktionieren wie bisher."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "From now on everybody's coffees and ratings go into the common database, including yours. Others see only combined numbers, from at least 3 different people, never your name or a single rating. Subscribers see all of them; without a subscription you see a coffee's overall score only for coffees you rated yourself. Roasters get only combined numbers of at least 3 people. Subscribers can switch sharing off in Settings. Your own log, statistics and export work as before."
+            "value" : "From now on everybody's coffees and ratings go into the common database, including yours. Others see only combined numbers, from at least 5 different people, never your name or a single rating. Subscribers see all of them; without a subscription you see a coffee's overall score only for coffees you rated yourself. Roasters get only combined numbers of at least 5 people. Subscribers can switch sharing off in Settings. Your own log, statistics and export work as before."
           }
         }
       }
@@ -25534,13 +25876,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Kaffees und Bewertungen fließen jetzt in die Community-Werte, ohne Namen und nur ab 3 Personen."
+            "value" : "Deine Kaffees und Bewertungen fließen jetzt in die Community-Werte, ohne Namen und nur ab 5 Personen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your coffees and ratings now go into the community numbers, with no names and only for at least 3 people."
+            "value" : "Your coffees and ratings now go into the community numbers, with no names and only for at least 5 people."
           }
         }
       }
@@ -26765,6 +27107,1554 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You will see it in a later update. Nothing changes on your screens yet."
+          }
+        }
+      }
+    },
+    "whats_new.r74.line1" : {
+      "comment" : "What's new, line 1 of release 74.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Hilf mir beim Brühen“ führt dich Schritt für Schritt durch eine Zubereitung, mit den Worten des KI-Coachs bei jedem Schritt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help me brew guides you through a brew step by step, with the AI coach's words on every step."
+          }
+        }
+      }
+    },
+    "whats_new.r74.line2" : {
+      "comment" : "What's new, line 2 of release 74.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei einem Schritt kannst du dem Coach eine kurze Frage stellen. Sie wird nirgends gespeichert, und du kannst sie auch weglassen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At a step you can ask the coach one short question. It is not saved anywhere, and you can leave it out."
+          }
+        }
+      }
+    },
+    "whats_new.r74.line3" : {
+      "comment" : "What's new, line 3 of release 74.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei einer bewerteten Zubereitung kannst du dir die Tipps fürs nächste Mal vom Coach noch einmal erklären lassen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On a rated brew you can ask the coach to explain the Next time tips again, and the title is easier to see."
+          }
+        }
+      }
+    },
+    "whats_new.r75.line1" : {
+      "comment" : "What's new, line 1 of release 75.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Einstelltipps funktionieren weiter, wenn die Listen der App für Methoden und Aromen wachsen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dial-in hints keep working when the app's lists of methods and flavours grow."
+          }
+        }
+      }
+    },
+    "whats_new.r75.line2" : {
+      "comment" : "What's new, line 2 of release 75.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf deinem Bildschirm ändert sich nichts; so bleiben die Tipps für spätere Updates sicher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes on your screen; this only keeps the tips safe for later updates."
+          }
+        }
+      }
+    },
+    "whats_new.r76.line1" : {
+      "comment" : "What's new, line 1 of release 76.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Hilf mir beim Brühen“ passt jetzt auf kleine iPhones: Schritt, Worte des Coachs und deine Frage bleiben bei offener Tastatur erreichbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help me brew now fits small phones: the step, the coach's words and your question stay in reach with the keyboard open."
+          }
+        }
+      }
+    },
+    "whats_new.r76.line2" : {
+      "comment" : "What's new, line 2 of release 76.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wische auf dem Schritt nach unten, um die Tastatur zu schließen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swipe down on the step to close the keyboard."
+          }
+        }
+      }
+    },
+    "whats_new.r77.line1" : {
+      "comment" : "What's new, line 1 of release 77.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community-Werte erscheinen jetzt, sobald 5 Personen einen Kaffee bewertet haben, vorher waren es 3."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community numbers now appear once 5 people have rated a coffee, up from 3."
+          }
+        }
+      }
+    },
+    "whats_new.r77.line2" : {
+      "comment" : "What's new, line 2 of release 77.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So kann niemand aus einer Zahl leicht auf eine einzelne Bewertung schließen. Am Anfang haben weniger Kaffees Zahlen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This makes it harder to work out a single rating from a number. At the start fewer coffees have numbers."
+          }
+        }
+      }
+    },
+    "whats_new.r78.line1" : {
+      "comment" : "What's new, line 1 of release 78.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund kann die App jetzt ein paar weitere deiner Einstellungen auf diesem iPhone speichern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the app can now keep a few more of your settings on this iPhone."
+          }
+        }
+      }
+    },
+    "whats_new.r78.line2" : {
+      "comment" : "What's new, line 2 of release 78.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you."
+          }
+        }
+      }
+    },
+    "whats_new.r79.line1" : {
+      "comment" : "What's new, line 1 of release 79.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund behandelt die App deine Einstellungen jetzt noch sorgfältiger."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the app now handles your settings with even more care."
+          }
+        }
+      }
+    },
+    "whats_new.r79.line2" : {
+      "comment" : "What's new, line 2 of release 79.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you."
+          }
+        }
+      }
+    },
+    "consent.box.community" : {
+      "comment" : "The sentence of one of the three separate boxes of the consent screen (ADR 0112).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich bin einverstanden, dass meine Kaffees und Bewertungen in die Community-Werte eingehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I agree that my coffees and ratings go into the community numbers."
+          }
+        }
+      }
+    },
+    "consent.box.hint" : {
+      "comment" : "VoiceOver hint of a box of the consent screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreuzt dieses Kästchen an oder entfernt das Kreuz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ticks or unticks this box."
+          }
+        }
+      }
+    },
+    "consent.box.not_ticked" : {
+      "comment" : "What VoiceOver reads as the value of a box of the consent screen that is not ticked.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht angekreuzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not ticked"
+          }
+        }
+      }
+    },
+    "consent.box.roasters" : {
+      "comment" : "The sentence of one of the three separate boxes of the consent screen (ADR 0112).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich bin einverstanden, dass zusammengefasste Zahlen in Gesprächen mit Röstereien genutzt werden dürfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I agree that combined numbers may be used in talks with roasters."
+          }
+        }
+      }
+    },
+    "consent.box.shelf" : {
+      "comment" : "The sentence of one of the three separate boxes of the consent screen (ADR 0112).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich bin einverstanden, dass mein Regal in die genauen Statistiken eingeht, die nur das Mokiva Team sieht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I agree that my shelf goes into the exact statistics that only the Mokiva Team sees."
+          }
+        }
+      }
+    },
+    "consent.box.ticked" : {
+      "comment" : "What VoiceOver reads as the value of a ticked box of the consent screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angekreuzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ticked"
+          }
+        }
+      }
+    },
+    "consent.button.continue" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        }
+      }
+    },
+    "consent.line.add.body" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Kaffees und deine Bewertungen: was du zubereitet hast, wie du es bewertet hast und welche Aromen du gewählt hast."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coffees and your ratings: what you brewed, how you rated it, and the flavour notes you picked."
+          }
+        }
+      }
+    },
+    "consent.line.add.title" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was du einbringst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you add"
+          }
+        }
+      }
+    },
+    "consent.line.change.body" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst jede Entscheidung jederzeit in den Einstellungen ändern. Wenn du dein Konto löschst, verschwinden deine Bewertungen und dein Regal mit dem nächsten nächtlichen Update aus den Zahlen, innerhalb eines Tages."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can change each choice in Settings at any time. If you delete your account, your ratings and your shelf leave the numbers with the next nightly update, within a day."
+          }
+        }
+      }
+    },
+    "consent.line.change.title" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst es dir anders überlegen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change your mind"
+          }
+        }
+      }
+    },
+    "consent.line.shelf.body" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genaue Zahlen dazu, welche Kaffees in deinem Regal stehen und wie lange eine Packung hält. Nur das Mokiva Team sieht sie, auch bei Kaffees, die nur wenige haben. Keine Namen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exact numbers about which coffees are on your shelf and how long a bag lasts. Only the Mokiva Team sees them, also for coffees few people have. No names."
+          }
+        }
+      }
+    },
+    "consent.line.shelf.title" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Regal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your shelf"
+          }
+        }
+      }
+    },
+    "consent.line.use.body" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Community-Bewertungen und Ranglisten. Zusammengefasste Zahlen können wir nutzen, um mit Röstereien über Angebote und Rabatte zu sprechen. Nie etwas über dich persönlich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For community ratings and rankings. Combined numbers may be used to talk with roasters about deals and discounts. Never anything about you personally."
+          }
+        }
+      }
+    },
+    "consent.line.use.title" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wofür wir es nutzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What it is used for"
+          }
+        }
+      }
+    },
+    "consent.line.who.body" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community-Werte erscheinen nur, wenn mindestens 5 verschiedene Personen einen Kaffee bewertet haben. Andere sehen nie deinen Namen oder deine Bewertungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community numbers appear only when at least 5 different people rated a coffee. Others never see your name or your ratings."
+          }
+        }
+      }
+    },
+    "consent.line.who.title" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wer was sieht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who sees what"
+          }
+        }
+      }
+    },
+    "consent.localonly.action" : {
+      "comment" : "The note where a community feature is replaced in local-only mode, and its button to the sharing choices (ADR 0112).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entscheidungen zum Teilen öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open sharing choices"
+          }
+        }
+      }
+    },
+    "consent.localonly.hint" : {
+      "comment" : "VoiceOver hint of the button of the local-only note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Einstellungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens Settings."
+          }
+        }
+      }
+    },
+    "consent.localonly.note" : {
+      "comment" : "The note where a community feature is replaced in local-only mode, and its button to the sharing choices (ADR 0112).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community-Werte brauchen alle drei Entscheidungen in den Einstellungen. Deine Kaffees und Bewertungen bleiben auf deinem Telefon."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community numbers need all three choices in Settings. Your coffees and ratings stay on your phone."
+          }
+        }
+      }
+    },
+    "consent.mission" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mokiva beruht auf einer Idee: Wir finden alle besseren Kaffee, wenn wir voneinander lernen. Jede Person, die mitmacht, bringt ein, was sie schmeckt, und alle bekommen dafür bessere Tipps zurück. Das Teilen ist deine Entscheidung. Ohne Teilen kannst du deine Kaffees weiter eintragen und bewerten, nur auf deinem Telefon."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mokiva is built on one idea: we all find better coffee when we learn from each other. Everyone who joins adds what they taste, and everyone gets better advice back. Sharing is your choice. Without it you can still log and rate your coffee, on your phone only."
+          }
+        }
+      }
+    },
+    "consent.note.all_three" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Community-Funktionen brauchen alle drei. Ohne sie funktioniert die App nur auf deinem Telefon."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community features need all three. Without them the app works on your phone only."
+          }
+        }
+      }
+    },
+    "consent.offers.note" : {
+      "comment" : "The offers switch of the consent screen and its note (ADR 0113).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angebote sind als Werbung gekennzeichnet. Mokiva kann eine Provision erhalten, wenn du kaufst. Das ändert nie eine Bewertung oder eine Rangliste."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offers are marked Werbung (advertising). Mokiva may earn a commission if you buy. This never changes a rating or a ranking."
+          }
+        }
+      }
+    },
+    "consent.offers.switch" : {
+      "comment" : "The offers switch of the consent screen and its note (ADR 0113).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonderangebote und ausgewählte Rabatte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Special offers and curated discounts"
+          }
+        }
+      }
+    },
+    "consent.save_failed" : {
+      "comment" : "Shown on the consent screen when storing the choice failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Entscheidung konnte nicht gespeichert werden. Bitte versuche es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your choice could not be saved. Please try again."
+          }
+        }
+      }
+    },
+    "consent.title" : {
+      "comment" : "The consent screen before sign-in (ADR 0112); text drafted for the lawyer, docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffee wird gemeinsam besser"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffee gets better together"
+          }
+        }
+      }
+    },
+    "aiterms.title" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bevor du den KI-Coach nutzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before you use the AI coach"
+          }
+        }
+      }
+    },
+    "aiterms.what.title" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was es ist"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What it is"
+          }
+        }
+      }
+    },
+    "aiterms.what.body" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Coach ist eine KI. Er kann sich irren. Seine Vorschläge sind keine professionelle Beratung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The coach is an AI. It can be wrong. Its suggestions are not professional advice."
+          }
+        }
+      }
+    },
+    "aiterms.coffee.title" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Kaffee"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffee only"
+          }
+        }
+      }
+    },
+    "aiterms.coffee.body" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Coach beantwortet Fragen zu Kaffee und Zubereitung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The coach answers questions about coffee and brewing."
+          }
+        }
+      }
+    },
+    "aiterms.personal.title" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte gib keine persönlichen Daten ein"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please do not share personal data"
+          }
+        }
+      }
+    },
+    "aiterms.personal.body" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib keine Gesundheitsdaten, Namen, Adressen oder Kontaktdaten ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do not type health information, names, addresses or contact details."
+          }
+        }
+      }
+    },
+    "aiterms.sent.title" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was gesendet wird"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What is sent"
+          }
+        }
+      }
+    },
+    "aiterms.sent.body" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahlen und Kennungen aus deinem Brew und, wenn du eine tippst, deine Frage. Sie gehen an einen KI-Dienst in der EU. Mokiva speichert sie nicht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Numbers and ids from your brew and, if you type one, your question. They go to an AI service in the EU. Mokiva does not save them."
+          }
+        }
+      }
+    },
+    "aiterms.credits.title" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guthaben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credits"
+          }
+        }
+      }
+    },
+    "aiterms.credits.body" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Antwort verbraucht Guthaben. Die App zeigt, wie viel du verbraucht hast und was übrig ist. Du kannst mehr kaufen. Dein Abo nennt die enthaltene Menge."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each answer uses credits. The app shows how much you used and what is left. You can buy more. Your plan states the amount it includes."
+          }
+        }
+      }
+    },
+    "aiterms.choice.title" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Entscheidung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your choice"
+          }
+        }
+      }
+    },
+    "aiterms.choice.body" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst diese Bedingungen in den Einstellungen noch einmal lesen und deine Entscheidung ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can read these terms again and change your choice in Settings."
+          }
+        }
+      }
+    },
+    "aiterms.box" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich habe das verstanden und bin mit diesen Bedingungen für die Nutzung des KI-Coachs einverstanden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I understand this and agree to these terms for using the AI coach."
+          }
+        }
+      }
+    },
+    "aiterms.button.agree" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zustimmen und weiter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agree and continue"
+          }
+        }
+      }
+    },
+    "aiterms.button.notnow" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt nicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        }
+      }
+    },
+    "aiterms.notnow.note" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der KI-Coach bleibt aus. Du kannst ihn später in den Einstellungen einschalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The AI coach stays off. You can turn it on later in Settings."
+          }
+        }
+      }
+    },
+    "consent.turnon.title" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das einschalten?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn this on?"
+          }
+        }
+      }
+    },
+    "consent.turnon.confirm" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einschalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on"
+          }
+        }
+      }
+    },
+    "consent.turnon.cancel" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt nicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        }
+      }
+    },
+    "consent.turnoff.note" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du das ausschaltest, wird ab jetzt nichts Neues mehr geteilt. Zahlen, die du schon eingebracht hast, bleiben, bis du dein Konto löschst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turning this off stops new sharing now. Numbers you already added stay until you delete your account."
+          }
+        }
+      }
+    },
+    "offers.label.werbung" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werbung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werbung"
+          }
+        }
+      }
+    },
+    "settings.aiterms.row" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedingungen für den KI-Coach"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI coach terms"
+          }
+        }
+      }
+    },
+    "settings.aiterms.switch" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Coach nutzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the AI coach"
+          }
+        }
+      }
+    },
+    "settings.aiterms.date" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugestimmt am"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agreed on"
+          }
+        }
+      }
+    },
+    "settings.consent.group" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teilen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sharing"
+          }
+        }
+      }
+    },
+    "settings.consent.row.community" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Kaffees und Bewertungen in den Community-Werten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coffees and ratings in the community numbers"
+          }
+        }
+      }
+    },
+    "settings.consent.row.shelf" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Regal in den Statistiken des Mokiva Teams"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your shelf in the Mokiva Team statistics"
+          }
+        }
+      }
+    },
+    "settings.consent.row.roasters" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusammengefasste Zahlen in Gesprächen mit Röstereien"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combined numbers in talks with roasters"
+          }
+        }
+      }
+    },
+    "settings.consent.row.offers" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonderangebote und ausgewählte Rabatte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Special offers and curated discounts"
+          }
+        }
+      }
+    },
+    "settings.consent.row.date" : {
+      "comment" : "Lawyer preview text (ADR 0112, 0113, 0114); drafted in docs/design/lawyer-preview-texts.md.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beantwortet am"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answered on"
+          }
+        }
+      }
+    },
+    "aiterms.off.features" : {
+      "comment" : "The fixed description of what is off without the AI coach terms (ADR 0114 point 3). Written for M22-T14/T15; not in the lawyer drafts yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne den KI-Coach gibt es keine Coach-Worte bei den Schritten von Hilf mir beim Brühen, keine Frage zu einem Schritt, keine Karte „Erkläre das“ und kein „Erkläre die Reihenfolge“. Die Schritte und Timer von Hilf mir beim Brühen funktionieren weiter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without the AI coach there are no coach words at the steps of Help me brew, no question at a step, no Explain this card and no Explain this order. The steps and timers of Help me brew still work."
+          }
+        }
+      }
+    },
+    "aiterms.button.done" : {
+      "comment" : "Closes the AI coach terms when they are only read (Settings).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "settings.aiterms.row.hint" : {
+      "comment" : "VoiceOver hint of the Settings row that opens the AI coach terms.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Bedingungen für den KI-Coach."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the AI coach terms."
+          }
+        }
+      }
+    },
+    "settings.aiterms.hint.agree" : {
+      "comment" : "VoiceOver hint of the AI coach switch while it is off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt zuerst die Bedingungen für den KI-Coach und fragt dann nach deiner Zustimmung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the AI coach terms first, then asks you to agree."
+          }
+        }
+      }
+    },
+    "settings.aiterms.hint.withdraw" : {
+      "comment" : "VoiceOver hint of the AI coach switch while it is on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet den KI-Coach jetzt aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turns the AI coach off now."
+          }
+        }
+      }
+    },
+    "settings.consent.hint.turn_on" : {
+      "comment" : "VoiceOver hint of a sharing or offers switch that is off: the text and a confirmation come first.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt zuerst den Text und bittet dann um deine Bestätigung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the text first, then asks you to confirm."
+          }
+        }
+      }
+    },
+    "settings.consent.hint.turn_off" : {
+      "comment" : "VoiceOver hint of a sharing or offers switch that is on: it turns off at once.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet das jetzt aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turns this off now."
+          }
+        }
+      }
+    },
+    "whats_new.r81.line1" : {
+      "comment" : "What's new, line 1 of release 81.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den Einstellungen kannst du jetzt jede Entscheidung zum Teilen und den Schalter für Angebote jederzeit ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Settings you can now change each sharing choice and the offers switch at any time."
+          }
+        }
+      }
+    },
+    "whats_new.r81.line2" : {
+      "comment" : "What's new, line 2 of release 81.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bevor du den KI-Coach zum ersten Mal nutzt, stimmst du jetzt seinen Bedingungen zu. In den Einstellungen kannst du sie noch einmal lesen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before you first use the AI coach, you now agree to its terms. You can read them again in Settings."
+          }
+        }
+      }
+    },
+    "whats_new.r82.line1" : {
+      "comment" : "What's new, line 1 of release 82.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du bei „Hilf mir beim Brühen“ eine Frage tippst, ist der Button „Fragen“ jetzt frei über der Tastatur."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you type a question in Help me brew, the Ask button is now free above the keyboard."
+          }
+        }
+      }
+    },
+    "whats_new.r82.line2" : {
+      "comment" : "What's new, line 2 of release 82.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Buttons zum Weiterblättern sind jetzt viel kleiner. Während du tippst, sind sie ausgeblendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The step buttons are now much smaller. They are hidden while you type."
+          }
+        }
+      }
+    },
+    "whats_new.r83.line1" : {
+      "comment" : "What's new, line 1 of release 83.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hattest du schon etwas zum Teilen gewählt, siehst du einmal den neuen Bildschirm mit drei Kästchen, ohne die ältere Regal-Frage."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you made a sharing choice before, you now see the new three-box screen once, without the older shelf question."
+          }
+        }
+      }
+    },
+    "whats_new.r83.line2" : {
+      "comment" : "What's new, line 2 of release 83.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Das einschalten?“ zeigt beide Buttons ganz. Das Highlight des Tages ist ausgeblendet, solange es nichts zeigen kann."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Turn this on?” shows both buttons in full. Highlight of the day is hidden while it has nothing to show."
+          }
+        }
+      }
+    },
+    "whats_new.r84.line1" : {
+      "comment" : "What's new, line 1 of release 84.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du entscheidest, was du teilst: drei Kästchen, keines ist für dich angekreuzt, und du kannst sie in den Einstellungen ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You choose what you share: three boxes, none ticked for you, and you can change them in Settings."
+          }
+        }
+      }
+    },
+    "whats_new.r84.line2" : {
+      "comment" : "What's new, line 2 of release 84.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angebote sind als Werbung gekennzeichnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offers are marked Werbung (advertising)."
+          }
+        }
+      }
+    },
+    "whats_new.r84.line3" : {
+      "comment" : "What's new, line 3 of release 84.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bevor du den KI-Coach nutzt, fragt er nach deiner Zustimmung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before you use the AI coach, it asks for your agreement."
           }
         }
       }

@@ -108,6 +108,10 @@ test('audit/v5 is untouched (hash pinned)', () => {
   assert.equal(sha(5), 'd83042446f213cd66c2fc67d887c405ce9b35fad3b410aa4c9c6bb8bb73d6e71');
 });
 
+test('audit/v7 is untouched (hash pinned since audit/v8, M12-T30)', () => {
+  assert.equal(sha(7), '38e2970d692de8ba88ff3f827926674976b2791d5cda135e2c058071f8048c5e');
+});
+
 test('audit/v6 is untouched (hash pinned since audit/v7, M10-T26a)', () => {
   assert.equal(sha(6), '22e60a45ff8aad1cbec1ec42a58f177f772e0d163922b3ebc5e87b097c0b4e3f');
 });
@@ -149,4 +153,22 @@ test('audit/v6 is v5 plus exactly the tutorial ids, v1 to v5 unchanged', () => {
   for (const [name, list] of Object.entries(v5.lists)) assert.deepEqual(v6.lists[name].slice(0, list.length), list, name);
   // Ids only: no list holds a text, a label or a limit.
   assert.ok(!/"(?:text|label|limit)"/.test(JSON.stringify(v6)));
+});
+
+test('audit/v8 is v7 plus exactly the editorial list ids (M12-T30), v7 unchanged', () => {
+  const v7 = loadAudit(7);
+  const v8 = loadAudit(8);
+  assert.equal(v8.version, 8);
+  assert.deepEqual(validateAudit(v8, loadAuditSchema()), []);
+  assert.deepEqual(checkAuditSuccession(v7, v8), []);
+  assert.deepEqual(checkAuditLists(v8), []);
+  const added = {};
+  for (const [name, list] of Object.entries(v8.lists)) {
+    const extra = ids(list).filter((id) => !ids(v7.lists[name] ?? []).includes(id));
+    if (extra.length) added[name] = extra;
+  }
+  assert.deepEqual(added, {
+    subject_kinds: ['editorial_list'],
+    decisions: ['editorial_list_saved', 'editorial_list_published', 'editorial_list_unpublished'],
+  });
 });

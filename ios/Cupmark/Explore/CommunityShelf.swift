@@ -40,9 +40,11 @@ final class CommunityShelfModel {
         owned: [ExploreCoffee],
         vocabulary: VocabularyStore,
         language: VocabularyLanguage,
+        mode: SharingMode = .community,
         now: Date = Date()
     ) async {
-        guard entitlement?.canAddOrEditPaidContent() == true else {
+        // Local-only mode (ADR 0112 point 3): no rankings, no request.
+        guard !mode.isLocalOnly, entitlement?.canAddOrEditPaidContent() == true else {
             bags = []
             loadedAt = nil
             return

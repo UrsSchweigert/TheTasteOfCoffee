@@ -120,6 +120,33 @@ test('the nearby filter is used only by the roaster list screen (ADR 0097)', () 
   assert.deepEqual(users, [NEARBY_SCREEN.replace('ios/Cupmark/', '')]);
 });
 
+const BREW_QUESTION = 'ios/Cupmark/Coach/BrewQuestionField.swift';
+
+test('a TextField in the brew question file passes, anything else typed there or elsewhere in Coach/ fails (ADR 0109)', (t) => {
+  const r = run(t, { [BREW_QUESTION]: field });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /brew_question/);
+  for (const body of [editor, 'SecureField("p", text: $p)\n', 'List {}.searchable(text: $q)\n', 'let f = UITextField()\n']) {
+    const bad = run(t, { [BREW_QUESTION]: `${field}${body}` });
+    assert.equal(bad.status, 1, body);
+    assert.match(bad.stdout, /BrewQuestionField\.swift/);
+  }
+  for (const rel of ['ios/Cupmark/Coach/CoachCardView.swift', 'ios/Cupmark/Brew/BrewGuideScreen.swift', 'ios/Cupmark/Coach/BrewQuestionFieldExtra.swift']) {
+    const bad = run(t, { [BREW_QUESTION]: field, [rel]: field });
+    assert.equal(bad.status, 1, rel);
+    assert.ok(bad.stdout.includes(rel), rel);
+  }
+});
+
+test('the brew question field is used only by the Help me brew screen (ADR 0109)', () => {
+  const root = new URL('../ios/Cupmark/', import.meta.url);
+  const users = readdirSync(root, { recursive: true })
+    .map((rel) => rel.split('\\').join('/'))
+    .filter((rel) => rel.endsWith('.swift') && /\bBrewQuestionField\s*\(/.test(readFileSync(new URL(rel, root), 'utf8')))
+    .sort();
+  assert.deepEqual(users, ['Brew/BrewGuideScreen.swift']);
+});
+
 test('the bag-name input is used only by its own views, and those only by the two bag screens (ADR 0058)', () => {
   const root = new URL('../ios/Cupmark/', import.meta.url);
   const users = (pattern) => readdirSync(root, { recursive: true })

@@ -38,8 +38,9 @@
 // one build's calls (ADR bound: a quarter of one hour's budget).
 //
 // The roaster's description (ADR 0076) is asked for and handed out
-// only by `coffee(user, id, { description: true })`, while the descriptions
-// switch is on; it is kept in that coffee's cache item and nowhere else. A live
+// only by `coffee(user, id, { description: true })` and by the daily source's
+// `coffee(entry, { description: true })` (which only looks whether there is one),
+// while the descriptions switch is on; it is kept in that coffee's cache item and nowhere else. A live
 // item written without it (written while the switch was off, or by
 // another reader of the coffee) is read once more from the source, counted like
 // any lookup; if that cannot be done, the cached coffee is answered without it.
@@ -285,8 +286,18 @@ export interface DailySource {
   newestOfferedLots(date: string, offset: number): Promise<JobResult<LookupPage<DailyLot>>>;
   /** Writes the picked coffees' ways back and 24-hour cache items from the lots that were just read, so showing them costs no call. Returns the lots it wrote (a lot whose page has run out is not written, and is not returned); a lot already cached and live is not written again and is returned. */
   seed(lots: readonly DailyLot[]): Promise<readonly DailyLot[]>;
-  /** A picked coffee: from the 24-hour cache, else one `GET coffee-lot` by its UUID. not_found when CoffeeDB no longer has it. */
-  coffee(entry: { readonly catalogueCoffeeId: string; readonly coffeeId: string; readonly roasterSlug: string }): Promise<JobResult<LookupCoffee>>;
+  /**
+   * A picked coffee: from the 24-hour cache, else one `GET coffee-lot` by its UUID. not_found when CoffeeDB no longer has it.
+   * With `description` asked while the descriptions switch is on, the answer carries the roaster's description when the record has one
+   * (the caller only looks whether there is one; it never reaches a response or a log). A coffee cached without a description state is
+   * read once more; one cached as having none (`null`) is not. With the switch off no described read is made and the answer has none.
+   */
+  coffee(
+    entry: { readonly catalogueCoffeeId: string; readonly coffeeId: string; readonly roasterSlug: string },
+    asked?: { readonly description?: boolean },
+  ): Promise<JobResult<LookupCoffee>>;
+  /** Whether the descriptions switch is on; one that cannot be read is off. Never throws. */
+  descriptionsOn(): Promise<boolean>;
   /** The roaster of a picked coffee: from the cache, else one `GET roaster` by its slug. */
   roaster(roasterSlug: string): Promise<JobResult<LookupRoaster>>;
 }
@@ -638,26 +649,32 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
       return written;
     },
 
-    async coffee(entry) {
+    descriptionsOn,
+
+    async coffee(entry, asked) {
       if (dailyStore === undefined || !(await available())) return NOT_AVAILABLE;
+      const description = asked?.description === true && (await descriptionsOn());
+      const answerOf = description ? describedCoffeeOf : coffeeOf;
       const stored = await dailyStore.readCoffee(entry.catalogueCoffeeId);
       const cached = stored.cache;
       // A cached coffee whose picture record has expired is read again; when that cannot be done it is served without its picture.
       const pictureGone = cached?.kind === 'ok' && !(await pictureLive(dailyStore, imageIdOf(cached.value)));
-      if (cached !== undefined && !pictureGone) return jobFromCache(cached, coffeeOf);
+      // A live item written without the description state (a list page carries none) is read once more when it is asked for; `null` is known none.
+      const incomplete = description && cached?.kind === 'ok' && cached.value.description === undefined;
+      if (cached !== undefined && !pictureGone && !incomplete) return jobFromCache(cached, answerOf);
       const fetchedAt = new Date(now());
-      const fetched = await jobFetch(dailyStore, 'coffee', (source) => source.coffee(entry.coffeeId));
+      const fetched = await jobFetch(dailyStore, 'coffee', (source) => source.coffee(entry.coffeeId, { description }));
       if (fetched.kind === 'not_found') {
         await dailyStore.writeCoffee(entry.catalogueCoffeeId, NOT_FOUND, fetchedAt);
         return NOT_FOUND;
       }
-      if (fetched.kind !== 'ok') return cached === undefined ? fetched : jobFromCache(cached, (c) => coffeeOf(withoutPicture(c)));
+      if (fetched.kind !== 'ok') return cached === undefined ? fetched : jobFromCache(cached, (c) => coffeeOf(pictureGone ? withoutPicture(c) : c));
       const coffee = { ...fetched.value, roasterSlug: fetched.value.roasterSlug ?? entry.roasterSlug };
       if (catalogueCoffeeId(coffee.id) !== entry.catalogueCoffeeId) return NOT_FOUND;
       const slug = coffee.roasterSlug;
       await dailyStore.writeRefs([{ kind: 'roaster', roasterId: roasterId(slug), slug }, ...pictureRefsOf([coffee])], fetchedAt);
       await dailyStore.writeCoffee(entry.catalogueCoffeeId, { kind: 'ok', value: coffee }, fetchedAt);
-      return { kind: 'ok', value: coffeeOf(coffee) };
+      return { kind: 'ok', value: answerOf(coffee) };
     },
 
     async roaster(roasterSlug) {

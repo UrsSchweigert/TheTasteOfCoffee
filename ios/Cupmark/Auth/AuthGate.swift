@@ -14,6 +14,8 @@ struct AuthGate<Content: View>: View {
     @Environment(AuthModel.self) private var auth: AuthModel?
     @Environment(AccountDeletionModel.self) private var deletion: AccountDeletionModel?
     private let content: (AccountID) -> Content
+    /// Set when the consent screen before sign-in was left in this run, so the sign-in screen follows at once.
+    @State private var consentLeft = false
 
     init(@ViewBuilder content: @escaping (AccountID) -> Content) {
         self.content = content
@@ -44,13 +46,21 @@ struct AuthGate<Content: View>: View {
             ProgressView()
                 .accessibilityLabel(Text(L10n.authRestoring))
         case .signedOut, .signingIn:
-            SignInView(
-                isSigningIn: auth.phase == .signingIn,
-                failure: auth.failure,
-                finishesDeletion: deletion?.awaitsServerDeletion ?? false
-            ) {
-                Task {
-                    await auth.signIn()
+            if showsConsentBeforeSignIn {
+                // The lawyer preview (ADR 0112 point 1): the screen comes before Sign in with Apple, and no sign-in
+                // request is made until it is left.
+                PreSignInConsentFlow(store: .standard) {
+                    consentLeft = true
+                }
+            } else {
+                SignInView(
+                    isSigningIn: auth.phase == .signingIn,
+                    failure: auth.failure,
+                    finishesDeletion: deletion?.awaitsServerDeletion ?? false
+                ) {
+                    Task {
+                        await auth.signIn()
+                    }
                 }
             }
         case .signedIn(let account):
@@ -60,6 +70,16 @@ struct AuthGate<Content: View>: View {
                 signedIn(account, auth: auth)
             }
         }
+    }
+
+    /// Whether the consent screen shows before the sign-in screen: the build switch is on and the person has not left it
+    /// on this phone (`ConsentFlowRules`).
+    private var showsConsentBeforeSignIn: Bool {
+        !consentLeft && ConsentFlowRules.showsBeforeSignIn(
+            previewSwitch: .live,
+            hasLeftScreen: PendingConsentStore.standard.hasLeftScreen,
+            awaitsDeletion: deletion?.awaitsServerDeletion ?? false
+        )
     }
 
     /// No sign-out control here (M2-T51): it lives in Settings, in the account section, so no

@@ -99,6 +99,8 @@ struct CommunityConfirmSection: View {
             NotEnoughRatersLine(ownRating: nil, identifier: "confirm-community-not-enough")
         case .locked:
             UpgradeEntry(text: L10n.coffeeAveragesCommunityUpgrade, access: .notInLoggingFlow, identifier: "confirm-community-teaser")
+        case .localOnly:
+            LocalOnlyNote(identifier: "confirm-community-local-only")
         case .hidden:
             EmptyView()
         }

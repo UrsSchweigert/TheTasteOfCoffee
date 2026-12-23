@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Seeds made-up raters into the DEV stage so one tester can see community numbers
-// (aggregates need 3 distinct raters, ADR 0079; a method's top recipe needs 20, ADR 0047).
+// (aggregates need 5 distinct raters, ADR 0111; a method's top recipe needs 20, ADR 0047).
 // Dry run by default: prints what it would write. `--apply` writes. `--remove` lists the
 // items of the reserved user ids and `--remove --apply` deletes exactly those.
 // Usage: see scripts/README.md. No secrets: the AWS SDK takes the operator's own credentials.
@@ -23,7 +23,9 @@ export const ID_PREFIX = '0SEED';
 export const REGION = 'eu-central-1';
 export const DEFAULT_TABLE = 'cupmark-dev-main';
 export const DEFAULT_RATERS = 20;
-export const MIN_RATERS = 3;
+// The same number as MIN_RATERS in backend/src/aggregation/config.ts (ADR 0111). A plain script cannot
+// import that TypeScript file; backend/test/seed-dev-test-data.test.ts asserts the two are equal.
+export const MIN_RATERS = 5;
 export const MAX_RATERS = 40;
 export const BREWS_PER_BEAN = 3;
 export const TTL_DAYS = 30;
@@ -131,7 +133,7 @@ function rating(vocab, random, quality) {
  * Builds every item to write. `beans` and `machineBeans` are our bean ids (ULIDs) of coffees the
  * tester has; they must exist in the table (checked on --apply). A bean in `machineBeans` is
  * brewed with a machine method, the others with espresso, v60 or aeropress in turn.
- * Raters are made up and consent to aggregates; each rates every bean in three cups on separate days.
+ * Raters are made up and say yes to all three sharing answers, so they count with the sharing switch on and off (ADR 0112); each rates every bean in three cups on separate days.
  */
 export function buildItems({ beans, machineBeans = [], raters = DEFAULT_RATERS, now = new Date(), vocab = latestVocabulary() }) {
   const nowMs = now.getTime();
@@ -143,7 +145,7 @@ export function buildItems({ beans, machineBeans = [], raters = DEFAULT_RATERS, 
   for (let u = 1; u <= raters; u += 1) {
     const user = fakeUserId(u);
     const pk = `USER#${user}`;
-    items.push({ pk, sk: 'PROFILE', type: 'PROFILE', values: { locale: 'en', consent: { contribute_to_aggregates: true } }, createdAt: at, updatedAt: at, ...marker });
+    items.push({ pk, sk: 'PROFILE', type: 'PROFILE', values: { locale: 'en', consent: { contribute_to_aggregates: true, contribute_shelf_statistics: true, contribute_roaster_talks: true } }, createdAt: at, updatedAt: at, ...marker });
     for (const [b, bean] of all.entries()) {
       const random = rng(`${user}|${bean.id}`);
       // Each rater has a taste of their own, so the criteria are not all the same.

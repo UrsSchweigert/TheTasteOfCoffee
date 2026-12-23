@@ -517,8 +517,6 @@ var homeExploreNear: LocalizedStringKey
 var homeFirstBag: LocalizedStringKey
 var homeNewTodayGone: LocalizedStringKey
 var homeNewTodayHeader: LocalizedStringKey
-var homeNewTodayLoading: LocalizedStringKey
-var homeNewTodayWaiting: LocalizedStringKey
 var homePhotoHint: LocalizedStringKey
 var homePhotosHeader: LocalizedStringKey
 var homeShelfSpoken: LocalizedStringKey

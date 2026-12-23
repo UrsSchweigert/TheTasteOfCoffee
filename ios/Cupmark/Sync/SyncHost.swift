@@ -28,6 +28,8 @@ import SwiftUI
 ///   no record lists.
 /// - The label photo queue (M2-T25, `LabelPhotoQueue`) runs in the engine's idle slot before
 ///   the pull, so the beans the drain created have their server ids.
+/// - In local-only mode (ADR 0112, `OutboxGate`) the engine sends only the profile write and the label photo queue
+///   does not run; the pull still runs, for the account's own items and its profile, whose answers may free the outbox.
 /// - While an account deletion is recorded (M2-T31, `isHeld`), no store is open and no engine
 ///   runs, for any account: `holdForAccountDeletion()` closes the current one, and
 ///   `switchTo(_:)` opens none until the record is gone. A token refresh, a return to the
@@ -115,7 +117,8 @@ final class SyncHost {
     nonisolated static func live(client: APIClient, session: AuthSession, deletions: any AccountDeletionStore) -> SyncHost {
         SyncHost(
             makeStore: { account in
-                let store = try AccountStore.open(for: account)
+                // The lawyer preview's build switch reaches the sync here, and only here (ADR 0112 point 8).
+                let store = try AccountStore.open(for: account, previewSwitch: .live)
                 // The kept looks of CoffeeDB pictures: on in Debug and TestFlight builds only (M14-T59).
                 store.catalogueBagLooks = CatalogueBagLookCache.live
                 return store
@@ -229,7 +232,8 @@ final class SyncHost {
             guard let self, let started, self.engine === started else {
                 return .done
             }
-            if let queue = self.labelPhotoQueue, await queue.run() == .signInRequired {
+            // In local-only mode (ADR 0112) no label photo goes up; the queue keeps them until the mode is community.
+            if let queue = self.labelPhotoQueue, !self.holdsUploads, await queue.run() == .signInRequired {
                 return .signInRequired
             }
             guard self.engine === started else {
@@ -238,7 +242,10 @@ final class SyncHost {
             return await self.pullIfDue(engine: started)
         }
         started.nextIdleWake = { [weak self] in
-            self?.labelPhotoQueue?.nextAttempt()
+            guard let self, !self.holdsUploads else {
+                return nil
+            }
+            return self.labelPhotoQueue?.nextAttempt()
         }
         opened.onSave = { [weak started] in
             Task { @MainActor in
@@ -258,6 +265,12 @@ final class SyncHost {
     /// `switchTo(_:)` opens no store until the deletion is done.
     func holdForAccountDeletion() {
         switchTo(nil)
+    }
+
+    /// True while the account's outbox sends nothing but its profile write (local-only mode, ADR 0112; `OutboxGate`).
+    /// The label photo queue waits then too.
+    var holdsUploads: Bool {
+        store?.outboxGate().holdsUploads ?? false
     }
 
     /// Asks the engine to look at the outbox now (for example when the app comes back to the

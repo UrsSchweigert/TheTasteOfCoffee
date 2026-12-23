@@ -34,6 +34,9 @@ struct CoachCardView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("coach-notice")
             }
+            if model.hasDeclinedTerms {
+                AITermsOffNote(identifier: "coach-terms-off-note")
+            }
             if let credits = model.creditsLeft {
                 Text(verbatim: CoachCreditsText.left(credits))
                     .font(.footnote)
@@ -47,10 +50,14 @@ struct CoachCardView: View {
         .sheet(isPresented: Binding(get: { model.isShowingConsent }, set: { shown in
             if !shown { model.decline() }
         })) {
-            CoachConsentSheet(
-                agree: { model.agree() },
-                decline: { model.decline() }
-            )
+            if model.usesTermsSheet {
+                AITermsSheet(mode: .ask, agree: { model.agree() }, close: { model.decline() })
+            } else {
+                CoachConsentSheet(
+                    agree: { model.agree() },
+                    decline: { model.decline() }
+                )
+            }
         }
     }
 
@@ -119,40 +126,37 @@ enum CoachCreditsText {
 /// The consent sheet of the coach: what is sent, to whom and how to withdraw. "Agree and explain" asks once; "Not now"
 /// sends and stores nothing. It is not a text field.
 struct CoachConsentSheet: View {
+    var title: LocalizedStringKey = L10n.coachConsentTitle
     var message: LocalizedStringKey = L10n.coachConsentMessage
+    var agreeTitle = L10n.coachConsentAgree
     let agree: () -> Void
     let decline: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(L10n.coachConsentTitle)
-                    .themeTitle(.title2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                Text(message)
-                    .foregroundStyle(Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("coach-consent-message")
-                Button {
-                    agree()
-                } label: {
-                    ThemePillLabel(kind: .amber, title: L10n.coachConsentAgree)
-                }
-                .buttonStyle(.titlePill(.amber))
-                .accessibilityIdentifier("coach-consent-agree")
-                Button {
-                    decline()
-                } label: {
-                    ThemePillLabel(kind: .dark, title: L10n.coachConsentDecline)
-                }
-                .buttonStyle(.titlePill(.dark))
-                .accessibilityIdentifier("coach-consent-decline")
+        ChoiceSheetLayout(identifier: "coach-consent") {
+            Text(title)
+                .themeTitle(.title2)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(message)
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("coach-consent-message")
+        } buttons: {
+            Button {
+                agree()
+            } label: {
+                ThemePillLabel(kind: .amber, title: agreeTitle)
             }
-            .padding(20)
+            .buttonStyle(.titlePill(.amber))
+            .accessibilityIdentifier("coach-consent-agree")
+            Button {
+                decline()
+            } label: {
+                ThemePillLabel(kind: .dark, title: L10n.coachConsentDecline)
+            }
+            .buttonStyle(.titlePill(.dark))
+            .accessibilityIdentifier("coach-consent-decline")
         }
-        .marbleScreen()
-        .presentationDetents([.medium, .large])
-        .accessibilityIdentifier("coach-consent")
     }
 }

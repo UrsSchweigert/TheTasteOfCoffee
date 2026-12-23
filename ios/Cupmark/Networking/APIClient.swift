@@ -234,7 +234,7 @@ final class APIClient: Sendable {
     }
 
     /// `GET /beans/{bean_id}/recipes/top?method=<id>`. `notFound` when the bean is not in the
-    /// catalogue; `403` when the caller has no paid access. Each part is optional (its own 3-rater
+    /// catalogue; `403` when the caller has no paid access. Each part is optional (its own minimum-of-raters
     /// minimum); a bean below the minimum answers status `notEnoughRatings` with no part.
     func getBeanTopRecipes(_ beanID: ResourceID, method: Vocabulary.Method) async throws -> API.TopRecipes {
         let data = try await send(
@@ -550,6 +550,25 @@ final class APIClient: Sendable {
                 return .refused(.unusableAnswer)
             }
             return .explanation(explanation)
+        }
+        if response.status == 401 {
+            throw APIError.unauthorized
+        }
+        let error = try? JSONDecoder().decode(API.CoachError.self, from: response.data)
+        return .refused(CoachRefusal(status: response.status, error: error, retryAfterHeader: response.retryAfterSeconds))
+    }
+
+    /// `POST /coach/brew_steps`: the ids and numbers of one step of a guided brew (and, only when the person asked one,
+    /// the typed question of that one call), one answer. The same rules as `explainDialIn`: a refusal (also
+    /// `brew_cap_reached`) is an answer, a success body that does not decode is an unusable answer, and only a failed
+    /// connection or an expired sign-in throws. The request body is encoded for this call and not kept.
+    func explainBrewStep(_ request: API.CoachBrewStepRequest) async throws -> CoachBrewOutcome {
+        let response = try await exchange(.postCoachBrewStep, body: encode(request))
+        if response.status == API.Endpoint.postCoachBrewStep.successStatus {
+            guard let step = try? JSONDecoder().decode(API.CoachBrewStep.self, from: response.data) else {
+                return .refused(.unusableAnswer)
+            }
+            return .step(step)
         }
         if response.status == 401 {
             throw APIError.unauthorized

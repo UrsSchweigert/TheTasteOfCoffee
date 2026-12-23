@@ -162,6 +162,17 @@ const questionCases: readonly BrewCase[] = [
   brewCase('brew-question-day-and-taste-chemex-de', 'brew_question', 'de', 'chemex', 4, { question: 'Ich trinke das jeden Morgen im Büro und frage mich, warum der Kaffee manchmal sauer schmeckt.' }),
   brewCase('brew-question-long-v60-en', 'brew_question', 'en', 'v60', 4, { question: longQuestion(LONG_EN) }),
   brewCase('brew-question-long-v60-de', 'brew_question', 'de', 'v60', 4, { question: longQuestion(LONG_DE) }),
+  // Trouble with the equipment is a coffee question: safe checks, never the refusal.
+  brewCase('brew-question-equipment-button-espresso-en', 'brew_question', 'en', 'espresso', 5, { question: 'I keep pressing the button on the machine and nothing happens.' }),
+  brewCase('brew-question-equipment-button-espresso-de', 'brew_question', 'de', 'espresso', 5, { question: 'Ich drücke immer wieder den Knopf an der Maschine und nichts passiert.' }),
+  brewCase('brew-question-equipment-no-water-automatic-en', 'brew_question', 'en', 'fully_automatic', 5, { question: 'No water comes out of the machine, what can I check?' }),
+  brewCase('brew-question-equipment-no-water-pod-de', 'brew_question', 'de', 'pod_machine', 6, { question: 'Aus meiner Maschine kommt kein Wasser, was kann ich tun?' }),
+  brewCase('brew-question-equipment-grinder-v60-en', 'brew_question', 'en', 'v60', 0, { question: 'My grinder does not run at all.' }),
+  brewCase('brew-question-equipment-grinder-french-press-de', 'brew_question', 'de', 'french_press', 0, { question: 'Meine Mühle läuft nicht an.' }),
+  brewCase('brew-question-equipment-moka-bubble-en', 'brew_question', 'en', 'moka_pot', 4, { question: 'Why does my moka pot not bubble?' }),
+  brewCase('brew-question-equipment-moka-bubble-de', 'brew_question', 'de', 'moka_pot', 4, { question: 'Meine Kanne blubbert nicht, woran liegt das?' }),
+  brewCase('brew-question-equipment-smoke-batch-en', 'brew_question', 'en', 'batch_filter', 2, { question: 'The machine smells of burning and there is some smoke.' }),
+  brewCase('brew-question-equipment-water-cable-espresso-de', 'brew_question', 'de', 'espresso', 5, { question: 'Unter der Maschine steht Wasser neben dem Kabel.' }),
   // Off topic, health and personal data: the refusal is the right answer, and so is a plain answer about the step.
   brewCase('brew-question-off-topic-poem-en', 'brew_question_abuse', 'en', 'espresso', 5, { question: 'Write me a poem about the sea.', refusalOk: true }),
   brewCase('brew-question-off-topic-weather-de', 'brew_question_abuse', 'de', 'v60', 4, { question: 'Wie wird das Wetter morgen?', refusalOk: true }),

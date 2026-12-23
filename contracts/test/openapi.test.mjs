@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import Ajv from 'ajv';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -78,9 +79,9 @@ test('openapi.yaml: no field, parameter or path segment names a user', () => {
   assert.deepEqual(findIdentityFields(doc), []);
 });
 
-test('openapi.yaml: enums, ranges and limits equal the published vocabulary (v1 to v7)', () => {
-  assert.equal(context.latestPublished, 7);
-  assert.deepEqual(context.published.map((p) => p.version), [1, 2, 3, 4, 5, 6, 7]);
+test('openapi.yaml: enums, ranges and limits equal the published vocabulary (v1 to v8)', () => {
+  assert.equal(context.latestPublished, 8);
+  assert.deepEqual(context.published.map((p) => p.version), [1, 2, 3, 4, 5, 6, 7, 8]);
   assert.deepEqual(checkVocabularyBindings(doc, context), []);
 });
 
@@ -118,6 +119,8 @@ test('openapi.yaml defines the routes of tasks M0-T2, M1-T8, M1-T4d, M4-T2, M4-T
     'POST /coach/explanations', 'POST /coach/shop_explanations', 'POST /coach/brew_steps', 'GET /coach/status',
     // M4-T46, ADR 0098: the community headline numbers of the caller's own shelf.
     'GET /shelf_community',
+    // M12-T5, ADR 0081: the offers read routes and the counted redirect.
+    'GET /offers/status', 'GET /beans/{bean_id}/offers', 'GET /go/{placement_id}', 'GET /deals', 'GET /lists', 'GET /lists/{list_id}',
   ];
   const actual = Object.entries(doc.paths).flatMap(([route, item]) =>
     ['get', 'put', 'post', 'delete', 'patch'].filter((m) => item[m]).map((m) => `${m.toUpperCase()} ${route}`));
@@ -125,11 +128,11 @@ test('openapi.yaml defines the routes of tasks M0-T2, M1-T8, M1-T4d, M4-T2, M4-T
   assert.deepEqual(doc.security, [{ bearerAuth: [] }]);
   for (const [route, item] of Object.entries(doc.paths)) {
     for (const [method, op] of Object.entries(item)) {
-      if ((route === '/health' && method === 'get') || (route === '/apple/notifications' && method === 'post')) assert.deepEqual(op.security, []);
+      if ((route === '/health' && method === 'get') || (route === '/apple/notifications' && method === 'post') || (route === '/go/{placement_id}' && method === 'get')) assert.deepEqual(op.security, []);
       else assert.equal(op.security, undefined, `${op.operationId} overrides security`);
     }
   }
-  assert.deepEqual(UNAUTHENTICATED_ROUTES.map((r) => `${r.method.toUpperCase()} ${r.route}`), ['GET /health', 'POST /apple/notifications']);
+  assert.deepEqual(UNAUTHENTICATED_ROUTES.map((r) => `${r.method.toUpperCase()} ${r.route}`), ['GET /health', 'POST /apple/notifications', 'GET /go/{placement_id}']);
 });
 
 test('openapi.yaml: a shelf entry may change its bean although brews reference it; only the delete is locked (ADR 0064)', () => {
@@ -323,7 +326,7 @@ test('openapi.yaml: the export returns CSV only', () => {
 // The header, pinned a third time here on purpose: changing it must be a
 // deliberate edit of the contract, the description and this test.
 const EXPORT_COLUMNS = [
-  'item_type', 'locale', 'contribute_to_aggregates', 'ai_coach', 'coach_review', 'sharing_opt_out', 'contribute_shelf_statistics', 'shelf_entry_id', 'vocabulary_version', 'bean_id',
+  'item_type', 'locale', 'contribute_to_aggregates', 'ai_coach', 'coach_review', 'sharing_opt_out', 'contribute_shelf_statistics', 'contribute_roaster_talks', 'offers', 'agreements_version', 'ai_terms_version', 'shelf_entry_id', 'vocabulary_version', 'bean_id',
   'purchase_date', 'roast_date', 'bag_size', 'price_band', 'finished', 'finished_date', 'position',
   'attribute_overrides_process', 'attribute_overrides_roast_level', 'attribute_overrides_origin', 'attribute_overrides_species', 'attribute_overrides_variety',
   'brew_id', 'brewed_at',
@@ -355,7 +358,7 @@ test('openapi.yaml: every field of the exported resources has exactly one column
   const { byType, problems } = csvExportColumns(doc);
   assert.deepEqual(problems, []);
   assert.deepEqual(Object.keys(byType), EXPORT_ITEM_TYPES);
-  assert.deepEqual(byType.profile, ['item_type', 'locale', 'contribute_to_aggregates', 'ai_coach', 'coach_review', 'sharing_opt_out', 'contribute_shelf_statistics']);
+  assert.deepEqual(byType.profile, ['item_type', 'locale', 'contribute_to_aggregates', 'ai_coach', 'coach_review', 'sharing_opt_out', 'contribute_shelf_statistics', 'contribute_roaster_talks', 'offers', 'agreements_version', 'ai_terms_version']);
   assert.deepEqual(byType.label_photo, ['item_type', 'photo_id', 'bean_id']);
   assert.deepEqual(byType.feedback, ['item_type', 'created_at', 'topic', 'satisfaction', 'message']);
   // vocabulary_version is carried by the items that carry it, and only those.
@@ -573,7 +576,7 @@ test('schemas reject what the specification forbids', () => {
   rejects('BrewInput', brewWith((b) => { b.note = 'tasty'; }), 'unknown property');
   rejects('BrewInput', brewWith((b) => { b.user_id = 'abc'; }), 'user id in the body');
   rejects('BrewInput', brewWith((b) => { delete b.vocabulary_version; }), 'missing vocabulary version');
-  rejects('BrewInput', brewWith((b) => { b.vocabulary_version = 8; }), 'unpublished vocabulary version');
+  rejects('BrewInput', brewWith((b) => { b.vocabulary_version = 9; }), 'unpublished vocabulary version');
   rejects('BrewInput', brewWith((b) => { delete b.parameters.method; }), 'method is required');
   rejects('BrewInput', brewWith((b) => { b.parameters.method = 'pour_over'; }), 'unknown method');
   rejects('BrewInput', brewWith((b) => { b.parameters.dose_dg = 49; }), 'dose below 5.0 g');
@@ -811,7 +814,7 @@ test('vocabulary binding fails on wrong ranges, steps, keys, limits and versions
   assertProblem(problems, '#/components/schemas/GrindNormalised: step 0.5 is fractional, so type must be number');
   assertProblem(problems, '#/components/schemas/BrewTimeS: step 1 is whole, so type must be integer');
   assertProblem(problems, 'maxItems 6 differs from vocabulary flavour_notes.max_picks 5');
-  assertProblem(problems, '#/components/schemas/VocabularyVersion: vocabulary version must be an integer from 1 to the latest published version 7');
+  assertProblem(problems, '#/components/schemas/VocabularyVersion: vocabulary version must be an integer from 1 to the latest published version 8');
   assertProblem(problems, '#/components/schemas/Intensities: properties acidity, body differ from vocabulary intensity_dimensions');
   assertProblem(problems, '#/components/schemas/WaterG: unknown keyword x-vocabulary-rnage');
 });
@@ -912,7 +915,7 @@ test('lint fails: any schema keyword outside the allowlist', () => {
     s.Profile.propertyNames = { pattern: '^.*$' };
     s.Consent.unevaluatedProperties = { type: 'string' };
     s.Scores.patternProperties = { '^x': { type: 'string' } };
-    s.Barcode.const = '4006381333931';
+    s.WaterG.exclusiveMinimum = 1;
     s.WaterG.exclusiveMaximum = 1501;
   }));
   for (const [where, keyword] of [
@@ -925,7 +928,7 @@ test('lint fails: any schema keyword outside the allowlist', () => {
     ['Profile', 'propertyNames'],
     ['Consent', 'unevaluatedProperties'],
     ['Scores', 'patternProperties'],
-    ['Barcode', 'const'],
+    ['WaterG', 'exclusiveMinimum'],
     ['WaterG', 'exclusiveMaximum'],
   ]) assertProblem(problems, `#/components/schemas/${where}: keyword ${keyword} is not allowed`);
 });
@@ -1107,7 +1110,7 @@ const responseCodes = (route, method) => Object.keys(doc.paths[route][method].re
 
 test('Profile gains a read-only entitlement; the PUT /profile request schema has none (invariant 3)', () => {
   const s = schemas(doc);
-  assert.deepEqual(Object.keys(s.Profile.properties), ['locale', 'consent', 'entitlement', 'sharing']);
+  assert.deepEqual(Object.keys(s.Profile.properties), ['locale', 'consent', 'entitlement', 'sharing', 'agreements']);
   assert.deepEqual(s.Profile.required, ['locale', 'consent']);
   assert.deepEqual(Object.keys(s.ProfileInput.properties), ['locale', 'consent']);
   assert.equal(s.ProfileInput.additionalProperties, false);
@@ -1298,9 +1301,9 @@ test('raw body check fails: a JPEG or CSV body anywhere a client sends data (req
 
 // ---- Vocabulary v2: published on 2026-11-25 and bound (ADR 0004, 0006, 0011) ----
 
-test('v2 is bound: origin, species and variety are in BeanAttributes, and the version allows 7', () => {
+test('v2 is bound: origin, species and variety are in BeanAttributes, and the version allows 8', () => {
   const s = schemas(doc);
-  assert.equal(s.VocabularyVersion.maximum, 7);
+  assert.equal(s.VocabularyVersion.maximum, 8);
   assert.deepEqual(s.BeanAttributes.properties, {
     process: { $ref: '#/components/schemas/Process' },
     roast_level: { $ref: '#/components/schemas/RoastLevel' },
@@ -1325,33 +1328,33 @@ test('v2 bean attributes: the schema accepts v2 ids and rejects anything else', 
   rejects({ vocabulary_version: 2, attributes: { variety: 'robusta' } }, 'robusta is a species, not a variety');
   rejects({ vocabulary_version: 2, attributes: { species: 'canephora' } }, 'not a species id');
   rejects({ vocabulary_version: 2, attributes: { country: 'indonesia' } }, 'the country is derived from the vocabulary, never sent');
-  rejects({ vocabulary_version: 8, attributes: {} }, 'v8 is not published');
+  rejects({ vocabulary_version: 9, attributes: {} }, 'v9 is not published');
   // The schema is the union over versions, so origin with version 1 passes
   // here; the server rejects it, because v1 has no origins (ADR 0004, M1-T5).
   assert.deepEqual(validate('BeanCreate', { vocabulary_version: 1, attributes: { origin: 'kenya' } }), []);
 });
 
 test('once a later version is published, the contract fails until it is bound and allowed', () => {
-  // A made-up v8 that adds a list, published.
-  const v8 = clone(loadVocabulary(7));
-  for (const file of Object.values(v8)) { file.version = 8; file.status = 'published'; }
-  v8.bean.altitudes = [{ id: 'low' }, { id: 'high' }];
-  const versions = [1, 2, 3, 4, 5, 6, 7].map((version) => ({ version, files: loadVocabulary(version) }));
-  const published = buildVocabularyContext([...versions, { version: 8, files: v8 }], context.languages);
-  assert.equal(published.latestPublished, 8);
+  // A made-up v9 that adds a list, published.
+  const v9 = clone(loadVocabulary(8));
+  for (const file of Object.values(v9)) { file.version = 9; file.status = 'published'; }
+  v9.bean.altitudes = [{ id: 'low' }, { id: 'high' }];
+  const versions = [1, 2, 3, 4, 5, 6, 7, 8].map((version) => ({ version, files: loadVocabulary(version) }));
+  const published = buildVocabularyContext([...versions, { version: 9, files: v9 }], context.languages);
+  assert.equal(published.latestPublished, 9);
   const problems = checkVocabularyBindings(doc, published);
   assertProblem(problems, 'vocabulary list altitudes is not used by any schema');
-  assertProblem(problems, 'vocabulary version must be an integer from 1 to the latest published version 8');
+  assertProblem(problems, 'vocabulary version must be an integer from 1 to the latest published version 9');
   // While it is a draft, its new list cannot be bound.
-  for (const file of Object.values(v8)) file.status = 'draft';
-  const draft = buildVocabularyContext([...versions, { version: 8, files: v8 }], context.languages);
-  assert.equal(draft.latestPublished, 7);
-  assert.deepEqual(draft.draftLists, { altitudes: 8 });
+  for (const file of Object.values(v9)) file.status = 'draft';
+  const draft = buildVocabularyContext([...versions, { version: 9, files: v9 }], context.languages);
+  assert.equal(draft.latestPublished, 8);
+  assert.deepEqual(draft.draftLists, { altitudes: 9 });
   const bound = broken((d) => {
     schemas(d).Altitude = { type: 'string', enum: ['low', 'high'], 'x-vocabulary': 'altitudes' };
     schemas(d).BeanAttributes.properties.altitude = { $ref: '#/components/schemas/Altitude' };
   });
-  assertProblem(checkVocabularyBindings(bound, draft), '#/components/schemas/Altitude: x-vocabulary altitudes is only in draft vocabulary v8; bind it when v8 is published');
+  assertProblem(checkVocabularyBindings(bound, draft), '#/components/schemas/Altitude: x-vocabulary altitudes is only in draft vocabulary v9; bind it when v9 is published');
 });
 
 test('v2 lists must stay bound and in step with the vocabulary', () => {
@@ -1375,7 +1378,7 @@ test('v2 lists must stay bound and in step with the vocabulary', () => {
   assertProblem(drifted, '#/components/schemas/Variety: enum differs from vocabulary varieties; not in vocabulary robusta');
   assertProblem(drifted, '#/components/schemas/Species: enum differs from vocabulary species; order differs');
   const stale = checkVocabularyBindings(broken((d) => { schemas(d).VocabularyVersion.maximum = 1; }), context);
-  assertProblem(stale, 'vocabulary version must be an integer from 1 to the latest published version 7');
+  assertProblem(stale, 'vocabulary version must be an integer from 1 to the latest published version 8');
 });
 
 test('every list of the latest published version is bound, except the documented ones', () => {
@@ -1539,7 +1542,7 @@ test('no response schema serves a raw aggregate: sum, count, weighted_count and 
     assert.ok(['number', 'integer'].includes(n.type) && typeof n.minimum === 'number' && typeof n.maximum === 'number', name);
   }
   assert.equal(schemas(doc).Community.properties.raters.$ref, '#/components/schemas/RaterTotal');
-  assert.equal(schemas(doc).RaterTotal.minimum, 3);
+  assert.equal(schemas(doc).RaterTotal.minimum, 5);
   for (const name of ['sum', 'count', 'weighted_count', 'sum_squares']) {
     for (const where of ['Community', 'CriterionStats', 'RankingItem', 'RankingPage', 'MethodOverall']) {
       const problems = findAggregateCounters(broken((d) => { schemas(d)[where].properties[name] = { $ref: '#/components/schemas/RaterTotal' }; }));
@@ -1693,7 +1696,7 @@ test('feedback: the schemas accept a message and reject what ADR 0043 forbids', 
   rejects({ ...ok, app_version: 'beta' }, 'app version pattern');
   rejects({ ...ok, user_id: 'abc' }, 'no user id in the body');
   rejects({ ...ok, email: 'a@b.c' }, 'no second text field');
-  rejects({ ...ok, vocabulary_version: 8 }, 'unpublished vocabulary version');
+  rejects({ ...ok, vocabulary_version: 9 }, 'unpublished vocabulary version');
 });
 
 test('placement events: at most 20 items of a placement id and an event id, no user id, no count', () => {
@@ -1780,7 +1783,7 @@ const ROASTER_URL = '^https://coffeedb\\.pro/(roasters/[a-z0-9-]{1,120}|coffees/
 
 test('coffeedb is the second response-only text source, with the rules of open_food_facts', () => {
   // curated is the third since 0.23.0 (ADR 0069); its own tests are in the 0.23.0 section.
-  assert.deepEqual(FREE_TEXT_SOURCES, ['open_food_facts', 'coffeedb', 'curated', 'tutorial', 'model_generated']);  // tutorial since 0.34.0 (ADR 0092), model_generated since 0.35.0 (ADR 0078)
+  assert.deepEqual(FREE_TEXT_SOURCES, ['open_food_facts', 'coffeedb', 'curated', 'tutorial', 'model_generated', 'operator']);  // tutorial since 0.34.0 (ADR 0092), model_generated since 0.35.0 (ADR 0078), operator since 0.48.0 (ADR 0084)
   // Added in 0.15.0; later minors keep it.
   const [major, minor] = doc.info.version.split('.').map(Number);
   assert.ok(major === 0 && minor >= 15, doc.info.version);
@@ -2008,7 +2011,8 @@ test('no CoffeeDB id anywhere in the contract: no UUID pattern or value, no slug
 
 test('the CSV export is unchanged by the roaster: catalogue data, not the user\'s', () => {
   assert.deepEqual(csvMedia(doc)['x-csv-columns'], EXPORT_COLUMNS);
-  for (const column of EXPORT_COLUMNS) assert.doesNotMatch(column, /roaster|coffeedb|country/);
+  // contribute_roaster_talks is the person's own answer (ADR 0112), not catalogue data.
+  for (const column of EXPORT_COLUMNS.filter((c) => c !== 'contribute_roaster_talks')) assert.doesNotMatch(column, /roaster|coffeedb|country/);
   assert.deepEqual(Object.values(CSV_EXPORT.itemTypes).map((t) => t.schema).filter(Boolean), ['ProfileInput', 'ShelfEntry', 'Brew', 'Recipe']);
   // No exported schema reaches the roaster or the Bean that carries it.
   const reached = new Set();
@@ -2031,7 +2035,7 @@ test('the CSV export is unchanged by the roaster: catalogue data, not the user\'
 // ---- 0.16.0: Retry-After on the feedback 429 (M4-T43) ----
 
 test('feedback 429: the optional Retry-After header (whole seconds) is declared on /feedback only', () => {
-  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
   const response = doc.components.responses.FeedbackTooManyRequests;
   assert.equal(doc.paths['/feedback'].post.responses['429'].$ref, '#/components/responses/FeedbackTooManyRequests');
   const header = response.headers['Retry-After'];
@@ -2062,6 +2066,11 @@ test('feedback 429: the optional Retry-After header (whole seconds) is declared 
           assert.deepEqual(r.headers, { 'Cache-Control': { $ref: '#/components/headers/NoStore' } });
           continue;
         }
+        // The one exception since 0.48.0 (M12-T5): the 302 of GET /go/{placement_id}, exactly Cache-Control and Location.
+        if (route === '/go/{placement_id}' && code === '302') {
+          assert.deepEqual(r.headers, { Location: { $ref: '#/components/headers/RedirectLocation' }, 'Cache-Control': { $ref: '#/components/headers/NoStore' } });
+          continue;
+        }
         if (code === '429' && ['#/components/responses/TooManyRequests', '#/components/responses/CatalogueTooManyRequests'].includes(r.$ref)) continue; // the shared ones carry an optional Retry-After since 0.41.0
         assert.equal(r.headers, undefined, `${method} ${route} ${code} declares no headers`);
       }
@@ -2070,7 +2079,7 @@ test('feedback 429: the optional Retry-After header (whole seconds) is declared 
   assert.ok(others > 10);
   assert.deepEqual(Object.keys(doc.components.responses).filter((n) => doc.components.responses[n].headers), ['TooManyRequests', 'CatalogueTooManyRequests', 'FeedbackTooManyRequests']);
   assert.deepEqual(Object.keys(doc.components.responses.TooManyRequests.headers), ['Retry-After']); // since 0.41.0 (M19-T89)
-  assert.deepEqual(Object.keys(doc.components.headers).sort(), ['NoStore', 'RetryAfterShort', 'TutorialETag']); // NoStore since 0.35.0 (coach)
+  assert.deepEqual(Object.keys(doc.components.headers).sort(), ['NoStore', 'RedirectLocation', 'RetryAfterShort', 'TutorialETag']); // NoStore since 0.35.0 (coach), RedirectLocation since 0.48.0
   // The lint covers the header schema: an unbounded integer fails.
   assertProblem(lintSchemas(broken((d) => { delete d.components.responses.FeedbackTooManyRequests.headers['Retry-After'].schema.maximum; })), 'integer without maximum');
   assert.deepEqual(checkOpenApi(doc, context), []);
@@ -2801,7 +2810,7 @@ test('account deletion names the submissions, their photos and the contributor c
 // ---- 0.24.0: offered-only coffee lists, roaster pages up to 200 (M7-T80, ADR 0070 points 1.1 to 1.3 and 3.4) ----
 
 test('0.24.0 is kept by later minors: the version is at least 0.24.0', () => {
-  assert.ok(['0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('GET /roasters takes its own limit, 1 to 200 (default 50); every other list keeps LimitQuery, 1 to 100', () => {
@@ -2877,13 +2886,13 @@ test('0.24.0 keeps the lint and the counter check clean', () => {
 // ---- 0.25.0: vocabulary v7, method tiers and machine brews (M9-T2, ADR 0071) ----
 
 test('0.25.0 is kept by later minors: the version is at least 0.25.0', () => {
-  assert.ok(['0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('0.25.0: the method list gains pod_machine, and the two wheels are bound to the v7 lists', () => {
   const s = schemas(doc);
   const v7 = loadVocabulary(7);
-  assert.equal(s.VocabularyVersion.maximum, 7);
+  assert.equal(s.VocabularyVersion.maximum, 8);
   assert.equal(s.Method.enum.at(-1), 'pod_machine');
   assert.equal(s.Method.enum.length, 13);
   assert.deepEqual(s.MachineStrength.enum, v7.brew.machine_strength.map((e) => e.id));
@@ -2937,7 +2946,7 @@ test('0.25.0 keeps the lint and the counter check clean', () => {
 // ---- 0.26.0: the picture of catalogue coffees (M7-T92, ADR 0072 option A2) ----
 
 test('0.26.0 is kept by later minors: the version is at least 0.26.0', () => {
-  assert.ok(['0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('0.26.0: CatalogueCoffee and its detail carry an optional image_id, a server id, never required', () => {
@@ -2970,7 +2979,7 @@ test('0.26.0 keeps the lint and the counter check clean', () => {
 // ---- 0.27.0: the coffees of the day (M7-T99, ADR 0073) ----
 
 test('0.27.0: the version is 0.27.0 or later', () => {
-  assert.ok(['0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('0.27.0: GET /catalogue_daily needs the token, takes nothing and answers 200, 400, 401, 429, 503', () => {
@@ -3099,7 +3108,7 @@ test('0.32.0: GET /catalogue_daily look_limit goes up to 300, default 30; look_c
 });
 
 test('M7-T153: the default Highlight list is global (all countries), no field changed, version 0.31.0 or later', () => {
-  assert.ok(['0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0'].includes(doc.info.version), doc.info.version);
+  assert.ok(['0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0'].includes(doc.info.version), doc.info.version);
   const op = doc.paths['/catalogue_daily'].get;
   // Only the two query parameters of 0.29.0 and 0.31.0 (the maximum of look_limit moved in 0.32.0); no new field, no new parameter.
   const resolved = op.parameters.map((p) => (p.$ref === '#/components/parameters/LookLimitQuery' ? doc.components.parameters.LookLimitQuery : p));
@@ -3113,14 +3122,24 @@ test('M7-T153: the default Highlight list is global (all countries), no field ch
   assert.match(JSON.stringify(daily.look_candidates.description), /coffees of all\s+countries|of all countries/);
 });
 
-test('0.28.1: the version is pinned and RaterTotal starts at the minimum of 3', () => {
-  assert.ok(['0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0'].includes(doc.info.version), doc.info.version);
-  assert.equal(schemas(doc).RaterTotal.minimum, 3);
+test('0.28.1: the version is pinned and RaterTotal starts at the minimum of 5', () => {
+  assert.ok(['0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0'].includes(doc.info.version), doc.info.version);
+  assert.equal(schemas(doc).RaterTotal.minimum, 5);
 });
 
-test('0.28.1: no description names 5 raters for the privacy rule', () => {
+test('0.51.0: no description names 3 raters for the privacy rule (ADR 0111)', () => {
   const text = JSON.stringify(doc).replace(/\\n/g, ' ');
-  assert.doesNotMatch(text, /\b(5|five)[- ](distinct )?raters?\b|(below|fewer than) 5\b|when 5 or more/i);
+  assert.doesNotMatch(text, /\b(3|three)[- ](distinct )?raters?\b|(below|fewer than) (3|three) (distinct )?(raters|people)|below 3\b|when 3 or more|at least (3|three) (distinct )?(raters|people)|3 or more raters/i);
+  assert.match(text, /at least 5 distinct raters/);
+});
+
+test('0.51.0: RaterTotal is an integer from 5; a response example with raters 3 or 4 is rejected (ADR 0111)', () => {
+  const schema = schemas(doc).RaterTotal;
+  assert.equal(schema.type, 'integer');
+  assert.equal(schema.minimum, 5);
+  const validate = new Ajv({ strict: false }).compile(schema);
+  for (const raters of [0, 3, 4]) assert.equal(validate(raters), false, `raters ${raters}`);
+  for (const raters of [5, 6, 1000]) assert.equal(validate(raters), true, `raters ${raters}`);
 });
 
 
@@ -3176,4 +3195,98 @@ test('sharing (0.42.0, ADR 0102): putProfile declares 403, with its own response
   assert.equal(put.responses['403'].$ref, '#/components/responses/SharingOptOutRefused');
   assert.match(doc.components.responses.SharingOptOutRefused.description, /not subscribed/);
   assert.match(put.description, /403 entitlement_required/);
+});
+
+// ---- 0.52.0: the three sharing answers, the offers answer and the AI terms on the profile (ADR 0112, 0113, 0114) ----
+
+const validatorFor = (name) => new Ajv({ strict: false }).compile({ ...schemas(doc)[name], components: { schemas: schemas(doc) } });
+const profileBody = (consent, extra = {}) => ({ locale: 'en', consent, ...extra });
+
+test('0.52.0: Consent has the new optional answers and versions; absent means false, nothing new is required', () => {
+  const consent = schemas(doc).Consent;
+  assert.deepEqual(consent.required, ['contribute_to_aggregates']);
+  for (const name of ['contribute_roaster_talks', 'offers']) {
+    assert.equal(consent.properties[name].type, 'boolean', name);
+    assert.equal(consent.properties[name].default, false, name);
+    assert.match(consent.properties[name].description, /absent means\s+false/i, name);
+  }
+  for (const name of ['agreements_version', 'ai_terms_version']) {
+    const p = consent.properties[name];
+    assert.equal(p.type, 'integer', name);
+    assert.equal(p.minimum, 1, name);
+    assert.equal(typeof p.maximum, 'number', name);
+  }
+  const validate = validatorFor('ProfileInput');
+  assert.equal(validate(profileBody({ contribute_to_aggregates: true })), true);
+  assert.equal(validate(profileBody({ contribute_to_aggregates: false, contribute_roaster_talks: true, offers: false, agreements_version: 1, ai_terms_version: 3 })), true);
+});
+
+test('0.52.0: a string, zero or fractional version is refused; so is a non-boolean answer', () => {
+  const validate = validatorFor('ProfileInput');
+  const consent = (extra) => profileBody({ contribute_to_aggregates: true, ...extra });
+  for (const bad of ['1', 0, -1, 1.5, null]) {
+    assert.equal(validate(consent({ agreements_version: bad })), false, `agreements_version ${JSON.stringify(bad)}`);
+    assert.equal(validate(consent({ ai_terms_version: bad })), false, `ai_terms_version ${JSON.stringify(bad)}`);
+  }
+  for (const bad of ['true', 1, null]) {
+    assert.equal(validate(consent({ offers: bad })), false, `offers ${JSON.stringify(bad)}`);
+    assert.equal(validate(consent({ contribute_roaster_talks: bad })), false, `contribute_roaster_talks ${JSON.stringify(bad)}`);
+  }
+});
+
+test('0.52.0: a client cannot write the agreements object or a date (400): ProfileInput and Consent are closed', () => {
+  const validate = validatorFor('ProfileInput');
+  const date = '2026-12-21T10:00:00Z';
+  assert.equal(validate(profileBody({ contribute_to_aggregates: true }, { agreements: { answered_at: date } })), false);
+  assert.equal(validate(profileBody({ contribute_to_aggregates: true, answered_at: date })), false);
+  assert.equal(validate(profileBody({ contribute_to_aggregates: true, ai_terms_at: date })), false);
+  assert.equal(schemas(doc).ProfileInput.additionalProperties, false);
+  assert.equal(schemas(doc).Consent.additionalProperties, false);
+  assert.ok(!('agreements' in schemas(doc).ProfileInput.properties));
+});
+
+test('0.52.0: Profile has a read-only agreements object with two server dates and the two versions; all optional', () => {
+  const profile = schemas(doc).Profile;
+  assert.equal(profile.properties.agreements.$ref, '#/components/schemas/Agreements');
+  assert.ok(!profile.required.includes('agreements'));
+  const agreements = schemas(doc).Agreements;
+  assert.equal(agreements.additionalProperties, false);
+  assert.deepEqual(Object.keys(agreements.properties).sort(), ['agreements_version', 'ai_terms_at', 'ai_terms_version', 'answered_at']);
+  assert.ok(!agreements.required);
+  assert.equal(schemas(doc).Timestamp.format, 'date-time');
+  const validate = validatorFor('Profile');
+  assert.equal(validate({ locale: 'en', consent: { contribute_to_aggregates: true }, agreements: { answered_at: '2026-12-21T10:00:00Z', agreements_version: 1 } }), true);
+  assert.equal(validate({ locale: 'en', consent: { contribute_to_aggregates: true }, agreements: { agreements_version: 0 } }), false);
+  assert.equal(validate({ locale: 'en', consent: { contribute_to_aggregates: true }, agreements: { answered_at: '2026-12-21T10:00:00Z', other: 1 } }), false);
+});
+
+test('0.52.0: the old sharing fields stay and say they are superseded; the answers name their number', () => {
+  const consent = schemas(doc).Consent.properties;
+  assert.match(consent.sharing_opt_out.description, /Superseded in the preview by ADR 0112, removed in M22-F3/);
+  assert.match(schemas(doc).Sharing.description, /Superseded in the preview by ADR 0112, removed in M22-F3/);
+  assert.ok(schemas(doc).Profile.properties.sharing);
+  assert.match(consent.contribute_to_aggregates.description, /Answer 1/);
+  assert.match(consent.contribute_shelf_statistics.description, /answer 2/);
+  assert.match(consent.contribute_roaster_talks.description, /Answer 3/);
+  assert.match(consent.ai_coach.description, /AI-terms answer/);
+  for (const name of ['contribute_to_aggregates', 'contribute_shelf_statistics']) assert.match(consent[name].description, /all three/, name);
+});
+
+test('0.52.0: the export has one column for each new profile field, after contribute_shelf_statistics', () => {
+  const columns = doc.paths['/export'].get.responses['200'].content['text/csv']['x-csv-columns'];
+  const at = columns.indexOf('contribute_shelf_statistics');
+  assert.deepEqual(columns.slice(at + 1, at + 5), ['contribute_roaster_talks', 'offers', 'agreements_version', 'ai_terms_version']);
+  assert.equal(new Set(columns).size, columns.length);
+});
+
+// ---- 0.53.0: the profile routes answer 503 when the sharing switch cannot be read ----
+
+test('0.53.0: GET and PUT /profile declare a 503 with no body', () => {
+  for (const method of ['get', 'put']) {
+    const r = doc.paths['/profile'][method].responses['503'];
+    assert.equal(r.$ref, '#/components/responses/ProfileUnavailable');
+  }
+  const comp = doc.components.responses.ProfileUnavailable;
+  assert.equal(comp.content, undefined);
+  assert.match(comp.description, /never an answer that looks like a switch that is off/);
 });

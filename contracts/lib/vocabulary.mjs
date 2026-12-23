@@ -49,11 +49,11 @@ export const FIELD_RULES_KEY = 'field_rules';
 export const METHOD_FIELD = 'method';
 /**
  * Vocabulary files that exist from a version on: `feedback.json` from v5
- * (M4-T6). A published version is never edited, so an older version has no
+ * (M4-T6) and `offers.json` from v8 (M12-T5). A published version is never edited, so an older version has no
  * such file; the file may not appear before its version, and a version from
  * then on must have it.
  */
-export const FILES_SINCE = { feedback: 5 };
+export const FILES_SINCE = { feedback: 5, offers: 8 };
 /** A step is exact in binary floating point if it is a multiple of 2^-20 (ADR 0004, the API lint's rule). */
 export const isExactStep = (step) => typeof step === 'number' && step > 0 && Number.isInteger(step * 2 ** 20);
 

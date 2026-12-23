@@ -22,7 +22,7 @@ function seed(table: FakeTable, beanId: string, raters: number | undefined, stat
 }
 
 describe('readAggregates: the rules of readAggregate per bean', () => {
-  it('0, 2 and 3 raters: no item and 2 raters are not enough (nothing else), 3 are served with the overall, raters and verified', async () => {
+  it('no item and one rater short are not enough (nothing else), the minimum is served with the overall, raters and verified', async () => {
     const { table, repo } = setup();
     seed(table, ulid(10), undefined);
     seed(table, ulid(11), MIN_RATERS - 1);
@@ -54,7 +54,7 @@ describe('readAggregates: the rules of readAggregate per bean', () => {
     }
   });
 
-  it('too old is not_available; the threshold comes first, so an old item below 3 raters is not_enough_raters', async () => {
+  it('too old is not_available; the threshold comes first, so an old item below MIN_RATERS raters is not_enough_raters', async () => {
     const { table, repo } = setup();
     seed(table, ulid(30), MIN_RATERS, 'verified', day(-MAX_AGE_DAYS - 1));
     seed(table, ulid(31), MIN_RATERS - 1, 'verified', day(-MAX_AGE_DAYS - 1));
@@ -72,7 +72,7 @@ describe('readAggregates: the rules of readAggregate per bean', () => {
     for (const bean of [ulid(40), ulid(41), ulid(42)]) expect(reads.get(bean)).toEqual({ kind: 'no_bean' });
   });
 
-  it('a hidden or blocked bean is not_available (as readAggregate), but one below 3 raters stays not_enough_raters', async () => {
+  it('a hidden or blocked bean is not_available (as readAggregate), but one below MIN_RATERS raters stays not_enough_raters', async () => {
     const { table, repo } = setup();
     seed(table, ulid(50), MIN_RATERS);
     seed(table, ulid(51), MIN_RATERS - 1);
@@ -84,7 +84,7 @@ describe('readAggregates: the rules of readAggregate per bean', () => {
     expect((await repo.readAggregate(ulid(50))).kind).toBe('not_available');
   });
 
-  it('a part below 3 raters is absent in the served figures, and the rest stays', async () => {
+  it('a part below MIN_RATERS raters is absent in the served figures, and the rest stays', async () => {
     const { table, repo } = setup();
     table.put({ ...beanItem(BEAN), status: 'verified' });
     table.put(
@@ -146,7 +146,7 @@ describe('readAggregates: one batch, retries, limits', () => {
   it('a stored aggregate under the wrong key is corrupt, not served', async () => {
     const { table, repo } = setup();
     table.put({ ...beanItem(BEAN), status: 'verified' });
-    table.put({ ...storedAggregate(aggItem({ bean: OTHER_BEAN, raters: 5 })), pk: `BEAN#${BEAN}` });
+    table.put({ ...storedAggregate(aggItem({ bean: OTHER_BEAN, raters: MIN_RATERS })), pk: `BEAN#${BEAN}` });
     await expect(repo.readAggregates([BEAN])).rejects.toThrow();
   });
 });

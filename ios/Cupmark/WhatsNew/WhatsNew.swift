@@ -51,10 +51,21 @@ enum WhatsNewLines {
     /// The `requires` value of a release that is about the sharing rule (ADR 0102): shown only while the build switch is on.
     static let sharingAlwaysOnFeature = "sharing_always_on"
 
-    /// The features this build has: the sharing rule while its build switch is on, so no App Store build shows the
-    /// release about it before the owner's go.
+    /// The `requires` value of a release about the lawyer preview (ADR 0112 point 8): shown only while its build switch
+    /// is on.
+    static let lawyerPreviewFeature = "lawyer_preview"
+
+    /// The features this build has: each rule while its build switch is on, so no App Store build shows the release about
+    /// it before the owner's go.
     static var features: Set<String> {
-        SharingAlwaysOn.live.isOn ? [sharingAlwaysOnFeature] : []
+        var features: Set<String> = []
+        if SharingAlwaysOn.live.isOn {
+            features.insert(sharingAlwaysOnFeature)
+        }
+        if LawyerPreviewConsent.live.isOn {
+            features.insert(lawyerPreviewFeature)
+        }
+        return features
     }
 
     /// The release the installed build shows: the newest one the build has the feature for, when it has two to four lines.

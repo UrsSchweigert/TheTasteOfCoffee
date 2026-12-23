@@ -97,6 +97,7 @@ export const SubjectKindSchema = z.enum([
   'visit',
   'capture',
   'tutorial_method',
+  'editorial_list',
 ]);
 export type SubjectKind = z.infer<typeof SubjectKindSchema>;
 
@@ -148,6 +149,9 @@ export const DecisionSchema = z.enum([
   'tutorial_draft_discarded',
   'tutorial_published',
   'tutorial_picture_withdrawn',
+  'editorial_list_saved',
+  'editorial_list_published',
+  'editorial_list_unpublished',
 ]);
 export type Decision = z.infer<typeof DecisionSchema>;
 
@@ -285,6 +289,59 @@ export const PlacementSchema = z.strictObject({
   active: z.boolean(),
 });
 export type Placement = z.infer<typeof PlacementSchema>;
+
+export const ListTitleSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 60, { error: 'Too long' });
+export type ListTitle = z.infer<typeof ListTitleSchema>;
+
+export const ListBlurbSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 140, { error: 'Too long' });
+export type ListBlurb = z.infer<typeof ListBlurbSchema>;
+
+export const EditorialListEntrySchema = z.strictObject({
+  list_id: IdSchema.optional(),
+  title: ListTitleSchema,
+  blurb: ListBlurbSchema,
+  bean_ids: z.array(IdSchema).min(1).max(50).refine(hasUniqueItems, { error: 'Items must be unique' }),
+});
+export type EditorialListEntry = z.infer<typeof EditorialListEntrySchema>;
+
+export const EditorialListEditSchema = z.strictObject({
+  list: EditorialListEntrySchema,
+});
+export type EditorialListEdit = z.infer<typeof EditorialListEditSchema>;
+
+export const EditorialListEditConfirmedSchema = z.strictObject({
+  list: EditorialListEntrySchema,
+  confirmation_id: ConfirmationIdSchema,
+});
+export type EditorialListEditConfirmed = z.infer<typeof EditorialListEditConfirmedSchema>;
+
+export const EditorialListPublicationSchema = z.strictObject({
+  list_id: IdSchema,
+  published: z.boolean(),
+});
+export type EditorialListPublication = z.infer<typeof EditorialListPublicationSchema>;
+
+export const EditorialListPublicationConfirmedSchema = z.strictObject({
+  list_id: IdSchema,
+  published: z.boolean(),
+  confirmation_id: ConfirmationIdSchema,
+});
+export type EditorialListPublicationConfirmed = z.infer<typeof EditorialListPublicationConfirmedSchema>;
+
+export const EditorialListAdminSchema = z.strictObject({
+  list_id: IdSchema,
+  title: ListTitleSchema,
+  blurb: ListBlurbSchema,
+  bean_ids: z.array(IdSchema).max(50),
+  published: z.boolean(),
+  free: z.boolean(),
+});
+export type EditorialListAdmin = z.infer<typeof EditorialListAdminSchema>;
+
+export const EditorialListAdminPageSchema = z.strictObject({
+  items: z.array(EditorialListAdminSchema).max(200),
+});
+export type EditorialListAdminPage = z.infer<typeof EditorialListAdminPageSchema>;
 
 export const PlacementListSchema = z.strictObject({
   items: z.array(PlacementSchema).max(500),
@@ -686,7 +743,7 @@ export type CoachSessionRecordId = z.infer<typeof CoachSessionRecordIdSchema>;
 export const CoachSessionOutcomeSchema = z.enum(['answered', 'not_coffee', 'unusable_answer']);
 export type CoachSessionOutcome = z.infer<typeof CoachSessionOutcomeSchema>;
 
-export const VocabularyVersionSchema = z.int().min(1).max(7);
+export const VocabularyVersionSchema = z.int().min(1).max(8);
 export type VocabularyVersion = z.infer<typeof VocabularyVersionSchema>;
 
 export const TutorialMethodIdSchema = z.enum([
@@ -1663,6 +1720,15 @@ export const componentSchemas = {
   AuditRecord: AuditRecordSchema,
   AuditPage: AuditPageSchema,
   Placement: PlacementSchema,
+  ListTitle: ListTitleSchema,
+  ListBlurb: ListBlurbSchema,
+  EditorialListEntry: EditorialListEntrySchema,
+  EditorialListEdit: EditorialListEditSchema,
+  EditorialListEditConfirmed: EditorialListEditConfirmedSchema,
+  EditorialListPublication: EditorialListPublicationSchema,
+  EditorialListPublicationConfirmed: EditorialListPublicationConfirmedSchema,
+  EditorialListAdmin: EditorialListAdminSchema,
+  EditorialListAdminPage: EditorialListAdminPageSchema,
   PlacementList: PlacementListSchema,
   PlacementEventCounts: PlacementEventCountsSchema,
   PlacementCounterDay: PlacementCounterDaySchema,

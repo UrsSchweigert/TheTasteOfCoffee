@@ -50,3 +50,6 @@ One exception (M12-T29, owner rule: the first tutorial is free): the locked "How
 
 ## Consequences
 The paywall copy and order change (M12-T19); the tasks M12-T18 to T34 follow this ADR. Revisit after the first trial cohorts: which paid feature is opened most.
+
+## Addendum (2026-12-21): ADR 0111
+The number is 5 since ADR 0111 (owner, 2026-12-21).

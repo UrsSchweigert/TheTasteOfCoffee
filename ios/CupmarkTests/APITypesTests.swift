@@ -349,8 +349,9 @@ final class APITypesTests: XCTestCase {
         let brewPage = API.BrewPage(items: [brew, brew], nextCursor: "page_3", syncCursor: "sync_2", deletedIds: [id(2)], fullResync: false)
         let recipe = try makeRecipe()
         let recipePage = API.RecipePage(items: [recipe], nextCursor: "page_4", syncCursor: "sync_3", deletedIds: [id(3)], fullResync: false)
-        let consent = API.Consent(contributeToAggregates: true, aiCoach: true, coachReview: false, sharingOptOut: false, contributeShelfStatistics: true)
+        let consent = API.Consent(contributeToAggregates: true, aiCoach: true, coachReview: false, sharingOptOut: false, contributeShelfStatistics: true, contributeRoasterTalks: true, offers: false, agreementsVersion: 1, aiTermsVersion: 1)
         let sharing = API.Sharing(countsInAggregates: true, optOutAvailable: true)
+        let agreements = try API.Agreements(answeredAt: timestamp("2026-12-21T10:00:00.000Z"), aiTermsAt: timestamp("2026-12-21T10:05:00.000Z"), agreementsVersion: 1, aiTermsVersion: 1)
         let locale = try XCTUnwrap(VocabularyLanguage.allCases.first)
         let subscription = try API.Subscription(
             productId: XCTUnwrap(API.SubscriptionProduct.allCases.first),
@@ -364,7 +365,7 @@ final class APITypesTests: XCTestCase {
             expiresOn: day("2027-01-01"),
             subscription: subscription
         )
-        let profile = API.Profile(locale: locale, consent: consent, entitlement: entitlement, sharing: sharing)
+        let profile = API.Profile(locale: locale, consent: consent, entitlement: entitlement, sharing: sharing, agreements: agreements)
         let profileInput = API.ProfileInput(locale: locale, consent: consent)
         let transaction = API.SubscriptionTransactionRequest(signedTransaction: "aGVhZGVy.cGF5bG9hZA.c2ln")
         let stats = API.CriterionStats(mean: 7.5, spread: 1.5)
@@ -409,6 +410,29 @@ final class APITypesTests: XCTestCase {
         }
         let shelfCommunity = API.ShelfCommunity(items: shelfCommunityItems)
         let rankingPage = API.RankingPage(status: .ok, items: [rankingItem], nextCursor: "page_5")
+        // Offers (ADR 0081): one offer with every optional set, one without, and the status.
+        let offerWithCode = API.Offer(placementId: "roaster_one", offerKind: .couponCode, discount: .pct10, source: .operatorCurated, code: "SAVE10")
+        let offerPlain = API.Offer(placementId: "roaster_two", offerKind: .ownShopLink, source: .coffeedb)
+        let beanOffers = API.BeanOffers(offers: [offerWithCode, offerPlain])
+        // Deals (ADR 0093): one deal with every optional set, one without.
+        let dealFull = API.Deal(
+            placementId: "roaster_one",
+            offerKind: .couponCode,
+            source: .operatorCurated,
+            discount: .pct15,
+            code: "SAVE15",
+            validUntil: API.CalendarDate(year: 2026, month: 12, day: 31),
+            shopName: "Example shop",
+            title: "Example deal",
+            shortText: "Example short text."
+        )
+        let dealPlain = API.Deal(placementId: "roaster_two", offerKind: .partnerLink, source: .operatorCurated, shopName: "Other shop", title: "Other deal", shortText: "Other text.")
+        let deals = API.Deals(deals: [dealFull, dealPlain])
+        // Editorial lists (ADR 0081): a page with a cursor and the coffees of one list.
+        let editorialList = API.EditorialList(listId: id(9), title: "Example list", blurb: "Example blurb.", coffeeTotal: 12, free: true, editorial: true)
+        let editorialListPage = API.EditorialListPage(items: [editorialList], nextCursor: "page_8")
+        let editorialListCoffees = API.EditorialListCoffees(listId: id(9), beanIds: [id(1), id(2)])
+        let offersStatus = API.OffersStatus(available: true, dealsAvailable: true)
         let feedback = try API.FeedbackRequest(
             vocabularyVersion: Vocabulary.version,
             topic: first(Vocabulary.FeedbackTopic.self),
@@ -489,6 +513,7 @@ final class APITypesTests: XCTestCase {
         all.append(recipePage)
         all.append(consent)
         all.append(sharing)
+        all.append(agreements)
         all.append(profile)
         all.append(profileInput)
         all.append(subscription)
@@ -502,6 +527,16 @@ final class APITypesTests: XCTestCase {
         all.append(community)
         all.append(rankingItem)
         all.append(rankingPage)
+        all.append(beanOffers)
+        all.append(offerWithCode)
+        all.append(offerPlain)
+        all.append(offersStatus)
+        all.append(editorialList)
+        all.append(editorialListPage)
+        all.append(editorialListCoffees)
+        all.append(deals)
+        all.append(dealFull)
+        all.append(dealPlain)
         all.append(shelfCommunity)
         all.append(contentsOf: shelfCommunityItems as [any APIObject])
         all.append(topRecipes)
@@ -623,11 +658,14 @@ final class APITypesTests: XCTestCase {
             API.BrewParameters.self, API.Scores.self, API.Intensities.self, API.Rating.self,
             API.BrewInput.self, API.Brew.self, API.BrewPage.self,
             API.RecipeInput.self, API.Recipe.self, API.RecipePage.self,
-            API.Consent.self, API.Sharing.self, API.Profile.self, API.ProfileInput.self,
+            API.Consent.self, API.Sharing.self, API.Agreements.self, API.Profile.self, API.ProfileInput.self,
             API.Subscription.self, API.Entitlement.self, API.SubscriptionTransactionRequest.self,
             API.CriterionStats.self, API.CommunityCriteria.self, API.IntensityShares.self, API.CommunityIntensities.self,
             API.MethodOverall.self, API.Community.self, API.RankingItem.self, API.RankingPage.self,
             API.ShelfCommunityItem.self, API.ShelfCommunity.self,
+            API.Offer.self, API.BeanOffers.self, API.OffersStatus.self,
+            API.Deal.self, API.Deals.self,
+            API.EditorialList.self, API.EditorialListPage.self, API.EditorialListCoffees.self,
             API.RatioRange.self, API.TemperatureRange.self, API.GrindRange.self, API.BrewTimeRange.self, API.TopRecipes.self,
             API.FeedbackRequest.self, API.PlacementEventItem.self, API.PlacementEventsRequest.self,
             API.RoasterCountry.self, API.RoasterCountryList.self, API.RoasterSummary.self, API.RoasterPage.self,
@@ -863,7 +901,7 @@ final class APITypesTests: XCTestCase {
 
     func testTheProfileRequestHasNoEntitlementAndTheProtocolListsAreTheContractsOnes() {
         XCTAssertEqual(API.Schemas.properties["ProfileInput"], ["consent", "locale"])
-        XCTAssertEqual(API.Schemas.properties["Profile"], ["consent", "entitlement", "locale", "sharing"])
+        XCTAssertEqual(API.Schemas.properties["Profile"], ["agreements", "consent", "entitlement", "locale", "sharing"])
         XCTAssertEqual(API.Endpoint.putProfile.requestSchema, "ProfileInput")
         XCTAssertEqual(API.EntitlementState.allCases.map(\.rawValue), ["trial", "subscribed", "expired", "free"])
         XCTAssertEqual(API.SubscriptionEnvironment.allCases.map(\.rawValue), ["sandbox", "production"])
@@ -894,7 +932,7 @@ final class APITypesTests: XCTestCase {
         XCTAssertNil(API.Schemas.properties["CoachBrewStep"]?.first { $0 == "question" })
         XCTAssertNil(API.Schemas.properties["CoachShopRequest"]?.first { ["user_id", "bean_id", "brew_id", "picture", "name", "barcode"].contains($0) })
         XCTAssertEqual(API.Endpoint.getCoachStatus.responseSchema, "CoachStatus")
-        XCTAssertEqual(API.Schemas.properties["Consent"], ["ai_coach", "coach_review", "contribute_shelf_statistics", "contribute_to_aggregates", "sharing_opt_out"])
+        XCTAssertEqual(API.Schemas.properties["Consent"], ["agreements_version", "ai_coach", "ai_terms_version", "coach_review", "contribute_roaster_talks", "contribute_shelf_statistics", "contribute_to_aggregates", "offers", "sharing_opt_out"])
         XCTAssertNil(API.Schemas.properties["CoachExplanationRequest"]?.first { ["user_id", "brew_id", "bean_id", "picture"].contains($0) })
     }
 
