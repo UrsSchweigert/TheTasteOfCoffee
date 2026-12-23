@@ -133,7 +133,7 @@ function rating(vocab, random, quality) {
  * Builds every item to write. `beans` and `machineBeans` are our bean ids (ULIDs) of coffees the
  * tester has; they must exist in the table (checked on --apply). A bean in `machineBeans` is
  * brewed with a machine method, the others with espresso, v60 or aeropress in turn.
- * Raters are made up and consent to aggregates; each rates every bean in three cups on separate days.
+ * Raters are made up and say yes to all three sharing answers, so they count with the sharing switch on and off (ADR 0112); each rates every bean in three cups on separate days.
  */
 export function buildItems({ beans, machineBeans = [], raters = DEFAULT_RATERS, now = new Date(), vocab = latestVocabulary() }) {
   const nowMs = now.getTime();
@@ -145,7 +145,7 @@ export function buildItems({ beans, machineBeans = [], raters = DEFAULT_RATERS, 
   for (let u = 1; u <= raters; u += 1) {
     const user = fakeUserId(u);
     const pk = `USER#${user}`;
-    items.push({ pk, sk: 'PROFILE', type: 'PROFILE', values: { locale: 'en', consent: { contribute_to_aggregates: true } }, createdAt: at, updatedAt: at, ...marker });
+    items.push({ pk, sk: 'PROFILE', type: 'PROFILE', values: { locale: 'en', consent: { contribute_to_aggregates: true, contribute_shelf_statistics: true, contribute_roaster_talks: true } }, createdAt: at, updatedAt: at, ...marker });
     for (const [b, bean] of all.entries()) {
       const random = rng(`${user}|${bean.id}`);
       // Each rater has a taste of their own, so the criteria are not all the same.
