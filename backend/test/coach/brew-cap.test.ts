@@ -27,7 +27,7 @@ const TEXT_EN = 'Start the shot with the cup on the scale and watch the weight r
 const STATE = 'COACH#STATE';
 const WORST_NANO = 1500 * 1100 + 500 * 5500;
 
-/** A step of an espresso brew of seven steps; without `brew_session` it is the first step. */
+/** A question at a step of an espresso brew; without `brew_session` it starts a brew. */
 function step(session: string | undefined, index = 0): CoachBrewStepRequest {
   return {
     vocabulary_version: 7,
@@ -43,6 +43,7 @@ function step(session: string | undefined, index = 0): CoachBrewStepRequest {
     water_temp_c: 93,
     grind_normalised: 3,
     brew_time_s: 28,
+    question: 'What should I watch for here?',
   };
 }
 
@@ -226,15 +227,24 @@ describe('the brew session cap', () => {
     expect(w.model.calls).toHaveLength(0);
   });
 
-  it('a request without a session after the first step is 400 before any counter is read or written', async () => {
+  it('a request without a question is 400 before any counter is read or written', async () => {
     const w = world();
-    expect((await w.post(step(undefined, 1))).status).toBe(400);
+    expect((await w.post({ ...step(undefined), question: undefined })).status).toBe(400);
     // Only the brake was read (before the entitlement); no reservation was tried.
     expect(w.table.commands).toEqual(['GetCommand']);
     expect(w.table.items.size).toBe(0);
   });
 
-  it('every first step starts a new session, each with its own count', async () => {
+  it('a first question at a later step starts a session, and its count runs to 12 from there', async () => {
+    const w = world();
+    const response = await w.post(step(undefined, 7));
+    expect(response.status).toBe(200);
+    const body = CoachBrewStepSchema.parse(response.body);
+    expect(body.steps_left).toBe(11);
+    expect(w.session(body.brew_session)).toMatchObject({ steps: 1 });
+  });
+
+  it('every request without a session starts a new one, each with its own count', async () => {
     const w = world();
     const first = await start(w);
     w.advance(11);

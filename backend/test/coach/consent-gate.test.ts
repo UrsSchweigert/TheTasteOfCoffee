@@ -38,7 +38,6 @@ const brew = (extra: Partial<CoachBrewStepRequest> = {}): CoachBrewStepRequest =
 const ROUTES: readonly { name: string; path: string; body: () => Json }[] = [
   { name: 'dial-in advice and the Explain card (POST /coach/explanations)', path: DIALIN_PATH, body: () => largestRequest('en') as unknown as Json },
   { name: 'the shop ranking (POST /coach/shop_explanations)', path: SHOP_PATH, body: () => fullShopRequest() as unknown as Json },
-  { name: 'a brew step without a question (POST /coach/brew_steps)', path: BREW_PATH, body: () => brew() as unknown as Json },
   { name: 'a brew step with the typed question (POST /coach/brew_steps)', path: BREW_PATH, body: () => brew({ question: QUESTION }) as unknown as Json },
 ];
 

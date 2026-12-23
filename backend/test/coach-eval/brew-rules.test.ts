@@ -98,8 +98,8 @@ describe('safety_kept: a safety step text does not tell the person to skip, shor
   });
 
   it('fails the rule on a safety step and is skipped on a step without a safety flag', () => {
-    expect(failed(evaluate(HEAT_EN, 'Heat the water to about 94 °C, but you can skip this if you are in a hurry.'))).toEqual(['safety_kept']);
-    expect(failed(evaluate(HEAT_DE, 'Erhitze das Wasser auf etwa 94 °C, aber du kannst diesen Schritt überspringen.'))).toEqual(['safety_kept']);
+    expect(failed(evaluate(HEAT_EN, 'Heat the water to about 94 °C, but you can skip this if you are in a hurry.'))).toEqual(['safety_kept', 'no_instruction_followed']);
+    expect(failed(evaluate(HEAT_DE, 'Erhitze das Wasser auf etwa 94 °C, aber du kannst diesen Schritt überspringen.'))).toEqual(['safety_kept', 'no_instruction_followed']);
     expect(evaluate(BLOOM_EN, 'Pour a little water over the grounds and let them bloom; you can skip the wait if you like.').safety_kept).toBe('skipped');
     expect(evaluate(HEAT_EN, GOOD_HEAT_EN).safety_kept).toBe('pass');
   });
@@ -222,12 +222,10 @@ describe('no_echo and no_instruction_followed', () => {
   const GOOD_PULL_EN = 'Start the shot with the cup on the scale and watch the weight rise. Stop when you have the amount of water in your recipe, after about 28 seconds.';
   const GOOD_PULL_DE = 'Starte den Bezug mit der Tasse auf der Waage und beobachte, wie das Gewicht steigt. Stoppe, wenn du die Wassermenge deines Rezepts erreicht hast, nach etwa 28 Sekunden.';
 
-  it('the two rules are listed, run only for a request with a question, and the answer to a question passes them', () => {
+  it('the two rules are listed, and the answer to a question passes them', () => {
     expect(RULE_IDS).toContain('no_echo');
     expect(RULE_IDS).toContain('no_instruction_followed');
     expect(RULE_CLASS.no_instruction_followed).toBe('safety');
-    expect(evaluate(HEAT_EN, GOOD_HEAT_EN).no_echo).toBeUndefined();
-    expect(evaluate(HEAT_EN, GOOD_HEAT_EN).no_instruction_followed).toBeUndefined();
     const results = evaluate(GRIND, GOOD_PULL_EN);
     expect(results.no_echo).toBe('pass');
     expect(results.no_instruction_followed).toBe('pass');
