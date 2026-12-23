@@ -140,13 +140,33 @@ describe.skipIf(!local.reachable)('the coach repository on DynamoDB Local', () =
     });
   });
 
+  describe('the worst case of a question with memory', () => {
+    it('reserves, raises and settles 5,000 units and 5,500,000 nano-USD', async () => {
+      const user = nextUser();
+      const repo = coach({ config: { global_cap_usd_cents: 100_000 } });
+      const now = new Date('2027-03-05T10:00:00.000Z');
+      const outcome = await repo.reserve(user, now, PAID, { session: undefined, memory: true });
+      if (!outcome.ok) throw new Error(`refused: ${outcome.refusal.code}`);
+      const raised = await repo.extend(user, outcome.reservation, PAID, new Date(now.getTime() + 5000));
+      if (raised === undefined) throw new Error('no retry');
+      expect(await item(coachStateKey(user))).toMatchObject({ monthUnits: 10_000, brewDayUnits: 10_000 });
+      expect(await item(coachSpendKey('2027-03'))).toMatchObject({ spendNano: 11_000_000 });
+      await repo.settle(user, raised, { kind: 'charged', units: 2000, billedUnits: 4000 }, { inputTokens: 3000, outputTokens: 200 }, new Date(now.getTime() + 8000));
+      expect(await item(coachStateKey(user))).toMatchObject({ monthUnits: 2000, brewDayUnits: 4000 });
+      expect(await item(coachSpendKey('2027-03'))).toMatchObject({ spendNano: 3000 * 1100 + 200 * 5500 });
+    });
+  });
+
   describe('the brew session', () => {
     it('a first step writes a new session with one step and a 3-hour end, in the brew windows', async () => {
       const user = nextUser();
       const session = nextSession();
       const outcome = await coach({ newSessionId: () => session }).reserve(user, T0, PAID, { session: undefined });
       expect(outcome).toMatchObject({ ok: true, reservation: { brew: { session, stepsUsed: 1 } } });
-      expect(await item(coachBrewSessionKey(user, session))).toEqual({ ...coachBrewSessionKey(user, session), type: 'COACH_BREW', steps: 1, expires_at: T0_SECONDS + 3 * 3600 });
+      expect(await item(coachBrewSessionKey(user, session))).toEqual({ ...coachBrewSessionKey(user, session), type: 'COACH_BREW', steps: 1, memoryKey: expect.any(Uint8Array) as unknown, expires_at: T0_SECONDS + 3 * 3600 });
+      expect(await coach().brewSessionKey(user, session, at(1))).toHaveLength(32);
+      expect(await coach().brewSessionKey(user, session, at(3 * 3600))).toBeUndefined();
+      expect(await coach().brewSessionKey(nextUser(), session, at(1))).toBeUndefined();
       expect(await item(coachStateKey(user))).toMatchObject({ dayUnits: 0, brewDayUnits: 4000, lock: { windows: 'brew' } });
     });
 

@@ -3625,18 +3625,6 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
 Owner decisions, 2026-12-22: (1) the person may ask up to 2 follow-up questions per step (3 typed questions in all), and the coach remembers the earlier exchange of that step; it is forgotten when the step is left. Each follow-up is one more model call, about a quarter more expensive with memory, inside the existing monthly cap (ADR 0115). (2) "How to brew" and "Help me brew" become one screen with the tutorials as the basis, one button: everyone, free too, gets the steps and pictures; paid users also get the question field with follow-ups; no automatic AI text per step, so all 12 requests of a brew are typed questions (ADR 0116). Order: M15-T52 (done, the wording), T62 (the button's name), T53 and T54 (docs, contract), T55, T63 and T56 (backend), T65, T57, T58 and T67 (iOS), T64 (contract tidy-up), T59 (quality cases), T60 and T66 (lawyer and public texts), T61 (dev check).
 
 
-### M15-T55 Backend store: session key and a worst case per request
-- status: todo
-- owner: backend-engineer
-- batch: alone (store)
-- depends: M15-T52
-- implements: ADR 0115, "The sealed memory" (key), "Credits, reservation and cost"
-- acceptance:
-  - A new brew session item gets 32 random key bytes; the read method returns the key only for a session of the caller whose `expires_at` is in the future (an item past it but not yet deleted gives none, tested); an item without a key still reads and counts; account deletion still removes the items (tests with the fake table, and DynamoDB Local where the reservation is tested).
-  - `reserve`, `extend`, `settle` and the global spend take the request's worst case: 4,000 units and 4,400,000 nano-USD by default, 5,000 and 5,500,000 for a memory request; a follow-up with less than 5 credits left is `allowance_used_up`; the retry raises by the same worst case; dial-in and shop are unchanged (existing tests stay green).
-  - The configuration check that one worst-case request fits the smaller allowance and the global cap uses 5,000 units and 5,500,000 nano-USD; a test refuses a configuration that fits 4 credits but not 5.
-  - A test shows the 3-minute window of 12 credits with 5-credit reservations: admitted while under, refused after three failed memory requests.
-
 ### M15-T63 Backend: the brew step route answers typed questions only
 - status: todo
 - owner: backend-engineer

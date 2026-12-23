@@ -20,6 +20,11 @@ export const APPROVED_COACH_REGION = 'eu-central-1';
  * (model-setting.ts). Its exact id only: no global or other geography's profile, no other model, no ARN.
  */
 export const APPROVED_COACH_MODEL = new RegExp(`^${ACTIVE_COACH_PROFILE_ID.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+/**
+ * The input bound of a brew question that carries the sealed memory of earlier exchanges (ADR 0115, "Input
+ * bound"). A constant, not a stage setting; every other request has the configured `input_token_bound`.
+ */
+export const MEMORY_INPUT_TOKEN_BOUND = 2500;
 /** The output cap may never be higher than this (addendum section 5). */
 export const MAX_OUTPUT_TOKENS_LIMIT = 500;
 /** 1 coaching credit = 1,000 token units (addendum section 1). A definition, not a setting. */
@@ -159,11 +164,12 @@ export function coachConfigOf(json: unknown): CoachConfig {
     brewStepCap: c.brew_step_cap,
     brewSessionMs: c.brew_session_seconds * 1000,
   };
-  // The worst case of one request must fit a month allowance at all, and its cost the global cap.
-  if (worstCaseUnits(config) > Math.min(config.allowancePaidCredits, config.allowanceTrialCredits) * UNITS_PER_CREDIT) {
+  // The dearest worst case of one request (with memory) must fit a month allowance at all, and its cost the global cap.
+  const dearest = worstCaseOf(config, true);
+  if (dearest.units > Math.min(config.allowancePaidCredits, config.allowanceTrialCredits) * UNITS_PER_CREDIT) {
     throw new CoachConfigError('the worst case of one request does not fit the allowance');
   }
-  if (worstCaseNano(config) > config.globalCapNano) throw new CoachConfigError('the worst case of one request does not fit the global cap');
+  if (dearest.nano > config.globalCapNano) throw new CoachConfigError('the worst case of one request does not fit the global cap');
   return config;
 }
 
@@ -201,6 +207,18 @@ export function nanoOf(config: Pick<CoachConfig, 'inputNanoPerToken' | 'outputNa
 /** The cost reserved on the global counter before a call. */
 export function worstCaseNano(config: Pick<CoachConfig, 'inputNanoPerToken' | 'outputNanoPerToken' | 'inputTokenBound' | 'maxOutputTokens'>): number {
   return nanoOf(config, config.inputTokenBound, config.maxOutputTokens);
+}
+
+/** What one request reserves before its call: token units on the account, nano-USD on the global spend. */
+export interface WorstCase {
+  readonly units: number;
+  readonly nano: number;
+}
+
+/** The worst case of one request; `memory`: a brew question with the sealed memory, which may have the larger input. */
+export function worstCaseOf(config: Pick<CoachConfig, 'outputWeight' | 'inputTokenBound' | 'maxOutputTokens' | 'inputNanoPerToken' | 'outputNanoPerToken'>, memory = false): WorstCase {
+  const bounded = memory ? { ...config, inputTokenBound: Math.max(config.inputTokenBound, MEMORY_INPUT_TOKEN_BOUND) } : config;
+  return { units: worstCaseUnits(bounded), nano: worstCaseNano(bounded) };
 }
 
 /** Whole credits, rounded down (what the app shows). */

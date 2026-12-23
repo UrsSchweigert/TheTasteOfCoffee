@@ -25,6 +25,8 @@
 // Check order of `admit` (the route's order after validation): lock and spacing (busy), the
 // 3-minute window, the day, the month allowance. The windows admit a request while they are under
 // their limit; the month allowance needs the whole worst case to fit. A refusal changes nothing.
+// The worst case is the request's own (a brew question with memory reserves more); the default is
+// the configured one.
 import { UNITS_PER_CREDIT, worstCaseNano, worstCaseUnits } from './config.ts';
 import type { CoachConfig } from './config.ts';
 
@@ -179,10 +181,9 @@ function windowRetry(window: readonly WindowEntry[], limit: number, nowMs: numbe
 export type Admission = { readonly ok: true; readonly state: CoachAccountState; readonly lock: CoachLock } | { readonly ok: false; readonly refusal: Refusal };
 
 /** Whether a new request of the account is admitted at `now`, and the state with its reservation. */
-export function admit(stored: CoachAccountState, now: Date, config: Limits, allowanceUnits: number, lockId: string, set: WindowSet = 'explanations'): Admission {
+export function admit(stored: CoachAccountState, now: Date, config: Limits, allowanceUnits: number, lockId: string, set: WindowSet = 'explanations', worst: number = worstCaseUnits(config)): Admission {
   const nowMs = now.getTime();
   const state = current(stored, now, config);
-  const worst = worstCaseUnits(config);
   const windows = windowsOf(state, set);
   const limits = limitsOf(config, set);
 
@@ -244,14 +245,13 @@ export function settled(stored: CoachAccountState, lockId: string, settlement: S
  * month or the day rolled over meanwhile, or one more worst case does not fit the month allowance.
  * The month, the day and the window all carry the raised reservation until the settlement.
  */
-export function extended(stored: CoachAccountState, lockId: string, now: Date, config: Limits, allowanceUnits: number): CoachAccountState | undefined {
+export function extended(stored: CoachAccountState, lockId: string, now: Date, config: Limits, allowanceUnits: number, worst: number = worstCaseUnits(config)): CoachAccountState | undefined {
   const state = rolled(stored, now, config);
   const lock = state.lock;
   if (lock?.id !== lockId || lock.untilMs <= now.getTime() || lock.month !== state.month) return undefined;
   const set = setOf(lock);
   const windows = windowsOf(state, set);
   if (lock.day !== windows.day) return undefined;
-  const worst = worstCaseUnits(config);
   if (allowanceUnits - state.monthUnits < worst) return undefined;
   return withWindows({ ...state, lock: { ...lock, reservedUnits: lock.reservedUnits + worst }, monthUnits: state.monthUnits + worst }, set, {
     day: windows.day,
@@ -268,8 +268,12 @@ export function unitsLeft(stored: CoachAccountState, now: Date, config: Pick<Coa
 // ---- the global spend (addendum section 2) ----
 
 /** True if one more worst-case call fits under the cap. */
-export function globalFits(spendNano: number, config: Pick<CoachConfig, 'globalCapNano' | 'inputNanoPerToken' | 'outputNanoPerToken' | 'inputTokenBound' | 'maxOutputTokens'>): boolean {
-  return spendNano + worstCaseNano(config) <= config.globalCapNano;
+export function globalFits(
+  spendNano: number,
+  config: Pick<CoachConfig, 'globalCapNano' | 'inputNanoPerToken' | 'outputNanoPerToken' | 'inputTokenBound' | 'maxOutputTokens'>,
+  worstNano: number = worstCaseNano(config),
+): boolean {
+  return spendNano + worstNano <= config.globalCapNano;
 }
 
 /** True once the spend is at or above the warning share of the cap (the alarm of M15-T8 watches the same line). */

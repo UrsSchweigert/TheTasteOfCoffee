@@ -10,7 +10,8 @@
 //   day) in token units. In the caller's partition, so account deletion removes it with the rest;
 //   TTL `expires_at` two days after its month ends.
 // - `USER#<sub>` / `COACH#BREW#<sessionId>`: one brew session, holding only the number of coach
-//   steps asked in it (every admitted request counts, whatever its answer). In the caller's
+//   steps asked in it (every admitted request counts, whatever its answer) and the session's 32
+//   random key bytes (ADR 0115; nothing typed or generated, nothing derived from either). In the caller's
 //   partition, so a foreign id is never found and account deletion removes it; TTL `expires_at`
 //   the session's end (`brew_session_seconds` after its first step), checked on every read too,
 //   since DynamoDB deletes expired items late.
@@ -28,11 +29,11 @@
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import { GetCommand, PutCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { UserId } from '../auth/user-id.ts';
 import { newUlid } from '../ids/ulid.ts';
-import { nanoOf, worstCaseNano } from '../coach/config.ts';
+import { nanoOf, worstCaseOf } from '../coach/config.ts';
 import type { CoachConfig } from '../coach/config.ts';
 import { EMPTY_ACCOUNT, NO_BRAKE, admit, brakeHolds, current, extended, globalFits, monthOf, settled, withFailure } from '../coach/limits.ts';
 import type { BrakeState, CoachAccountState, Settlement } from '../coach/limits.ts';
@@ -45,6 +46,8 @@ const ITEM_TYPE = { state: 'COACH_STATE', spend: 'COACH_SPEND', brake: 'COACH_BR
 /** A write that raced another is read and decided again this often. */
 export const COACH_WRITE_ATTEMPTS = 8;
 const DAY_SECONDS = 24 * 60 * 60;
+/** The length of a brew session's key. */
+export const BREW_SESSION_KEY_BYTES = 32;
 /** The account item outlives its month by this much. */
 export const COACH_STATE_MARGIN_SECONDS = 2 * DAY_SECONDS;
 /** The spend item outlives its month by this much. */
@@ -74,8 +77,16 @@ const StateItem = z.object({
   brewDayUnits: Units.optional(),
   brewWindow: WindowList.optional(),
 });
-/** A brew session: its step count and its end, nothing else. */
-const BrewSessionItem = z.object({ type: z.literal(ITEM_TYPE.brewSession), steps: z.int().min(0).max(1000), expires_at: z.int().min(0) });
+/** A brew session: its step count, its end and its key (absent on a session started before there was one), nothing else. */
+const BrewSessionItem = z.object({
+  type: z.literal(ITEM_TYPE.brewSession),
+  steps: z.int().min(0).max(1000),
+  expires_at: z.int().min(0),
+  memoryKey: z
+    .instanceof(Uint8Array)
+    .refine((key) => key.length === BREW_SESSION_KEY_BYTES)
+    .optional(),
+});
 const SpendItem = z.object({ type: z.literal(ITEM_TYPE.spend), spendNano: z.int() });
 const BrakeItem = z.object({ type: z.literal(ITEM_TYPE.brake), rev: z.int().min(1), failures: z.array(Ms).max(1000), untilMs: Ms.optional() });
 
@@ -171,13 +182,17 @@ export class CoachRepository implements CoachStore {
     return { value: { ...rest, brewDay, brewDayUnits: brewDayUnits ?? 0, brewWindow: brewWindow ?? [] }, rev };
   }
 
-  /** The step count of the caller's brew session, or undefined when the caller has no such session or it has ended at `now`. */
-  async #brewSteps(user: UserId, session: string, now: Date): Promise<number | undefined> {
+  /** The caller's brew session, or undefined when the caller has no such session or it has ended at `now`. */
+  async #brewSession(user: UserId, session: string, now: Date): Promise<z.infer<typeof BrewSessionItem> | undefined> {
     const item = await this.#get(coachBrewSessionKey(user, session));
     if (item === undefined) return undefined;
     const parsed = BrewSessionItem.safeParse(item);
     if (!parsed.success) throw new CorruptItemError('stored brew session does not match its schema');
-    return parsed.data.expires_at > epochSeconds(now.getTime()) ? parsed.data.steps : undefined;
+    return parsed.data.expires_at > epochSeconds(now.getTime()) ? parsed.data : undefined;
+  }
+
+  public async brewSessionKey(user: UserId, session: string, now: Date): Promise<Uint8Array | undefined> {
+    return (await this.#brewSession(user, session, now))?.memoryKey;
   }
 
   /**
@@ -191,7 +206,7 @@ export class CoachRepository implements CoachStore {
       return {
         Put: {
           TableName: this.#table,
-          Item: { ...coachBrewSessionKey(user, session), type: ITEM_TYPE.brewSession, steps: 1, expires_at: epochSeconds(now.getTime() + this.#config.brewSessionMs) },
+          Item: { ...coachBrewSessionKey(user, session), type: ITEM_TYPE.brewSession, steps: 1, memoryKey: randomBytes(BREW_SESSION_KEY_BYTES), expires_at: epochSeconds(now.getTime() + this.#config.brewSessionMs) },
           ConditionExpression: 'attribute_not_exists(pk)',
         },
       };
@@ -279,27 +294,27 @@ export class CoachRepository implements CoachStore {
     // A request without a session starts one with an id made here, once, so a write that raced keeps the same id.
     const session = brew === undefined ? undefined : (brew.session ?? this.#newSessionId(now));
     const isNewSession = brew !== undefined && brew.session === undefined;
+    const worst = worstCaseOf(this.#config, brew?.memory);
     for (let attempt = 1; attempt <= COACH_WRITE_ATTEMPTS; attempt += 1) {
       const [account, spend, steps] = await Promise.all([
         this.#account(user),
         this.#spend(month),
-        session === undefined || isNewSession ? Promise.resolve(0) : this.#brewSteps(user, session, now),
+        session === undefined || isNewSession ? Promise.resolve(0) : this.#brewSession(user, session, now).then((found) => found?.steps),
       ]);
       // The brew session first: a capped or unknown session is refused before any limit is looked at, and writes nothing.
       if (steps === undefined) return { ok: false, refusal: { code: 'brew_session_unknown' } };
       if (session !== undefined && steps >= this.#config.brewStepCap) return { ok: false, refusal: { code: 'brew_cap_reached' } };
-      const admission = admit(account.value, now, this.#config, allowanceUnits, lockId, session === undefined ? 'explanations' : 'brew');
+      const admission = admit(account.value, now, this.#config, allowanceUnits, lockId, session === undefined ? 'explanations' : 'brew', worst.units);
       if (!admission.ok) return admission;
       // The global cap is the last check (the route's order): a person's own limits are named first.
-      if (!globalFits(spend, this.#config)) return { ok: false, refusal: { code: 'not_available' } };
-      const worstNano = worstCaseNano(this.#config);
-      const spendNano = spend + worstNano;
+      if (!globalFits(spend, this.#config, worst.nano)) return { ok: false, refusal: { code: 'not_available' } };
+      const spendNano = spend + worst.nano;
       try {
         await this.#client.send(
           new TransactWriteCommand({
             TransactItems: [
               { Put: this.#statePut(user, admission.state, account.rev) },
-              { Update: this.#spendUpdate(month, worstNano, this.#config.globalCapNano - worstNano) },
+              { Update: this.#spendUpdate(month, worst.nano, this.#config.globalCapNano - worst.nano) },
               {
                 ConditionCheck: {
                   TableName: this.#table,
@@ -313,7 +328,7 @@ export class CoachRepository implements CoachStore {
           }),
         );
         const counted = session === undefined ? {} : { brew: { session, stepsUsed: steps + 1 } };
-        return { ok: true, reservation: { lock: admission.lock, spendMonth: month, spendNano, monthUnits: admission.state.monthUnits, reservedNano: worstNano, ...counted } };
+        return { ok: true, reservation: { lock: admission.lock, spendMonth: month, spendNano, monthUnits: admission.state.monthUnits, worst, reservedNano: worst.nano, ...counted } };
       } catch (error) {
         if (!(error instanceof TransactionCanceledException)) throw error;
         if (error.CancellationReasons?.[2]?.Code === 'ConditionalCheckFailed') throw new AccountDeletedError('the account is deleted', { cause: error });
@@ -327,19 +342,19 @@ export class CoachRepository implements CoachStore {
   }
 
   public async extend(user: UserId, reservation: Reservation, allowanceUnits: number, now: Date): Promise<Reservation | undefined> {
-    const worstNano = worstCaseNano(this.#config);
+    const { worst } = reservation;
     for (let attempt = 1; attempt <= COACH_WRITE_ATTEMPTS; attempt += 1) {
       const account = await this.#account(user);
-      const next = account.rev === undefined ? undefined : extended(account.value, reservation.lock.id, now, this.#config, allowanceUnits);
+      const next = account.rev === undefined ? undefined : extended(account.value, reservation.lock.id, now, this.#config, allowanceUnits, worst.units);
       if (next?.lock === undefined) return undefined;
       const spend = await this.#spend(reservation.spendMonth);
-      if (!globalFits(spend, this.#config)) return undefined;
+      if (!globalFits(spend, this.#config, worst.nano)) return undefined;
       try {
         await this.#client.send(
           new TransactWriteCommand({
             TransactItems: [
               { Put: this.#statePut(user, next, account.rev) },
-              { Update: this.#spendUpdate(reservation.spendMonth, worstNano, this.#config.globalCapNano - worstNano) },
+              { Update: this.#spendUpdate(reservation.spendMonth, worst.nano, this.#config.globalCapNano - worst.nano) },
               {
                 ConditionCheck: {
                   TableName: this.#table,
@@ -351,7 +366,7 @@ export class CoachRepository implements CoachStore {
             ],
           }),
         );
-        return { ...reservation, lock: next.lock, spendNano: spend + worstNano, monthUnits: next.monthUnits, reservedNano: reservation.reservedNano + worstNano };
+        return { ...reservation, lock: next.lock, spendNano: spend + worst.nano, monthUnits: next.monthUnits, reservedNano: reservation.reservedNano + worst.nano };
       } catch (error) {
         if (!(error instanceof TransactionCanceledException)) throw error;
         // A deleted account gets no second model call.

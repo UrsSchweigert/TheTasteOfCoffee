@@ -2,6 +2,7 @@
 // repository/coach-repository.ts (DynamoDB, conditional writes). Every method takes the verified
 // UserId (the token's subject) and nothing else that names a person.
 import type { UserId } from '../auth/user-id.ts';
+import type { WorstCase } from './config.ts';
 import type { CoachLock, Refusal, Settlement } from './limits.ts';
 
 /**
@@ -10,6 +11,8 @@ import type { CoachLock, Refusal, Settlement } from './limits.ts';
  */
 export interface BrewSessionRequest {
   readonly session: string | undefined;
+  /** True for a question with the sealed memory of earlier exchanges: it reserves the larger worst case. */
+  readonly memory?: boolean | undefined;
 }
 
 /** The brew session after the reservation counted this request. */
@@ -31,6 +34,8 @@ export interface Reservation {
   readonly spendNano: number;
   /** The account's month units with the reservation (the credits shown if the settlement fails). */
   readonly monthUnits: number;
+  /** The worst case of this request; the retry raises the reservation by the same. */
+  readonly worst: WorstCase;
   /** The cost held on the global spend for this reservation, nano-USD: one worst case, two after an extension. */
   readonly reservedNano: number;
 }
@@ -40,12 +45,12 @@ export type ReserveOutcome = { readonly ok: true; readonly reservation: Reservat
 export interface CoachStore {
   /** The units used of the month allowance at `now` (open reservations included). */
   monthUnits(user: UserId, now: Date): Promise<number>;
-  /** True if one more worst-case call fits under the global cap this month. */
+  /** True if one more worst-case call without memory fits under the global cap this month. */
   globalAvailable(now: Date): Promise<boolean>;
   /**
    * Checks the lock, the spacing, the 3-minute window, the day, the month allowance and then the
    * global cap, in that order, and on success writes the reservation of all of them in one
-   * conditional transaction. A refusal writes nothing.
+   * conditional transaction. The worst case reserved is the request's (`brew.memory`). A refusal writes nothing.
    *
    * With `brew`, first the brew session: an id that is not one of the caller's live sessions is
    * refused as brew_session_unknown, a session at the cap as brew_cap_reached; then the brew route's
@@ -54,13 +59,18 @@ export interface CoachStore {
    */
   reserve(user: UserId, now: Date, allowanceUnits: number, brew?: BrewSessionRequest): Promise<ReserveOutcome>;
   /**
-   * Raises the open reservation by one more worst case, for the one retry of a dropped answer: the
+   * Raises the open reservation by one more of its worst case, for the one retry of a dropped answer: the
    * month, the day, the window and the global spend carry it, under the same conditions as a
    * reservation (the month allowance must fit it, the global cap must have room). Returns the raised
    * reservation, or undefined when it does not fit, the lock is gone or the write kept racing: then
    * no retry is made and the first reservation stands.
    */
   extend(user: UserId, reservation: Reservation, allowanceUnits: number, now: Date): Promise<Reservation | undefined>;
+  /**
+   * The random key of the caller's brew session, made when the session started; undefined for an id that is not
+   * one of the caller's sessions, a session ended at `now` (deleted or not) and a session without a key.
+   */
+  brewSessionKey(user: UserId, session: string, now: Date): Promise<Uint8Array | undefined>;
   /**
    * Settles the account's reservation. A charged call also settles the global spend at the real
    * token counts in `real`; for a released call the global counter keeps the reservation (Bedrock

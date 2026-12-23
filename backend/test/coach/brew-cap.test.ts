@@ -247,7 +247,7 @@ describe('the brew session cap', () => {
   it('the session item holds the count and its end only, in the caller’s partition', async () => {
     const w = world();
     const session = await start(w);
-    expect(w.session(session)).toEqual({ pk: userPk(ALICE), sk: `COACH#BREW#${session}`, type: 'COACH_BREW', steps: 1, expires_at: T0_SECONDS + 3 * 3600 });
+    expect(w.session(session)).toEqual({ pk: userPk(ALICE), sk: `COACH#BREW#${session}`, type: 'COACH_BREW', steps: 1, memoryKey: expect.any(Uint8Array) as unknown, expires_at: T0_SECONDS + 3 * 3600 });
   });
 
   it('a step refused by a limit is not counted on the session and not charged', async () => {
@@ -439,5 +439,20 @@ describe('the brew settings of the stage configuration', () => {
     ['a cap that is not a whole number', { brew_step_cap: 2.5 }],
   ])('refuses %s', (_, overrides) => {
     expect(() => coachConfigOf({ ...CONFIG_JSON, ...overrides })).toThrow(CoachConfigError);
+  });
+
+  // A global cap of 1 US cent is 10,000,000 nano-USD. The allowance cannot show the difference: the contract's
+  // smallest one is 150 credits.
+  it('refuses a global cap that fits the worst case of 4 credits but not the one of 5', () => {
+    const overrides = { global_cap_usd_cents: 1, input_nano_usd_per_token: 4500 };
+    expect(1500 * 4500 + 500 * 5500).toBeLessThanOrEqual(10_000_000);
+    expect(2500 * 4500 + 500 * 5500).toBeGreaterThan(10_000_000);
+    expect(() => coachConfigOf({ ...CONFIG_JSON, ...overrides })).toThrow('the worst case of one request does not fit the global cap');
+  });
+
+  it('takes a global cap of exactly the worst case with memory, and not one nano-USD per token more', () => {
+    const exact = { ...CONFIG_JSON, global_cap_usd_cents: 1, input_nano_usd_per_token: 2900 };
+    expect(coachConfigOf(exact)).toMatchObject({ globalCapNano: 10_000_000 });
+    expect(() => coachConfigOf({ ...exact, input_nano_usd_per_token: 2901 })).toThrow(CoachConfigError);
   });
 });

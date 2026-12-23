@@ -256,7 +256,7 @@ describe('the coach repository', () => {
       const coach = new CoachRepository({ client: table.client, tableName: 'cupmark-test-main', config: testConfig(), sleep: () => Promise.resolve(), newSessionId: () => SESSION });
       const outcome = await coach.reserve(ALICE, T0, PAID, { session: undefined });
       expect(outcome).toMatchObject({ ok: true, reservation: { brew: { session: SESSION, stepsUsed: 1 }, lock: { windows: 'brew' } } });
-      expect(table.get(userPk(ALICE), `COACH#BREW#${SESSION}`)).toEqual(sessionItem(1));
+      expect(table.get(userPk(ALICE), `COACH#BREW#${SESSION}`)).toEqual({ ...sessionItem(1), memoryKey: expect.any(Uint8Array) as unknown });
       expect(table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 4000, dayUnits: 0, window: [], brewDay: '2026-12-14', brewDayUnits: 4000 });
       expect(table.commands.filter((name) => name === 'TransactWriteCommand')).toHaveLength(1);
     });
@@ -359,6 +359,139 @@ describe('the coach repository', () => {
       table.put({ ...coachBrewSessionKey(ALICE, SESSION), type: 'COACH_BREW', steps: 'many', expires_at: 1 });
       await expect(repository(table).reserve(ALICE, T0, PAID, { session: SESSION })).rejects.toThrow('brew session');
       expect(table.get(userPk(ALICE), 'COACH#STATE')).toBeUndefined();
+    });
+  });
+
+  describe('the brew session key', () => {
+    const SESSION = '01HZX3V9K5M7N2P4Q6R8S0T1VW';
+    const BOB = verifiedUserId('7a2d9c10-1b3e-4c55-9f01-223344556677');
+    const end = Math.floor(T0.getTime() / 1000) + 3 * 3600;
+
+    async function start(table: FakeTable, now = T0): Promise<{ coach: CoachRepository; session: string }> {
+      const coach = repository(table);
+      const outcome = await coach.reserve(ALICE, now, PAID, { session: undefined });
+      if (!outcome.ok || outcome.reservation.brew === undefined) throw new Error('refused');
+      await coach.settle(ALICE, outcome.reservation, { kind: 'released' }, undefined, now);
+      return { coach, session: outcome.reservation.brew.session };
+    }
+
+    it('a new session gets 32 random bytes of its own, which a later step leaves as they are', async () => {
+      const table = new FakeTable();
+      const { coach, session } = await start(table);
+      const key = await coach.brewSessionKey(ALICE, session, at(1));
+      expect(key).toHaveLength(32);
+      expect((await coach.reserve(ALICE, at(20), PAID, { session })).ok).toBe(true);
+      expect(await coach.brewSessionKey(ALICE, session, at(21))).toEqual(key);
+      const other = await start(table, at(60));
+      expect(await coach.brewSessionKey(ALICE, other.session, at(61))).not.toEqual(key);
+    });
+
+    it('gives the key only to the caller, only while the session has not ended, although the item is still there', async () => {
+      const table = new FakeTable();
+      const { coach, session } = await start(table);
+      expect(await coach.brewSessionKey(BOB, session, at(1))).toBeUndefined();
+      expect(await coach.brewSessionKey(ALICE, SESSION, at(1))).toBeUndefined();
+      expect(await coach.brewSessionKey(ALICE, session, at(3 * 3600 - 1))).toHaveLength(32);
+      expect(await coach.brewSessionKey(ALICE, session, at(3 * 3600))).toBeUndefined();
+      expect(await coach.brewSessionKey(ALICE, session, at(4 * 3600))).toBeUndefined();
+      expect(table.get(userPk(ALICE), `COACH#BREW#${session}`)).toBeDefined();
+    });
+
+    it('a session without a key gives none and still reads and counts', async () => {
+      const table = new FakeTable();
+      table.put({ ...coachBrewSessionKey(ALICE, SESSION), type: 'COACH_BREW', steps: 2, expires_at: end });
+      const coach = repository(table);
+      expect(await coach.brewSessionKey(ALICE, SESSION, T0)).toBeUndefined();
+      expect(await coach.reserve(ALICE, T0, PAID, { session: SESSION })).toMatchObject({ ok: true, reservation: { brew: { stepsUsed: 3 } } });
+      expect(table.get(userPk(ALICE), `COACH#BREW#${SESSION}`)).not.toHaveProperty('memoryKey');
+    });
+
+    it('a stored key of another length is a corrupt item', async () => {
+      const table = new FakeTable();
+      table.put({ ...coachBrewSessionKey(ALICE, SESSION), type: 'COACH_BREW', steps: 1, memoryKey: new Uint8Array(16), expires_at: end });
+      await expect(repository(table).brewSessionKey(ALICE, SESSION, T0)).rejects.toThrow('does not match its schema');
+    });
+
+    it('account deletion removes the item and its key', async () => {
+      const table = new FakeTable();
+      const { coach, session } = await start(table);
+      await new Repository({ client: table.client, tableName: 'cupmark-test-main' }).deleteUserPartition(ALICE);
+      expect(await coach.brewSessionKey(ALICE, session, at(1))).toBeUndefined();
+      expect(table.partition(userPk(ALICE))).toHaveLength(0);
+    });
+  });
+
+  describe('the worst case of a question with memory', () => {
+    const MEMORY_NANO = 2500 * 1100 + 500 * 5500;
+    const MEMORY = { session: undefined, memory: true };
+
+    it('reserves 5,000 units and 5,500,000 nano-USD, raises by the same for the retry, and settles the real units', async () => {
+      expect(MEMORY_NANO).toBe(5_500_000);
+      const table = new FakeTable();
+      const coach = repository(table);
+      const outcome = await coach.reserve(ALICE, T0, PAID, MEMORY);
+      if (!outcome.ok) throw new Error('refused');
+      expect(outcome.reservation).toMatchObject({ reservedNano: MEMORY_NANO, spendNano: MEMORY_NANO, lock: { reservedUnits: 5000 } });
+      expect(table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 5000, brewDayUnits: 5000 });
+      const raised = await coach.extend(ALICE, outcome.reservation, PAID, at(5));
+      expect(raised).toMatchObject({ reservedNano: 2 * MEMORY_NANO, lock: { reservedUnits: 10_000 } });
+      expect(table.get('COACH_SPEND#2026-12', 'META')).toMatchObject({ spendNano: 2 * MEMORY_NANO });
+      if (raised === undefined) throw new Error('no retry');
+      expect(await coach.settle(ALICE, raised, { kind: 'charged', units: 2000, billedUnits: 4000 }, { inputTokens: 3000, outputTokens: 200 }, at(8))).toBe(2000);
+      expect(table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 2000, brewDayUnits: 4000 });
+      expect(table.get('COACH_SPEND#2026-12', 'META')).toMatchObject({ spendNano: 3000 * 1100 + 200 * 5500 });
+    });
+
+    it('a brew request without memory reserves 4,000 units and 4,400,000 nano-USD', async () => {
+      const coach = repository(new FakeTable());
+      expect(await coach.reserve(ALICE, T0, PAID, { session: undefined, memory: false })).toMatchObject({ ok: true, reservation: { reservedNano: WORST_NANO, lock: { reservedUnits: 4000 } } });
+    });
+
+    it('with less than 5 credits left a follow-up is allowance_used_up and writes nothing; a first question still fits', async () => {
+      const table = new FakeTable();
+      const coach = repository(table);
+      expect(await coach.reserve(ALICE, T0, 4999, MEMORY)).toEqual({ ok: false, refusal: { code: 'allowance_used_up' } });
+      expect(table.items.size).toBe(0);
+      expect((await coach.reserve(ALICE, T0, 4999, { session: undefined })).ok).toBe(true);
+      expect((await repository(new FakeTable()).reserve(ALICE, T0, 5000, MEMORY)).ok).toBe(true);
+    });
+
+    it('no retry when one more worst case of this request does not fit the month', async () => {
+      const coach = repository(new FakeTable());
+      const outcome = await coach.reserve(ALICE, T0, 9999, MEMORY);
+      if (!outcome.ok) throw new Error('refused');
+      expect(await coach.extend(ALICE, outcome.reservation, 9999, at(5))).toBeUndefined();
+    });
+
+    it('the global cap has to hold the request’s own worst case, also for the retry', async () => {
+      // Room for 4,400,000 but not for 5,500,000 under a cap of 1 US cent.
+      const table = new FakeTable();
+      table.put({ ...coachSpendKey('2026-12'), type: 'COACH_SPEND', spendNano: 10_000_000 - WORST_NANO, expires_at: 1 });
+      const coach = repository(table, { global_cap_usd_cents: 1 });
+      expect(await coach.reserve(ALICE, T0, PAID, MEMORY)).toEqual({ ok: false, refusal: { code: 'not_available' } });
+      expect(table.partition('USER#')).toHaveLength(0);
+      expect((await coach.reserve(ALICE, T0, PAID, { session: undefined })).ok).toBe(true);
+
+      // Room for one worst case with memory and a plain one, not for a second with memory.
+      const retry = new FakeTable();
+      retry.put({ ...coachSpendKey('2026-12'), type: 'COACH_SPEND', spendNano: 10_000_000 - MEMORY_NANO - WORST_NANO, expires_at: 1 });
+      const second = repository(retry, { global_cap_usd_cents: 1 });
+      const outcome = await second.reserve(ALICE, T0, PAID, MEMORY);
+      if (!outcome.ok) throw new Error('refused');
+      expect(await second.extend(ALICE, outcome.reservation, PAID, at(5))).toBeUndefined();
+      expect(retry.get('COACH_SPEND#2026-12', 'META')).toMatchObject({ spendNano: 10_000_000 - WORST_NANO });
+    });
+
+    it('the 3-minute window of 12 credits admits while under it and refuses after three failed follow-ups', async () => {
+      const table = new FakeTable();
+      const coach = repository(table);
+      for (const second of [0, 20, 40]) {
+        const outcome = await coach.reserve(ALICE, at(second), PAID, MEMORY);
+        if (!outcome.ok) throw new Error(`refused at ${String(second)}: ${outcome.refusal.code}`);
+        await coach.settle(ALICE, outcome.reservation, { kind: 'released' }, undefined, at(second + 2));
+      }
+      expect(table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 0, brewDayUnits: 15_000 });
+      expect(await coach.reserve(ALICE, at(60), PAID, MEMORY)).toMatchObject({ ok: false, refusal: { code: 'short_window_limit', retryAfterSeconds: 120 } });
     });
   });
 });
