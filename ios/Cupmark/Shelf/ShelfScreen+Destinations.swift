@@ -7,13 +7,7 @@ extension ShelfScreen {
     /// 0072 point 4). The add path is the pick flow's own; once the bag is saved the whole browse stack closes to this
     /// screen, where the new bag shows with the same effect as after a scan.
     func browsingContext(client: APIClient) -> CatalogueListContext {
-        let shelf = ShelfAddContext(store: store, onSaved: { localID in
-            if var path = rootPath?.wrappedValue, !path.isEmpty {
-                path.removeLast(path.count)
-                rootPath?.wrappedValue = path
-            }
-            addedBag = BagBurst.starting(for: localID)
-        })
+        let shelf = addFromPushedScreen
         let store = self.store
         let flow = CataloguePickFlow(client: client, shelf: shelf, vocabulary: vocabulary, language: language) { picks in
             let labelPhotos = auth.flatMap { auth in
@@ -22,6 +16,17 @@ extension ShelfScreen {
             return BeanEntryModel(barcode: nil, client: client, picks: picks, labelPhotos: labelPhotos, offlineStore: store)
         }
         return CatalogueListContext.browsing(client: client, store: store, vocabulary: vocabulary, language: language, addToShelf: flow)
+    }
+
+    /// Adding a bag from a pushed screen: once it is saved the whole stack closes to this screen.
+    private var addFromPushedScreen: ShelfAddContext {
+        ShelfAddContext(store: store, onSaved: { localID in
+            if var path = rootPath?.wrappedValue, !path.isEmpty {
+                path.removeLast(path.count)
+                rootPath?.wrappedValue = path
+            }
+            addedBag = BagBurst.starting(for: localID)
+        })
     }
 
     /// The screens the title screen pushes: the sync issues, a bag, the lists, Explore, the nearby pages, the gallery and the scan flow.
@@ -107,7 +112,14 @@ extension ShelfScreen {
             }
         }
         .navigationDestination(for: ExploreBeanRoute.self) { route in
-            ExploreBeanScreen(route: route, reader: apiClient, names: exploreNames, vocabulary: vocabulary, language: language)
+            ExploreBeanScreen(
+                route: route,
+                reader: apiClient,
+                names: exploreNames,
+                vocabulary: vocabulary,
+                language: language,
+                shelf: addFromPushedScreen
+            )
         }
         .navigationDestination(for: SettingsRoute.self) { _ in
             SettingsScreen(account: sync?.account, store: store, nearby: nearby.settings, vocabulary: vocabulary, language: language)

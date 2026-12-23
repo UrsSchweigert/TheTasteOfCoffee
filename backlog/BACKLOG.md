@@ -1439,6 +1439,17 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Tests: node tests with a fake AWS (apply, refusals, remove never touches other items); a backend test through the item decoders and `rebuild()` (every cup counts, 3 raters give aggregates, 20 give top items); every id from `contracts/vocabulary/`.
   - The lead runs it in dev after review (ADR 0054); done after the numbers show on the tester's phone and the made-up raters are removed again.
 
+### M7-T166 iOS: "Add to shelf" on the community page of a coffee
+- status: done (issue #885)
+- owner: ios-engineer
+- batch: alone
+- depends: M4-T25
+- implements: issue #885 (owner: "there is no button to add a community coffee to the shelf")
+- acceptance:
+  - The community page offers "Add to shelf" for the server's bean id; it opens the bag screen of the add flow and saves through the store and the outbox; no new route, contract, schema or sync change.
+  - A coffee with a current bag shows "Already on your shelf" instead.
+  - Unit tests of the model and one UI test; What's new release 85 in English and German.
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
