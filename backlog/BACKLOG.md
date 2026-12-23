@@ -3645,17 +3645,6 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
 
 Owner decisions, 2026-12-22: (1) the person may ask up to 2 follow-up questions per step (3 typed questions in all), and the coach remembers the earlier exchange of that step; it is forgotten when the step is left. Each follow-up is one more model call, about a quarter more expensive with memory, inside the existing monthly cap (ADR 0115). (2) "How to brew" and "Help me brew" become one screen with the tutorials as the basis, one button: everyone, free too, gets the steps and pictures; paid users also get the question field with follow-ups; no automatic AI text per step, so all 12 requests of a brew are typed questions (ADR 0116). Order: M15-T52 (done, the wording), T62 (the button's name), T53 and T54 (docs, contract), T55, T63 and T56 (backend), T65, T57, T58 and T67 (iOS), T64 (contract tidy-up), T59 (quality cases), T60 and T66 (lawyer and public texts), T61 (dev check).
 
-### M15-T62 Human: the name of the one brew button
-- status: blocked (owner action)
-- owner: human
-- batch: alone (human)
-- depends: none
-- implements: ADR 0116, "For the owner"
-- needs: human. The owner picks the name of the one button and screen; proposed "How to brew" / "So brühst du es". The approved wording of invariant 1 exception (10) says "Help me brew", so with another name the lead changes only that name in CLAUDE.md and the register. The lead also tells the owner once: the other guides stop being a paid benefit, and the coach no longer speaks unless asked.
-- acceptance:
-  - A `human` issue records the name; ADR 0116 says it.
-  - If the chosen name is not "Help me brew", CLAUDE.md invariant 1 (exception 10) and the free-text register use the new name in the same change.
-
 ### M15-T53 Docs: one brew guide and follow-up questions in the specification, design and cost estimate
 - status: todo
 - owner: contract-keeper
@@ -4751,15 +4740,16 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 | alone (dev rollout) | M22-T17 | lead, dev only |
 | alone (human) | M22-T18 | lawyer walkthrough |
 
-### M22-T16 iOS: What's new entry and one flow test for the lawyer walkthrough
-- status: todo
+### M22-T20 iOS: preview-only What's new lines do not show in a build without the preview
+- status: todo (before any App Store build)
 - owner: ios-engineer
 - batch: alone (ios)
-- depends: M22-T12, M22-T13, M22-T15
-- implements: CLAUDE.md rule "every app PR carries a What's new entry"; owner decision 2026-12-21
+- depends: M22-T16
+- implements: CLAUDE.md rule "every app PR carries a What's new entry"; ADR 0112
 - acceptance:
-  - A What's new entry (en and de, `scripts/check-whats-new.mjs` passes) shown only while the build switch is on; says only what is true (you choose what you share; offers are marked Werbung; the coach asks for your agreement), never that something stops working.
-  - One UI test with a stubbed network walks: first start, nothing ticked, Continue, log and rate locally, no upload; Settings: tick all three, confirm sheets, uploads start; turn one off, no further upload; Deals row, offers on, "Werbung" visible; first coach tap, terms sheet, "Not now", then agree, coach works; withdraw, coach off. Marked `needs-mac-verification` on Linux; the smoke set and `scripts/check-no-free-text.sh` pass.
+  - Releases 80 and 81 carry `requires: "lawyer_preview"`.
+  - Release 83 is split: the three-box screen line and the "Turn this on?" sentence are gated; the hidden Highlight sentence stays visible in every build (a release needs 2 to 4 lines).
+  - `scripts/check-whats-new.mjs` and the What's new tests pass, with the switch on and off.
 
 ### M22-T17 Dev rollout and walkthrough build
 - status: todo

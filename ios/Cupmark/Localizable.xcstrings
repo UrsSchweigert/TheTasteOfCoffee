@@ -28550,6 +28550,60 @@
           }
         }
       }
+    },
+    "whats_new.r84.line1" : {
+      "comment" : "What's new, line 1 of release 84.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du entscheidest, was du teilst: drei Kästchen, keines ist für dich angekreuzt, und du kannst sie in den Einstellungen ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You choose what you share: three boxes, none ticked for you, and you can change them in Settings."
+          }
+        }
+      }
+    },
+    "whats_new.r84.line2" : {
+      "comment" : "What's new, line 2 of release 84.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angebote sind als Werbung gekennzeichnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offers are marked Werbung (advertising)."
+          }
+        }
+      }
+    },
+    "whats_new.r84.line3" : {
+      "comment" : "What's new, line 3 of release 84.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bevor du den KI-Coach nutzt, fragt er nach deiner Zustimmung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before you use the AI coach, it asks for your agreement."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
