@@ -37,6 +37,13 @@ An advertiser on a publisher network judges relevance, quality and trust: real c
 | Traffic and users | n/a | Needs owner: no figures are claimed anywhere; Awin may ask for traffic. The guides are the way to earn some | Honest |
 | Mobile check at 320 px | all | Partly checked: headless Chrome on this Mac cannot go below about 500 px wide, so 390 px shots show the layout clipped by the tool, not by the site. The grids use `minmax(0, 1fr)` and `auto-fit`; check on a phone | Responsive |
 
+## Pass of 2026-12-24: the advertiser's view
+
+- The offer label on the site is "Werbung" in both languages, as in the app (ADR 0113, `offers.label.werbung`); the site said "Ad" / "Anzeige" before. The privacy page and the terms still say "Ad" / "Anzeige" and "two rows, Highlights and Deals": they are legal texts and wait for their own change.
+- Awin fills the Deals list only; "Highlight of the day" is editorial and never paid (owner, 2026-12-22). The home, offers and partner pages say "Deals", not "Highlights and Deals". No ADR records the daily Awin scan or this rule yet.
+- The roasters page (`site/roasters/`, menu "For shops and roasters") is the page for advertisers: a status line, an "At a glance" list (product, audience, price, no user numbers, placement, label, network, data), where an offer appears and how a tap reaches the shop (no cookie, no sub-id, the phone's browser), equipment offers marked as not decided, data, guides, the QR link and contact. German addresses merchants with du, like the page before.
+- Still for the owner: audience figures after launch, an App Store link, a founder text or photo, whether equipment offers are wanted, and the privacy and terms wording for Werbung and the Deals list.
+
 ## What was verified true against the app
 
 Release notes 26 to 28 (roasters, cafés), 27 and 30 (tutorials with a picture for every step, 13 methods in `contracts/reference/tutorials.v1.json`), 34 (Next time card), 35 (coffee year, free method tutorial), 36 (freshness reminders), 60 (Beans like yours). Not yet visible: the coach (68, 73) and the widget (backlog L1/M12-T28), deals (planned, M12-T73).

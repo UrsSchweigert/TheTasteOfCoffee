@@ -32,6 +32,8 @@ const MAP = {
 const file = (url) => join(site, url, 'index.html');
 const read = (url) => readFileSync(file(url), 'utf8');
 const all = Object.entries(MAP).flatMap(([en, de]) => [[en, 'en'], [de, 'de']]);
+// The pages that are not legal texts (the legal texts are the lawyer's and are checked on their own).
+const NON_LEGAL_PAGES = all.map(([u]) => u).filter((u) => !/privacy|terms|imprint|impressum/.test(u));
 
 // Links the pages may point at. Nothing is loaded from anywhere else (no fonts, no scripts, no images).
 const ALLOWED_EXTERNAL = [
@@ -143,14 +145,16 @@ test('site: the home page carries the claim, the tester page invites by email', 
   for (const [url] of all) assert.doesNotMatch(read(url), /TESTFLIGHT-CODE|href="#"/, url);
 });
 
-test('site: the app is named Mokiva everywhere, offers are called Ad / Anzeige', () => {
+test('site: the app is named Mokiva everywhere, offers are labelled Werbung in both languages (ADR 0113)', () => {
   for (const [url] of all) {
     const html = read(url);
     assert.doesNotMatch(html, /Cupmark|Sponsored/, url);
     assert.doesNotMatch(html, /three (different )?(people|raters)|drei (verschiedene )?(Personen|Bewertende)|at least 3 |mindestens 3 |at least 5 (different )?(people|raters)|mindestens 5 (verschiedene )?(Personen|Bewertende)/i, url);
   }
-  assert.match(read('/offers/'), /<strong>Ad<\/strong>/);
-  assert.match(read('/de/offers/'), /<strong>Anzeige<\/strong>/);
+  assert.match(read('/offers/'), /<strong>Werbung<\/strong>/);
+  assert.match(read('/de/offers/'), /<strong>Werbung<\/strong>/);
+  // The app's label is "Werbung" in both languages; the pages outside the legal texts use no other label for an offer.
+  for (const url of NON_LEGAL_PAGES) assert.doesNotMatch(read(url), /<strong>(Ad|Anzeige)<\/strong>|label Ad\b|labelled Ad\b|marked Ad\b|Kennzeichnung Anzeige|mit Anzeige gekennzeichnet/, url);
 });
 
 // The policy, the terms and the pages that repeat their decisions are tested as one text per language.
@@ -335,8 +339,8 @@ test('site: the legal pages say what the closed test lacks: a status sentence an
   assert.match(read('/'), /You agree to the AI terms before the first use and can change that in Settings\./);
   assert.match(read('/de/'), /Du stimmst den KI-Bedingungen vor der ersten Nutzung zu und kannst das in den Einstellungen ändern\./);
   assert.doesNotMatch(read('/'), /Ids and numbers \(method/);
-  assert.match(read('/'), /<h3>Highlights and Deals <span class="tag">coming soon<\/span><\/h3>/);
-  assert.match(read('/de/'), /<h3>Highlights und Deals <span class="tag">bald verfügbar<\/span><\/h3>/);
+  assert.match(read('/'), /<h3>Deals <span class="tag">coming soon<\/span><\/h3>/);
+  assert.match(read('/de/'), /<h3>Deals <span class="tag">bald verfügbar<\/span><\/h3>/);
 });
 
 test('site: no page holds an open item, a draft marker or a TODO', () => {
@@ -524,12 +528,12 @@ test('site: no store button and no dead link until a store link exists; the prim
   }
 });
 
-test('site: community numbers are described with the five-rater rule and the offers as Ad, optional and linked', () => {
+test('site: community numbers are described with the five-rater rule and the offers as Werbung, optional and linked', () => {
   assert.match(home.en, /only when at least five different people have rated the coffee/);
   assert.match(home.de, /nur, wenn mindestens fünf verschiedene Personen den Kaffee bewertet haben/);
   assert.ok(home.en.includes('href="/offers/"') && home.de.includes('href="/de/offers/"'));
-  assert.match(home.en, /<strong>Ad<\/strong>/);
-  assert.match(home.de, /<strong>Anzeige<\/strong>/);
+  assert.match(home.en, /<strong>Werbung<\/strong> \(advertising\)/);
+  assert.match(home.de, /<strong>Werbung<\/strong>/);
 });
 
 test('site: German text uses du, not Sie', () => {
@@ -683,11 +687,15 @@ test('site: the safety steps of the guides are marked', () => {
   }
 });
 
-test('site: the offers page is honest in both languages: Highlights and Deals marked Ad, never changes a score, not live yet, and no promise that offers wait for a switch', () => {
+test('site: the offers page is honest in both languages: Deals marked Werbung, never changes a score, not live yet, and no promise that offers wait for a switch', () => {
   const en = read('/offers/');
   const de = read('/de/offers/');
-  assert.match(en, /Highlights and Deals/);
-  assert.match(de, /Highlights und Deals/);
+  assert.match(en, /<h2 id="deals">Deals<\/h2>/);
+  assert.match(de, /<h2 id="deals">Deals<\/h2>/);
+  // Awin fills the Deals list only; "Highlight of the day" is editorial and never paid (owner, 2026-12-22).
+  assert.match(en, /"Highlight of the day" is chosen by us and is never paid/);
+  assert.match(de, /Das „Highlight des Tages“ wählen wir aus, und es ist nie bezahlt/);
+  for (const url of NON_LEGAL_PAGES) assert.doesNotMatch(read(url), /Highlights (and|und) Deals|two rows|zwei Reihen/, url);
   assert.match(en, /Offers may contain affiliate links/);
   assert.match(de, /Angebote können Affiliate-Links enthalten/);
   assert.match(en, /<ol class="guide-steps"><li>.*<\/li><li>.*<\/li><li>.*<\/li><\/ol>/);
@@ -710,8 +718,9 @@ test('site: the offers page is honest in both languages: Highlights and Deals ma
     const text = read(url).replace(/<[^>]*>/g, ' ');
     assert.doesNotMatch(text, /Show offers|Angebote zeigen/i, url);
   }
-  assert.match(en, /<strong>Ad<\/strong>/);
-  assert.match(de, /<strong>Anzeige<\/strong>/);
+  assert.match(en, /<strong>Werbung<\/strong>/);
+  assert.match(de, /<strong>Werbung<\/strong>/);
+  assert.match(en, /Werbung is the German word for advertising/);
   assert.match(en, /Never a change to a score or a ranking/);
   assert.match(de, /Nie eine Änderung an Bewertung oder Rangliste/);
 });
@@ -742,8 +751,18 @@ test('site: the page for roasters uses the contact route of the imprint and prom
   }
   assert.match(read('/roasters/'), /cannot buy a better score/);
   assert.match(read('/de/roasters/'), /keine bessere Bewertung/);
-  assert.match(read('/roasters/'), /Highlights and Deals are not live yet, and our application to the Awin network has not been approved/);
-  assert.match(read('/de/roasters/'), /Highlights und Deals sind noch nicht aktiv, und unsere Bewerbung beim Awin-Netzwerk ist noch nicht angenommen/);
+  assert.match(read('/roasters/'), /Deals are not live yet, and Mokiva has not joined any advertiser's programme on Awin yet\. Nothing on this page is a partnership today\./);
+  assert.match(read('/de/roasters/'), /Deals sind noch nicht aktiv, und Mokiva ist noch keinem Partnerprogramm eines Händlers bei Awin beigetreten\. Nichts auf dieser Seite ist heute eine Partnerschaft\./);
+  // What an advertiser checks: no user numbers, where an offer appears, the label, the browser hand-off with no sub-id.
+  assert.match(read('/roasters/'), /<dt>User numbers<\/dt><dd>None yet\./);
+  assert.match(read('/de/roasters/'), /<dt>Nutzerzahlen<\/dt><dd>Noch keine\./);
+  for (const url of ['/roasters/', '/de/roasters/']) {
+    const html = read(url);
+    assert.match(html, /<h2 id="placement">/, url);
+    assert.match(html, /<strong>Werbung<\/strong>/, url);
+    assert.match(html, /no sub-id|keine Sub-ID/, url);
+    assert.match(html, /Mokiva Team/, url);
+  }
   // The QR link, the three-rater rule and the planned wording are on the page; no claim of being a partner.
   assert.match(read('/roasters/'), /at least five different people/);
   assert.match(read('/de/roasters/'), /mindestens fünf verschiedene Personen/);
