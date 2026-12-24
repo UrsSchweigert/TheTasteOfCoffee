@@ -341,7 +341,7 @@ final class TutorialUITests: XCTestCase {
             file: file,
             line: line
         )
-        XCTAssertGreaterThanOrEqual(ask.frame.height, 44, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(ask.frame.height, 43.9, file: file, line: line)  // 44 pt, less float rounding
         let next = app.buttons["tutorial-next"]
         if stripScrolls {
             XCTAssertFalse(next.exists && next.frame.intersects(ask.frame), "Next lies over Ask", file: file, line: line)

@@ -322,6 +322,7 @@ final class ConsentSettingsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tutorial-coach-terms"].waitForExistence(timeout: 10), "the row stays")
         XCTAssertFalse(UITestKit.element("guide-question", in: app).exists)
         XCTAssertTrue(UITestKit.element("tutorial-step-text", in: app).exists, "the step text stays")
+        XCTAssertTrue(UITestKit.waitForCalm { UITestKit.element("ui-test-stub-traffic", in: app).label }, "the stub's traffic did not come to rest")
         XCTAssertFalse(UITestKit.element("ui-test-stub-traffic", in: app).label.contains("/coach/brew_steps"), "a request went out")
     }
 
