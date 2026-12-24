@@ -28,6 +28,7 @@ import type { CupmarkData } from './data.ts';
 import { REVIEW_QUEUE_INDEX } from './data.ts';
 import { cupmarkFunction } from './functions.ts';
 import { CupmarkAdminCapture } from './admin-capture.ts';
+import { CATALOGUE_IMAGE_PREFIX } from './api.ts';
 import { CupmarkAdminTutorials, TUTORIAL_PHOTO_PREFIX } from './tutorials.ts';
 import { CupmarkAdminHighlight } from './admin-highlight.ts';
 import { CupmarkAdminWrite } from './admin-write.ts';
@@ -79,11 +80,11 @@ export const ADMIN_READ_LEADING_KEYS: readonly string[] = [
   'TUTORIAL_UPLOAD#*',
   'USER#*',
 ];
-/** The one S3 action of the admin read role (ADR 0092 point 5; docs/05): a read of one object, on `tutorial/*` only. */
+/** The one S3 action of the admin read role (ADR 0092 point 5, ADR 0118 point 11; docs/05): a read of one object, on `tutorial/*` and `catalogue/*` only. */
 export const ADMIN_READ_PHOTO_ACTIONS = ['s3:GetObject'] as const;
 
 /**
- * The GET routes of contracts/admin.openapi.yaml (0.4.0, and the tutorial photo preview of 0.9.0) that backend/src/admin/read-api.ts
+ * The GET routes of contracts/admin.openapi.yaml (0.4.0, the tutorial photo preview of 0.9.0, the coffee list of 0.19.0) that backend/src/admin/read-api.ts
  * serves. The admin test fails if one is missing from the contract; the contract's other
  * operations (writes, M4-T37; brands, roasters, curated and contributors, M7 and M8) get
  * their routes with their own tasks.
@@ -105,6 +106,10 @@ export const ADMIN_READ_ROUTES: readonly string[] = [
   '/admin/photos/{photo_id}',
   // The operator-only shelf statistics (ADR 0086 point 2): read behind the stage switch, off by default.
   '/admin/shelf_stats',
+  // ADR 0118: the list of all coffees and the curated makers and entries of the screen "Coffees".
+  '/admin/coffees',
+  '/admin/curated_makers',
+  '/admin/curated_entries',
 ];
 
 export interface AdminLimits {
@@ -241,11 +246,18 @@ export class CupmarkAdmin extends Construct {
           conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...ADMIN_READ_LEADING_KEYS] } },
         }),
         // The operator previews a draft tutorial photo through GET /admin/photos/{photo_id} (ADR 0092 point 5): read one
-        // object of the tutorial prefix. No other prefix, no list, no write, no delete.
+        // object of the tutorial prefix. No list, no write, no delete.
         new iam.PolicyStatement({
           sid: 'TutorialPhotos',
           actions: [...ADMIN_READ_PHOTO_ACTIONS],
           resources: [data.photoBucket.arnForObjects(`${TUTORIAL_PHOTO_PREFIX}*`)],
+        }),
+        // The pictures of the coffee list (ADR 0118 point 11): curated pictures, Open Food Facts copies and the capture fallback,
+        // all of which every user of the app may fetch. No grant on `contributions/` or `labels/` (M8-T15).
+        new iam.PolicyStatement({
+          sid: 'CataloguePictures',
+          actions: [...ADMIN_READ_PHOTO_ACTIONS],
+          resources: [data.photoBucket.arnForObjects(`${CATALOGUE_IMAGE_PREFIX}*`)],
         }),
         // ADR 0086: the statistics items of the one admin-only partition, read only (Query and GetItem, no Scan).
         new iam.PolicyStatement({

@@ -1,7 +1,8 @@
 // The admin write routes (ADR 0048 point 2): one Lambda `cupmark-<stage>-admin-write` with its own role,
 // behind the operator authorizer and nowhere else. The read function's role is never widened for it.
 // The role holds only the item actions the write repository sends, each limited to the partitions it
-// touches with `dynamodb:LeadingKeys`: no Query, UpdateItem, Scan, BatchWriteItem, index, bucket or parameter.
+// touches with `dynamodb:LeadingKeys`: no Scan, batch action, index, bucket or parameter; Query and UpdateItem
+// for the curated routes only. A save that accepts a submission or promotes its photo gets no grant yet (M8-T15).
 
 import { Duration } from 'aws-cdk-lib';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
@@ -29,19 +30,32 @@ export const ADMIN_WRITE_BEAN_KEYS: readonly string[] = ['BEAN#*'];
 /** The coffee directory (ADR 0118 point 5): a saved curated entry puts its bean's row in the same transaction. Put only. */
 export const ADMIN_WRITE_DIRECTORY_KEYS: readonly string[] = ['ADMIN_COFFEES'];
 /** The keys a `ConditionCheckItem` in a transaction names: the bean (it must exist) and the moderation list. */
-export const ADMIN_WRITE_CHECK_KEYS: readonly string[] = ['BEAN#*', 'MODERATED_BEANS'];
+export const ADMIN_WRITE_CHECK_KEYS: readonly string[] = ['BEAN#*', 'MODERATED_BEANS', 'CURATED_MAKERS'];
+/**
+ * The curated makers, entry drafts and publications without a contributor photo (ADR 0118 point 9; repository/curated-store.ts):
+ * the items it reads, the one list it queries (the entries, for a free barcode and a maker's rename), what it puts (a publish
+ * claims the `BARCODE#` pointer) and what it updates.
+ */
+export const ADMIN_WRITE_CURATED_GET_KEYS: readonly string[] = ['CURATED_MAKERS', 'CURATED_ENTRIES', 'BARCODE#*'];
+export const ADMIN_WRITE_CURATED_QUERY_KEYS: readonly string[] = ['CURATED_ENTRIES'];
+export const ADMIN_WRITE_CURATED_PUT_KEYS: readonly string[] = ['CURATED_MAKERS', 'CURATED_ENTRIES', 'BARCODE#*'];
+export const ADMIN_WRITE_CURATED_UPDATE_KEYS: readonly string[] = ['CURATED_MAKERS', 'CURATED_ENTRIES', 'BEAN#*'];
 
 const onKeys = (keys: readonly string[]): Record<string, Record<string, string[]>> => ({
   'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...keys] },
 });
 
-/** The five actions of the admin contract, each with its `/dry_run` twin (test/admin-write.test.ts checks them against the contract). */
+/** The eight routed actions of the admin contract, each with its `/dry_run` twin (test/admin-write.test.ts checks them against the contract). */
 export const ADMIN_WRITE_ROUTES: readonly string[] = [
   '/admin/bean_states',
   '/admin/thresholds',
   '/admin/placements',
   '/admin/proposal_decisions',
   '/admin/overrides',
+  // ADR 0118 point 9: the curated makers, entry drafts and publications.
+  '/admin/curated_makers',
+  '/admin/curated_entries',
+  '/admin/curated_publications',
 ].flatMap((path) => [path, `${path}/dry_run`]);
 
 export interface CupmarkAdminWriteProps {
@@ -95,6 +109,30 @@ export class CupmarkAdminWrite extends Construct {
           actions: ['dynamodb:PutItem'],
           resources: [tableArn],
           conditions: onKeys(ADMIN_WRITE_DIRECTORY_KEYS),
+        }),
+        new iam.PolicyStatement({
+          sid: 'CuratedGet',
+          actions: ['dynamodb:GetItem'],
+          resources: [tableArn],
+          conditions: onKeys(ADMIN_WRITE_CURATED_GET_KEYS),
+        }),
+        new iam.PolicyStatement({
+          sid: 'CuratedQuery',
+          actions: ['dynamodb:Query'],
+          resources: [tableArn],
+          conditions: onKeys(ADMIN_WRITE_CURATED_QUERY_KEYS),
+        }),
+        new iam.PolicyStatement({
+          sid: 'CuratedPut',
+          actions: ['dynamodb:PutItem'],
+          resources: [tableArn],
+          conditions: onKeys(ADMIN_WRITE_CURATED_PUT_KEYS),
+        }),
+        new iam.PolicyStatement({
+          sid: 'CuratedUpdate',
+          actions: ['dynamodb:UpdateItem'],
+          resources: [tableArn],
+          conditions: onKeys(ADMIN_WRITE_CURATED_UPDATE_KEYS),
         }),
         new iam.PolicyStatement({
           sid: 'TableCheck',

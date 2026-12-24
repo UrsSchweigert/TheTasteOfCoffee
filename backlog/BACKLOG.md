@@ -1642,17 +1642,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 
 Order: T30, T41 (contract), T31, T32, T42 (backend), T33, T43 (infra), T34 to T37 and T44 (page), T38 (dev), T39 (human). T40 waits for the contributor work.
 
-### M8-T33 Infra: route the coffee list and the curated admin routes
-- status: todo
-- owner: infra-engineer
-- batch: alone (infra)
-- depends: M8-T32
-- implements: ADR 0118 points 5 and 9; ADR 0048; CLAUDE.md invariants 5 and 9
-- acceptance:
-  - `GET /admin/coffees`, `GET` and `POST /admin/curated_makers`, `GET` and `POST /admin/curated_entries`, `POST /admin/curated_publications` and the three dry runs are routed behind the operator authorizer only (template test).
-  - The read role gets `s3:GetObject` on `catalogue/*`; the write role gets only what a save without a contributor photo needs on `CURATED_*` and `ADMIN_COFFEES`. No grant on `contributions/` or `labels/` (that stays in M8-T15).
-  - A handler test or synth check shows the curated routes do not answer 404 for a missing dependency. `cupmark-` names, no new table, bucket or fixed-fee resource. `npm test`, `cdk synth`. Not deployed.
-
 ### M8-T34 Admin page: the "Coffees" table
 - status: todo
 - owner: backend-engineer (plain HTML and TypeScript, as M4-T40)

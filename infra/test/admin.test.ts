@@ -49,15 +49,16 @@ const list = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.i
 const SHELF_STATS_ROUTE = '/admin/shelf_stats';
 
 describe('the admin routes and the contract', () => {
-  it('are exactly the thirteen GET routes (the coach ratings of 0.18.0; the ten of admin API 0.4.0, the draft photo preview of 0.9.0 and the shelf statistics of 0.13.0; the coach sessions of 0.15.0 left in 0.17.0), and the handler serves all of them', () => {
+  it('are exactly the sixteen GET routes (the coffee list of 0.19.0 and the curated makers and entries; the coach ratings of 0.18.0; the ten of admin API 0.4.0, the draft photo preview of 0.9.0 and the shelf statistics of 0.13.0; the coach sessions of 0.15.0 left in 0.17.0), and the handler serves all of them', () => {
     const file = fileURLToPath(new URL('../../contracts/admin.openapi.yaml', import.meta.url));
     const doc = yaml.parse(readFileSync(file, 'utf8')) as { paths: Record<string, Record<string, unknown>> };
-    expect(ADMIN_READ_ROUTES).toHaveLength(13);
+    expect(ADMIN_READ_ROUTES).toHaveLength(16);
+    for (const path of ['/admin/coffees', '/admin/curated_makers', '/admin/curated_entries']) expect(ADMIN_READ_ROUTES).toContain(path);
     expect(ADMIN_READ_ROUTES).not.toContain('/admin/coach_sessions');
     expect(ADMIN_READ_ROUTES).toContain('/admin/photos/{photo_id}');
     expect(ADMIN_READ_ROUTES).toContain(SHELF_STATS_ROUTE);
     for (const path of ADMIN_READ_ROUTES) expect(doc.paths[path]?.get, `GET ${path}`).toBeDefined();
-    expect(new Set(ADMIN_READ_ROUTES).size).toBe(13);
+    expect(new Set(ADMIN_READ_ROUTES).size).toBe(16);
     // The routing table of the Lambda names the same paths.
     const source = readFileSync(fileURLToPath(new URL('../../backend/src/admin/read-api.ts', import.meta.url)), 'utf8');
     for (const path of ADMIN_READ_ROUTES) {
@@ -258,7 +259,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       const policies = role?.Properties.Policies as { PolicyDocument: { Statement: Statement[] } }[];
       const statements = policies.flatMap((p) => p.PolicyDocument.Statement);
       const byId = Object.fromEntries(statements.map((s) => [s.Sid ?? '', s]));
-      expect(Object.keys(byId).sort()).toEqual(['FeedbackIndex', 'Logs', 'ShelfStatsRead', 'ShelfStatsSwitch', 'Table', 'TutorialPhotos']);
+      expect(Object.keys(byId).sort()).toEqual(['CataloguePictures', 'FeedbackIndex', 'Logs', 'ShelfStatsRead', 'ShelfStatsSwitch', 'Table', 'TutorialPhotos']);
       expect(list(byId.Table?.Action).sort()).toEqual(['dynamodb:BatchGetItem', 'dynamodb:GetItem', 'dynamodb:Query']);
       expect(list(byId.FeedbackIndex?.Action)).toEqual(['dynamodb:Query']);
       expect(JSON.stringify(byId.FeedbackIndex?.Resource)).toMatch(/\/index\/gsi1"/);
@@ -272,7 +273,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(role?.Properties.ManagedPolicyArns).toBeUndefined();
     });
 
-    it('reads tutorial photos by one action on one prefix (ADR 0092 point 5): no list, no write, no delete, no other prefix', () => {
+    it('reads tutorial photos and catalogue pictures by one action on two prefixes (ADR 0092 point 5, ADR 0118 point 11): no list, no write, no delete, no other prefix', () => {
       const role = ofType('AWS::IAM::Role').find(([, r]) => r.Properties.RoleName === `cupmark-${stage}-admin-read`)?.[1];
       const statements = (role?.Properties.Policies as { PolicyDocument: { Statement: Statement[] } }[]).flatMap((p) => p.PolicyDocument.Statement);
       const photos = statements.find((x) => x.Sid === 'TutorialPhotos');
@@ -280,7 +281,10 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(photos?.Action).toEqual('s3:GetObject');
       // Exactly the objects of `tutorial/` in the photo bucket: one resource, no list of prefixes, no bucket-level ARN.
       expect(photos?.Resource).toEqual({ 'Fn::Join': ['', [{ 'Fn::GetAtt': [expect.stringMatching(/^Data.*PhotoBucket/) as unknown as string, 'Arn'] }, '/tutorial/*']] });
-      expect(statements.filter((x) => JSON.stringify(x).includes('s3:'))).toHaveLength(1);
+      const pictures = statements.find((x) => x.Sid === 'CataloguePictures');
+      expect(pictures?.Action).toEqual('s3:GetObject');
+      expect(pictures?.Resource).toEqual({ 'Fn::Join': ['', [{ 'Fn::GetAtt': [expect.stringMatching(/^Data.*PhotoBucket/) as unknown as string, 'Arn'] }, '/catalogue/*']] });
+      expect(statements.filter((x) => JSON.stringify(x).includes('s3:'))).toHaveLength(2);
       // The function knows the bucket, so the photo route can read it.
       const variables = (fn.Properties.Environment as { Variables: Json }).Variables;
       expect(JSON.stringify(variables.PHOTO_BUCKET)).toMatch(/PhotoBucket/);
@@ -316,7 +320,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(variables.SHELF_STATS_SWITCH_PARAMETER).toBe(`/cupmark/${stage}/shelf-stats-enabled`);
     });
 
-    it('gets no write, scan, SSM, Cognito or Apple permission anywhere in the template, and no S3 beyond the tutorial read', () => {
+    it('gets no write, scan, SSM, Cognito or Apple permission anywhere in the template, and no S3 beyond the tutorial and catalogue reads', () => {
       const text = JSON.stringify(
         ofType('AWS::IAM::Role')
           .filter(([, r]) => r.Properties.RoleName === `cupmark-${stage}-admin-read`)
@@ -328,7 +332,6 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(text).not.toContain('uploads/operator');
       expect(text).not.toContain('contributions/');
       expect(text).not.toContain('labels/');
-      expect(text).not.toContain('catalogue/');
     });
   });
 

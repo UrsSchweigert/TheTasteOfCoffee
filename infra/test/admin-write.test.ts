@@ -1,4 +1,4 @@
-// The admin write function and its ten POST routes: contract match, own role with exact actions and keys,
+// The admin write function and its sixteen POST routes: contract match, own role with exact actions and keys,
 // the operator authorizer on every route, CORS for the page's origin, no fixed-fee resource.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -34,9 +34,9 @@ const contract = yaml.parse(readFileSync(fileURLToPath(new URL('../../contracts/
 const FIXED_FEE_TYPES = /WAF|NatGateway|VPCEndpoint|RDS|OpenSearch|Elasticsearch|ElastiCache|KMS::Key|SecretsManager|ProvisionedConcurrency/i;
 
 describe('the admin write routes and the contract', () => {
-  it('are the five actions with their dry runs, ten POST routes, each in contracts/admin.openapi.yaml', () => {
-    expect(ADMIN_WRITE_ROUTES).toHaveLength(10);
-    expect(new Set(ADMIN_WRITE_ROUTES).size).toBe(10);
+  it('are the eight actions with their dry runs, sixteen POST routes, each in contracts/admin.openapi.yaml', () => {
+    expect(ADMIN_WRITE_ROUTES).toHaveLength(16);
+    expect(new Set(ADMIN_WRITE_ROUTES).size).toBe(16);
     for (const path of ADMIN_WRITE_ROUTES) expect(contract.paths[path]?.post, `POST ${path}`).toBeDefined();
   });
 
@@ -107,6 +107,10 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
       ['TableWrite', ['dynamodb:DeleteItem', 'dynamodb:PutItem']],
       ['TableBeanPut', ['dynamodb:PutItem']],
       ['TableDirectoryPut', ['dynamodb:PutItem']],
+      ['CuratedGet', ['dynamodb:GetItem']],
+      ['CuratedQuery', ['dynamodb:Query']],
+      ['CuratedPut', ['dynamodb:PutItem']],
+      ['CuratedUpdate', ['dynamodb:UpdateItem']],
       ['TableCheck', ['dynamodb:ConditionCheckItem']],
     ]);
     for (const s of own) {
@@ -120,17 +124,23 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
     expect(keysOf(by('TableWrite'))).toEqual(['ADMIN_CONFIRM#*', 'ADMIN_CLOSED#*', 'MODERATED_BEANS', 'CONFIG#PLACEMENTS', 'CONFIG#THRESHOLDS', 'AUDIT#*', 'AUDIT_SUBJECT#*']);
     expect(keysOf(by('TableBeanPut'))).toEqual(['BEAN#*']);
     expect(keysOf(by('TableDirectoryPut'))).toEqual(['ADMIN_COFFEES']);
-    expect(keysOf(by('TableCheck'))).toEqual(['BEAN#*', 'MODERATED_BEANS']);
+    expect(keysOf(by('TableCheck'))).toEqual(['BEAN#*', 'MODERATED_BEANS', 'CURATED_MAKERS']);
+    expect(keysOf(by('CuratedGet'))).toEqual(['CURATED_MAKERS', 'CURATED_ENTRIES', 'BARCODE#*']);
+    expect(keysOf(by('CuratedQuery'))).toEqual(['CURATED_ENTRIES']);
+    expect(keysOf(by('CuratedPut'))).toEqual(['CURATED_MAKERS', 'CURATED_ENTRIES', 'BARCODE#*']);
+    expect(keysOf(by('CuratedUpdate'))).toEqual(['CURATED_MAKERS', 'CURATED_ENTRIES', 'BEAN#*']);
+    // Nothing of a submission: accepting one, and its photos, stay with M8-T15.
+    expect(JSON.stringify(own)).not.toMatch(/CONTRIBUTION|contributions\/|labels\//);
     expect([...ADMIN_WRITE_OWN_KEYS, ...ADMIN_WRITE_BEAN_KEYS]).toEqual(keysOf(by('TableGet')));
     expect([...ADMIN_WRITE_CHECK_KEYS]).toEqual(keysOf(by('TableCheck')));
   });
 
-  it('never gives the write role Query, UpdateItem, Scan, a batch action, an index, S3, SSM, Cognito or anything else', () => {
+  it('never gives the write role Scan, a batch action, an index, S3, SSM, Cognito or anything else', () => {
     const actions = own.flatMap(actionsOf);
-    for (const bad of ['dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:Scan', 'dynamodb:BatchWriteItem', 'dynamodb:BatchGetItem', 'dynamodb:TransactWriteItems']) {
+    for (const bad of ['dynamodb:Scan', 'dynamodb:BatchWriteItem', 'dynamodb:BatchGetItem', 'dynamodb:TransactWriteItems']) {
       expect(actions).not.toContain(bad);
     }
-    expect(actions.every((a) => /^dynamodb:(GetItem|PutItem|DeleteItem|ConditionCheckItem)$/.test(a))).toBe(true);
+    expect(actions.every((a) => /^dynamodb:(GetItem|PutItem|DeleteItem|ConditionCheckItem|Query|UpdateItem)$/.test(a))).toBe(true);
     expect(JSON.stringify(role.Properties.Policies)).not.toContain('"*"');
     // The Put on a bean is its own statement: BEAN#* is not among the delete keys.
     expect(keysOf(own.find((s) => s.Sid === 'TableWrite'))).not.toContain('BEAN#*');
@@ -142,11 +152,11 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
     for (const bad of ['dynamodb:PutItem', 'dynamodb:DeleteItem', 'dynamodb:ConditionCheckItem', 'dynamodb:UpdateItem']) expect(actions).not.toContain(bad);
   });
 
-  it('puts every write route behind the operator authorizer, and exactly the ten POST routes on the admin API', () => {
+  it('puts every write route behind the operator authorizer, and exactly the sixteen POST routes on the admin API', () => {
     const authorizers = ofType('AWS::ApiGatewayV2::Authorizer').filter(([, a]) => (a.Properties.ApiId as Json).Ref === apiId);
     expect(authorizers).toHaveLength(1);
     const posts = ofType('AWS::ApiGatewayV2::Route').filter(([, r]) => (r.Properties.ApiId as Json).Ref === apiId && String(r.Properties.RouteKey).startsWith('POST '));
-    // The capture, tutorial and other routes are not these: only the ten paths of the write routes are claimed here.
+    // The capture, tutorial and other routes are not these: only the sixteen paths of the write routes are claimed here.
     const mine = posts.filter(([, r]) => ADMIN_WRITE_ROUTES.includes(String(r.Properties.RouteKey).slice(5)));
     expect(mine.map(([, r]) => r.Properties.RouteKey).sort()).toEqual(ADMIN_WRITE_ROUTES.map((p) => `POST ${p}`).sort());
     for (const [, r] of mine) {
