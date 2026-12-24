@@ -8112,6 +8112,16 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The step-wording cases and tests are removed or given a question; `--dry-run` of the quality script builds every case. Mostly deletions.
   - Done 2026-12-23: a request without `question` is a 400; a first question at any step starts a session; the system prompt answers the question (worst prompt 1,491 estimated tokens); every brew case of the quality script asks a question (254 prompts built in the dry run, no model call). The lead holds the merge until the new app screen is ready.
 
+### M15-T64 Contract: `question` is required on the brew step request
+- status: done
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M15-T57, M15-T63
+- implements: ADR 0116, "The step-words request is removed" point 4
+- acceptance:
+  - A new contract version lists `question` as required and drops the wording about requests without one; generated zod schemas and Swift types updated; app, backend and infra tests pass with no behaviour change.
+  - Done 2026-12-24: contract 0.55.0 (`question` required; no vocabulary change), zod and Swift regenerated, `checkBrewQuestion` now demands it; no behaviour change (the server refused such a request since M15-T63).
+
 ### M15-T56 Backend: seal, open, prompt and checks for follow-ups
 - status: done
 - owner: backend-engineer
