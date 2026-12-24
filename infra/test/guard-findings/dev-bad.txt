@@ -65,7 +65,6 @@
 [tag] cupmark-dev-core ApiSharingSwitch1DB50C0A: AWS::SSM::Parameter lacks tag project=cupmark
 [tag] cupmark-dev-core ApiShelfStatsSwitch33741BE3: AWS::SSM::Parameter lacks tag project=cupmark
 [tag] cupmark-dev-core ApiCoachSwitch8056D55C: AWS::SSM::Parameter lacks tag project=cupmark
-[tag] cupmark-dev-core ApiCoachReviewSwitch84576A7F: AWS::SSM::Parameter lacks tag project=cupmark
 [tag] cupmark-dev-core ApiCoachLogs9CA0C79E: AWS::Logs::LogGroup lacks tag project=cupmark
 [tag] cupmark-dev-core ApiCoachRole5298ECD9: AWS::IAM::Role lacks tag project=cupmark
 [tag] cupmark-dev-core ApiCoachFunctionFACB81A0: AWS::Lambda::Function lacks tag project=cupmark

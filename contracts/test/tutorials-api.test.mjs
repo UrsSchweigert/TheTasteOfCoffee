@@ -142,7 +142,7 @@ const ADMIN_ROUTES = {
 const opAt = (key) => { const [method, route] = key.split(' '); return admin.paths[route]?.[method.toLowerCase()]; };
 
 test('admin 0.11.0: the lint passes as a whole; audit v7 is the bound list', () => {
-  assert.equal(admin.info.version, '0.16.0');
+  assert.equal(admin.info.version, '0.17.0');
   assert.deepEqual(checkAdminOpenApi(admin, loadAudit(), ['de', 'en'], context), []);
   assert.equal(loadAudit().version, 8);
 });

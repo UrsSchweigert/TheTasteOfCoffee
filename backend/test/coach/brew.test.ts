@@ -19,7 +19,6 @@ import { verifiedUserId } from '../events.ts';
 import { FakeStore } from '../api/fake-store.ts';
 import { ALICE_SUB, BOB_SUB, apiEvent, harness } from '../api/helpers.ts';
 import type { Response } from '../api/helpers.ts';
-import { FakeReviewRecords } from './fake-review.ts';
 import { FakeTable } from './fake-table.ts';
 import { answerText, captureOutput, testConfig } from './support.ts';
 
@@ -88,12 +87,10 @@ function profile(store: FakeStore, sub: string, access: Access, consent: { ai_co
   });
 }
 
-function world(options: { access?: Access; consent?: { ai_coach?: boolean; coach_review?: boolean }; reviewOn?: boolean; config?: ReturnType<typeof testConfig> | undefined } = {}) {
+function world(options: { access?: Access; consent?: { ai_coach?: boolean; coach_review?: boolean }; config?: ReturnType<typeof testConfig> | undefined } = {}) {
   const table = new FakeTable();
   const store = new FakeStore();
   const model = new FakeModel();
-  const records = new FakeReviewRecords();
-  let reviewReads = 0;
   const config = 'config' in options ? options.config : testConfig();
   const coach = new CoachRepository({ client: table.client, tableName: 'cupmark-test-main', config: config ?? testConfig(), sleep: () => new Promise((resolve) => setImmediate(resolve)) });
   let on = true;
@@ -103,13 +100,6 @@ function world(options: { access?: Access; consent?: { ai_coach?: boolean; coach
     enabled: () => Promise.resolve(on),
     store: coach,
     model,
-    review: {
-      enabled: () => {
-        reviewReads += 1;
-        return Promise.resolve(options.reviewOn ?? false);
-      },
-      records,
-    },
   };
   const h = harness({ store, now: () => new Date(clock), retryDelayMs: () => 0, coach: deps });
   profile(store, ALICE_SUB, options.access ?? 'paid', options.consent ?? { ai_coach: true });
@@ -123,8 +113,6 @@ function world(options: { access?: Access; consent?: { ai_coach?: boolean; coach
     model,
     store,
     coach,
-    records,
-    reviewReads: () => reviewReads,
     setSwitch: (value: boolean) => {
       on = value;
     },
@@ -713,14 +701,13 @@ describe('POST /coach/brew_steps: a dropped answer is asked once more, then the 
 });
 
 describe('nothing is kept or logged', () => {
-  it('writes neither the answer, the prompt nor a session record, with the review flag and the stage switch both on, and never reads the switch', async () => {
-    const w = world({ consent: { ai_coach: true, coach_review: true }, reviewOn: true });
+  it('writes neither the answer, the prompt nor a session record, with the review flag on', async () => {
+    const w = world({ consent: { ai_coach: true, coach_review: true } });
     expect((await w.post()).status).toBe(200);
     w.advance(11);
     w.model.reply = () => Promise.resolve(answered('not json'));
     expect((await w.post()).status).toBe(502);
-    expect(w.records.recorded).toHaveLength(0);
-    expect(w.reviewReads()).toBe(0);
+    expect([...w.table.items.keys()].filter((key) => key.includes('COACH_REVIEW'))).toEqual([]);
     const all = JSON.stringify([...w.table.items.values(), ...w.store.profiles.values()]);
     expect(all).not.toContain('Start the shot');
     expect(all).not.toContain('pull shot');
@@ -747,7 +734,7 @@ describe('nothing is kept or logged', () => {
     seedSession(table);
     let clock = T0.getTime();
     const api = createCoachApi({
-      coach: { config: cfg, enabled: () => Promise.resolve(true), store: coachStore, model, review: { enabled: () => Promise.resolve(true), records: new FakeReviewRecords() } },
+      coach: { config: cfg, enabled: () => Promise.resolve(true), store: coachStore, model },
       profiles: store,
       now: () => new Date(clock),
     });
@@ -784,7 +771,7 @@ describe('nothing is kept or logged', () => {
 
   it('the coach function serves the route and no other path', async () => {
     const w = world();
-    const api = createCoachApi({ coach: { config: testConfig(), enabled: () => Promise.resolve(true), store: w.coach, model: w.model, review: { enabled: () => Promise.resolve(false), records: w.records } }, profiles: w.store, now: () => T0, log: () => undefined });
+    const api = createCoachApi({ coach: { config: testConfig(), enabled: () => Promise.resolve(true), store: w.coach, model: w.model }, profiles: w.store, now: () => T0, log: () => undefined });
     expect((await api(apiEvent('POST', '/coach/brew_steps', { json: brewRequest() }))).statusCode).toBe(200);
     expect((await api(apiEvent('GET', '/coach/brew_steps'))).statusCode).toBe(404);
   });
@@ -1044,14 +1031,13 @@ describe('POST /coach/brew_steps with a question', () => {
     expect(twice.table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 0 });
   });
 
-  it('a question_echo drop writes no review record even when the review is on (the rule is not in the admin list)', async () => {
-    const w = world({ consent: { ai_coach: true, coach_review: true }, reviewOn: true });
+  it('a question_echo drop is retried and then refused, and writes no record with the review flag on', async () => {
+    const w = world({ consent: { ai_coach: true, coach_review: true } });
     w.model.reply = () => Promise.resolve(answered(brewAnswer({ text: `Start the shot and watch the weight rise on the scale. ${MARKER}. Stop at 28 seconds.` })));
     expectRefusal(await w.post(withQuestion(MARKER)), 502, 'unusable_answer');
-    // the drop really is the echo check (the marker has no digit and the text passes the form), and no review record or flag read follows
+    // the drop really is the echo check (the marker has no digit and the text passes the form)
     expect(w.h.logs.at(-1)).toMatchObject({ outcome: 'unusable_answer', answer_rule: 'question_echo', attempts: 2 });
-    expect(w.records.recorded).toHaveLength(0);
-    expect(w.reviewReads()).toBe(0);
+    expect([...w.table.items.keys()].filter((key) => key.includes('COACH_REVIEW'))).toEqual([]);
   });
 });
 
@@ -1061,14 +1047,13 @@ describe('the question is nowhere kept', () => {
     const store = new FakeStore();
     profile(store, ALICE_SUB, 'paid', { ai_coach: true, coach_review: true });
     const model = new FakeModel();
-    const records = new FakeReviewRecords();
-    const cfg = testConfig();
+      const cfg = testConfig();
     const coachStore = new CoachRepository({ client: table.client, tableName: 'cupmark-test-main', config: cfg, sleep: () => Promise.resolve() });
     seedSession(table);
     let clock = T0.getTime();
     const bodies: string[] = [];
     const api = createCoachApi({
-      coach: { config: cfg, enabled: () => Promise.resolve(true), store: coachStore, model, review: { enabled: () => Promise.resolve(true), records } },
+      coach: { config: cfg, enabled: () => Promise.resolve(true), store: coachStore, model },
       profiles: store,
       now: () => new Date(clock),
     });
@@ -1076,7 +1061,6 @@ describe('the question is nowhere kept', () => {
       table,
       store,
       model,
-      records,
       bodies,
       advance: (ms: number) => {
         clock += ms;
@@ -1089,7 +1073,7 @@ describe('the question is nowhere kept', () => {
     };
   }
 
-  it('a unique question is in no log line, table item, profile, review record, metric, response or error body, on success, 400, drop and retry, 502 and a model failure', async () => {
+  it('a unique question is in no log line, table item, profile, metric, response or error body, on success, 400, drop and retry, 502 and a model failure', async () => {
     const s = stack();
     const echoText = `Start the shot and watch the weight rise on the scale. ${MARKER}. Stop at 28 seconds.`;
     const statuses: (number | undefined)[] = [];
@@ -1132,10 +1116,9 @@ describe('the question is nowhere kept', () => {
       expect(output).not.toContain(part);
       expect(JSON.stringify([...s.table.items.values()])).not.toContain(part);
       expect(JSON.stringify([...s.store.profiles.values()])).not.toContain(part);
-      expect(JSON.stringify(s.records.recorded)).not.toContain(part);
       for (const body of s.bodies) expect(body).not.toContain(part);
     }
-    expect(s.records.recorded).toHaveLength(0);
+    expect([...s.table.items.keys()].filter((key) => key.includes('COACH_REVIEW'))).toEqual([]);
   });
 
   it('the harness log never holds the question', async () => {

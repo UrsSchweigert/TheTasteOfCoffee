@@ -1222,40 +1222,7 @@ export function coachReviewPartition(reviewKey: string): string {
   return `${PREFIX.coachReview}${reviewKeyPart(reviewKey, 'review key')}`;
 }
 
-/** `COACH_REVIEW#<reviewKey>` / `REC#<YYYY-MM-DD>#<recordId>`: one session record. TTL `expires_at` (30 days). */
-export function coachReviewRecordKey(reviewKey: string, utcDay: string, recordId: string): Key {
-  return { pk: coachReviewPartition(reviewKey), sk: `REC#${calendarDate(utcDay, 'review day')}#${reviewKeyPart(recordId, 'record id')}` };
-}
-
 /** True for the sort key of a session record. */
 export function isCoachReviewRecordSortKey(value: string): boolean {
   return /^REC#\d{4}-\d{2}-\d{2}#[0-9a-f-]{36}$/.test(value) && isCoachReviewKey(value.slice(-36));
-}
-
-/** The partition of the operator's list of session records in `gsi1` (the operator's list reads it; no review key, no user id in it). */
-export const COACH_REVIEW_INDEX_PK = 'COACH_REVIEW#ALL';
-
-/** `gsi1pk` and `gsi1sk` (`<YYYY-MM-DD>#<recordId>`) of a session record: the day only, no time of day. */
-export function coachReviewIndexKey(utcDay: string, recordId: string): ReviewQueueKey {
-  return { gsi1pk: COACH_REVIEW_INDEX_PK, gsi1sk: `${calendarDate(utcDay, 'review day')}#${reviewKeyPart(recordId, 'record id')}` };
-}
-
-/** The day and record id of a session record's `gsi1sk` (`<YYYY-MM-DD>#<recordId>`), or undefined. A paging cursor of the operator's list is one. */
-export function parseCoachReviewIndexSortKey(gsi1sk: string): { readonly day: string; readonly recordId: string } | undefined {
-  const match = /^(\d{4}-\d{2}-\d{2})#([0-9a-f-]{36})$/.exec(gsi1sk);
-  const day = match?.[1];
-  const recordId = match?.[2];
-  if (day === undefined || recordId === undefined || !isCoachReviewKey(recordId)) return undefined;
-  try {
-    calendarDate(day, 'review day');
-  } catch {
-    return undefined;
-  }
-  return { day, recordId };
-}
-
-/** The first and last `gsi1sk` of one UTC day of session records (every record id is lower-case hex, so `g` is above all of them). */
-export function coachReviewDayRange(utcDay: string): { readonly from: string; readonly to: string } {
-  const day = calendarDate(utcDay, 'review day');
-  return { from: `${day}#`, to: `${day}#g` };
 }

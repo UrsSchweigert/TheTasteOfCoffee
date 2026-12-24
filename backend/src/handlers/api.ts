@@ -20,9 +20,9 @@
 // value is exactly `on`. "New today"
 // (M7-T100, GET /catalogue_daily) is off (503) unless COFFEEDB_DAILY_SWITCH_PARAMETER
 // names a parameter whose value is exactly `on` and the lookup is on too.
-// The coach's session records (M15-T19) are deleted through the review store on
-// a PUT /profile that turns `consent.coach_review` off and on DELETE /account;
-// this function writes no record (the coach function does) and reads none.
+// The coach's old session records (ADR 0117 ended the review) are deleted through
+// the review store on a PUT /profile that turns `consent.coach_review` off and on
+// DELETE /account; no function writes or reads a record.
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { S3Client } from '@aws-sdk/client-s3';

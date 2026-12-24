@@ -9,7 +9,7 @@ import type { CoachDependencies, CoachLogEntry } from '../../src/coach/api.ts';
 import type { CoachConfig } from '../../src/coach/config.ts';
 import { CoachModelError } from '../../src/coach/model-client.ts';
 import type { CoachModelClient, CoachModelRequest, CoachModelResponse } from '../../src/coach/model-client.ts';
-import type { CoachReview, CoachReviewRecords } from '../../src/coach/review.ts';
+import type { CoachReviewRecords } from '../../src/coach/review.ts';
 import { coachSwitch } from '../../src/coffeedb/switch.ts';
 import { CoachErrorSchema, CoachExplanationSchema, CoachStatusSchema } from '../../src/generated/contract.ts';
 import { CoachRepository, userPk } from '../../src/repository/index.ts';
@@ -23,10 +23,6 @@ import { GOOD_TEXT_EN, answerText, captureOutput, espressoRequest, goodAnswer, t
 
 const T0 = new Date('2026-12-14T10:00:00.000Z');
 
-/** The review switch off: no session record is ever asked for (the review tests are in review.test.ts). */
-function reviewOff(): CoachReview {
-  return { enabled: () => Promise.resolve(false), records: new FakeReviewRecords() };
-}
 const ALICE = verifiedUserId(ALICE_SUB);
 
 class FakeModel implements CoachModelClient {
@@ -75,7 +71,7 @@ function world(options: { config?: CoachConfig | undefined; coachAbsent?: boolea
   const coach = new CoachRepository({ client: table.client, tableName: 'cupmark-test-main', config: config ?? testConfig(), sleep: () => new Promise((resolve) => setImmediate(resolve)) });
   let on = true;
   let clock = T0.getTime();
-  const deps: CoachDependencies = { config, enabled: () => Promise.resolve(on), store: coach, model, review: reviewOff() };
+  const deps: CoachDependencies = { config, enabled: () => Promise.resolve(on), store: coach, model };
   const h = harness({
     store,
     now: () => new Date(clock),
@@ -398,7 +394,7 @@ describe('POST /coach/explanations: the answer and the credits', () => {
       now: () => clock,
     });
     const w = world();
-    const h = harness({ store: w.store, now: () => new Date(clock), coach: { config: testConfig(), enabled: reader, store: w.coach, model: w.model, review: reviewOff() } });
+    const h = harness({ store: w.store, now: () => new Date(clock), coach: { config: testConfig(), enabled: reader, store: w.coach, model: w.model } });
     expect((await h.call('POST', '/coach/explanations', { json: espressoRequest() })).status).toBe(200);
     value = 'off';
     clock += 60_000;
@@ -433,7 +429,7 @@ describe('the model deadline counts from the start of the request (slow work bef
       },
     };
     const api = createCoachApi({
-      coach: { config, enabled: () => Promise.resolve(true), store: new CoachRepository({ client: table.client, tableName: 'cupmark-test-main', config, sleep: () => Promise.resolve() }), model, review: reviewOff() },
+      coach: { config, enabled: () => Promise.resolve(true), store: new CoachRepository({ client: table.client, tableName: 'cupmark-test-main', config, sleep: () => Promise.resolve() }), model },
       profiles,
       now: () => T0,
       clock: () => clock,
@@ -499,7 +495,7 @@ describe('the log line', () => {
     const coachStore = new CoachRepository({ client: table.client, tableName: 'cupmark-test-main', config, sleep: () => Promise.resolve() });
     let clock = T0.getTime();
     // The default logger (console.log) is used: everything it writes is captured.
-    const api = createCoachApi({ coach: { config, enabled: () => Promise.resolve(true), store: coachStore, model, review: reviewOff() }, profiles: store, now: () => new Date(clock) });
+    const api = createCoachApi({ coach: { config, enabled: () => Promise.resolve(true), store: coachStore, model }, profiles: store, now: () => new Date(clock) });
     const event = (): ReturnType<typeof apiEvent> => apiEvent('POST', '/coach/explanations', { json: espressoRequest() });
     let prompt = '';
     model.reply = (request) => {
@@ -585,7 +581,7 @@ describe('the coach function', () => {
   it('serves only the two coach routes', async () => {
     const w = world();
     const logs: CoachLogEntry[] = [];
-    const api = createCoachApi({ coach: { config: testConfig(), enabled: () => Promise.resolve(true), store: w.coach, model: w.model, review: reviewOff() }, profiles: w.store, now: () => T0, log: (entry) => logs.push(entry) });
+    const api = createCoachApi({ coach: { config: testConfig(), enabled: () => Promise.resolve(true), store: w.coach, model: w.model }, profiles: w.store, now: () => T0, log: (entry) => logs.push(entry) });
     expect((await api(apiEvent('GET', '/profile'))).statusCode).toBe(404);
     expect((await api(apiEvent('GET', '/coach/explanations'))).statusCode).toBe(404);
     expect((await api(apiEvent('POST', '/coach/explanations', { sub: null, json: espressoRequest() }))).statusCode).toBe(401);
@@ -631,7 +627,7 @@ describe('the profile flags (ADR 0078 point 10, addendum section 7)', () => {
   });
 
   it('a failed deletion of the review records is 500 (the app writes again), the flag stays false', async () => {
-    const w = world({ coachReview: { record: () => Promise.resolve(false), deleteAllOf: () => Promise.reject(new Error('down')) } });
+    const w = world({ coachReview: { deleteAllOf: () => Promise.reject(new Error('down')) } });
     const response = await w.h.call('PUT', '/profile', { json: { ...PROFILE, consent: { contribute_to_aggregates: true, coach_review: false } } });
     expect(response.status).toBe(500);
     expect(w.store.profiles.get(userPk(ALICE))?.consent.coach_review).toBe(false);

@@ -59,7 +59,6 @@ function untouched(w: AbuseWorld): void {
   expect(w.model.calls).toHaveLength(0);
   expect(w.writes()).toBe(0);
   expect(w.coachItems()).toBe('[]');
-  expect(w.records.recorded).toHaveLength(0);
 }
 
 function prepare(w: AbuseWorld, path: string): void {
@@ -69,7 +68,7 @@ function prepare(w: AbuseWorld, path: string): void {
 
 describe.each(ROUTES)('$name', (route) => {
   it.each(WITHOUT)('$name: 403 no_consent, no model call, no charge, no record, nothing logged of the request', async ({ consent }) => {
-    const w = abuseWorld({ consoleLog: true, reviewOn: true });
+    const w = abuseWorld({ consoleLog: true });
     setConsent(w, consent);
     prepare(w, route.path);
     let response: Awaited<ReturnType<AbuseWorld['call']>> | undefined;
@@ -94,7 +93,7 @@ describe.each(ROUTES)('$name', (route) => {
 
   it('with the answer true the route works, whatever the three sharing answers and the stored terms version are (control)', async () => {
     for (const consent of [{ ai_coach: true }, { ai_coach: true, ai_terms_version: 1 }, { ai_coach: true, ai_terms_version: 999, contribute_shelf_statistics: false, contribute_roaster_talks: false }]) {
-      const w = abuseWorld({ reviewOn: false });
+      const w = abuseWorld();
       setConsent(w, consent);
       prepare(w, route.path);
       if (route.path === BREW_PATH) {
@@ -106,7 +105,7 @@ describe.each(ROUTES)('$name', (route) => {
   });
 
   it('a withdrawal takes effect on the next request', async () => {
-    const w = abuseWorld({ reviewOn: false });
+    const w = abuseWorld();
     setConsent(w, { ai_coach: true });
     prepare(w, route.path);
     if (route.path === BREW_PATH) {

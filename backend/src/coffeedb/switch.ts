@@ -32,8 +32,6 @@ export const COFFEEDB_DAILY_SWITCH_PARAMETER_ENV = 'COFFEEDB_DAILY_SWITCH_PARAME
 export const TUTORIALS_SWITCH_PARAMETER_ENV = 'TUTORIALS_SWITCH_PARAMETER';
 /** The AI coach's kill switch (M15-T6; ADR 0078 point 12): `/cupmark/<stage>/coach-enabled`, on only when exactly `on`. Off: no model call, the coach is not available. */
 export const COACH_SWITCH_PARAMETER_ENV = 'COACH_SWITCH_PARAMETER';
-/** The coach session review switch (M15-T19; ADR 0078 addendum section 7): `/cupmark/<stage>/coach-review-enabled`, on only when exactly `on`. Off: no session record is written, whatever the person chose. */
-export const COACH_REVIEW_SWITCH_PARAMETER_ENV = 'COACH_REVIEW_SWITCH_PARAMETER';
 /** The sharing switch (ADR 0102 point 8): `/cupmark/<stage>/sharing-enabled`, on only when exactly `on`. Off (also on a read error): the opt-in rule of before. */
 export const SHARING_SWITCH_PARAMETER_ENV = 'SHARING_SWITCH_PARAMETER';
 /** The operator shelf statistics switch (ADR 0086 point 6): `/cupmark/<stage>/shelf-stats-enabled`, on only when exactly `on`. Any other value or a failed read: off (nothing computed, the stored set deleted, the route answers `enabled: false`). */
@@ -50,7 +48,6 @@ const TUTORIALS_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/tutorials-enabled$/;
 const COACH_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/coach-enabled$/;
 const SHARING_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/sharing-enabled$/;
 const SHELF_STATS_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/shelf-stats-enabled$/;
-const COACH_REVIEW_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/coach-review-enabled$/;
 
 export interface CoffeeDbSwitchOptions {
   readonly parameterName: string | undefined;
@@ -82,11 +79,6 @@ export function tutorialsSwitch(options: CoffeeDbSwitchOptions): () => Promise<b
 /** A reader of the coach's switch: true while the coach may call the model. Off by default (ADR 0078 point 12). */
 export function coachSwitch(options: CoffeeDbSwitchOptions): () => Promise<boolean> {
   return parameterSwitch(options, COACH_PARAMETER_NAME);
-}
-
-/** A reader of the coach session review switch: true while session records may be written. Off by default (ADR 0078 addendum section 7). */
-export function coachReviewSwitch(options: CoffeeDbSwitchOptions): () => Promise<boolean> {
-  return parameterSwitch(options, COACH_REVIEW_PARAMETER_NAME);
 }
 
 /** A reader of the sharing switch: true while the new sharing rule applies (profile `sharing`, the nightly rule). Off by default. */

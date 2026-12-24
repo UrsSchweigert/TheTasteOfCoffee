@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument, @typescript-eslint/non-nullable-type-assertion-style, @typescript-eslint/restrict-template-expressions */
-// ADR 0078 (the AI coach) and its addenda: the coach function, its role and the model permission, its three routes, its two
-// switches, the alarm at 80 percent of the global cap, and the admin read of the session records. Pay per use only: no
+// ADR 0078 (the AI coach) and its addenda: the coach function, its role and the model permission, its three routes, its 
+// switch, the alarm at 80 percent of the global cap, and the removal of the session review (ADR 0117). Pay per use only: no
 // provisioned concurrency or throughput, no agent, knowledge base, guardrail, secret or KMS key.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -17,10 +17,8 @@ import {
   COACH_INFERENCE_PROFILE_ID,
   COACH_LIMITS,
   COACH_MODEL_TIMEOUT_MS,
-  COACH_REVIEW_SWITCH_ENV,
   COACH_SWITCH_ENV,
   coachConfig,
-  coachReviewSwitchParameter,
   coachSwitchParameter,
 } from '../src/coach.ts';
 import { ACTIVE_COACH_MODEL, COACH_MODELS } from '../src/coach-model.ts';
@@ -90,9 +88,9 @@ describe('the names and the numbers', () => {
     expect(COACH_INFERENCE_PROFILE_ID).toBe('eu.anthropic.claude-haiku-4-5-20251001-v1:0');
     expect(COACH_FOUNDATION_MODEL_ID).toBe('anthropic.claude-haiku-4-5-20251001-v1:0');
     expect([...COACH_DESTINATION_REGIONS]).toEqual(REGIONS);
-    expect([COACH_CONFIG_ENV, COACH_SWITCH_ENV, COACH_REVIEW_SWITCH_ENV]).toEqual(['COACH_CONFIG', 'COACH_SWITCH_PARAMETER', 'COACH_REVIEW_SWITCH_PARAMETER']);
+    expect([COACH_CONFIG_ENV, COACH_SWITCH_ENV]).toEqual(['COACH_CONFIG', 'COACH_SWITCH_PARAMETER']);
     expect(coachSwitchParameter('dev')).toBe('/cupmark/dev/coach-enabled');
-    expect(coachReviewSwitchParameter('prod')).toBe('/cupmark/prod/coach-review-enabled');
+    expect(coachSwitchParameter('prod')).toBe('/cupmark/prod/coach-enabled');
   });
 
   it('keeps the backend retry bound in step with the function timeout', async () => {
@@ -173,11 +171,10 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(JSON.stringify(template)).not.toMatch(/ProvisionedConcurrency|AWS::Lambda::Alias|AWS::Lambda::Version/);
     });
 
-    it('has exactly the environment TABLE_NAME, COACH_CONFIG and the two switch names, and COACH_CONFIG is the stage configuration from code', () => {
+    it('has exactly the environment TABLE_NAME, COACH_CONFIG and the switch name, and COACH_CONFIG is the stage configuration from code', () => {
       const variables = fn.Properties.Environment.Variables as Record<string, unknown>;
-      expect(Object.keys(variables).sort()).toEqual(['COACH_CONFIG', 'COACH_REVIEW_SWITCH_PARAMETER', 'COACH_SWITCH_PARAMETER', 'NODE_OPTIONS', 'TABLE_NAME']);
+      expect(Object.keys(variables).sort()).toEqual(['COACH_CONFIG', 'COACH_SWITCH_PARAMETER', 'NODE_OPTIONS', 'TABLE_NAME']);
       expect(variables.COACH_SWITCH_PARAMETER).toBe(`/cupmark/${stage}/coach-enabled`);
-      expect(variables.COACH_REVIEW_SWITCH_PARAMETER).toBe(`/cupmark/${stage}/coach-review-enabled`);
       expect(JSON.parse(variables.COACH_CONFIG as string)).toEqual(coachConfig(stage));
       expect(JSON.parse(variables.COACH_CONFIG as string)).toMatchObject({ max_output_tokens: 500, global_cap_usd_cents: COACH_LIMITS[stage].globalCapUsdCents, warn_percent: 80 });
       // No key, no secret: the role signs the model call.
@@ -190,7 +187,6 @@ describe.each(STAGES)('stage %s', (stage) => {
         const variables = (f.Properties.Environment?.Variables ?? {}) as Record<string, unknown>;
         expect(variables, String(f.Properties.FunctionName)).not.toHaveProperty(COACH_CONFIG_ENV);
         expect(variables, String(f.Properties.FunctionName)).not.toHaveProperty(COACH_SWITCH_ENV);
-        if (f.Properties.FunctionName !== `cupmark-${stage}-admin-read`) expect(variables, String(f.Properties.FunctionName)).not.toHaveProperty(COACH_REVIEW_SWITCH_ENV);
       }
     });
   });
@@ -212,7 +208,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(byId.TableRead?.Action).toBe('dynamodb:GetItem');
       expect(keys('TableRead')).toEqual(['USER#*', 'COACH_SPEND#*', 'COACH_BRAKE']);
       expect(byId.TablePut?.Action).toBe('dynamodb:PutItem');
-      expect(keys('TablePut')).toEqual(['USER#*', 'COACH_BRAKE', 'COACH_REVIEW#*']);
+      expect(keys('TablePut')).toEqual(['USER#*', 'COACH_BRAKE']);
       expect(byId.TableUpdate?.Action).toBe('dynamodb:UpdateItem');
       expect(keys('TableUpdate')).toEqual(['USER#*', 'COACH_SPEND#*']);
       expect(byId.TableCheck?.Action).toBe('dynamodb:ConditionCheckItem');
@@ -222,17 +218,15 @@ describe.each(STAGES)('stage %s', (stage) => {
         expect(byId[id]?.Resource).toEqual({ 'Fn::GetAtt': [expect.stringMatching(/^DataTable/), 'Arn'] });
       }
       expect(JSON.stringify(coachStatements)).not.toMatch(/dynamodb:(Delete|Scan|Query|Batch)/);
-      // The session records are put under COACH_REVIEW#, never read or listed by this role.
-      expect(keys('TableRead')).not.toContain('COACH_REVIEW#*');
-      expect(keys('TableUpdate')).not.toContain('COACH_REVIEW#*');
+      // No session record is written or read (ADR 0117): no statement of this role names their partitions.
+      expect(JSON.stringify(coachStatements)).not.toContain('COACH_REVIEW');
     });
 
-    it('reads exactly two parameters, by their ARNs, and nothing else in SSM', () => {
+    it('reads exactly one parameter, by its ARN, and nothing else in SSM', () => {
       expect(byId.CoachSwitches?.Action).toBe('ssm:GetParameter');
       const resourcesOf = list(byId.CoachSwitches?.Resource).map(arnText);
       expect(resourcesOf).toEqual([
         `arn:aws:ssm:${REGION}:${FAKE_ACCOUNT}:parameter/cupmark/${stage}/coach-enabled`,
-        `arn:aws:ssm:${REGION}:${FAKE_ACCOUNT}:parameter/cupmark/${stage}/coach-review-enabled`,
       ]);
       expect(coachStatements.filter((s) => list(s.Action).some((a: string) => a.startsWith('ssm:')))).toHaveLength(1);
     });
@@ -304,8 +298,8 @@ describe.each(STAGES)('stage %s', (stage) => {
     });
   });
 
-  describe('the switches', () => {
-    it.each(['coach-enabled', 'coach-review-enabled'])('%s is one standard String parameter with the value off, never a SecureString, tagged', (leaf) => {
+  describe('the switch', () => {
+    it.each(['coach-enabled'])('%s is one standard String parameter with the value off, never a SecureString, tagged', (leaf) => {
       const params = ofType('AWS::SSM::Parameter').filter(([, r]) => r.Properties.Name === `/cupmark/${stage}/${leaf}`);
       expect(params).toHaveLength(1);
       expect(params[0]?.[1].Properties).toMatchObject({ Type: 'String', Tier: 'Standard', Value: 'off' });
@@ -313,39 +307,23 @@ describe.each(STAGES)('stage %s', (stage) => {
     });
   });
 
-  describe('the review records', () => {
+  describe('the removed session review (ADR 0117)', () => {
     const adminRole = roleNamed(`cupmark-${stage}-admin-read`);
     const adminStatements = statementsOf(adminRole);
     const apiStatements = statementsOf(roleNamed(`cupmark-${stage}-api`));
-    const authorizers = ofType('AWS::ApiGatewayV2::Authorizer');
-    const operatorAuthorizer = authorizers.find(([, a]) => a.Properties.Name === `cupmark-${stage}-operator-cognito`)?.[0];
 
-    it('are listed by GET /admin/coach_sessions on the admin API behind the operator authorizer only, and no app route has it', () => {
-      const hit = ofType('AWS::ApiGatewayV2::Route').filter(([, r]) => String(r.Properties.RouteKey).includes('coach_sessions'));
-      expect(hit.map(([, r]) => r.Properties.RouteKey)).toEqual(['GET /admin/coach_sessions']);
-      expect(hit[0]?.[1].Properties.AuthorizationType).toBe('JWT');
-      expect(hit[0]?.[1].Properties.AuthorizerId).toEqual({ Ref: operatorAuthorizer });
-      const adminApi = ofType('AWS::ApiGatewayV2::Api').find(([, a]) => a.Properties.Name === `cupmark-${stage}-admin-api`)?.[0];
-      expect(hit[0]?.[1].Properties.ApiId).toEqual({ Ref: adminApi });
+    it('has no route, no switch parameter and no environment variable anywhere', () => {
+      expect(ofType('AWS::ApiGatewayV2::Route').filter(([, r]) => String(r.Properties.RouteKey).includes('coach_sessions'))).toEqual([]);
+      expect(ofType('AWS::SSM::Parameter').filter(([, r]) => String(r.Properties.Name).includes('coach-review'))).toEqual([]);
+      const text = JSON.stringify(template);
+      expect(text).not.toContain('coach-review-enabled');
+      expect(text).not.toContain('COACH_REVIEW_SWITCH_PARAMETER');
+      expect(text).not.toContain('coach_sessions');
     });
 
-    it('are read by the admin read role through the one Query of gsi1 and the review switch, by its exact ARN, and by no table partition of their own', () => {
-      const adminFn = ofType('AWS::Lambda::Function').find(([, f]) => f.Properties.FunctionName === `cupmark-${stage}-admin-read`)?.[1] as Json;
-      expect(adminFn.Properties.Environment.Variables.COACH_REVIEW_SWITCH_PARAMETER).toBe(`/cupmark/${stage}/coach-review-enabled`);
-      const sw = adminStatements.find((s) => s.Sid === 'CoachReviewSwitch');
-      expect(sw?.Action).toBe('ssm:GetParameter');
-      expect(list(sw?.Resource).map(arnText)).toEqual([`arn:aws:ssm:${REGION}:${FAKE_ACCOUNT}:parameter/cupmark/${stage}/coach-review-enabled`]);
-      // The base-table partitions of the records (COACH_REVIEW#<review key>) are not reachable: neither statement names them.
-      const table = adminStatements.find((s) => s.Sid === 'Table');
-      expect(JSON.stringify(table?.Condition)).not.toContain('COACH_REVIEW');
-      const index = adminStatements.find((s) => s.Sid === 'FeedbackIndex');
-      expect(index?.Action).toBe('dynamodb:Query');
-      expect(JSON.stringify(index?.Resource)).toMatch(/\/index\/gsi1"/);
-      // The index statement stays unconditional on purpose: the index is the operator's review queue of every kind, the role reads
-      // COACH_REVIEW#ALL on it by design, and an allow list of every gsi1 partition family would be a second copy that can silently
-      // break a list. IAM's LeadingKeys of an index query names the index key, so it could only list them all (the admin read role was left like that on purpose).
-      expect(index?.Condition).toBeUndefined();
-      expect(JSON.stringify(adminStatements)).not.toMatch(/dynamodb:(Put|Update|Delete|BatchWrite|Scan)/);
+    it('leaves the admin read role no grant for it', () => {
+      expect(adminStatements.map((s) => s.Sid)).not.toContain('CoachReviewSwitch');
+      expect(JSON.stringify(adminStatements)).not.toMatch(/COACH_REVIEW|coach-review/);
     });
 
     it('are deleted by the API function (profile update and account deletion) through its table statement, which no coach or admin role shares', () => {

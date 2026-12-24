@@ -701,15 +701,9 @@ Tests: `test/offers.test.mjs`. Deploy order: backend before app (a v8 request na
 
 Descriptions only, no schema change: `ConfirmationRefused` (409) also covers a stale confirmation (the state moved since the dry run), and `BadRequest` and the bean state, threshold and placement writes say that a write that changes nothing is 400. The app contract is unchanged.
 
-### Coach session review list, admin 0.15.0 (M15-T20, ADR 0078 addendum section 7, ADR 0048)
+### Coach session review removed, admin 0.17.0 (M22-T22, ADR 0117)
 
-The admin contract gains `GET /admin/coach_sessions` (`adminListCoachSessions`, operator token only, not in `openapi.yaml`): the session records of people who switched on `consent.coach_review`, newest day first, paged with the usual `cursor` and `limit`. Optional filters, ids and a date only: `day`, `topic` (`CoachTopic`, the app's `coach_topic` list) and `outcome` (`answered`, `not_coffee`, `unusable_answer`). The answer is `AdminCoachSessionPage` (`enabled`, `items`, `next_cursor`); while the review stage switch is off it is 200 with `enabled: false` and no items, as for shelf statistics. Each `AdminCoachSession` has `record_id` (a random UUID of its own), `day`, `expires_on` (the day it is deleted, 30 days after `day`), `outcome`, `request` (the ids and numbers the phone sent, same shape as `CoachExplanationRequest`), `units` and, by outcome, `topic`, `change_ids`, `text` or `answer_rule` (`coach_answer_rule`, equal to `ANSWER_RULES` of `backend/src/coach/answer.ts`, pinned by test). No user id, no review key, no brew, bean or shelf id. `text` is the fifth exception of invariant 1: `x-free-text-from: model_generated`, `readOnly`, 1 to 600 characters, response only, optional; `checkAdminCoachText` allows the marker on that one property and on no request, and the register entry `coach_answer_text` gained the admin path. Records whose `expires_on` has passed are never listed. `test/coach-sessions.test.mjs` pins all of it.
-
-Notes for the tasks that serve the offers routes (M12-T7 to T10):
-
-- The placement id is chosen by the operator and is public: it is in the URL of `GET /go/{placement_id}` and in the answers of the offers route. Never put a partner or shop name in it.
-- Whatever later writes a target link must refuse one with user information (`https://user:pass@host/`) and one whose host is not on the stage allow-list, and must never put a link, code or text in an audit record or log. The admin contract has no offer field on the placement registry yet (dropped; to be re-planned with a daily Awin scan).
-- The generated `ios/Cupmark/Generated/API.swift` changed (new structs for offers). It needs a build on the Mac before the app tasks rely on it; nothing was built here.
+`GET /admin/coach_sessions`, its three filters and its schemas (added in admin 0.15.0) are gone, and the admin contract carries no model-generated text: its lint no longer offers that source. `consent.coach_review` stays in `openapi.yaml` (0.55.0, no version change) as deprecated and ignored, because older development builds send it, and the CSV export keeps the column. The register entry `coach_answer_text` has the app path only. Breaking for the admin page and the backend (M22-T21, T23, T24), not for the app.
 
 ### Curated deals, app 0.49.0 (M12-T51, ADR 0093)
 

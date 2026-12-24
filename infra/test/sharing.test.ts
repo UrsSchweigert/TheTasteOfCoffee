@@ -47,7 +47,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   it('adds no other parameter than the tutorials switch and this one', () => {
     expect(ofType('AWS::SSM::Parameter').map(([, r]) => r.Properties.Name).sort()).toEqual(
-      [`/cupmark/${stage}/coach-enabled`, `/cupmark/${stage}/coach-review-enabled`, `/cupmark/${stage}/sharing-enabled`, `/cupmark/${stage}/shelf-stats-enabled`, `/cupmark/${stage}/tutorials-enabled`].sort(),
+      [`/cupmark/${stage}/coach-enabled`, `/cupmark/${stage}/sharing-enabled`, `/cupmark/${stage}/shelf-stats-enabled`, `/cupmark/${stage}/tutorials-enabled`].sort(),
     );
   });
 

@@ -19,7 +19,6 @@ import { CoachRepository, coachBrewSessionKey, userPk } from '../../src/reposito
 import { FakeStore } from '../api/fake-store.ts';
 import { ALICE_SUB, BOB_SUB, apiEvent, harness } from '../api/helpers.ts';
 import { verifiedUserId } from '../events.ts';
-import { FakeReviewRecords } from './fake-review.ts';
 import { FakeTable } from './fake-table.ts';
 import { answerText, captureOutput, testConfig } from './support.ts';
 
@@ -66,7 +65,7 @@ function world() {
   const model = new FakeModel();
   let clock = T0.getTime();
   const coach = new CoachRepository({ client: table.client, tableName: 'cupmark-test-main', config, sleep: () => new Promise((resolve) => setImmediate(resolve)) });
-  const deps: CoachDependencies = { config, enabled: () => Promise.resolve(true), store: coach, model, review: { enabled: () => Promise.resolve(false), records: new FakeReviewRecords() } };
+  const deps: CoachDependencies = { config, enabled: () => Promise.resolve(true), store: coach, model };
   const h = harness({ store, now: () => new Date(clock), retryDelayMs: () => 0, coach: deps });
   for (const sub of [ALICE_SUB, BOB_SUB]) {
     const pk = userPk(verifiedUserId(sub));

@@ -185,7 +185,8 @@
     {
       "id": "coach_answer_text",
       "adrs": [
-        "0078"
+        "0078",
+        "0117"
       ],
       "exception_number": 5,
       "direction": "response",
@@ -193,22 +194,17 @@
       "subject": "The AI coach's generated answer text (CoachExplanation.text, CoachShopExplanation.text and CoachBrewStep.text), written by the model from a request of ids and numbers, and on the brew step route also the person's typed question (exception 10)",
       "limit": {
         "max_characters": 600,
-        "note": "Fixed answer form, marked model_generated in the contract. Kept on the server only for people who switched on the coach session review (off by default), at most 30 days, without a user id, readable only on the admin panel."
+        "note": "Fixed answer form, marked model_generated in the contract. Never kept on the server (ADR 0117 ended the session review of ADR 0078)."
       },
       "contract_paths": [
         {
           "contract": "openapi",
           "pointer": "#/components/schemas/CoachAnswerText",
           "max_length": 600
-        },
-        {
-          "contract": "admin",
-          "pointer": "#/components/schemas/AdminCoachSession/properties/text",
-          "max_length": 600
         }
       ],
       "files": [],
-      "visible_to": "The person who asked, labelled as written by AI; the operator on the admin page for opted-in session reviews (GET /admin/coach_sessions, no user id, at most 30 days); never in an aggregate; never typed by a user and accepted from the app only unchanged inside the sealed memory"
+      "visible_to": "The person who asked, labelled as written by AI; never in an aggregate; never typed by a user and accepted from the app only unchanged inside the sealed memory"
     },
     {
       "id": "brew_question",
@@ -222,7 +218,7 @@
       "subject": "The questions a person types at a brew step in How to brew (at most three per step), sent in the brew step request (POST /coach/brew_steps) to the model only",
       "limit": {
         "max_characters": 300,
-        "note": "One line, 1 to 300 characters, no control characters, trimmed. Request only: never kept (not stored, logged, put in analytics, the coach session review, counts, exports or crash data), in no response except inside the sealed memory (entry brew_memory), never in an aggregate. Only in How to brew."
+        "note": "One line, 1 to 300 characters, no control characters, trimmed. Request only: never kept (not stored, logged, put in analytics, counts, exports or crash data), in no response except inside the sealed memory (entry brew_memory), never in an aggregate. Only in How to brew."
       },
       "contract_paths": [
         {

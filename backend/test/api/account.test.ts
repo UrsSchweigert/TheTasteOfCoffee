@@ -97,9 +97,6 @@ class JournalReview implements CoachReviewRecords {
   public constructor(journal: string[]) {
     this.#journal = journal;
   }
-  public record(): Promise<boolean> {
-    return Promise.reject(new Error('the API function writes no session record'));
-  }
   public deleteAllOf(user: UserId): Promise<void> {
     this.#journal.push('coachReview:deleteAllOf');
     if (this.failNext) {

@@ -9625,6 +9625,8 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The App Privacy notes for the coach (the same checklist, for M15-T14) say whether anything changes in the answers: typed questions and earlier answers processed for the reply only and not kept; pace of a brew only when a question is asked; `node scripts/check-docs.mjs` passes.
   - Done 2026-12-24: checklist section extended (one guide, follow-ups, sealed memory, App Privacy notes, and that the Settings summary of the coach does not mention typed questions).
 
+## M22 Lawyer preview in dev: sharing, offers and AI terms screens (owner decision 2026-12-21; supersedes the sharing-always-on rule of ADR 0102 and the mandatory-sharing decision of 2026-12-21 for the preview)
+
 ### M22-T21 Admin page: remove the "Coach sessions" view
 - status: done
 - owner: backend-engineer
@@ -9635,3 +9637,41 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The view, its probe, its API client and parser are gone; the page never calls `/admin/coach_sessions`; a test shows no such request on load or navigation.
   - The admin tests and `backend/test/admin/coach-sessions-page-pins.test.ts` (which imports the page) are removed or adjusted; `admin/README.md` updated; admin and backend tests pass.
   - Done 2026-12-24: view, probe, client, parser, styles and README text removed; page-pins test deleted; a menu test shows no `/admin/coach_sessions` request.
+
+### M22-T22 Contract: remove the session review list, deprecate `coach_review`
+- status: done
+- owner: contract-keeper
+- batch: alone (contract, review removal)
+- depends: M22-T21
+- implements: ADR 0117 "The old review"; CLAUDE.md invariant 1
+- needs: owner confirmed the two rewordings (2026-12-24); the lead edits CLAUDE.md in this pull request.
+- acceptance:
+  - `GET /admin/coach_sessions`, its parameters and schemas are gone from `contracts/admin.openapi.yaml` and `contracts/lib/admin.mjs`; `contracts/test/coach-sessions.test.mjs` is removed; admin version bumped.
+  - `consent.coach_review` in `contracts/openapi.yaml` stays accepted, described as deprecated and ignored; the export column stays; a contract test shows a profile with it still validates.
+  - Register: `coach_answer_text` loses the admin path and the session-review wording (`subject`, note, `visible_to`); `brew_question` no longer names the review; register tests and `scripts/check-no-free-text.sh` pass.
+  - CLAUDE.md exceptions 5 and 10 read as in ADR 0117; ADR 0078 gets one line pointing to 0117; `contracts/README.md` updated; docs/04, docs/05 and docs/06 no longer describe the review as part of the app; M15-T15's note says the sample read uses the evaluation report.
+  - Done 2026-12-24: admin contract 0.17.0 without the session list; `coach_review` described as deprecated and ignored (no app contract version change); register and docs updated. Backend and infra follow in M22-T23 and T24 (same pull request); CLAUDE.md is the lead's edit.
+
+### M22-T23 Backend: stop writing and reading session records
+- status: done
+- owner: backend-engineer
+- batch: alone (contract, review removal)
+- depends: M22-T22
+- implements: ADR 0117 "The old review" points 1 and 2
+- acceptance:
+  - No coach route writes a record, whatever `coach_review` or the switch says (test with both on); the reader, the admin handler, the record writer and the review switch reader are removed.
+  - Deletion of records on switch-off and on account deletion still works (existing tests stay); no code deletes records for any other reason.
+  - `npm test` passes in `backend/`.
+  - Done 2026-12-24: the record writer, the reader, the admin route and the review switch reader are removed; `deleteAllOf` stays on profile switch-off and account deletion. `PUT /profile` still creates the review key when `coach_review` is true (review key handling goes with M22-T36).
+
+### M22-T24 Infra: remove the review switch and the admin list grants
+- status: done
+- owner: infra-engineer
+- batch: alone (contract, review removal)
+- depends: M22-T23
+- implements: ADR 0117 "The old review" point 4
+- acceptance:
+  - The route, the parameter `coach-review-enabled`, its environment variables and read grants, the coach role's `COACH_REVIEW#` put grant and the admin read grant for it are gone; tests in `infra/test` show it; the guards list is updated.
+  - The API role keeps exactly what record deletion needs until M22-T36.
+  - `npm test` and `cdk synth` pass. The pull request says that a dev deploy removes one Cupmark-owned switch parameter and no data; prod keeps its usual approval.
+  - Done 2026-12-24: admin route, parameter, environment variables, read grants and the coach role's `COACH_REVIEW#` put grant removed; API role unchanged. A dev deploy removes one Cupmark-owned switch parameter and no data; prod keeps its usual approval.

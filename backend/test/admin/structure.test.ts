@@ -41,11 +41,11 @@ describe('the admin read code', () => {
 
   it('is its own Lambda: the entry holds no SSM, Cognito or Apple client, reaches S3 only through images/admin-photo-store.ts (the review photos, M8-T10) and shares nothing with the app router', () => {
     const entry = code(join(SRC, 'handlers', 'admin-read.ts'));
-    // The SSM reads are the shelf statistics switch (ADR 0086 point 6) and the coach review switch (ADR 0078 addendum section 7): one client, the readers of those two parameters, no other SSM call.
+    // The one SSM read is the shelf statistics switch (ADR 0086 point 6): one client, the reader of that parameter, no other SSM call.
     expect(entry).not.toMatch(/client-s3|client-cognito|apple|api\/router|api\/config|PutParameter|GetParametersByPath|DeleteParameter|GetParameterCommand/i);
     expect(entry.match(/@aws-sdk\/client-ssm/g)).toHaveLength(1);
     expect(entry).toMatch(/shelfStatsSwitch\(/);
-    expect(entry).toMatch(/coachReviewSwitch\(/);
+    expect(entry).not.toMatch(/coachReviewSwitch|COACH_REVIEW/);
     expect(entry).toMatch(/images\/admin-photo-store\.ts/);
     for (const file of ADMIN_FILES) expect(code(file), rel(file)).not.toMatch(/createApi\b/);
   });
@@ -61,7 +61,9 @@ describe('the admin read code', () => {
     expect(text).toMatch(/method === 'GET'/);
     const contract = readFileSync(join(SRC, '..', '..', 'contracts', 'admin.openapi.yaml'), 'utf8');
     const ids = [...text.matchAll(/operation: '(admin[A-Za-z]+)'/g)].map((match) => match[1]);
-    expect(ids.length).toBe(17);
+    expect(ids.length).toBe(16);
+    // The session list is gone with the review (ADR 0117).
+    expect(text).not.toMatch(/coach_sessions|CoachSession/i);
     for (const id of ids) {
       // Each operationId of a route here is a `get` operation of the contract.
       const at = contract.indexOf(`operationId: ${String(id)}`);

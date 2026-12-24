@@ -15,7 +15,6 @@ import { verifiedUserId } from '../events.ts';
 import { FakeStore } from '../api/fake-store.ts';
 import { ALICE_SUB, BOB_SUB, harness } from '../api/helpers.ts';
 import type { Response } from '../api/helpers.ts';
-import { FakeReviewRecords } from './fake-review.ts';
 import { FakeTable } from './fake-table.ts';
 import { CONFIG_JSON, answerText, espressoRequest, goodAnswer, testConfig } from './support.ts';
 
@@ -76,7 +75,7 @@ function world(config = testConfig()) {
   const model = new FakeModel();
   const coach = new CoachRepository({ client: table.client, tableName: 'cupmark-test-main', config, sleep: () => new Promise((resolve) => setImmediate(resolve)) });
   let clock = T0.getTime();
-  const deps: CoachDependencies = { config, enabled: () => Promise.resolve(true), store: coach, model, review: { enabled: () => Promise.resolve(false), records: new FakeReviewRecords() } };
+  const deps: CoachDependencies = { config, enabled: () => Promise.resolve(true), store: coach, model };
   const h = harness({ store, now: () => new Date(clock), retryDelayMs: () => 0, coach: deps });
   paidProfile(store, ALICE_SUB);
   paidProfile(store, BOB_SUB);

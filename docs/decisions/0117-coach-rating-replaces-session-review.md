@@ -1,6 +1,6 @@
 # 0117 A coach rating with a typed reason replaces the session review (eleventh exception to invariant 1)
 
-- Status: accepted (owner, 2026-12-21 and 22: the decisions under "Owner decisions"); the wording of invariant 1 in CLAUDE.md is proposed here and confirmed by the owner before it is merged; built dark, dev only; prod stays off
+- Status: accepted (owner, 2026-12-21 and 22: the decisions under "Owner decisions"); the wording of invariant 1 in CLAUDE.md is proposed here and was confirmed by the owner on 2026-12-24 (exceptions 5, 10 and 11); built dark, dev only; prod stays off
 - Date: 2026-12-24
 - Decided by: owner (the points under "Owner decisions"); lead under ADR 0014 (everything under "Design")
 - Task: M22-F4, broken into M22-T21 to M22-T37

@@ -15,12 +15,11 @@ const KINDS = [
   { name: 'POST /coach/shop_explanations', path: SHOP_PATH, valid: (): Json => fullShopRequest() as unknown as Json, schema: CoachShopRequestSchema, reply: shopReply([2, 4, 1, 3]) },
 ] as const;
 
-/** Nothing happened beyond the refusal: no model call, no table write of any kind, no session record. */
+/** Nothing happened beyond the refusal: no model call and no table write of any kind. */
 function expectUntouched(w: AbuseWorld): void {
   expect(w.model.calls).toHaveLength(0);
   expect(w.writes()).toBe(0);
   expect(w.coachItems()).toBe('[]');
-  expect(w.records.recorded).toHaveLength(0);
 }
 
 for (const kind of KINDS) {
@@ -102,8 +101,8 @@ for (const kind of KINDS) {
       for (const telltale of TELLTALES) expect(output).not.toContain(telltale);
     });
 
-    it('the refusals hold also while a person has the review switch on and a record would be written for a good request', async () => {
-      const w = abuseWorld({ reviewOn: true });
+    it('the refusals hold also for a person whose profile still has the old review flag on', async () => {
+      const w = abuseWorld();
       for (const mutation of mutations(kind.valid()).slice(0, 60)) await w.call(kind.path, mutation.body);
       expectUntouched(w);
       expect(w.logs.every((entry) => entry.status === 400)).toBe(true);
@@ -135,7 +134,6 @@ describe('the dial-in rules the schema cannot state: valid ids that are not allo
     expect(response.status).toBe(400);
     expect(w.model.calls).toHaveLength(0);
     expect(w.writes()).toBe(0);
-    expect(w.records.recorded).toHaveLength(0);
   });
 });
 

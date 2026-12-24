@@ -677,7 +677,7 @@ describe.each(STAGES)('stage %s', (stage) => {
     });
 
     it('creates neither CoffeeDB parameter, so a deploy never turns the switch on or off (the one parameter is the tutorials switch, M10-T18)', () => {
-      expect(resources(template, 'AWS::SSM::Parameter').map(([, r]) => r.Properties.Name)).toEqual([`/cupmark/${stage}/tutorials-enabled`, `/cupmark/${stage}/sharing-enabled`, `/cupmark/${stage}/shelf-stats-enabled`, `/cupmark/${stage}/coach-enabled`, `/cupmark/${stage}/coach-review-enabled`]);
+      expect(resources(template, 'AWS::SSM::Parameter').map(([, r]) => r.Properties.Name)).toEqual([`/cupmark/${stage}/tutorials-enabled`, `/cupmark/${stage}/sharing-enabled`, `/cupmark/${stage}/shelf-stats-enabled`, `/cupmark/${stage}/coach-enabled`]);
       const parameters = (template.toJSON() as { Parameters?: Record<string, unknown> }).Parameters ?? {};
       expect(JSON.stringify(parameters)).not.toContain('coffeedb');
       // Not created, not resolved at deploy: the names appear only in the API function's
@@ -710,8 +710,8 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::Logs::LogGroup': 14,
         'AWS::IAM::Role': 17,
         'AWS::Lambda::Function': 14,
-        // The tutorials, sharing, shelf statistics, coach and coach review switches, created off (M10-T18, ADR 0102, ADR 0086, ADR 0078).
-        'AWS::SSM::Parameter': 5,
+        // The tutorials, sharing, shelf statistics and coach switches, created off (M10-T18, ADR 0102, ADR 0086, ADR 0078).
+        'AWS::SSM::Parameter': 4,
         'Custom::CupmarkAppleIdentityProvider': 1,
         'AWS::ApiGatewayV2::Api': 2,
         'AWS::ApiGatewayV2::Authorizer': 2,

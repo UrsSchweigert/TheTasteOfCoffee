@@ -1,7 +1,6 @@
-// Structural tests of the coach's session records (M15-T19; ADR 0078 addendum of 2026-12-09,
-// section 7), as M16-T12 describes for the shelf statistics: the records are never read by an app
-// route, an aggregate or the export; only the review store writes or deletes them; the review key
-// stays inside the profile write and the store. They read the sources.
+// Structural tests of what is left of the coach's session records (M15-T19; ADR 0117): nothing
+// writes or reads one; only the review store deletes them; the review key stays inside the profile
+// write and the store. They read the sources.
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,37 +18,28 @@ const matching = (pattern: RegExp): string[] => files.filter((f) => pattern.test
 const STORE = 'repository/coach-review-repository.ts';
 
 describe('the session records are reachable only through the review store (M15-T19)', () => {
-  it('builds the record keys and names the record prefix in the store and keys.ts alone', () => {
-    // The operator's list (sessions-read.ts) reads the index partition only: it never builds a record key or a review key partition.
-    expect(matching(/\bcoachReviewRecordKey\b|\bcoachReviewPartition\b|\bcoachReviewIndexKey\b|PREFIX\.coachReview\b/)).toEqual([STORE, 'repository/keys.ts']);
-    expect(matching(/\bCOACH_REVIEW_INDEX_PK\b/)).toEqual(['coach/sessions-read.ts', 'repository/keys.ts']);
+  it('builds the record partition and names the record prefix in the store and keys.ts alone', () => {
+    expect(matching(/\bcoachReviewPartition\b|PREFIX\.coachReview\b/)).toEqual([STORE, 'repository/keys.ts']);
     expect(matching(/COACH_REVIEW#|'REC#|`REC#/)).toEqual(['repository/keys.ts']);
-    expect(matching(/\bCOACH_REVIEW_ITEM_TYPE\b|'COACH_REVIEW'/)).toEqual([STORE]);
   });
 
-  it('the store is made in the two Lambda entries only, and imported by nothing else', () => {
-    expect(matching(/new CoachReviewRepository\b/)).toEqual(['handlers/api.ts', 'handlers/coach.ts']);
-    expect(matching(/coach-review-repository/)).toEqual(['handlers/api.ts', 'handlers/coach.ts']);
+  it('nothing writes or lists a record: no index partition, no item type, no review switch and no admin route left (ADR 0117)', () => {
+    expect(matching(/COACH_REVIEW_INDEX_PK|COACH_REVIEW_ITEM_TYPE|'COACH_REVIEW'|COACH_REVIEW_SWITCH|coach-review-enabled|coach_sessions|CoachSession/)).toEqual([]);
+    expect(code(join(SRC, STORE))).not.toMatch(/PutCommand|TransactWriteCommand/);
   });
 
-  it('the store has no read of a record: its public methods are the write and the deletion, and it queries keys only', () => {
+  it('the store is made in the API entry only, and imported by nothing else', () => {
+    expect(matching(/new CoachReviewRepository\b/)).toEqual(['handlers/api.ts']);
+    expect(matching(/coach-review-repository/)).toEqual(['handlers/api.ts']);
+  });
+
+  it('the store has no write and no read of a record: its one public method is the deletion, and it queries keys only', () => {
     const methods = Object.getOwnPropertyNames(CoachReviewRepository.prototype).filter((name) => name !== 'constructor').sort();
-    expect(methods).toEqual(['deleteAllOf', 'record']);
+    expect(methods).toEqual(['deleteAllOf']);
     const store = code(join(SRC, STORE));
     expect(store.match(/new QueryCommand\(/g)).toHaveLength(1);
     expect(store).toMatch(/ProjectionExpression: 'pk, sk'/);
     expect(store).not.toMatch(/ScanCommand|BatchGetCommand|IndexName|gsi1pk = /);
-  });
-
-  it('the operator\'s list is the one reader: made in the admin read Lambda only, a Query on the index partition, no Scan, no write, no review key, no user id', () => {
-    expect(matching(/new CoachSessionReader\b/)).toEqual(['handlers/admin-read.ts']);
-    expect(matching(/coach\/sessions-read/)).toEqual(['admin/read-api.ts', 'handlers/admin-read.ts']);
-    const reader = code(join(SRC, 'coach', 'sessions-read.ts'));
-    expect(reader.match(/new QueryCommand\(/g)).toHaveLength(1);
-    expect(reader).toMatch(/IndexName: 'gsi1'/);
-    expect(reader).not.toMatch(/ScanCommand|BatchGetCommand|PutCommand|UpdateCommand|DeleteCommand|TransactWriteCommand|BatchWriteCommand|GetCommand/);
-    expect(reader).not.toMatch(/COACH_REVIEW_KEY_ATTRIBUTE|coachReviewKey|coachReviewPartition|coachReviewRecordKey|\bUserId\b|userPk|console\.|\blog\(/);
-    expect(reader).not.toMatch(/\.pk\b|\.sk\b|\bpk:|\bsk:/);
   });
 
   it('no app route, aggregate, ranking, nightly job or export can read a record: none of them knows the store, the port or the prefix', () => {
