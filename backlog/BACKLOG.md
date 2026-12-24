@@ -3115,15 +3115,6 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
 Owner decisions, 2026-12-22: (1) the person may ask up to 2 follow-up questions per step (3 typed questions in all), and the coach remembers the earlier exchange of that step; it is forgotten when the step is left. Each follow-up is one more model call, about a quarter more expensive with memory, inside the existing monthly cap (ADR 0115). (2) "How to brew" and "Help me brew" become one screen with the tutorials as the basis, one button: everyone, free too, gets the steps and pictures; paid users also get the question field with follow-ups; no automatic AI text per step, so all 12 requests of a brew are typed questions (ADR 0116). Order: M15-T52 (done, the wording), T62 (the button's name), T53 and T54 (docs, contract), T55, T63 and T56 (backend), T65, T57, T58 and T67 (iOS), T64 (contract tidy-up), T59 (quality cases), T60 and T66 (lawyer and public texts), T61 (dev check).
 
 
-### M15-T64 Contract: `question` is required on the brew step request
-- status: todo
-- owner: contract-keeper
-- batch: alone (contract)
-- depends: M15-T57, M15-T63
-- implements: ADR 0116, "The step-words request is removed" point 4
-- acceptance:
-  - A new contract version lists `question` as required and drops the wording about requests without one; generated zod schemas and Swift types updated; app, backend and infra tests pass with no behaviour change.
-
 ### M15-T66 Docs: public privacy, terms and home pages for the one guide and the memory
 - status: blocked (texts written 2026-12-24; waits for the lawyer, M15-T14; no site upload to prod before that)
 - owner: contract-keeper

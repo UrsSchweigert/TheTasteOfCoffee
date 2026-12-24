@@ -1,4 +1,4 @@
-// The typed brew question (M15-T46, ADR 0109, the tenth free-text exception; openapi.yaml 0.47.0): the optional
+// The typed brew question (M15-T46, ADR 0109, the tenth free-text exception; openapi.yaml 0.47.0, required since 0.55.0): the
 // `question` of CoachBrewStepRequest, request only, never kept, and its register entry.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,9 +23,10 @@ const base = {
 const ok = (question) => validate('CoachBrewStepRequest', { ...base, question });
 const holder = () => app.components.schemas.CoachBrewStepRequest;
 
-test('the field: optional, a string of 1 to 300 characters with the marker and the pinned pattern', () => {
-  assert.ok(!holder().required.includes('question'));
-  assert.deepEqual(validate('CoachBrewStepRequest', base), []);
+test('the field: required, a string of 1 to 300 characters with the marker and the pinned pattern', () => {
+  assert.ok(holder().required.includes('question'));
+  assert.notDeepEqual(validate('CoachBrewStepRequest', base), []);
+  assert.deepEqual(ok('Is my grind too fine?'), []);
   const field = holder().properties.question;
   assert.equal(field.type, 'string');
   assert.equal(field.minLength, 1);
@@ -92,7 +93,7 @@ test('the lint fails when the field is changed: no marker, other limit, other pa
   assertProblem(checkOpenApi(broken((d) => { field(d).minLength = 0; }), context), 'minLength 1');
   assertProblem(checkOpenApi(broken((d) => { field(d).pattern = '^[a-z]{1,300}$'; }), context), 'exactly the pattern');
   assertProblem(checkOpenApi(broken((d) => { delete field(d).pattern; }), context), 'needs exactly the pattern');
-  assertProblem(checkBrewQuestion(broken((d) => { d.components.schemas.CoachBrewStepRequest.required.push('question'); })), 'must stay optional');
+  assertProblem(checkBrewQuestion(broken((d) => { const holderSchema = d.components.schemas.CoachBrewStepRequest; holderSchema.required = holderSchema.required.filter((name) => name !== 'question'); })), 'must stay required');
   assertProblem(checkBrewQuestion(broken((d) => { field(d).readOnly = true; })), 'takes no readOnly');
   assertProblem(checkBrewQuestion(broken((d) => { field(d).enum = ['a']; })), 'takes no enum');
   assertProblem(checkOpenApi(broken((d) => { field(d)['x-free-text'] = 'feedback'; }), context), 'x-free-text');

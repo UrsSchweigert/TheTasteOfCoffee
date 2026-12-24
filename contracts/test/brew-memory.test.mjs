@@ -18,6 +18,7 @@ const assertProblem = (problems, fragment) =>
   assert.ok(problems.some((p) => p.includes(fragment)), `expected a problem containing "${fragment}", got:\n${problems.join('\n') || '(none)'}`);
 const request = {
   vocabulary_version: 7, language: 'en', method: 'v60', step: 'bloom', step_index: 1, step_total: 6, elapsed_seconds: 45,
+  question: 'Is my grind too fine?',
 };
 const answer = {
   topic: 'preparation', brew_session: '01HZX3Q5N7M2K8R4T6V9W0ABCD', steps_left: 11, language: 'en',
@@ -51,11 +52,12 @@ test('the descriptions say what memory requires, when it comes back and that the
   const route = flat(app.paths['/coach/brew_steps'].post.description);
   for (const text of [route, flat(schema('CoachBrewStepRequest').description)]) {
     assert.match(text, /typed questions only/);
-    assert.match(text, /without question is a 400/);
+    assert.match(text, /question is required \(since 0\.55\.0\)/);
+    assert.doesNotMatch(text, /without question/);
     assert.match(text, /without brew_session may have any step_index/);
   }
-  assert.match(flat(schema('CoachBrewStepRequest').properties.memory.description), /requires question and brew_session/);
-  assert.match(flat(schema('CoachBrewStep').properties.memory.description), /had a question, the answer has a text and the request carried fewer than 2/);
+  assert.match(flat(schema('CoachBrewStepRequest').properties.memory.description), /requires brew_session/);
+  assert.match(flat(schema('CoachBrewStep').properties.memory.description), /only when the answer has a text and the request carried fewer than 2/);
 });
 
 test('the lint fails when a memory field is changed', () => {

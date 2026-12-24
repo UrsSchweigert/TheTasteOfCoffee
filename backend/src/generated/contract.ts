@@ -1337,7 +1337,7 @@ export const CoachBrewStepRequestSchema = z.strictObject({
   brew_time_s: BrewTimeSSchema.optional(),
   machine_strength: MachineStrengthSchema.optional(),
   machine_amount: MachineAmountSchema.optional(),
-  question: z.string().regex(new RegExp('^[^\\s\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069](?:[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*[^\\s\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069])?$', 'u')).refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 300, { error: 'Too long' }).optional(),
+  question: z.string().regex(new RegExp('^[^\\s\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069](?:[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*[^\\s\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069])?$', 'u')).refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 300, { error: 'Too long' }),
   memory: z.string().regex(new RegExp('^[A-Za-z0-9_-]+$', 'u')).refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 12000, { error: 'Too long' }).optional(),
 });
 export type CoachBrewStepRequest = z.infer<typeof CoachBrewStepRequestSchema>;

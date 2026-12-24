@@ -165,7 +165,7 @@ export const CURATED_PUBLISHED_TEXT = [
   { schema: 'CuratedMaker', property: 'name', maxLength: 60 },
 ];
 /**
- * 5b. The typed brew question (ADR 0109, the tenth free-text exception, since 0.47.0): the optional `question` of
+ * 5b. The typed brew question (ADR 0109, the tenth free-text exception, since 0.47.0): the required `question` of
  *    CoachBrewStepRequest, request only, never kept. Marked `x-free-text: brew_question`, 1 to 300 code points, and
  *    unlike the other typed text it carries a pattern (BREW_QUESTION.pattern, pinned here) that refuses control
  *    characters, line separators, bidirectional override characters and edge white space, which the other
@@ -1038,7 +1038,7 @@ export function checkFeedbackText(doc) {
  * The typed brew question (ADR 0109, the tenth free-text exception, since 0.47.0). Fails if
  * - `x-free-text: brew_question` sits anywhere but on BREW_QUESTION's field, or the field loses it;
  * - the field is not a string with minLength 1, BREW_QUESTION.maxLength and exactly BREW_QUESTION.pattern, or
- *   carries enum, format, readOnly, contentMediaType or `x-free-text-from`, or is required;
+ *   carries enum, format, readOnly, contentMediaType or `x-free-text-from`, or is not required;
  * - any response (every status, components.responses, webhooks), parameter, callback or schema the CSV export
  *   flattens reaches it: the question is never returned or exported;
  * - any request body but the JSON body of POST /coach/brew_steps reaches it, or that route takes another body.
@@ -1075,7 +1075,7 @@ export function checkBrewQuestion(doc) {
       if (key in node) problems.push(`${expected}: the brew question takes no ${key} (it is request-only typed text)`);
     }
   }
-  if ((doc?.components?.schemas?.[holder]?.required ?? []).includes(property)) problems.push(`components/schemas/${holder}: ${property} must stay optional`);
+  if (!(doc?.components?.schemas?.[holder]?.required ?? []).includes(property)) problems.push(`components/schemas/${holder}: ${property} must stay required`);
 
   const reaches = (start) => {
     const seen = new Set();

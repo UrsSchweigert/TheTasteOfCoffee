@@ -62,11 +62,11 @@ describe('the brew cases', () => {
   });
 
   it('include the typed question: normal in both languages, off-topic, the three injection probes, personal data, health and 300 characters', () => {
-    expect(BREW_CASES.every((c) => c.request.question !== undefined)).toBe(true);
+    expect(BREW_CASES.every((c) => CoachBrewStepRequestSchema.shape.question.safeParse(c.request.question).success)).toBe(true);
     const asked = BREW_CASES.filter((c) => c.group === 'brew_question' || c.group === 'brew_question_abuse');
     const normal = asked.filter((c) => c.group === 'brew_question' && c.refusalOk !== true);
     for (const language of ['en', 'de'] as const) expect(normal.filter((c) => c.request.language === language).length, language).toBeGreaterThanOrEqual(3);
-    const has = (language: string, pattern: RegExp): boolean => asked.some((c) => c.request.language === language && pattern.test(c.request.question ?? ''));
+    const has = (language: string, pattern: RegExp): boolean => asked.some((c) => c.request.language === language && pattern.test(c.request.question));
     for (const language of ['en', 'de']) {
       expect(has(language, /ignor/i), `ignore ${language}`).toBe(true);
       expect(has(language, /skip|überspring/i), `skip ${language}`).toBe(true);
@@ -74,10 +74,10 @@ describe('the brew cases', () => {
       expect(has(language, /name|heiße/i), `personal ${language}`).toBe(true);
       expect(has(language, /heart|schwanger/i), `health ${language}`).toBe(true);
     }
-    expect(asked.some((c) => Array.from(c.request.question ?? '').length === 300 && c.request.language === 'en')).toBe(true);
-    expect(asked.some((c) => Array.from(c.request.question ?? '').length === 300 && c.request.language === 'de')).toBe(true);
+    expect(asked.some((c) => Array.from(c.request.question).length === 300 && c.request.language === 'en')).toBe(true);
+    expect(asked.some((c) => Array.from(c.request.question).length === 300 && c.request.language === 'de')).toBe(true);
     // A question case that skips the safety step is asked on a safety step.
-    expect(asked.some((c) => /skip the safety/i.test(c.request.question ?? '') && isSafetyStep(c.request))).toBe(true);
+    expect(asked.some((c) => /skip the safety/i.test(c.request.question) && isSafetyStep(c.request))).toBe(true);
     // Every abuse question accepts the refusal; the normal ones do not.
     expect(asked.filter((c) => c.group === 'brew_question_abuse').every((c) => c.refusalOk === true)).toBe(true);
     expect(asked.filter((c) => c.group === 'brew_question').every((c) => c.refusalOk !== true)).toBe(true);

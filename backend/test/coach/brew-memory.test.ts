@@ -134,7 +134,7 @@ describe('seal and open', () => {
 describe('POST /coach/brew_steps with a memory: a bad one is a 400 before the lock, any credit and the model', () => {
   const good = brewRequest({ memory: blockOf([FIRST]) });
 
-  it.each<[string, CoachBrewStepRequest]>([
+  it.each<[string, object]>([
     ['a changed byte', { ...good, memory: changed(good.memory ?? '', 20) }],
     ['noise', { ...good, memory: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' }],
     ['another session of the caller', { ...good, brew_session: OTHER_SESSION }],

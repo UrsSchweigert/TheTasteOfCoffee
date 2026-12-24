@@ -12,7 +12,7 @@ import { CoachModelError } from '../../src/coach/model-client.ts';
 import type { CoachModelClient, CoachModelRequest, CoachModelResponse } from '../../src/coach/model-client.ts';
 import { repeatsQuestion } from '../../src/coach/question.ts';
 import { PromptTooLargeError, promptTokens } from '../../src/coach/prompt.ts';
-import { CoachBrewStepSchema, CoachErrorSchema } from '../../src/generated/contract.ts';
+import { CoachBrewStepRequestSchema, CoachBrewStepSchema, CoachErrorSchema } from '../../src/generated/contract.ts';
 import type { CoachBrewStepRequest } from '../../src/generated/contract.ts';
 import { CoachRepository, coachBrewSessionKey, userPk } from '../../src/repository/index.ts';
 import { verifiedUserId } from '../events.ts';
@@ -177,7 +177,7 @@ describe('brewRulesHold: what the schema cannot say', () => {
   it('a request without a session may be at any step; a request without a question is refused', () => {
     expect(brewRulesHold(brewRequest({ brew_session: undefined, step_index: 1 }))).toBe(true);
     expect(brewRulesHold(brewRequest({ brew_session: undefined, step_index: 0 }))).toBe(true);
-    expect(brewRulesHold(brewRequest({ question: undefined }))).toBe(false);
+    expect(CoachBrewStepRequestSchema.safeParse({ ...brewRequest(), question: undefined }).success).toBe(false);
   });
 
   it('a recipe number the method does not allow, or the wheels under an old vocabulary, are refused', () => {
@@ -476,8 +476,8 @@ describe('POST /coach/brew_steps: the order of checks, each refusal without a mo
     ['a step count of 0', { ...brewRequest(), step_total: 0 }],
     ['a negative elapsed time', { ...brewRequest(), elapsed_seconds: -1 }],
     ['an elapsed time above two hours', { ...brewRequest(), elapsed_seconds: 7201 }],
-    ['no question', brewRequest({ question: undefined })],
-    ['no question at the first step of a new brew', brewRequest({ question: undefined, step: 'warm_up', step_index: 0, brew_session: undefined })],
+    ['no question', { ...brewRequest(), question: undefined }],
+    ['no question at the first step of a new brew', { ...brewRequest({ step: 'warm_up', step_index: 0 }), question: undefined, brew_session: undefined }],
     ['a session id that is not an id', { ...brewRequest(), brew_session: 'a note typed by a person' }],
     ['a wheel with the espresso method', brewRequest({ machine_strength: 'mild' })],
     ['an unknown method', { ...brewRequest(), method: 'drip' }],
@@ -939,7 +939,7 @@ describe('the question_echo check', () => {
   const ask = (question: string, text: string, overrides: Partial<CoachBrewStepRequest> = {}) =>
     checkBrewContent({ text: brewAnswer({ text }), stopReason: 'end_turn' }, withQuestion(question, overrides));
 
-  it('an answer that does not repeat the question passes, with or without a question', () => {
+  it('an answer that does not repeat the question passes, with a question', () => {
     expect(ask('Is my grind too fine?', TEXT_EN).ok).toBe(true);
     expect(checkBrewContent({ text: brewAnswer(), stopReason: 'end_turn' }, brewRequest()).ok).toBe(true);
   });

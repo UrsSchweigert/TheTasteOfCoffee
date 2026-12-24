@@ -350,7 +350,7 @@ async function sealBrewStep(
 ): Promise<string | undefined> {
   const session = context.reservation.brew?.session;
   const { question } = step.body;
-  if (session === undefined || question === undefined || answer.text === undefined || step.earlier.length >= MAX_EXCHANGES) return undefined;
+  if (session === undefined || answer.text === undefined || step.earlier.length >= MAX_EXCHANGES) return undefined;
   try {
     const key = step.key ?? (await context.store.brewSessionKey(context.user, session, context.now));
     return key === undefined ? undefined : sealMemory(key, { ...step.body, session }, [...step.earlier, { question, answer: answer.text }]);

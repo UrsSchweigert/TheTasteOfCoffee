@@ -326,6 +326,7 @@ const brewStepProblems = (body) => {
 const brewRequest = {
   vocabulary_version: 7, language: 'en', method: 'v60', step: 'bloom', step_index: 3, step_total: tutorials.v60.length, elapsed_seconds: 45,
   brew_session: '01HZX3Q5N7M2K8R4T6V9W0ABCD', dose_dg: 150, water_g: 250, water_temp_c: 94, grind_normalised: 5, brew_time_s: 170,
+  question: 'Is my grind too fine?',
 };
 const brewAnswer = {
   topic: 'preparation', text: 'Pour just enough water to wet all the grounds.', brew_session: '01HZX3Q5N7M2K8R4T6V9W0ABCD', steps_left: 9,
@@ -366,7 +367,7 @@ test('the brew step request: the fields, closed, ids and bounded numbers only', 
     'dose_dg', 'water_g', 'water_temp_c', 'grind_normalised', 'brew_time_s', 'machine_strength', 'machine_amount', 'question',
     'memory', // 0.54.0, ADR 0115: the sealed block, test/brew-memory.test.mjs
   ]);
-  assert.deepEqual(schema.required, ['vocabulary_version', 'language', 'method', 'step', 'step_index', 'step_total', 'elapsed_seconds']);
+  assert.deepEqual(schema.required, ['vocabulary_version', 'language', 'method', 'step', 'step_index', 'step_total', 'elapsed_seconds', 'question']);
   assert.deepEqual(brewStepProblems(brewRequest), []);
   assert.deepEqual(brewStepProblems(firstStepOf('v60')), []);
   assert.deepEqual(brewStepProblems({ ...firstStepOf('fully_automatic'), machine_strength: 'strong', machine_amount: 'coffee', dose_dg: undefined, water_g: undefined, grind_normalised: undefined }), []);
