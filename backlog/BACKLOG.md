@@ -3570,7 +3570,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - An integration test (the existing DynamoDB Local harness, skipped without the endpoint) runs reserve, extend and settle of the coach repository against the real condition expressions, including the global cap, the tombstone and a stale raised lock. It must have run once, and the owner told, before the retry is relied on in prod.
 
 ### M15-T34 Contract and backend: show the coach's content drops on the admin review page
-- status: todo
+- status: superseded (ADR 0117: the session review is removed, M22-T21 to T24)
 - owner: contract-keeper
 - batch: alone (contract first, then backend-engineer and the admin page)
 - depends: M15-T33
@@ -3580,7 +3580,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - Tests in contracts, backend and the admin page; no model text is stored for a dropped answer beyond what the review record holds today.
 
 ### M15-T22 Admin contract and backend: shop sessions in the coach review
-- status: todo
+- status: superseded (ADR 0117: the session review is removed, M22-T21 to T24)
 - owner: contract-keeper, then backend-engineer
 - batch: alone
 - depends: M15-T17
@@ -4649,7 +4649,7 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 - M22-F1 Server-side refusal: refuse uploads and community reads for a person without all three answers (403 `consent_required`); needs a decision (cost: one profile read per request, small) and the lawyer's view; before any prod go.
 - M22-F2 Coach credits on the plans page and top-ups: needs its own ADR and the owner's cost decision.
 - M22-F3 Remove the superseded M20 parts: `sharing_opt_out`, the computed `sharing` object, the entitlement-based rule, the paid opt-out row, the lapse and tester notices, onboarding screen two, `SharingSyncState`, the `sharingAlwaysOn` switch; a contract change (major or deprecation step) and a migration; after the lawyer's answer.
-- M22-F4 The rating plus typed reason that replaces the opt-in coach session review (`consent.coach_review`): a new text exception, needs an owner decision, an ADR and a register entry in one change (invariant 1).
+- M22-F4 The rating plus typed reason that replaces the opt-in coach session review (`consent.coach_review`): decided and planned, ADR 0117, tasks M22-T21 to M22-T37 below.
 - M22-F5 The 5-rater change is M21 (not repeated here; M22 text tasks depend on it).
 - M22-F6 Prod: pages, App Privacy answers, both switches (M20-T13, extended to this text).
 - M22-F7 Backend (after M22-T6): `GET /profile` reads the sharing switch with the three-state reader (unread vs off, like the nightly job's `sharingSwitchReading`) and answers 503 on unread instead of leaving the agreements out, so a failed SSM read never looks like a switch that is off; test. Done: contract 0.53.0 declares the 503 `ProfileUnavailable` on `GET` and `PUT /profile`; the API reads the switch with a cached three-state reader (`unread` is never kept) and both routes answer 503 on unread, the PUT before it writes.
@@ -4664,6 +4664,205 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 - acceptance:
   - Before the app goes live in prod (M20-T13, the owner's go), every statement of `site/` (privacy, terms, home, offers, roasters) is checked once against the dev build and against `contracts/free-text-exceptions.json`: three sharing boxes, the minimum of 5 (M21), the AI terms sheet, the coach rating with the skippable typed reason (its ADR, register entry and contract field: M22-F4), the offers switch and the Werbung label.
   - The retention period of the coach rating and reason (proposal: 12 months at most, like the feedback message) is decided in the ADR and the privacy text says the same.
+
+## M22 addition: the coach rating replaces the session review (ADR 0117; owner 2026-12-21 and 22)
+
+Part A removes the review (M22-T21 to T24, T32 to T34, T36). Part B builds the rating (M22-T25 to T31). Both are built dark and in dev only; prod stays off until M15-T14 and M15-T15. No task deletes stored data: old review records expire by their own time limit.
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| alone (admin page) | M22-T21 | old view out first |
+| alone (contract, review removal) | M22-T22, T23, T24 | one pull request: the route leaves contract, backend and infra together |
+| alone (contract, rating) | M22-T25 | contract, register, CLAUDE.md, docs |
+| rating-server | M22-T26, T27, T28, T29 | backend, infra, admin page |
+| ios-rating | M22-T30, T31, T32 | one macOS run, one What's new entry |
+| alone (sync) | M22-T33 | store and sync |
+| alone (docs) | M22-T34 | pages and lawyer checklist |
+| alone (dev rollout) | M22-T35 | lead |
+| alone (backend, later) | M22-T36 | 31 days after the removal is deployed |
+| alone (human) | M22-T37 | owner phone check |
+
+If a parity test between contract, backend and infra fails for M22-T25 alone, T26 to T28 join its pull request.
+
+### M22-T21 Admin page: remove the "Coach sessions" view
+- status: todo
+- owner: backend-engineer
+- batch: alone (admin page)
+- depends: none
+- implements: ADR 0117 "The old review" point 1
+- acceptance:
+  - The view, its probe, its API client and parser are gone; the page never calls `/admin/coach_sessions`; a test shows no such request on load or navigation.
+  - The admin tests and `backend/test/admin/coach-sessions-page-pins.test.ts` (which imports the page) are removed or adjusted; `admin/README.md` updated; admin and backend tests pass.
+
+### M22-T22 Contract: remove the session review list, deprecate `coach_review`
+- status: blocked (needs the owner's yes to the reworded sentences of exceptions 5 and 10, ADR 0117)
+- owner: contract-keeper
+- batch: alone (contract, review removal)
+- depends: M22-T21
+- implements: ADR 0117 "The old review"; CLAUDE.md invariant 1
+- needs: human (owner): confirm the two rewordings in ADR 0117; the lead edits CLAUDE.md in this pull request.
+- acceptance:
+  - `GET /admin/coach_sessions`, its parameters and schemas are gone from `contracts/admin.openapi.yaml` and `contracts/lib/admin.mjs`; `contracts/test/coach-sessions.test.mjs` is removed; admin version bumped.
+  - `consent.coach_review` in `contracts/openapi.yaml` stays accepted, described as deprecated and ignored; the export column stays; a contract test shows a profile with it still validates.
+  - Register: `coach_answer_text` loses the admin path and the session-review wording (`subject`, note, `visible_to`); `brew_question` no longer names the review; register tests and `scripts/check-no-free-text.sh` pass.
+  - CLAUDE.md exceptions 5 and 10 read as in ADR 0117; ADR 0078 gets one line pointing to 0117; `contracts/README.md` updated; docs/04, docs/05 and docs/06 no longer describe the review as part of the app; M15-T15's note says the sample read uses the evaluation report.
+
+### M22-T23 Backend: stop writing and reading session records
+- status: todo
+- owner: backend-engineer
+- batch: alone (contract, review removal)
+- depends: M22-T22
+- implements: ADR 0117 "The old review" points 1 and 2
+- acceptance:
+  - No coach route writes a record, whatever `coach_review` or the switch says (test with both on); the reader, the admin handler, the record writer and the review switch reader are removed.
+  - Deletion of records on switch-off and on account deletion still works (existing tests stay); no code deletes records for any other reason.
+  - `npm test` passes in `backend/`.
+
+### M22-T24 Infra: remove the review switch and the admin list grants
+- status: todo
+- owner: infra-engineer
+- batch: alone (contract, review removal)
+- depends: M22-T23
+- implements: ADR 0117 "The old review" point 4
+- acceptance:
+  - The route, the parameter `coach-review-enabled`, its environment variables and read grants, the coach role's `COACH_REVIEW#` put grant and the admin read grant for it are gone; tests in `infra/test` show it; the guards list is updated.
+  - The API role keeps exactly what record deletion needs until M22-T36.
+  - `npm test` and `cdk synth` pass. The pull request says that a dev deploy removes one Cupmark-owned switch parameter and no data; prod keeps its usual approval.
+
+### M22-T25 Contract: the coach rating, the eleventh register entry, export and admin list
+- status: blocked (needs the owner's yes to the sentence of exception 11, ADR 0117)
+- owner: contract-keeper
+- batch: alone (contract, rating)
+- depends: M22-T22
+- implements: ADR 0117 "What is sent" and "Server"; CLAUDE.md invariant 1; pattern of ADR 0043 and 0048
+- needs: human (owner): confirm the sentence of exception 11 and "eleven"; the lead edits CLAUDE.md in this pull request.
+- acceptance:
+  - `POST /coach/ratings` with exactly `surface`, `rating`, `method` (optional), `vocabulary_version`, `reason` (optional, `maxLength` 300, pattern refusing control characters except newline, marked `x-free-text: coach_rating_reason`); `additionalProperties: false`; answers 204, 400, 401, 429, 503. Tests: 300 code points pass, 301 and empty fail, a reason with `helpful` fails validation, unknown surface, rating, method and field fail; no response schema has the reason.
+  - `GET /admin/coach_ratings` (admin contract, paged, no user id, no counts): day, surface, rating, method, model id, reason marked as typed text.
+  - CSV export: item type `coach_rating`, columns `coach_surface` and `coach_rating`, the reason in `message`; additive version bump.
+  - Register: two entries with `exception_number` 11 (request, and the admin view as for feedback), limit 300, `files` empty until M22-T30; register schema, description, lint and `scripts/check-no-free-text.sh` allow exactly this field; generated zod and Swift types regenerated.
+  - CLAUDE.md gets exception 11 as in ADR 0117; docs/04 (when the app asks, the notes), docs/05 (route, item, 12 months, never logged) and docs/06 (cost line) updated.
+
+### M22-T26 Backend: store a rating, with export and account deletion
+- status: todo
+- owner: backend-engineer
+- batch: rating-server
+- depends: M22-T25, M22-T23
+- implements: ADR 0117 "Server"; invariant 3
+- acceptance:
+  - The item is stored under the token's user with day, model id and `expires_at` = start of the day plus 12 months; no time of day, app version or device id; the request cannot name a user.
+  - The reason is trimmed and checked like the feedback message (refused characters, lone surrogates); the 11th rating of a UTC day is 429; coach switch not exactly `on` or unreadable is 503 with nothing written; a deleted account is 401.
+  - The export holds the caller's unexpired rows only (formula-injection quoting as for feedback); account deletion removes them; tests for both.
+  - A test captures the logs and finds no reason text and no rating beside a user id; a structural test shows the nightly job, aggregates and coach prompt code never read `COACH_RATING`.
+
+### M22-T27 Backend: the operator's rating list
+- status: todo
+- owner: backend-engineer
+- batch: rating-server
+- depends: M22-T26
+- implements: ADR 0117 "Server", admin; ADR 0048
+- acceptance:
+  - `GET /admin/coach_ratings` behind the operator check (an app token is refused), newest day first, paged, expired items skipped, no user id or key in the response (test on the raw body).
+
+### M22-T28 Infra: the rating routes, the switch read and the grants
+- status: todo
+- owner: infra-engineer
+- batch: rating-server
+- depends: M22-T25, M22-T27
+- implements: ADR 0117 "Server"; docs/05 IAM
+- acceptance:
+  - Both routes exist with their authorizers and the usual throttling; the API function can read `coach-enabled` (that parameter only); the admin read role's leading keys gain `COACH_RATING#ALL` and nothing else.
+  - No new table, index, function or other resource; guards, IAM-from-code tests, `npm test` and `cdk synth` pass.
+
+### M22-T29 Admin page: the "Coach ratings" view
+- status: todo
+- owner: backend-engineer
+- batch: rating-server
+- depends: M22-T27
+- implements: ADR 0117 "Server", admin; ADR 0048
+- acceptance:
+  - A read-only list with day, surface, rating, method, model and reason, no total or average, a line saying not to copy or share entries; a test with markup in the reason shows it as text; an empty list and a 403 are handled.
+
+### M22-T30 iOS: rating model, reason sheet, and rating on the Explain card and shop help
+- status: todo
+- owner: ios-engineer
+- batch: ios-rating
+- depends: M22-T25
+- implements: ADR 0117 "When a conversation is done", "What is sent", "Screen texts"
+- acceptance:
+  - Under a shown Explain answer and shop text: Helpful and Not helpful; none under `not_coffee` or a failure; asked once per answer.
+  - Helpful sends one request at once; Not helpful opens the sheet with `ios/Cupmark/Coach/CoachRatingReasonField.swift` (the only new typed control; 300 limit with counter), Send and Skip; Skip or dismissal sends the rating without reason; a failed send says so and can be retried while open.
+  - The four notes of "Screen texts" are visible, en and de (du), also in local-only mode, where the request is still sent (test); nothing is written to the store or outbox (test); the draft is cleared in the background.
+  - The register entry names the file; `scripts/check-no-free-text.sh`, VoiceOver and Dynamic Type audit, unit tests, UI tests of both surfaces and the smoke set pass. Carries the batch's What's new entry.
+
+### M22-T31 iOS: ask at the end of How to brew
+- status: todo
+- owner: ios-engineer
+- batch: ios-rating
+- depends: M22-T30
+- implements: ADR 0117 "When a conversation is done"
+- acceptance:
+  - Close and Done after at least one answer with text show the sheet once, then the guide closes whatever the choice; "Not now" sends nothing.
+  - Without such an answer (free person, no question, only `not_coffee` or failures) the guide closes at once; a step change never asks.
+  - The request has surface `brew_guide` and the method id only; unit and UI tests, smoke set pass.
+
+### M22-T32 iOS: remove the review switch from onboarding and Settings
+- status: todo
+- owner: ios-engineer
+- batch: ios-rating
+- depends: M22-T23
+- implements: ADR 0117 "The old review" point 3
+- acceptance:
+  - No review switch or its texts in onboarding or Settings; unused strings removed; the walkthrough and Settings layout tests are updated; unit tests, UI tests of both screens and the smoke set pass. No store or sync change.
+
+### M22-T33 iOS store and sync: stop sending and reading `coach_review`
+- status: todo
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M22-T32
+- implements: ADR 0117 "The old review" point 3
+- acceptance:
+  - `PUT /profile` never carries `coach_review` and a pull ignores it; the stored property stays in the schema, unused (no new schema version); the coach consent behaves as before (sync tests); unit tests and smoke set pass.
+
+### M22-T34 Pages and lawyer checklist: rating in, review out
+- status: todo
+- owner: backend-engineer
+- batch: alone (docs)
+- depends: M22-T25
+- implements: ADR 0117 "For the lawyer"; M22-T19
+- acceptance:
+  - Drafts of site/privacy and site/de/privacy (and terms where they speak of the coach) describe the rating, the reason, Mokiva Team, 12 months, export and deletion; no sentence offers or describes the session review; `scripts/site.test.mjs` and `scripts/lawyer-preview-texts.test.mjs` pass.
+  - `docs/design/privacy-lawyer-checklist.md` has the questions of ADR 0117 and the old review questions are marked closed.
+  - Nothing is uploaded to prod before the lawyer's answer (M15-T14).
+
+### M22-T35 Dev rollout of the rating
+- status: todo
+- owner: backend-engineer (run by the lead session under ADR 0054)
+- batch: alone (dev rollout)
+- depends: M22-T24, M22-T28, M22-T29, M22-T31, M22-T33
+- implements: ADR 0054; ADR 0117
+- acceptance:
+  - Dev is deployed (lead approves); one test rating with a made-up reason appears on the admin page and in that account's export, and no reason text is in the logs; no new session record appears; the deploy date is written here (it starts M22-T36's 31 days).
+  - No prod deploy, no prod switch.
+
+### M22-T36 Backend and infra: remove the leftover review record deletion
+- status: blocked (not before 31 days after the dev deploy of M22-T35, so every old record has expired)
+- owner: backend-engineer, then infra-engineer for the grant
+- batch: alone (backend, later)
+- depends: M22-T35
+- implements: ADR 0117 "The old review" point 2
+- acceptance:
+  - A dev check finds no `COACH_REVIEW#` item (read only; if one is left, stop and ask the owner); the repository, the review key handling, the calls on profile write and account deletion and the remaining grant are removed; account deletion and profile tests pass; `npm test` in both, `cdk synth`.
+
+### M22-T37 Human: check the rating on the phone
+- status: blocked (waits for M22-T35; owner action)
+- owner: human
+- batch: alone (human)
+- depends: M22-T35
+- implements: ADR 0117
+- needs: human (owner): create the dev build when the lead says so (newest full UI run green), with the coach switch on in dev; one `human` issue with the checklist.
+- acceptance:
+  - The issue is ticked: rate from How to brew, Explain and shop help; Skip and Send; once in local-only mode; the entries are on the admin page without a name; no review switch anywhere.
 
 ### M7-T167 iOS: keep the curated name of a coffee added from its community page
 - status: todo
