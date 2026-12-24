@@ -255,7 +255,6 @@ final class AgreementsStoreTests: XCTestCase {
         try store.setSharingAnswers(SharingAnswers(communityNumbers: true, shelfStatistics: true, roasterTalks: true), version: 1)
 
         try store.setAICoachConsent(true)
-        try store.setCoachReviewConsent(true)
         try store.setProfile(API.Profile(locale: .de, consent: API.Consent(contributeToAggregates: false)))
 
         let profile = try XCTUnwrap(try store.profile())
@@ -335,7 +334,7 @@ final class AgreementsStoreTests: XCTestCase {
         var profile = try XCTUnwrap(try store.profile())
         XCTAssertEqual(profile.aiCoach, true)
         XCTAssertEqual(profile.aiTermsVersion, 1)
-        XCTAssertEqual(profile.coachReview, true, "the session review is a separate consent")
+        XCTAssertNil(profile.coachReview, "the server's session-review value is not read (ADR 0117)")
         XCTAssertNil(profile.agreementsVersion)
         XCTAssertNil(profile.aiTermsAt, "the date is the server's")
         try settle(store)

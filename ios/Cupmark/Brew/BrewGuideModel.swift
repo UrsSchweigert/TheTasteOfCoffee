@@ -127,6 +127,10 @@ final class BrewGuideModel {
     private(set) var isRequesting = false
     /// The yes is written and has not reached the server yet: the field is there, Ask waits.
     private(set) var isSettling = false
+    /// An answer with a text was on screen in this visit of the guide; then the guide asks for a rating once when it is
+    /// closed (ADR 0117).
+    private var hasShownTextAnswer = false
+    private var hasAskedRating = false
     /// The questions asked per step index, for the life of the guide.
     private var asked: [Int: Int] = [:]
     private var stepsLeft: Int?
@@ -246,6 +250,9 @@ final class BrewGuideModel {
     func show(step: Int) {
         guard step != index, step >= 0, step < stepCount else { return }
         index = step
+        if case .text? = questionAnswers[step] {
+            hasShownTextAnswer = true
+        }
         forgetMemory()
     }
 
@@ -261,6 +268,15 @@ final class BrewGuideModel {
     private func forgetMemory() {
         memory = nil
         visit += 1
+    }
+
+    // MARK: - The rating
+
+    /// The rating to ask for as the guide is closed: once, and only when an answer with a text was shown. Nil otherwise.
+    func takeRating() -> CoachRatingModel? {
+        guard hasShownTextAnswer, !hasAskedRating, let service else { return nil }
+        hasAskedRating = true
+        return CoachRatingModel(surface: .brewGuide, method: method, vocabularyVersion: requestVocabularyVersion, service: service)
     }
 
     // MARK: - The consent
@@ -392,6 +408,9 @@ final class BrewGuideModel {
                 questionAnswers[step] = .notCoffee
             } else if let text = CoachAnswerText.usable(answer.text) {
                 questionAnswers[step] = .text(text)
+                if step == index {
+                    hasShownTextAnswer = true
+                }
             }
         case .refused(let refusal):
             switch refusal {

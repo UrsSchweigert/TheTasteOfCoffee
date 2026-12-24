@@ -171,8 +171,7 @@ final class ConsentSettingsTests: XCTestCase {
         let rows = SettingsLayout.rows(in: .privacy, previewSwitch: on)
         XCTAssertEqual(rows.filter { $0 == .consent }.count, 1, "the sharing group stands once")
         XCTAssertFalse(rows.contains(.shelfStatistics), "the shelf statistics switch is replaced")
-        XCTAssertEqual(rows.firstIndex(of: .coachReview), rows.firstIndex(of: .coach).map { $0 + 1 })
-        XCTAssertEqual(Set(rows), [.consent, .coach, .coachReview, .notes, .signOut, .deleteAccount])
+        XCTAssertEqual(Set(rows), [.consent, .coach, .notes, .signOut, .deleteAccount])
         for group in SettingsLayout.groups where group != .privacy {
             XCTAssertEqual(SettingsLayout.rows(in: group, previewSwitch: on), SettingsLayout.rows(in: group))
         }
@@ -182,7 +181,7 @@ final class ConsentSettingsTests: XCTestCase {
         for group in SettingsLayout.groups {
             XCTAssertEqual(SettingsLayout.rows(in: group, previewSwitch: off), SettingsLayout.rows(in: group))
         }
-        XCTAssertEqual(SettingsLayout.rows(in: .privacy), [.consent, .shelfStatistics, .coach, .coachReview, .notes, .signOut, .deleteAccount])
+        XCTAssertEqual(SettingsLayout.rows(in: .privacy), [.consent, .shelfStatistics, .coach, .notes, .signOut, .deleteAccount])
     }
 
     // MARK: - The Deals row and the label

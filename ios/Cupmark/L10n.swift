@@ -285,6 +285,27 @@ enum L10n {
     static func coachCreditsLeftOther(_ count: String, bundle: Bundle = .main) -> String { String(localized: "coach.credits_left.other \(count)", bundle: bundle) }
     static var coachExplainButton: LocalizedStringKey { "coach.explain.button" }
     static var coachExplainHint: LocalizedStringKey { "coach.explain.hint" }
+    static var coachFeedbackClose: LocalizedStringKey { "coach.feedback.close" }
+    static var coachFeedbackFailedLimit: LocalizedStringKey { "coach.feedback.failed.limit" }
+    static var coachFeedbackFailedOffline: LocalizedStringKey { "coach.feedback.failed.offline" }
+    static var coachFeedbackFailedOther: LocalizedStringKey { "coach.feedback.failed.other" }
+    static var coachFeedbackHelpful: LocalizedStringKey { "coach.feedback.helpful" }
+    static var coachFeedbackNotHelpful: LocalizedStringKey { "coach.feedback.not_helpful" }
+    static var coachFeedbackNotNow: LocalizedStringKey { "coach.feedback.not_now" }
+    static var coachFeedbackNoteCommunity: LocalizedStringKey { "coach.feedback.note.community" }
+    static var coachFeedbackNotePersonal: LocalizedStringKey { "coach.feedback.note.personal" }
+    static var coachFeedbackNoteRetention: LocalizedStringKey { "coach.feedback.note.retention" }
+    static var coachFeedbackNoteTeam: LocalizedStringKey { "coach.feedback.note.team" }
+    static var coachFeedbackQuestion: LocalizedStringKey { "coach.feedback.question" }
+    static func coachFeedbackReasonCount(_ typed: String, _ limit: String, bundle: Bundle = .main) -> String { String(localized: "coach.feedback.reason.count \(typed) \(limit)", bundle: bundle) }
+    static var coachFeedbackReasonHint: LocalizedStringKey { "coach.feedback.reason.hint" }
+    static var coachFeedbackReasonLabel: LocalizedStringKey { "coach.feedback.reason.label" }
+    static var coachFeedbackReasonTitle: LocalizedStringKey { "coach.feedback.reason.title" }
+    static var coachFeedbackRetry: LocalizedStringKey { "coach.feedback.retry" }
+    static var coachFeedbackSend: LocalizedStringKey { "coach.feedback.send" }
+    static var coachFeedbackSending: LocalizedStringKey { "coach.feedback.sending" }
+    static var coachFeedbackSent: LocalizedStringKey { "coach.feedback.sent" }
+    static var coachFeedbackSkip: LocalizedStringKey { "coach.feedback.skip" }
     static var coachLoading: LocalizedStringKey { "coach.loading" }
     static var coachNoticeAllowanceUsedUp: LocalizedStringKey { "coach.notice.allowance_used_up" }
     static var coachNoticeBusy: LocalizedStringKey { "coach.notice.busy" }
@@ -292,11 +313,6 @@ enum L10n {
     static var coachNoticeOffline: LocalizedStringKey { "coach.notice.offline" }
     static var coachNoticeTryLater: LocalizedStringKey { "coach.notice.try_later" }
     static var coachNoticeUnusable: LocalizedStringKey { "coach.notice.unusable" }
-    static var coachReviewDeleted: LocalizedStringKey { "coach.review.deleted" }
-    static var coachReviewFull: LocalizedStringKey { "coach.review.full" }
-    static var coachReviewHint: LocalizedStringKey { "coach.review.hint" }
-    static var coachReviewShort: LocalizedStringKey { "coach.review.short" }
-    static var coachReviewTitle: LocalizedStringKey { "coach.review.title" }
     static func coachSettingsCredits(_ left: String, of allowance: String, bundle: Bundle = .main) -> String { String(localized: "coach.settings.credits \(left) \(allowance)", bundle: bundle) }
     static var coachSettingsFull: LocalizedStringKey { "coach.settings.full" }
     static var coachSettingsHint: LocalizedStringKey { "coach.settings.hint" }
@@ -1506,6 +1522,9 @@ enum L10n {
     static var whatsNewR85Line2: LocalizedStringKey { "whats_new.r85.line2" }
     static var whatsNewR86Line1: LocalizedStringKey { "whats_new.r86.line1" }
     static var whatsNewR86Line2: LocalizedStringKey { "whats_new.r86.line2" }
+    static var whatsNewR87Line1: LocalizedStringKey { "whats_new.r87.line1" }
+    static var whatsNewR87Line2: LocalizedStringKey { "whats_new.r87.line2" }
+    static var whatsNewR87Line3: LocalizedStringKey { "whats_new.r87.line3" }
     static var whatsNewR9Line1: LocalizedStringKey { "whats_new.r9.line1" }
     static var whatsNewR9Line2: LocalizedStringKey { "whats_new.r9.line2" }
     static var whatsNewTitle: LocalizedStringKey { "whats_new.title" }

@@ -27,7 +27,7 @@
 # - The eleventh exception (ADR 0117, since contract 0.56.0): the one optional string `reason` of
 #   CoachRatingRequest, `x-free-text: coach_rating_reason`, 1 to 300 code points, request only
 #   (checkCoachRating), and read back only in GET /admin/coach_ratings. Its input file,
-#   ios/Cupmark/Coach/CoachRatingReasonField.swift, is listed in the register by M22-T30.
+#   ios/Cupmark/Coach/CoachRatingReasonField.swift (TextEditor), is listed in the register (M22-T30).
 # - The app's typed curated fields (ADR 0060, ADR 0069) are allowed in the
 #   contract since 0.23.0; their one input directory in ios/
 #   (ios/Cupmark/ContributorText/, one file, TextField only) is added here with

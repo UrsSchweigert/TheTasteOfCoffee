@@ -102,6 +102,8 @@ protocol CoachService: Sendable {
     func explainShop(_ request: API.CoachShopRequest) async throws -> CoachShopOutcome
     /// One step of a guided brew. The request is ids and numbers, and the typed question of one call.
     func explainBrewStep(_ request: API.CoachBrewStepRequest) async throws -> CoachBrewOutcome
+    /// The rating of one coaching conversation, with the typed reason of one call (ADR 0117).
+    func sendCoachRating(_ request: API.CoachRatingRequest) async throws -> CoachRatingDelivery
 }
 
 extension APIClient: CoachService {}

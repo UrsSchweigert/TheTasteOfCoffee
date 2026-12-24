@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The coach part of the "Next time" card (ADR 0078): one button, the credits left under it, and the answer or one plain
-/// sentence under the rules. No text field and no follow-up. Identifiers: `coach-explain`, `coach-credits`,
+/// sentence under the rules, and under an answer the rating (`CoachRatingRow`, ADR 0117). No follow-up. Identifiers: `coach-explain`, `coach-credits`,
 /// `coach-answer`, `coach-not-coffee`, `coach-notice`.
 struct CoachCardView: View {
     @Bindable var model: CoachCardModel
@@ -11,6 +11,9 @@ struct CoachCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             answer
+            if let coachRating = model.coachRating {
+                CoachRatingRow(model: coachRating)
+            }
             if model.showsButton {
                 Button {
                     model.explainTapped()

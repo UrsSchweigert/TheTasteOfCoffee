@@ -140,7 +140,6 @@ final class CoachConsentStoreTests: XCTestCase {
         do {
             let store = try AccountStore.open(for: account, in: folder)
             XCTAssertTrue(try store.setAICoachConsent(true))
-            XCTAssertTrue(try store.setCoachReviewConsent(true))
         }
 
         do {
@@ -148,15 +147,14 @@ final class CoachConsentStoreTests: XCTestCase {
             XCTAssertEqual(reopened.openOutcome, .opened)
             let profile = try XCTUnwrap(try reopened.profile())
             XCTAssertEqual(profile.aiCoach, true)
-            XCTAssertEqual(profile.coachReview, true)
-            XCTAssertEqual(profile.contributeShelfStatistics, true, "unchanged by the coach consents")
+            XCTAssertNil(profile.coachReview, "the session review is gone: nothing sets it")
+            XCTAssertEqual(profile.contributeShelfStatistics, true, "unchanged by the coach consent")
             XCTAssertEqual(profile.sharingOptOut, true)
             XCTAssertTrue(profile.contributeToAggregates)
-            try reopened.setCoachReviewConsent(false)
+            try reopened.setAICoachConsent(false)
         }
         let again = try AccountStore.open(for: account, in: folder)
-        XCTAssertEqual(try again.profile()?.coachReview, false, "withdrawn stays withdrawn")
-        XCTAssertEqual(try again.profile()?.aiCoach, true, "the other consent is not touched")
+        XCTAssertEqual(try again.profile()?.aiCoach, false, "withdrawn stays withdrawn")
     }
 
     // MARK: - Never pre-set
@@ -188,7 +186,7 @@ final class CoachConsentStoreTests: XCTestCase {
             consent: API.Consent(contributeToAggregates: false, aiCoach: true, coachReview: false)
         ))
         XCTAssertEqual(fromServer.aiCoach, true)
-        XCTAssertEqual(fromServer.coachReview, false)
+        XCTAssertNil(fromServer.coachReview, "the server's review value is not read (ADR 0117)")
         XCTAssertNil(fromServer.contributeShelfStatistics)
     }
 
@@ -205,10 +203,10 @@ final class CoachConsentStoreTests: XCTestCase {
             XCTAssertNil(profile.contributeShelfStatistics)
             XCTAssertEqual(profile.contributeToAggregates, aggregates)
 
-            try store.setCoachReviewConsent(true)
+            try store.update(profile) { $0.coachReview = true }
             try store.setAICoachConsent(false)
             profile = try XCTUnwrap(try store.profile())
-            XCTAssertEqual(profile.coachReview, true, "withdrawing the coach leaves the review as the person set it")
+            XCTAssertEqual(profile.coachReview, true, "withdrawing the coach leaves an older build's stored review alone")
             XCTAssertEqual(profile.aiCoach, false)
 
             try store.setProfile(profileValues(aggregates: !aggregates))
@@ -247,13 +245,14 @@ final class CoachConsentStoreTests: XCTestCase {
         XCTAssertEqual(profile.aiCoach, true)
         XCTAssertNil(profile.coachReview)
 
-        XCTAssertTrue(profile.adoptCoachConsent(from: API.Consent(contributeToAggregates: false, coachReview: true)))
+        XCTAssertFalse(profile.adoptCoachConsent(from: API.Consent(contributeToAggregates: false, coachReview: true)))
         XCTAssertEqual(profile.aiCoach, true, "left out, kept")
-        XCTAssertEqual(profile.coachReview, true)
+        XCTAssertNil(profile.coachReview, "the server's review value is ignored (ADR 0117)")
 
+        profile.coachReview = true
         XCTAssertTrue(profile.adoptCoachConsent(from: API.Consent(contributeToAggregates: false, aiCoach: false, coachReview: false)))
         XCTAssertEqual(profile.aiCoach, false)
-        XCTAssertEqual(profile.coachReview, false)
+        XCTAssertEqual(profile.coachReview, true, "a stored review value is not changed either")
         XCTAssertNil(profile.contributeShelfStatistics)
     }
 
@@ -272,16 +271,32 @@ final class CoachConsentStoreTests: XCTestCase {
         XCTAssertEqual(body.consent.aiCoach, true)
         XCTAssertNil(body.consent.coachReview)
 
-        try store.setCoachReviewConsent(true)
-        body = try XCTUnwrap(try store.profile()).apiProfile()
-        XCTAssertEqual(body.consent.aiCoach, true)
-        XCTAssertEqual(body.consent.coachReview, true)
         XCTAssertTrue(body.consent.contributeToAggregates)
         XCTAssertNil(body.consent.sharingOptOut, "the opt-out is the engine's to add")
 
-        try store.setCoachReviewConsent(false)
+        try store.setAICoachConsent(false)
         body = try XCTUnwrap(try store.profile()).apiProfile()
-        XCTAssertEqual(body.consent.coachReview, false, "a withdrawal is sent as false")
+        XCTAssertEqual(body.consent.aiCoach, false, "a withdrawal is sent as false")
+    }
+
+    func testTheProfileBodyNeverCarriesTheReviewWhateverAnOlderBuildStored() throws {
+        // ADR 0117 "The old review" point 3: an older build stored true or false; neither goes out, also not with
+        // the lawyer preview's answers.
+        for stored in [true, false] {
+            let store = try AccountStore.inMemory()
+            let profile = try store.setProfile(profileValues(aggregates: true))
+            try store.update(profile) {
+                $0.coachReview = stored
+                $0.isUsingAICoach = true
+            }
+            for carrying in [false, true] {
+                let body = try XCTUnwrap(try store.profile()).apiProfile(carryingAnswers: carrying)
+                XCTAssertNil(body.consent.coachReview, "stored \(stored), carrying \(carrying)")
+                XCTAssertEqual(body.consent.aiCoach, true, "the coach consent still goes")
+                let json = String(decoding: try JSONEncoder().encode(body.input), as: UTF8.self)
+                XCTAssertFalse(json.contains("coach_review"), json)
+            }
+        }
     }
 
     func testAChoiceEqualToTheStoredValueQueuesNothing() throws {
@@ -295,12 +310,17 @@ final class CoachConsentStoreTests: XCTestCase {
         XCTAssertTrue(try store.outboxOperations().isEmpty, "the same yes again writes nothing")
         XCTAssertEqual(try store.profile()?.syncState, .synced)
 
-        try store.setCoachReviewConsent(false)
-        XCTAssertEqual(try store.profile()?.coachReview, false, "a first no is the person's answer and is recorded")
+        try store.setAICoachConsent(false)
         XCTAssertEqual(try store.outboxOperations().count, 1)
         try settle(store)
-        try store.setCoachReviewConsent(false)
+        try store.setAICoachConsent(false)
         XCTAssertTrue(try store.outboxOperations().isEmpty, "the same no again writes nothing")
+
+        let fresh = try AccountStore.inMemory()
+        try fresh.addSyncedProfile(profileValues(aggregates: false))
+        try fresh.setAICoachConsent(false)
+        XCTAssertEqual(try fresh.profile()?.aiCoach, false, "a first no is the person's answer and is recorded")
+        XCTAssertEqual(try fresh.outboxOperations().count, 1)
     }
 
     /// The profile as the server confirmed it: no operation, synced.
@@ -319,11 +339,10 @@ final class CoachConsentStoreTests: XCTestCase {
             consent: API.Consent(contributeToAggregates: false, aiCoach: true, coachReview: true)
         ))
 
-        try store.setCoachReviewConsent(false)
+        try store.setAICoachConsent(false)
 
         let profile = try XCTUnwrap(try store.profile())
-        XCTAssertEqual(profile.coachReview, false)
-        XCTAssertEqual(profile.aiCoach, true)
+        XCTAssertEqual(profile.aiCoach, false)
         XCTAssertEqual(profile.syncState, .pendingUpdate)
         let operations = try store.outboxOperations()
         XCTAssertEqual(operations.map(\.resourceRaw), [OutboxResource.profile.rawValue])
@@ -334,7 +353,6 @@ final class CoachConsentStoreTests: XCTestCase {
         let store = try AccountStore.inMemory()
 
         XCTAssertFalse(try store.setAICoachConsent(true))
-        XCTAssertFalse(try store.setCoachReviewConsent(true))
 
         XCTAssertNil(try store.profile())
         XCTAssertTrue(try store.outboxOperations().isEmpty)

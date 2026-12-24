@@ -33,6 +33,7 @@
   {"key":"catalogue.roaster.accessibility_city %@ %@","name":"catalogueRoasterCityAccessibility","kind":"function","params":"name: String, city: String, bundle: Bundle = .main","args":["name","city"]},
   {"key":"coach.credits_left.one","name":"coachCreditsLeftOne","kind":"string"},
   {"key":"coach.credits_left.other %@","name":"coachCreditsLeftOther","kind":"function","params":"_ count: String, bundle: Bundle = .main","args":["count"]},
+  {"key":"coach.feedback.reason.count %@ %@","name":"coachFeedbackReasonCount","kind":"function","params":"_ typed: String, _ limit: String, bundle: Bundle = .main","args":["typed","limit"]},
   {"key":"coach.settings.credits %@ %@","name":"coachSettingsCredits","kind":"function","params":"_ left: String, of allowance: String, bundle: Bundle = .main","args":["left","allowance"]},
   {"key":"coffee_averages.community %@ %@","name":"coffeeAveragesCommunity","kind":"function","params":"mean: String, raters: String","args":["mean","raters"]},
   {"key":"coffee_averages.own_bag","name":"coffeeAveragesOwnBag","kind":"string"},

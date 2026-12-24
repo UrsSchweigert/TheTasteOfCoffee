@@ -11,9 +11,17 @@ final class FakeBrewStepService: CoachService, Sendable {
         var holds = false
         var statusCalls = 0
         var otherCalls = 0
+        var ratings: [API.CoachRatingRequest] = []
     }
 
     private let state: Locked<State>
+
+    var ratings: [API.CoachRatingRequest] { state.value.ratings }
+
+    func sendCoachRating(_ request: API.CoachRatingRequest) async throws -> CoachRatingDelivery {
+        state.change { $0.ratings.append(request) }
+        return .sent
+    }
 
     init(_ outcomes: [Result<CoachBrewOutcome, APIError>] = []) {
         state = Locked(State(outcomes: outcomes))
@@ -198,6 +206,43 @@ final class BrewGuideModelTests: XCTestCase {
         XCTAssertTrue(rig.model.offersQuestion)
         XCTAssertFalse(rig.model.offersTerms)
         XCTAssertEqual(rig.model.creditsLeft, 42)
+    }
+
+    // MARK: - The rating at the end
+
+    func testTheGuideAsksForARatingOnceAfterAnAnswerWithText() async throws {
+        let rig = try makeRig([answer()])
+        XCTAssertNil(rig.model.takeRating(), "nothing was answered")
+        try await ask(rig)
+        rig.model.show(step: 1)
+        let rating = try XCTUnwrap(rig.model.takeRating())
+        XCTAssertNil(rig.model.takeRating(), "once")
+        rating.helpful()
+        try await eventually("not sent") { rating.phase == .sent }
+        let sent = try XCTUnwrap(rig.service.ratings.first)
+        XCTAssertEqual(sent.surface, .brewGuide)
+        XCTAssertEqual(sent.method, try espresso())
+        XCTAssertNil(sent.reason)
+        XCTAssertEqual(rig.service.ratings.count, 1)
+    }
+
+    func testNoRatingWithoutAnAnswerWithText() async throws {
+        let notCoffee = try makeRig([answer(nil, topic: .notCoffee)])
+        try await ask(notCoffee)
+        XCTAssertNil(notCoffee.model.takeRating())
+        let failed = try makeRig([.failure(.transport(.timedOut))])
+        try await ask(failed)
+        XCTAssertNil(failed.model.takeRating())
+        let changingSteps = try makeRig([answer()])
+        changingSteps.model.show(step: 1)
+        XCTAssertNil(changingSteps.model.takeRating())
+    }
+
+    func testAFollowUpThatIsNotCoffeeStillLeavesTheAnswerToRate() async throws {
+        let rig = try makeRig([answer(), answer(nil, topic: .notCoffee)])
+        try await ask(rig)
+        try await ask(rig, "Who won?")
+        XCTAssertNotNil(rig.model.takeRating())
     }
 
     func testAStepOutsideTheTutorialIsIgnored() throws {

@@ -264,10 +264,10 @@ final class CoachUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [expectation], timeout: 5), .completed, "the switch did not become \(value)")
     }
 
-    /// The coach row withdraws and gives the consent and shows the credits out of the allowance (150 in the trial); the
-    /// review switch next to it is off by default, goes on and off on its own, and off says the sessions are deleted.
+    /// The coach row withdraws and gives the consent and shows the credits out of the allowance (150 in the trial). There
+    /// is no review switch any more (ADR 0117).
     @MainActor
-    func testSettingsCoachRowAndReviewSwitch() throws {
+    func testSettingsCoachRowAndNoReviewSwitch() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments("available"))
         openSettings(app)
         let coach = app.switches["settings-coach"]
@@ -280,21 +280,7 @@ final class CoachUITests: XCTestCase {
         XCTAssertTrue(app.buttons["info-settings-coach"].exists, "the full text is behind the info icon")
         switchTo("0", coach)
         switchTo("1", coach)
-
-        let review = app.switches["settings-coach-review"]
-        XCTAssertTrue(UITestKit.scrollUntilHittable(review, in: app, attempts: 20), "no review switch")
-        XCTAssertEqual(review.value as? String, "0", "off by default")
-        XCTAssertGreaterThanOrEqual(review.frame.height, 44)
-        XCTAssertTrue(review.label.contains("Help improve the coach by letting us review your coaching sessions"), review.label)
-        XCTAssertTrue(app.buttons["info-settings-coach-review"].exists)
-        XCTAssertFalse(UITestKit.element("settings-coach-review-deleted", in: app).exists)
-        switchTo("1", review)
-        XCTAssertFalse(UITestKit.element("settings-coach-review-deleted", in: app).exists, "no sentence while it is on")
-        switchTo("0", review)
-        let deleted = UITestKit.element("settings-coach-review-deleted", in: app)
-        XCTAssertTrue(deleted.waitForExistence(timeout: 5), "turning it off must say the sessions are deleted")
-        XCTAssertEqual(deleted.label, "Switched off. Your reviewed coaching sessions are deleted.")
-        XCTAssertEqual(coach.value as? String, "1", "the two switches are separate")
+        XCTAssertFalse(app.switches["settings-coach-review"].exists)
     }
 
     /// A person who has not agreed yet still finds the row while the coach is available, off, and can give the consent there.
@@ -309,23 +295,21 @@ final class CoachUITests: XCTestCase {
         XCTAssertTrue(UITestKit.element("settings-coach-credits", in: app).waitForExistence(timeout: 5))
     }
 
-    /// Not available: no coach row and no error, but the review switch and Dynamic Type rows stay; a person who agreed
-    /// can still withdraw.
+    /// Not available and never agreed: no coach row and no error.
     @MainActor
-    func testSettingsWithoutTheCoachShowsNoRowButStillTheReviewSwitch() throws {
+    func testSettingsWithoutTheCoachShowsNoRow() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments("unavailable", consent: false))
         openSettings(app)
-        XCTAssertTrue(UITestKit.scrollUntilHittable(app.switches["settings-coach-review"], in: app, attempts: 20))
         XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["/coach/status": 1], in: app), "the status was never read: \(traffic(app))")
         XCTAssertFalse(app.switches["settings-coach"].exists, "a coach row although the coach is not available")
         XCTAssertFalse(UITestKit.element("settings-coach-credits", in: app).exists)
+        XCTAssertFalse(app.switches["settings-coach-review"].exists)
     }
 
     @MainActor
     func testAFreePersonSeesNoCoachRowAndAsksNothing() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments("available", entitlement: "free", consent: false))
         openSettings(app)
-        XCTAssertTrue(UITestKit.scrollUntilHittable(app.switches["settings-coach-review"], in: app, attempts: 20))
         XCTAssertFalse(app.switches["settings-coach"].exists)
         XCTAssertFalse(traffic(app).contains("/coach/"), "a free person's phone asked the coach: \(traffic(app))")
     }
@@ -347,41 +331,159 @@ final class CoachUITests: XCTestCase {
         return app
     }
 
-    /// Brings the onboarding switch above the bottom buttons (the scroll view runs under them).
+    /// Onboarding has no review switch and sends nothing for it (ADR 0117).
     @MainActor
-    private func scrollClearOfButtons(_ toggle: XCUIElement, in app: XCUIApplication) {
+    func testOnboardingHasNoReviewSwitch() throws {
+        let app = launchNewPerson()
         let finish = app.buttons["onboarding-finish"]
-        let scroll = UITestKit.element("onboarding", in: app)
-        for _ in 0..<8 where toggle.frame.maxY > finish.frame.minY - 8 {
-            scroll.swipeUp()
+        XCTAssertTrue(finish.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.switches["onboarding-coach-review"].exists)
+        finish.tap()
+        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["put-coach-review-none": 1], in: app), "no value for the review: \(traffic(app))")
+    }
+
+    // MARK: - Rating (ADR 0117)
+
+    /// Asks for an explanation and waits for the answer and its rating row.
+    @MainActor
+    private func answered(_ app: XCUIApplication) {
+        rateTooSour(app)
+        XCTAssertTrue(explain(app).waitForExistence(timeout: 15), "no Explain this")
+        explain(app).tap()
+        XCTAssertTrue(UITestKit.element("coach-answer", in: app).waitForExistence(timeout: 30), "no answer")
+    }
+
+    @MainActor
+    private func status(_ app: XCUIApplication, is sentence: String) -> Bool {
+        let status = UITestKit.element("rating-status", in: app)
+        return UITestKit.poll(timeout: 15) { status.exists && status.label == sentence }
+    }
+
+    /// Helpful sends at once. The first try fails like a lost connection; it is said and can be tried again.
+    @MainActor
+    func testHelpfulUnderTheAnswerAfterAFailedTry() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments("available") + ["-CupmarkUITestRatingOffline", "once"])
+        answered(app)
+        let helpful = app.buttons["rating-helpful"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(helpful, in: app), "no Helpful under the answer")
+        XCTAssertGreaterThanOrEqual(helpful.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(app.buttons["rating-not-helpful"].frame.height, 44)
+        XCTAssertFalse(traffic(app).contains("/coach/ratings"), traffic(app))
+        helpful.tap()
+        XCTAssertTrue(status(app, is: "Not sent. You are offline."), "the failure is not said")
+        let retry = app.buttons["rating-retry"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(retry, in: app), "no Try again")
+        retry.tap()
+        XCTAssertTrue(status(app, is: "Thank you. Your rating was sent."))
+        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["explain-helpful-none": 1], in: app), traffic(app))
+        XCTAssertFalse(app.buttons["rating-retry"].exists)
+    }
+
+    /// Not helpful opens the reason sheet with its four notes; with the keyboard up the field, Skip and Send stay free.
+    /// Send sends the reason and closes the sheet.
+    @MainActor
+    func testNotHelpfulWithATypedReason() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments("available"))
+        answered(app)
+        let notHelpful = app.buttons["rating-not-helpful"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(notHelpful, in: app))
+        notHelpful.tap()
+        let field = app.textViews["rating-reason"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "no reason field")
+        for note in ["team", "community", "personal", "retention"] {
+            XCTAssertTrue(UITestKit.element("rating-reason-note-\(note)", in: app).exists, note)
         }
-        XCTAssertLessThanOrEqual(toggle.frame.maxY, finish.frame.minY, "the switch is hidden under the buttons")
+        XCTAssertFalse(app.buttons["rating-send"].isEnabled, "Send is on while the field is empty")
+        XCTAssertFalse(traffic(app).contains("/coach/ratings"), "a request went out before the sheet ended")
+        field.tap()
+        field.typeText("The answer was too long.")
+        assertFieldAndButtonsAreFree(app)
+        app.buttons["rating-send"].tap()
+        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["explain-not_helpful-reason": 1], in: app), traffic(app))
+        XCTAssertTrue(status(app, is: "Thank you. Your rating was sent."))
+        XCTAssertFalse(app.textViews["rating-reason"].exists, "the sheet did not close")
     }
 
-    /// Off by default on its own row, the full text behind the info icon; finishing without touching it sends nothing for it.
+    /// The largest accessibility text size: the sheet passes the audit, the buttons stay reachable above the keyboard and
+    /// Skip sends the rating without the typed words.
     @MainActor
-    func testTheReviewSwitchIsOffByDefaultInOnboarding() throws {
-        let app = launchNewPerson()
-        let toggle = app.switches["onboarding-coach-review"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "the switch on the second screen")
-        scrollClearOfButtons(toggle, in: app)
-        XCTAssertEqual(toggle.value as? String, "0", "off by default")
-        XCTAssertGreaterThanOrEqual(toggle.frame.height, 44)
-        XCTAssertTrue(toggle.label.contains("Help improve the coach by letting us review your coaching sessions"), toggle.label)
-        XCTAssertTrue(app.buttons["info-onboarding-coach-review"].exists, "the full text is behind the info icon")
-        XCTAssertTrue(UITestKit.element("onboarding-coach-review-short", in: app).exists, "the short text")
-        app.buttons["onboarding-finish"].tap()
-        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["put-coach-review-none": 1], in: app), "off must send no value: \(traffic(app))")
+    func testTheReasonSheetAtTheLargestTextSizeAndSkip() throws {
+        let app = UITestKit.launch(
+            screen: "shelf",
+            extraArguments: coachArguments("available") + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        )
+        // At this size the rows stand far below each other, and the intensity is a pushed list instead of segments.
+        let addBrew = app.buttons["home-add-brew"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(addBrew, in: app, attempts: 40), "Add Brew")
+        addBrew.tap()
+        let save = app.buttons["brew-save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 15), "the brew form")
+        save.tap()
+        UITestKit.scoreOverall(in: app)
+        let acidity = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Acidity")).firstMatch
+        XCTAssertTrue(UITestKit.scrollUntilHittable(acidity, in: app, attempts: 40), "the Acidity row is out of reach")
+        acidity.tap()
+        let high = app.buttons["High"].firstMatch
+        XCTAssertTrue(high.waitForExistence(timeout: 10), "no list of levels")
+        high.tap()
+        let pill = app.buttons["rating-save-pill"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 10), "no save pill")
+        pill.tap()
+        XCTAssertTrue(UITestKit.scrollUntilHittable(explain(app), in: app, attempts: 30), "no Explain this")
+        explain(app).tap()
+        XCTAssertTrue(UITestKit.element("coach-answer", in: app).waitForExistence(timeout: 30), "no answer")
+        let notHelpful = app.buttons["rating-not-helpful"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(notHelpful, in: app, attempts: 20))
+        notHelpful.tap()
+        let field = app.textViews["rating-reason"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "no reason field")
+        try app.performAccessibilityAudit(for: [.contrast, .hitRegion, .sufficientElementDescription]) { issue in
+            if issue.element?.frame == .zero { return true }
+            print("AUDIT-FAIL rating \(issue.compactDescription) \(issue.element?.debugDescription ?? "")")
+            return false
+        }
+        XCTAssertTrue(UITestKit.scrollUntilHittable(field, in: app, attempts: 20), "the field is not in reach")
+        field.tap()
+        field.typeText("Too long")
+        let skip = app.buttons["rating-skip"]
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "no keyboard")
+        XCTAssertTrue(
+            UITestKit.poll(timeout: 10) { skip.isHittable && skip.frame.maxY <= keyboard.frame.minY },
+            "Skip \(skip.frame), keyboard \(keyboard.frame)"
+        )
+        // The field stays usable: the whole of it is between the top bar and the keyboard, so the typed words are seen.
+        XCTAssertTrue(isInView(field, in: app), "field \(field.frame), keyboard \(keyboard.frame)")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "reason-sheet-largest-text"
+        shot.lifetime = .keepAlways
+        add(shot)
+        skip.tap()
+        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["explain-not_helpful-none": 1], in: app), traffic(app))
+    }
+
+    /// The whole element is under the top bar of the front sheet and above the keyboard.
+    @MainActor
+    private func isInView(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        let barBottom = app.navigationBars.allElementsBoundByIndex.map(\.frame.maxY).max() ?? 0
+        return element.frame.minY >= barBottom - 1 && element.frame.maxY <= app.keyboards.firstMatch.frame.minY
     }
 
     @MainActor
-    func testTheReviewSwitchOnGoesToTheProfile() throws {
-        let app = launchNewPerson()
-        let toggle = app.switches["onboarding-coach-review"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
-        scrollClearOfButtons(toggle, in: app)
-        switchTo("1", toggle)
-        app.buttons["onboarding-finish"].tap()
-        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["put-coach-review-true": 1], in: app), "the profile write did not carry the choice: \(traffic(app))")
+    private func assertFieldAndButtonsAreFree(_ app: XCUIApplication) {
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "no keyboard")
+        let field = app.textViews["rating-reason"]
+        let send = app.buttons["rating-send"]
+        let skip = app.buttons["rating-skip"]
+        XCTAssertTrue(
+            UITestKit.poll(timeout: 10) {
+                isInView(field, in: app) && [send, skip].allSatisfy { $0.frame.maxY <= keyboard.frame.minY } && send.isHittable
+                    && skip.isHittable
+            },
+            "field \(field.frame), Skip \(skip.frame), Send \(send.frame), keyboard \(keyboard.frame)"
+        )
+        XCTAssertGreaterThanOrEqual(send.frame.height, 43.9)
+        XCTAssertGreaterThanOrEqual(skip.frame.height, 43.9)
     }
 }

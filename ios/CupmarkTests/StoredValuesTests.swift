@@ -111,11 +111,18 @@ final class StoredValuesTests: XCTestCase {
         let language = try XCTUnwrap(VocabularyLanguage.allCases.last)
         let profile = API.Profile(
             locale: language,
-            consent: API.Consent(contributeToAggregates: true, aiCoach: true, coachReview: false, contributeShelfStatistics: true)
+            consent: API.Consent(contributeToAggregates: true, aiCoach: true, contributeShelfStatistics: true)
         )
         let stored = StoredProfile(profile)
         XCTAssertEqual(stored.locale, language)
         XCTAssertEqual(try stored.apiProfile(), profile)
+
+        // The old session review (ADR 0117): neither read from the server's values nor sent back.
+        var withReview = profile
+        withReview.consent.coachReview = true
+        let fromReview = StoredProfile(withReview)
+        XCTAssertNil(fromReview.coachReview)
+        XCTAssertEqual(try fromReview.apiProfile(), profile)
 
         // Coach consents the server never had stay left out on the way back.
         let unset = API.Profile(locale: language, consent: API.Consent(contributeToAggregates: false, contributeShelfStatistics: false))

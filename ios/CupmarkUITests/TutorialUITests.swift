@@ -550,4 +550,61 @@ final class TutorialUITests: XCTestCase {
         XCTAssertEqual(answer.label, "I can only help with coffee.")
         XCTAssertFalse(UITestKit.element("brew-error", in: app).exists)
     }
+
+    // MARK: - The rating as the guide closes (ADR 0117)
+
+    @MainActor
+    private func askOnce(_ app: XCUIApplication) {
+        let field = openTheGuideWithTheField(app)
+        field.tap()
+        field.typeText("Too hot?")
+        XCTAssertTrue(waitUntilEnabled(app.buttons["guide-question-ask"]), "Ask did not turn on")
+        tapAskWhereItIs(app)
+        XCTAssertTrue(UITestKit.element("guide-question-answer", in: app).waitForExistence(timeout: 20), "no answer")
+    }
+
+    /// After an answer Close asks once; "Not now" sends nothing and closes the guide.
+    @MainActor
+    func testCloseAfterAnAnswerAsksAndNotNowSendsNothing() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments("available"))
+        askOnce(app)
+        app.buttons["tutorial-close"].tap()
+        let notNow = app.buttons["rating-not-now"]
+        XCTAssertTrue(notNow.waitForExistence(timeout: 10), "no rating sheet")
+        XCTAssertGreaterThanOrEqual(app.buttons["rating-helpful"].frame.height, 44)
+        notNow.tap()
+        XCTAssertTrue(app.buttons["brew-how-to"].waitForExistence(timeout: 10), "the guide did not close")
+        XCTAssertTrue(UITestKit.poll(timeout: 10) { !app.buttons["tutorial-close"].exists }, "the guide is still there")
+        XCTAssertFalse(traffic(app).contains("/coach/ratings"), traffic(app))
+    }
+
+    /// Not helpful and Skip: one request without a reason, then the guide closes.
+    @MainActor
+    func testNotHelpfulAndSkipAtTheEndOfTheGuide() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments("available"))
+        askOnce(app)
+        app.buttons["tutorial-close"].tap()
+        let notHelpful = app.buttons["rating-not-helpful"]
+        XCTAssertTrue(notHelpful.waitForExistence(timeout: 10), "no rating sheet")
+        notHelpful.tap()
+        let skip = app.buttons["rating-skip"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 10), "no reason form")
+        XCTAssertTrue(app.textViews["rating-reason"].exists)
+        skip.tap()
+        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["brew_guide-not_helpful-none": 1], in: app), traffic(app))
+        XCTAssertTrue(UITestKit.poll(timeout: 10) { !app.buttons["tutorial-close"].exists }, "the guide did not close")
+    }
+
+    /// Without an answer the guide closes at once, and a step change never asks.
+    @MainActor
+    func testCloseWithoutAnAnswerAsksNothing() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments("available"))
+        _ = openTheGuideWithTheField(app)
+        tapNext(app, to: 2)
+        XCTAssertFalse(app.buttons["rating-not-now"].exists)
+        app.buttons["tutorial-close"].tap()
+        XCTAssertTrue(app.buttons["brew-how-to"].waitForExistence(timeout: 10), "the guide did not close")
+        XCTAssertFalse(app.buttons["rating-not-now"].exists)
+        XCTAssertFalse(traffic(app).contains("/coach/ratings"), traffic(app))
+    }
 }

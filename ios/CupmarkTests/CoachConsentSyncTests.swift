@@ -2,11 +2,15 @@ import SwiftData
 import XCTest
 @testable import Cupmark
 
-/// The two coach consents in sync (ADR 0078 point 10 and its addendum of 2026-12-09 section 7): every profile write
-/// carries each flag the person has set and leaves out one never set; the server keeps a flag a write leaves out; a pull
-/// with no waiting edit takes each flag the server states and keeps the local value of one it leaves out; a waiting edit
-/// keeps the local values; the check of a profile the server never confirmed merges each flag on its own, on only if
-/// both sides say so and the other side's word when one side never set it. A withdrawal is a plain queued write.
+/// The coach consent in sync (ADR 0078 point 10): every profile write carries the flag once the person has set it and
+/// leaves it out while never set; the server keeps a flag a write leaves out; a pull with no waiting edit takes the flag
+/// the server states and keeps the local value when it leaves it out; a waiting edit keeps the local value; the check
+/// of a profile the server never confirmed merges it, on only if both sides say so and the other side's word when one
+/// side never set it. A withdrawal is a plain queued write.
+///
+/// The session-review consent is gone (ADR 0117 "The old review" point 3): no `PUT /profile` carries
+/// `coach_review`, also not a write an older build queued while it stored a value, and neither a pull, a write's answer
+/// nor the check reads it; the stored `coachReview` stays in the schema, untouched.
 @MainActor
 final class CoachConsentSyncTests: XCTestCase {
     private struct Device {
@@ -78,6 +82,13 @@ final class CoachConsentSyncTests: XCTestCase {
         }
     }
 
+    /// The raw JSON of each `PUT /profile` the server saw, in order.
+    private func rawBodies(_ server: FakeSyncServer) throws -> [String] {
+        try server.requests.filter { $0.method == "PUT" && $0.path == "/profile" }.map { request in
+            String(decoding: try XCTUnwrap(request.body), as: UTF8.self)
+        }
+    }
+
     /// The two flags the server holds.
     private func held(_ server: FakeSyncServer) -> [Bool?] {
         [server.backend.storedProfile?.consent.aiCoach, server.backend.storedProfile?.consent.coachReview]
@@ -90,27 +101,62 @@ final class CoachConsentSyncTests: XCTestCase {
 
     // MARK: - The write
 
-    func testEveryProfileWriteCarriesEachFlagThePersonSet() async throws {
+    func testEveryProfileWriteCarriesTheCoachConsentOnceSetAndNeverTheReview() async throws {
         let server = try FakeSyncServer()
         server.backend.seed(profile: serverProfile(aiCoach: nil, coachReview: nil))
         let phone = try device(on: server)
         try storeProfile(phone.store, aiCoach: nil, coachReview: nil)
 
-        // A write of the other values, by a person who never answered: both left out.
+        // A write of the other values, by a person who never answered: the flag is left out.
         try phone.store.setProfile(API.Profile(locale: VocabularyLanguage.fallback, consent: API.Consent(contributeToAggregates: true)))
         _ = await phone.engine.drain()
         try phone.store.setAICoachConsent(true)
         _ = await phone.engine.drain()
-        try phone.store.setCoachReviewConsent(true)
-        _ = await phone.engine.drain()
-        // The aggregates consent changes again: both coach consents go with it, unchanged.
+        // The aggregates consent changes again: the coach consent goes with it, unchanged.
         try phone.store.setProfile(API.Profile(locale: VocabularyLanguage.fallback, consent: API.Consent(contributeToAggregates: false)))
         _ = await phone.engine.drain()
 
-        XCTAssertEqual(try sent(server), [[nil, nil], [true, nil], [true, true], [true, true]])
-        XCTAssertEqual(held(server), [true, true])
-        XCTAssertEqual(try local(phone.store), [true, true])
+        XCTAssertEqual(try sent(server), [[nil, nil], [true, nil], [true, nil]])
+        XCTAssertEqual(try rawBodies(server).filter { $0.contains("coach_review") }, [])
+        XCTAssertEqual(held(server), [true, nil])
+        XCTAssertEqual(try local(phone.store), [true, nil])
         XCTAssertEqual(try phone.store.profile()?.syncState, .synced)
+        XCTAssertTrue(try phone.store.outboxOperations().isEmpty)
+    }
+
+    func testAWriteQueuedByAnOlderBuildThatStoredTheReviewGoesOutWithoutIt() async throws {
+        // An older build stored the review as true and queued a write, which may even have gone out once without an
+        // answer before the update. The body is built from the stored values when it is sent: no `coach_review`.
+        let server = try FakeSyncServer()
+        server.backend.seed(profile: serverProfile(aiCoach: true, coachReview: true))
+        let phone = try device(on: server)
+        try storeProfile(phone.store, aiCoach: true, coachReview: true, state: .pendingUpdate)
+        try phone.store.writeAndSave {
+            let operation = try XCTUnwrap(try phone.store.outboxOperations().first)
+            operation.attemptCount = 1
+            operation.sentWithoutAnswer = true
+        }
+
+        _ = await phone.engine.drain()
+
+        XCTAssertEqual(try sent(server), [[true, nil]])
+        XCTAssertEqual(try rawBodies(server).filter { $0.contains("coach_review") }, [])
+        XCTAssertEqual(try local(phone.store), [true, true], "the stored value is left alone, unused")
+        XCTAssertEqual(try phone.store.profile()?.syncState, .synced)
+        XCTAssertTrue(try phone.store.outboxOperations().isEmpty)
+    }
+
+    func testAnUnconfirmedProfileOfAnOlderBuildIsSentWithoutTheReviewToAServerWithNone() async throws {
+        let server = try FakeSyncServer()
+        let phone = try device(on: server)
+        try storeProfile(phone.store, aiCoach: false, coachReview: true, state: .pendingCreate)
+
+        _ = await phone.engine.drain()
+
+        XCTAssertEqual(server.log, ["GET /profile", "PUT /profile"])
+        XCTAssertEqual(try sent(server), [[false, nil]])
+        XCTAssertEqual(try rawBodies(server).filter { $0.contains("coach_review") }, [])
+        XCTAssertEqual(held(server), [false, nil])
         XCTAssertTrue(try phone.store.outboxOperations().isEmpty)
     }
 
@@ -123,7 +169,6 @@ final class CoachConsentSyncTests: XCTestCase {
         let answer = try await client.putProfile(API.ProfileInput(locale: VocabularyLanguage.fallback, consent: API.Consent(contributeToAggregates: true)))
 
         XCTAssertEqual(answer.consent.aiCoach, true)
-        XCTAssertEqual(answer.consent.coachReview, true)
         XCTAssertEqual(held(server), [true, true])
         XCTAssertEqual(answer.consent.contributeShelfStatistics, false, "unlike the shelf-statistics flag")
     }
@@ -133,17 +178,15 @@ final class CoachConsentSyncTests: XCTestCase {
         server.backend.seed(profile: serverProfile(aiCoach: true, coachReview: true))
         let phone = try device(on: server)
         try await pull(phone)
-        XCTAssertEqual(try local(phone.store), [true, true])
+        XCTAssertEqual(try local(phone.store), [true, nil], "the server's review value is not read")
 
-        try phone.store.setCoachReviewConsent(false)
+        try phone.store.setAICoachConsent(false)
         XCTAssertEqual(try phone.store.outboxOperations().count, 1)
         _ = await phone.engine.drain()
-        try phone.store.setAICoachConsent(false)
-        _ = await phone.engine.drain()
 
-        XCTAssertEqual(try sent(server), [[true, false], [false, false]])
-        XCTAssertEqual(held(server), [false, false])
-        XCTAssertEqual(try local(phone.store), [false, false])
+        XCTAssertEqual(try sent(server), [[false, nil]])
+        XCTAssertEqual(server.backend.storedProfile?.consent.aiCoach, false)
+        XCTAssertEqual(try local(phone.store), [false, nil])
         XCTAssertTrue(try phone.store.outboxOperations().isEmpty)
     }
 
@@ -171,9 +214,9 @@ final class CoachConsentSyncTests: XCTestCase {
         XCTAssertTrue(try phone.store.outboxOperations().isEmpty)
     }
 
-    func testADeviceThatNeverSetTheFlagsLeavesTheServersYesAlone() async throws {
+    func testADeviceThatNeverSetTheFlagLeavesTheServersYesAlone() async throws {
         // A device that has not pulled since another device said yes: its write of other values says nothing about
-        // the coach, so the review stays on and its records stay.
+        // the coach, so the consent stays on.
         let server = try FakeSyncServer()
         server.backend.seed(profile: serverProfile(aiCoach: true, coachReview: true))
         let stale = try device(on: server)
@@ -183,12 +226,13 @@ final class CoachConsentSyncTests: XCTestCase {
         _ = await stale.engine.drain()
 
         XCTAssertEqual(try sent(server), [[nil, nil]])
-        XCTAssertEqual(held(server), [true, true])
-        XCTAssertEqual(try local(stale.store), [true, true], "the answer brings the server's values")
+        XCTAssertEqual(server.backend.storedProfile?.consent.aiCoach, true)
+        XCTAssertEqual(try local(stale.store), [true, nil], "the answer brings the server's coach consent, not its review value")
     }
 
-    func testTheWritesAnswerIsAdopted() async throws {
-        // The server answers what it holds; the answer of the last write is taken, both ways.
+    func testTheWritesAnswerIsAdoptedForTheCoachConsentOnly() async throws {
+        // The server answers what it holds; the answer of the last write is taken for the coach consent, both ways.
+        // Its `coach_review` is not read: the stored value stays as it was.
         let server = try FakeSyncServer()
         server.backend.seed(profile: serverProfile(aiCoach: nil, coachReview: nil))
         server.backend.setOverride { request in
@@ -206,13 +250,13 @@ final class CoachConsentSyncTests: XCTestCase {
 
         _ = await phone.engine.drain()
 
-        XCTAssertEqual(try local(phone.store), [true, false])
+        XCTAssertEqual(try local(phone.store), [true, true])
         XCTAssertEqual(try phone.store.profile()?.syncState, .synced)
     }
 
     // MARK: - The pull and a second device
 
-    func testASecondDeviceShowsTheSameValuesByPull() async throws {
+    func testASecondDeviceShowsTheSameValueByPull() async throws {
         let server = try FakeSyncServer()
         server.backend.seed(profile: serverProfile(aiCoach: nil, coachReview: nil))
         let phone = try device(on: server)
@@ -221,31 +265,30 @@ final class CoachConsentSyncTests: XCTestCase {
         try storeProfile(tablet.store, aiCoach: nil, coachReview: nil)
 
         try phone.store.setAICoachConsent(true)
-        try phone.store.setCoachReviewConsent(true)
         _ = await phone.engine.drain()
         var report = try await pull(tablet)
-        XCTAssertEqual(try local(tablet.store), [true, true])
+        XCTAssertEqual(try local(tablet.store), [true, nil])
         XCTAssertEqual(report.updated, 1)
         XCTAssertTrue(try tablet.store.outboxOperations().isEmpty, "a pull queues no write")
 
-        try phone.store.setCoachReviewConsent(false)
+        try phone.store.setAICoachConsent(false)
         _ = await phone.engine.drain()
         report = try await pull(tablet)
-        XCTAssertEqual(try local(tablet.store), [true, false], "a withdrawal arrives too")
+        XCTAssertEqual(try local(tablet.store), [false, nil], "a withdrawal arrives too")
         XCTAssertEqual(report.updated, 1)
 
         report = try await pull(tablet)
         XCTAssertEqual(report.updated, 0, "nothing changes on a pull of the same values")
     }
 
-    func testASecondDeviceWithoutAProfileTakesTheServersValues() async throws {
+    func testASecondDeviceWithoutAProfileTakesTheServersCoachConsentButNotItsReview() async throws {
         let server = try FakeSyncServer()
         server.backend.seed(profile: serverProfile(aiCoach: true, coachReview: false))
         let tablet = try device(on: server)
 
         try await pull(tablet)
 
-        XCTAssertEqual(try local(tablet.store), [true, false])
+        XCTAssertEqual(try local(tablet.store), [true, nil])
         XCTAssertEqual(try tablet.store.profile()?.syncState, .synced)
     }
 
@@ -266,20 +309,40 @@ final class CoachConsentSyncTests: XCTestCase {
         XCTAssertTrue(try phone.store.outboxOperations().isEmpty)
     }
 
-    func testAWaitingEditKeepsTheLocalValuesAndSendsThem() async throws {
+    func testThePullIgnoresTheServersReviewValue() async throws {
+        let server = try FakeSyncServer()
+        server.backend.seed(profile: serverProfile(aiCoach: true, coachReview: false))
+        let phone = try device(on: server)
+        try storeProfile(phone.store, aiCoach: true, coachReview: true)
+
+        var report = try await pull(phone)
+        XCTAssertEqual(try local(phone.store), [true, true], "a different review value changes nothing")
+        XCTAssertEqual(report.updated, 0)
+
+        server.backend.seed(profile: serverProfile(aiCoach: true, coachReview: true))
+        try phone.store.writeAndSave {
+            try XCTUnwrap(try phone.store.profile()).coachReview = nil
+        }
+        report = try await pull(phone)
+        XCTAssertEqual(try local(phone.store), [true, nil], "nor does a review value the device never had")
+        XCTAssertEqual(report.updated, 0)
+        XCTAssertTrue(try phone.store.outboxOperations().isEmpty)
+    }
+
+    func testAWaitingEditKeepsTheLocalValueAndSendsIt() async throws {
         let server = try FakeSyncServer()
         server.backend.seed(profile: serverProfile(aiCoach: true, coachReview: true))
         let phone = try device(on: server)
         try storeProfile(phone.store, aiCoach: true, coachReview: true)
-        try phone.store.setCoachReviewConsent(false)
+        try phone.store.setAICoachConsent(false)
 
         let report = try await pull(phone)
         XCTAssertEqual(report.keptPending, 1)
-        XCTAssertEqual(try local(phone.store), [true, false], "a waiting withdrawal is not undone by the server's true")
+        XCTAssertEqual(try local(phone.store), [false, true], "a waiting withdrawal is not undone by the server's true")
 
         _ = await phone.engine.drain()
-        XCTAssertEqual(try sent(server), [[true, false]])
-        XCTAssertEqual(held(server), [true, false])
+        XCTAssertEqual(try sent(server), [[false, nil]])
+        XCTAssertEqual(server.backend.storedProfile?.consent.aiCoach, false)
     }
 
     // MARK: - A profile the server never confirmed
@@ -296,7 +359,7 @@ final class CoachConsentSyncTests: XCTestCase {
         XCTAssertNil(SyncEngine.mergedOptIn(local: nil, server: nil))
     }
 
-    func testAnUnconfirmedProfileThatNeverAnsweredAdoptsTheServersValuesAndSendsNothing() async throws {
+    func testAnUnconfirmedProfileThatNeverAnsweredAdoptsTheServersCoachConsentAndSendsNothing() async throws {
         let server = try FakeSyncServer()
         server.backend.seed(profile: serverProfile(aiCoach: true, coachReview: true))
         let phone = try device(on: server)
@@ -305,7 +368,21 @@ final class CoachConsentSyncTests: XCTestCase {
         _ = await phone.engine.drain()
 
         XCTAssertEqual(server.log, ["GET /profile"])
-        XCTAssertEqual(try local(phone.store), [true, true])
+        XCTAssertEqual(try local(phone.store), [true, nil])
+        XCTAssertEqual(try phone.store.profile()?.syncState, .synced)
+        XCTAssertTrue(try phone.store.outboxOperations().isEmpty)
+    }
+
+    func testAnUnconfirmedProfileWhoseOnlyDifferenceIsTheReviewSendsNothing() async throws {
+        let server = try FakeSyncServer()
+        server.backend.seed(profile: serverProfile(aiCoach: true, coachReview: false))
+        let phone = try device(on: server)
+        try storeProfile(phone.store, aiCoach: true, coachReview: true, state: .pendingCreate)
+
+        _ = await phone.engine.drain()
+
+        XCTAssertEqual(server.log, ["GET /profile"])
+        XCTAssertEqual(try local(phone.store), [true, true], "the stored review value is left alone")
         XCTAssertEqual(try phone.store.profile()?.syncState, .synced)
         XCTAssertTrue(try phone.store.outboxOperations().isEmpty)
     }
@@ -332,7 +409,7 @@ final class CoachConsentSyncTests: XCTestCase {
         _ = await phone.engine.drain()
 
         XCTAssertEqual(server.log, ["GET /profile"])
-        XCTAssertEqual(try local(phone.store), [false, false])
+        XCTAssertEqual(try local(phone.store), [false, true])
         XCTAssertEqual(held(server), [false, false])
     }
 
@@ -340,17 +417,17 @@ final class CoachConsentSyncTests: XCTestCase {
         let server = try FakeSyncServer()
         server.backend.seed(profile: serverProfile(aiCoach: true, coachReview: true))
         let phone = try device(on: server)
-        try storeProfile(phone.store, aiCoach: nil, coachReview: false, state: .pendingCreate)
+        try storeProfile(phone.store, aiCoach: false, coachReview: true, state: .pendingCreate)
 
         _ = await phone.engine.drain()
 
         XCTAssertEqual(server.log, ["GET /profile", "PUT /profile"])
-        XCTAssertEqual(try sent(server), [[true, false]], "the flag never set takes the server's yes, the local no stays")
-        XCTAssertEqual(held(server), [true, false])
-        XCTAssertEqual(try local(phone.store), [true, false])
+        XCTAssertEqual(try sent(server), [[false, nil]], "the local no stays and goes out, without the review")
+        XCTAssertEqual(server.backend.storedProfile?.consent.aiCoach, false)
+        XCTAssertEqual(try local(phone.store), [false, true])
     }
 
-    func testTheMergeOfTheCoachConsentsLeavesTheShelfStatisticsMergeAsItWas() async throws {
+    func testTheMergeOfTheCoachConsentLeavesTheShelfStatisticsMergeAsItWas() async throws {
         let server = try FakeSyncServer()
         server.backend.seed(profile: serverProfile(aiCoach: nil, coachReview: true, shelfStatistics: true))
         let phone = try device(on: server)
@@ -359,10 +436,10 @@ final class CoachConsentSyncTests: XCTestCase {
         _ = await phone.engine.drain()
 
         XCTAssertEqual(server.log, ["GET /profile", "PUT /profile"])
-        XCTAssertEqual(try sent(server), [[nil, true]])
+        XCTAssertEqual(try sent(server), [[nil, nil]])
         XCTAssertEqual(server.backend.storedProfile?.consent.contributeShelfStatistics, false)
         XCTAssertEqual(try phone.store.profile()?.contributeShelfStatistics, false)
-        XCTAssertEqual(try phone.store.profile()?.coachReview, true)
+        XCTAssertNil(try phone.store.profile()?.coachReview, "the server's review value is not taken")
     }
 
     // MARK: - The Debug UI profile stub

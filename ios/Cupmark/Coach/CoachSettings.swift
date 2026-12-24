@@ -2,25 +2,20 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// The two coach choices of the profile, as Settings shows them (ADR 0078 point 10 and its addendum of 2026-12-09 section
-/// 7): the coach consent (`consent.ai_coach`) and the review of coaching sessions (`consent.coach_review`). Each is a
-/// plain switch written to the stored profile through `AccountStore+CoachConsent`, which queues the profile write; one
-/// never changes the other. The status (credits and whether the coach can be asked) is read from the server for a person
-/// with paid access only, and is never stored.
+/// The coach choice of the profile, as Settings shows it (ADR 0078 point 10): the coach consent (`consent.ai_coach`), a
+/// plain switch written to the stored profile through `AccountStore+CoachConsent`, which queues the profile write. The
+/// status (credits and whether the coach can be asked) is read from the server for a person with paid access only, and is
+/// never stored.
 @MainActor
 @Observable
 final class CoachSettingsModel {
     let store: AccountStore
     /// The coach consent as stored; false when none was ever given.
     private(set) var isCoachOn = false
-    /// The review consent as stored; false when none was ever given.
-    private(set) var isReviewOn = false
-    /// The store could not be read; the switches are disabled.
+    /// The store could not be read; the switch is disabled.
     private(set) var loadFailed = false
     /// The last change could not be saved.
     private(set) var saveFailed = false
-    /// The review was switched off just now: the one sentence that the reviewed sessions are deleted shows.
-    private(set) var showsReviewDeleted = false
     /// The status, nil until it was read or when it could not be.
     private(set) var status: API.CoachStatus?
     /// The person has paid access (the trial counts), as the entitlement said.
@@ -40,7 +35,6 @@ final class CoachSettingsModel {
             let profile = try store.profile()
             isCoachOn = AITermsRule.isGiven(profile, previewSwitch: store.previewSwitch)
             termsAnsweredAt = store.previewSwitch.isOn && isCoachOn ? profile?.aiTermsAt : nil
-            isReviewOn = profile?.isAllowingCoachReview ?? false
             loadFailed = false
         } catch {
             loadFailed = true
@@ -83,22 +77,6 @@ final class CoachSettingsModel {
         }
     }
 
-    func setReview(_ value: Bool) {
-        saveFailed = false
-        do {
-            guard try store.setCoachReviewConsent(value) else {
-                saveFailed = true
-                return
-            }
-            let wasOn = isReviewOn
-            isReviewOn = value
-            showsReviewDeleted = wasOn && !value
-        } catch {
-            saveFailed = true
-            reload()
-        }
-    }
-
     /// Reads the status for a person with paid access; a free person asks nothing. A failed read leaves no status (no
     /// credits line, no error).
     func loadStatus(hasPaidAccess: Bool, service: (any CoachService)?) async {
@@ -119,59 +97,13 @@ final class CoachSettingsModel {
     }
 }
 
-/// The review switch: title, the short text under it and the full text behind the info icon. Used in onboarding and in
-/// Settings. One switch, no typed text.
-struct CoachReviewSwitch: View {
-    let isOn: Binding<Bool>
-    var isDisabled = false
-    /// `<identifier>` is the switch, `info-<identifier>` the icon.
-    let identifier: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            RowWithInfo(InfoSpec(L10n.coachReviewFull, identifier: "info-\(identifier)"), subject: L10n.coachReviewTitle) {
-                Toggle(isOn: isOn) {
-                    Text(L10n.coachReviewTitle)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .tint(Theme.accent)
-                .minimumTapTarget()
-                .disabled(isDisabled)
-                .accessibilityHint(Text(L10n.coachReviewHint))
-                .accessibilityIdentifier(identifier)
-            }
-            Text(L10n.coachReviewShort)
-                .font(.footnote)
-                .secondaryText()
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("\(identifier)-short")
-        }
-    }
-}
-
-/// The coach rows of Settings: the coach consent with the credits left, then the review switch next to it. The model
-/// belongs to the Settings screen, which reads the status once for both parts (a part with no row has no view to do it).
+/// The coach rows of Settings: the coach consent with the credits left. The model belongs to the Settings screen, which
+/// reads the status once (a row that is not shown has no view to do it).
 struct CoachSettingsRows: View {
     let model: CoachSettingsModel
-    private let part: Part
-
-    enum Part {
-        case coach
-        case review
-    }
-
-    init(model: CoachSettingsModel, part: Part) {
-        self.model = model
-        self.part = part
-    }
 
     var body: some View {
-        Group {
-            switch part {
-            case .coach: coachRows
-            case .review: reviewRows
-            }
-        }
+        coachRows
     }
 
     @ViewBuilder
@@ -207,23 +139,6 @@ struct CoachSettingsRows: View {
             }
             saveFailedLabel
         }
-    }
-
-    @ViewBuilder
-    private var reviewRows: some View {
-        CoachReviewSwitch(
-            isOn: Binding(get: { model.isReviewOn }, set: { model.setReview($0) }),
-            isDisabled: model.loadFailed,
-            identifier: "settings-coach-review"
-        )
-        if model.showsReviewDeleted {
-            Text(L10n.coachReviewDeleted)
-                .font(.footnote)
-                .foregroundStyle(Theme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("settings-coach-review-deleted")
-        }
-        saveFailedLabel
     }
 
     @ViewBuilder

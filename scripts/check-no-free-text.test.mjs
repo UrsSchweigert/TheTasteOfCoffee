@@ -152,6 +152,28 @@ test('the brew question field is used only by the brew guide\'s coach block (ADR
   assert.deepEqual(screens, ['Tutorials/TutorialScreen.swift']);
 });
 
+const RATING_REASON = 'ios/Cupmark/Coach/CoachRatingReasonField.swift';
+
+test('a TextEditor in the coach rating reason file passes, anything else typed there or next to it fails (ADR 0117)', (t) => {
+  const good = run(t, { [RATING_REASON]: editor });
+  assert.equal(good.status, 0, good.stdout + good.stderr);
+  assert.match(good.stdout, /coach_rating_reason/);
+  for (const body of ['SecureField("p", text: $p)\n', 'List {}.searchable(text: $q)\n', 'let f = UITextField()\n']) {
+    assert.equal(run(t, { [RATING_REASON]: `${editor}${body}` }).status, 1, body);
+  }
+  const bad = run(t, { [RATING_REASON]: editor, 'ios/Cupmark/Coach/CoachRatingViews.swift': editor });
+  assert.equal(bad.status, 1);
+});
+
+test('the reason field is used only by the rating sheet (ADR 0117)', () => {
+  const root = new URL('../ios/Cupmark/', import.meta.url);
+  const users = readdirSync(root, { recursive: true })
+    .map((rel) => rel.split('\\').join('/'))
+    .filter((rel) => rel.endsWith('.swift') && /\bCoachRatingReasonField\s*\(/.test(readFileSync(new URL(rel, root), 'utf8')))
+    .sort();
+  assert.deepEqual(users, ['Coach/CoachRatingViews.swift']);
+});
+
 test('the bag-name input is used only by its own views, and those only by the two bag screens (ADR 0058)', () => {
   const root = new URL('../ios/Cupmark/', import.meta.url);
   const users = (pattern) => readdirSync(root, { recursive: true })

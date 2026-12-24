@@ -168,8 +168,7 @@ struct SettingsScreen: View {
         case .testData: testDataRows
         case .consent: consentRows
         case .shelfStatistics: shelfStatisticsRows
-        case .coach: CoachSettingsRows(model: coach, part: .coach)
-        case .coachReview: CoachSettingsRows(model: coach, part: .review)
+        case .coach: CoachSettingsRows(model: coach)
         case .notes: notesRows
         case .signOut: signOutRows
         case .deleteAccount: deleteAccountRows

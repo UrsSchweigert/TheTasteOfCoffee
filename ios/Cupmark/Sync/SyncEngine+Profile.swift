@@ -19,8 +19,10 @@ extension SyncEngine {
     /// flag stays until the screen's "OK" clears it (ADR 0025 addenda M2-T18 and M2-T37).
     ///
     /// The shelf-statistics consent (ADR 0086 point 4) goes out in every write with its current value, false when
-    /// none was set, and is taken from the answer like the other values. The coach consent and the session-review
-    /// consent (ADR 0078) are merged and taken from the answer the same way, each on its own, but go out only once set.
+    /// none was set, and is taken from the answer like the other values. The coach consent (ADR 0078) is merged and
+    /// taken from the answer the same way, but goes out only once set. `coach_review` is never sent and never read
+    /// (ADR 0117 "The old review" point 3); a profile write queued by an older build is built at send time from the
+    /// stored values, so it goes out without it too.
     ///
     /// The sharing opt-out (ADR 0102) is read and written only while `SharingSyncState.isActive`; otherwise the body is
     /// as before. A write of `true` is refused with 403 `entitlement_required` for a person who is no longer
@@ -72,15 +74,11 @@ extension SyncEngine {
                 )
                 current.contributeShelfStatistics = shelfStatistics
                 sameAsServer = sameAsServer && (shelfStatistics ?? false) == (server.consent.contributeShelfStatistics ?? false)
-                // The two coach consents the same way, each on its own: a local "no" stays, a side that never set one
-                // takes the other's word.
+                // The coach consent the same way: a local "no" stays, a side that never set it takes the other's
+                // word. The server's `coach_review` is ignored and the stored one left as it is (ADR 0117).
                 let aiCoach = SyncEngine.mergedOptIn(local: current.aiCoach, server: server.consent.aiCoach)
-                let coachReview = SyncEngine.mergedOptIn(local: current.coachReview, server: server.consent.coachReview)
                 current.aiCoach = aiCoach
-                current.coachReview = coachReview
-                sameAsServer = sameAsServer
-                    && (aiCoach ?? false) == (server.consent.aiCoach ?? false)
-                    && (coachReview ?? false) == (server.consent.coachReview ?? false)
+                sameAsServer = sameAsServer && (aiCoach ?? false) == (server.consent.aiCoach ?? false)
                 if agreements.carriesAnswers {
                     // The preview's answers as the consents above, each on its own; each version to the higher number
                     // (the newer text the person answered); the server's dates.
