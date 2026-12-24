@@ -9830,3 +9830,16 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - acceptance:
   - `PUT /profile` never carries `coach_review` and a pull ignores it; the stored property stays in the schema, unused (no new schema version); the coach consent behaves as before (sync tests); unit tests and smoke set pass.
 - note: built. `apiProfile` leaves `coach_review` out, the profile init, `adoptCoachConsent` and the unconfirmed-profile check ignore it, `setCoachReviewConsent` is gone; a write queued by an older build is built at send time from the stored values, so it goes out without it too (tests). Unit tests passed on the Mac on 2026-12-24. Not verified: the smoke set (not run yet).
+
+### M8-T30 Contract: the admin coffee list and catalogue pictures for admins
+- status: done
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: none
+- implements: ADR 0118 points 2, 3, 6, 7, 9 and 11; CLAUDE.md invariants 1 and 4
+- acceptance:
+  - `contracts/admin.openapi.yaml` gains `GET /admin/coffees` (cursor only, no other parameter; at most 100 rows) with a row schema: bean id, creation time, vocabulary version, barcode, verified, shown state and since when, the CoffeeDB kept name and roaster, the Open Food Facts text (the existing `AdminOpenFoodFactsText`) and picture id, the curated entry (the existing `AdminCuratedEntry`) with its maker name, the operator's and users' picks, and `counts` (`testers` and `brews`, both with minimum 5, and the run day).
+  - `counts` is optional and all its fields are required, so a number below 5 cannot be answered (lint test). No user id, user code or label photo id in the schema (test).
+  - `adminGetPhoto` also serves a picture stored under `catalogue/` (description only).
+  - The register gets only new paths on existing entries, no new entry or exception; the register check, `lint-admin.mjs` and `scripts/check-no-free-text.sh` pass. Generated types are updated; the new operation is listed as contract-only in the backend and infra route tests until M8-T32 and T33.
+- note: done 2026-12-24 (admin contract 0.19.0, additive). The operation is in `NOT_YET_SERVED` of `backend/test/admin/route-table.test.ts`; M8-T32 removes it. The infra tests have no list of unrouted admin operations, so none was added.

@@ -694,6 +694,16 @@
           "contract": "admin",
           "pointer": "#/components/schemas/AdminHighlightPoolItem/properties/name",
           "max_length": 150
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/AdminCoffeeDbText/properties/name",
+          "max_length": 150
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/AdminCoffeeDbText/properties/roaster",
+          "max_length": 120
         }
       ],
       "files": [],

@@ -111,6 +111,8 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
     'GET /admin/data_requests/{lookup_id}', 'GET /admin/rebuild_status', 'GET /admin/audit', 'GET /admin/proposals',
     'GET /admin/moderated_beans', 'GET /admin/thresholds', 'GET /admin/brands', 'GET /admin/roasters',
     'GET /admin/roaster_countries',
+    // M8-T30, ADR 0118.
+    'GET /admin/coffees',
     // M8-T1, ADR 0069.
     'GET /admin/contributions', 'GET /admin/photos/{photo_id}', 'GET /admin/curated_makers', 'GET /admin/curated_entries', 'GET /admin/contributors',
     // After the M8-T1 review: the unverified-bean queue and one code's state.
@@ -592,7 +594,7 @@ test('the credit link is response-only in the admin contract too, in its roaster
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 
 test('admin 0.11.0: the version is pinned (0.10.0 plus the picture withdrawal pair of M10-T26a and audit/v7)', () => {
-  assert.equal(doc.info.version, '0.18.0');  // 0.17.0: the coach session list removed; 0.18.0: the coach rating list (ADR 0117)
+  assert.equal(doc.info.version, '0.19.0');  // 0.17.0: coach session list removed; 0.18.0: coach ratings (ADR 0117); 0.19.0: the coffee list (ADR 0118)
 });
 
 test('curated text: two typed schemas, taken only by the maker and entry writes, returned only by the queue, maker and entry reads', () => {
@@ -715,7 +717,7 @@ test('admin 0.4.0 after review: the unverified-bean queue, its photos, and one c
   for (const property of ['name', 'brand']) assert.equal(s.AdminOpenFoodFactsText.properties[property]['x-free-text-from'], 'open_food_facts');
   assert.deepEqual(
     ADMIN_CATALOGUE_TEXT.filter((f) => f.schema === 'AdminOpenFoodFactsText').map((f) => f.operations),
-    [['adminListUnverifiedBeans'], ['adminListUnverifiedBeans']],
+    [['adminListUnverifiedBeans', 'adminListCoffees'], ['adminListUnverifiedBeans', 'adminListCoffees']],
   );
   // One code: the path is the code's pattern; the answer names no account; the page normalises typed codes.
   const lookup = doc.paths['/admin/contributors/{contributor_code}'].get;
@@ -1376,4 +1378,75 @@ test('no route, parameter or schema of the coach session review is left', () => 
   assert.deepEqual(Object.keys(doc.paths).filter((route) => route.includes('coach')), ['/admin/coach_ratings']);
   const names = Object.values(doc.components).flatMap((group) => Object.keys(group));
   assert.deepEqual(names.filter((name) => name.startsWith('CoachSession')), []);
+});
+
+// ---- The coffee list (M8-T30, ADR 0118; admin 0.19.0) ----
+
+const coffee = () => ({
+  bean_id: ULID, created_at: '2026-12-24T10:00:00Z', vocabulary_version: 8, verified: false, state: 'visible',
+  picked_attributes: {}, operator_attributes: {},
+});
+const counts = (testers, brews) => ({ testers, brews, day: '2026-12-24' });
+
+/** Every property name of the schemas an operation's 200 answer reaches. */
+function answeredProperties(route) {
+  const names = new Set();
+  const seen = new Set();
+  const walk = (node) => {
+    if (Array.isArray(node)) node.forEach(walk);
+    else if (node !== null && typeof node === 'object') {
+      if (typeof node.$ref === 'string' && !seen.has(node.$ref)) {
+        seen.add(node.$ref);
+        walk(schemas(doc)[node.$ref.split('/').at(-1)]);
+      }
+      for (const name of Object.keys(node.properties ?? {})) names.add(name);
+      Object.values(node).forEach(walk);
+    }
+  };
+  walk(doc.paths[route].get.responses['200']);
+  return { names: [...names], refs: [...seen].map((r) => r.split('/').at(-1)) };
+}
+
+test('GET /admin/coffees takes the cursor only and answers at most 100 rows', () => {
+  assert.deepEqual(Object.keys(doc.paths['/admin/coffees']), ['get']);
+  const op = doc.paths['/admin/coffees'].get;
+  assert.equal(op.operationId, 'adminListCoffees');
+  assert.deepEqual(op.parameters, [{ $ref: '#/components/parameters/Cursor' }]);
+  assert.equal(op.requestBody, undefined);
+  assert.equal(schemas(doc).AdminCoffeePage.properties.items.maxItems, 100);
+});
+
+test('coffee counts: optional as a whole, all fields required, never below 5', () => {
+  const validate = compileAdminSchemas(doc);
+  const node = schemas(doc).AdminCoffeeCounts;
+  assert.ok(!schemas(doc).AdminCoffee.required.includes('counts'));
+  assert.deepEqual(node.required, ['testers', 'brews', 'day']);
+  assert.equal(node.additionalProperties, false);
+  assert.deepEqual([node.properties.testers.minimum, node.properties.brews.minimum], [5, 5]);
+  assert.deepEqual(validate('AdminCoffee', coffee()), []);
+  assert.deepEqual(validate('AdminCoffee', { ...coffee(), counts: counts(5, 5) }), []);
+  for (const wrong of [counts(4, 5), counts(5, 4), counts(0, 0), { testers: 5, day: '2026-12-24' }, { brews: 5, day: '2026-12-24' }, { testers: 5, brews: 5 }]) {
+    assert.ok(validate('AdminCoffee', { ...coffee(), counts: wrong }).length > 0, JSON.stringify(wrong));
+  }
+  // No count beside the group.
+  for (const name of ['testers', 'brews', 'raters']) assert.ok(validate('AdminCoffee', { ...coffee(), [name]: 3 }).length > 0, name);
+});
+
+test('the coffee row: a full curated and catalogue row validates, a maker name goes with its entry', () => {
+  const validate = compileAdminSchemas(doc);
+  const curated = { bean_id: ULID, maker_id: OTHER_ULID, name: 'Example Coffee', revision: 1, vocabulary_version: 8, attributes: {}, updated_at: '2026-12-24T10:00:00Z' };
+  const row = {
+    ...coffee(), barcode: '4006381333931', state: 'hidden', state_since: '2026-12-24T10:00:00Z', curated, maker_name: 'Example Roastery',
+    coffeedb: { name: 'Example', roaster: 'Example Roastery' }, open_food_facts: { name: 'Example', brand: 'Example' }, open_food_facts_image_id: OTHER_ULID,
+  };
+  assert.deepEqual(validate('AdminCoffeePage', { items: [row] }), []);
+  assert.ok(validate('AdminCoffee', { ...coffee(), curated }).length > 0);
+  assert.ok(validate('AdminCoffee', { ...coffee(), maker_name: 'Example' }).length > 0);
+});
+
+test('the coffee list names no user and no label, contribution or capture photo', () => {
+  const { names, refs } = answeredProperties('/admin/coffees');
+  assert.ok(names.includes('bean_id'));
+  assert.deepEqual(names.filter((name) => /user|contributor|operator_id|account|label_photo|photo|^sub$|capture_id|contribution/.test(name)), []);
+  assert.deepEqual(refs.filter((name) => /ContributorCode|Contribution|CapturePhoto|OpaqueId|SubjectId/.test(name)), []);
 });
