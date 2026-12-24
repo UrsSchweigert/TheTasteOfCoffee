@@ -530,7 +530,6 @@ var howToBack: LocalizedStringKey
 var howToButton: LocalizedStringKey
 var howToClose: LocalizedStringKey
 var howToHint: LocalizedStringKey
-var howToLockedHint: LocalizedStringKey
 var howToNext: LocalizedStringKey
 var howToTitle: LocalizedStringKey
 var infoClose: LocalizedStringKey
