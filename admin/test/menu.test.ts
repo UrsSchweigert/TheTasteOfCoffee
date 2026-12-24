@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MAX_BAR } from '../src/app.ts';
 import { setLanguage } from '../src/labels.ts';
-import { settle, signedIn } from './helpers.ts';
+import { openView, settle, signedIn } from './helpers.ts';
 
 beforeEach(() => {
   setLanguage('en');
@@ -53,5 +53,15 @@ describe('the bottom menu and More', () => {
     await settle();
     expect(root.querySelector<HTMLElement>('#more')?.hidden).toBe(true);
     expect(more?.hasAttribute('data-active')).toBe(false);
+  });
+
+  // ADR 0117 (M22-T21): the coach session review is gone from the page.
+  it('never asks for coach sessions, on load or while opening every view', async () => {
+    const { root, calls } = await signedIn((url) => (url.pathname === '/admin/coach_sessions' ? { status: 200, body: { enabled: true, items: [] } } : { status: 404 }));
+    const names = texts(root.querySelectorAll('nav button')).filter((n): n is string => n !== 'More' && n !== 'Sign out' && n !== null);
+    expect(names).not.toContain('Coach sessions');
+    for (const name of names) await openView(root, name);
+    expect(root.querySelector('[aria-current="page"]')?.textContent).toBe(names.at(-1));
+    expect(calls.map((call) => new URL(call.url).pathname)).not.toContain('/admin/coach_sessions');
   });
 });
