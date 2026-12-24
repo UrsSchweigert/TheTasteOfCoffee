@@ -1,6 +1,6 @@
 // The coach's old session records (ADR 0078 addendum of 2026-12-09, section 7): the one adapter of
 // the CoachReviewRecords port (coach/review.ts). ADR 0117 ended the session review, so this module
-// only deletes: nothing writes or reads a record. M22-T36 removes it once every record has expired.
+// only deletes: nothing writes or reads a record. It goes once every record has expired.
 //
 // Items left from before:
 // - `COACH_REVIEW#<reviewKey>` / `REC#<YYYY-MM-DD>#<recordId>`: one session record. The review key
