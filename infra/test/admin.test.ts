@@ -49,15 +49,15 @@ const list = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.i
 const SHELF_STATS_ROUTE = '/admin/shelf_stats';
 
 describe('the admin routes and the contract', () => {
-  it('are exactly the twelve GET routes (the ten of admin API 0.4.0, the draft photo preview of 0.9.0 and the shelf statistics of 0.13.0; the coach sessions of 0.15.0 left in 0.17.0), and the handler serves all of them', () => {
+  it('are exactly the thirteen GET routes (the coach ratings of 0.18.0; the ten of admin API 0.4.0, the draft photo preview of 0.9.0 and the shelf statistics of 0.13.0; the coach sessions of 0.15.0 left in 0.17.0), and the handler serves all of them', () => {
     const file = fileURLToPath(new URL('../../contracts/admin.openapi.yaml', import.meta.url));
     const doc = yaml.parse(readFileSync(file, 'utf8')) as { paths: Record<string, Record<string, unknown>> };
-    expect(ADMIN_READ_ROUTES).toHaveLength(12);
+    expect(ADMIN_READ_ROUTES).toHaveLength(13);
     expect(ADMIN_READ_ROUTES).not.toContain('/admin/coach_sessions');
     expect(ADMIN_READ_ROUTES).toContain('/admin/photos/{photo_id}');
     expect(ADMIN_READ_ROUTES).toContain(SHELF_STATS_ROUTE);
     for (const path of ADMIN_READ_ROUTES) expect(doc.paths[path]?.get, `GET ${path}`).toBeDefined();
-    expect(new Set(ADMIN_READ_ROUTES).size).toBe(12);
+    expect(new Set(ADMIN_READ_ROUTES).size).toBe(13);
     // The routing table of the Lambda names the same paths.
     const source = readFileSync(fileURLToPath(new URL('../../backend/src/admin/read-api.ts', import.meta.url)), 'utf8');
     for (const path of ADMIN_READ_ROUTES) {

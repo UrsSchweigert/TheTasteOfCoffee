@@ -80,6 +80,8 @@ export const API_ROUTES: readonly ApiRoute[] = [
   api('GET', '/rankings'),
   api('GET', '/shelf_community'),
   api('POST', '/feedback'),
+  // ADR 0117: the coach rating calls no model, so the API function serves it.
+  api('POST', '/coach/ratings'),
   api('POST', '/placement_events'),
   { method: 'GET', path: '/health', target: 'health', auth: 'none' },
   api('GET', '/export'),

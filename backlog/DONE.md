@@ -9675,3 +9675,58 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The API role keeps exactly what record deletion needs until M22-T36.
   - `npm test` and `cdk synth` pass. The pull request says that a dev deploy removes one Cupmark-owned switch parameter and no data; prod keeps its usual approval.
   - Done 2026-12-24: admin route, parameter, environment variables, read grants and the coach role's `COACH_REVIEW#` put grant removed; API role unchanged. A dev deploy removes one Cupmark-owned switch parameter and no data; prod keeps its usual approval.
+
+### M22-T25 Contract: the coach rating, the eleventh register entry, export and admin list
+- status: done (contract 0.56.0, admin 0.18.0; the owner approved the sentence of exception 11 on 2026-12-24; the backend, infra and admin follow with M22-T26 to T29 in the same pull request)
+- owner: contract-keeper
+- batch: alone (contract, rating)
+- depends: M22-T22
+- implements: ADR 0117 "What is sent" and "Server"; CLAUDE.md invariant 1; pattern of ADR 0043 and 0048
+- needs: human (owner): confirm the sentence of exception 11 and "eleven"; the lead edits CLAUDE.md in this pull request.
+- acceptance:
+  - `POST /coach/ratings` with exactly `surface`, `rating`, `method` (optional), `vocabulary_version`, `reason` (optional, `maxLength` 300, pattern refusing control characters except newline, marked `x-free-text: coach_rating_reason`); `additionalProperties: false`; answers 204, 400, 401, 429, 503. Tests: 300 code points pass, 301 and empty fail, a reason with `helpful` fails validation, unknown surface, rating, method and field fail; no response schema has the reason.
+  - `GET /admin/coach_ratings` (admin contract, paged, no user id, no counts): day, surface, rating, method, model id, reason marked as typed text.
+  - CSV export: item type `coach_rating`, columns `coach_surface` and `coach_rating`, the reason in `message`; additive version bump.
+  - Register: two entries with `exception_number` 11 (request, and the admin view as for feedback), limit 300, `files` empty until M22-T30; register schema, description, lint and `scripts/check-no-free-text.sh` allow exactly this field; generated zod and Swift types regenerated.
+  - CLAUDE.md gets exception 11 as in ADR 0117; docs/04 (when the app asks, the notes), docs/05 (route, item, 12 months, never logged) and docs/06 (cost line) updated.
+
+### M22-T26 Backend: store a rating, with export and account deletion
+- status: done
+- owner: backend-engineer
+- batch: rating-server
+- depends: M22-T25, M22-T23
+- implements: ADR 0117 "Server"; invariant 3
+- acceptance:
+  - The item is stored under the token's user with day, model id and `expires_at` = start of the day plus 12 months; no time of day, app version or device id; the request cannot name a user.
+  - The reason is trimmed and checked like the feedback message (refused characters, lone surrogates); the 11th rating of a UTC day is 429; coach switch not exactly `on` or unreadable is 503 with nothing written; a deleted account is 401.
+  - The export holds the caller's unexpired rows only (formula-injection quoting as for feedback); account deletion removes them; tests for both.
+  - A test captures the logs and finds no reason text and no rating beside a user id; a structural test shows the nightly job, aggregates and coach prompt code never read `COACH_RATING`.
+
+### M22-T27 Backend: the operator's rating list
+- status: done
+- owner: backend-engineer
+- batch: rating-server
+- depends: M22-T26
+- implements: ADR 0117 "Server", admin; ADR 0048
+- acceptance:
+  - `GET /admin/coach_ratings` behind the operator check (an app token is refused), newest day first, paged, expired items skipped, no user id or key in the response (test on the raw body).
+
+### M22-T28 Infra: the rating routes, the switch read and the grants
+- status: done
+- owner: infra-engineer
+- batch: rating-server
+- depends: M22-T25, M22-T27
+- implements: ADR 0117 "Server"; docs/05 IAM
+- acceptance:
+  - Both routes exist with their authorizers and the usual throttling; the API function can read `coach-enabled` (that parameter only); the admin read role gains nothing (see the note below).
+  - No new table, index, function or other resource; guards, IAM-from-code tests, `npm test` and `cdk synth` pass.
+- note: `COACH_RATING#ALL` was not added to the admin read role's table leading keys. It is a `gsi1` partition, read with the existing unconditional index grant; no table item has that partition key, so the entry would grant nothing and break the rule that the list equals the key prefixes of the read code (test/admin-leading-keys.test.ts).
+
+### M22-T29 Admin page: the "Coach ratings" view
+- status: done
+- owner: backend-engineer
+- batch: rating-server
+- depends: M22-T27
+- implements: ADR 0117 "Server", admin; ADR 0048
+- acceptance:
+  - A read-only list with day, surface, rating, method, model and reason, no total or average, a line saying not to copy or share entries; a test with markup in the reason shows it as text; an empty list and a 403 are handled.

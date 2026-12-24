@@ -344,6 +344,7 @@ const WRITE_CASES: readonly WriteCase[] = [
   { operation: 'completeLabelPhoto', method: 'POST', path: (ids) => `/label_photos/${ids.pending}/complete` },
   { operation: 'lookupOpenFoodFacts', method: 'GET', path: () => '/barcodes/4006381333931/open_food_facts' },
   { operation: 'postFeedback', method: 'POST', path: () => '/feedback', json: () => ({ vocabulary_version: 5, topic: 'wish', app_version: '1.0', message: 'More origins please' }) },
+  { operation: 'postCoachRating', method: 'POST', path: () => '/coach/ratings', json: () => ({ vocabulary_version: 5, surface: 'shop', rating: 'not_helpful', reason: 'Too vague' }) },
   { operation: 'postPlacementEvents', method: 'POST', path: () => '/placement_events', json: () => ({ vocabulary_version: 5, items: [{ placement_id: 'roaster_shelf', event: 'shown' }] }) },
 ];
 
@@ -355,6 +356,7 @@ function guardWorld(): { h: Harness; labels: StubLabelPhotos; fetched: string[] 
   const h = harness({
     store,
     labelPhotos: { store: labels },
+    coachRating: { enabled: () => Promise.resolve(true), modelId: 'eu.test-model' },
     openFoodFacts: {
       client: createOpenFoodFactsClient({
         contact: 'operator@example.org',
@@ -392,7 +394,7 @@ function state(store: FakeStore): string {
   return JSON.stringify(
     {
       alice: store.snapshot(ALICE),
-      maps: [store.profiles, store.lookupCounters, store.pendingPhotos, store.userPhotos, store.beanPhotos, store.photoCounts, store.uploadCounters, store.feedbackItems, store.feedbackCounters, store.catalogue, store.barcodes, store.openFoodFactsCache].map((map) => [
+      maps: [store.profiles, store.lookupCounters, store.pendingPhotos, store.userPhotos, store.beanPhotos, store.photoCounts, store.uploadCounters, store.feedbackItems, store.feedbackCounters, store.coachRatingItems, store.coachRatingCounters, store.catalogue, store.barcodes, store.openFoodFactsCache].map((map) => [
         ...(map as Map<string, unknown>),
       ]),
     },
@@ -646,6 +648,18 @@ describe('DELETE /account', () => {
     expect(w.journal).toEqual([]);
     expect(w.store.tombstones.size).toBe(0);
     expect((await w.call('POST', '/recipes', { json: recipeBody() })).status).toBe(201);
+  });
+
+  it('removes the caller’s coach ratings and their counter, and nobody else’s (ADR 0117)', async () => {
+    const w = world();
+    await populate(w);
+    const rating = { vocabularyVersion: 5, surface: 'shop', rating: 'not_helpful', reason: 'Too vague', modelId: 'eu.test-model' };
+    await w.store.createCoachRating(ALICE, rating, 10);
+    await w.store.createCoachRating(verifiedUserId(BOB_SUB), rating, 10);
+    expect((await w.call('DELETE', '/account', { username: USERNAME })).status).toBe(204);
+    const bob = userPk(verifiedUserId(BOB_SUB));
+    expect([...w.store.coachRatingItems.keys()].map((key) => key.split('|')[0])).toEqual([bob]);
+    expect([...w.store.coachRatingCounters.keys()].map((key) => key.split('|')[0])).toEqual([bob]);
   });
 
   it('without accountDeletion at all it is 500 too', async () => {

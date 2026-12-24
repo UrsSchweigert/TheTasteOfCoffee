@@ -78,6 +78,8 @@ describe('the admin read role and the key prefixes of its code', () => {
     // The review queue and the feedback list are read through gsi1, not through the table statement.
     expect(ADMIN_READ_LEADING_KEYS).not.toContain('REVIEW#*');
     expect(ADMIN_READ_LEADING_KEYS).not.toContain('FEEDBACK#*');
+    // The rating list (COACH_RATING#ALL) is an index partition too; a rating itself is in a USER# partition.
+    expect(ADMIN_READ_LEADING_KEYS.filter((key) => key.startsWith('COACH_RATING'))).toEqual([]);
   });
 });
 

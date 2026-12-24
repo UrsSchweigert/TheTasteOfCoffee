@@ -5012,6 +5012,25 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
   "DialinChange": {},
   "DialinDirection": {},
   "CoachTopic": {},
+  "CoachSurface": {},
+  "CoachRatingValue": {},
+  "CoachRatingRequest": {
+    "properties": {
+      "vocabulary_version": {
+        "ref": "VocabularyVersion"
+      },
+      "surface": {
+        "ref": "CoachSurface"
+      },
+      "rating": {
+        "ref": "CoachRatingValue"
+      },
+      "method": {
+        "ref": "Method"
+      },
+      "reason": {}
+    }
+  },
   "CoachErrorCode": {},
   "Criterion": {
     "list": "criteria"

@@ -17,6 +17,7 @@ import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { z } from 'zod';
 import {
   AuditRecordSchema,
+  CoachRatingItemSchema,
   FeedbackItemSchema,
   IdSchema,
   PlacementIdSchema,
@@ -26,7 +27,7 @@ import {
   ThresholdValueSchema,
   TimestampSchema,
 } from '../generated/admin.ts';
-import type { AuditRecord, FeedbackItem, Placement, PlacementCounterDay } from '../generated/admin.ts';
+import type { AuditRecord, CoachRatingItem, FeedbackItem, Placement, PlacementCounterDay } from '../generated/admin.ts';
 import type { StoredThresholds } from '../admin/thresholds.ts';
 import type { AuditSetting } from '../generated/audit.ts';
 import { PlacementEventSchema, ProfileInputSchema } from '../generated/contract.ts';
@@ -34,6 +35,7 @@ import { StoredSubscriptionSchema } from './repository.ts';
 import { decodeCursor, encodeCursor } from './cursor.ts';
 import { CorruptItemError, InvalidValuesError } from './errors.ts';
 import {
+  COACH_RATING_INDEX_PK,
   FEEDBACK_INDEX_PK,
   PREFIX,
   SORT_KEY,
@@ -41,6 +43,7 @@ import {
   adminTombstoneKey,
   auditAccountPartition,
   auditLogPartition,
+  isCoachRatingIndexSortKey,
   isFeedbackIndexSortKey,
   moderatedBeanKey,
   placementCounterKey,
@@ -106,6 +109,7 @@ export interface AdminReadStore {
   placements(): Promise<readonly Placement[]>;
   placementCounters(range: { readonly from: string; readonly to: string; readonly placementId?: string | undefined }): Promise<readonly PlacementCounterDay[]>;
   feedback(options: { readonly limit: number; readonly cursor?: string | undefined }): Promise<AdminPage<FeedbackItem>>;
+  coachRatings(options: { readonly limit: number; readonly cursor?: string | undefined }): Promise<AdminPage<CoachRatingItem>>;
   account(lookupId: string): Promise<AccountView>;
   itemCounts(lookupId: string): Promise<ItemCountsOfAccount>;
   /** An account's audit records, newest first, of the given processes, at most `max`. */
@@ -145,6 +149,15 @@ const FeedbackStored = z.object({
   createdAt: FeedbackItemSchema.shape.at,
   message: FeedbackItemSchema.shape.message,
   gsi1sk: z.string(),
+});
+
+const CoachRatingStored = z.object({
+  day: CoachRatingItemSchema.shape.day,
+  surface: CoachRatingItemSchema.shape.surface,
+  rating: CoachRatingItemSchema.shape.rating,
+  method: CoachRatingItemSchema.shape.method,
+  modelId: CoachRatingItemSchema.shape.model_id,
+  reason: CoachRatingItemSchema.shape.reason,
 });
 
 const AUDIT_FIELDS = ['audit_id', 'at', 'actor', 'process_id', 'subject_kind', 'subject_id', 'mode', 'decision_id', 'reason_id', 'version', 'counts', 'overrides', 'operator_id', 'shop_kind', 'chain_id'] as const;
@@ -271,8 +284,35 @@ export class AdminRepository implements AdminReadStore {
   // ---- feedback ----
 
   public async feedback(options: { readonly limit: number; readonly cursor?: string | undefined }): Promise<AdminPage<FeedbackItem>> {
-    const below = options.cursor === undefined ? undefined : decodeCursor(options.cursor, isFeedbackIndexSortKey);
-    const items: FeedbackItem[] = [];
+    return this.#newestFirst(FEEDBACK_INDEX_PK, isFeedbackIndexSortKey, options, (raw) => {
+      const stored = FeedbackStored.safeParse(raw);
+      if (!stored.success) throw new CorruptItemError('stored feedback is invalid');
+      const { topic, satisfaction, appVersion, createdAt, message } = stored.data;
+      return { topic, ...(satisfaction === undefined ? {} : { satisfaction }), app_version: appVersion, at: createdAt, message };
+    });
+  }
+
+  // ---- coach ratings ----
+
+  /** Newest day first. Only the fields of the contract are taken: the key holds the user id. */
+  public async coachRatings(options: { readonly limit: number; readonly cursor?: string | undefined }): Promise<AdminPage<CoachRatingItem>> {
+    return this.#newestFirst(COACH_RATING_INDEX_PK, isCoachRatingIndexSortKey, options, (raw) => {
+      const stored = CoachRatingStored.safeParse(raw);
+      if (!stored.success) throw new CorruptItemError('stored coach rating is invalid');
+      const { day, surface, rating, method, modelId, reason } = stored.data;
+      return { day, surface, rating, ...(method === undefined ? {} : { method }), model_id: modelId, ...(reason === undefined ? {} : { reason }) };
+    });
+  }
+
+  /** One page of a list partition of `gsi1`, highest sort key first, expired items skipped. */
+  async #newestFirst<T>(
+    partition: string,
+    isSortKey: (value: string) => boolean,
+    options: { readonly limit: number; readonly cursor?: string | undefined },
+    toItem: (raw: Item) => T,
+  ): Promise<AdminPage<T>> {
+    const below = options.cursor === undefined ? undefined : decodeCursor(options.cursor, isSortKey);
+    const items: T[] = [];
     let after = below;
     for (let queries = 0; queries < MAX_QUERIES_PER_PAGE; queries += 1) {
       const result = await this.#client.send(
@@ -281,7 +321,7 @@ export class AdminRepository implements AdminReadStore {
           IndexName: 'gsi1',
           KeyConditionExpression: after === undefined ? '#p = :p' : '#p = :p AND #s < :after',
           ExpressionAttributeNames: after === undefined ? { '#p': 'gsi1pk' } : { '#p': 'gsi1pk', '#s': 'gsi1sk' },
-          ExpressionAttributeValues: after === undefined ? { ':p': FEEDBACK_INDEX_PK } : { ':p': FEEDBACK_INDEX_PK, ':after': after },
+          ExpressionAttributeValues: after === undefined ? { ':p': partition } : { ':p': partition, ':after': after },
           ScanIndexForward: false,
           Limit: options.limit,
         }),
@@ -291,10 +331,7 @@ export class AdminRepository implements AdminReadStore {
         const gsi1sk = typeof raw.gsi1sk === 'string' ? raw.gsi1sk : '';
         after = gsi1sk;
         if (expired(raw, this.#nowSeconds())) continue;
-        const stored = FeedbackStored.safeParse(raw);
-        if (!stored.success) throw new CorruptItemError('stored feedback is invalid');
-        const { topic, satisfaction, appVersion, createdAt, message } = stored.data;
-        items.push({ topic, ...(satisfaction === undefined ? {} : { satisfaction }), app_version: appVersion, at: createdAt, message });
+        items.push(toItem(raw));
         if (items.length === options.limit) return { items, nextCursor: encodeCursor(gsi1sk) };
       }
       if (result.LastEvaluatedKey === undefined) return { items };

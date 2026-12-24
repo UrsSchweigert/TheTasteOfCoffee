@@ -38,8 +38,8 @@ import {
 } from '../../src/repository/index.ts';
 import type { ChangePage, ChangeQuery, IdempotencyEntry, IdempotencyWrite, IdempotentRoute } from '../../src/repository/index.ts';
 import { IdempotencyKeyTakenError, SYNC_OVERLAP_MS } from '../../src/repository/index.ts';
-import type { BeanRecord, ListOptions, NewBean, NewFeedback, OpenFoodFactsCacheEntry, Page } from '../../src/repository/index.ts';
-import { FEEDBACK_RETENTION_MONTHS, InvalidValuesError, OPEN_FOOD_FACTS_MISS_TTL_SECONDS, feedbackDailyKey, feedbackKey, lookupCounterKey, openFoodFactsCacheKey } from '../../src/repository/index.ts';
+import type { BeanRecord, ListOptions, NewBean, NewCoachRating, NewFeedback, OpenFoodFactsCacheEntry, Page } from '../../src/repository/index.ts';
+import { FEEDBACK_RETENTION_MONTHS, InvalidValuesError, OPEN_FOOD_FACTS_MISS_TTL_SECONDS, coachRatingDailyKey, coachRatingKey, feedbackDailyKey, feedbackKey, lookupCounterKey, openFoodFactsCacheKey } from '../../src/repository/index.ts';
 import {
   LABEL_PHOTOS_PER_BEAN,
   LabelPhotoCapReachedError,
@@ -110,6 +110,9 @@ export class FakeStore implements ApiStore {
   public readonly uploadCounters = new Map<string, number>();
   /** Feedback items (write-only: no method of the store reads them) by `pk|sk`, with the TTL the repository would set. */
   public readonly feedbackItems = new Map<string, { topic: string; satisfaction?: number; appVersion: string; message: string; createdAt: string; expiresAt: number }>();
+  /** Coach ratings and their daily counters by `pk|sk`. */
+  public readonly coachRatingItems = new Map<string, NewCoachRating & { day: string; expiresAt: number }>();
+  public readonly coachRatingCounters = new Map<string, number>();
   /** Feedback counters by `pk|sk` of the daily counter key. */
   public readonly feedbackCounters = new Map<string, number>();
   /** Photo ids to hand out first, for tests; then fresh ULIDs. */
@@ -527,6 +530,24 @@ export class FakeStore implements ApiStore {
     });
   }
 
+  // ---- coach ratings (ADR 0117) ----
+
+  public createCoachRating(user: UserId, rating: NewCoachRating, dailyLimit: number): Promise<'stored' | 'limit'> {
+    this.calls.push('createCoachRating');
+    return this.#write(user, () => {
+      const day = this.now.toISOString().slice(0, 10);
+      const counter = keyId(coachRatingDailyKey(user, day));
+      const count = this.coachRatingCounters.get(counter) ?? 0;
+      if (count >= dailyLimit) return Promise.resolve('limit' as const);
+      const expires = new Date(`${day}T00:00:00.000Z`);
+      expires.setUTCMonth(expires.getUTCMonth() + 12);
+      this.coachRatingCounters.set(counter, count + 1);
+      const id = this.coachRatingItems.size.toString(16).padStart(32, '0');
+      this.coachRatingItems.set(keyId(coachRatingKey(user, id)), { ...rating, day, expiresAt: Math.floor(expires.getTime() / 1000) });
+      return Promise.resolve('stored' as const);
+    });
+  }
+
   // ---- label photos (M1-T4d) ----
 
   public countLabelPhotoUpload(user: UserId, cap: number): Promise<boolean> {
@@ -672,6 +693,16 @@ export class FakeStore implements ApiStore {
         recipes: sorted([...p.recipes.values()], (recipe) => recipe.recipe_id),
         labelPhotos: sorted(this.#userPhotosOf(user), (photo) => photo.photoId),
         feedback: this.#feedbackOf(user),
+        coachRatings: [...this.coachRatingItems]
+          .filter(([id, item]) => id.startsWith(`${userPk(user)}|`) && item.expiresAt > this.#seconds())
+          .map(([, item]) => ({
+            day: item.day,
+            vocabularyVersion: item.vocabularyVersion,
+            surface: item.surface,
+            rating: item.rating,
+            ...(item.method === undefined ? {} : { method: item.method }),
+            ...(item.reason === undefined ? {} : { reason: item.reason }),
+          })),
       }),
     );
   }
@@ -756,7 +787,7 @@ export class FakeStore implements ApiStore {
         deleted += 1;
       }
     }
-    for (const map of [this.lookupCounters, this.pendingPhotos, this.userPhotos, this.photoCounts, this.uploadCounters, this.feedbackItems, this.feedbackCounters] as Map<string, unknown>[]) {
+    for (const map of [this.lookupCounters, this.pendingPhotos, this.userPhotos, this.photoCounts, this.uploadCounters, this.feedbackItems, this.feedbackCounters, this.coachRatingItems, this.coachRatingCounters] as Map<string, unknown>[]) {
       for (const id of [...map.keys()]) {
         if (id.startsWith(`${pk}|`)) {
           map.delete(id);
@@ -771,7 +802,7 @@ export class FakeStore implements ApiStore {
   public partitionIsEmpty(user: UserId): boolean {
     const pk = userPk(user);
     const p = this.#partitions.get(pk);
-    const inMaps = [this.lookupCounters, this.pendingPhotos, this.userPhotos, this.photoCounts, this.uploadCounters, this.feedbackItems, this.feedbackCounters].some((map) =>
+    const inMaps = [this.lookupCounters, this.pendingPhotos, this.userPhotos, this.photoCounts, this.uploadCounters, this.feedbackItems, this.feedbackCounters, this.coachRatingItems, this.coachRatingCounters].some((map) =>
       [...(map as Map<string, unknown>).keys()].some((id) => id.startsWith(`${pk}|`)),
     );
     return (p === undefined || p.shelf.size + p.brews.size + p.recipes.size === 0) && !this.profiles.has(pk) && !this.profileMeta.has(pk) && !inMaps;

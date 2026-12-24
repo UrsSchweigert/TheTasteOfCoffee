@@ -107,7 +107,7 @@ test('openapi.yaml defines the routes of tasks M0-T2, M1-T8, M1-T4d, M4-T2, M4-T
     'POST /subscription/transactions', 'POST /apple/notifications',
     'GET /beans/{bean_id}/community', 'GET /rankings',
     'GET /beans/{bean_id}/recipes/top',
-    'POST /feedback', 'POST /placement_events',
+    'POST /feedback', 'POST /placement_events', 'POST /coach/ratings',
     'GET /roaster_countries', 'GET /roasters', 'GET /roasters/{roaster_id}/coffees', 'GET /catalogue_coffees/{catalogue_coffee_id}',
     // M8-T1, ADR 0069: the curated browse path and the trusted contributor routes.
     'GET /curated_makers', 'GET /curated_makers/{maker_id}/coffees',
@@ -338,8 +338,10 @@ const EXPORT_COLUMNS = [
   'contributor_code', 'contributor', 'publication_consent', 'role_granted_at', 'consent_given_at',
   'contribution_id', 'state', 'barcode', 'name', 'maker', 'maker_id',
   'attributes_process', 'attributes_roast_level', 'attributes_origin', 'attributes_species', 'attributes_variety',
+  // Since 0.56.0 (ADR 0117): the caller's coach ratings.
+  'coach_surface', 'coach_rating',
 ];
-const EXPORT_ITEM_TYPES = ['profile', 'shelf_entry', 'brew', 'recipe', 'label_photo', 'feedback', 'contributor', 'contribution', 'contribution_photo'];
+const EXPORT_ITEM_TYPES = ['profile', 'shelf_entry', 'brew', 'recipe', 'label_photo', 'feedback', 'contributor', 'contribution', 'contribution_photo', 'coach_rating'];
 const csvMedia = (d) => d.paths['/export'].get.responses['200'].content['text/csv'];
 
 test('openapi.yaml: the export header is pinned in x-csv-columns and in the description, and they agree', () => {
@@ -362,7 +364,7 @@ test('openapi.yaml: every field of the exported resources has exactly one column
   assert.deepEqual(byType.label_photo, ['item_type', 'photo_id', 'bean_id']);
   assert.deepEqual(byType.feedback, ['item_type', 'created_at', 'topic', 'satisfaction', 'message']);
   // vocabulary_version is carried by the items that carry it, and only those.
-  assert.deepEqual(EXPORT_ITEM_TYPES.filter((t) => byType[t].includes('vocabulary_version')), ['shelf_entry', 'brew', 'recipe', 'contribution']);
+  assert.deepEqual(EXPORT_ITEM_TYPES.filter((t) => byType[t].includes('vocabulary_version')), ['shelf_entry', 'brew', 'recipe', 'contribution', 'coach_rating']);
   // Counters and pending uploads are not resources of the contract, so they have no column.
   for (const column of EXPORT_COLUMNS) assert.doesNotMatch(column, /lookup|pending|upload|count|expires/);
   assert.deepEqual([...new Set(Object.values(byType).flat())].sort(), [...EXPORT_COLUMNS].sort());
@@ -2004,6 +2006,8 @@ test('no CoffeeDB id anywhere in the contract: no UUID pattern or value, no slug
     if (schema?.type === 'string' && typeof schema.pattern === 'string' && new RegExp(schema.pattern, 'u').test(uuid)) accepting.push(path.join('/'));
   });
   assert.deepEqual(accepting, ['#/components/schemas/Cursor', '#/components/schemas/SyncCursor', '#/components/schemas/IdempotencyKey',
+    // The coach rating reason (0.56.0, ADR 0117), typed text too.
+    '#/components/schemas/CoachRatingRequest/properties/reason',
     // The typed brew question (0.47.0, ADR 0109) accepts any text that passes its pattern, so a UUID too; it is no CoffeeDB id.
     '#/components/schemas/CoachBrewStepRequest/properties/question',  // the two since 0.41.0 (ADR 0101)
     // The sealed memory (0.54.0, ADR 0115) is any base64url text, so a UUID too; it is no CoffeeDB id.
@@ -2037,7 +2041,7 @@ test('the CSV export is unchanged by the roaster: catalogue data, not the user\'
 // ---- 0.16.0: Retry-After on the feedback 429 (M4-T43) ----
 
 test('feedback 429: the optional Retry-After header (whole seconds) is declared on /feedback only', () => {
-  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0', '0.54.0', '0.55.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0', '0.54.0', '0.55.0', '0.56.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
   const response = doc.components.responses.FeedbackTooManyRequests;
   assert.equal(doc.paths['/feedback'].post.responses['429'].$ref, '#/components/responses/FeedbackTooManyRequests');
   const header = response.headers['Retry-After'];
@@ -2079,7 +2083,7 @@ test('feedback 429: the optional Retry-After header (whole seconds) is declared 
     }
   }
   assert.ok(others > 10);
-  assert.deepEqual(Object.keys(doc.components.responses).filter((n) => doc.components.responses[n].headers), ['TooManyRequests', 'CatalogueTooManyRequests', 'FeedbackTooManyRequests']);
+  assert.deepEqual(Object.keys(doc.components.responses).filter((n) => doc.components.responses[n].headers), ['TooManyRequests', 'CatalogueTooManyRequests', 'FeedbackTooManyRequests', 'CoachRatingTooManyRequests']);
   assert.deepEqual(Object.keys(doc.components.responses.TooManyRequests.headers), ['Retry-After']); // since 0.41.0 (M19-T89)
   assert.deepEqual(Object.keys(doc.components.headers).sort(), ['NoStore', 'RedirectLocation', 'RetryAfterShort', 'TutorialETag']); // NoStore since 0.35.0 (coach), RedirectLocation since 0.48.0
   // The lint covers the header schema: an unbounded integer fails.
@@ -2093,7 +2097,7 @@ const csvFeedbackSpec = (itemTypes, freeText = CSV_EXPORT.freeText) => ({ ...CSV
 
 test('export feedback: item type, columns, the topic and satisfaction ids of the request, and the one free-text column', () => {
   assert.deepEqual(CSV_EXPORT.itemTypes.feedback, { columns: ['created_at', 'topic', 'satisfaction', 'message'] });
-  assert.deepEqual(CSV_EXPORT.freeText, { itemType: 'feedback', column: 'message' });
+  assert.deepEqual(CSV_EXPORT.freeText, { itemTypes: ['feedback', 'coach_rating'], column: 'message' });
   // Since 0.23.0 the contributor item types follow feedback (ADR 0069 point 8).
   assert.deepEqual(csvMedia(doc)['x-csv-item-types'].slice(5, 6), ['feedback']);
   const header = csvMedia(doc)['x-csv-columns'];
@@ -2107,14 +2111,15 @@ test('export feedback: item type, columns, the topic and satisfaction ids of the
   const table = doc.paths['/export'].get.description;
   assert.match(table, /\| `topic` \| feedback \| FeedbackTopic \|/);
   assert.match(table, /\| `satisfaction` \| feedback \| FeedbackSatisfaction /);
-  assert.match(table, /\| `message` \| feedback \| /);
+  assert.match(table, /\| `message` \| feedback, coach_rating \| /);
   // Only the feedback type fills any of the four new columns; the raw body schema is unchanged.
   const { byType } = csvExportColumns(doc);
-  for (const column of ['topic', 'satisfaction', 'message']) {
+  for (const column of ['topic', 'satisfaction']) {
     assert.deepEqual(Object.keys(byType).filter((t) => byType[t].includes(column)), ['feedback'], column);
   }
+  assert.deepEqual(Object.keys(byType).filter((t) => byType[t].includes('message')), ['feedback', 'coach_rating']);
   // created_at is shared with the caller's submissions since 0.23.0 (a timestamp, not text).
-  assert.deepEqual(Object.keys(byType).filter((t) => byType[t].includes('created_at')), ['feedback', 'contribution']);
+  assert.deepEqual(Object.keys(byType).filter((t) => byType[t].includes('created_at')), ['feedback', 'contribution', 'coach_rating']);
   assert.deepEqual(csvMedia(doc).schema, { type: 'string', contentMediaType: 'text/csv' });
   assert.deepEqual(checkFeedbackText(doc), []);
   assert.deepEqual(checkCsvExport(doc), []);
@@ -2189,7 +2194,7 @@ test('export feedback lint fails: the marker on another column, another source, 
   // The column name moved in the contract only: no longer a column of the feedback item.
   assertProblem(checkCsvExport(broken((d) => { csvMedia(d)['x-csv-free-text-column'] = 'message'; csvMedia(d)['x-csv-columns'] = csvMedia(d)['x-csv-columns'].filter((c) => c !== 'message'); })), 'is not in x-csv-columns');
   // The spec moves the free-text column, or another item type fills it.
-  assertProblem(checkCsvExport(doc, csvFeedbackSpec(CSV_EXPORT.itemTypes, { itemType: 'feedback', column: 'topic' })), 'x-csv-free-text-column must be topic');
+  assertProblem(checkCsvExport(doc, csvFeedbackSpec(CSV_EXPORT.itemTypes, { itemTypes: ['feedback'], column: 'topic' })), 'x-csv-free-text-column must be topic');
   assertProblem(checkCsvExport(doc, csvFeedbackSpec({ ...CSV_EXPORT.itemTypes, label_photo: { columns: ['photo_id', 'bean_id', 'message'] } })), 'item type label_photo must not fill the free-text column message');
   assertProblem(checkCsvExport(doc, csvFeedbackSpec({ ...CSV_EXPORT.itemTypes, feedback: { columns: ['created_at', 'topic', 'satisfaction'] } })), 'item type feedback does not have the free-text column message');
   assertProblem(checkCsvExport(broken((d) => { schemas(d).ShelfEntryInput.properties.message = { $ref: '#/components/schemas/FeedbackTopic' }; })), 'item type shelf_entry must not fill the free-text column message');
@@ -2587,6 +2592,7 @@ test('curated text: the two typed fields are marked, length-limited and taken by
   assert.deepEqual(Object.keys(TYPED_TEXT_FIELDS), [
     '#/components/schemas/FeedbackRequest/properties/message', '#/components/schemas/CoachBrewStepRequest/properties/question',
     '#/components/schemas/CoachBrewStepRequest/properties/memory',
+    '#/components/schemas/CoachRatingRequest/properties/reason',
     '#/components/schemas/CuratedName', '#/components/schemas/CuratedMakerName',
   ]);
   const text = readFileSync(new URL('../openapi.yaml', import.meta.url), 'utf8');
@@ -2813,7 +2819,7 @@ test('account deletion names the submissions, their photos and the contributor c
 // ---- 0.24.0: offered-only coffee lists, roaster pages up to 200 (M7-T80, ADR 0070 points 1.1 to 1.3 and 3.4) ----
 
 test('0.24.0 is kept by later minors: the version is at least 0.24.0', () => {
-  assert.ok(['0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0', '0.54.0', '0.55.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0', '0.54.0', '0.55.0', '0.56.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('GET /roasters takes its own limit, 1 to 200 (default 50); every other list keeps LimitQuery, 1 to 100', () => {
@@ -2889,7 +2895,7 @@ test('0.24.0 keeps the lint and the counter check clean', () => {
 // ---- 0.25.0: vocabulary v7, method tiers and machine brews (M9-T2, ADR 0071) ----
 
 test('0.25.0 is kept by later minors: the version is at least 0.25.0', () => {
-  assert.ok(['0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0', '0.54.0', '0.55.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0', '0.54.0', '0.55.0', '0.56.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('0.25.0: the method list gains pod_machine, and the two wheels are bound to the v7 lists', () => {
@@ -2949,7 +2955,7 @@ test('0.25.0 keeps the lint and the counter check clean', () => {
 // ---- 0.26.0: the picture of catalogue coffees (M7-T92, ADR 0072 option A2) ----
 
 test('0.26.0 is kept by later minors: the version is at least 0.26.0', () => {
-  assert.ok(['0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0', '0.54.0', '0.55.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0', '0.54.0', '0.55.0', '0.56.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('0.26.0: CatalogueCoffee and its detail carry an optional image_id, a server id, never required', () => {
@@ -2982,7 +2988,7 @@ test('0.26.0 keeps the lint and the counter check clean', () => {
 // ---- 0.27.0: the coffees of the day (M7-T99, ADR 0073) ----
 
 test('0.27.0: the version is 0.27.0 or later', () => {
-  assert.ok(['0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0', '0.54.0', '0.55.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0', '0.54.0', '0.55.0', '0.56.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('0.27.0: GET /catalogue_daily needs the token, takes nothing and answers 200, 400, 401, 429, 503', () => {
@@ -3111,7 +3117,7 @@ test('0.32.0: GET /catalogue_daily look_limit goes up to 300, default 30; look_c
 });
 
 test('M7-T153: the default Highlight list is global (all countries), no field changed, version 0.31.0 or later', () => {
-  assert.ok(['0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0', '0.54.0', '0.55.0'].includes(doc.info.version), doc.info.version);
+  assert.ok(['0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0', '0.54.0', '0.55.0', '0.56.0'].includes(doc.info.version), doc.info.version);
   const op = doc.paths['/catalogue_daily'].get;
   // Only the two query parameters of 0.29.0 and 0.31.0 (the maximum of look_limit moved in 0.32.0); no new field, no new parameter.
   const resolved = op.parameters.map((p) => (p.$ref === '#/components/parameters/LookLimitQuery' ? doc.components.parameters.LookLimitQuery : p));
@@ -3126,7 +3132,7 @@ test('M7-T153: the default Highlight list is global (all countries), no field ch
 });
 
 test('0.28.1: the version is pinned and RaterTotal starts at the minimum of 5', () => {
-  assert.ok(['0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0', '0.54.0', '0.55.0'].includes(doc.info.version), doc.info.version);
+  assert.ok(['0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0', '0.41.1', '0.42.0', '0.42.1', '0.43.0', '0.43.1', '0.44.0', '0.45.0', '0.46.0', '0.47.0', '0.48.0', '0.49.0', '0.50.0', '0.51.0', '0.52.0', '0.53.0', '0.54.0', '0.55.0', '0.56.0'].includes(doc.info.version), doc.info.version);
   assert.equal(schemas(doc).RaterTotal.minimum, 5);
 });
 

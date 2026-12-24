@@ -33,7 +33,7 @@
 //   type boolean        z.boolean(); `default: false` is accepted as documentation only (absent reads as false)
 //   type object         z.strictObject (additionalProperties must be false);
 //                       properties, required, dependentRequired, not: { required } or
-//                       not: { anyOf: [{ required }, ...] }
+//                       not: { anyOf: [{ required }, ...] } or not: { required: [a], properties: { b: { enum: [v] } } }
 //   type array          items (one schema), minItems, maxItems, uniqueItems
 //   annotations         description, title, the x-vocabulary* tags, x-api-enum and x-health-status
 //                       (checked by the contracts tests, nothing to enforce at runtime)
@@ -86,7 +86,7 @@ const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'cof
  * curated name and maker. Where each may sit is the contract lint's job.
  */
 const FEEDBACK_KEYWORD = 'x-free-text';
-const TYPED_TEXT_LENGTHS: Readonly<Record<string, readonly number[]>> = { feedback: [1000], curated: [80, 60], tutorial: [160], brew_question: [300], brew_memory: [12000], operator: [60, 140] };
+const TYPED_TEXT_LENGTHS: Readonly<Record<string, readonly number[]>> = { feedback: [1000], curated: [80, 60], tutorial: [160], brew_question: [300], brew_memory: [12000], operator: [60, 140], coach_rating_reason: [300] };
 
 const KEYWORDS_BY_TYPE: Record<string, ReadonlySet<string>> = {
   string: new Set(['type', 'enum', 'pattern', 'format', 'minLength', 'maxLength', 'readOnly', FREE_TEXT_KEYWORD, FEEDBACK_KEYWORD]),
@@ -207,8 +207,9 @@ class Emitter {
         fail(path, `${FEEDBACK_KEYWORD} must be ${Object.keys(TYPED_TEXT_LENGTHS).join(' or ')}`);
       }
       if (isFreeText || ('readOnly' in schema && !this.feedbackIsResponse)) fail(path, `${FEEDBACK_KEYWORD} is request-only text; it takes no ${FREE_TEXT_KEYWORD} or readOnly`);
-      // The brew question (ADR 0109) and the sealed memory (ADR 0115) have a pattern of their own.
-      const patterned = marker === 'brew_question' || marker === 'brew_memory';
+      // The brew question (ADR 0109), the sealed memory (ADR 0115) and the request's coach rating reason (ADR 0117)
+      // have a pattern of their own.
+      const patterned = marker === 'brew_question' || marker === 'brew_memory' || (marker === 'coach_rating_reason' && !this.feedbackIsResponse);
       for (const key of patterned ? ['enum', 'format'] : ['enum', 'pattern', 'format']) {
         if (key in schema) fail(path, `${FEEDBACK_KEYWORD} together with ${key} is not supported`);
       }
@@ -360,7 +361,22 @@ class Emitter {
         }
       }
     }
-    if ('not' in schema) {
+    if ('not' in schema && isObject(schema.not) && 'required' in schema.not && 'properties' in schema.not) {
+      // The one conditional form (ADR 0117): { required: [a], properties: { b: { enum: [v] } } }, a refused with b = v.
+      const { required: names, properties: when, ...rest } = schema.not;
+      const [entry, ...more] = isObject(when) ? Object.entries(when) : [];
+      if (Object.keys(rest).length > 0 || !entry || more.length > 0 || !defined.has(entry[0]) || !isObject(entry[1])) fail(path, 'this form of not is not supported');
+      const [key, condition] = entry;
+      const values = condition.enum;
+      if (Object.keys(condition).join() !== 'enum' || !Array.isArray(values) || values.length !== 1 || typeof values[0] !== 'string') fail(path, 'not.properties needs an enum of one string');
+      const [refused, ...others] = nameList(path, 'not.required', names, defined);
+      if (refused === undefined || others.length > 0) fail(path, 'not.required needs one name');
+      checks.push(
+        `${inner}if (isPresent(value, ${literal(refused)}) && value.${key} === ${literal(values[0])}) {\n` +
+          `${inner}  ctx.addIssue({ code: 'custom', message: ${literal(`${refused} is not allowed with ${key} ${values[0]}`)}, path: [${literal(refused)}] });\n` +
+          `${inner}}`,
+      );
+    } else if ('not' in schema) {
       const not = schema.not;
       // { required: [...] }, or several such pairs as { anyOf: [{ required }, { required }, ...] }
       // (ContributionInput, contract 0.23.0): each pair becomes one check.

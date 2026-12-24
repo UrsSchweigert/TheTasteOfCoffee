@@ -672,6 +672,7 @@ final class APITypesTests: XCTestCase {
             API.FeedbackRequest.self, API.PlacementEventItem.self, API.PlacementEventsRequest.self,
             API.RoasterCountry.self, API.RoasterCountryList.self, API.RoasterSummary.self, API.RoasterPage.self,
             API.TutorialStep.self, API.TutorialMethod.self, API.Tutorials.self,
+            API.CoachRatingRequest.self,
             API.CoachCriterionReading.self, API.CoachIntensityReading.self, API.CoachExplanationRequest.self,
             API.CoachExplanation.self, API.CoachShopCandidate.self, API.CoachShopTaste.self,
             API.CoachShopRequest.self, API.CoachShopExplanation.self,

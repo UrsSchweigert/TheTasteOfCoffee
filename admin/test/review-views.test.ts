@@ -2,7 +2,7 @@
 // unverified beans), from fixed responses. Read only: no write is sent and nothing can be typed.
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  parseBrandPage, parseContributionPage, parseFeedbackPage, parseRoasterCountryPage, parseRoasterPage, parseUnverifiedBeanPage,
+  parseBrandPage, parseCoachRatingPage, parseContributionPage, parseFeedbackPage, parseRoasterCountryPage, parseRoasterPage, parseUnverifiedBeanPage,
 } from '../src/api.ts';
 import { setLanguage } from '../src/labels.ts';
 import { openView, settle, signedIn } from './helpers.ts';
@@ -391,5 +391,57 @@ describe('unverified beans', () => {
     expect((await open(server({ '/admin/unverified_beans': ok({ items: [] }) }), 'Unverified beans')).root.querySelector('#view [role="status"]')?.textContent).toBe('No unverified beans.');
     expect((await open(server({ '/admin/unverified_beans': { status: 500 } }), 'Unverified beans')).root.querySelector('#view [role="alert"]')).not.toBeNull();
     expect((await open(server({ '/admin/unverified_beans': { status: 401 } }), 'Unverified beans')).root.textContent).toContain('Your session ended.');
+  });
+});
+
+const rating = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+  day: '2026-12-24',
+  surface: 'brew_guide',
+  rating: 'not_helpful',
+  method: 'v60',
+  model_id: 'eu.anthropic.claude-haiku-4-5',
+  reason: 'Too vague',
+  ...extra,
+});
+
+describe('the coach ratings list', () => {
+  it('parses only what the contract has', () => {
+    expect(parseCoachRatingPage({ items: [rating(), rating({ method: undefined, reason: undefined, rating: 'helpful', surface: 'shop' })] })?.items).toHaveLength(2);
+    expect(parseCoachRatingPage({ items: [rating({ reason: 'x'.repeat(300) })] })?.items).toHaveLength(1);
+    for (const bad of [{ user_id: 'x' }, { day: '2026-12-24T10:00:00Z' }, { surface: 'chat' }, { rating: 'meh' }, { method: 'drip' }, { model_id: 'A B' }, { reason: '' }, { reason: 'x'.repeat(301) }]) {
+      expect(parseCoachRatingPage({ items: [rating(bad)] }), JSON.stringify(bad)).toBeUndefined();
+    }
+  });
+
+  it('shows a reason that contains markup as plain text and creates no element from it', async () => {
+    const { root } = await open(server({ '/admin/coach_ratings': ok({ items: [rating({ reason: MARKUP })] }) }), 'Coach ratings');
+    expect(titleOf(root)).toBe('Coach ratings');
+    const reason = root.querySelector('.feedback-message');
+    expect(reason?.textContent).toBe(MARKUP);
+    expect(reason?.children).toHaveLength(0);
+    expect(root.querySelector('#view img, #view b, #view [onerror]')).toBeNull();
+  });
+
+  it('shows day, surface, rating, method and model, the warning, and no total, link or control', async () => {
+    const s = server({ '/admin/coach_ratings': ok({ items: [rating(), rating({ rating: 'helpful', surface: 'shop', method: undefined, reason: undefined })] }) });
+    const { root } = await open(s, 'Coach ratings');
+    const cards = root.querySelectorAll('#view .card');
+    expect(cards).toHaveLength(2);
+    for (const text of ['2026-12-24', 'Brew guide', 'Not helpful', 'V60', 'eu.anthropic.claude-haiku-4-5', 'Too vague']) expect(cards[0]?.textContent).toContain(text);
+    expect(cards[1]?.textContent).not.toContain('Method');
+    expect(cards[1]?.querySelector('.feedback-message')).toBeNull();
+    expect(root.querySelector('#view')?.textContent).toContain('Do not copy or share entries.');
+    expect(root.querySelector('#view')?.textContent).not.toMatch(/average|total/i);
+    expect(root.querySelector('#view a, #view input, #view textarea, #view select')).toBeNull();
+    expect(s.methods.every((m) => m === 'GET')).toBe(true);
+  });
+
+  it('says so when empty and when forbidden, and a 401 ends the session', async () => {
+    const empty = await open(server({ '/admin/coach_ratings': ok({ items: [] }) }), 'Coach ratings');
+    expect(empty.root.querySelector('#view [role="status"]')?.textContent).toBe('No coach ratings yet.');
+    const forbidden = await open(server({ '/admin/coach_ratings': { status: 403 } }), 'Coach ratings');
+    expect(forbidden.root.querySelector('#view [role="alert"]')?.textContent).toContain('may not read');
+    const out = await open(server({ '/admin/coach_ratings': { status: 401 } }), 'Coach ratings');
+    expect(out.root.textContent).toContain('Your session ended.');
   });
 });

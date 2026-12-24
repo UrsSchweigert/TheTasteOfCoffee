@@ -1193,6 +1193,25 @@ export type DialinDirection = z.infer<typeof DialinDirectionSchema>;
 export const CoachTopicSchema = z.enum(['preparation', 'process', 'tasting', 'not_coffee']);
 export type CoachTopic = z.infer<typeof CoachTopicSchema>;
 
+export const CoachSurfaceSchema = z.enum(['brew_guide', 'explain', 'shop']);
+export type CoachSurface = z.infer<typeof CoachSurfaceSchema>;
+
+export const CoachRatingValueSchema = z.enum(['helpful', 'not_helpful']);
+export type CoachRatingValue = z.infer<typeof CoachRatingValueSchema>;
+
+export const CoachRatingRequestSchema = z.strictObject({
+  vocabulary_version: VocabularyVersionSchema,
+  surface: CoachSurfaceSchema,
+  rating: CoachRatingValueSchema,
+  method: MethodSchema.optional(),
+  reason: z.string().regex(new RegExp('^[^\\u0000-\\u0009\\u000B-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$', 'u')).refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 300, { error: 'Too long' }).optional(),
+}).superRefine((value, ctx) => {
+  if (isPresent(value, 'reason') && value.rating === 'helpful') {
+    ctx.addIssue({ code: 'custom', message: 'reason is not allowed with rating helpful', path: ['reason'] });
+  }
+});
+export type CoachRatingRequest = z.infer<typeof CoachRatingRequestSchema>;
+
 export const CoachErrorCodeSchema = z.enum([
   'not_entitled',
   'no_consent',
@@ -1533,6 +1552,9 @@ export const componentSchemas = {
   DialinChange: DialinChangeSchema,
   DialinDirection: DialinDirectionSchema,
   CoachTopic: CoachTopicSchema,
+  CoachSurface: CoachSurfaceSchema,
+  CoachRatingValue: CoachRatingValueSchema,
+  CoachRatingRequest: CoachRatingRequestSchema,
   CoachErrorCode: CoachErrorCodeSchema,
   Criterion: CriterionSchema,
   IntensityDimension: IntensityDimensionSchema,

@@ -60,6 +60,14 @@ export const ADMIN_FREE_TEXT_MAX_LENGTH = 1000;
 export const FEEDBACK_SCHEMA = 'FeedbackItem';
 export const FEEDBACK_PROPERTY = 'message';
 export const FEEDBACK_OPERATION = 'adminListFeedback';
+/**
+ * The verbatim user text the operator reads, each response only, on one field and one route: the feedback message
+ * (ADR 0043) and the reason of a coach rating (ADR 0117, since 0.18.0).
+ */
+export const ADMIN_USER_TEXT = [
+  { schema: FEEDBACK_SCHEMA, property: FEEDBACK_PROPERTY, marker: ADMIN_FREE_TEXT_VALUE, maxLength: ADMIN_FREE_TEXT_MAX_LENGTH, operation: FEEDBACK_OPERATION, label: 'message', name: 'feedback message' },
+  { schema: 'CoachRatingItem', property: 'reason', marker: 'coach_rating_reason', maxLength: 300, operation: 'adminListCoachRatings', label: 'reason', name: 'coach rating reason' },
+];
 
 /**
  * The typed curated text of the admin API (ADR 0060, ADR 0069): component
@@ -651,38 +659,46 @@ function markedNodes(doc) {
 export function checkAdminFreeText(doc) {
   const problems = [];
   const marked = markedNodes(doc);
-  const expectedPath = ['components', 'schemas', FEEDBACK_SCHEMA, 'properties', FEEDBACK_PROPERTY];
   const where = (path) => '#/' + path.join('/');
+  const pathOf = (f) => ['components', 'schemas', f.schema, 'properties', f.property];
+  const own = ADMIN_USER_TEXT.map((f) => where(pathOf(f)));
 
   for (const { node, path } of marked) {
-    if (JSON.stringify(path) !== JSON.stringify(expectedPath)) problems.push(`${where(path)}: ${ADMIN_FREE_TEXT_KEYWORD} is only allowed on ${where(expectedPath)}`);
-    if (node[ADMIN_FREE_TEXT_KEYWORD] !== ADMIN_FREE_TEXT_VALUE) problems.push(`${where(path)}: ${ADMIN_FREE_TEXT_KEYWORD} must be ${ADMIN_FREE_TEXT_VALUE}`);
+    const field = ADMIN_USER_TEXT.find((f) => where(pathOf(f)) === where(path));
+    if (field === undefined) {
+      problems.push(`${where(path)}: ${ADMIN_FREE_TEXT_KEYWORD} is only allowed on ${own.join(' and on ')}`);
+      continue;
+    }
+    if (node[ADMIN_FREE_TEXT_KEYWORD] !== field.marker) problems.push(`${where(path)}: ${ADMIN_FREE_TEXT_KEYWORD} must be ${field.marker}`);
     if (node.type !== 'string') problems.push(`${where(path)}: ${ADMIN_FREE_TEXT_KEYWORD} is only allowed on a string`);
     if (node.readOnly !== true) problems.push(`${where(path)}: the free text must be readOnly: true (response only)`);
-    if (!Number.isInteger(node.maxLength) || node.maxLength < 1 || node.maxLength > ADMIN_FREE_TEXT_MAX_LENGTH) problems.push(`${where(path)}: the free text needs a maxLength from 1 to ${ADMIN_FREE_TEXT_MAX_LENGTH}`);
+    if (!Number.isInteger(node.maxLength) || node.maxLength < 1 || node.maxLength > field.maxLength) problems.push(`${where(path)}: the free text needs a maxLength from 1 to ${field.maxLength}`);
     if ('enum' in node || 'pattern' in node || 'format' in node) problems.push(`${where(path)}: the free text has no enum, pattern or format`);
   }
-  if (marked.length === 0) problems.push(`no field carries ${ADMIN_FREE_TEXT_KEYWORD}: ${ADMIN_FREE_TEXT_VALUE}; the feedback message is missing`);
-  if (marked.length > 1) problems.push(`${marked.length} fields carry ${ADMIN_FREE_TEXT_KEYWORD}; exactly one (the feedback message) may`);
-  if (!isMap(doc?.components?.schemas?.[FEEDBACK_SCHEMA]?.properties?.[FEEDBACK_PROPERTY])) problems.push(`components.schemas.${FEEDBACK_SCHEMA}.properties.${FEEDBACK_PROPERTY}: missing`);
+  if (marked.length > ADMIN_USER_TEXT.length) problems.push(`${marked.length} fields carry ${ADMIN_FREE_TEXT_KEYWORD}; only ${own.join(' and ')} may`);
+  for (const field of ADMIN_USER_TEXT) {
+    if (!marked.some(({ path }) => where(path) === where(pathOf(field)))) problems.push(`no field ${where(pathOf(field))} carries ${ADMIN_FREE_TEXT_KEYWORD}: ${field.marker}; the ${field.name} is missing`);
+    if (!isMap(doc?.components?.schemas?.[field.schema]?.properties?.[field.property])) problems.push(`components.schemas.${field.schema}.properties.${field.property}: missing`);
 
-  // Response only: nothing a client sends reaches the marked schema.
-  const reachesFeedback = (node) => reachableSchemas(doc, node).has(FEEDBACK_SCHEMA);
-  for (const { op, where: at } of operations(doc)) {
-    for (const key of ['requestBody', 'parameters', 'callbacks']) {
-      if (op[key] !== undefined && reachesFeedback(op[key])) problems.push(`${at}: the ${key} reaches ${FEEDBACK_SCHEMA}; the message is response-only`);
+    // Response only: nothing a client sends reaches the marked schema.
+    const { schema, operation, label } = field;
+    const reaches = (node) => reachableSchemas(doc, node).has(schema);
+    for (const { op, where: at } of operations(doc)) {
+      for (const key of ['requestBody', 'parameters', 'callbacks']) {
+        if (op[key] !== undefined && reaches(op[key])) problems.push(`${at}: the ${key} reaches ${schema}; the ${label} is response-only`);
+      }
+      if (op.operationId !== operation && op.responses !== undefined && reaches(op.responses)) {
+        problems.push(`${at}: its responses reach ${schema}; only ${operation} may return the ${label}`);
+      }
     }
-    if (op.operationId !== FEEDBACK_OPERATION && op.responses !== undefined && reachesFeedback(op.responses)) {
-      problems.push(`${at}: its responses reach ${FEEDBACK_SCHEMA}; only ${FEEDBACK_OPERATION} may return the message`);
+    for (const kind of ['requestBodies', 'parameters', 'callbacks']) {
+      for (const [name, value] of Object.entries(isMap(doc?.components?.[kind]) ? doc.components[kind] : {})) {
+        if (reaches(value)) problems.push(`components.${kind}.${name}: reaches ${schema}; the ${label} is response-only`);
+      }
     }
+    const route = operations(doc).find(({ op }) => op.operationId === operation);
+    if (!route || route.method !== 'get') problems.push(`${operation} must be a GET route`);
   }
-  for (const kind of ['requestBodies', 'parameters', 'callbacks']) {
-    for (const [name, value] of Object.entries(isMap(doc?.components?.[kind]) ? doc.components[kind] : {})) {
-      if (reachesFeedback(value)) problems.push(`components.${kind}.${name}: reaches ${FEEDBACK_SCHEMA}; the message is response-only`);
-    }
-  }
-  const feedbackRoute = operations(doc).find(({ op }) => op.operationId === FEEDBACK_OPERATION);
-  if (!feedbackRoute || feedbackRoute.method !== 'get') problems.push(`${FEEDBACK_OPERATION} must be a GET route`);
 
   // No other property is named like text.
   const curatedRefs = ADMIN_CURATED_TEXT.map((f) => SCHEMAS_PREFIX + f.schema);
@@ -692,7 +708,8 @@ export function checkAdminFreeText(doc) {
     for (const [name, child] of Object.entries(schema.properties)) {
       const isCatalogueText = path.length === 1 && ADMIN_CATALOGUE_TEXT.some((f) => path[0] === SCHEMAS_PREFIX + f.schema && name === f.property);
       const isCuratedText = isMap(child) && [...curatedRefs, ...operatorRefs].includes(child.$ref) && Object.keys(child).every((k) => ['$ref', 'description'].includes(k));
-      if (TEXT_LIKE_NAMES.includes(name) && !isCatalogueText && !isCuratedText && !(path[0] === SCHEMAS_PREFIX + FEEDBACK_SCHEMA && name === FEEDBACK_PROPERTY)) {
+      const isUserText = ADMIN_USER_TEXT.some((f) => path[0] === SCHEMAS_PREFIX + f.schema && name === f.property);
+      if (TEXT_LIKE_NAMES.includes(name) && !isCatalogueText && !isCuratedText && !isUserText) {
         problems.push(`${path.join('/')}: property ${name} is named like text; the feedback message is the only text`);
       }
     }
@@ -941,13 +958,15 @@ export function lintAdminSchemas(doc) {
       Object.values(node).forEach(walk);
     }
   };
-  // Only the one valid node is rewritten; a marker anywhere else stays and fails as an unknown keyword.
-  const message = copy.components?.schemas?.[FEEDBACK_SCHEMA]?.properties?.[FEEDBACK_PROPERTY];
-  if (isMap(message) && message[ADMIN_FREE_TEXT_KEYWORD] === ADMIN_FREE_TEXT_VALUE && message.type === 'string') {
-    delete message[ADMIN_FREE_TEXT_KEYWORD];
-    message[FREE_TEXT_KEYWORD] = 'open_food_facts';
-    // lintSchemas caps free text at 200; the real bound (1000) is checked by checkAdminFreeText.
-    if (Number.isInteger(message.maxLength)) message.maxLength = Math.min(message.maxLength, FREE_TEXT_MAX_LENGTH);
+  // Only the valid nodes are rewritten; a marker anywhere else stays and fails as an unknown keyword.
+  for (const field of ADMIN_USER_TEXT) {
+    const node = copy.components?.schemas?.[field.schema]?.properties?.[field.property];
+    if (isMap(node) && node[ADMIN_FREE_TEXT_KEYWORD] === field.marker && node.type === 'string') {
+      delete node[ADMIN_FREE_TEXT_KEYWORD];
+      node[FREE_TEXT_KEYWORD] = 'open_food_facts';
+      // lintSchemas caps free text at 200; the real bound is checked by checkAdminFreeText.
+      if (Number.isInteger(node.maxLength)) node.maxLength = Math.min(node.maxLength, FREE_TEXT_MAX_LENGTH);
+    }
   }
   walk(copy);
   // The typed curated text: lintSchemas' own table, with the admin's schemas.

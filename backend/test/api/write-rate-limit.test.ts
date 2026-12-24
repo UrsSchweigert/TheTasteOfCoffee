@@ -180,8 +180,8 @@ describe('the route table', () => {
   for (const item of Object.values(contract.paths)) for (const op of Object.values(item)) if (op.operationId !== undefined) responses.set(op.operationId, op.responses ?? {});
 
   it('marks every write route except DELETE /account, the feedback and the coach, and no read route', () => {
-    // postFeedback: its own daily limit; its 429 means only that (ADR 0101).
-    const exempt = new Set(['deleteAccount', 'postCoachExplanation', 'postCoachShopExplanation', 'postCoachBrewStep', 'postFeedback']);
+    // postFeedback and postCoachRating: their own daily limits; their 429 means only that (ADR 0101, ADR 0117).
+    const exempt = new Set(['deleteAccount', 'postCoachExplanation', 'postCoachShopExplanation', 'postCoachBrewStep', 'postFeedback', 'postCoachRating']);
     for (const route of ROUTES) {
       const expected = route.method !== 'GET' && !exempt.has(route.operation);
       expect({ operation: route.operation, marked: route.rateLimited === true }).toEqual({ operation: route.operation, marked: expected });

@@ -241,8 +241,8 @@ const code = (file: string): string => readFileSync(file, 'utf8').replace(/^\s*(
 const FEEDBACK = /feedback/i;
 
 describe('feedback is write-only in the code (ADR 0043)', () => {
-  /** Files that may name feedback: its keys, the one writer, the route, the types, the generated contract and, since contract 0.16.0, the caller's own export (M4-T15 fills it). */
-  const ALLOWED = new Set(['repository/keys.ts', 'repository/repository.ts', 'repository/repository-types.ts', 'repository/repository-schemas.ts', 'repository/repository-counters.ts', 'repository/repository-account.ts', 'repository/index.ts', 'api/feedback.ts', 'api/router.ts', 'api/resources.ts', 'api/config.ts', 'handlers/api.ts', 'api/export.ts', 'admin/read-api.ts', 'repository/admin-repository.ts']);
+  /** Files that may name feedback: its keys, the one writer, the route, the types, the generated contract and, since contract 0.16.0, the caller's own export (M4-T15 fills it). The coach rating route imports only the text check. */
+  const ALLOWED = new Set(['repository/keys.ts', 'repository/repository.ts', 'repository/repository-types.ts', 'repository/repository-schemas.ts', 'repository/repository-counters.ts', 'repository/repository-account.ts', 'repository/index.ts', 'api/feedback.ts', 'api/coach-rating.ts', 'api/router.ts', 'api/resources.ts', 'api/config.ts', 'handlers/api.ts', 'api/export.ts', 'admin/read-api.ts', 'repository/admin-repository.ts']);
 
   it('only the listed files mention feedback; the aggregation, scan, aggregate and paid read paths do not', () => {
     expect(files.length).toBeGreaterThan(40);

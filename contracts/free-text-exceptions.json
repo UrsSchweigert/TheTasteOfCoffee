@@ -1,7 +1,7 @@
 {
   "$schema": "./free-text-exceptions.schema.json",
   "register_version": 1,
-  "description": "Every place where Cupmark accepts or returns a string that is not an id from the vocabulary or a server-generated id: the ten exceptions of invariant 1 in CLAUDE.md and every x-free-text and x-free-text-from marker of contracts/openapi.yaml and contracts/admin.openapi.yaml. Checked by contracts/lib/free-text-register.mjs.",
+  "description": "Every place where Cupmark accepts or returns a string that is not an id from the vocabulary or a server-generated id: the eleven exceptions of invariant 1 in CLAUDE.md and every x-free-text and x-free-text-from marker of contracts/openapi.yaml and contracts/admin.openapi.yaml. Checked by contracts/lib/free-text-register.mjs.",
   "entries": [
     {
       "id": "feedback_message",
@@ -412,6 +412,52 @@
         "TextField"
       ],
       "visible_to": "The person only; never stored, restored, sent, logged, in analytics or exports, cleared when the screen closes"
+    },
+    {
+      "id": "coach_rating_reason",
+      "adrs": [
+        "0117"
+      ],
+      "exception_number": 11,
+      "direction": "request",
+      "status": "in_contract",
+      "subject": "The reason a person types after rating a coaching conversation as not helpful, sent with the rating to the one write-only route POST /coach/ratings",
+      "limit": {
+        "max_characters": 300,
+        "note": "No control characters except newline, skippable, kept 12 months, never stored on the phone, never sent to a model, never logged. The caller's own CSV export returns it in the message column. The app's input file is added with M22-T30."
+      },
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/CoachRatingRequest/properties/reason",
+          "max_length": 300
+        }
+      ],
+      "files": [],
+      "visible_to": "Mokiva Team on the admin page (without a user id) and the person who wrote it (own export); no other user; never in an aggregate"
+    },
+    {
+      "id": "coach_rating_reason_admin_view",
+      "adrs": [
+        "0117"
+      ],
+      "exception_number": 11,
+      "direction": "response",
+      "status": "in_contract",
+      "subject": "The same reason, read by Mokiva Team in GET /admin/coach_ratings (admin contract, read only)",
+      "limit": {
+        "max_characters": 300,
+        "note": "Response only, shown as text, without a user id."
+      },
+      "contract_paths": [
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/CoachRatingItem/properties/reason",
+          "max_length": 300
+        }
+      ],
+      "files": [],
+      "visible_to": "Mokiva Team on the admin page only"
     },
     {
       "id": "curated_name",

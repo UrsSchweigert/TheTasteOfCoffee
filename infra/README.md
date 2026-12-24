@@ -72,8 +72,9 @@ Everything here is `RemovalPolicy.RETAIN` (CloudFormation `DeletionPolicy` and `
 | --- | --- | --- | --- |
 | Bean (`BEAN#<beanId>` / `META`) with status unverified | `REVIEW#UNVERIFIED` | `<createdAt ISO 8601>#<beanId>` | Set when the bean is created unverified (F1, M1-T4). |
 | Feedback message (`USER#<id>` / `FEEDBACK#<feedbackId>`) | `FEEDBACK#ALL` | `<createdAt ISO 8601>#<feedbackId>` | Set when the message is stored (M4-T36); the operator's newest-first list reads it (admin read Lambda, `dynamodb:Query` on `gsi1`, wired in M4-T38). The index copy goes with the item (TTL, account deletion). No new resource. |
+| Coach rating (`USER#<id>` / `COACH_RATING#<random id>`, ADR 0117) | `COACH_RATING#ALL` | `<UTC day>#<random id>` | Set when the rating is stored; the operator's list reads it (admin read Lambda, the same `dynamodb:Query` on `gsi1`). The index copy goes with the item (TTL, account deletion). No new resource and no new grant on the admin role. |
 
-Verifying (or rejecting) a bean removes both attributes in the same write, which drops it from the queue. No other item sets `gsi1pk` or `gsi1sk` (apart from the feedback rows above). The repository module (`backend/src/repository/`, M1-T3) owns these formats; this table is the contract. `test/table-schema.test.ts` fails if the synthesised keys, index or stream differ from `backend/src/repository/table.ts`, which the backend's DynamoDB Local tests create their table from.
+Verifying (or rejecting) a bean removes both attributes in the same write, which drops it from the queue. No other item sets `gsi1pk` or `gsi1sk` (apart from the feedback and coach rating rows above). The repository module (`backend/src/repository/`, M1-T3) owns these formats; this table is the contract. `test/table-schema.test.ts` fails if the synthesised keys, index or stream differ from `backend/src/repository/table.ts`, which the backend's DynamoDB Local tests create their table from.
 
 ### Buckets
 
@@ -226,6 +227,8 @@ The only S3 delete and list actions any role holds are the api role's account-de
 ## The AI coach (`src/coach.ts`, M15-T8; ADR 0078)
 
 One function `cupmark-<stage>-coach` (256 MB, 28 s, reserved concurrency 2 in dev and 5 in prod, no provisioned concurrency, 14-day logs) with its own role, serving `POST /coach/explanations`, `GET /coach/status`, `POST /coach/shop_explanations` and `POST /coach/brew_steps` on the app API behind the app authorizer, each with a route throttle of its own (dev 2 per second, burst 5; prod 5 and 10). Environment: `TABLE_NAME`, `COACH_CONFIG` (the JSON of `backend/src/coach/config.ts`, built per stage in `coachConfig()`; global cap 200 US cents in dev and 2,000 in prod; a test makes the backend parse it), and `COACH_SWITCH_PARAMETER`. The switch is a standard parameter created `off` (`/cupmark/<stage>/coach-enabled`); a deploy never turns it on, the lead or owner sets `on` by hand.
+
+`POST /coach/ratings` (ADR 0117) is not served by this function: it calls no model, so the API function serves it, behind the app authorizer at the stage default throttle. For it the API function gets `COACH_SWITCH_PARAMETER` and one `ssm:GetParameter` on the switch (statement `CoachSwitch`).
 
 | Role | Actions | Resource |
 | --- | --- | --- |

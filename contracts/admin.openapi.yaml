@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.17.0
+  version: 0.18.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -35,7 +35,7 @@ info:
     pair under /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal), so GET
     /tutorial_pictures/{picture_id} answers 404 for it; audit/v7 adds its decision id. Since 0.12.0
     (M19-T96) each item of GET /admin/highlight_pool that has a country_id also carries country_code, so the page can show the country's name in the page's language.
-    Since 0.13.0 (M16-T4, ADR 0086) GET /admin/shelf_stats gives the operator, per coffee, how many people have it on a shelf and a boxplot of the days bags stayed on the shelf: counts and numbers only, no name, no user id, no shelf entry id, no mean. Since 0.14.0 (M16-T22) each item may also carry the coffee's catalogue name (response only, operator only, marked x-free-text-from, absent when the bean has none). Since 0.16.0 (M12-T30, ADR 0081, ADR 0084) GET /admin/lists and the dry-run-then-confirm writes POST /admin/lists and POST /admin/list_publications make, change, publish and unpublish the editorial lists: a title and a blurb (operator text, marked x-free-text: operator, at most 60 and 140 characters) and the ordered bean ids of published catalogue coffees; audit/v8 adds the subject kind editorial_list and the decisions editorial_list_saved, editorial_list_published and editorial_list_unpublished. 0.17.0 (M22-T22, ADR 0117) removes the coach session list GET /admin/coach_sessions and its schemas; no route of this contract carries model-generated text. Every other string is an id
+    Since 0.13.0 (M16-T4, ADR 0086) GET /admin/shelf_stats gives the operator, per coffee, how many people have it on a shelf and a boxplot of the days bags stayed on the shelf: counts and numbers only, no name, no user id, no shelf entry id, no mean. Since 0.14.0 (M16-T22) each item may also carry the coffee's catalogue name (response only, operator only, marked x-free-text-from, absent when the bean has none). Since 0.16.0 (M12-T30, ADR 0081, ADR 0084) GET /admin/lists and the dry-run-then-confirm writes POST /admin/lists and POST /admin/list_publications make, change, publish and unpublish the editorial lists: a title and a blurb (operator text, marked x-free-text: operator, at most 60 and 140 characters) and the ordered bean ids of published catalogue coffees; audit/v8 adds the subject kind editorial_list and the decisions editorial_list_saved, editorial_list_published and editorial_list_unpublished. 0.17.0 (M22-T22, ADR 0117) removes the coach session list GET /admin/coach_sessions and its schemas; no route of this contract carries model-generated text. 0.18.0 (M22-T25, ADR 0117) adds GET /admin/coach_ratings, read only: its reason is the eleventh exception of invariant 1, marked x-free-text: coach_rating_reason on CoachRatingItem only. Every other string is an id
     from contracts/audit/v8/audit.json (or an API enum of contracts/openapi.yaml,
     or a vocabulary id bound by x-vocabulary),
     a server-generated id or other value with an anchored pattern, or a
@@ -188,6 +188,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FeedbackPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/coach_ratings:
+    get:
+      operationId: adminListCoachRatings
+      summary: Coach ratings, newest day first. The only route that returns a reason.
+      description: >-
+        ADR 0117. Read only, paged, expired ratings left out. No user id, no
+        counts and no averages. The page renders the reason as text content,
+        never as markup.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of coach ratings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoachRatingPage'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3561,6 +3588,64 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/FeedbackItem'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    CoachSurface:
+      description: Where the rated conversation took place (CoachSurface of contracts/openapi.yaml).
+      type: string
+      enum: [brew_guide, explain, shop]
+      x-api-enum: coach_surface
+
+    CoachRatingValue:
+      description: The rating (CoachRatingValue of contracts/openapi.yaml).
+      type: string
+      enum: [helpful, not_helpful]
+      x-api-enum: coach_rating
+
+    CoachRatingMethod:
+      description: A method of the vocabulary list methods (the same ids as Method in contracts/openapi.yaml).
+      type: string
+      enum: [espresso, moka_pot, v60, chemex, kalita, batch_filter, aeropress, french_press, cold_brew, cezve, siphon, fully_automatic, pod_machine]
+      x-vocabulary: methods
+
+    CoachRatingItem:
+      description: One coach rating (ADR 0117). The user's id is not part of it.
+      type: object
+      additionalProperties: false
+      required: [day, surface, rating, model_id]
+      properties:
+        day:
+          $ref: '#/components/schemas/Day'
+        surface:
+          $ref: '#/components/schemas/CoachSurface'
+        rating:
+          $ref: '#/components/schemas/CoachRatingValue'
+        method:
+          $ref: '#/components/schemas/CoachRatingMethod'
+        model_id:
+          description: The model the coach was set to when the rating was stored (added by the server).
+          type: string
+          maxLength: 150
+          pattern: '^[a-z][a-z0-9.:-]{1,149}$'
+        reason:
+          description: The typed reason. Show it as text, never as markup.
+          type: string
+          readOnly: true
+          minLength: 1
+          maxLength: 300
+          x-free-text: coach_rating_reason
+
+    CoachRatingPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/CoachRatingItem'
         next_cursor:
           $ref: '#/components/schemas/Cursor'
 

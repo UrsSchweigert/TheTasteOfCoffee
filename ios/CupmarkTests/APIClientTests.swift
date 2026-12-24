@@ -332,6 +332,8 @@ final class APIClientTests: XCTestCase {
         .postCoachShopExplanation,
         .postCoachBrewStep,
         .getCoachStatus,
+        // Contract 0.56.0 (ADR 0117): the coach rating, which the app does not send yet.
+        .postCoachRating,
         // Contract 0.37.0 (M4-T46): the shelf's community numbers, used by the app from M4-T48 on.
         .getShelfCommunity,
         // Contract 0.48.0: the offers reads, used by the app from the offers screens on.

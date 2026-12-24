@@ -486,6 +486,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         PICTURES_SWITCH_PARAMETER: `/cupmark/${stage}/pictures-enabled`,
         DESCRIPTIONS_SWITCH_PARAMETER: `/cupmark/${stage}/descriptions-enabled`,
         SHARING_SWITCH_PARAMETER: `/cupmark/${stage}/sharing-enabled`,
+        COACH_SWITCH_PARAMETER: `/cupmark/${stage}/coach-enabled`,
         CAPTURE_PICTURES_SWITCH_PARAMETER: `/cupmark/${stage}/capture-pictures-enabled`,
         PHOTO_BUCKET: { Ref: photoBucketId },
         DELETION_LOG_BUCKET: { Ref: deletionLogBucketId },
@@ -728,7 +729,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::SQS::QueuePolicy': 2,
         'AWS::Lambda::EventSourceMapping': 1,
       });
-      expect(API_ROUTES).toHaveLength(48);
+      expect(API_ROUTES).toHaveLength(49);
     });
 
     it('runs the lookup outside any VPC (no NAT gateway; the outbound host is documented only)', () => {

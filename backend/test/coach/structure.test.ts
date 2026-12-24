@@ -40,10 +40,11 @@ describe('the coach code', () => {
     expect(matching(/new CoachRepository\b/)).toEqual(['handlers/coach.ts']);
   });
 
-  it('the API function has no model client and no coach store (the coach function serves the routes), only the review store for deletions', () => {
+  it('the API function has no model client and no coach store (the coach function serves the routes): only the review store for deletions and the coach rating, with the switch and the model id', () => {
     const api = code(join(SRC, 'handlers', 'api.ts'));
-    // M15-T19: the session records are deleted by the API function (PUT /profile, DELETE /account); nothing else of the coach.
-    expect(api.replace(/\bCoachReviewRepository\b|coach-review-repository\.ts|\bcoachReview\b/g, '')).not.toMatch(/coach|bedrock/i);
+    // The old session records are deleted by the API function (PUT /profile, DELETE /account). The rating (ADR 0117) calls no model.
+    const allowed = /\bCoachReviewRepository\b|coach-review-repository\.ts|\bcoachReview\b|coachRating: \{.*\},|COACH_SWITCH_PARAMETER_ENV|\bcoachSwitch\b|\bACTIVE_COACH_PROFILE_ID\b|coach\/model-setting\.ts/g;
+    expect(api.replace(allowed, '')).not.toMatch(/coach|bedrock/i);
     expect(api).toContain('coachReview: new CoachReviewRepository({ client, tableName })');
   });
 

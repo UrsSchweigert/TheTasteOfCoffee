@@ -14,6 +14,7 @@ import { showPeople } from './views/people.ts';
 import { showBeanStates } from './views/bean-states.ts';
 import { showThresholds } from './views/thresholds.ts';
 import { showFeedback } from './views/feedback.ts';
+import { showCoachRatings } from './views/coach-ratings.ts';
 import { showBrands, showContributions, showRoasters, showUnverifiedBeans } from './views/catalogue.ts';
 import { showHealth } from './views/health.ts';
 import { probeShelfStats, showShelfStats } from './views/shelf-stats.ts';
@@ -59,7 +60,7 @@ export interface AppDeps {
   readonly clearSearch: () => void;
 }
 
-type ViewName = 'health' | 'audit' | 'highlight' | 'capture' | 'tutorials' | 'shelf' | 'placements' | 'thresholds' | 'proposals' | 'decisions' | 'beanstates' | 'people' | 'brands' | 'roasters' | 'contributions' | 'unverified' | 'feedback';
+type ViewName = 'health' | 'audit' | 'highlight' | 'capture' | 'tutorials' | 'shelf' | 'placements' | 'thresholds' | 'proposals' | 'decisions' | 'beanstates' | 'people' | 'brands' | 'roasters' | 'contributions' | 'unverified' | 'feedback' | 'coachratings';
 /**
  * The one list of views. `bar` entries sit in the fixed bottom row (at most MAX_BAR, the More button
  * included); every other entry is a large row in the sheet behind More. A later view adds one line
@@ -89,6 +90,7 @@ const VIEWS: readonly ViewEntry[] = [
   { name: 'contributions', title: () => 'Contributions', where: 'more' },
   { name: 'unverified', title: () => 'Unverified beans', where: 'more' },
   { name: 'feedback', title: () => 'Feedback', where: 'more' },
+  { name: 'coachratings', title: () => 'Coach ratings', where: 'more' },
   { name: 'shelf', title: () => 'Shelf stats', where: 'more', gated: true },
 ];
 
@@ -228,6 +230,7 @@ export async function startApp(deps: AppDeps): Promise<void> {
     else if (name === 'contributions') showContributions(api, content, expired);
     else if (name === 'unverified') showUnverifiedBeans(api, content, expired);
     else if (name === 'feedback') showFeedback(api, content, expired);
+    else if (name === 'coachratings') showCoachRatings(api, content, expired);
     else if (name === 'highlight') showHighlight(api, content, expired);
     else showAudit(api, content, expired);
   };

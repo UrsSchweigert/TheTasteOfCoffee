@@ -21,7 +21,7 @@ import { NAME_PREFIX, STAGE_SETTINGS, WRITE_RATE_LIMIT } from './config.ts';
 import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, OPERATOR_UPLOAD_PREFIX, REVIEW_QUEUE_INDEX, UPLOAD_PHOTO_PREFIX } from './data.ts';
-import { COACH_LIMITS, coachFunction, createCoachSwitch } from './coach.ts';
+import { COACH_LIMITS, COACH_SWITCH_ENV, coachFunction, coachSwitchParameter, createCoachSwitch } from './coach.ts';
 import { cupmarkFunction } from './functions.ts';
 import { createShelfStatsSwitch } from './shelf-stats.ts';
 import { SHARING_SWITCH_ENV, createSharingSwitch, sharingSwitchParameter, sharingSwitchReadStatement } from './sharing.ts';
@@ -264,6 +264,8 @@ export class CupmarkApi extends Construct {
         DESCRIPTIONS_SWITCH_PARAMETER: descriptionsSwitchParameter(stage),
         // ADR 0102 point 8: the name of the sharing switch (created off below); the value is never in code.
         [SHARING_SWITCH_ENV]: sharingSwitchParameter(stage),
+        // ADR 0117: POST /coach/ratings is closed unless the coach switch is on.
+        [COACH_SWITCH_ENV]: coachSwitchParameter(stage),
         // ADR 0088 addendum 2 (M11-T29): the name of the capture pictures switch.
         CAPTURE_PICTURES_SWITCH_PARAMETER: capturePicturesSwitchParameter(stage),
         // The backend stores and serves catalogue images under `catalogue/` (ADR 0011),
@@ -335,6 +337,12 @@ export class CupmarkApi extends Construct {
           resources: [parameterArn(descriptionsSwitchParameter(stage))],
         }),
         sharingSwitchReadStatement(this, stage),
+        // ADR 0117: the coach switch, a read of exactly this parameter (the rating route).
+        new iam.PolicyStatement({
+          sid: 'CoachSwitch',
+          actions: ['ssm:GetParameter'],
+          resources: [parameterArn(coachSwitchParameter(stage))],
+        }),
         new iam.PolicyStatement({
           sid: 'CapturePicturesSwitch',
           actions: ['ssm:GetParameter'],

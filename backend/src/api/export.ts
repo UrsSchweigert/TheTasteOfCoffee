@@ -16,7 +16,7 @@
 // - a column a row does not have is `""`.
 // Every value is an id, a vocabulary id, a number, a boolean, a date or a
 // timestamp, except the `message` of a `feedback` row (the caller's own text,
-// ADR 0043), which messageCell writes by the contract's quoting rule (and,
+// ADR 0043) or of a `coach_rating` row (the typed reason, ADR 0117), which messageCell writes by the contract's quoting rule (and,
 // from M8-T13, the `name` and `maker` of a `contribution` row by the same rule,
 // contract 0.23.0, ADR 0069 point 8). In
 // any other field, a value that holds a double quote, comma, CR or LF (or `;`
@@ -35,7 +35,7 @@
 import type { Brew, Profile, Recipe, ShelfEntry } from '../generated/contract.ts';
 import { EXPORT_CSV_COLUMNS, EXPORT_CSV_ITEM_TYPES } from '../generated/export.ts';
 import type { ExportCsvColumn, ExportCsvItemType } from '../generated/export.ts';
-import type { ExportFeedback, ExportItems } from '../repository/index.ts';
+import type { ExportCoachRating, ExportFeedback, ExportItems } from '../repository/index.ts';
 import type { ApiResult } from './http.ts';
 
 /**
@@ -153,6 +153,20 @@ function feedbackRow(entry: ExportFeedback): Row {
   return new Map(fields);
 }
 
+/** A row of the caller's own coach rating: `created_at` is the UTC day only and the model id is not exported. */
+function coachRatingRow(entry: ExportCoachRating): Row {
+  const fields: [ExportCsvColumn, string][] = [
+    ['item_type', 'coach_rating'],
+    ['created_at', scalar(entry.day)],
+    ['vocabulary_version', scalar(entry.vocabularyVersion)],
+    ['coach_surface', scalar(entry.surface)],
+    ['coach_rating', scalar(entry.rating)],
+    ['method', entry.method === undefined ? '' : scalar(entry.method)],
+    ['message', entry.reason === undefined ? '' : messageCell(entry.reason)],
+  ];
+  return new Map(fields);
+}
+
 function line(values: readonly string[]): string {
   return `${values.map((value) => `"${value}"`).join(',')}\r\n`;
 }
@@ -177,6 +191,8 @@ function rowsByType(items: ExportItems): Record<ExportCsvItemType, () => Row[]> 
     contributor: () => [],
     contribution: () => [],
     contribution_photo: () => [],
+    // By day, in the order the store gave.
+    coach_rating: () => items.coachRatings.map((entry) => coachRatingRow(entry)),
   };
 }
 
@@ -194,6 +210,7 @@ export function exportCsv(items: ExportItems, maxBytes = MAX_EXPORT_BYTES): stri
     labelPhotos: [...items.labelPhotos].sort((a, b) => compare(a.photoId, b.photoId)),
     // Stable: equal times stay in the order the store gave (storage order).
     feedback: [...items.feedback].sort((a, b) => compare(a.createdAt, b.createdAt)),
+    coachRatings: [...items.coachRatings].sort((a, b) => compare(a.day, b.day)),
   };
   const byType = rowsByType(sorted);
   const parts = [line(EXPORT_CSV_COLUMNS)];

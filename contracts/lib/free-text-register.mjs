@@ -14,8 +14,8 @@ export const REGISTER_FILE = join(CONTRACTS_DIR, 'free-text-exceptions.json');
 export const REGISTER_SCHEMA_FILE = join(CONTRACTS_DIR, 'free-text-exceptions.schema.json');
 const REPO_ROOT = dirname(CONTRACTS_DIR);
 const DECISIONS_DIR = join(REPO_ROOT, 'docs', 'decisions');
-/** The ten exceptions of invariant 1 in CLAUDE.md; each needs at least one entry. */
-export const INVARIANT_EXCEPTION_COUNT = 10;
+/** The eleven exceptions of invariant 1 in CLAUDE.md; each needs at least one entry. */
+export const INVARIANT_EXCEPTION_COUNT = 11;
 
 export const loadRegister = (file = REGISTER_FILE) => JSON.parse(readFileSync(file, 'utf8'));
 export const loadRegisterSchema = (file = REGISTER_SCHEMA_FILE) => JSON.parse(readFileSync(file, 'utf8'));
@@ -105,7 +105,7 @@ export function checkFreeTextRegister(register, docs, options = {}) {
     }
   }
 
-  // Each of the ten exceptions of invariant 1 has an entry.
+  // Each of the eleven exceptions of invariant 1 has an entry.
   const numbers = new Set(entries.map((e) => e.exception_number).filter((n) => n !== null));
   for (let n = 1; n <= INVARIANT_EXCEPTION_COUNT; n += 1) {
     if (!numbers.has(n)) problems.push(`invariant 1 exception ${n} has no register entry`);

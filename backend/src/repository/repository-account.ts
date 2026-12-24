@@ -11,7 +11,7 @@ import { byId, epochSeconds, getItem, isConditionFailure, queryAll, rethrowConfl
 import type { RepoContext } from './repository-core.ts';
 import { isTwinOfV2 } from './repository-brew-state.ts';
 import { getProfile } from './repository-profile.ts';
-import { BrewItem, FeedbackItem, KeyAttributes, LabelPhotoItem, PendingLabelPhotoItem, RecipeItem, ShelfItem, TombstoneItem } from './repository-schemas.ts';
+import { BrewItem, CoachRatingStoredItem, FeedbackItem, KeyAttributes, LabelPhotoItem, PendingLabelPhotoItem, RecipeItem, ShelfItem, TombstoneItem } from './repository-schemas.ts';
 import { BATCH_WRITE_ATTEMPTS, BATCH_WRITE_CONCURRENCY, BATCH_WRITE_SIZE, ITEM_TYPE, TOMBSTONE_TTL_SECONDS } from './repository-types.ts';
 import type { AccountPhotos, AccountTombstone, ExportItems } from './repository-types.ts';
 
@@ -31,7 +31,7 @@ export async function exportItems(ctx: RepoContext, user: UserId): Promise<Expor
       return map(item);
     });
   const nowSeconds = epochSeconds(ctx.now());
-  const [profile, shelfEntries, brews, recipes, labelPhotos, feedback] = await Promise.all([
+  const [profile, shelfEntries, brews, recipes, labelPhotos, feedback, coachRatings] = await Promise.all([
     getProfile(ctx, user),
     of(PREFIX.shelf, (sk) => parseShelfSortKey(sk) !== undefined, (item) => {
       const stored = storedItem(ShelfItem, item, pk, 'shelf entry');
@@ -51,6 +51,7 @@ export async function exportItems(ctx: RepoContext, user: UserId): Promise<Expor
     }),
     // An item past its TTL may still be in the table until DynamoDB removes it: it is retention-expired, so not read out.
     of(PREFIX.feedback, (sk) => IdSchema.safeParse(sk.slice(PREFIX.feedback.length)).success, (item) => storedItem(FeedbackItem, item, pk, 'feedback')),
+    of(PREFIX.coachRating, (sk) => /^[0-9a-f]{32}$/.test(sk.slice(PREFIX.coachRating.length)), (item) => storedItem(CoachRatingStoredItem, item, pk, 'coach rating')),
   ]);
   return {
     ...(profile === undefined ? {} : { profile }),
@@ -67,6 +68,18 @@ export async function exportItems(ctx: RepoContext, user: UserId): Promise<Expor
         topic: stored.topic,
         ...(stored.satisfaction === undefined ? {} : { satisfaction: stored.satisfaction }),
         message: stored.message,
+      })),
+    // By day, then storage order (the random id): no time of day is stored.
+    coachRatings: coachRatings
+      .filter((stored) => stored.expires_at > nowSeconds)
+      .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.ratingId < b.ratingId ? -1 : a.ratingId > b.ratingId ? 1 : 0))
+      .map((stored) => ({
+        day: stored.day,
+        vocabularyVersion: stored.vocabularyVersion,
+        surface: stored.surface,
+        rating: stored.rating,
+        ...(stored.method === undefined ? {} : { method: stored.method }),
+        ...(stored.reason === undefined ? {} : { reason: stored.reason }),
       })),
   };
 }

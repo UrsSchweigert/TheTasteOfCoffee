@@ -90,6 +90,7 @@ const WRITES: [string, (repo: Repository) => Promise<unknown>][] = [
   ['countLookup', (r) => r.countLookup(ALICE, 5)],
   ['countLabelPhotoUpload', (r) => r.countLabelPhotoUpload(ALICE, 5)],
   ['createFeedback', (r) => r.createFeedback(ALICE, { vocabularyVersion: 5, topic: 'wish', appVersion: '1.0', message: 'x' }, 5)],
+  ['createCoachRating', (r) => r.createCoachRating(ALICE, { vocabularyVersion: 5, surface: 'shop', rating: 'helpful', modelId: 'eu.test' }, 10)],
   ['createPendingLabelPhoto', (r) => r.createPendingLabelPhoto(ALICE, ID)],
   ['completeLabelPhoto', (r) => r.completeLabelPhoto(ALICE, ID, ID)],
 ];
@@ -269,9 +270,9 @@ describe('deleteUserPartition', () => {
 describe('exportItems', () => {
   it('queries each exported prefix of the caller’s partition only, all pages, consistent', async () => {
     const { repo, sent } = stub(() => ({ Items: [] }));
-    expect(await repo.exportItems(ALICE)).toEqual({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], feedback: [] });
+    expect(await repo.exportItems(ALICE)).toEqual({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], feedback: [], coachRatings: [] });
     const prefixes = sent.filter((e) => e.name === 'QueryCommand').map((e) => (e.input.ExpressionAttributeValues as Input)[':prefix']);
-    expect(prefixes.sort()).toEqual(['BREW#', 'FEEDBACK#', 'PHOTO#', 'RECIPE#', 'SHELF#']);
+    expect(prefixes.sort()).toEqual(['BREW#', 'COACH_RATING#', 'FEEDBACK#', 'PHOTO#', 'RECIPE#', 'SHELF#']);
     for (const entry of sent.filter((e) => e.name === 'QueryCommand')) {
       expect(entry.input).toMatchObject({ ConsistentRead: true, ExpressionAttributeValues: { ':pk': userPk(ALICE) } });
     }

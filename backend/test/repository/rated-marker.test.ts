@@ -166,7 +166,7 @@ describe('the rated marker (M19-T21)', () => {
     expect(markerOf(table, ALICE, BEAN_A)).toBeDefined();
     const exported = await repo.exportItems(ALICE);
     expect(JSON.stringify(exported)).not.toContain('RATED');
-    expect(Object.keys(exported).sort()).toEqual(['brews', 'feedback', 'labelPhotos', 'recipes', 'shelfEntries']);
+    expect(Object.keys(exported).sort()).toEqual(['brews', 'coachRatings', 'feedback', 'labelPhotos', 'recipes', 'shelfEntries']);
     await repo.deleteUserPartition(ALICE);
     expect(table.keys(userPk(ALICE))).toEqual([]);
   });

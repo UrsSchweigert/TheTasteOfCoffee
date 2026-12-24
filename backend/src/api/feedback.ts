@@ -56,13 +56,13 @@ const REFUSED = /[\p{Cc}\p{Noncharacter_Code_Point}\u2028\u2029\u202A-\u202E\u20
 const NEWLINE = '\n';
 
 /** The message trimmed, or undefined if it is empty after trimming, too long or has a refused character. */
-export function cleanMessage(message: string): string | undefined {
+export function cleanMessage(message: string, maxLength: number = MAX_FEEDBACK_MESSAGE_LENGTH): string | undefined {
   // A JSON escape such as \ud800 is plain ASCII on the wire and parses to a lone surrogate.
   if (!message.isWellFormed()) return undefined;
   if (REFUSED.test(message.replaceAll(NEWLINE, ''))) return undefined;
   const trimmed = message.trim();
   const length = codePointLength(trimmed);
-  return length >= 1 && length <= MAX_FEEDBACK_MESSAGE_LENGTH ? trimmed : undefined;
+  return length >= 1 && length <= maxLength ? trimmed : undefined;
 }
 
 /** The request with its message trimmed, or undefined (400). */

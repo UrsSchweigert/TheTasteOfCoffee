@@ -132,7 +132,7 @@ describe('GET /export: the feedback rows', () => {
       { createdAt: '2026-11-01T00:00:00.000Z', topic: 'wish', message: 'a1' },
       { createdAt: '2026-11-01T00:00:00.000Z', topic: 'wish', message: 'a2' },
     ];
-    const csv = exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [{ photoId: '01JDQ8Z6V3W4X5Y6Z7A8B9C0D1', beanId: '01JDQ8Z6V3W4X5Y6Z7A8B9C0DF' }], feedback });
+    const csv = exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [{ photoId: '01JDQ8Z6V3W4X5Y6Z7A8B9C0D1', beanId: '01JDQ8Z6V3W4X5Y6Z7A8B9C0DF' }], feedback, coachRatings: [] });
     const rows = readCsv(csv).slice(1);
     expect(rows.map((r) => r[0])).toEqual(['label_photo', 'feedback', 'feedback', 'feedback']);
     expect(rows.slice(1).map((r) => r[COL('message')])).toEqual(['a1', 'a2', 'b']);
@@ -179,21 +179,21 @@ describe('GET /export: the feedback rows', () => {
     const entry = (message: string) => ({ createdAt: '2026-11-25T12:00:00.000Z', topic: 'wish', message });
     const ascii = 'a'.repeat(1000);
     const umlauts = 'ü'.repeat(1000);
-    const bytes = (message: string): number => Buffer.byteLength(exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], feedback: [entry(message)] }));
-    const header = Buffer.byteLength(exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], feedback: [] }));
+    const bytes = (message: string): number => Buffer.byteLength(exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], coachRatings: [], feedback: [entry(message)] }));
+    const header = Buffer.byteLength(exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], coachRatings: [], feedback: [] }));
     const asciiRow = bytes(ascii) - header;
     expect(bytes(umlauts) - header).toBe(asciiRow + 1000);
     // A limit that fits ten ASCII messages (1 byte a character) but not ten of two-byte ones.
     const limit = header + 10 * asciiRow;
-    expect(() => exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], feedback: Array.from({ length: 10 }, () => entry(ascii)) }, limit)).not.toThrow();
-    expect(() => exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], feedback: Array.from({ length: 10 }, () => entry(umlauts)) }, limit)).toThrow(/over the response limit/);
+    expect(() => exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], coachRatings: [], feedback: Array.from({ length: 10 }, () => entry(ascii)) }, limit)).not.toThrow();
+    expect(() => exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], coachRatings: [], feedback: Array.from({ length: 10 }, () => entry(umlauts)) }, limit)).toThrow(/over the response limit/);
     // The check on the way (per row) fires too, before the whole file is built: one row more than fits.
-    expect(() => exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], feedback: Array.from({ length: 11 }, () => entry(ascii)) }, limit)).toThrow(/over the response limit/);
+    expect(() => exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], coachRatings: [], feedback: Array.from({ length: 11 }, () => entry(ascii)) }, limit)).toThrow(/over the response limit/);
   });
 
   it('the other columns still must not need escaping: a topic or timestamp with a quote is an export error, not a broken file', () => {
     for (const bad of [{ createdAt: '2026-11-25T12:00:00.000Z', topic: 'a"b', message: 'm' }, { createdAt: 'x,y', topic: 'wish', message: 'm' }]) {
-      expect(() => exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], feedback: [bad] })).toThrow(/escape/);
+      expect(() => exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], coachRatings: [], feedback: [bad] })).toThrow(/escape/);
     }
   });
 });

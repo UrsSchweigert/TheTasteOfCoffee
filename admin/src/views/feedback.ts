@@ -1,5 +1,5 @@
 // The feedback list (GET /admin/feedback, ADR 0043 and 0048): newest first, one card per message.
-// This is the only view that shows text typed by app users. The message is set with textContent
+// This and the coach ratings view show text typed by app users. The message is set with textContent
 // inside a paragraph: never as markup, never as a link. The sender is not returned and nothing
 // here can name or reach a person.
 import type { AdminApi, FeedbackItem } from '../api.ts';

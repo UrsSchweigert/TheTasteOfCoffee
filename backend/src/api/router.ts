@@ -103,6 +103,8 @@ import { csvResponse, exportCsv } from './export.ts';
 import type { CommunityReader } from './community.ts';
 import type { TopRecipesReader } from './top-recipes.ts';
 import type { RankingReader } from './rankings.ts';
+import { coachRatingRoutes } from './coach-rating.ts';
+import type { CoachRatingDependencies } from './coach-rating.ts';
 import { feedbackRoutes } from './feedback.ts';
 import type { FeedbackConfig } from './feedback.ts';
 import type { PlacementConfig, PlacementStore } from './placement-events.ts';
@@ -215,6 +217,8 @@ export interface ApiDependencies {
   readonly labelPhotos?: LabelPhotoConfig;
   /** The photo bucket, deletion log and user pool for DELETE /account; a missing part makes it 500 before anything changes. */
   readonly accountDeletion?: AccountDeletionConfig;
+  /** The switch and model id of POST /coach/ratings; absent, the route is 503. */
+  readonly coachRating?: CoachRatingDependencies;
   /** The daily limit of POST /feedback. Absent: the default (5); present with an undefined limit (a bad setting): the route is 503. */
   readonly feedback?: FeedbackConfig;
   /** The one read path of aggregate data (AggregateRepository); absent, the community route answers 500. */
@@ -457,6 +461,7 @@ export const ROUTES: readonly Route[] = ([
   ...rankingRoutes(),
   ...shelfCommunityRoutes(),
   ...feedbackRoutes(),
+  ...coachRatingRoutes(),
   ...placementRoutes(),
   ...subscriptionRoutes(),
   ...coachRoutes(),
