@@ -2,10 +2,10 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.54.0
+  version: 0.55.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). Since 0.47.0 (ADR 0109, the tenth free-text
-    exception) the optional question of CoachBrewStepRequest is the one more typed request text, marked
+    exception) the question of CoachBrewStepRequest is the one more typed request text, marked
     x-free-text: brew_question, never kept. Since
     0.54.0 (ADR 0115) the same route also takes and returns memory, an opaque
     block only the server can make and open (request x-free-text: brew_memory,
@@ -1490,8 +1490,7 @@ paths:
         timers and shows the fixed step texts; the model never starts, stops
         or changes a timer or an amount and never adds, skips or reorders a
         step. No request is made to word a step, and there is no free chat.
-        A request without question is a 400 (question stays optional in this
-        schema until a later version).
+        question is required (since 0.55.0).
 
         The request carries ids and bounded numbers: the method, the step
         id, the place of the step (step_index below step_total), the seconds
@@ -1503,7 +1502,7 @@ paths:
         the session review). A follow-up may carry memory (ADR 0115): the
         sealed block of the step's earlier questions and answers, at most two
         pairs, which the server made and the app returns unchanged. It
-        requires question and brew_session; a memory without them, or one that
+        requires brew_session; a memory without it, or one that
         does not open (changed, foreign, another step or language, an ended
         session or one without a key), is a 400 before any lock, credit or
         model call. The server stores, logs and counts nothing of it. The
@@ -1538,8 +1537,8 @@ paths:
         (preparation, process, tasting, or not_coffee), the brew session id,
         the questions left in it (steps_left) and one text of at most 600
         characters in the asked language. memory is present only when the
-        request had a question, the answer has a text and the request carried
-        fewer than 2 earlier exchanges. The text is written by a model: it is the same
+        answer has a text and the request carried fewer than 2 earlier
+        exchanges. The text is written by a model: it is the same
         CoachAnswerText, marked x-free-text-from: model_generated, readOnly,
         never accepted from a client, and the app always shows it labelled as
         written by AI. With the topic not_coffee there is no text. The answer
@@ -6163,8 +6162,7 @@ components:
         question the person types at a brew step (since 0.47.0, ADR 0109, the
         tenth free-text exception) and memory, the sealed block the server made
         (since 0.54.0, ADR 0115). The route answers typed questions only (ADR
-        0116): a request without question is a 400, although the schema keeps
-        question optional until a later version. step is an id of the method's
+        0116) and question is required (since 0.55.0). step is an id of the method's
         list in contracts/reference/tutorials.v1.json (the server answers 400
         for another id; a schema cannot say which id belongs to which method),
         step_index is below step_total, and a request without brew_session may
@@ -6174,7 +6172,7 @@ components:
         grinder and grind_setting are not sent.
       type: object
       additionalProperties: false
-      required: [vocabulary_version, language, method, step, step_index, step_total, elapsed_seconds]
+      required: [vocabulary_version, language, method, step, step_index, step_total, elapsed_seconds, question]
       properties:
         vocabulary_version:
           $ref: '#/components/schemas/VocabularyVersion'
@@ -6237,9 +6235,8 @@ components:
             answer's memory, returned unchanged. Opaque base64url text that
             only the server can make and open; the app never reads or writes
             it and holds it in memory only. Never stored, logged, counted or
-            put in an error body by the server. It requires question and
-            brew_session (without them, or if it does not open, the server's
-            400).
+            put in an error body by the server. It requires brew_session
+            (without it, or if it does not open, the server's 400).
           type: string
           minLength: 1
           maxLength: 12000
@@ -6251,8 +6248,8 @@ components:
         The answer in the fixed form. text is absent when topic is not_coffee.
         brew_session is the id to send with the next question of this brew (the
         session the request started, or the one it sent). memory is present
-        only when the request had a question, the answer has a text and the
-        request carried fewer than 2 earlier exchanges; it holds the earlier
+        only when the answer has a text and the request carried fewer than 2
+        earlier exchanges; it holds the earlier
         exchanges plus this one.
       type: object
       additionalProperties: false
@@ -6276,8 +6273,8 @@ components:
           description: >-
             The sealed memory of this step (ADR 0115), to return unchanged in
             the request's memory with a follow-up at the same step. Present
-            only when the request had a question, the answer has a text and
-            the request carried fewer than 2 earlier exchanges. Opaque: the
+            only when the answer has a text and the request carried fewer than
+            2 earlier exchanges. Opaque: the
             app can neither read nor make it.
           type: string
           minLength: 1

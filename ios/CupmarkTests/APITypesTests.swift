@@ -927,7 +927,7 @@ final class APITypesTests: XCTestCase {
         XCTAssertEqual(API.Endpoint.postCoachBrewStep.requestSchema, "CoachBrewStepRequest")
         XCTAssertEqual(API.Endpoint.postCoachBrewStep.responseSchema, "CoachBrewStep")
         XCTAssertNil(API.Schemas.properties["CoachBrewStepRequest"]?.first { ["user_id", "bean_id", "brew_id", "picture", "name", "barcode"].contains($0) })
-        // The tenth free-text exception (ADR 0109, contract 0.47.0): `question` is the one optional typed field of the brew step request, and no other request type has it.
+        // The tenth free-text exception (ADR 0109, contract 0.47.0): `question` is the one typed field of the brew step request, and no other request type has it.
         XCTAssertEqual(API.Schemas.properties["CoachBrewStepRequest"]?.contains("question"), true)
         XCTAssertNil(API.Schemas.properties["CoachShopRequest"]?.first { $0 == "question" })
         XCTAssertNil(API.Schemas.properties["CoachExplanationRequest"]?.first { $0 == "question" })

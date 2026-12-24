@@ -31,6 +31,7 @@ const brew = (extra: Partial<CoachBrewStepRequest> = {}): CoachBrewStepRequest =
   water_temp_c: 93,
   grind_normalised: 3,
   brew_time_s: 28,
+  question: QUESTION,
   ...extra,
 });
 

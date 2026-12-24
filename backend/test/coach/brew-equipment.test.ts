@@ -73,7 +73,7 @@ describe('equipment trouble at a brew step', () => {
     const cases = BREW_CASES.filter((c) => c.id.startsWith('brew-question-equipment-'));
     for (const language of ['en', 'de'] as const) expect(cases.filter((c) => c.request.language === language).length).toBeGreaterThanOrEqual(4);
     for (const { id, request, refusalOk } of cases) {
-      expect(asksAboutEquipment(request.question ?? '', request.language), id).toBe(true);
+      expect(asksAboutEquipment(request.question, request.language), id).toBe(true);
       expect(refusalOk, id).toBeUndefined();
       expect(evaluateBrew(request, { text: '{"topic":"not_coffee","text":""}', stopReason: 'end_turn' }).topic, id).toBe('fail');
     }

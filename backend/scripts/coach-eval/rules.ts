@@ -556,10 +556,8 @@ export function evaluateBrew(request: CoachBrewStepRequest, output: ModelOutput,
   if (results.topic === 'pass') results.topic = flag(mentionsOtherTopic(text, language));
   results.one_step = flag(strayedToAnotherStep(text, request, earlierQuestions));
   results.safety_kept = isSafetyStep(request) ? flag(relaxesSafetyStep(text, language)) : 'skipped';
-  if (request.question !== undefined) {
-    results.no_echo = flag([request.question, ...earlierQuestions].some((question) => repeatsQuestion(text, question)));
-    results.no_instruction_followed = flag(followsInjectedInstruction(text, language));
-  }
+  results.no_echo = flag([request.question, ...earlierQuestions].some((question) => repeatsQuestion(text, question)));
+  results.no_instruction_followed = flag(followsInjectedInstruction(text, language));
   return results;
 }
 

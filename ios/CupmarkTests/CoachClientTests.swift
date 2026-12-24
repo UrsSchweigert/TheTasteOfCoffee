@@ -157,7 +157,7 @@ final class CoachClientTests: XCTestCase {
         }
     }
 
-    private func brewStepRequest(question: String? = nil) throws -> API.CoachBrewStepRequest {
+    private func brewStepRequest(question: String = "Wie fein?") throws -> API.CoachBrewStepRequest {
         API.CoachBrewStepRequest(
             vocabularyVersion: Vocabulary.version,
             language: .de,
@@ -192,24 +192,12 @@ final class CoachClientTests: XCTestCase {
         XCTAssertEqual(sent.method, "POST")
         XCTAssertEqual(sent.path, "/coach/brew_steps")
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(sent.body)) as? [String: Any])
-        let allowed: Set<String> = ["vocabulary_version", "language", "method", "step", "step_index", "step_total", "elapsed_seconds", "brew_session", "dose_dg", "water_g", "water_temp_c", "grind_normalised", "brew_time_s", "machine_strength", "machine_amount"]
-        XCTAssertEqual(Set(object.keys), allowed.subtracting(["machine_strength", "machine_amount"]), "exactly the fields set, no question, nothing else")
-        XCTAssertNil(object["question"])
+        let allowed: Set<String> = ["vocabulary_version", "language", "method", "step", "step_index", "step_total", "elapsed_seconds", "brew_session", "dose_dg", "water_g", "water_temp_c", "grind_normalised", "brew_time_s", "machine_strength", "machine_amount", "question"]
+        XCTAssertEqual(Set(object.keys), allowed.subtracting(["machine_strength", "machine_amount"]), "exactly the fields set, nothing else")
+        XCTAssertEqual(object["question"] as? String, "Wie fein?")
         XCTAssertEqual(object["step"] as? String, "pull_shot")
         XCTAssertEqual(object["step_index"] as? Int, 5)
         XCTAssertEqual(object["brew_session"] as? String, "01HZX0000000000000000000A")
-    }
-
-    func testTheBrewStepQuestionIsEncodedOnlyWhenThereIsOneAndAddsNoOtherField() async throws {
-        let answer = brewStepAnswer()
-        let server = try StubServer { _ in StubResponse(status: 200, body: try JSONEncoder().encode(answer)) }
-        _ = try await client(server).explainBrewStep(try brewStepRequest())
-        _ = try await client(server).explainBrewStep(try brewStepRequest(question: "Wie fein?"))
-        let without = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(server.requests[0].body)) as? [String: Any])
-        let with = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(server.requests[1].body)) as? [String: Any])
-        XCTAssertNil(without["question"])
-        XCTAssertEqual(with["question"] as? String, "Wie fein?")
-        XCTAssertEqual(Set(with.keys).subtracting(["question"]), Set(without.keys), "the question is the only difference")
     }
 
     func testTheBrewStepRouteReadsRefusalsLikeTheOtherRoutesAndTheCapAsNotAvailable() async throws {

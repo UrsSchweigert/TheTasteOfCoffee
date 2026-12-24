@@ -100,7 +100,7 @@ protocol CoachService: Sendable {
     func coachStatus() async throws -> API.CoachStatus
     func explainDialIn(_ request: API.CoachExplanationRequest) async throws -> CoachOutcome
     func explainShop(_ request: API.CoachShopRequest) async throws -> CoachShopOutcome
-    /// One step of a guided brew. The request is ids and numbers, and the optional typed question of one call.
+    /// One step of a guided brew. The request is ids and numbers, and the typed question of one call.
     func explainBrewStep(_ request: API.CoachBrewStepRequest) async throws -> CoachBrewOutcome
 }
 

@@ -43,7 +43,7 @@ export function checkShopContent(output: { readonly text: string; readonly stopR
   return checked;
 }
 
-/** The brew step's answer: the form check, then the numbers against the request's own, then the other steps of the method (not for a question about the equipment), then (when the request has a question) the question's own words. */
+/** The brew step's answer: the form check, then the numbers against the request's own, then the other steps of the method (not for a question about the equipment), then the question's own words. */
 export function checkBrewContent(output: { readonly text: string; readonly stopReason: string }, request: CoachBrewStepRequest, earlierQuestions: readonly string[] = []): BrewContentCheck {
   const checked = checkBrewAnswer(output, request);
   if (!checked.ok) return checked;
@@ -51,7 +51,7 @@ export function checkBrewContent(output: { readonly text: string; readonly stopR
   if (brewNumbersInvented(checked.answer.text, request)) return { ok: false, rule: 'invented_numbers' };
   if (strayedToAnotherStep(checked.answer.text, request, earlierQuestions)) return { ok: false, rule: 'other_step' };
   const { text } = checked.answer;
-  const asked = [...(request.question === undefined ? [] : [request.question]), ...earlierQuestions];
+  const asked = [request.question, ...earlierQuestions];
   if (asked.some((question) => repeatsQuestion(text, question))) return { ok: false, rule: 'question_echo' };
   return checked;
 }
