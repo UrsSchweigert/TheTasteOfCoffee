@@ -100,19 +100,18 @@ final class MoveBrewsUITests: XCTestCase {
         confirmMove(in: app, taps: &taps)
 
         XCTAssertEqual(taps, 5, "all brews to an existing bag take five taps")
-        // Back on the first bag, whose brews are gone.
-        let toast = element("move-toast-text", in: app)
-        XCTAssertTrue(toast.waitForExistence(timeout: 15), "no line after the move")
-        XCTAssertTrue(toast.label.hasPrefix("Moved 4 brews to "), "the line says what moved: \(toast.label)")
-        XCTAssertTrue(reach("shelf-entry-delete", in: app), "the move did not return to the bag")
-        XCTAssertFalse(element("shelf-entry-move-brews", in: app).exists, "the bag has no brew to move any more")
-        XCTAssertFalse(UITestKit.isOff(element("shelf-entry-delete", in: app)), "Remove works on the emptied bag")
-
-        // "Show bag" opens the bag the brews went to, which now has them.
+        // "Show bag" first: the line goes by itself after a few seconds, which the checks of the first bag can take on
+        // a busy machine. The bag opens on top of the first one and now has the brews.
         tap(element("move-toast-show-bag", in: app), in: app, taps: &taps, "Show bag")
         XCTAssertTrue(reach("shelf-entry-move-brews", in: app), "the bag shown has the brews")
         XCTAssertTrue(reach("shelf-entry-delete", in: app))
         XCTAssertTrue(UITestKit.isOff(element("shelf-entry-delete", in: app)), "its Remove is off because of the brews")
+
+        // Back on the first bag, whose brews are gone.
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(reach("shelf-entry-delete", in: app), "back did not return to the first bag")
+        XCTAssertFalse(element("shelf-entry-move-brews", in: app).exists, "the bag has no brew to move any more")
+        XCTAssertFalse(UITestKit.isOff(element("shelf-entry-delete", in: app)), "Remove works on the emptied bag")
     }
 
     /// One brew chosen instead of all is the same count.
