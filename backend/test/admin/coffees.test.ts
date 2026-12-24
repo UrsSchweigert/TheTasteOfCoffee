@@ -1,4 +1,4 @@
-// The operator's list of all coffees and the catalogue pictures (ADR 0118; M8-T32): the real router, AdminCoffeesReader
+// The operator's list of all coffees and the catalogue pictures (ADR 0118): the real router, AdminCoffeesReader
 // and CuratedStore on an in-memory table, and the versioned bucket fake. Read by key only, counts from the rater minimum,
 // rows that may be skipped, and a photo route that opens nothing but catalogue/ for an id the table does not know.
 import { QueryCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';

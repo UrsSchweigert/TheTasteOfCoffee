@@ -1,4 +1,4 @@
-// The coffee directory and the brew count of the nightly job (ADR 0118 points 4 and 5; M8-T31). DynamoDB Local runs the
+// The coffee directory and the brew count of the nightly job (ADR 0118 points 4 and 5). DynamoDB Local runs the
 // directory again in test/integration/coffee-directory.test.ts.
 import { describe, expect, it } from 'vitest';
 import { createNightlyHandler } from '../../src/handlers/nightly-aggregates.ts';

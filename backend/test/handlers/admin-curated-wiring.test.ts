@@ -1,21 +1,24 @@
-// The deployed handlers of the admin read and write functions with the environment infra gives them (M8-T33): every routed
+// The deployed handlers of the admin read and write functions with the environment infra gives them: every routed
 // curated route and the coffee list find their store (no 404 for a missing dependency). The write function has no
 // PHOTO_BUCKET: a maker is saved, an entry drafted and published without a photo. The DynamoDB client is the in-memory table.
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WRITE_ROUTES } from '../../src/admin/write-api.ts';
 import type { ApiResult } from '../../src/api/http.ts';
 import { adminEvent, OPERATOR_CLAIMS, OPERATOR_CLIENT, TABLE } from '../admin/support.ts';
 import { CuratedTable } from '../repository/curated-table.ts';
 
+type AdminHandler = (event: APIGatewayProxyEventV2WithJWTAuthorizer) => Promise<APIGatewayProxyStructuredResultV2>;
+
 const table = new CuratedTable();
 
 describe('the admin handlers as deployed', () => {
-  let read: typeof import('../../src/handlers/admin-read.ts').handler;
-  let write: typeof import('../../src/handlers/admin-write.ts').handler;
+  let read: AdminHandler;
+  let write: AdminHandler;
 
   beforeAll(async () => {
-    vi.spyOn(DynamoDBDocumentClient, 'from').mockReturnValue(table.client as DynamoDBDocumentClient);
+    vi.spyOn(DynamoDBDocumentClient, 'from').mockReturnValue(table.client);
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.stubEnv('TABLE_NAME', TABLE);
     vi.stubEnv('OPERATOR_CLIENT_ID', OPERATOR_CLIENT);
