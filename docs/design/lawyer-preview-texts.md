@@ -112,3 +112,18 @@ Lines the app needed that the drafts above do not have. Written by the builder i
 | `settings.aiterms.hint.withdraw` | Turns the AI coach off now. | Schaltet den KI-Coach jetzt aus. |
 | `settings.consent.hint.turn_on` | Shows the text first, then asks you to confirm. | Zeigt zuerst den Text und bittet dann um deine Bestätigung. |
 | `settings.consent.hint.turn_off` | Turns this off now. | Schaltet das jetzt aus. |
+
+## How to brew with follow-up questions (M15-T65, T58, T67)
+
+The other words around the typed questions, as they are in the app (keys of the String Catalog). "What is sent" and the off note are `aiterms.sent.body` and `aiterms.off.features` above. `brew_guide.consent.*` is the older consent sheet, shown while the build switch of the AI terms is off.
+
+| Key | English | German |
+| --- | --- | --- |
+| `brew_coach.terms.row` | To ask the AI coach about a step, agree to its terms first. | Um den KI-Coach zu einem Schritt zu fragen, stimme zuerst seinen Bedingungen zu. |
+| `brew_coach.terms.open` | Read the terms | Bedingungen lesen |
+| `brew_coach.terms.open.hint` | Shows the AI coach terms. Nothing is sent. | Zeigt die Bedingungen für den KI-Coach. Es wird nichts gesendet. |
+| `brew_question.hint` | Your question goes to the AI service and is not saved. The coach remembers your questions at this step until you leave it. Please do not type names or personal details. | Deine Frage geht an den KI-Dienst und wird nicht gespeichert. Der Coach merkt sich deine Fragen zu diesem Schritt, bis du ihn verlässt. Bitte gib keine Namen oder persönlichen Angaben ein. |
+| `brew_question.not_coffee` | I can only help with coffee. | Ich kann nur bei Kaffee helfen. |
+| `brew_guide.consent.title` | Let the AI coach answer your questions? | Soll der KI-Coach deine Fragen beantworten? |
+| `brew_guide.consent.message` | When you ask a question about a step, the app sends that text and little more than ids and numbers to Amazon Bedrock in the EU: the method, the step and its place in the list, the seconds since you opened the guide, your brew numbers (dose, water, temperature, grind and time) and the language. A follow-up sends the earlier questions and answers of that step again. Mokiva does not save them. Do not put names or personal details in a question. Otherwise the app never sends text, and never your name, bag names, notes, photos or place. The steps stay as they are: the coach only answers. It gives no health advice. Answers are written by an AI and can be wrong. You can withdraw your consent any time in Settings. | Wenn du eine Frage zu einem Schritt stellst, sendet die App diesen Text und kaum mehr als Kennungen und Zahlen an Amazon Bedrock in der EU: die Methode, den Schritt und seine Stelle in der Liste, die Sekunden seit dem Öffnen der Anleitung, deine Brew-Werte (Dosis, Wasser, Temperatur, Mahlgrad und Zeit) und die Sprache. Eine Nachfrage sendet die früheren Fragen und Antworten zu diesem Schritt noch einmal. Mokiva speichert sie nicht. Gib in einer Frage keine Namen oder persönlichen Angaben ein. Sonst sendet die App nie Text, nie deinen Namen, Packungsnamen, Notizen, Fotos oder deinen Ort. Die Schritte bleiben, wie sie sind: Der Coach antwortet nur. Er gibt keinen Rat zur Gesundheit. Antworten schreibt eine KI und sie können falsch sein. Du kannst deine Zustimmung jederzeit in den Einstellungen zurücknehmen. |
+| `brew_guide.consent.agree` | Agree | Zustimmen |

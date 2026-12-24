@@ -3643,16 +3643,6 @@ Owner decisions, 2026-12-22: (1) the person may ask up to 2 follow-up questions 
 - acceptance:
   - The brew case set has follow-ups in en and de: "and if it still fails?" after an equipment question, a second follow-up, off-topic, health and orders as follow-ups, an injection in an earlier question, a follow-up asking to repeat the earlier question; the offline tests and `--dry-run` build every case and print the worst-case cost with the 0.0055 USD calls; CI makes no model call.
 
-### M15-T60 Docs: lawyer checklist line for the follow-up memory
-- status: todo
-- owner: contract-keeper
-- batch: alone (docs)
-- depends: M15-T52
-- implements: ADR 0115, "Consequences"
-- acceptance:
-  - The "Help me brew" section of docs/design/privacy-lawyer-checklist.md says: one brew guide, no automatic coach request, up to 3 questions per step, earlier questions and answers go to the model again with each follow-up, travel encrypted through the phone, are not stored by the server or the app's store; it asks whether the hint, the AI terms (version 2) and the privacy pages say enough.
-  - The App Privacy notes for the coach (the same checklist, for M15-T14) say whether anything changes in the answers: typed questions and earlier answers processed for the reply only and not kept; pace of a brew only when a question is asked; `node scripts/check-docs.mjs` passes.
-
 ### M15-T66 Docs: public privacy, terms and home pages for the one guide and the memory
 - status: todo
 - owner: contract-keeper
@@ -3663,6 +3653,7 @@ Owner decisions, 2026-12-22: (1) the person may ask up to 2 follow-up questions 
 - acceptance:
   - site/privacy and site/de/privacy: the coach paragraphs and the typed-text list say up to three questions per step, that earlier questions and answers are sent again with a follow-up and pass through the phone sealed, held in the app's memory until the step is left; no sentence still says "one question", "one tap is one request and one answer" without the follow-up, "not sent to anyone else" about an answer that goes to the AI service again, or that the coach words the steps.
   - site/index and site/de/index no longer say that only the most-brewed method's guide is free; site/terms in both languages is checked for the same claims; docs/design/lawyer-preview-texts.md matches the app strings of M15-T67; en and de agree; the site tests and `node scripts/check-docs.mjs` pass.
+- note: 2026-12-24: the texts are written and tested (site/, lawyer preview). They wait for the lawyer (M15-T14) before prod; nothing was uploaded. The version date of the legal pages is still 21 December 2026 and is set when the lawyer's words are in.
 
 ### M15-T61 Human: dev deploy, live run and phone check of follow-ups and the one guide
 - status: blocked (owner action; after M15-T56, T58, T59, T64, T67)

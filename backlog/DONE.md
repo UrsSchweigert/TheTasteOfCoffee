@@ -8175,3 +8175,13 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - `AITermsVersion.current` is 2, so a person who agreed to version 1 is asked once more before the next question (test). The texts stay lawyer-gated (dev preview only).
   - Done 2026-12-24: AI terms "What is sent", off note and older consent sheet rewritten en and de, `AITermsVersion` 2; the texts stay lawyer-gated.
 
+### M15-T60 Docs: lawyer checklist line for the follow-up memory
+- status: done
+- owner: contract-keeper
+- batch: alone (docs)
+- depends: M15-T52
+- implements: ADR 0115, "Consequences"
+- acceptance:
+  - The "Help me brew" section of docs/design/privacy-lawyer-checklist.md says: one brew guide, no automatic coach request, up to 3 questions per step, earlier questions and answers go to the model again with each follow-up, travel encrypted through the phone, are not stored by the server or the app's store; it asks whether the hint, the AI terms (version 2) and the privacy pages say enough.
+  - The App Privacy notes for the coach (the same checklist, for M15-T14) say whether anything changes in the answers: typed questions and earlier answers processed for the reply only and not kept; pace of a brew only when a question is asked; `node scripts/check-docs.mjs` passes.
+  - Done 2026-12-24: checklist section extended (one guide, follow-ups, sealed memory, App Privacy notes, and that the Settings summary of the coach does not mention typed questions).
