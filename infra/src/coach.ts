@@ -3,7 +3,7 @@
 // serving POST /coach/explanations, GET /coach/status, POST /coach/shop_explanations and POST /coach/brew_steps (routes.ts).
 //
 // Pay per use only (invariant 5): Bedrock is on demand, the function has a reserved concurrency cap and no
-// provisioned concurrency, the two switches are standard parameters. No agent, knowledge base, guardrail,
+// provisioned concurrency, the switch is a standard parameter. No agent, knowledge base, guardrail,
 // provisioned throughput, secret or KMS key. There is no API key: the role signs the model call.
 //
 // The model permission is the one Bedrock permission of the whole stack, on this role only, on the exact ARNs
@@ -14,8 +14,8 @@
 //
 // The role's table access is by partition (`dynamodb:LeadingKeys`), the nearest IAM can come to "the items it
 // needs": the profile item and the coach counters of the caller's partition (`USER#`), the stage's spend
-// (`COACH_SPEND#`) and brake (`COACH_BRAKE`) items, the tombstone check (`DELETED#`) and the session records
-// (`COACH_REVIEW#`, put only).
+// (`COACH_SPEND#`) and brake (`COACH_BRAKE`) items and the tombstone check (`DELETED#`). No session record is
+// written or read (ADR 0117).
 
 import { Duration, Stack } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -40,20 +40,16 @@ export const COACH_MODEL_ACTIONS = ['bedrock:InvokeModel'] as const;
 
 export const COACH_CONFIG_ENV = 'COACH_CONFIG';
 export const COACH_SWITCH_ENV = 'COACH_SWITCH_PARAMETER';
-export const COACH_REVIEW_SWITCH_ENV = 'COACH_REVIEW_SWITCH_PARAMETER';
-/** Both switches are created with this value; the coach and the review are on only for exactly `on`. */
+/** The switch is created with this value; the coach is on only for exactly `on`. */
 export const COACH_SWITCH_OFF_VALUE = 'off';
 
 export function coachSwitchParameter(stage: StageName): string {
   return `/cupmark/${stage}/coach-enabled`;
 }
-export function coachReviewSwitchParameter(stage: StageName): string {
-  return `/cupmark/${stage}/coach-review-enabled`;
-}
 
 /** The partitions the coach role may touch, by action (`dynamodb:LeadingKeys`). */
 export const COACH_READ_LEADING_KEYS = ['USER#*', 'COACH_SPEND#*', 'COACH_BRAKE'] as const;
-export const COACH_PUT_LEADING_KEYS = ['USER#*', 'COACH_BRAKE', 'COACH_REVIEW#*'] as const;
+export const COACH_PUT_LEADING_KEYS = ['USER#*', 'COACH_BRAKE'] as const;
 export const COACH_UPDATE_LEADING_KEYS = ['USER#*', 'COACH_SPEND#*'] as const;
 export const COACH_CHECK_LEADING_KEYS = ['USER#*', 'DELETED#*'] as const;
 
@@ -132,34 +128,19 @@ export function coachConfig(stage: StageName): Readonly<Record<string, string | 
   };
 }
 
-/** Both switches: standard tier, created off in every stage (never a SecureString: not secrets); a deploy never rewrites a value a human changed. */
-export function createCoachSwitches(scope: Construct, stage: StageName): void {
+/** The switch: standard tier, created off in every stage (never a SecureString: not a secret); a deploy never rewrites a value a human changed. */
+export function createCoachSwitch(scope: Construct, stage: StageName): void {
   new ssm.StringParameter(scope, 'CoachSwitch', {
     parameterName: coachSwitchParameter(stage),
     stringValue: COACH_SWITCH_OFF_VALUE,
     tier: ssm.ParameterTier.STANDARD,
     description: 'Cupmark AI coach switch (ADR 0078): the coach answers only while the value is exactly "on"',
   });
-  new ssm.StringParameter(scope, 'CoachReviewSwitch', {
-    parameterName: coachReviewSwitchParameter(stage),
-    stringValue: COACH_SWITCH_OFF_VALUE,
-    tier: ssm.ParameterTier.STANDARD,
-    description: 'Cupmark coach session review switch (ADR 0078 addendum section 7): session records are written and listed only while the value is exactly "on"',
-  });
 }
 
 function parameterArn(scope: Construct, name: string): string {
   // formatArn adds the slash; the parameter name starts with one.
   return Stack.of(scope).formatArn({ service: 'ssm', resource: 'parameter', resourceName: name.slice(1) });
-}
-
-/** One read of the review switch, no other SSM action (the admin read role). */
-export function coachReviewSwitchReadStatement(scope: Construct, stage: StageName): iam.PolicyStatement {
-  return new iam.PolicyStatement({
-    sid: 'CoachReviewSwitch',
-    actions: ['ssm:GetParameter'],
-    resources: [parameterArn(scope, coachReviewSwitchParameter(stage))],
-  });
 }
 
 /** The exact ARNs of the model permission: the profile in this account and region, and the foundation model in each destination region (no account). */
@@ -197,22 +178,21 @@ export function coachFunction(scope: Construct, props: CoachFunctionProps): lamb
       TABLE_NAME: data.table.tableName,
       [COACH_CONFIG_ENV]: JSON.stringify(coachConfig(stage)),
       [COACH_SWITCH_ENV]: coachSwitchParameter(stage),
-      [COACH_REVIEW_SWITCH_ENV]: coachReviewSwitchParameter(stage),
     },
     statements: [
-      // The profile (entitlement, consent, review key) and the coach counters of the caller's partition.
+      // The profile (entitlement, consent) and the coach counters of the caller's partition.
       new iam.PolicyStatement({ sid: 'TableRead', actions: ['dynamodb:GetItem'], resources: [tableArn], conditions: leading(COACH_READ_LEADING_KEYS) }),
-      // The account counters, the brake and the session records are put; nothing is deleted.
+      // The account counters and the brake are put; nothing is deleted.
       new iam.PolicyStatement({ sid: 'TablePut', actions: ['dynamodb:PutItem'], resources: [tableArn], conditions: leading(COACH_PUT_LEADING_KEYS) }),
-      // The month's spend (a conditional ADD) and the review key of the profile.
+      // The month's spend (a conditional ADD) and the counters of the caller's partition.
       new iam.PolicyStatement({ sid: 'TableUpdate', actions: ['dynamodb:UpdateItem'], resources: [tableArn], conditions: leading(COACH_UPDATE_LEADING_KEYS) }),
-      // The profile's review flag and the tombstone, as conditions of the reservation and of a record.
+      // The tombstone and the caller's items, as conditions of the reservation.
       new iam.PolicyStatement({ sid: 'TableCheck', actions: ['dynamodb:ConditionCheckItem'], resources: [tableArn], conditions: leading(COACH_CHECK_LEADING_KEYS) }),
-      // Exactly the two switches, by their ARNs.
+      // Exactly the coach switch, by its ARN.
       new iam.PolicyStatement({
         sid: 'CoachSwitches',
         actions: ['ssm:GetParameter'],
-        resources: [parameterArn(scope, coachSwitchParameter(stage)), parameterArn(scope, coachReviewSwitchParameter(stage))],
+        resources: [parameterArn(scope, coachSwitchParameter(stage))],
       }),
       // The model: the profile, and the foundation model only when reached through that profile.
       new iam.PolicyStatement({ sid: 'ModelProfile', actions: [...COACH_MODEL_ACTIONS], resources: [models.profile] }),

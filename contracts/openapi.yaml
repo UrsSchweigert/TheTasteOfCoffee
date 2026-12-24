@@ -1363,10 +1363,8 @@ paths:
         is marked x-free-text-from: model_generated, readOnly, never accepted
         from a client, and the app always shows it labelled as written by AI.
         With the topic not_coffee there is no text; the app shows its own
-        fixed line. The answer is never stored (only the session record of
-        people who switched on consent.coach_review, ADR 0078 addendum
-        section 7, kept on the server and never returned by any app route),
-        carries Cache-Control no-store, and is in no aggregate.
+        fixed line. The answer is never stored (ADR 0117 ended the session
+        review), carries Cache-Control no-store, and is in no aggregate.
 
         Every refusal is its own code in a CoachError body (the status only
         groups them). A refused request, a model error and a dropped answer
@@ -1435,7 +1433,7 @@ paths:
 
         The same consent (consent.ai_coach), the same paid-or-trial check, the
         same stage switch, coaching credits, windows, one-at-a-time lock,
-        error brake, global cap and session record rule (consent.coach_review)
+        error brake and global cap
         as POST /coach/explanations apply, in the same order, with the same
         CoachError codes.
 
@@ -1498,8 +1496,8 @@ paths:
         the brew session id the server gave. It carries the typed question
         (ADR 0109, the tenth free-text exception): 1 to 300 characters, never
         kept (the server puts it in the prompt and drops it with the request:
-        not stored, not logged, not in a metric, an error body, a cache key or
-        the session review). A follow-up may carry memory (ADR 0115): the
+        not stored, not logged, not in a metric, an error body or a cache
+        key). A follow-up may carry memory (ADR 0115): the
         sealed block of the step's earlier questions and answers, at most two
         pairs, which the server made and the app returns unchanged. It
         requires brew_session; a memory without it, or one that
@@ -1530,8 +1528,7 @@ paths:
         same stage switch, coaching credits, one-at-a-time lock, error brake,
         global cap and CoachError codes as POST /coach/explanations apply, in
         the same order; the windows of this route are its own (stage
-        configuration). Unlike the other routes no session record is kept,
-        whatever consent.coach_review says.
+        configuration).
 
         The answer is the fixed form of the addendum section 6: a topic
         (preparation, process, tasting, or not_coffee), the brew session id,
@@ -5061,11 +5058,12 @@ components:
           type: boolean
         coach_review:
           description: >-
-            Since 0.35.0 (ADR 0078 addendum section 7). Consent to let the
-            operator review the person's coaching sessions to improve the
-            service, a separate switch, off by default. Absent means false; a
-            write that leaves the field out does not change a stored value.
-            Setting it to false deletes the person's session records at once.
+            Deprecated and ignored (ADR 0117, M22-T22): the coach session
+            review of ADR 0078 is removed and no record is kept, whatever the
+            value. Still accepted and stored, because older development builds
+            send it. Absent means false; a write that leaves the field out does
+            not change a stored value. Setting it to false still deletes any
+            session record left from before, until that code goes (M22-T36).
           type: boolean
         sharing_opt_out:
           description: >-
@@ -6222,8 +6220,8 @@ components:
             to U+202E, U+2066 to U+2069); a text that fails is a 400 before any
             lock, credit or model call. Never kept: the server puts it in the
             prompt as quoted data and drops it with the request; it is never
-            stored, logged, counted, put in a metric, an error message, a cache
-            key or the session review.
+            stored, logged, counted, put in a metric, an error message or a cache
+            key.
           type: string
           minLength: 1
           maxLength: 300

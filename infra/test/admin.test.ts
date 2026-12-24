@@ -49,15 +49,15 @@ const list = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.i
 const SHELF_STATS_ROUTE = '/admin/shelf_stats';
 
 describe('the admin routes and the contract', () => {
-  it('are exactly the thirteen GET routes (the ten of admin API 0.4.0, the draft photo preview of 0.9.0, the shelf statistics of 0.13.0 and the coach sessions of 0.15.0), and the handler serves all of them', () => {
+  it('are exactly the twelve GET routes (the ten of admin API 0.4.0, the draft photo preview of 0.9.0 and the shelf statistics of 0.13.0; the coach sessions of 0.15.0 left in 0.17.0), and the handler serves all of them', () => {
     const file = fileURLToPath(new URL('../../contracts/admin.openapi.yaml', import.meta.url));
     const doc = yaml.parse(readFileSync(file, 'utf8')) as { paths: Record<string, Record<string, unknown>> };
-    expect(ADMIN_READ_ROUTES).toHaveLength(13);
-    expect(ADMIN_READ_ROUTES).toContain('/admin/coach_sessions');
+    expect(ADMIN_READ_ROUTES).toHaveLength(12);
+    expect(ADMIN_READ_ROUTES).not.toContain('/admin/coach_sessions');
     expect(ADMIN_READ_ROUTES).toContain('/admin/photos/{photo_id}');
     expect(ADMIN_READ_ROUTES).toContain(SHELF_STATS_ROUTE);
     for (const path of ADMIN_READ_ROUTES) expect(doc.paths[path]?.get, `GET ${path}`).toBeDefined();
-    expect(new Set(ADMIN_READ_ROUTES).size).toBe(13);
+    expect(new Set(ADMIN_READ_ROUTES).size).toBe(12);
     // The routing table of the Lambda names the same paths.
     const source = readFileSync(fileURLToPath(new URL('../../backend/src/admin/read-api.ts', import.meta.url)), 'utf8');
     for (const path of ADMIN_READ_ROUTES) {
@@ -241,7 +241,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(fn.Properties.Architectures).toEqual(['arm64']);
       expect(fn.Properties.ReservedConcurrentExecutions).toBe(ADMIN_LIMITS[stage].concurrency);
       const env = (fn.Properties.Environment as { Variables: Json }).Variables;
-      expect(Object.keys(env).sort()).toEqual(['COACH_REVIEW_SWITCH_PARAMETER', 'NODE_OPTIONS', 'OPERATOR_CLIENT_ID', 'PHOTO_BUCKET', 'SHELF_STATS_SWITCH_PARAMETER', 'TABLE_NAME']);
+      expect(Object.keys(env).sort()).toEqual(['NODE_OPTIONS', 'OPERATOR_CLIENT_ID', 'PHOTO_BUCKET', 'SHELF_STATS_SWITCH_PARAMETER', 'TABLE_NAME']);
       expect(env.OPERATOR_CLIENT_ID).toEqual({ Ref: clientId });
       const group = ofType('AWS::Logs::LogGroup').find(([, g]) => g.Properties.LogGroupName === `/aws/lambda/cupmark-${stage}-admin-read`);
       expect(group?.[1].Properties.RetentionInDays).toBe(14);
@@ -258,7 +258,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       const policies = role?.Properties.Policies as { PolicyDocument: { Statement: Statement[] } }[];
       const statements = policies.flatMap((p) => p.PolicyDocument.Statement);
       const byId = Object.fromEntries(statements.map((s) => [s.Sid ?? '', s]));
-      expect(Object.keys(byId).sort()).toEqual(['CoachReviewSwitch', 'FeedbackIndex', 'Logs', 'ShelfStatsRead', 'ShelfStatsSwitch', 'Table', 'TutorialPhotos']);
+      expect(Object.keys(byId).sort()).toEqual(['FeedbackIndex', 'Logs', 'ShelfStatsRead', 'ShelfStatsSwitch', 'Table', 'TutorialPhotos']);
       expect(list(byId.Table?.Action).sort()).toEqual(['dynamodb:GetItem', 'dynamodb:Query']);
       expect(list(byId.FeedbackIndex?.Action)).toEqual(['dynamodb:Query']);
       expect(JSON.stringify(byId.FeedbackIndex?.Resource)).toMatch(/\/index\/gsi1"/);
@@ -299,15 +299,14 @@ describe.each(STAGES)('stage %s', (stage) => {
     it('reads the shelf statistics switch and its items by the narrowest statements (ADR 0086 points 2 and 6): one parameter, Query and GetItem in one partition, no Scan', () => {
       const role = ofType('AWS::IAM::Role').find(([, r]) => r.Properties.RoleName === `cupmark-${stage}-admin-read`)?.[1];
       const statements = (role?.Properties.Policies as { PolicyDocument: { Statement: Statement[] } }[]).flatMap((p) => p.PolicyDocument.Statement);
-      // Two SSM reads, each one parameter by its exact ARN: this switch and the coach review switch (ADR 0078 addendum section 7).
+      // One SSM read, of one parameter by its exact ARN: this switch.
       const ssm = statements.filter((x) => list(x.Action).some((a) => a.startsWith('ssm:')));
-      expect(ssm.map((x) => x.Sid).sort()).toEqual(['CoachReviewSwitch', 'ShelfStatsSwitch']);
+      expect(ssm.map((x) => x.Sid).sort()).toEqual(['ShelfStatsSwitch']);
       for (const s of ssm) {
         expect(s.Action).toBe('ssm:GetParameter');
         expect(JSON.stringify(s.Resource)).not.toContain('*');
       }
       expect(JSON.stringify(ssm.find((x) => x.Sid === 'ShelfStatsSwitch')?.Resource)).toContain(`parameter/cupmark/${stage}/shelf-stats-enabled`);
-      expect(JSON.stringify(ssm.find((x) => x.Sid === 'CoachReviewSwitch')?.Resource)).toContain(`parameter/cupmark/${stage}/coach-review-enabled`);
       const items = statements.find<Statement & { Condition?: unknown }>((x): x is Statement & { Condition?: unknown } => x.Sid === 'ShelfStatsRead');
       expect(list(items?.Action).sort()).toEqual(['dynamodb:GetItem', 'dynamodb:Query']);
       expect(items?.Condition).toEqual({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['ADMIN#SHELFSTATS*'] } });
@@ -321,8 +320,8 @@ describe.each(STAGES)('stage %s', (stage) => {
       const text = JSON.stringify(
         ofType('AWS::IAM::Role')
           .filter(([, r]) => r.Properties.RoleName === `cupmark-${stage}-admin-read`)
-          // The two SSM exceptions (ADR 0086 point 6, ADR 0078 section 7) are pinned by their own tests above; nothing else in SSM may appear.
-          .map(([, r]) => (r.Properties.Policies as { PolicyDocument: { Statement: Statement[] } }[]).map((p) => p.PolicyDocument.Statement.filter((x) => x.Sid !== 'ShelfStatsSwitch' && x.Sid !== 'CoachReviewSwitch'))),
+          // The one SSM exception (ADR 0086 point 6) is pinned by its own tests above; nothing else in SSM may appear.
+          .map(([, r]) => (r.Properties.Policies as { PolicyDocument: { Statement: Statement[] } }[]).map((p) => p.PolicyDocument.Statement.filter((x) => x.Sid !== 'ShelfStatsSwitch'))),
       );
       for (const bad of FORBIDDEN_FOR_TEST.filter((x) => x !== 's3:')) expect(text, bad).not.toContain(bad);
       for (const bad of ['s3:PutObject', 's3:DeleteObject', 's3:DeleteObjectVersion', 's3:ListBucket', 's3:ListBucketVersions', 's3:*', 's3:Get*']) expect(text, bad).not.toContain(bad);

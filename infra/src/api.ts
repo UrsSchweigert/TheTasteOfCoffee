@@ -21,7 +21,7 @@ import { NAME_PREFIX, STAGE_SETTINGS, WRITE_RATE_LIMIT } from './config.ts';
 import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, OPERATOR_UPLOAD_PREFIX, REVIEW_QUEUE_INDEX, UPLOAD_PHOTO_PREFIX } from './data.ts';
-import { COACH_LIMITS, coachFunction, createCoachSwitches } from './coach.ts';
+import { COACH_LIMITS, coachFunction, createCoachSwitch } from './coach.ts';
 import { cupmarkFunction } from './functions.ts';
 import { createShelfStatsSwitch } from './shelf-stats.ts';
 import { SHARING_SWITCH_ENV, createSharingSwitch, sharingSwitchParameter, sharingSwitchReadStatement } from './sharing.ts';
@@ -453,8 +453,8 @@ export class CupmarkApi extends Construct {
     createSharingSwitch(this, stage);
     // The shelf statistics switch (ADR 0086): created off in every stage; the nightly job and the admin read function read it (shelf-stats.ts).
     createShelfStatsSwitch(this, stage);
-    // The coach switch and the session review switch (ADR 0078): created off in every stage; the coach function reads both, the admin read function the review switch (coach.ts).
-    createCoachSwitches(this, stage);
+    // The coach switch (ADR 0078): created off in every stage; the coach function reads it (coach.ts).
+    createCoachSwitch(this, stage);
     this.coachFunction = coachFunction(this, { stage, data });
 
     this.healthFunction = cupmarkFunction(this, {

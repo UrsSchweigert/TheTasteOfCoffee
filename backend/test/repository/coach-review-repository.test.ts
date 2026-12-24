@@ -1,33 +1,27 @@
-// The review store alone (M15-T19): the keys, the validation of a record, paging and retries of
-// the deletion, and its defences. A stub client records what is sent; nothing reaches AWS.
+// What is left of the review store (M15-T19; ADR 0117): the keys, paging and retries of the
+// deletion, and its defences, and the review key of the profile write. A stub client records what is sent; nothing reaches AWS.
 import { BatchWriteCommand, GetCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { describe, expect, it } from 'vitest';
-import type { CoachReviewEntry } from '../../src/coach/review.ts';
 import { CoachReviewRepository } from '../../src/repository/coach-review-repository.ts';
 import {
-  COACH_REVIEW_INDEX_PK,
   COACH_REVIEW_KEY_ATTRIBUTE,
   CorruptItemError,
   DeletionIncompleteError,
   InvalidKeyError,
   InvalidValuesError,
   Repository,
-  coachReviewIndexKey,
   coachReviewPartition,
-  coachReviewRecordKey,
   isCoachReviewKey,
   isCoachReviewRecordSortKey,
   profileKey,
 } from '../../src/repository/index.ts';
 import { verifiedUserId } from '../events.ts';
-import { espressoRequest, GOOD_TEXT_EN } from '../coach/support.ts';
 import { ConditionTable } from './condition-table.ts';
 
 const ALICE = verifiedUserId('3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718');
 const KEY = '0f0e0d0c-0b0a-4908-8706-050403020100';
 const RECORD = '11111111-2222-4333-8444-555555555555';
-const NOW = new Date('2026-12-14T10:00:00.000Z');
 
 interface Sent {
   name: string;
@@ -55,79 +49,34 @@ const profileItem = (reviewKey: unknown, review = true): Record<string, unknown>
   ...(reviewKey === undefined ? {} : { [COACH_REVIEW_KEY_ATTRIBUTE]: reviewKey }),
 });
 
-const answered: CoachReviewEntry = { request: espressoRequest(), outcome: 'answered', topic: 'preparation', changeIds: ['grind_finer'], text: GOOD_TEXT_EN, units: 2700 };
-
 describe('review keys', () => {
-  it('builds the partition, the record key and the index key from a random UUID and a UTC day; never from a user id', () => {
+  it('builds the partition from a random UUID, never from a user id; knows the sort key of a record', () => {
     expect(coachReviewPartition(KEY)).toBe(`COACH_REVIEW#${KEY}`);
-    expect(coachReviewRecordKey(KEY, '2026-12-14', RECORD)).toEqual({ pk: `COACH_REVIEW#${KEY}`, sk: `REC#2026-12-14#${RECORD}` });
-    expect(coachReviewIndexKey('2026-12-14', RECORD)).toEqual({ gsi1pk: COACH_REVIEW_INDEX_PK, gsi1sk: `2026-12-14#${RECORD}` });
     expect(isCoachReviewRecordSortKey(`REC#2026-12-14#${RECORD}`)).toBe(true);
     for (const bad of ['PROFILE', `REC#2026-12-14#${RECORD}x`, `REC#2026-12-14#${KEY.toUpperCase()}`, 'REC#2026-12-14#01JDQ8Z6V3W4X5Y6Z7A8B9C0E1']) expect(isCoachReviewRecordSortKey(bad), bad).toBe(false);
     for (const bad of [ALICE.value.replace('4f70', '1f70'), KEY.toUpperCase(), 'not-a-key', '', '01JDQ8Z6V3W4X5Y6Z7A8B9C0E1', `${KEY}#`]) {
       expect(isCoachReviewKey(bad), bad).toBe(false);
       expect(() => coachReviewPartition(bad), bad).toThrow(InvalidKeyError);
     }
-    expect(() => coachReviewRecordKey(KEY, '2026-13-01', RECORD)).toThrow(InvalidKeyError);
-    expect(() => coachReviewRecordKey(KEY, '2026-12-14', 'x')).toThrow(InvalidKeyError);
-  });
-});
-
-describe('record', () => {
-  it('refuses an entry that is not of the fixed form, before anything is read', async () => {
-    const { client, sent } = stub(() => ({ Item: profileItem(KEY) }));
-    const store = new CoachReviewRepository({ client, tableName: 't' });
-    const bad: unknown[] = [
-      { ...answered, userId: ALICE.value },
-      { ...answered, request: { ...espressoRequest(), brew_id: '01JDQ8Z6V3W4X5Y6Z7A8B9C0E1' } },
-      { ...answered, text: 'x'.repeat(601) },
-      { ...answered, topic: 'not_coffee' },
-      { request: espressoRequest(), outcome: 'not_coffee', topic: 'not_coffee', changeIds: [], text: 'kept?', units: 1 },
-      { request: espressoRequest(), outcome: 'unusable_answer', answerRule: 'no_such_rule', units: 1 },
-      { request: espressoRequest(), outcome: 'unusable_answer', answerRule: 'link', text: 'http://x', units: 1 },
-      { ...answered, units: -1 },
-      { ...answered, outcome: 'refused' },
-    ];
-    for (const entry of bad) await expect(store.record(ALICE, entry as CoachReviewEntry, NOW), JSON.stringify(entry).slice(0, 80)).rejects.toThrow(InvalidValuesError);
-    expect(sent).toEqual([]);
-  });
-
-  it('writes nothing without a profile or without the flag', async () => {
-    for (const item of [undefined, profileItem(KEY, false), { ...profileKey(ALICE), values: { locale: 'en', consent: { contribute_to_aggregates: true } } }]) {
-      const { client, sent } = stub(() => ({ Item: item }));
-      expect(await new CoachReviewRepository({ client, tableName: 't' }).record(ALICE, answered, NOW)).toBe(false);
-      expect(sent.map((s) => s.name)).toEqual(['GetCommand']);
-      expect(sent[0]?.input).toMatchObject({ Key: profileKey(ALICE), ConsistentRead: true });
-    }
-  });
-
-  it('writes the record, the flag and key check and the tombstone check in one transaction', async () => {
-    const { client, sent } = stub((command) => (command instanceof GetCommand ? { Item: profileItem(KEY) } : {}));
-    expect(await new CoachReviewRepository({ client, tableName: 't', newId: () => RECORD }).record(ALICE, answered, NOW)).toBe(true);
-    const transaction = sent.find((s) => s.name === 'TransactWriteCommand')?.input.TransactItems as Record<string, Record<string, unknown>>[];
-    expect(transaction).toHaveLength(3);
-    expect(transaction[0]?.Put).toMatchObject({ ConditionExpression: 'attribute_not_exists(pk)', Item: { pk: `COACH_REVIEW#${KEY}`, sk: `REC#2026-12-14#${RECORD}` } });
-    expect(transaction[1]?.ConditionCheck).toMatchObject({ Key: profileKey(ALICE), ConditionExpression: '#values.#consent.#review = :on AND #rk = :rk', ExpressionAttributeValues: { ':on': true, ':rk': KEY } });
-    expect(transaction[2]?.ConditionCheck).toMatchObject({ ConditionExpression: 'attribute_not_exists(pk) OR expires_at <= :now' });
-    expect(JSON.stringify(transaction[0])).not.toContain(ALICE.value);
-  });
-
-  it('refuses a stored review key that is not a random UUID (a corrupt profile), and writes nothing', async () => {
-    for (const reviewKey of [ALICE.value.replace('4f70', '1f70'), 'USER#x', 42]) {
-      const { client, sent } = stub(() => ({ Item: profileItem(reviewKey) }));
-      await expect(new CoachReviewRepository({ client, tableName: 't' }).record(ALICE, answered, NOW)).rejects.toThrow(CorruptItemError);
-      expect(sent.map((s) => s.name)).toEqual(['GetCommand']);
-    }
-  });
-
-  it('refuses an id generator that does not give a random UUID', async () => {
-    const { client } = stub((command) => (command instanceof GetCommand ? { Item: profileItem(KEY) } : {}));
-    await expect(new CoachReviewRepository({ client, tableName: 't', newId: () => ALICE.value.replace('4f70', '1f70') }).record(ALICE, answered, NOW)).rejects.toThrow(InvalidValuesError);
-    expect(() => new CoachReviewRepository({ client, tableName: '' })).toThrow(InvalidValuesError);
   });
 });
 
 describe('deleteAllOf', () => {
+  it('refuses a stored review key that is not a random UUID (a corrupt profile), and deletes nothing', async () => {
+    for (const reviewKey of [ALICE.value.replace('4f70', '1f70'), 'USER#x', 42]) {
+      const { client, sent } = stub(() => ({ Item: profileItem(reviewKey) }));
+      await expect(new CoachReviewRepository({ client, tableName: 't' }).deleteAllOf(ALICE)).rejects.toThrow(CorruptItemError);
+      expect(sent.map((s) => s.name)).toEqual(['GetCommand']);
+    }
+  });
+
+  it('refuses an id generator that does not give a random UUID (the old key stays), and an empty table name', async () => {
+    const { client, sent } = stub((command) => (command instanceof GetCommand ? { Item: profileItem(KEY) } : { Items: [] }));
+    await expect(new CoachReviewRepository({ client, tableName: 't', newId: () => ALICE.value.replace('4f70', '1f70') }).deleteAllOf(ALICE)).rejects.toThrow(InvalidValuesError);
+    expect(sent.some((s) => s.name === 'UpdateCommand')).toBe(false);
+    expect(() => new CoachReviewRepository({ client, tableName: '' })).toThrow(InvalidValuesError);
+  });
+
   it('without a key (never set) does nothing but read the profile', async () => {
     for (const item of [undefined, profileItem(undefined, false)]) {
       const { client, sent } = stub(() => ({ Item: item }));
@@ -188,7 +137,7 @@ describe('deleteAllOf', () => {
   it('a key replaced meanwhile by another deletion is fine: the old key is swept again', async () => {
     const table = new ConditionTable();
     table.put(profileItem(KEY));
-    table.put({ ...coachReviewRecordKey(KEY, '2026-12-14', '22222222-2222-4333-8444-555555555555'), type: 'COACH_REVIEW' });
+    table.put({ pk: `COACH_REVIEW#${KEY}`, sk: 'REC#2026-12-14#22222222-2222-4333-8444-555555555555', type: 'COACH_REVIEW' });
     const original = table.client;
     let replacedByOther = false;
     const racing = {

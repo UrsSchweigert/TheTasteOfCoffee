@@ -3781,10 +3781,11 @@ enum API {
         /// request.
         var aiCoach: Bool?
 
-        /// `coach_review`. Since 0.35.0 (ADR 0078 addendum section 7). Consent to let the operator
-        /// review the person's coaching sessions to improve the service, a separate switch, off by
-        /// default. Absent means false; a write that leaves the field out does not change a stored
-        /// value. Setting it to false deletes the person's session records at once.
+        /// `coach_review`. Deprecated and ignored (ADR 0117, M22-T22): the coach session review of
+        /// ADR 0078 is removed and no record is kept, whatever the value. Still accepted and
+        /// stored, because older development builds send it. Absent means false; a write that
+        /// leaves the field out does not change a stored value. Setting it to false still deletes
+        /// any session record left from before, until that code goes (M22-T36).
         var coachReview: Bool?
 
         /// `sharing_opt_out`. Superseded in the preview by ADR 0112, removed in M22-F3; nothing is
@@ -5518,8 +5519,7 @@ enum API {
         /// the bidirectional override, embedding and isolate characters (U+202A to U+202E, U+2066
         /// to U+2069); a text that fails is a 400 before any lock, credit or model call. Never
         /// kept: the server puts it in the prompt as quoted data and drops it with the request; it
-        /// is never stored, logged, counted, put in a metric, an error message, a cache key or the
-        /// session review.
+        /// is never stored, logged, counted, put in a metric, an error message or a cache key.
         var question: String
 
         /// `memory`. The sealed memory of this step (ADR 0115): the block of the last answer's

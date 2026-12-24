@@ -1,7 +1,7 @@
 // The CoffeeDB switch (M7-T74), with a fake SSM client and a fake clock.
 import type { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import { describe, expect, it } from 'vitest';
-import { COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, DESCRIPTIONS_SWITCH_PARAMETER_ENV, descriptionsSwitch, COFFEEDB_SWITCH_PARAMETER_ENV, PICTURES_SWITCH_PARAMETER_ENV, SWITCH_REFRESH_MS, TUTORIALS_SWITCH_PARAMETER_ENV, COACH_SWITCH_PARAMETER_ENV, COACH_REVIEW_SWITCH_PARAMETER_ENV, coachReviewSwitch, coachSwitch, coffeeDbSwitch, dailySwitch, picturesSwitch, tutorialsSwitch } from '../../src/coffeedb/switch.ts';
+import { COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, DESCRIPTIONS_SWITCH_PARAMETER_ENV, descriptionsSwitch, COFFEEDB_SWITCH_PARAMETER_ENV, PICTURES_SWITCH_PARAMETER_ENV, SWITCH_REFRESH_MS, TUTORIALS_SWITCH_PARAMETER_ENV, COACH_SWITCH_PARAMETER_ENV, coachSwitch, coffeeDbSwitch, dailySwitch, picturesSwitch, tutorialsSwitch } from '../../src/coffeedb/switch.ts';
 
 const NAME = '/cupmark/dev/coffeedb-enabled';
 
@@ -272,43 +272,5 @@ describe('coach switch (M15-T6; ADR 0078 point 12)', () => {
     now += SWITCH_REFRESH_MS;
     expect(await reader()).toBe(true);
     expect(stub.sent).toHaveLength(3);
-  });
-});
-
-describe('coach session review switch (M15-T19; ADR 0078 addendum section 7)', () => {
-  const REVIEW = '/cupmark/dev/coach-review-enabled';
-
-  it('names its environment variable, and is on only for exactly "on"', async () => {
-    expect(COACH_REVIEW_SWITCH_PARAMETER_ENV).toBe('COACH_REVIEW_SWITCH_PARAMETER');
-    const stub = ssm(() => value('on'));
-    expect(await coachReviewSwitch({ parameterName: REVIEW, client: stub.client })()).toBe(true);
-    expect(stub.sent).toEqual([{ Name: REVIEW }]);
-    for (const text of ['off', 'ON', 'On', ' on', 'on ', 'on\n', 'true', '1', '']) {
-      expect(await coachReviewSwitch({ parameterName: REVIEW, client: ssm(() => value(text)).client })(), JSON.stringify(text)).toBe(false);
-    }
-  });
-
-  it('is off, without a read, for no name, another name or another stage (the coach switch is not it)', async () => {
-    for (const name of [undefined, '', '/cupmark/dev/coach-enabled', '/cupmark/prod/coach-review-enabled-x', '/other/dev/coach-review-enabled', '/cupmark/test/coach-review-enabled']) {
-      const stub = ssm(() => value('on'));
-      expect(await coachReviewSwitch({ parameterName: name, client: stub.client })()).toBe(false);
-      expect(stub.sent).toEqual([]);
-    }
-  });
-
-  it('is off when the parameter is missing or unreadable, and a change takes effect within 60 seconds', async () => {
-    expect(await coachReviewSwitch({ parameterName: REVIEW, client: ssm(() => Promise.reject(new Error('ParameterNotFound'))).client })()).toBe(false);
-    expect(await coachReviewSwitch({ parameterName: REVIEW, client: ssm(() => Promise.resolve({})).client })()).toBe(false);
-    let text = 'on';
-    let now = 1_000;
-    const stub = ssm(() => value(text));
-    const reader = coachReviewSwitch({ parameterName: REVIEW, client: stub.client, now: () => now });
-    expect(await reader()).toBe(true);
-    text = 'off';
-    now += SWITCH_REFRESH_MS - 1;
-    expect(await reader()).toBe(true);
-    now += 1;
-    expect(await reader()).toBe(false);
-    expect(stub.sent).toHaveLength(2);
   });
 });

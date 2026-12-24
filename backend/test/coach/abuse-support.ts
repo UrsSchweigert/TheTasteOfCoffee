@@ -5,14 +5,12 @@
 import type { CoachApiDependencies, CoachDependencies, CoachLogEntry } from '../../src/coach/api.ts';
 import { createCoachApi } from '../../src/coach/api.ts';
 import type { CoachModelClient, CoachModelRequest, CoachModelResponse } from '../../src/coach/model-client.ts';
-import type { CoachReviewEntry } from '../../src/coach/review.ts';
 import type { CoachShopRequest } from '../../src/generated/contract.ts';
 import { CoachRepository, userPk } from '../../src/repository/index.ts';
 import type { ApiResult } from '../../src/api/http.ts';
 import { verifiedUserId } from '../events.ts';
 import { FakeStore } from '../api/fake-store.ts';
 import { ALICE_SUB, apiEvent } from '../api/helpers.ts';
-import { FakeReviewRecords } from './fake-review.ts';
 import { FakeTable } from './fake-table.ts';
 import { answerText, goodAnswer, testConfig } from './support.ts';
 
@@ -74,7 +72,6 @@ export interface AbuseWorld {
   readonly table: FakeTable;
   readonly store: FakeStore;
   readonly model: FakeModel;
-  readonly records: FakeReviewRecords;
   readonly coach: CoachRepository;
   readonly logs: CoachLogEntry[];
   /** The coach function, with the logger either collected (default) or the default console one. */
@@ -88,16 +85,15 @@ export interface AbuseWorld {
   writes(): number;
 }
 
-export function abuseWorld(options: { consoleLog?: boolean; reviewOn?: boolean; access?: Access } = {}): AbuseWorld {
+export function abuseWorld(options: { consoleLog?: boolean; access?: Access } = {}): AbuseWorld {
   const table = new FakeTable();
   const store = new FakeStore();
   const model = new FakeModel();
-  const records = new FakeReviewRecords();
   const config = testConfig();
   const coach = new CoachRepository({ client: table.client, tableName: 'cupmark-test-main', config, sleep: () => new Promise((resolve) => setImmediate(resolve)) });
   const logs: CoachLogEntry[] = [];
   let clock = T0.getTime();
-  const deps: CoachDependencies = { config, enabled: () => Promise.resolve(true), store: coach, model, review: { enabled: () => Promise.resolve(options.reviewOn ?? true), records } };
+  const deps: CoachDependencies = { config, enabled: () => Promise.resolve(true), store: coach, model };
   const apiDeps: CoachApiDependencies = { coach: deps, profiles: store, now: () => new Date(clock), ...(options.consoleLog === true ? {} : { log: (entry: CoachLogEntry) => logs.push(entry) }) };
   const api = createCoachApi(apiDeps);
   profile(store, ALICE_SUB, options.access ?? 'paid');
@@ -105,7 +101,6 @@ export function abuseWorld(options: { consoleLog?: boolean; reviewOn?: boolean; 
     table,
     store,
     model,
-    records,
     coach,
     logs,
     api,
@@ -217,5 +212,3 @@ export function mutations(valid: Json): Mutation[] {
   }
   return out;
 }
-
-export type { CoachReviewEntry };

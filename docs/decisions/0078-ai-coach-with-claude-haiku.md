@@ -54,6 +54,8 @@ Claude Haiku 5.5 is not offered in eu-central-1 itself. The owner decided that t
 
 Source: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-5-5.html
 
+**Superseded in part by [ADR 0117](0117-coach-rating-replaces-session-review.md):** the session review (addendum of 2026-12-09 section 7, its implementation decisions of M15-T19 and point 1 of those of M15-T17) is removed.
+
 ## Addendum, 2026-12-09: owner decisions of M15-T3 (credits, caps, trial, invariant 1, protection, topic, session review)
 
 The owner answered the open items of M15-T3 on 2026-12-09. The items under "Open for the owner" above are closed by this addendum (the per-user cap is changed from answer counts to credits). Where this addendum and the numbered points above disagree, this addendum holds.

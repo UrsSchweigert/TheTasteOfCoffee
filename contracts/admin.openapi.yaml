@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.16.0
+  version: 0.17.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -35,7 +35,7 @@ info:
     pair under /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal), so GET
     /tutorial_pictures/{picture_id} answers 404 for it; audit/v7 adds its decision id. Since 0.12.0
     (M19-T96) each item of GET /admin/highlight_pool that has a country_id also carries country_code, so the page can show the country's name in the page's language.
-    Since 0.13.0 (M16-T4, ADR 0086) GET /admin/shelf_stats gives the operator, per coffee, how many people have it on a shelf and a boxplot of the days bags stayed on the shelf: counts and numbers only, no name, no user id, no shelf entry id, no mean. Since 0.14.0 (M16-T22) each item may also carry the coffee's catalogue name (response only, operator only, marked x-free-text-from, absent when the bean has none). Since 0.15.0 (ADR 0078 addendum section 7) GET /admin/coach_sessions lists the session records of people who switched on the coach review, newest first, without any user id or review key; the answer text is the fifth exception of invariant 1 (response only, marked x-free-text-from: model_generated, shown labelled as written by AI). Since 0.16.0 (M12-T30, ADR 0081, ADR 0084) GET /admin/lists and the dry-run-then-confirm writes POST /admin/lists and POST /admin/list_publications make, change, publish and unpublish the editorial lists: a title and a blurb (operator text, marked x-free-text: operator, at most 60 and 140 characters) and the ordered bean ids of published catalogue coffees; audit/v8 adds the subject kind editorial_list and the decisions editorial_list_saved, editorial_list_published and editorial_list_unpublished. Every other string is an id
+    Since 0.13.0 (M16-T4, ADR 0086) GET /admin/shelf_stats gives the operator, per coffee, how many people have it on a shelf and a boxplot of the days bags stayed on the shelf: counts and numbers only, no name, no user id, no shelf entry id, no mean. Since 0.14.0 (M16-T22) each item may also carry the coffee's catalogue name (response only, operator only, marked x-free-text-from, absent when the bean has none). Since 0.16.0 (M12-T30, ADR 0081, ADR 0084) GET /admin/lists and the dry-run-then-confirm writes POST /admin/lists and POST /admin/list_publications make, change, publish and unpublish the editorial lists: a title and a blurb (operator text, marked x-free-text: operator, at most 60 and 140 characters) and the ordered bean ids of published catalogue coffees; audit/v8 adds the subject kind editorial_list and the decisions editorial_list_saved, editorial_list_published and editorial_list_unpublished. 0.17.0 (M22-T22, ADR 0117) removes the coach session list GET /admin/coach_sessions and its schemas; no route of this contract carries model-generated text. Every other string is an id
     from contracts/audit/v8/audit.json (or an API enum of contracts/openapi.yaml,
     or a vocabulary id bound by x-vocabulary),
     a server-generated id or other value with an anchored pattern, or a
@@ -1111,52 +1111,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminShelfStatsPage'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-
-  /admin/coach_sessions:
-    get:
-      operationId: adminListCoachSessions
-      summary: The coach session records of people who switched on the review, newest first (ADR 0078 addendum section 7).
-      description: >-
-        Since 0.15.0. Operator only; there is no route of the app API for it.
-        One page of session records, newest day first (then by the record's
-        random id), paged with the same opaque cursor as the other lists.
-        Only the records of people whose consent.coach_review is on exist; the
-        server deletes them at once when the person switches it off or deletes
-        the account. An item carries the record's fields and the day it
-        expires (expires_on, 30 days after its day) and nothing that names,
-        identifies or contacts the person: no user id, no review key, no
-        brew, bean or shelf id, no date other than the UTC day. A record whose
-        expires_on has passed is never listed, even while DynamoDB has not yet
-        deleted it. The answer text is written by a model on the server (the
-        fifth exception of invariant 1), marked x-free-text-from:
-        model_generated and readOnly, shown only to the operator, always
-        labelled as written by AI, and never accepted from a client. Filters,
-        all optional and ids only: day (one UTC day), topic and outcome. The
-        topic filter lists only records that have a topic, so it never lists
-        an unusable_answer record. While the review stage switch is off,
-        enabled is false and items is empty (the answer is still 200); the
-        admin page then hides the view.
-      parameters:
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/CoachSessionDayFilter'
-        - $ref: '#/components/parameters/CoachSessionTopicFilter'
-        - $ref: '#/components/parameters/CoachSessionOutcomeFilter'
-      responses:
-        '200':
-          description: One page of coach session records.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AdminCoachSessionPage'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2847,24 +2801,6 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/Day'
-    CoachSessionDayFilter:
-      name: day
-      in: query
-      required: false
-      schema:
-        $ref: '#/components/schemas/Day'
-    CoachSessionTopicFilter:
-      name: topic
-      in: query
-      required: false
-      schema:
-        $ref: '#/components/schemas/CoachTopic'
-    CoachSessionOutcomeFilter:
-      name: outcome
-      in: query
-      required: false
-      schema:
-        $ref: '#/components/schemas/CoachSessionOutcome'
     PlacementFilter:
       name: placement_id
       in: query
@@ -4237,250 +4173,6 @@ components:
       type: number
       minimum: 0
       maximum: 100000
-
-    # ---- Coach session review (admin 0.15.0, ADR 0078 addendum section 7) ----
-
-    AdminCoachSessionPage:
-      description: >-
-        One page of coach session records. enabled is false while the review
-        stage switch is off; then items is empty.
-      type: object
-      additionalProperties: false
-      required: [enabled, items]
-      properties:
-        enabled:
-          type: boolean
-        items:
-          type: array
-          maxItems: 100
-          items:
-            $ref: '#/components/schemas/AdminCoachSession'
-        next_cursor:
-          $ref: '#/components/schemas/Cursor'
-
-    AdminCoachSession:
-      description: >-
-        One session record as the server stored it, without the review key
-        or any user id. Which fields exist depends on the outcome: answered
-        has topic (not not_coffee), change_ids and text; not_coffee has topic
-        not_coffee and change_ids and no text; unusable_answer has answer_rule
-        and no topic, change_ids or text. The text is the fifth exception of
-        invariant 1, response only, for the operator only, shown labelled as
-        written by AI. The server writes only these combinations, and the
-        generated types may check them; the schema does not repeat them.
-      type: object
-      additionalProperties: false
-      required: [record_id, day, expires_on, outcome, request, units]
-      properties:
-        record_id:
-          $ref: '#/components/schemas/CoachSessionRecordId'
-        day:
-          description: The UTC day of the session.
-          $ref: '#/components/schemas/Day'
-        expires_on:
-          description: The UTC day the record is deleted, 30 days after day.
-          $ref: '#/components/schemas/Day'
-        outcome:
-          $ref: '#/components/schemas/CoachSessionOutcome'
-        request:
-          $ref: '#/components/schemas/CoachSessionRequest'
-        answer_rule:
-          $ref: '#/components/schemas/CoachAnswerRule'
-        topic:
-          $ref: '#/components/schemas/CoachTopic'
-        change_ids:
-          type: array
-          maxItems: 8
-          uniqueItems: true
-          items:
-            $ref: '#/components/schemas/DialinChange'
-        text:
-          description: >-
-            The coach's answer, written by a model on the server (ADR 0078,
-            the fifth exception of invariant 1): 1 to 600 characters, plain
-            text, in the asked language. Response only, operator only, shown
-            as plain text and labelled as written by AI, never accepted from
-            a client, never in an aggregate. Absent unless the outcome is
-            answered.
-          type: string
-          minLength: 1
-          maxLength: 600
-          readOnly: true
-          x-free-text-from: model_generated
-        units:
-          description: The token units the answer used (1 credit is 1,000 units).
-          type: integer
-          minimum: 0
-          maximum: 1000000
-
-    CoachSessionRecordId:
-      description: A random lowercase UUID that names one record. It is not derived from the person and is unrelated to any account or review key.
-      type: string
-      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-
-    CoachSessionOutcome:
-      description: How the coach request ended.
-      type: string
-      x-admin-enum: coach_session_outcome
-      enum: [answered, not_coffee, unusable_answer]
-
-    CoachAnswerRule:
-      description: The rule that dropped a model answer (a fixed id, never the text).
-      type: string
-      x-admin-enum: coach_answer_rule
-      enum: [incomplete, not_json, other_keys, unknown_topic, bad_change_ids, change_not_in_request, text_missing, text_length, link, markup, emoji, control_character, wrong_language]
-
-    CoachTopic:
-      description: What the answer is about; not_coffee means the request was not about coffee.
-      type: string
-      x-api-enum: coach_topic
-      enum: [preparation, process, tasting, not_coffee]
-
-    DialinChange:
-      description: A change id of contracts/reference/dialin.v1.json.
-      type: string
-      x-api-enum: dialin_change
-      enum: [grind_finer, grind_coarser, water_hotter, water_cooler, time_longer, time_shorter, dose_more, dose_less]
-
-    DialinDirection:
-      description: Which way a criterion or intensity was rated off.
-      type: string
-      x-api-enum: dialin_direction
-      enum: [too_high, too_low]
-
-    CoachSessionRequest:
-      description: >-
-        What the phone asked the coach (CoachExplanationRequest of
-        contracts/openapi.yaml): ids and bounded numbers only, no brew id,
-        bean id, user id, name, date or picture.
-      type: object
-      additionalProperties: false
-      required: [vocabulary_version, language, parameters, change_ids]
-      properties:
-        vocabulary_version:
-          $ref: '#/components/schemas/VocabularyVersion'
-        language:
-          $ref: '#/components/schemas/Locale'
-        parameters:
-          $ref: '#/components/schemas/CoachSessionBrewParameters'
-        criteria:
-          type: array
-          maxItems: 8
-          uniqueItems: true
-          items:
-            $ref: '#/components/schemas/CoachSessionCriterionReading'
-        intensities:
-          type: array
-          maxItems: 3
-          uniqueItems: true
-          items:
-            $ref: '#/components/schemas/CoachSessionIntensityReading'
-        change_ids:
-          type: array
-          minItems: 1
-          maxItems: 8
-          uniqueItems: true
-          items:
-            $ref: '#/components/schemas/DialinChange'
-        roast_level:
-          $ref: '#/components/schemas/RoastLevel'
-        process:
-          $ref: '#/components/schemas/CoffeeProcess'
-        origin:
-          $ref: '#/components/schemas/Origin'
-        days_since_roast:
-          type: integer
-          minimum: 0
-          maximum: 365
-
-    CoachSessionCriterionReading:
-      type: object
-      additionalProperties: false
-      required: [criterion, direction]
-      properties:
-        criterion:
-          type: string
-          x-vocabulary: criteria
-          enum: [aroma, flavour, aftertaste, acidity, body, sweetness, balance, overall]
-        direction:
-          $ref: '#/components/schemas/DialinDirection'
-        score:
-          type: number
-          minimum: 1
-          maximum: 10
-          multipleOf: 0.5
-
-    CoachSessionIntensityReading:
-      type: object
-      additionalProperties: false
-      required: [dimension, direction]
-      properties:
-        dimension:
-          type: string
-          x-vocabulary: intensity_dimensions
-          enum: [acidity, body, bitterness]
-        direction:
-          $ref: '#/components/schemas/DialinDirection'
-
-    CoachSessionBrewParameters:
-      description: The brew's parameters (BrewParameters of contracts/openapi.yaml); only the method is always present.
-      type: object
-      additionalProperties: false
-      required: [method]
-      properties:
-        method:
-          $ref: '#/components/schemas/TutorialMethodId'
-        dose_dg:
-          description: Dose in tenths of a gram.
-          type: integer
-          minimum: 50
-          maximum: 1000
-        water_g:
-          type: integer
-          minimum: 10
-          maximum: 1500
-        water_temp_c:
-          type: integer
-          minimum: 80
-          maximum: 100
-        water_temp_special:
-          type: string
-          x-vocabulary: water_temp_special
-          enum: [cold]
-        brew_time_s:
-          type: integer
-          minimum: 1
-          maximum: 172800
-        grind_normalised:
-          type: number
-          minimum: 1
-          maximum: 10
-          multipleOf: 0.5
-        water_type:
-          type: string
-          x-vocabulary: water_types
-          enum: [tap, filtered, bottled, remineralised]
-        milk:
-          type: string
-          x-vocabulary: milk_types
-          enum: [none, dairy, oat, soy, almond, cashew, hazelnut, macadamia, coconut, rice, pea, other_plant]
-        grinder:
-          type: string
-          x-vocabulary: grinders
-          enum: [comandante_c40, onezpresso_jx_pro, onezpresso_k_ultra, timemore_chestnut_c3, kingrinder_k6, hario_skerton_pro, porlex_mini_ii, baratza_encore, baratza_encore_esp, baratza_virtuoso_plus, fellow_ode_gen_2, fellow_opus, wilfa_uniform, graef_cm_800, sage_smart_grinder_pro, sage_dose_control_pro, niche_zero, df64, eureka_mignon_specialita, pre_ground, other]
-        grind_setting:
-          type: number
-          minimum: 0
-          maximum: 240
-          multipleOf: 0.5
-        machine_strength:
-          type: string
-          x-vocabulary: machine_strength
-          enum: [mild, medium_mild, medium, strong, extra_strong]
-        machine_amount:
-          type: string
-          x-vocabulary: machine_amount
-          enum: [ristretto, espresso, coffee, long, extra_long]
 
     AdminHighlightPoolPage:
       type: object

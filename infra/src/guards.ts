@@ -207,7 +207,7 @@ export const ALLOWED_RESOURCE_TYPES: Readonly<Record<string, ResourceRule>> = {
     names: [requiredName('QueueName')],
   },
   'AWS::SSM::Parameter': {
-    why: 'the tutorials switch (ADR 0092 point 9, M10-T18), the sharing switch (ADR 0102 point 8) and the shelf statistics switch (ADR 0086 point 6), the coach switch and the coach session review switch (ADR 0078), created off; standard parameters, never secrets',
+    why: 'the tutorials switch (ADR 0092 point 9, M10-T18), the sharing switch (ADR 0102 point 8) and the shelf statistics switch (ADR 0086 point 6), the coach switch (ADR 0078), created off; standard parameters, never secrets',
     names: [
       {
         path: ['Name'],
@@ -216,7 +216,6 @@ export const ALLOWED_RESOURCE_TYPES: Readonly<Record<string, ResourceRule>> = {
           '/cupmark/{stage}/sharing-enabled',
           '/cupmark/{stage}/shelf-stats-enabled',
           '/cupmark/{stage}/coach-enabled',
-          '/cupmark/{stage}/coach-review-enabled',
         ],
         required: true,
         exact: true,

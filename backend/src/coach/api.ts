@@ -34,13 +34,9 @@
 // 400), and the answer's response may carry the next block. Neither the block nor anything in it is
 // logged, stored or put in an error.
 //
-// The answer is returned and never written anywhere: not to the table, a bucket or a log, with one
-// exception (M15-T19; ADR 0078 addendum section 7): while the review switch
-// `/cupmark/<stage>/coach-review-enabled` is on and the person's `consent.coach_review` was true
-// when the request was read, one session record of a model answer (shown or dropped by the form
-// check) is written through the CoachReviewRecords port, under the person's review key and without
-// a user id; a failed record write never fails the answer. The shop route writes none: the review
-// list's item cannot hold a shop request. Every answer is `Cache-Control: no-store`. The log line holds the outcome, the token counts and the
+// The answer is returned and never written anywhere: not to the table, a bucket or a log, and no
+// record of the request or the answer is kept (ADR 0117). `consent.coach_review` is ignored here.
+// Every answer is `Cache-Control: no-store`. The log line holds the outcome, the token counts and the
 // duration, and never a user id, a prompt, an answer or a request value.
 import type { UserId } from '../auth/user-id.ts';
 import { userIdFromEvent } from '../auth/user-id.ts';
@@ -53,7 +49,7 @@ import { empty, hasNoBody, json, parseBody, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
 import { methodRulesHold } from '../vocabulary/method-rules.ts';
 import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
-import { isRecordableRule, retryableDrop } from './answer.ts';
+import { retryableDrop } from './answer.ts';
 import { buildBrewPrompt, brewRulesHold } from './brew.ts';
 import { checkBrewContent, checkDialinAnswer, checkShopContent } from './content-checks.ts';
 import type { CheckedAnswer, CheckedBrewAnswer, CheckedShopAnswer, DropRule } from './answer.ts';
@@ -69,7 +65,6 @@ import type { CoachModelClient, CoachModelResponse, ModelFailureKind } from './m
 import { buildCoachPrompt } from './prompt.ts';
 import { buildShopPrompt, shopRulesHold } from './shop.ts';
 import type { CoachPrompt } from './prompt.ts';
-import type { CoachReview, CoachReviewEntry } from './review.ts';
 import type { BrewSessionRequest, CoachStore, Reservation } from './store.ts';
 
 export interface CoachDependencies {
@@ -79,8 +74,6 @@ export interface CoachDependencies {
   readonly enabled: () => Promise<boolean>;
   readonly store: CoachStore;
   readonly model: CoachModelClient;
-  /** The session records and their stage switch (M15-T19). Required, so that no coach can be built without it. */
-  readonly review: CoachReview;
 }
 
 /** What the coach reads of the profile: the consent and the entitlement's inputs. */
@@ -101,8 +94,6 @@ export interface CoachLog {
   /** The rule that dropped the first answer, when the second call was made. A fixed id, never text. */
   readonly first_rule?: DropRule;
   readonly spend_warning?: true;
-  /** Only when a session record should have been written and its write failed. Never the record or the review key. */
-  readonly review_record?: 'failed';
 }
 
 export interface CoachOutcome {
@@ -194,21 +185,6 @@ export function retryDeadlineMs(config: Pick<CoachConfig, 'modelTimeoutMs' | 'ap
   return deadline < MIN_MODEL_CALL_MS ? undefined : Math.floor(deadline);
 }
 
-/**
- * Writes the session record when the person's review flag was on at the request and the stage switch
- * is on; nothing otherwise (the switch is not even read). Never throws: a failure is one log field.
- */
-async function recordForReview(review: CoachReview, consented: boolean, user: UserId, entry: CoachReviewEntry, now: Date): Promise<Partial<CoachLog>> {
-  if (!consented) return {};
-  try {
-    if (!(await review.enabled())) return {};
-    await review.records.record(user, entry, now);
-    return {};
-  } catch {
-    return { review_record: 'failed' };
-  }
-}
-
 /** Runs `settle` and swallows its failure: the lock expires by itself and is then closed like a failed call. */
 async function settleQuietly(work: () => Promise<number>): Promise<number | undefined> {
   try {
@@ -254,8 +230,6 @@ interface ExplanationKind<Request, Answer> {
   /** The brew session the store checks and counts with the reservation; absent: not a brew step (the explanation routes' windows). */
   readonly brewSession?: (request: Request) => BrewSessionRequest;
   readonly isNotCoffee: (answer: Answer) => boolean;
-  /** The session record of an answer or a dropped answer; absent: this route keeps no session record (the switch is not even read). */
-  readonly review?: (request: Request, result: { readonly answer: Answer } | { readonly rule: DropRule }, units: number) => CoachReviewEntry | undefined;
 }
 
 const DIALIN: ExplanationKind<CoachExplanationRequest, CheckedAnswer> = {
@@ -273,27 +247,9 @@ const DIALIN: ExplanationKind<CoachExplanationRequest, CheckedAnswer> = {
       credits_allowance_this_month: credits.allowance,
     }),
   isNotCoffee: (answer) => answer.topic === 'not_coffee',
-  review: (request, result, units) =>
-    'rule' in result
-      ? // The admin contract's list of rules is closed: a drop by a content rule has no id there and keeps no record (the log line has the rule).
-        isRecordableRule(result.rule)
-        ? { request, outcome: 'unusable_answer', answerRule: result.rule, units }
-        : undefined
-      : {
-          request,
-          outcome: result.answer.topic === 'not_coffee' ? 'not_coffee' : 'answered',
-          topic: result.answer.topic,
-          changeIds: result.answer.change_ids,
-          ...(result.answer.text === undefined ? {} : { text: result.answer.text }),
-          units,
-        },
+
 };
 
-/**
- * The shop explanation keeps no session record: the review list's item (admin contract 0.15.0,
- * AdminCoachSession) can only hold a dial-in request, and a shop record would need a contract change.
- * So `review` is absent here, and the review switch is not read for this route.
- */
 const SHOP: ExplanationKind<CoachShopRequest, CheckedShopAnswer> = {
   parse: (event) => (parseQuery(event, [])?.size === 0 ? parseBody(event, CoachShopRequestSchema, 'CoachShopRequest', shopRulesHold) : undefined),
   prompt: buildShopPrompt,
@@ -360,8 +316,7 @@ async function sealBrewStep(
 }
 
 /**
- * The brew step: the same flow with its own request, prompt and answer form `{topic, text}`, and no session record
- * (the review switch is not even read). The store checks the brew session with the reservation and counts the
+ * The brew step: the same flow with its own request, prompt and answer form `{topic, text}`. The store checks the brew session with the reservation and counts the
  * request on it (a request without a session, at whatever step it is asked, starts one), so
  * every admitted request counts toward the cap whatever its answer: a dropped answer, a failed call or no time left
  * for a call still used a step, and going Back and Next cannot ask more. `brew_session` is the session's id and
@@ -427,16 +382,11 @@ async function explain<Request, Answer>(
   // holds from the next one. The stored `ai_terms_version` is not compared with a current text version in the preview:
   // a newer text only makes the app ask again. The three sharing answers play no part here.
   if (record.values.consent.ai_coach !== true) return refused('no_consent');
-  // The review flag at the time of the request (ADR 0078 addendum section 7); the store checks it again when it writes.
-  const reviewConsented = kind.review !== undefined && record.values.consent.coach_review === true;
 
   // 6. validation, what the request needs from the store, then the fixed prompt.
   const parsed = kind.parse(event);
   const request = parsed === undefined || kind.open === undefined ? parsed : await kind.open(parsed, user, deps.store, now);
   if (request === undefined) return { result: empty(400), coach: { outcome: 'bad_request' } };
-  const entryOf = (entry: CoachReviewEntry | undefined): Promise<Partial<CoachLog>> => (entry === undefined ? Promise.resolve({}) : recordForReview(deps.review, reviewConsented, user, entry, nowOf()));
-  const review = (result: Parameters<NonNullable<typeof kind.review>>[1], units: number): Promise<Partial<CoachLog>> =>
-    entryOf(kind.review?.(request, result, units));
   let prompt: CoachPrompt;
   try {
     prompt = kind.prompt(request, config.inputTokenBound);
@@ -519,8 +469,7 @@ async function explain<Request, Answer>(
   const retried = { attempts, ...(firstRule === undefined ? {} : { first_rule: firstRule }) };
   if (!checked.ok) {
     await settleQuietly(() => deps.store.settle(user, reservation, { kind: 'released', units: usedUnits }, undefined, nowOf()));
-    const reviewLog = await review({ rule: checked.rule }, usedUnits);
-    return refused('unusable_answer', undefined, { answer_rule: checked.rule, ...retried, ...tokens, duration_ms: elapsed(), ...warning, ...reviewLog });
+    return refused('unusable_answer', undefined, { answer_rule: checked.rule, ...retried, ...tokens, duration_ms: elapsed(), ...warning });
   }
 
   const settledUnits = await settleQuietly(() => deps.store.settle(user, reservation, { kind: 'charged', units, billedUnits: usedUnits }, used, nowOf()));
@@ -528,11 +477,10 @@ async function explain<Request, Answer>(
   const body = kind.body(checked.answer, request, { left: creditsLeft(allowance, settledUnits ?? reservation.monthUnits), allowance: allowance / UNITS_PER_CREDIT }, { reservation, config, memory });
   if (!body.success) return { result: empty(500), error: 'ResponseInvalid', coach: { outcome: 'response_invalid', ...retried, ...tokens, duration_ms: elapsed() } };
   const outcome = kind.isNotCoffee(checked.answer) ? 'not_coffee' : 'answered';
-  const reviewLog = await review({ answer: checked.answer }, usedUnits);
   return {
     result: json(200, body.data),
     ...(settledUnits === undefined ? { error: 'SettleFailed' } : {}),
-    coach: { outcome, ...retried, ...tokens, duration_ms: elapsed(), ...warning, ...reviewLog },
+    coach: { outcome, ...retried, ...tokens, duration_ms: elapsed(), ...warning },
   };
 }
 

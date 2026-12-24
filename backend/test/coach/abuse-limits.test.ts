@@ -230,7 +230,6 @@ describe('one person cannot use another person’s credits, lock or session', ()
     }
     expect(w.model.calls).toHaveLength(0);
     expect(w.coachItems()).toBe('[]');
-    expect(w.records.recorded).toHaveLength(0);
   });
 
   it('the path, the query and the headers cannot name another person: a path with an id is not a route, a query is refused, headers are ignored', async () => {
@@ -298,24 +297,4 @@ describe('one person cannot use another person’s credits, lock or session', ()
     expect((await alice).status).toBe(200);
   });
 
-  it('the session record of the review belongs to the person of the token only', async () => {
-    const w = abuseWorld({ reviewOn: true });
-    profile(w.store, BOB_SUB, 'paid', { ai_coach: true, coach_review: false });
-    answering(w);
-    expect((await w.call(DIALIN_PATH, dialin(), { sub: BOB_SUB })).status).toBe(200);
-    // Bob did not switch the review on: nothing is kept for him, whatever Alice's flag is.
-    expect(w.records.recorded).toHaveLength(0);
-    w.advance(10);
-    expect((await w.call(DIALIN_PATH, dialin(), { sub: ALICE_SUB })).status).toBe(200);
-    expect(w.records.recorded).toHaveLength(1);
-    expect(w.records.recorded[0]?.user).toBe(ALICE_SUB);
-    // A body that names Bob as the owner of the record is refused and keeps nothing.
-    w.advance(200);
-    expect((await w.call(DIALIN_PATH, { ...(dialin() as Record<string, Json>), user_id: BOB_SUB }, { sub: ALICE_SUB })).status).toBe(400);
-    expect(w.records.recorded).toHaveLength(1);
-    // The shop route keeps no session record at all.
-    w.advance(200);
-    expect((await w.call(SHOP_PATH, shop(), { sub: ALICE_SUB })).status).toBe(200);
-    expect(w.records.recorded).toHaveLength(1);
-  });
 });

@@ -3035,7 +3035,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
 - owner: human
 - batch: alone (human)
 - depends: M15-T10, M15-T13, M15-T14, M15-T21, M15-T44
-- needs: human. The owner reads a sample of answers in en and de from the evaluation report, dial-in and shop answers both (the shop answers are not in the review list, ADR 0078 implementation decisions of M15-T17) (the check that the coach stays on coffee: ADR 0078 addendum section 6 makes off-topic output unlikely, not impossible), checks consent, answer, label, credits shown, a limit, the review switch (off by default) and withdrawal on the phone, then decides on the prod deploy, the prod coach switch and the prod review switch (all the owner's). A launch without it keeps the switches off and no store text mentions the coach.
+- needs: human. The owner reads a sample of answers in en and de from the evaluation report only, dial-in and shop answers both (the session review and its admin list are removed, ADR 0117) (the check that the coach stays on coffee: ADR 0078 addendum section 6 makes off-topic output unlikely, not impossible), checks consent, answer, label, credits shown, a limit and withdrawal on the phone, then decides on the prod deploy and the prod coach switch (both the owner's). A launch without it keeps the switches off and no store text mentions the coach.
 - acceptance:
   - A `human` issue holds the ticked checklist and the decision.
   - After the switch is on, watch for throttling of `GET /coach/status`: it shares the route throttle (prod 5 per second, burst 10) and the reserved concurrency (5) with the model calls. If the Lambda throttle alarm or the 4xx alarm fires for it, raise its own limit in `infra/src/coach.ts` (`COACH_LIMITS`).
@@ -3535,43 +3535,9 @@ Part A removes the review (M22-T21 to T24, T32 to T34, T36). Part B builds the r
 
 If a parity test between contract, backend and infra fails for M22-T25 alone, T26 to T28 join its pull request.
 
-### M22-T22 Contract: remove the session review list, deprecate `coach_review`
-- status: blocked (needs the owner's yes to the reworded sentences of exceptions 5 and 10, ADR 0117)
-- owner: contract-keeper
-- batch: alone (contract, review removal)
-- depends: M22-T21
-- implements: ADR 0117 "The old review"; CLAUDE.md invariant 1
-- needs: human (owner): confirm the two rewordings in ADR 0117; the lead edits CLAUDE.md in this pull request.
-- acceptance:
-  - `GET /admin/coach_sessions`, its parameters and schemas are gone from `contracts/admin.openapi.yaml` and `contracts/lib/admin.mjs`; `contracts/test/coach-sessions.test.mjs` is removed; admin version bumped.
-  - `consent.coach_review` in `contracts/openapi.yaml` stays accepted, described as deprecated and ignored; the export column stays; a contract test shows a profile with it still validates.
-  - Register: `coach_answer_text` loses the admin path and the session-review wording (`subject`, note, `visible_to`); `brew_question` no longer names the review; register tests and `scripts/check-no-free-text.sh` pass.
-  - CLAUDE.md exceptions 5 and 10 read as in ADR 0117; ADR 0078 gets one line pointing to 0117; `contracts/README.md` updated; docs/04, docs/05 and docs/06 no longer describe the review as part of the app; M15-T15's note says the sample read uses the evaluation report.
-
-### M22-T23 Backend: stop writing and reading session records
-- status: todo
-- owner: backend-engineer
-- batch: alone (contract, review removal)
-- depends: M22-T22
-- implements: ADR 0117 "The old review" points 1 and 2
-- acceptance:
-  - No coach route writes a record, whatever `coach_review` or the switch says (test with both on); the reader, the admin handler, the record writer and the review switch reader are removed.
-  - Deletion of records on switch-off and on account deletion still works (existing tests stay); no code deletes records for any other reason.
-  - `npm test` passes in `backend/`.
-
-### M22-T24 Infra: remove the review switch and the admin list grants
-- status: todo
-- owner: infra-engineer
-- batch: alone (contract, review removal)
-- depends: M22-T23
-- implements: ADR 0117 "The old review" point 4
-- acceptance:
-  - The route, the parameter `coach-review-enabled`, its environment variables and read grants, the coach role's `COACH_REVIEW#` put grant and the admin read grant for it are gone; tests in `infra/test` show it; the guards list is updated.
-  - The API role keeps exactly what record deletion needs until M22-T36.
-  - `npm test` and `cdk synth` pass. The pull request says that a dev deploy removes one Cupmark-owned switch parameter and no data; prod keeps its usual approval.
 
 ### M22-T25 Contract: the coach rating, the eleventh register entry, export and admin list
-- status: blocked (needs the owner's yes to the sentence of exception 11, ADR 0117)
+- status: todo (the owner approved the sentence of exception 11 on 2026-12-24)
 - owner: contract-keeper
 - batch: alone (contract, rating)
 - depends: M22-T22

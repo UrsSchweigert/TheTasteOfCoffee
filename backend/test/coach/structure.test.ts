@@ -17,7 +17,7 @@ const coachFiles = files.filter((f) => rel(f).startsWith('coach/')).map(rel);
 describe('the coach code', () => {
   it('has the files this test is about', () => {
     expect([...coachFiles].sort()).toEqual(
-      ['coach/answer.ts', 'coach/api.ts', 'coach/bedrock-client.ts', 'coach/brew.ts', 'coach/config.ts', 'coach/content-checks.ts', 'coach/dialin.ts', 'coach/limits.ts', 'coach/memory.ts', 'coach/model-client.ts', 'coach/model-setting.ts', 'coach/numbers.ts', 'coach/patterns.ts', 'coach/prompt.ts', 'coach/question.ts', 'coach/review.ts', 'coach/sessions-read.ts', 'coach/shop-order.ts', 'coach/shop.ts', 'coach/store.ts'].sort(),
+      ['coach/answer.ts', 'coach/api.ts', 'coach/bedrock-client.ts', 'coach/brew.ts', 'coach/config.ts', 'coach/content-checks.ts', 'coach/dialin.ts', 'coach/limits.ts', 'coach/memory.ts', 'coach/model-client.ts', 'coach/model-setting.ts', 'coach/numbers.ts', 'coach/patterns.ts', 'coach/prompt.ts', 'coach/question.ts', 'coach/review.ts', 'coach/shop-order.ts', 'coach/shop.ts', 'coach/store.ts'].sort(),
     );
   });
 

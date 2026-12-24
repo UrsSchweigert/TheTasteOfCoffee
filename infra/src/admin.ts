@@ -26,7 +26,6 @@ import { NAME_PREFIX, REGION } from './config.ts';
 import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
 import { REVIEW_QUEUE_INDEX } from './data.ts';
-import { COACH_REVIEW_SWITCH_ENV, coachReviewSwitchParameter, coachReviewSwitchReadStatement } from './coach.ts';
 import { cupmarkFunction } from './functions.ts';
 import { CupmarkAdminCapture } from './admin-capture.ts';
 import { CupmarkAdminTutorials, TUTORIAL_PHOTO_PREFIX } from './tutorials.ts';
@@ -102,8 +101,6 @@ export const ADMIN_READ_ROUTES: readonly string[] = [
   '/admin/photos/{photo_id}',
   // The operator-only shelf statistics (ADR 0086 point 2): read behind the stage switch, off by default.
   '/admin/shelf_stats',
-  // The operator-only list of coach session records (ADR 0078 addendum section 7): read behind the review switch, off by default.
-  '/admin/coach_sessions',
 ];
 
 export interface AdminLimits {
@@ -230,7 +227,6 @@ export class CupmarkAdmin extends Construct {
         OPERATOR_CLIENT_ID: this.client.userPoolClientId,
         PHOTO_BUCKET: data.photoBucket.bucketName,
         [SHELF_STATS_SWITCH_ENV]: shelfStatsSwitchParameter(stage),
-        [COACH_REVIEW_SWITCH_ENV]: coachReviewSwitchParameter(stage),
       },
       statements: [
         new iam.PolicyStatement({
@@ -256,12 +252,8 @@ export class CupmarkAdmin extends Construct {
         }),
         // The one SSM exception of this role: a read of the shelf statistics switch, by its exact ARN.
         shelfStatsSwitchReadStatement(this, stage),
-        // The other SSM exception: the coach review switch, by its exact ARN. The session records are read through the one
-        // Query of the statement below (the index partition COACH_REVIEW#ALL); the table statement above names no COACH_REVIEW#
-        // partition, so a record cannot be read by review key.
-        coachReviewSwitchReadStatement(this, stage),
-        // The index is the review queue of every kind (feedback, unverified beans, contributions, photos) and, since ADR 0078, the
-        // coach session records; it is unconditional because this role legitimately reads each of those partitions.
+        // The index is the review queue of every kind (feedback, unverified beans, contributions, photos); it is unconditional
+        // because this role legitimately reads each of those partitions.
         new iam.PolicyStatement({
           sid: 'FeedbackIndex',
           actions: [...ADMIN_READ_INDEX_ACTIONS],

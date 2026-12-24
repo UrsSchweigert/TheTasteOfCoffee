@@ -238,11 +238,12 @@ test('the proposed wording of invariant 1 drops no exception', () => {
     for (const a of e.adrs) assert.ok(proposed.has(a), `${e.id}: ADR ${a} is not named in the proposal`);
   }
   const text = section.slice(section.indexOf('After (exact text'));
-  assert.match(text, /off by default/);
-  assert.match(text, /at most 30 days, without a user id, readable only on the admin panel \(ADR 0078\)/);
+  // ADR 0117: the coach's answer is never kept; the session review and its 30 days are gone.
+  assert.match(text, /never kept on the server \(ADR 0117 ended the session review of ADR 0078\)/);
+  assert.doesNotMatch(text, /coach session review|readable only on the admin panel/);
   const coach = register.entries.find((e) => e.id === 'coach_answer_text');
-  assert.match(coach.limit.note, /off by default/);
-  assert.match(coach.limit.note, /30 days/);
+  assert.match(coach.limit.note, /Never kept on the server \(ADR 0117/);
+  assert.doesNotMatch(coach.limit.note, /30 days|admin panel/);
   const numbers = new Set(register.entries.map((e) => e.exception_number).filter((n) => n !== null));
   assert.equal(numbers.size, 10);
 });

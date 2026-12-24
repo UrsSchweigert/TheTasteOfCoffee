@@ -17,7 +17,6 @@ import { CoachRepository, userPk } from '../../src/repository/index.ts';
 import { verifiedUserId } from '../events.ts';
 import { FakeStore } from '../api/fake-store.ts';
 import { ALICE_SUB, apiEvent } from '../api/helpers.ts';
-import { FakeReviewRecords } from './fake-review.ts';
 import { FakeTable } from './fake-table.ts';
 import { answerText, espressoRequest, goodAnswer, testConfig } from './support.ts';
 
@@ -103,8 +102,7 @@ function world(config: CoachConfig = testConfig()): World {
       config,
       enabled: () => Promise.resolve(true),
       store: new CoachRepository({ client, tableName: 'cupmark-test-main', config, sleep: () => Promise.resolve() }),
-      model,
-      review: { enabled: () => Promise.resolve(false), records: new FakeReviewRecords() },
+      model
     },
     profiles: store,
     now: () => T0,

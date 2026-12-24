@@ -31,18 +31,12 @@ export type AnswerRule = (typeof ANSWER_RULES)[number];
 
 /**
  * The rules of the content checks (content-checks.ts), which read what the text says against the request. They are
- * not in the admin contract's closed list of answer rules (CoachAnswerRule): they reach the log line, and the
- * session record only for the ids of ANSWER_RULES.
+ * only in the log line.
  */
 export const CONTENT_RULES = ['invented_numbers', 'positions_out_of_order', 'bag_not_in_request', 'other_step', 'question_echo'] as const;
 export type ContentRule = (typeof CONTENT_RULES)[number];
 /** Why an answer was dropped by the form check or by a content check. */
 export type DropRule = AnswerRule | ContentRule;
-
-/** True for the ids the admin contract's closed list (and so the session record) can hold. */
-export function isRecordableRule(rule: DropRule): rule is AnswerRule {
-  return (ANSWER_RULES as readonly string[]).includes(rule);
-}
 
 export interface CheckedAnswer {
   readonly topic: CoachTopic;

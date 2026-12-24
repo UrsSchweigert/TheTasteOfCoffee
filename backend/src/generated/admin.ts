@@ -737,243 +737,6 @@ export const AdminShelfStatsPageSchema = z.strictObject({
 });
 export type AdminShelfStatsPage = z.infer<typeof AdminShelfStatsPageSchema>;
 
-export const CoachSessionRecordIdSchema = z.string().regex(new RegExp('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'u'));
-export type CoachSessionRecordId = z.infer<typeof CoachSessionRecordIdSchema>;
-
-export const CoachSessionOutcomeSchema = z.enum(['answered', 'not_coffee', 'unusable_answer']);
-export type CoachSessionOutcome = z.infer<typeof CoachSessionOutcomeSchema>;
-
-export const VocabularyVersionSchema = z.int().min(1).max(8);
-export type VocabularyVersion = z.infer<typeof VocabularyVersionSchema>;
-
-export const TutorialMethodIdSchema = z.enum([
-  'espresso',
-  'moka_pot',
-  'v60',
-  'chemex',
-  'kalita',
-  'batch_filter',
-  'aeropress',
-  'french_press',
-  'cold_brew',
-  'cezve',
-  'siphon',
-  'fully_automatic',
-  'pod_machine',
-]);
-export type TutorialMethodId = z.infer<typeof TutorialMethodIdSchema>;
-
-export const CoachSessionBrewParametersSchema = z.strictObject({
-  method: TutorialMethodIdSchema,
-  dose_dg: z.int().min(50).max(1000).optional(),
-  water_g: z.int().min(10).max(1500).optional(),
-  water_temp_c: z.int().min(80).max(100).optional(),
-  water_temp_special: z.enum(['cold']).optional(),
-  brew_time_s: z.int().min(1).max(172800).optional(),
-  grind_normalised: z.number().min(1).max(10).refine((value) => value % 0.5 === 0, { error: 'Not a multiple of 0.5' }).optional(),
-  water_type: z.enum(['tap', 'filtered', 'bottled', 'remineralised']).optional(),
-  milk: z.enum([
-    'none',
-    'dairy',
-    'oat',
-    'soy',
-    'almond',
-    'cashew',
-    'hazelnut',
-    'macadamia',
-    'coconut',
-    'rice',
-    'pea',
-    'other_plant',
-  ]).optional(),
-  grinder: z.enum([
-    'comandante_c40',
-    'onezpresso_jx_pro',
-    'onezpresso_k_ultra',
-    'timemore_chestnut_c3',
-    'kingrinder_k6',
-    'hario_skerton_pro',
-    'porlex_mini_ii',
-    'baratza_encore',
-    'baratza_encore_esp',
-    'baratza_virtuoso_plus',
-    'fellow_ode_gen_2',
-    'fellow_opus',
-    'wilfa_uniform',
-    'graef_cm_800',
-    'sage_smart_grinder_pro',
-    'sage_dose_control_pro',
-    'niche_zero',
-    'df64',
-    'eureka_mignon_specialita',
-    'pre_ground',
-    'other',
-  ]).optional(),
-  grind_setting: z.number().min(0).max(240).refine((value) => value % 0.5 === 0, { error: 'Not a multiple of 0.5' }).optional(),
-  machine_strength: z.enum(['mild', 'medium_mild', 'medium', 'strong', 'extra_strong']).optional(),
-  machine_amount: z.enum(['ristretto', 'espresso', 'coffee', 'long', 'extra_long']).optional(),
-});
-export type CoachSessionBrewParameters = z.infer<typeof CoachSessionBrewParametersSchema>;
-
-export const DialinDirectionSchema = z.enum(['too_high', 'too_low']);
-export type DialinDirection = z.infer<typeof DialinDirectionSchema>;
-
-export const CoachSessionCriterionReadingSchema = z.strictObject({
-  criterion: z.enum(['aroma', 'flavour', 'aftertaste', 'acidity', 'body', 'sweetness', 'balance', 'overall']),
-  direction: DialinDirectionSchema,
-  score: z.number().min(1).max(10).refine((value) => value % 0.5 === 0, { error: 'Not a multiple of 0.5' }).optional(),
-});
-export type CoachSessionCriterionReading = z.infer<typeof CoachSessionCriterionReadingSchema>;
-
-export const CoachSessionIntensityReadingSchema = z.strictObject({
-  dimension: z.enum(['acidity', 'body', 'bitterness']),
-  direction: DialinDirectionSchema,
-});
-export type CoachSessionIntensityReading = z.infer<typeof CoachSessionIntensityReadingSchema>;
-
-export const DialinChangeSchema = z.enum([
-  'grind_finer',
-  'grind_coarser',
-  'water_hotter',
-  'water_cooler',
-  'time_longer',
-  'time_shorter',
-  'dose_more',
-  'dose_less',
-]);
-export type DialinChange = z.infer<typeof DialinChangeSchema>;
-
-export const RoastLevelSchema = z.enum(['light', 'medium_light', 'medium', 'medium_dark', 'dark']);
-export type RoastLevel = z.infer<typeof RoastLevelSchema>;
-
-export const CoffeeProcessSchema = z.enum([
-  'washed',
-  'natural',
-  'honey',
-  'pulped_natural',
-  'wet_hulled',
-  'anaerobic',
-  'carbonic_maceration',
-  'other',
-  'unknown',
-]);
-export type CoffeeProcess = z.infer<typeof CoffeeProcessSchema>;
-
-export const OriginSchema = z.enum([
-  'ethiopia',
-  'kenya',
-  'rwanda',
-  'burundi',
-  'tanzania',
-  'uganda',
-  'democratic_republic_of_the_congo',
-  'malawi',
-  'zambia',
-  'zimbabwe',
-  'madagascar',
-  'cameroon',
-  'cote_d_ivoire',
-  'togo',
-  'yemen',
-  'brazil',
-  'colombia',
-  'peru',
-  'ecuador',
-  'bolivia',
-  'venezuela',
-  'guatemala',
-  'honduras',
-  'el_salvador',
-  'nicaragua',
-  'costa_rica',
-  'panama',
-  'mexico',
-  'jamaica',
-  'dominican_republic',
-  'cuba',
-  'haiti',
-  'puerto_rico',
-  'usa',
-  'hawaii',
-  'india',
-  'indonesia',
-  'sumatra',
-  'java',
-  'sulawesi',
-  'bali',
-  'flores',
-  'papua_new_guinea',
-  'vietnam',
-  'laos',
-  'thailand',
-  'myanmar',
-  'china',
-  'timor_leste',
-  'philippines',
-  'nepal',
-  'taiwan',
-  'australia',
-  'blend',
-  'other',
-  'unknown',
-]);
-export type Origin = z.infer<typeof OriginSchema>;
-
-export const CoachSessionRequestSchema = z.strictObject({
-  vocabulary_version: VocabularyVersionSchema,
-  language: LocaleSchema,
-  parameters: CoachSessionBrewParametersSchema,
-  criteria: z.array(CoachSessionCriterionReadingSchema).max(8).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
-  intensities: z.array(CoachSessionIntensityReadingSchema).max(3).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
-  change_ids: z.array(DialinChangeSchema).min(1).max(8).refine(hasUniqueItems, { error: 'Items must be unique' }),
-  roast_level: RoastLevelSchema.optional(),
-  process: CoffeeProcessSchema.optional(),
-  origin: OriginSchema.optional(),
-  days_since_roast: z.int().min(0).max(365).optional(),
-});
-export type CoachSessionRequest = z.infer<typeof CoachSessionRequestSchema>;
-
-export const CoachAnswerRuleSchema = z.enum([
-  'incomplete',
-  'not_json',
-  'other_keys',
-  'unknown_topic',
-  'bad_change_ids',
-  'change_not_in_request',
-  'text_missing',
-  'text_length',
-  'link',
-  'markup',
-  'emoji',
-  'control_character',
-  'wrong_language',
-]);
-export type CoachAnswerRule = z.infer<typeof CoachAnswerRuleSchema>;
-
-export const CoachTopicSchema = z.enum(['preparation', 'process', 'tasting', 'not_coffee']);
-export type CoachTopic = z.infer<typeof CoachTopicSchema>;
-
-export const AdminCoachSessionSchema = z.strictObject({
-  record_id: CoachSessionRecordIdSchema,
-  day: DaySchema,
-  expires_on: DaySchema,
-  outcome: CoachSessionOutcomeSchema,
-  request: CoachSessionRequestSchema,
-  answer_rule: CoachAnswerRuleSchema.optional(),
-  topic: CoachTopicSchema.optional(),
-  change_ids: z.array(DialinChangeSchema).max(8).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
-  text: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 600, { error: 'Too long' }).optional(),
-  units: z.int().min(0).max(1000000),
-});
-export type AdminCoachSession = z.infer<typeof AdminCoachSessionSchema>;
-
-export const AdminCoachSessionPageSchema = z.strictObject({
-  enabled: z.boolean(),
-  items: z.array(AdminCoachSessionSchema).max(100),
-  next_cursor: CursorSchema.optional(),
-});
-export type AdminCoachSessionPage = z.infer<typeof AdminCoachSessionPageSchema>;
-
 export const AdminHighlightPoolPageSchema = z.strictObject({
   items: z.array(AdminHighlightPoolItemSchema).max(100),
   next_cursor: CursorSchema.optional(),
@@ -1038,6 +801,85 @@ export type BrandRoasterLinkChangeConfirmed = z.infer<typeof BrandRoasterLinkCha
 
 export const BarcodeSchema = z.string().regex(new RegExp('^[0-9]{12,13}$', 'u'));
 export type Barcode = z.infer<typeof BarcodeSchema>;
+
+export const VocabularyVersionSchema = z.int().min(1).max(8);
+export type VocabularyVersion = z.infer<typeof VocabularyVersionSchema>;
+
+export const CoffeeProcessSchema = z.enum([
+  'washed',
+  'natural',
+  'honey',
+  'pulped_natural',
+  'wet_hulled',
+  'anaerobic',
+  'carbonic_maceration',
+  'other',
+  'unknown',
+]);
+export type CoffeeProcess = z.infer<typeof CoffeeProcessSchema>;
+
+export const RoastLevelSchema = z.enum(['light', 'medium_light', 'medium', 'medium_dark', 'dark']);
+export type RoastLevel = z.infer<typeof RoastLevelSchema>;
+
+export const OriginSchema = z.enum([
+  'ethiopia',
+  'kenya',
+  'rwanda',
+  'burundi',
+  'tanzania',
+  'uganda',
+  'democratic_republic_of_the_congo',
+  'malawi',
+  'zambia',
+  'zimbabwe',
+  'madagascar',
+  'cameroon',
+  'cote_d_ivoire',
+  'togo',
+  'yemen',
+  'brazil',
+  'colombia',
+  'peru',
+  'ecuador',
+  'bolivia',
+  'venezuela',
+  'guatemala',
+  'honduras',
+  'el_salvador',
+  'nicaragua',
+  'costa_rica',
+  'panama',
+  'mexico',
+  'jamaica',
+  'dominican_republic',
+  'cuba',
+  'haiti',
+  'puerto_rico',
+  'usa',
+  'hawaii',
+  'india',
+  'indonesia',
+  'sumatra',
+  'java',
+  'sulawesi',
+  'bali',
+  'flores',
+  'papua_new_guinea',
+  'vietnam',
+  'laos',
+  'thailand',
+  'myanmar',
+  'china',
+  'timor_leste',
+  'philippines',
+  'nepal',
+  'taiwan',
+  'australia',
+  'blend',
+  'other',
+  'unknown',
+]);
+export type Origin = z.infer<typeof OriginSchema>;
 
 export const SpeciesSchema = z.enum(['arabica', 'robusta', 'liberica', 'excelsa', 'arabica_robusta_blend', 'unknown', 'other']);
 export type Species = z.infer<typeof SpeciesSchema>;
@@ -1541,6 +1383,23 @@ export const CaptureProposalDecisionConfirmedSchema = z.strictObject({
 });
 export type CaptureProposalDecisionConfirmed = z.infer<typeof CaptureProposalDecisionConfirmedSchema>;
 
+export const TutorialMethodIdSchema = z.enum([
+  'espresso',
+  'moka_pot',
+  'v60',
+  'chemex',
+  'kalita',
+  'batch_filter',
+  'aeropress',
+  'french_press',
+  'cold_brew',
+  'cezve',
+  'siphon',
+  'fully_automatic',
+  'pod_machine',
+]);
+export type TutorialMethodId = z.infer<typeof TutorialMethodIdSchema>;
+
 export const TutorialStepIdSchema = z.string().regex(new RegExp('^[a-z][a-z0-9_]{1,39}$', 'u')).refine((value) => codePointLength(value) <= 40, { error: 'Too long' });
 export type TutorialStepId = z.infer<typeof TutorialStepIdSchema>;
 
@@ -1771,18 +1630,6 @@ export const componentSchemas = {
   AdminShelfStatsItem: AdminShelfStatsItemSchema,
   ShelfDaysBoxplot: ShelfDaysBoxplotSchema,
   ShelfDays: ShelfDaysSchema,
-  AdminCoachSessionPage: AdminCoachSessionPageSchema,
-  AdminCoachSession: AdminCoachSessionSchema,
-  CoachSessionRecordId: CoachSessionRecordIdSchema,
-  CoachSessionOutcome: CoachSessionOutcomeSchema,
-  CoachAnswerRule: CoachAnswerRuleSchema,
-  CoachTopic: CoachTopicSchema,
-  DialinChange: DialinChangeSchema,
-  DialinDirection: DialinDirectionSchema,
-  CoachSessionRequest: CoachSessionRequestSchema,
-  CoachSessionCriterionReading: CoachSessionCriterionReadingSchema,
-  CoachSessionIntensityReading: CoachSessionIntensityReadingSchema,
-  CoachSessionBrewParameters: CoachSessionBrewParametersSchema,
   AdminHighlightPoolPage: AdminHighlightPoolPageSchema,
   AdminRoasterCountryPage: AdminRoasterCountryPageSchema,
   BrandLink: BrandLinkSchema,

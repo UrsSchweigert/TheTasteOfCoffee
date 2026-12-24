@@ -8,7 +8,7 @@ import {
   API_ENUMS, COACH_TEXT, COACH_TEXT_MAX_LENGTH, FREE_TEXT_SOURCES, checkCoachText, checkOpenApi, compileComponentSchemas, findRequestFreeText,
   lintSchemas, loadOpenApi, loadVocabularyContext,
 } from '../lib/openapi.mjs';
-import { checkAdminCoachText, lintAdminSchemas, loadAdminOpenApi } from '../lib/admin.mjs';
+import { lintAdminSchemas, loadAdminOpenApi } from '../lib/admin.mjs';
 import { CONTRACTS_DIR } from '../lib/vocabulary.mjs';
 
 const app = loadOpenApi();
@@ -160,6 +160,8 @@ test('the profile: both consent flags are optional booleans, the first one stays
   assert.match(consent.properties.coach_review.description, /Absent means false/);
   assert.match(consent.properties.ai_coach.description, /does not change a stored value/);
   assert.match(consent.properties.coach_review.description, /does not change a stored value/);
+  // ADR 0117: the session review is removed; the flag stays accepted for older development builds.
+  assert.match(consent.properties.coach_review.description, /^Deprecated and ignored/);
   assert.deepEqual(validate('ProfileInput', { locale: 'de', consent: { contribute_to_aggregates: false } }), []);
   assert.deepEqual(validate('ProfileInput', { locale: 'de', consent: { contribute_to_aggregates: false, ai_coach: true, coach_review: false } }), []);
   assert.notDeepEqual(validate('ProfileInput', { locale: 'de', consent: { contribute_to_aggregates: false, ai_coach: 'yes' } }), []);
@@ -214,13 +216,12 @@ test('the model-generated marker exists only in the coach text: no other schema,
   assert.equal(app.components.schemas.TutorialText['x-free-text-from'], 'tutorial');
 });
 
-test('the admin contract takes the model-generated marker on the session text only', () => {
+test('the admin contract takes no model-generated marker (the session list is gone, ADR 0117)', () => {
   const admin = loadAdminOpenApi();
   assert.deepEqual(lintAdminSchemas(admin), []);
-  assert.deepEqual(checkAdminCoachText(admin), []);
   const copy = structuredClone(admin);
   copy.components.schemas.CoachText = { type: 'string', minLength: 1, maxLength: 150, readOnly: true, 'x-free-text-from': 'model_generated' };
-  assertProblem(checkAdminCoachText(copy), 'is only allowed on');
+  assertProblem(lintAdminSchemas(copy), 'CoachText');
 });
 
 // ---- The coach in a shop (openapi.yaml 0.45.0, ADR 0078 addendum of 2026-12-19) ----

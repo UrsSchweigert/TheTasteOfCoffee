@@ -17,7 +17,6 @@ import { verifiedUserId } from '../events.ts';
 import { FakeStore } from '../api/fake-store.ts';
 import { ALICE_SUB, BOB_SUB, apiEvent, harness } from '../api/helpers.ts';
 import type { Response } from '../api/helpers.ts';
-import { FakeReviewRecords } from './fake-review.ts';
 import { FakeTable } from './fake-table.ts';
 import { answerText, captureOutput, testConfig } from './support.ts';
 
@@ -75,16 +74,15 @@ function profile(store: FakeStore, sub: string, access: Access, consent: { ai_co
   });
 }
 
-function world(options: { access?: Access; consent?: { ai_coach?: boolean; coach_review?: boolean }; reviewOn?: boolean; config?: ReturnType<typeof testConfig> | undefined } = {}) {
+function world(options: { access?: Access; consent?: { ai_coach?: boolean; coach_review?: boolean }; config?: ReturnType<typeof testConfig> | undefined } = {}) {
   const table = new FakeTable();
   const store = new FakeStore();
   const model = new FakeModel();
-  const records = new FakeReviewRecords();
   const config = 'config' in options ? options.config : testConfig();
   const coach = new CoachRepository({ client: table.client, tableName: 'cupmark-test-main', config: config ?? testConfig(), sleep: () => new Promise((resolve) => setImmediate(resolve)) });
   let on = true;
   let clock = T0.getTime();
-  const deps: CoachDependencies = { config, enabled: () => Promise.resolve(on), store: coach, model, review: { enabled: () => Promise.resolve(options.reviewOn ?? false), records } };
+  const deps: CoachDependencies = { config, enabled: () => Promise.resolve(on), store: coach, model };
   const h = harness({ store, now: () => new Date(clock), retryDelayMs: () => 0, coach: deps });
   profile(store, ALICE_SUB, options.access ?? 'paid', options.consent ?? { ai_coach: true });
   return {
@@ -93,7 +91,6 @@ function world(options: { access?: Access; consent?: { ai_coach?: boolean; coach
     model,
     store,
     coach,
-    records,
     setSwitch: (value: boolean) => {
       on = value;
     },
@@ -526,27 +523,6 @@ describe('POST /coach/shop_explanations: the answer and the credits', () => {
   });
 });
 
-describe('the session record rule: no shop record exists', () => {
-  it('writes no record for a shop session, with the review flag and the stage switch both on, and never reads the switch', async () => {
-    let reads = 0;
-    const w = world({ consent: { ai_coach: true, coach_review: true } });
-    const records = new FakeReviewRecords();
-    let clock = T0.getTime();
-    const h = harness({
-      store: w.store,
-      now: () => new Date(clock),
-      coach: { config: testConfig(), enabled: () => Promise.resolve(true), store: w.coach, model: w.model, review: { enabled: () => { reads += 1; return Promise.resolve(true); }, records } },
-    });
-    expect((await h.call('POST', '/coach/shop_explanations', { json: shopRequest() })).status).toBe(200);
-    clock += 11_000;
-    w.model.reply = () => Promise.resolve(answered(shopAnswer({ candidate_positions: [4] })));
-    expect((await h.call('POST', '/coach/shop_explanations', { json: shopRequest() })).status).toBe(502);
-    expect(w.model.calls).toHaveLength(3);
-    expect(records.recorded).toHaveLength(0);
-    expect(reads).toBe(0);
-    expect(w.records.recorded).toHaveLength(0);
-  });
-});
 
 describe('the log of the shop route', () => {
   it('one line with the outcome, token counts and duration, never a user id, a prompt or an answer', async () => {
@@ -566,7 +542,7 @@ describe('the log of the shop route', () => {
     const coachStore = new CoachRepository({ client: table.client, tableName: 'cupmark-test-main', config, sleep: () => Promise.resolve() });
     let clock = T0.getTime();
     const api = createCoachApi({
-      coach: { config, enabled: () => Promise.resolve(true), store: coachStore, model, review: { enabled: () => Promise.resolve(true), records: new FakeReviewRecords() } },
+      coach: { config, enabled: () => Promise.resolve(true), store: coachStore, model },
       profiles: store,
       now: () => new Date(clock),
     });
@@ -602,7 +578,7 @@ describe('the log of the shop route', () => {
 
   it('the coach function serves the route and no other', async () => {
     const w = world();
-    const api = createCoachApi({ coach: { config: testConfig(), enabled: () => Promise.resolve(true), store: w.coach, model: w.model, review: { enabled: () => Promise.resolve(false), records: w.records } }, profiles: w.store, now: () => T0, log: () => undefined });
+    const api = createCoachApi({ coach: { config: testConfig(), enabled: () => Promise.resolve(true), store: w.coach, model: w.model }, profiles: w.store, now: () => T0, log: () => undefined });
     expect((await api(apiEvent('POST', '/coach/shop_explanations', { json: shopRequest() }))).statusCode).toBe(200);
     expect((await api(apiEvent('GET', '/coach/shop_explanations'))).statusCode).toBe(404);
   });
