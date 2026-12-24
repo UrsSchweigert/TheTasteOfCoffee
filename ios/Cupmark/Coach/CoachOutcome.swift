@@ -90,6 +90,8 @@ enum CoachShopOutcome: Equatable, Sendable {
 enum CoachBrewOutcome: Equatable, Sendable {
     case step(API.CoachBrewStep)
     case refused(CoachRefusal)
+    /// A 400: the server did not take the request (for a follow-up, a sealed memory it can no longer open, ADR 0115).
+    case invalidRequest
 }
 
 /// What the coach's route may be asked, so the card and the Settings row are tested with a fake. `APIClient` is the real

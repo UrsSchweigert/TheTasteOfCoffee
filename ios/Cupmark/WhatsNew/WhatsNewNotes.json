@@ -523,7 +523,8 @@
       "release": 86,
       "date": "2026-12-24",
       "tasks": [
-        "M15-T65"
+        "M15-T65",
+        "M15-T57"
       ],
       "lines": [
         "whats_new.r86.line1",

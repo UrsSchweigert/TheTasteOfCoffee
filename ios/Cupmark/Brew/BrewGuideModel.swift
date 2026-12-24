@@ -75,6 +75,9 @@ enum BrewGuideQuestionText {
 ///   that is off closes the field for the brew. A failed question shows no error.
 /// - The request is ids and numbers; the typed question is a parameter of one call and is never a property.
 ///   Answers are held here in memory and nowhere else: not in the store, the outbox, an export or a log.
+/// - A follow-up (ADR 0115) sends the step's sealed memory back unchanged, so the coach knows the earlier questions of the
+///   step. The app cannot read or make it. It is held here only, dropped when the step changes, the guide closes or the
+///   server refuses the request as invalid, and kept over a trip to the background.
 @MainActor
 @Observable
 final class BrewGuideModel {
@@ -83,7 +86,7 @@ final class BrewGuideModel {
     /// The most requests one brew has (the contract's cap; the server's stage configuration may be lower).
     static let maximumRequests = 12
     /// The questions a person may ask at one step.
-    static let questionsPerStep = 1
+    static let questionsPerStep = 3
 
     /// The gap of a launch: the server's 10 seconds, or the shorter one a UI test asks for (Debug builds only).
     static var launchGap: TimeInterval {
@@ -140,6 +143,10 @@ final class BrewGuideModel {
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private let startedAt: Date
     @ObservationIgnored private var brewSession: String?
+    /// The sealed memory of the step on screen (ciphertext the server made).
+    @ObservationIgnored private var memory: String?
+    /// Counts the step changes and the closing, so an answer for a left step leaves no memory behind.
+    @ObservationIgnored private var visit = 0
     @ObservationIgnored private var lastRequestAt: Date?
     @ObservationIgnored private var requesting: Task<Void, Never>?
     @ObservationIgnored private var isStarted = false
@@ -239,6 +246,7 @@ final class BrewGuideModel {
     func show(step: Int) {
         guard step != index, step >= 0, step < stepCount else { return }
         index = step
+        forgetMemory()
     }
 
     /// The screen went away: a running request is cancelled.
@@ -247,6 +255,12 @@ final class BrewGuideModel {
         requesting?.cancel()
         requesting = nil
         isRequesting = false
+        forgetMemory()
+    }
+
+    private func forgetMemory() {
+        memory = nil
+        visit += 1
     }
 
     // MARK: - The consent
@@ -315,6 +329,7 @@ final class BrewGuideModel {
             return false
         }
         let step = index
+        let sentAt = visit
         asked[step, default: 0] += 1
         requestsSent += 1
         lastRequestAt = now()
@@ -329,7 +344,7 @@ final class BrewGuideModel {
                 outcome = nil
             }
             guard !Task.isCancelled, let self, !self.isStopped else { return }
-            self.finish(step: step, outcome: outcome)
+            self.finish(step: step, visit: sentAt, outcome: outcome)
         }
         return true
     }
@@ -355,15 +370,20 @@ final class BrewGuideModel {
             brewTimeS: parameters.brewTimeS,
             machineStrength: parameters.machineStrength,
             machineAmount: parameters.machineAmount,
-            question: question
+            question: question,
+            memory: memory
         )
     }
 
-    private func finish(step: Int, outcome: CoachBrewOutcome?) {
+    private func finish(step: Int, visit sentAt: Int, outcome: CoachBrewOutcome?) {
         isRequesting = false
         requesting = nil
         switch outcome {
         case .step(let answer):
+            // An answer without a block (not about coffee, dropped, the last one) keeps the one before.
+            if sentAt == visit, let block = answer.memory {
+                memory = block
+            }
             brewSession = answer.brewSession
             stepsLeft = answer.stepsLeft
             availability = .available(creditsLeft: answer.creditsLeftThisMonth, allowance: answer.creditsAllowanceThisMonth)
@@ -380,6 +400,10 @@ final class BrewGuideModel {
                 isClosed = true
             case .noConsent, .busy, .shortWindowLimit, .unusableAnswer, .other:
                 break
+            }
+        case .invalidRequest:
+            if sentAt == visit {
+                memory = nil
             }
         case nil:
             break

@@ -573,6 +573,9 @@ final class APIClient: Sendable {
         if response.status == 401 {
             throw APIError.unauthorized
         }
+        if response.status == 400 {
+            return .invalidRequest
+        }
         let error = try? JSONDecoder().decode(API.CoachError.self, from: response.data)
         return .refused(CoachRefusal(status: response.status, error: error, retryAfterHeader: response.retryAfterSeconds))
     }

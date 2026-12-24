@@ -119,7 +119,8 @@ final class BrewGuideModelTests: XCTestCase {
         _ text: String? = "Warm the cup first.",
         topic: API.CoachTopic = .preparation,
         stepsLeft: Int = 11,
-        credits: Int = 39
+        credits: Int = 39,
+        memory: String? = nil
     ) -> Result<CoachBrewOutcome, APIError> {
         .success(.step(API.CoachBrewStep(
             topic: topic,
@@ -128,7 +129,8 @@ final class BrewGuideModelTests: XCTestCase {
             stepsLeft: stepsLeft,
             language: .en,
             creditsLeftThisMonth: credits,
-            creditsAllowanceThisMonth: 150
+            creditsAllowanceThisMonth: 150,
+            memory: memory
         )))
     }
 
@@ -405,5 +407,127 @@ final class BrewGuideModelTests: XCTestCase {
         try await idle()
         XCTAssertNil(rig.model.questionAnswers[0])
         XCTAssertEqual(rig.service.otherCalls, 0)
+    }
+
+    // MARK: - The memory of a step (ADR 0115)
+
+    func testAFollowUpSendsTheMemoryOfItsStepAndAnAnswerWithoutOneKeepsIt() async throws {
+        let rig = try makeRig([answer(memory: "c2VhbGVkMQ"), answer(nil, topic: .notCoffee), answer()])
+        try await ask(rig, "First?")
+        try await ask(rig, "Second?")
+        try await ask(rig, "Third?")
+        XCTAssertEqual(rig.service.requests.map(\.memory), [nil, "c2VhbGVkMQ", "c2VhbGVkMQ"])
+    }
+
+    func testTheNewestMemoryIsSent() async throws {
+        let rig = try makeRig([answer(memory: "c2VhbGVkMQ"), answer(memory: "c2VhbGVkMg"), answer()])
+        for question in ["First?", "Second?", "Third?"] {
+            try await ask(rig, question)
+        }
+        XCTAssertEqual(rig.service.requests.map(\.memory), [nil, "c2VhbGVkMQ", "c2VhbGVkMg"])
+    }
+
+    func testAStepChangeDropsTheMemoryAlsoAfterReturning() async throws {
+        let rig = try makeRig([answer(memory: "c2VhbGVkMQ"), answer(), answer()])
+        try await ask(rig)
+        rig.model.show(step: 1)
+        try await ask(rig)
+        rig.model.show(step: 0)
+        try await ask(rig)
+        XCTAssertEqual(rig.service.requests.map(\.memory), [nil, nil, nil])
+    }
+
+    func testAnAnswerArrivingForALeftStepStoresNoMemory() async throws {
+        let rig = try makeRig([answer(memory: "c2VhbGVkMQ"), answer()])
+        rig.service.hold()
+        XCTAssertTrue(rig.model.askQuestion("How fine?"))
+        try await eventually { rig.service.requests.count == 1 }
+        rig.model.show(step: 1)
+        rig.model.show(step: 0)
+        rig.service.release()
+        try await eventually { !rig.model.isRequesting }
+        try await ask(rig)
+        XCTAssertNil(rig.service.requests[1].memory)
+    }
+
+    func testClosingDropsTheMemory() async throws {
+        let rig = try makeRig([answer(memory: "c2VhbGVkMQ"), answer()])
+        try await ask(rig)
+        rig.model.stop()
+        rig.model.start()
+        try await ask(rig)
+        XCTAssertNil(rig.service.requests[1].memory)
+    }
+
+    func testAnInvalidRequestDropsTheMemoryAndStillCountsTheAsk() async throws {
+        let rig = try makeRig([answer(memory: "c2VhbGVkMQ"), .success(.invalidRequest), answer()])
+        try await ask(rig, "First?")
+        try await ask(rig, "Second?")
+        try await ask(rig, "Third?")
+        XCTAssertEqual(rig.service.requests.map(\.memory), [nil, "c2VhbGVkMQ", nil])
+        XCTAssertEqual(rig.model.questionsLeft, 0)
+    }
+
+    func testThreeAsksPerStepWhateverTheOutcomeAndReturningGivesNoNewOnes() async throws {
+        let rig = try makeRig([.failure(.transport(.notConnectedToInternet)), .success(.refused(.unusableAnswer)), answer(), answer()])
+        XCTAssertEqual(rig.model.questionsLeft, 3)
+        for left in [2, 1, 0] {
+            try await ask(rig)
+            XCTAssertEqual(rig.model.questionsLeft, left)
+        }
+        XCTAssertFalse(rig.model.offersQuestion)
+        XCTAssertNil(rig.model.creditsLeft)
+        rig.model.show(step: 1)
+        XCTAssertEqual(rig.model.questionsLeft, 3, "the next step has its own")
+        rig.model.show(step: 0)
+        rig.clock.advance(by: 10)
+        XCTAssertFalse(rig.model.askQuestion("One more?"))
+        XCTAssertEqual(rig.service.requests.count, 3)
+    }
+
+    func testNoMoreThanTheBrewCapOfRequestsIsEverSent() async throws {
+        let rig = try makeRig((0..<20).map { _ in answer() })
+        for step in 0..<4 {
+            rig.model.show(step: step)
+            for _ in 0..<3 {
+                try await ask(rig)
+            }
+        }
+        rig.model.show(step: 4)
+        rig.clock.advance(by: 10)
+        XCTAssertFalse(rig.model.offersQuestion, "the cap is reached")
+        XCTAssertFalse(rig.model.askQuestion("One more?"))
+        XCTAssertEqual(rig.service.requests.count, BrewGuideModel.maximumRequests)
+    }
+
+    /// Nothing of the memory or the answer reaches the store, the outbox or the app's defaults. (The export is the
+    /// server's, which never has the block; the model and the client log nothing.)
+    func testNothingOfTheMemoryOrTheAnswerIsStoredOrQueued() async throws {
+        let marker = "c2VhbGVkbWFya2Vy"
+        let store = try AccountStore.inMemory()
+        try store.addSyncedProfile(API.Profile(locale: .en, consent: API.Consent(contributeToAggregates: false, aiCoach: true)))
+        let service = FakeBrewStepService([answer("Answermarker.", memory: marker), answer()])
+        let clock = FakeGuideClock()
+        let model = BrewGuideModel(
+            content: try XCTUnwrap(TutorialContent(methodID: "espresso")),
+            method: try espresso(), language: .en, parameters: try parameters(), vocabularyVersion: Vocabulary.version,
+            availability: .available(creditsLeft: 42, allowance: 150), service: service,
+            gate: .stored(in: store), now: { clock.now() }, sleep: { clock.sleep($0) }
+        )
+        model.start()
+        for _ in 0..<2 {
+            clock.advance(by: 10)
+            XCTAssertTrue(model.askQuestion("Questionmarker?"))
+            try await eventually { !model.isRequesting }
+        }
+        XCTAssertEqual(service.requests.last?.memory, marker)
+        XCTAssertTrue(try store.outboxOperations().isEmpty, "nothing is queued")
+        let defaults = String(describing: UserDefaults.standard.dictionaryRepresentation())
+        let profile = String(describing: Mirror(reflecting: try XCTUnwrap(try store.profile())).children.map(\.value))
+        for text in [defaults, profile] {
+            XCTAssertFalse(text.contains(marker))
+            XCTAssertFalse(text.contains("Answermarker"))
+            XCTAssertFalse(text.contains("Questionmarker"))
+        }
     }
 }
