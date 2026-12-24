@@ -9,7 +9,12 @@ struct MoveToast: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// How long the line stays.
-    static let visibleFor: Duration = .seconds(10)
+    static var visibleFor: Duration {
+        #if DEBUG
+        if let longer = UITestMoveToast.visibleFor() { return longer }
+        #endif
+        return .seconds(10)
+    }
 
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize

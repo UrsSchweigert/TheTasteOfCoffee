@@ -85,7 +85,7 @@ final class MoveBrewsUITests: XCTestCase {
     /// other bag at once, the first bag shows none and "Remove" works, "Show bag" opens the other bag.
     @MainActor
     func testAllBrewsMoveToAnotherBagInFiveTapsOffline() throws {
-        let app = UITestKit.launch(screen: "shelf", extraArguments: [offline])
+        let app = UITestKit.launch(screen: "shelf", extraArguments: [offline, "-CupmarkUITestLongToast"])
         openBagWithBrews(in: app)
         var taps = 0
 
