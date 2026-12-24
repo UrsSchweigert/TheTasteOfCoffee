@@ -939,7 +939,7 @@ describe('the question_echo check', () => {
   const ask = (question: string, text: string, overrides: Partial<CoachBrewStepRequest> = {}) =>
     checkBrewContent({ text: brewAnswer({ text }), stopReason: 'end_turn' }, withQuestion(question, overrides));
 
-  it('an answer that does not repeat the question passes, with or without a question', () => {
+  it('an answer that does not repeat the question passes, with a question', () => {
     expect(ask('Is my grind too fine?', TEXT_EN).ok).toBe(true);
     expect(checkBrewContent({ text: brewAnswer(), stopReason: 'end_turn' }, brewRequest()).ok).toBe(true);
   });
