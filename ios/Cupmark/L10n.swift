@@ -190,15 +190,12 @@ enum L10n {
     static var brewWaterCup: LocalizedStringKey { "brew.water.cup" }
     static var brewWaterCupClear: LocalizedStringKey { "brew.water.cup.clear" }
     static var brewWaterType: LocalizedStringKey { "brew.water_type" }
-    static var brewGuideBack: LocalizedStringKey { "brew_guide.back" }
-    static var brewGuideButton: LocalizedStringKey { "brew_guide.button" }
-    static var brewGuideButtonHint: LocalizedStringKey { "brew_guide.button.hint" }
+    static var brewCoachTermsOpen: LocalizedStringKey { "brew_coach.terms.open" }
+    static var brewCoachTermsOpenHint: LocalizedStringKey { "brew_coach.terms.open.hint" }
+    static var brewCoachTermsRow: LocalizedStringKey { "brew_coach.terms.row" }
     static var brewGuideConsentAgree: LocalizedStringKey { "brew_guide.consent.agree" }
     static var brewGuideConsentMessage: LocalizedStringKey { "brew_guide.consent.message" }
     static var brewGuideConsentTitle: LocalizedStringKey { "brew_guide.consent.title" }
-    static var brewGuideDone: LocalizedStringKey { "brew_guide.done" }
-    static var brewGuideNext: LocalizedStringKey { "brew_guide.next" }
-    static var brewGuideTitle: LocalizedStringKey { "brew_guide.title" }
     static func brewListAverage(_ mean: String) -> String { String(localized: "brew_list.average \(mean)") }
     static func brewListAverageSpoken(_ mean: String) -> String { String(localized: "brew_list.average_spoken \(mean)") }
     static var brewListDelete: LocalizedStringKey { "brew_list.delete" }
@@ -552,7 +549,6 @@ enum L10n {
     static var howToButton: LocalizedStringKey { "howto.button" }
     static var howToClose: LocalizedStringKey { "howto.close" }
     static var howToHint: LocalizedStringKey { "howto.hint" }
-    static var howToLockedHint: LocalizedStringKey { "howto.locked_hint" }
     static var howToNext: LocalizedStringKey { "howto.next" }
     static func howToStepOf(_ step: String, _ total: String, bundle: Bundle = .main) -> String { String(localized: "howto.step_of \(step) \(total)", bundle: bundle) }
     static var howToTitle: LocalizedStringKey { "howto.title" }
@@ -1507,6 +1503,8 @@ enum L10n {
     static var whatsNewR84Line3: LocalizedStringKey { "whats_new.r84.line3" }
     static var whatsNewR85Line1: LocalizedStringKey { "whats_new.r85.line1" }
     static var whatsNewR85Line2: LocalizedStringKey { "whats_new.r85.line2" }
+    static var whatsNewR86Line1: LocalizedStringKey { "whats_new.r86.line1" }
+    static var whatsNewR86Line2: LocalizedStringKey { "whats_new.r86.line2" }
     static var whatsNewR9Line1: LocalizedStringKey { "whats_new.r9.line1" }
     static var whatsNewR9Line2: LocalizedStringKey { "whats_new.r9.line2" }
     static var whatsNewTitle: LocalizedStringKey { "whats_new.title" }

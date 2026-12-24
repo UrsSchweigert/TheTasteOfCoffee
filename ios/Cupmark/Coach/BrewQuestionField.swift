@@ -1,7 +1,7 @@
 import SwiftUI
 import Observation
 
-/// The text of the one question a person types at a brew step in "Help me brew" (ADR 0109, the tenth exception to
+/// The text of the one question a person types at a brew step in "How to brew" (ADR 0109, the tenth exception to
 /// invariant 1). It lives in memory in this object only, for as long as the step is on screen: the screen clears it when
 /// the step changes, after Ask has sent it, when the app goes to the background and when the guide closes. It is never
 /// stored, restored, logged, counted in analytics or exported, and it is not a property of the guide's model.

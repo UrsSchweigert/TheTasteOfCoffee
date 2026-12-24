@@ -131,20 +131,25 @@ test('a TextField in the brew question file passes, anything else typed there or
     assert.equal(bad.status, 1, body);
     assert.match(bad.stdout, /BrewQuestionField\.swift/);
   }
-  for (const rel of ['ios/Cupmark/Coach/CoachCardView.swift', 'ios/Cupmark/Brew/BrewGuideScreen.swift', 'ios/Cupmark/Coach/BrewQuestionFieldExtra.swift']) {
+  for (const rel of ['ios/Cupmark/Coach/CoachCardView.swift', 'ios/Cupmark/Tutorials/BrewCoachBlock.swift', 'ios/Cupmark/Coach/BrewQuestionFieldExtra.swift']) {
     const bad = run(t, { [BREW_QUESTION]: field, [rel]: field });
     assert.equal(bad.status, 1, rel);
     assert.ok(bad.stdout.includes(rel), rel);
   }
 });
 
-test('the brew question field is used only by the Help me brew screen (ADR 0109)', () => {
+test('the brew question field is used only by the brew guide\'s coach block (ADR 0109, 0116)', () => {
   const root = new URL('../ios/Cupmark/', import.meta.url);
   const users = readdirSync(root, { recursive: true })
     .map((rel) => rel.split('\\').join('/'))
     .filter((rel) => rel.endsWith('.swift') && /\bBrewQuestionField\s*\(/.test(readFileSync(new URL(rel, root), 'utf8')))
     .sort();
-  assert.deepEqual(users, ['Brew/BrewGuideScreen.swift']);
+  assert.deepEqual(users, ['Tutorials/BrewCoachBlock.swift']);
+  const screens = readdirSync(root, { recursive: true })
+    .map((rel) => rel.split('\\').join('/'))
+    .filter((rel) => rel.endsWith('.swift') && /\bBrewCoachBlock\s*\(/.test(readFileSync(new URL(rel, root), 'utf8')))
+    .sort();
+  assert.deepEqual(screens, ['Tutorials/TutorialScreen.swift']);
 });
 
 test('the bag-name input is used only by its own views, and those only by the two bag screens (ADR 0058)', () => {

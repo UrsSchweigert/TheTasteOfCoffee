@@ -15,9 +15,11 @@ import Foundation
 /// `short_window`, `day_limit`, `allowance_used_up`, `not_available` (the status says available, the explanation 503s),
 /// `unusable` (502), `bad_text` (an answer text longer than the contract allows, which the app must refuse).
 ///
-/// `POST /coach/brew_steps` (Help me brew) answers by the same modes: every mode that refuses an explanation
+/// `status_offline` fails the status read like a lost connection too.
+///
+/// `POST /coach/brew_steps` (a question in the brew guide) answers by the same modes: every mode that refuses an explanation
 /// refuses the step the same way, `offline` fails it like a lost connection, `not_coffee` answers without text, and the
-/// others answer `brewAnswerText` and use 3 credits. Every request is noted as `/coach/brew_steps#asked`. The guide waits
+/// others answer `brewQuestionAnswerText` and use 3 credits. Every request is noted as `/coach/brew_steps#asked`. The guide waits
 /// 10 seconds between two requests; a UI test cannot, so `-CupmarkUITestBrewGuideGap <seconds>` shortens the gap.
 enum UITestCoach {
     static let argument = "-CupmarkUITestCoach"
@@ -25,8 +27,6 @@ enum UITestCoach {
     static let startingCredits = 42
     /// The text of the stub's answer.
     static let shopAnswerText = "The first bag shares the process and the roast of the coffees you rated highest, so it comes first."
-    /// The text of the stub's answer to a brew step.
-    static let brewAnswerText = "Take your time with this step and keep the movement slow and even."
     /// The text of the stub's answer to a typed question at a brew step (ADR 0109).
     static let brewQuestionAnswerText = "A slightly finer grind will slow the flow."
     static let answerText = "A finer grind slows the water down, so it pulls out more sweetness and the sourness settles."
@@ -62,7 +62,10 @@ enum UITestCoach {
 
     /// Whether the explanation request fails like a lost connection (the `offline` mode).
     static func failsOffline(method: String, path: String, arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
-        mode(arguments: arguments) == "offline" && method == "POST" && (path == "/coach/explanations" || path == "/coach/shop_explanations" || path == "/coach/brew_steps")
+        if mode(arguments: arguments) == "status_offline", path == "/coach/status" {
+            return true
+        }
+        return mode(arguments: arguments) == "offline" && method == "POST" && (path == "/coach/explanations" || path == "/coach/shop_explanations" || path == "/coach/brew_steps")
     }
 
     /// The shortened gap between two guide requests of a launch (`-CupmarkUITestBrewGuideGap <seconds>`), or nil.
@@ -171,7 +174,7 @@ enum UITestCoach {
             let left = max(0, 12 - (request?.stepIndex ?? 0) - 1)
             return json(API.CoachBrewStep(
                 topic: mode == "not_coffee" ? .notCoffee : .process,
-                text: mode == "not_coffee" ? nil : (mode == "bad_text" ? String(repeating: "a", count: 601) : (request?.question != nil ? brewQuestionAnswerText : brewAnswerText)),
+                text: mode == "not_coffee" ? nil : (mode == "bad_text" ? String(repeating: "a", count: 601) : brewQuestionAnswerText),
                 brewSession: "01HZX0000000000000000000A",
                 stepsLeft: min(12, left),
                 language: request?.language ?? .en,

@@ -1,6 +1,6 @@
 import XCTest
 
-/// The sharing group, the offers switch and the AI coach terms in Settings, and Help me brew with and without the terms
+/// The sharing group, the offers switch and the AI coach terms in Settings, and How to brew with and without the terms
 /// (ADR 0112, 0113, 0114; `-CupmarkUITestLawyerPreview on`). `-CupmarkUITestSharingAnswers all|none` gives the screen's store
 /// the three answers; `-CupmarkUITestCoachConsent on` the yes to the coach and its terms. Nothing is typed (invariant 1).
 final class ConsentSettingsUITests: XCTestCase {
@@ -267,7 +267,7 @@ final class ConsentSettingsUITests: XCTestCase {
         XCTAssertFalse(app.switches["settings-aiterms-switch"].exists)
     }
 
-    // MARK: - Help me brew
+    // MARK: - How to brew
 
     private func guideArguments(consent: Bool) -> [String] {
         var arguments = build + ["-CupmarkUITestSharingAnswers", "all"] + [
@@ -292,50 +292,48 @@ final class ConsentSettingsUITests: XCTestCase {
         let espresso = app.buttons["Espresso (portafilter)"].firstMatch
         XCTAssertTrue(espresso.waitForExistence(timeout: 10), "the method menu did not open")
         espresso.tap()
-        let help = app.buttons["brew-help"]
-        XCTAssertTrue(help.waitForExistence(timeout: 10), "no Help me brew")
-        XCTAssertTrue(UITestKit.scrollUntilHittable(help, in: app))
-        help.tap()
+        let howTo = app.buttons["brew-how-to"]
+        XCTAssertTrue(howTo.waitForExistence(timeout: 10), "no How to brew")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(howTo, in: app))
+        howTo.tap()
+    }
+
+    /// Opens the guide without the answer and taps the row's button: the sheet of the AI terms.
+    @MainActor
+    private func openTermsFromTheGuide(_ app: XCUIApplication) {
+        openGuide(app)
+        XCTAssertFalse(app.buttons["aiterms-agree"].exists, "opening the guide opens no sheet")
+        let open = app.buttons["tutorial-coach-terms"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "no terms row")
+        XCTAssertFalse(UITestKit.element("guide-question", in: app).exists, "no question field before the yes")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(open, in: app))
+        open.tap()
     }
 
     @MainActor
-    func testHelpMeBrewWithoutTheAnswerAsksForTheTermsAndSendsNothing() throws {
+    func testTheGuideWithoutTheAnswerShowsARowAndNotNowLeavesItAndSendsNothing() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: guideArguments(consent: false))
-        openGuide(app)
+        openTermsFromTheGuide(app)
         let notNow = app.buttons["aiterms-notnow"]
-        XCTAssertTrue(notNow.waitForExistence(timeout: 10), "the terms sheet comes first")
+        XCTAssertTrue(notNow.waitForExistence(timeout: 10), "the terms sheet")
         XCTAssertFalse(app.buttons["aiterms-agree"].isEnabled)
         XCTAssertFalse(app.buttons["coach-consent-agree"].exists, "not the older consent sheet")
         notNow.tap()
-        XCTAssertTrue(UITestKit.element("guide-terms-off-note", in: app).waitForExistence(timeout: 10), "the note and the description")
-        XCTAssertTrue(UITestKit.element("tutorial-step-text", in: app).exists, "the plain step text stays")
-        XCTAssertFalse(UITestKit.element("guide-coach-text", in: app).exists, "no coach words")
-        XCTAssertFalse(UITestKit.element("guide-question", in: app).exists, "no question field")
-        XCTAssertTrue(app.buttons["guide-next"].exists, "the steps still work")
-        app.buttons["guide-next"].tap()
+        XCTAssertTrue(app.buttons["tutorial-coach-terms"].waitForExistence(timeout: 10), "the row stays")
         XCTAssertFalse(UITestKit.element("guide-question", in: app).exists)
-        XCTAssertTrue(UITestKit.waitForCalm { UITestKit.element("ui-test-stub-traffic", in: app).label }, "the stub's traffic did not come to rest")
-        XCTAssertFalse(UITestKit.element("ui-test-stub-traffic", in: app).label.contains("/coach/brew_steps"), "a request went out: \(UITestKit.element("ui-test-stub-traffic", in: app).label)")
+        XCTAssertTrue(UITestKit.element("tutorial-step-text", in: app).exists, "the step text stays")
+        XCTAssertFalse(UITestKit.element("ui-test-stub-traffic", in: app).label.contains("/coach/brew_steps"), "a request went out")
     }
 
     @MainActor
-    func testHelpMeBrewWithTheTermsAgreedInTheSheetThenAsks() throws {
+    func testTheFieldShowsAfterTheTermsAreAgreedInTheSheet() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: guideArguments(consent: false))
-        openGuide(app)
+        openTermsFromTheGuide(app)
         let box = UITestKit.element("aiterms-box", in: app)
         XCTAssertTrue(box.waitForExistence(timeout: 10))
         box.tap()
         app.buttons["aiterms-agree"].tap()
-        XCTAssertTrue(UITestKit.element("guide-coach-text", in: app).waitForExistence(timeout: 20), "the coach words after the yes")
-        XCTAssertTrue(UITestKit.element("guide-question", in: app).exists, "the question field with the answer")
-    }
-
-    @MainActor
-    func testHelpMeBrewWithTheAnswerAsksAtOnceAsToday() throws {
-        let app = UITestKit.launch(screen: "shelf", extraArguments: guideArguments(consent: true))
-        openGuide(app)
-        XCTAssertFalse(app.buttons["aiterms-agree"].exists, "the answer was seeded: no sheet")
-        XCTAssertTrue(UITestKit.element("guide-coach-text", in: app).waitForExistence(timeout: 20))
-        XCTAssertTrue(UITestKit.element("guide-question", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(UITestKit.element("guide-question", in: app).waitForExistence(timeout: 20), "no question field after the yes")
+        XCTAssertFalse(app.buttons["tutorial-coach-terms"].exists)
     }
 }
