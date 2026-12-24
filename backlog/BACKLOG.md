@@ -3674,6 +3674,19 @@ Owner decisions, 2026-12-22: (1) the person may ask up to 2 follow-up questions 
 - acceptance:
   - A `human` issue holds the ticked checklist; the live run passes the threshold; the measured tokens of a follow-up are written into docs/06 and ADR 0115; no question or answer text is in the coach log or the tables.
 
+### M15-T68 iOS: review follow-ups of the one brew guide
+- status: todo
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: M15-T58
+- implements: ADR 0115, 0116 (review of the M15-T65 batch)
+- acceptance:
+  - A 400 for a brew session the server no longer knows also forgets the app's brew session, so the next question starts a new one (unit test).
+  - A tutorial UI test checks that no keyboard is up before the tap and that the step text can be reached with the keyboard open.
+  - The accessibility audit also runs with the terms row and with an answer card on screen.
+  - A unit test shows the memory is kept over a trip to the background.
+  - docs/04 and the app agree whether the credits left stay visible after the third answer.
+
 ### M16-T15 Human: lawyer check and the owner's go
 - status: blocked (owner action)
 - owner: human
