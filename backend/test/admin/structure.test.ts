@@ -21,7 +21,12 @@ describe('the admin read code', () => {
     expect(ADMIN_FILES.map(rel).sort()).toEqual(READ_FILES);
   });
 
-  it('never reads an aggregate or a ranking: no admin route shows one, so the rater minimum has nothing to guard here (invariant 4)', () => {
+  it('takes the coffee counts only through readRaterCounts, which keeps the rater minimum (invariant 4, ADR 0118)', () => {
+    const users = files.filter((f) => /\breadRaterCounts\b/.test(code(f))).map(rel).sort();
+    expect(users).toEqual(['repository/admin-coffees-read.ts', 'repository/aggregate-read.ts']);
+  });
+
+  it('reads no aggregate or ranking itself (invariant 4)', () => {
     for (const file of ADMIN_FILES) {
       expect(code(file), rel(file)).not.toMatch(/AggregateRepository|readAggregate|aggregate-read|aggregate-repository|ranking-read|\bAGG#|\bRANK#|PREFIX\.aggregate|PREFIX\.ranking|aggregateAllKey|aggregateMethodKey|aggregateTopKey|rankingKey/);
     }
@@ -61,7 +66,7 @@ describe('the admin read code', () => {
     expect(text).toMatch(/method === 'GET'/);
     const contract = readFileSync(join(SRC, '..', '..', 'contracts', 'admin.openapi.yaml'), 'utf8');
     const ids = [...text.matchAll(/operation: '(admin[A-Za-z]+)'/g)].map((match) => match[1]);
-    expect(ids.length).toBe(17);
+    expect(ids.length).toBe(18);
     // The session list is gone with the review (ADR 0117).
     expect(text).not.toMatch(/coach_sessions|CoachSession/i);
     for (const id of ids) {
@@ -89,6 +94,6 @@ describe('what only the admin repository may use', () => {
   });
 
   it('reads the moderated beans list; the writes of it are in the admin write repository (see write-structure.test.ts)', () => {
-    only(/moderatedBeanKey|PREFIX\.moderatedBeans/, ['repository/admin-repository.ts', 'repository/admin-write-repository.ts', 'repository/moderation-read.ts', 'repository/repository-shelf.ts', 'repository/keys.ts']);
+    only(/moderatedBeanKey|PREFIX\.moderatedBeans/, ['repository/admin-coffees-read.ts', 'repository/admin-repository.ts', 'repository/admin-write-repository.ts', 'repository/moderation-read.ts', 'repository/repository-shelf.ts', 'repository/keys.ts']);
   });
 });

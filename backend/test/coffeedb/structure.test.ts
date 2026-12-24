@@ -124,7 +124,8 @@ describe('who may touch CoffeeDB', () => {
     expect(all.filter((file) => code(file).includes('CDB#')).map(rel)).toEqual(['repository/keys.ts']);
     const users = all.filter((file) => /\bcoffeeDb\w*Key\b/.test(code(file))).map(rel);
     // M19-T37: "the store" is coffeedb-store.ts and its family files coffeedb-store-*.ts.
-    expect(users.filter((file) => !file.startsWith('repository/coffeedb-store'))).toEqual(['repository/keys.ts']);
+    // The operator's coffee list reads the kept name by its key (ADR 0118 point 6).
+    expect(users.filter((file) => !file.startsWith('repository/coffeedb-store'))).toEqual(['repository/admin-coffees-read.ts', 'repository/keys.ts']);
     expect(users.filter((file) => file.startsWith('repository/coffeedb-store')).length).toBeGreaterThan(0);
   });
 

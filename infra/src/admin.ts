@@ -55,7 +55,7 @@ export function operatorDomainPrefix(stage: StageName): string {
 export const ADMIN_GROUP_NAME = 'admins';
 
 /** Exactly the DynamoDB actions of backend/src/repository/admin-repository.ts (reads only). */
-export const ADMIN_READ_TABLE_ACTIONS = ['dynamodb:GetItem', 'dynamodb:Query'] as const;
+export const ADMIN_READ_TABLE_ACTIONS = ['dynamodb:BatchGetItem', 'dynamodb:GetItem', 'dynamodb:Query'] as const;
 export const ADMIN_READ_INDEX_ACTIONS = ['dynamodb:Query'] as const;
 /**
  * The partition-key prefixes the admin read role may touch on the table (`dynamodb:LeadingKeys`, M19-T31; docs/05, IAM).
@@ -68,6 +68,7 @@ export const ADMIN_READ_LEADING_KEYS: readonly string[] = [
   'AUDIT_SUBJECT#*',
   'BARCODE#*',
   'BEAN#*',
+  'CDB#COFFEE#*',
   'CONFIG#*',
   'CONTRIBUTION#*',
   'CURATED_ENTRIES*',

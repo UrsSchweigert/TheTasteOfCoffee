@@ -1642,19 +1642,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 
 Order: T30, T41 (contract), T31, T32, T42 (backend), T33, T43 (infra), T34 to T37 and T44 (page), T38 (dev), T39 (human). T40 waits for the contributor work.
 
-### M8-T32 Backend: the coffee list route and catalogue pictures
-- status: todo
-- owner: backend-engineer
-- batch: alone (backend)
-- depends: M8-T31
-- implements: ADR 0118 points 5, 6, 7 and 11
-- acceptance:
-  - `GET /admin/coffees` pages the directory newest first with the signed cursor and reads by key only (test: no Scan command, no `USER#` key).
-  - `counts` is absent at 4 raters and present at 5, and absent while the item has no `brews` yet (tests at 0, 4, 5).
-  - State, review fields, names and picture id follow ADR 0118 points 6, 7 and 11, with a test for a scanned, a curated draft, a published, a hidden and a CoffeeDB bean; a row whose bean is missing is skipped.
-  - `GET /admin/photos/{photo_id}` serves a `catalogue/` picture; an unknown id is 404; no other prefix becomes readable (test).
-  - `ADMIN_READ_LEADING_KEYS` and the actions the route needs (`BatchGetItem`) are updated with their tests.
-
 ### M8-T33 Infra: route the coffee list and the curated admin routes
 - status: todo
 - owner: infra-engineer

@@ -259,13 +259,13 @@ describe.each(STAGES)('stage %s', (stage) => {
       const statements = policies.flatMap((p) => p.PolicyDocument.Statement);
       const byId = Object.fromEntries(statements.map((s) => [s.Sid ?? '', s]));
       expect(Object.keys(byId).sort()).toEqual(['FeedbackIndex', 'Logs', 'ShelfStatsRead', 'ShelfStatsSwitch', 'Table', 'TutorialPhotos']);
-      expect(list(byId.Table?.Action).sort()).toEqual(['dynamodb:GetItem', 'dynamodb:Query']);
+      expect(list(byId.Table?.Action).sort()).toEqual(['dynamodb:BatchGetItem', 'dynamodb:GetItem', 'dynamodb:Query']);
       expect(list(byId.FeedbackIndex?.Action)).toEqual(['dynamodb:Query']);
       expect(JSON.stringify(byId.FeedbackIndex?.Resource)).toMatch(/\/index\/gsi1"/);
       expect(JSON.stringify(byId.Table?.Resource)).not.toContain('/index/');
       for (const s of statements) {
         expect(s.Effect).toBe('Allow');
-        for (const action of list(s.Action)) expect(action, action).toMatch(/^(dynamodb:(GetItem|Query)|s3:GetObject|ssm:GetParameter|logs:(CreateLogStream|PutLogEvents))$/);
+        for (const action of list(s.Action)) expect(action, action).toMatch(/^(dynamodb:(BatchGetItem|GetItem|Query)|s3:GetObject|ssm:GetParameter|logs:(CreateLogStream|PutLogEvents))$/);
         for (const resource of list(s.Resource)) expect(JSON.stringify(resource)).not.toBe('"*"');
       }
       expect(role?.Properties.PermissionsBoundary).toBeDefined();

@@ -138,7 +138,7 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
 
   it('leaves the read function\'s role read-only and as narrow as before', () => {
     const actions = statementsOf(readRole).flatMap(actionsOf);
-    expect(actions.filter((a) => a.startsWith('dynamodb:')).sort()).toEqual(['dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query']);
+    expect(actions.filter((a) => a.startsWith('dynamodb:')).sort()).toEqual(['dynamodb:BatchGetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query']);
     for (const bad of ['dynamodb:PutItem', 'dynamodb:DeleteItem', 'dynamodb:ConditionCheckItem', 'dynamodb:UpdateItem']) expect(actions).not.toContain(bad);
   });
 

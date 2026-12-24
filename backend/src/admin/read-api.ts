@@ -10,7 +10,8 @@
 //   /admin/moderated_beans, /admin/thresholds,
 //   /admin/contributions, /admin/unverified_beans, /admin/photos/{photo_id},
 //   /admin/curated_makers, /admin/curated_entries (ADR 0069 point 5),
-//   /admin/shelf_stats (ADR 0086: exact per-coffee numbers, operator only, off by a stage switch).
+//   /admin/shelf_stats (ADR 0086: exact per-coffee numbers, operator only, off by a stage switch),
+//   /admin/coffees (ADR 0118: all coffees, counts only from the rater minimum).
 // The brand, roaster and contributor reads of the same contract are not served here; an unrouted path is 404, and so are the curated routes when the
 // store behind them is not configured. The two review reads show typed text (a
 // contributor's name and maker) and the cached Open Food Facts text apart, as data;
@@ -25,8 +26,9 @@
 // 4. The read; the answer is parsed against the contract's response schema
 //    before it is sent (an answer that does not fit is a 500, never sent).
 //
-// Aggregates and rankings are not read here at all (invariant 4: aggregate data
-// is served only by readAggregate, and no admin route shows any). A read leaves
+// No aggregate or ranking is read in this file (invariant 4): the one numbers an
+// admin route takes from one are the brew and tester counts of /admin/coffees,
+// which the repository gives only from the rater minimum. A read leaves
 // no audit record (ADR 0048 point 6: every applied write does, a read does not).
 // One log line per request: operation, status, request id and, on failure, the
 // error class name. Never an id, a query, a message or a token.
@@ -35,6 +37,7 @@ import { computeEntitlement } from '../entitlement/entitlement.ts';
 import {
   AccountSummarySchema,
   ActorSchema,
+  AdminCoffeePageSchema,
   AuditPageSchema,
   CoachRatingPageSchema,
   AdminContributionPageSchema,
@@ -65,6 +68,7 @@ import { InvalidCursorError, MAX_COUNTER_DAYS, MAX_COUNTER_ITEMS } from '../repo
 import type { AdminReadStore, AuditFilter } from '../repository/index.ts';
 import type { CuratedPage, CuratedStore } from '../repository/curated-store.ts';
 import type { AdminPhotoReader } from '../images/admin-photo-store.ts';
+import type { AdminCoffeeListPage } from '../repository/admin-coffees-read.ts';
 import type { UnverifiedBeanPage } from '../repository/unverified-beans-read.ts';
 import type { ShelfStatsPageRead } from '../shelf-stats/read.ts';
 import { empty, hasNoBody, json, parseLimit, parseQuery } from '../api/http.ts';
@@ -85,6 +89,8 @@ export interface AdminReadDependencies {
   readonly store: AdminReadStore;
   /** The curated makers, entries, submissions and the unverified-bean queue. */
   readonly curated?: CuratedReadStore | undefined;
+  /** The list of all coffees (ADR 0118). Absent: the route is 404. */
+  readonly coffees?: { readonly readPage: (options: { readonly cursor?: string | undefined }) => Promise<AdminCoffeeListPage> } | undefined;
   /** The photo bucket, for `GET /admin/photos/{photo_id}`. */
   readonly photos?: AdminPhotoReader | undefined;
   /** Whether a tutorial photo exists, so `GET /admin/photos/{photo_id}` also reads `tutorial/` (ADR 0092 point 5). Absent: tutorial photos are not served. */
@@ -356,6 +362,17 @@ async function listCuratedEntries(context: RouteContext): Promise<Outcome> {
   return ok(AdminCuratedEntryPageSchema, pageBody(await curated.listEntries({ ...paging, makerId })));
 }
 
+/** The cursor is the only parameter: no search, filter, sort or page size (ADR 0118 point 8). */
+async function listCoffees(context: RouteContext): Promise<Outcome> {
+  const coffees = context.deps.coffees;
+  if (coffees === undefined) return { result: empty(404) };
+  const query = parseQuery(context.event, ['cursor']);
+  const paging = query === undefined ? undefined : parseLimitAndCursor(query);
+  if (paging === undefined) return bad();
+  const page = await coffees.readPage({ cursor: paging.cursor });
+  return ok(AdminCoffeePageSchema, { items: page.items, ...(page.nextCursor === undefined ? {} : { next_cursor: page.nextCursor }) });
+}
+
 async function listShelfStats(context: RouteContext): Promise<Outcome> {
   const stats = context.deps.shelfStats;
   if (stats === undefined) return { result: empty(404) };
@@ -373,17 +390,25 @@ async function listShelfStats(context: RouteContext): Promise<Outcome> {
   });
 }
 
-/** The stored, stripped JPEG of a submission's photo, of a label photo of a bean still in review, of a curated picture, or of a tutorial photo (draft or published). */
+/**
+ * The stored, stripped JPEG of a picture under `catalogue/` (curated, the Open Food Facts copy, the capture fallback; ADR 0118
+ * point 11), of a submission's photo, of a label photo of a bean still in review, or of a tutorial photo (draft or published).
+ * A catalogue picture is what every user of the app may fetch, so it needs no record here; the other kinds are served only
+ * when the table says the photo is one an operator may see.
+ */
 async function getPhoto(context: RouteContext): Promise<Outcome> {
   const { curated, photos, tutorials } = context.deps;
   if (photos === undefined || (curated === undefined && tutorials === undefined)) return { result: empty(404) };
   const photoId = parseParam(IdSchema, context.param);
   if (photoId === undefined || parseQuery(context.event, []) === undefined) return bad();
-  // A submission's, a label or a curated picture first; then a tutorial photo that was uploaded and completed, draft or published.
-  const found = await curated?.findPhoto(photoId);
-  const kind = found?.kind ?? ((await tutorials?.hasUploadedPhoto(photoId)) === true ? 'tutorial' : undefined);
-  if (kind === undefined) return { result: empty(404) };
-  const read = await photos.read(kind, photoId);
+  let read = await photos.read('curated', photoId);
+  if (read.kind === 'missing') {
+    const found = await curated?.findPhoto(photoId);
+    // A curated picture was just looked for.
+    const kind = found === undefined ? ((await tutorials?.hasUploadedPhoto(photoId)) === true ? 'tutorial' : undefined) : found.kind === 'curated' ? undefined : found.kind;
+    if (kind === undefined) return { result: empty(404) };
+    read = await photos.read(kind, photoId);
+  }
   if (read.kind === 'missing') return { result: empty(404) };
   if (read.kind === 'too_large') return { result: empty(404), error: 'AdminPhotoTooLarge' };
   const bytes = read.bytes;
@@ -422,6 +447,7 @@ export const READ_ROUTES: readonly Route[] = [
   { operation: 'adminListCuratedMakers', method: 'GET', path: '/admin/curated_makers', handle: listCuratedMakers },
   { operation: 'adminListCuratedEntries', method: 'GET', path: '/admin/curated_entries', handle: listCuratedEntries },
   { operation: 'adminListShelfStats', method: 'GET', path: '/admin/shelf_stats', handle: listShelfStats },
+  { operation: 'adminListCoffees', method: 'GET', path: '/admin/coffees', handle: listCoffees },
 ];
 
 const matchRoute = routeMatcher(READ_ROUTES, ADMIN_PART);

@@ -278,6 +278,8 @@ describe('the operator\'s read of a tutorial photo (GET /admin/photos/{photo_id}
     expect((await w.read(`/admin/photos/${id}`)).statusCode).toBe(404);
     expect((await w.read('/admin/photos/01JABCDEFGHJKMNPQRSTVWXYZ0')).statusCode).toBe(404);
     expect((await w.read('/admin/photos/not-an-id')).statusCode).toBe(400);
-    expect(w.bucket.sent.filter((sent) => sent.name === 'GetObject')).toEqual([]);
+    // Only `catalogue/<id>.jpg` is tried for an id the table does not know (ADR 0118 point 11): pictures every user may fetch.
+    const keys = w.bucket.sent.filter((sent) => sent.name === 'GetObject').map((sent) => String((sent.input as { Key?: unknown }).Key));
+    expect(keys).toEqual([`catalogue/${id}.jpg`, 'catalogue/01JABCDEFGHJKMNPQRSTVWXYZ0.jpg']);
   });
 });

@@ -15,6 +15,8 @@ const KEYS = 'src/repository/keys.ts';
 
 /** Reachable files that use key builders but are not read modules of this handler. One reason each. */
 const NOT_READ: Readonly<Record<string, string>> = {
+  'src/repository/aggregate-read.ts': 'reached through repository/admin-coffees-read.ts for the counts of the coffee list, which reads BEAN#<id> items only (BEAN#* is in the list); its ranking and community reads are the API function\'s',
+  'src/repository/batch-get.ts': 'sends the keys its caller built and builds none (it imports the Key type only)',
   'src/repository/admin-write-repository.ts': 'reached through the repository/index.ts barrel; the write repository is built by no read route (M4-T37 routes get their own function)',
   'src/repository/audit-repository.ts': 'reached through the repository/index.ts barrel; the admin read store has its own audit queries',
   'src/repository/coach-repository.ts': 'reached through the repository/index.ts barrel; the coach is not served by this function',
@@ -23,6 +25,9 @@ const NOT_READ: Readonly<Record<string, string>> = {
   'src/repository/subscription-repository.ts': 'reached through the repository/index.ts barrel; the admin read store reads the subscription items itself',
   'src/repository/validation-repository.ts': 'reached through the repository/index.ts barrel; validation marks are written by the nightly job',
 };
+
+/** A derived prefix that the list holds narrower: of the CoffeeDB items the coffee list reads the kept record of a coffee only. */
+const NARROWED: Readonly<Record<string, string>> = { 'CDB#*': 'CDB#COFFEE#*' };
 
 /** The relative imports of a source file, as paths relative to backend/. */
 function directImports(file: string): string[] {
@@ -53,6 +58,7 @@ describe('the admin read role and the key prefixes of its code', () => {
   it('has a read module for the table, and every other reachable key user is listed with a reason', async () => {
     const { read, other } = await classify();
     expect(read.sort()).toEqual([
+      'src/repository/admin-coffees-read.ts',
       'src/repository/admin-repository.ts',
       'src/repository/curated-store.ts',
       'src/repository/tutorial-photo-read.ts',
@@ -69,7 +75,7 @@ describe('the admin read role and the key prefixes of its code', () => {
     const derived = keyPrefixesUsedBy(read);
     // A partition key built inline (a literal, not a key builder) would be invisible to the derivation.
     expect(derived.rawPkLiterals).toEqual([]);
-    expect([...ADMIN_READ_LEADING_KEYS]).toEqual(derived.prefixes);
+    expect([...ADMIN_READ_LEADING_KEYS]).toEqual(derived.prefixes.map((prefix) => NARROWED[prefix] ?? prefix));
   }, 60_000);
 
   it('lists wildcard patterns without duplicates, and none of the gsi1 partitions', () => {

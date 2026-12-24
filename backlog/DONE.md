@@ -9857,3 +9857,17 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The IAM key lists of the nightly and admin write roles gain `ADMIN_COFFEES` in the same pull request, so a deploy of this code alone does not fail (template test). No new table, index or function.
   - docs/05 Data model updated. `npm test` in `backend/` and `infra/`, `cdk synth`.
 - note: done 2026-12-24. The nightly role writes ADMIN_COFFEES by BatchWriteItem only, the admin write role by PutItem only; the admin read list gained ADMIN_COFFEES* here, because the curated store it loads now builds that key. Not deployed.
+
+### M8-T32 Backend: the coffee list route and catalogue pictures
+- status: done
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: M8-T31
+- implements: ADR 0118 points 5, 6, 7 and 11
+- acceptance:
+  - `GET /admin/coffees` pages the directory newest first with the signed cursor and reads by key only (test: no Scan command, no `USER#` key).
+  - `counts` is absent at 4 raters and present at 5, and absent while the item has no `brews` yet (tests at 0, 4, 5).
+  - State, review fields, names and picture id follow ADR 0118 points 6, 7 and 11, with a test for a scanned, a curated draft, a published, a hidden and a CoffeeDB bean; a row whose bean is missing is skipped.
+  - `GET /admin/photos/{photo_id}` serves a `catalogue/` picture; an unknown id is 404; no other prefix becomes readable (test).
+  - `ADMIN_READ_LEADING_KEYS` and the actions the route needs (`BatchGetItem`) are updated with their tests.
+- note: done 2026-12-24, with three limits. The cursor is the admin API's unsigned canonical cursor, not HMAC-signed (the admin read function has no cursor key). No CoffeeDB roaster name is sent (the kept record has none; the cached one needs the CoffeeDB switch). No capture fallback picture id is stored anywhere yet, so none is sent. S3 access to catalogue/ is M8-T33.

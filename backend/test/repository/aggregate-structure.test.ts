@@ -67,9 +67,12 @@ describe('one read path for aggregates', () => {
     expect(exported).toEqual([]);
   });
 
-  it('(b) only aggregate-repository.ts imports aggregate-read.ts and its free function (callers use the repository method)', () => {
+  it('(b) only aggregate-repository.ts and the operator coffee list (counts only, ADR 0118) import aggregate-read.ts', () => {
     const importers = all.filter((f) => /^(import|export) (?!type\b)[^;]*from '[^']*aggregate-read(\.ts)?'/m.test(read(f))).map(rel);
-    expect(importers).toEqual(['repository/aggregate-repository.ts']);
+    expect(importers).toEqual(['repository/admin-coffees-read.ts', 'repository/aggregate-repository.ts']);
+    const list = read(join(SRC, 'repository', 'admin-coffees-read.ts'));
+    expect(list).toMatch(/import \{ readRaterCounts \} from '\.\/aggregate-read\.ts';/);
+    expect(list).not.toMatch(/readAggregate|readTopAggregate/);
     const defined = all.filter((f) => /export async function readAggregate\b/.test(read(f))).map(rel);
     expect(defined).toEqual(['repository/aggregate-read.ts']);
   });

@@ -5,7 +5,6 @@ export const FORBIDDEN_FOR_TEST: readonly string[] = [
   'dynamodb:DeleteItem',
   'dynamodb:BatchWriteItem',
   'dynamodb:Scan',
-  'dynamodb:BatchGetItem',
   'dynamodb:TransactWriteItems',
   's3:',
   'ssm:',
