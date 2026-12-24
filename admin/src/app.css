@@ -164,10 +164,6 @@ figure { margin: 0 0 0.5rem; }
 .boxplot { display: block; width: 100%; max-width: 320px; height: auto; margin: 0.5rem 0 0; color: var(--text); }
 .boxplot-text { margin: 0.25rem 0 0; overflow-wrap: anywhere; }
 .privacy { font-weight: 600; }
-.ai-answer { margin: 0.75rem 0 0; padding: 0.5rem 0.75rem; border-left: 4px solid var(--accent); }
-.ai-label { margin: 0; font-weight: 700; }
-.ai-text { margin: 0.25rem 0 0; overflow-wrap: anywhere; }
-.request summary { cursor: pointer; margin: 0.75rem 0 0.25rem; min-height: 44px; display: flex; align-items: center; }
 .stepper { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.75rem; }
 .stepper .button { margin-top: 0; width: auto; flex: 0 0 auto; min-width: 56px; }
 .stepper-value { flex: 1 1 0; min-width: 0; text-align: center; font-size: 1.25rem; font-weight: 600; }

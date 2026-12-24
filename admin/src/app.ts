@@ -16,9 +16,8 @@ import { showThresholds } from './views/thresholds.ts';
 import { showFeedback } from './views/feedback.ts';
 import { showBrands, showContributions, showRoasters, showUnverifiedBeans } from './views/catalogue.ts';
 import { showHealth } from './views/health.ts';
-import { probeCoachSessions, showCoachSessions } from './views/coach-sessions.ts';
 import { probeShelfStats, showShelfStats } from './views/shelf-stats.ts';
-import type { CoachSessionPage, ShelfStatsPage } from './api.ts';
+import type { ShelfStatsPage } from './api.ts';
 import { createCaptureView } from './views/capture.ts';
 import { createTutorialsView } from './views/tutorials.ts';
 import type { TutorialsView } from './views/tutorials.ts';
@@ -60,7 +59,7 @@ export interface AppDeps {
   readonly clearSearch: () => void;
 }
 
-type ViewName = 'health' | 'audit' | 'highlight' | 'capture' | 'tutorials' | 'shelf' | 'coach' | 'placements' | 'thresholds' | 'proposals' | 'decisions' | 'beanstates' | 'people' | 'brands' | 'roasters' | 'contributions' | 'unverified' | 'feedback';
+type ViewName = 'health' | 'audit' | 'highlight' | 'capture' | 'tutorials' | 'shelf' | 'placements' | 'thresholds' | 'proposals' | 'decisions' | 'beanstates' | 'people' | 'brands' | 'roasters' | 'contributions' | 'unverified' | 'feedback';
 /**
  * The one list of views. `bar` entries sit in the fixed bottom row (at most MAX_BAR, the More button
  * included); every other entry is a large row in the sheet behind More. A later view adds one line
@@ -91,7 +90,6 @@ const VIEWS: readonly ViewEntry[] = [
   { name: 'unverified', title: () => 'Unverified beans', where: 'more' },
   { name: 'feedback', title: () => 'Feedback', where: 'more' },
   { name: 'shelf', title: () => 'Shelf stats', where: 'more', gated: true },
-  { name: 'coach', title: () => 'Coach sessions', where: 'more', gated: true },
 ];
 
 export async function startApp(deps: AppDeps): Promise<void> {
@@ -184,7 +182,6 @@ export async function startApp(deps: AppDeps): Promise<void> {
     });
   };
   let shelfFirst: ShelfStatsPage | undefined;
-  let coachFirst: CoachSessionPage | undefined;
   let tutorialsView: TutorialsView | undefined;
   const openTutorials = (into: HTMLElement): void => {
     const env = deps.capture;
@@ -220,10 +217,6 @@ export async function startApp(deps: AppDeps): Promise<void> {
       const first = shelfFirst;
       shelfFirst = undefined;
       showShelfStats(api, content, expired, first);
-    } else if (name === 'coach') {
-      const first = coachFirst;
-      coachFirst = undefined;
-      showCoachSessions(api, content, expired, first, () => new Date(deps.now()));
     } else if (name === 'placements') showPlacements(api, content, expired, () => new Date(deps.now()));
     else if (name === 'thresholds') showThresholds(api, content, expired);
     else if (name === 'proposals') showProposals(api, content, expired);
@@ -244,7 +237,7 @@ export async function startApp(deps: AppDeps): Promise<void> {
       open(view.name);
     });
     buttons.set(view.name, button);
-    // The gated entries (shelf statistics, coach sessions) are added later, only while their stage switches are on.
+    // The gated entry (shelf statistics) is added later, only while its stage switch is on.
     if (view.gated !== true) (view.where === 'bar' ? nav : sheet).append(button);
   }
   const out = el('button', { type: 'button', class: 'more-item' }, 'Sign out');
@@ -262,15 +255,6 @@ export async function startApp(deps: AppDeps): Promise<void> {
     if (result.kind !== 'ok' || !result.value.enabled) return;
     shelfFirst = result.value;
     const entry = buttons.get('shelf');
-    // Before the coach entry when that is already there, so the order does not depend on which answer came first.
-    const coach = buttons.get('coach');
-    if (entry !== undefined) (coach?.isConnected === true ? coach : out).before(entry);
-  });
-  // The coach session entry shows only while the review stage switch is on.
-  void probeCoachSessions(api).then((result) => {
-    if (result.kind !== 'ok' || !result.value.enabled) return;
-    coachFirst = result.value;
-    const entry = buttons.get('coach');
     if (entry !== undefined) out.before(entry);
   });
 }
