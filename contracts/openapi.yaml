@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.56.0
+  version: 0.57.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). Since 0.47.0 (ADR 0109, the tenth free-text
     exception) the question of CoachBrewStepRequest is the one more typed request text, marked
@@ -2692,13 +2692,28 @@ paths:
         4. The caller's sign-in account is deleted last. After that, no new
            token can be issued for it.
 
-        The answer is 204 only after every step has succeeded. If any step
+        **Sign in with Apple (ADR 0119).** The app asks Apple for a fresh
+        authorization at deletion and sends Apple's one-time code in the
+        optional header `Apple-Authorization-Code`. The server exchanges it
+        once at Apple and revokes the token it gets back, so that Apple ends
+        the app's authorization. This never stops the deletion: if Apple is
+        unreachable or slow, or refuses the code, the deletion still runs and
+        the answer is the same as without the code. A value that does not fit
+        the header's pattern or length is ignored, never a 400. The code and
+        Apple's tokens are never stored, logged, exported or returned. A call
+        without the header deletes as before (older builds). The request has
+        no body.
+
+        The answer is 204 only after every one of the four steps has
+        succeeded. If any step
         fails, the server answers 500 (as on any route, an unexpected
         failure is not listed in this document), and the app retries. Every
         step can safely be repeated, so a retry with the same token finishes
         the deletion, as long as the token has not expired. A retry after a
         204 answers 204 again. After the 204, the app signs out and discards
         its tokens.
+      parameters:
+        - $ref: '#/components/parameters/AppleAuthorizationCodeHeader'
       responses:
         '204':
           description: The account and every item of the caller are deleted, and the deletion is logged.
@@ -3029,6 +3044,15 @@ components:
         field (ADR 0103).
       schema:
         $ref: '#/components/schemas/SyncCursor'
+    AppleAuthorizationCodeHeader:
+      name: Apple-Authorization-Code
+      in: header
+      required: false
+      description: >-
+        Optional (ADR 0119), on account deletion only. Apple's one-time
+        authorization code; see AppleAuthorizationCode.
+      schema:
+        $ref: '#/components/schemas/AppleAuthorizationCode'
     IdempotencyKeyHeader:
       name: Idempotency-Key
       in: header
@@ -5360,6 +5384,18 @@ components:
           $ref: '#/components/schemas/CalendarDate'
         subscription:
           $ref: '#/components/schemas/Subscription'
+
+    AppleAuthorizationCode:
+      description: >-
+        The one-time authorization code Apple gives the app after a Sign in
+        with Apple request (`ASAuthorizationAppleIDCredential.authorizationCode`
+        read as UTF-8). Machine data, not text a user types: the app copies it
+        unchanged. Used once, to revoke Apple's tokens at account deletion,
+        and never stored, logged, exported or returned. Bounded by pattern and
+        length.
+      type: string
+      maxLength: 1024
+      pattern: '^[A-Za-z0-9._-]{1,1024}$'
 
     SubscriptionTransactionRequest:
       description: Body of POST /subscription/transactions.

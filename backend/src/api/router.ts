@@ -85,7 +85,7 @@
 import type { UserId } from '../auth/user-id.ts';
 import { cognitoUsernameFromEvent, userIdFromEvent } from '../auth/user-id.ts';
 import { computeEntitlement } from '../entitlement/entitlement.ts';
-import { ProfileInputSchema } from '../generated/contract.ts';
+import { AppleAuthorizationCodeSchema, ProfileInputSchema } from '../generated/contract.ts';
 import type { Bean, ProfileInput } from '../generated/contract.ts';
 import type { AuditProcess } from '../generated/audit.ts';
 import { auditFailureLine } from '../audit/writer.ts';
@@ -121,7 +121,7 @@ import type { TutorialsDependencies } from './tutorials.ts';
 import type { LabelPhotoConfig } from './label-photos.ts';
 import type { OpenFoodFactsLookupConfig } from './open-food-facts.ts';
 import type { CursorSigner } from './cursor.ts';
-import { empty, json, parseJsonBody } from './http.ts';
+import { empty, header, json, parseJsonBody } from './http.ts';
 import { APP_PART, refusedByGuard, routeMatcher } from './route-table.ts';
 import type { PathRoute } from './route-table.ts';
 import type { ApiEvent, ApiResult } from './http.ts';
@@ -424,7 +424,9 @@ const accountRoutes: RouteDef[] = [
     handle: async ({ event, user, deps }) => {
       let outcome: Outcome;
       try {
-        outcome = await deleteAccount(deps.store, deps.accountDeletion, deps.coachReview, user, cognitoUsernameFromEvent(event));
+        // ADR 0119: a value the contract's schema refuses counts as absent, never a 400.
+        const code = AppleAuthorizationCodeSchema.safeParse(header(event, 'apple-authorization-code'));
+        outcome = await deleteAccount(deps.store, deps.accountDeletion, deps.coachReview, user, cognitoUsernameFromEvent(event), code.data);
       } catch (error) {
         outcome = failed(500, error);
       }

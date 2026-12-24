@@ -187,6 +187,12 @@ describe.each(STAGES)('stage %s', (stage) => {
       Condition: { StringLike: { 's3:prefix': ['labels/*', 'uploads/*'] } },
     },
     { Sid: 'DeletionLog', Effect: 'Allow', Action: 's3:PutObject', Resource: logObjects('entries/') },
+    {
+      Sid: 'AccountDeletionAppleKey',
+      Effect: 'Allow',
+      Action: 'ssm:GetParameter',
+      Resource: { 'Fn::Join': ['', ['arn:aws:ssm:eu-central-1:', { Ref: 'AWS::AccountId' }, `:parameter/cupmark/${stage}/apple-sign-in-key`]] },
+    },
     { Sid: 'AccountDeletionUser', Effect: 'Allow', Action: 'cognito-idp:AdminDeleteUser', Resource: { 'Fn::GetAtt': [poolId, 'Arn'] } },
   ];
 
@@ -491,6 +497,10 @@ describe.each(STAGES)('stage %s', (stage) => {
         PHOTO_BUCKET: { Ref: photoBucketId },
         DELETION_LOG_BUCKET: { Ref: deletionLogBucketId },
         USER_POOL_ID: { Ref: poolId },
+        APPLE_TEAM_ID: '2F695PTZC6',
+        APPLE_KEY_ID: '3WKKAZFM6M',
+        APPLE_CLIENT_ID: 'app.cupmark.Cupmark',
+        APPLE_KEY_PARAMETER: `/cupmark/${stage}/apple-sign-in-key`,
         APPLE_ENVIRONMENTS: stage === 'prod' ? 'Sandbox,Production' : 'Sandbox',
         ...(stage === 'prod' ? {} : { PICTURE_DAILY_CAP: '1000', LOOK_REPORT_DAILY_CAP: '1000', DAILY_JOB_CALL_CAP: '40' }),
         // M19-T28: the write rate limit is off by default in both stages (no counter write, no cost).
@@ -558,6 +568,28 @@ describe.each(STAGES)('stage %s', (stage) => {
       { 'cupmark:feedbackDailyLimit': '-1' },
     ]) {
       expect(() => testApp({ context: { stage, ...bad } }), JSON.stringify(bad)).toThrow(/Context "cupmark:/);
+    }
+  });
+
+  it('lets only the API and apple-idp roles name the Apple key, each with GetParameter on that exact parameter (ADR 0119)', () => {
+    const arn = { 'Fn::Join': ['', ['arn:aws:ssm:eu-central-1:', { Ref: 'AWS::AccountId' }, `:parameter/cupmark/${stage}/apple-sign-in-key`]] };
+    const named: unknown[] = [];
+    // Every role of the stage, the admin construct's included.
+    for (const [, role] of Object.entries(template.findResources('AWS::IAM::Role')) as [string, Resource][]) {
+      const policies = (role.Properties.Policies ?? []) as { PolicyDocument: { Statement: { Sid?: string; Action: unknown; Resource: unknown }[] } }[];
+      for (const st of policies.flatMap((p) => p.PolicyDocument.Statement)) {
+        if (!JSON.stringify(st.Resource).includes('apple-sign-in-key')) continue;
+        expect(st.Action).toBe('ssm:GetParameter');
+        expect(st.Resource).toEqual(arn);
+        named.push(role.Properties.RoleName);
+      }
+    }
+    expect(named.sort()).toEqual([`cupmark-${stage}-api`, `cupmark-${stage}-apple-idp`]);
+    // No policy outside the roles names it either.
+    expect(JSON.stringify(template.findResources('AWS::IAM::Policy'))).not.toContain('apple-sign-in-key');
+    for (const [, fn] of resources(template, 'AWS::Lambda::Function')) {
+      const variables = (fn.Properties.Environment as { Variables?: Record<string, unknown> } | undefined)?.Variables ?? {};
+      if (fn.Properties.FunctionName !== `cupmark-${stage}-api`) expect(variables).not.toHaveProperty('APPLE_KEY_PARAMETER');
     }
   });
 

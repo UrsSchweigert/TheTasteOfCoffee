@@ -369,42 +369,15 @@ Scope: App Store listing, screenshots, privacy nutrition labels, privacy policy 
 
 Added 2026-12-24. These tasks do not repeat the existing launch gates, which still apply: M20-T11 (lawyer and the owner's go), M20-T13 (privacy pages, App Privacy answers, prod switch), M19-T12 (prod alarms and budget), M19-T79 and M19-T80 (prod brew items), M22-T20 (preview-only What's new lines), M22-F1 (server-side refusal of uploads without consent; a reserved follow-up that needs a decision before any prod go), M22-T19 (site and app texts in step), M4-T29 (texts and privacy manifest) and M4-T30 (App Store Connect products and answers).
 
-Order: M6-T4 (contract), M6-T5 and M6-T6 (backend, infra), then the iOS tasks. M6-T1 comes last of all, after the last dev-stage TestFlight round.
-
-### M6-T4 Contract and ADR: revoke the Sign in with Apple tokens at account deletion
-- status: blocked (owner decision, see needs)
-- owner: contract-keeper
-- depends: none
-- needs: human (owner): account deletion today removes the Cognito user (`backend/src/api/account.ts`) and nothing calls Apple's revoke endpoint. Cognito keeps Apple's tokens to itself, so the app has to ask Apple for a fresh authorization code at deletion and send it to the API. That is an opaque string from Apple, not typed by anyone; the owner decides whether invariant 1 allows it as a pattern-bound field like Apple's signed payload, or needs a register entry.
-- implements: docs/04 (account deletion in the app); ADR 0017; Apple's account-deletion requirement for apps with Sign in with Apple (App Review guideline 5.1.1(v))
-- acceptance:
-  - An ADR records the flow, the owner's decision on the field, what happens when Apple is unreachable (deletion of the Cupmark data still completes) and that nothing new has a fixed monthly fee (the key stays an SSM SecureString, never Secrets Manager).
-  - `contracts/openapi.yaml` carries the authorization code on account deletion with a length limit and a character pattern, optional so that older builds can still delete; a contract test rejects a value with spaces, control characters or above the limit, and `scripts/check-no-free-text.sh` passes.
-
-### M6-T5 Backend: exchange the code and revoke at account deletion
-- status: todo
-- owner: backend-engineer
-- depends: M6-T4
-- implements: ADR of M6-T4; ADR 0017
-- acceptance:
-  - With a code, deletion exchanges it at Apple's token endpoint and calls Apple's revoke endpoint with the returned token; a test with a fake Apple sees both calls, and the client secret is signed from the stage's `.p8` key.
-  - A failing or slow Apple call does not stop or undo the deletion; the failure is logged with a fixed id. No code, token or key appears in any log line, stored item or response (test).
-  - A second deletion call and a call without a code both succeed as today.
-
-### M6-T6 Infra: the deletion path may read the Apple key
-- status: todo
-- owner: infra-engineer
-- depends: M6-T5
-- implements: ADR of M6-T4; `infra/src/identity.ts` (the Apple key parameter)
-- acceptance:
-  - The function that deletes accounts gets `ssm:GetParameter` on `/cupmark/<stage>/apple-sign-in-key` only and the key id, team id and client id it needs; a template test pins the statement and that no other function gains it. `cdk synth` and `npm test` in `infra/` pass.
+Order: M6-T4 (contract, done), M6-T5 and M6-T6 (backend, infra), then the iOS tasks. M6-T1 comes last of all, after the last dev-stage TestFlight round.
 
 ### M6-T7 iOS: ask Apple for the code when the account is deleted
 - status: todo
 - owner: ios-engineer
 - depends: M6-T5, M6-T6
 - needs: human (owner): confirm that the existing Sign in with Apple key and identifiers allow revocation for this app (a native authorization from the app's bundle id may need a different client id than the web sign-in), and check on a phone that after deletion the app is gone from the Apple Account's "Sign in with Apple" list. Open a `human` issue.
-- implements: ADR of M6-T4; ADR 0031
+- implements: ADR 0119; ADR 0031
+- note: the app has no entitlements file yet: the native Sign in with Apple capability on the App ID and the provisioning are the owner's. Send the code in the header `Apple-Authorization-Code` only if it matches `^[A-Za-z0-9._-]{1,1024}$`; a cancelled or failed sheet deletes without it.
 - acceptance:
   - Deleting the account asks Apple for an authorization and sends the code with the deletion request; tests with a fake authorizer show the code sent, and that a cancelled or failed Apple sheet follows the ADR's rule.
   - The unit tests, the deletion UI test and the smoke set pass; the PR carries a What's new entry.

@@ -39,18 +39,23 @@
 //    photo_ids are the ids recorded on the tombstone, deleted_at is when the
 //    deletion began), unless this tombstone was logged already; then the
 //    tombstone is marked as logged.
+// 4a. Sign in with Apple (ADR 0119), only when the request carried Apple's
+//    one-time code: exchanged and revoked at Apple under one deadline. It
+//    never fails the deletion: a failure is reported as a fixed reason code.
 // 5. The Cognito user (AdminDeleteUser; a missing user is success).
 //
-// 204 only when every step succeeded. Any failure is 500 with the error class
+// 204 only when every step but 4a succeeded. Any failure is 500 with the error class
 // name, and the retry runs all steps again; each is idempotent, so a retry
 // after a 204 (tombstone present, partition empty, user gone) is 204 too.
 //
 // Nothing here logs. The router logs operation, status, request id and a
 // fixed error code; never the sub, the username, a photo or bean id, a key,
-// a bucket, a pool id or a count.
+// a bucket, a pool id or a count. The code of 4a is never stored or logged.
+import type { AppleRevoker } from '../account/apple-revoke.ts';
 import type { CognitoUsername, UserId } from '../auth/user-id.ts';
 import type { DeletionLogStore } from '../account/deletion-log.ts';
 import type { CoachReviewRecords } from '../coach/review.ts';
+import type { AppleAuthorizationCode } from '../generated/contract.ts';
 import type { UserDirectory } from '../account/user-pool.ts';
 import type { PhotoDeletionStore } from '../images/photo-deletion-store.ts';
 import type { BeanStatus, LabelPhoto, Repository } from '../repository/index.ts';
@@ -77,16 +82,31 @@ export interface AccountDeletionConfig {
   readonly photos?: PhotoDeletionStore;
   readonly deletionLog?: DeletionLogStore;
   readonly users?: UserDirectory;
+  /** Absent without the Apple settings: the deletion runs, and a sent code is reported as not revoked. */
+  readonly apple?: AppleRevoker;
 }
 
 export interface AccountDeletionOutcome {
   readonly result: ApiResult;
   /** A fixed code: an error class name or one of the configuration codes above. */
   readonly error?: string;
+  /** Set on a 204 whose Apple revocation did not happen: a fixed code. */
+  readonly reason?: 'apple_revoke_failed' | 'apple_revoke_not_configured';
 }
 
 function failure(error: string): AccountDeletionOutcome {
   return { result: empty(500), error };
+}
+
+/** Step 4a. Never throws: nothing about Apple may block a deletion. */
+async function revokeApple(apple: AppleRevoker | undefined, code: AppleAuthorizationCode): Promise<AccountDeletionOutcome['reason']> {
+  if (apple === undefined) return 'apple_revoke_not_configured';
+  try {
+    await apple.revoke(code);
+    return undefined;
+  } catch {
+    return 'apple_revoke_failed';
+  }
 }
 
 /** Runs `task` for every item, at most `limit` at a time; the first failure rejects. */
@@ -108,6 +128,7 @@ export async function deleteAccount(
   coachReview: CoachReviewRecords,
   user: UserId,
   username: CognitoUsername | undefined,
+  appleCode?: AppleAuthorizationCode,
 ): Promise<AccountDeletionOutcome> {
   const photos = config?.photos;
   const deletionLog = config?.deletionLog;
@@ -171,7 +192,10 @@ export async function deleteAccount(
     await store.markDeletionLogged(user);
   }
 
+  // 4a. Sign in with Apple.
+  const reason = appleCode === undefined ? undefined : await revokeApple(config?.apple, appleCode);
+
   // 5. The Cognito user.
   await users.deleteUser(username);
-  return { result: empty(204) };
+  return { result: empty(204), ...(reason === undefined ? {} : { reason }) };
 }

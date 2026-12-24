@@ -980,6 +980,9 @@ export const ProfileSchema = z.strictObject({
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
+export const AppleAuthorizationCodeSchema = z.string().regex(new RegExp('^[A-Za-z0-9._-]{1,1024}$', 'u')).refine((value) => codePointLength(value) <= 1024, { error: 'Too long' });
+export type AppleAuthorizationCode = z.infer<typeof AppleAuthorizationCodeSchema>;
+
 export const SignedTransactionSchema = z.string().regex(new RegExp('^[A-Za-z0-9_-]{1,16384}\\.[A-Za-z0-9_-]{1,16384}\\.[A-Za-z0-9_-]{1,16384}$', 'u')).refine((value) => codePointLength(value) <= 16384, { error: 'Too long' });
 export type SignedTransaction = z.infer<typeof SignedTransactionSchema>;
 
@@ -1514,6 +1517,7 @@ export const componentSchemas = {
   SubscriptionEnvironment: SubscriptionEnvironmentSchema,
   Subscription: SubscriptionSchema,
   Entitlement: EntitlementSchema,
+  AppleAuthorizationCode: AppleAuthorizationCodeSchema,
   SubscriptionTransactionRequest: SubscriptionTransactionRequestSchema,
   AppleNotificationRequest: AppleNotificationRequestSchema,
   SignedTransaction: SignedTransactionSchema,

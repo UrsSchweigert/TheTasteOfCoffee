@@ -42,6 +42,8 @@ const ALLOWED_SUFFIXES = [
 export const ALLOWED_HOSTS = new Set([
   // The App Store's public review page of the app (M4-T58); the id is set in the xcconfig, never in code.
   'apps.apple.com',
+  // Sign in with Apple's token and revoke endpoints, called at account deletion (ADR 0119).
+  'appleid.apple.com',
   'amazonaws.com',
   'amazoncognito.com',
   'cloudfront.net',
