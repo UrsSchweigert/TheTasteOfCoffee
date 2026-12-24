@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Cupmark
 
@@ -513,6 +514,46 @@ final class BrewGuideModelTests: XCTestCase {
         XCTAssertEqual(rig.model.questionsLeft, 0)
     }
 
+    func testAnInvalidRequestForgetsTheBrewSessionAndTheNextQuestionStartsANewOne() async throws {
+        let rig = try makeRig([answer(memory: "c2VhbGVkMQ"), .success(.invalidRequest), answer(), answer()])
+        try await ask(rig, "First?")
+        rig.model.show(step: 1)
+        try await ask(rig, "Second?")
+        rig.model.show(step: 2)
+        try await ask(rig, "Third?")
+        try await ask(rig, "Fourth?")
+        XCTAssertEqual(rig.service.requests.map(\.brewSession), [nil, "01HZX0000000000000000000A", nil, "01HZX0000000000000000000A"])
+    }
+
+    /// The same for an answer that arrives after the step was left: the session is the brew's, not the step's.
+    func testAnInvalidRequestForALeftStepStillForgetsTheBrewSession() async throws {
+        let rig = try makeRig([answer(), .success(.invalidRequest), answer()])
+        try await ask(rig)
+        rig.service.hold()
+        rig.clock.advance(by: 10)
+        XCTAssertTrue(rig.model.askQuestion("And now?"))
+        try await eventually { rig.service.requests.count == 2 }
+        rig.model.show(step: 1)
+        rig.service.release()
+        try await eventually { !rig.model.isRequesting }
+        try await ask(rig)
+        XCTAssertNil(rig.service.requests[2].brewSession)
+    }
+
+    func testTheMemoryIsKeptOverATripToTheBackgroundAndTheTypedQuestionIsNot() async throws {
+        let rig = try makeRig([answer(memory: "c2VhbGVkMQ"), answer()])
+        try await ask(rig, "First?")
+        let draft = BrewQuestionDraft()
+        draft.replace(with: "Half typed")
+        for phase in [ScenePhase.inactive, .background, .inactive, .active] {
+            TutorialScreen.sceneChanged(to: phase, question: draft)
+        }
+        XCTAssertEqual(draft.text, "")
+        XCTAssertEqual(rig.model.questionAnswers[0], .text("Warm the cup first."))
+        try await ask(rig, "Second?")
+        XCTAssertEqual(rig.service.requests[1].memory, "c2VhbGVkMQ")
+    }
+
     func testThreeAsksPerStepWhateverTheOutcomeAndReturningGivesNoNewOnes() async throws {
         let rig = try makeRig([.failure(.transport(.notConnectedToInternet)), .success(.refused(.unusableAnswer)), answer(), answer()])
         XCTAssertEqual(rig.model.questionsLeft, 3)
@@ -521,7 +562,7 @@ final class BrewGuideModelTests: XCTestCase {
             XCTAssertEqual(rig.model.questionsLeft, left)
         }
         XCTAssertFalse(rig.model.offersQuestion)
-        XCTAssertNil(rig.model.creditsLeft)
+        XCTAssertEqual(rig.model.creditsLeft, 39, "the credits stay under the answer")
         rig.model.show(step: 1)
         XCTAssertEqual(rig.model.questionsLeft, 3, "the next step has its own")
         rig.model.show(step: 0)

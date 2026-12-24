@@ -261,3 +261,7 @@ Cost: none (IAM managed policies are free; the AWS-managed key `aws/acm` has no 
 
 ## Addendum (2026-12-21): ADR 0111
 The number is 5 since ADR 0111 (owner, 2026-12-21).
+
+## Addendum (2026-12-24): the app's legal links
+
+Owner decision (2026-12-24): the app's Privacy and Terms links are written in `ios/Config/*.xcconfig`, so the public repository names the site there. Nowhere else changes: the domain checks skip only those two lines, and backlog, issue and pull request texts still do not name it.

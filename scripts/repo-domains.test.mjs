@@ -1,7 +1,8 @@
 // M18-T7 (e): no file outside docs/ and backlog/ names a domain other than the allowed
 // placeholders and the hosts the repo already uses. The owner's site domain reaches prod only
 // through the GitHub environment secret SITE_DOMAIN (ADR 0094 addendum 2); it must never be
-// written into code, tests, scripts, workflows or the site. Run: node --test scripts/repo-domains.test.mjs
+// written into code, tests, scripts, workflows or the site, except the two legal links
+// of the app (`withoutLegalLinks`). Run: node --test scripts/repo-domains.test.mjs
 //
 // What counts as naming a domain:
 // - the host of every `scheme://host` in any tracked text file;
@@ -114,6 +115,15 @@ export function hostsIn(path, text) {
   return [...found];
 }
 
+/**
+ * The app's two legal links are the one place that names the companion site (owner, 2026-12-24, ADR 0094): their
+ * two lines in `ios/Config/*.xcconfig` are not scanned. Every other line of those files is.
+ */
+export function withoutLegalLinks(path, text) {
+  if (!/^ios\/Config\/[^/]+\.xcconfig$/.test(path)) return text;
+  return text.replace(/^CUPMARK_(TERMS|PRIVACY)_URL = .*$/gm, '');
+}
+
 function trackedFiles() {
   return execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
     .split('\0')
@@ -157,9 +167,17 @@ test('no file outside docs/ and backlog/ names a domain other than the placehold
       continue; // a file deleted in the working tree
     }
     if (text.includes('\0')) continue;
-    for (const host of hostsIn(f, text)) if (!allowed(host)) problems.push(`${f}: ${host}`);
+    for (const host of hostsIn(f, withoutLegalLinks(f, text))) if (!allowed(host)) problems.push(`${f}: ${host}`);
   }
   assert.deepEqual(problems, [], 'Unknown domains (use a placeholder under example.org, or add a public host to ALLOWED_HOSTS in a reviewed pull request; never the owner\'s site domain)');
+});
+
+test('only the two legal link lines of the app config are left out of the scan', () => {
+  const line = 'CUPMARK_TERMS_URL = https:/$()/my-new-site.coffee/terms/';
+  assert.equal(withoutLegalLinks('ios/Config/Prod.xcconfig', line), '');
+  assert.equal(withoutLegalLinks('ios/Other/Prod.xcconfig', line), line);
+  const other = 'CUPMARK_API_URL = https:/$()/my-new-site.coffee';
+  assert.equal(withoutLegalLinks('ios/Config/Prod.xcconfig', other), other);
 });
 
 test('the scan finds a new domain in each place it looks, and allows the placeholders', () => {

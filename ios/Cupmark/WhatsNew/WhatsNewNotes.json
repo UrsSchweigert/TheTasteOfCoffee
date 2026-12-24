@@ -479,14 +479,16 @@
     {
       "release": 80,
       "date": "2026-12-22",
+      "requires": "lawyer_preview",
       "tasks": ["M22-T9", "M22-T10", "M22-T11"],
       "lines": ["whats_new.r80.line1", "whats_new.r80.line2"]
     },
     {
       "release": 81,
       "date": "2026-12-22",
+      "requires": "lawyer_preview",
       "tasks": ["M22-T12", "M22-T13", "M22-T14", "M22-T15"],
-      "lines": ["whats_new.r81.line1", "whats_new.r81.line2"]
+      "lines": ["whats_new.r81.line1", "whats_new.r81.line2", "whats_new.r81.line3", "whats_new.r81.line4"]
     },
     {
       "release": 82,
@@ -546,6 +548,12 @@
         "whats_new.r87.line2",
         "whats_new.r87.line3"
       ]
+    },
+    {
+      "release": 88,
+      "date": "2026-12-24",
+      "tasks": ["M15-T68", "M22-T20"],
+      "lines": ["whats_new.r88.line1", "whats_new.r88.line2"]
     }
   ]
 }

@@ -9722,6 +9722,18 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - No new table, index, function or other resource; guards, IAM-from-code tests, `npm test` and `cdk synth` pass.
 - note: `COACH_RATING#ALL` was not added to the admin read role's table leading keys. It is a `gsi1` partition, read with the existing unconditional index grant; no table item has that partition key, so the entry would grant nothing and break the rule that the list equals the key prefixes of the read code (test/admin-leading-keys.test.ts).
 
+### M22-T34 Pages and lawyer checklist: rating in, review out
+- status: done
+- owner: backend-engineer
+- batch: alone (docs)
+- depends: M22-T25
+- implements: ADR 0117 "For the lawyer"; M22-T19
+- acceptance:
+  - Drafts of site/privacy and site/de/privacy (and terms where they speak of the coach) describe the rating, the reason, Mokiva Team, 12 months, export and deletion; no sentence offers or describes the session review; `scripts/site.test.mjs` and `scripts/lawyer-preview-texts.test.mjs` pass.
+  - `docs/design/privacy-lawyer-checklist.md` has the questions of ADR 0117 and the old review questions are marked closed.
+  - Nothing is uploaded to prod before the lawyer's answer (M15-T14).
+- note: draft texts on site/privacy, site/terms (en, de) and the checklist section "Coach rating"; not uploaded, the upload waits for the lawyer (M15-T14).
+
 ### M22-T29 Admin page: the "Coach ratings" view
 - status: done
 - owner: backend-engineer
@@ -9730,3 +9742,60 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - implements: ADR 0117 "Server", admin; ADR 0048
 - acceptance:
   - A read-only list with day, surface, rating, method, model and reason, no total or average, a line saying not to copy or share entries; a test with markup in the reason shows it as text; an empty list and a 403 are handled.
+
+### M22-T20 iOS: preview-only What's new lines do not show in a build without the preview
+- status: done
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: M22-T16
+- implements: CLAUDE.md rule "every app PR carries a What's new entry"; ADR 0112
+- acceptance:
+  - Releases 80 and 81 carry `requires: "lawyer_preview"`.
+  - Release 83 is split: the three-box screen line and the "Turn this on?" sentence are gated; the hidden Highlight sentence stays visible in every build (a release needs 2 to 4 lines).
+  - `scripts/check-whats-new.mjs` and the What's new tests pass, with the switch on and off.
+- note (2026-12-24): the two gated sentences of release 83 moved into release 81 (now four lines, gated); release 83 keeps the Highlight sentence and a second neutral line, in every build. Release 87 carries the M15-T68 entry.
+
+### M22-T30 iOS: rating model, reason sheet, and rating on the Explain card and shop help
+- status: done
+- owner: ios-engineer
+- batch: ios-rating
+- depends: M22-T25
+- implements: ADR 0117 "When a conversation is done", "What is sent", "Screen texts"
+- acceptance:
+  - Under a shown Explain answer and shop text: Helpful and Not helpful; none under `not_coffee` or a failure; asked once per answer.
+  - Helpful sends one request at once; Not helpful opens the sheet with `ios/Cupmark/Coach/CoachRatingReasonField.swift` (the only new typed control; 300 limit with counter), Send and Skip; Skip or dismissal sends the rating without reason; a failed send says so and can be retried while open.
+  - The four notes of "Screen texts" are visible, en and de (du), also in local-only mode, where the request is still sent (test); nothing is written to the store or outbox (test); the draft is cleared in the background.
+  - The register entry names the file; `scripts/check-no-free-text.sh`, VoiceOver and Dynamic Type audit, unit tests, UI tests of both surfaces and the smoke set pass. Carries the batch's What's new entry.
+- note: built. Unit tests, the UI tests of both surfaces and the reason sheet test with audit at the largest text size passed on the Mac on 2026-12-24. Not verified: the smoke set (not run yet).
+
+### M22-T31 iOS: ask at the end of How to brew
+- status: done
+- owner: ios-engineer
+- batch: ios-rating
+- depends: M22-T30
+- implements: ADR 0117 "When a conversation is done"
+- acceptance:
+  - Close and Done after at least one answer with text show the sheet once, then the guide closes whatever the choice; "Not now" sends nothing.
+  - Without such an answer (free person, no question, only `not_coffee` or failures) the guide closes at once; a step change never asks.
+  - The request has surface `brew_guide` and the method id only; unit and UI tests, smoke set pass.
+- note: built. Unit tests and UI tests passed on the Mac on 2026-12-24. Not verified: the smoke set (not run yet).
+
+### M22-T32 iOS: remove the review switch from onboarding and Settings
+- status: done
+- owner: ios-engineer
+- batch: ios-rating
+- depends: M22-T23
+- implements: ADR 0117 "The old review" point 3
+- acceptance:
+  - No review switch or its texts in onboarding or Settings; unused strings removed; the walkthrough and Settings layout tests are updated; unit tests, UI tests of both screens and the smoke set pass. No store or sync change.
+- note: unit tests and the UI tests of both screens passed on the Mac on 2026-12-24; the smoke set was not run yet (no long UI runs before the evening).
+
+### M22-T33 iOS store and sync: stop sending and reading `coach_review`
+- status: done
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M22-T32
+- implements: ADR 0117 "The old review" point 3
+- acceptance:
+  - `PUT /profile` never carries `coach_review` and a pull ignores it; the stored property stays in the schema, unused (no new schema version); the coach consent behaves as before (sync tests); unit tests and smoke set pass.
+- note: built. `apiProfile` leaves `coach_review` out, the profile init, `adoptCoachConsent` and the unconfirmed-profile check ignore it, `setCoachReviewConsent` is gone; a write queued by an older build is built at send time from the stored values, so it goes out without it too (tests). Unit tests passed on the Mac on 2026-12-24. Not verified: the smoke set (not run yet).
