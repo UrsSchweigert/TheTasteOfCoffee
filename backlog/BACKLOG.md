@@ -3644,7 +3644,7 @@ Owner decisions, 2026-12-22: (1) the person may ask up to 2 follow-up questions 
   - The brew case set has follow-ups in en and de: "and if it still fails?" after an equipment question, a second follow-up, off-topic, health and orders as follow-ups, an injection in an earlier question, a follow-up asking to repeat the earlier question; the offline tests and `--dry-run` build every case and print the worst-case cost with the 0.0055 USD calls; CI makes no model call.
 
 ### M15-T66 Docs: public privacy, terms and home pages for the one guide and the memory
-- status: todo
+- status: blocked (texts written 2026-12-24; waits for the lawyer, M15-T14; no site upload to prod before that)
 - owner: contract-keeper
 - batch: alone (docs)
 - depends: M15-T58, M15-T67

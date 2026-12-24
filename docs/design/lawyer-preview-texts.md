@@ -1,6 +1,6 @@
 # Lawyer preview: the texts (M22-T2)
 
-Texts in English and German for the dev-stage lawyer preview (ADR 0112, 0113, 0114; the number is 5, ADR 0111). Docs only: nothing here is in the app, the site or the contract yet. **Every line is a proposal, the lawyer approves** (M20-T11, M22-T18). The title, the mission, the five lines, the three boxes, the AI terms and the buttons are the owner-confirmed drafts of 2026-12-21; the other lines are written in the same tone. The app is called Mokiva. German uses "du". The word is "Mokiva Team", never "operator".
+Texts in English and German for the dev-stage lawyer preview (ADR 0112, 0113, 0114; the number is 5, ADR 0111). Unless a section says that its words are in the app, nothing here is in the app, the site or the contract yet. **Every line is a proposal, the lawyer approves** (M20-T11, M22-T18). The title, the mission, the five lines, the three boxes, the AI terms and the buttons are the owner-confirmed drafts of 2026-12-21; the other lines are written in the same tone. The app is called Mokiva. German uses "du". The word is "Mokiva Team", never "operator".
 
 Each row has a stable key. M22-T9 to T15 use the key as the string catalogue key (prefix `consent.` for onboarding and Settings, `aiterms.` for the AI terms). `scripts/lawyer-preview-texts.test.mjs` checks that every key has an English and a German text.
 
