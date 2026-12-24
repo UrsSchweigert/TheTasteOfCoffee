@@ -1642,48 +1642,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 
 Order: T30, T41 (contract), T31, T32, T42 (backend), T33, T43 (infra), T34 to T37 and T44 (page), T38 (dev), T39 (human). T40 waits for the contributor work.
 
-### M8-T34 Admin page: the "Coffees" table
-- status: todo
-- owner: backend-engineer (plain HTML and TypeScript, as M4-T40)
-- batch: admin-coffees
-- depends: M8-T32
-- implements: ADR 0118 points 2, 3, 6 to 8 and 11
-- acceptance:
-  - A view "Coffees" in the menu: picture, name, maker, shown, review, brews, testers; all pages are loaded on opening; on a phone each row is a card.
-  - Without `counts` both cells read "fewer than 5" (test); with counts the run day is shown.
-  - Filters and sort are selects only; the view has no `input` or `textarea` (test).
-  - Texts are set with `textContent` (test with markup in a name); Open Food Facts and CoffeeDB text carry their source.
-  - Thumbnails load only for rows on screen, at most four at a time; no picture shows a placeholder (tests). Vitest with jsdom; no external script.
-
-### M8-T35 Admin page: hide and block from the table
-- status: todo
-- owner: backend-engineer
-- batch: admin-coffees
-- depends: M8-T34
-- implements: ADR 0118 point 10; ADR 0048
-- acceptance:
-  - Each row offers the other shown states with the reason select, using the existing `bean_states` dry run, dialog and confirm; after success the row shows the new state (test). There is no delete control.
-
-### M8-T36 Admin page: add and edit a coffee
-- status: todo
-- owner: backend-engineer
-- batch: admin-coffees
-- depends: M8-T34, M8-T33
-- implements: ADR 0118 point 9; ADR 0060; ADR 0069 point 1
-- acceptance:
-  - "Add coffee" and "Edit" open one form: barcode (digits, the contract's pattern), name, maker as a select or a new maker's name, properties as pick lists; these three are the only typed inputs and their limits hold (test).
-  - Prefill follows ADR 0118 point 9 and never uses Open Food Facts text (test). Dry run, then confirm; a stale revision is said and reloaded; a CoffeeDB bean has no "Edit" (tests).
-  - A saved new coffee appears in the table after the reload. If the pull request passes about 400 changed lines, the new-maker part is split off as its own task.
-
-### M8-T37 Admin page: publish and unpublish
-- status: todo
-- owner: backend-engineer
-- batch: admin-coffees
-- depends: M8-T36
-- implements: ADR 0118 points 7 and 9; ADR 0069 points 1 and 2
-- acceptance:
-  - A draft or changed entry has "Publish", a published one "Unpublish", each with dry run and confirmation; the dialog says unpublishing keeps the properties and that hiding is a separate action; the review column updates (tests).
-
 ### M8-T38 Dev: deploy the Coffees screen
 - status: todo
 - owner: infra-engineer (run by the Mac lead under ADR 0054)

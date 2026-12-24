@@ -132,7 +132,7 @@ describe('parsers refuse what the contract does not have', () => {
     expect(parseContributionPage({ items: [contribution({ barcode: '12345' })] })).toBeUndefined();
     expect(parseContributionPage({ items: [contribution({ name: 'x'.repeat(81) })] })).toBeUndefined();
     expect(parseContributionPage({ items: [contribution({ maker: 'x'.repeat(61) })] })).toBeUndefined();
-    expect(parseContributionPage({ items: [contribution({ vocabulary_version: 8 })] })).toBeUndefined();
+    expect(parseContributionPage({ items: [contribution({ vocabulary_version: 9 })] })).toBeUndefined();
     expect(parseContributionPage({ items: [contribution({ attributes: { process: 'fried' } })] })).toBeUndefined();
     expect(parseContributionPage({ items: [contribution({ attributes: { colour: 'red' } })] })).toBeUndefined();
     expect(parseContributionPage({ items: [contribution({ photo_ids: [B1, B1, B1, B1] })] })).toBeUndefined();

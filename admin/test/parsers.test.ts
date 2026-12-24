@@ -9,7 +9,7 @@ const threshold = { setting_id: 'daily_cap', value: 5, minimum: 1, maximum: 10 }
 describe('the write and read parsers of M4-T40a', () => {
   it('accept the contract shapes', () => {
     expect(parseDryRun(dry)?.confirmation_id).toBe(CONF);
-    expect(parseApplied({ audit_id: CONF, created_id: CONF, run_id: CONF })).toEqual({ audit_id: CONF });
+    expect(parseApplied({ audit_id: CONF, created_id: CONF, run_id: CONF })).toEqual({ audit_id: CONF, created_id: CONF });
     expect(parsePlacementCounters({ items: [row] })).toHaveLength(1);
     expect(parseThresholdList({ items: [threshold] })).toHaveLength(1);
   });
