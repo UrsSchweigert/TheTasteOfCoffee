@@ -181,6 +181,7 @@ const INDEX_EXPORTS: readonly string[] = [
   'WriteConflictError',
   'adminAccountPk',
   'adminClosedKey',
+  'adminCoffeeKey',
   'adminConfirmationKey',
   'adminTombstoneKey',
   'aggregateAllKey',

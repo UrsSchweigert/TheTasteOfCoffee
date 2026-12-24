@@ -110,6 +110,8 @@ export const PREFIX = {
   /** The curated makers and the curated entry drafts, one partition each (ADR 0069). Our ids and the admins' typed text only. */
   curatedMakers: 'CURATED_MAKERS',
   curatedEntries: 'CURATED_ENTRIES',
+  /** The directory of all coffees for the admin list (ADR 0118 point 5). */
+  adminCoffees: 'ADMIN_COFFEES',
   /** One trusted contributor's submission and its photo records (ADR 0069 point 5). */
   contribution: 'CONTRIBUTION#',
   /** One method's tutorial: its published item, its draft and a copy of every published revision (ADR 0092 point 2). */
@@ -1063,6 +1065,11 @@ export function curatedMakerKey(makerId: string): Key {
 /** `CURATED_ENTRIES` / `<beanId>`: one bean's curated entry (the draft, and the revision counter). */
 export function curatedEntryKey(beanId: string): Key {
   return { pk: PREFIX.curatedEntries, sk: id(beanId, 'bean id') };
+}
+
+/** `ADMIN_COFFEES` / `<beanId>`: one row per bean for the admin's coffee list (ADR 0118 point 5). The key is all it holds. */
+export function adminCoffeeKey(beanId: string): Key {
+  return { pk: PREFIX.adminCoffees, sk: id(beanId, 'bean id') };
 }
 
 /** The partitions of the curated makers and entries, for the A to Z reads. */

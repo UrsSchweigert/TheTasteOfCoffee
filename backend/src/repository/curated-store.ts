@@ -49,6 +49,7 @@ import { CorruptItemError, InvalidCursorError, InvalidValuesError } from './erro
 import { CuratedTextError, curatedMakerName, curatedName } from './curated-text.ts';
 import {
   PREFIX,
+  adminCoffeeKey,
   barcodeKey,
   beanMetaKey,
   canonicalBarcode,
@@ -635,6 +636,8 @@ export class CuratedStore {
     if (CuratedStore.#pictureRefused(input, existingEntry)) return { kind: 'invalid' };
     const imageId = input.removePicture === true ? undefined : (input.imageId ?? existingEntry?.imageId);
     items.push(this.#entryPut({ input, maker, name: draft.name, beanId, entryBarcode, imageId, revision, existingEntry, at: draft.at }));
+    // The bean appears on the admin's coffee list at once (ADR 0118 point 5). The item is its key, so writing it again changes nothing.
+    items.push({ Put: { TableName: this.#table, Item: { ...adminCoffeeKey(beanId) } } });
 
     let deletePhotoIds: readonly string[] = [];
     if (contribution !== undefined) {

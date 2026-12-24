@@ -48,6 +48,8 @@ export interface AggregateItem {
   /** The unit of `sum` and `sum_of_squares`: quarter beans (4 per bean). */
   readonly score_units_per_bean: number;
   readonly raters: number;
+  /** Counted brews of the bean (ADR 0118 point 4). On `AGG#ALL` only; an item written before it has none. */
+  readonly brews?: number;
   readonly criteria: Readonly<Record<Criterion, CriterionTotals>>;
   readonly intensities: Readonly<Partial<Record<IntensityDimension, Readonly<Partial<Record<IntensityLevel, number>>>>>>;
   readonly notes: Readonly<Partial<Record<FlavourNote, number>>>;

@@ -106,6 +106,7 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
       ['TableGet', ['dynamodb:GetItem']],
       ['TableWrite', ['dynamodb:DeleteItem', 'dynamodb:PutItem']],
       ['TableBeanPut', ['dynamodb:PutItem']],
+      ['TableDirectoryPut', ['dynamodb:PutItem']],
       ['TableCheck', ['dynamodb:ConditionCheckItem']],
     ]);
     for (const s of own) {
@@ -118,6 +119,7 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
     expect(keysOf(by('TableGet'))).toEqual(['ADMIN_CONFIRM#*', 'ADMIN_CLOSED#*', 'MODERATED_BEANS', 'CONFIG#PLACEMENTS', 'CONFIG#THRESHOLDS', 'AUDIT#*', 'AUDIT_SUBJECT#*', 'BEAN#*']);
     expect(keysOf(by('TableWrite'))).toEqual(['ADMIN_CONFIRM#*', 'ADMIN_CLOSED#*', 'MODERATED_BEANS', 'CONFIG#PLACEMENTS', 'CONFIG#THRESHOLDS', 'AUDIT#*', 'AUDIT_SUBJECT#*']);
     expect(keysOf(by('TableBeanPut'))).toEqual(['BEAN#*']);
+    expect(keysOf(by('TableDirectoryPut'))).toEqual(['ADMIN_COFFEES']);
     expect(keysOf(by('TableCheck'))).toEqual(['BEAN#*', 'MODERATED_BEANS']);
     expect([...ADMIN_WRITE_OWN_KEYS, ...ADMIN_WRITE_BEAN_KEYS]).toEqual(keysOf(by('TableGet')));
     expect([...ADMIN_WRITE_CHECK_KEYS]).toEqual(keysOf(by('TableCheck')));

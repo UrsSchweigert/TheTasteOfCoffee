@@ -80,7 +80,7 @@ describe.each(STAGES)('stage %s', (stage) => {
     const role = ofType('AWS::IAM::Role').find(([, r]) => r.Properties.RoleName === `cupmark-${stage}-nightly-aggregates`)?.[1];
     if (role === undefined) throw new Error('nightly role missing');
     expect(ssmStatements(role).map((s) => s.Sid)).toEqual(['SharingSwitch', 'ShelfStatsSwitch']);
-    expect(statementsOf(role).map((s) => s.Sid)).toEqual(['Logs', 'ScanTable', 'WriteAggregates', 'WriteAudit', 'SharingSwitch', 'WriteShelfStats', 'ShelfStatsSwitch']);
+    expect(statementsOf(role).map((s) => s.Sid)).toEqual(['Logs', 'ScanTable', 'WriteAggregates', 'WriteCoffeeDirectory', 'WriteAudit', 'SharingSwitch', 'WriteShelfStats', 'ShelfStatsSwitch']);
     const scan = statementsOf(role).find((s) => s.Sid === 'ScanTable');
     expect(scan).toMatchObject({ Action: 'dynamodb:Scan' });
     expect(JSON.stringify(scan?.Resource)).not.toContain('index');

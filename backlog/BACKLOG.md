@@ -1642,19 +1642,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 
 Order: T30, T41 (contract), T31, T32, T42 (backend), T33, T43 (infra), T34 to T37 and T44 (page), T38 (dev), T39 (human). T40 waits for the contributor work.
 
-### M8-T31 Store: brews per bean and the coffee directory
-- status: todo
-- owner: backend-engineer
-- batch: alone (store)
-- depends: M8-T30
-- implements: ADR 0118 points 4 and 5; ADR 0035; CLAUDE.md invariants 4 and 5
-- acceptance:
-  - The nightly job writes `brews` (counted brews) on `AGG#ALL`; an item without the field still parses; rankings, community and top-recipe answers are unchanged (tests).
-  - The nightly job writes one `ADMIN_COFFEES` / `<beanId>` row for each bean that has none, and nothing when all exist; the row holds no user id and no other data (tests, DynamoDB Local).
-  - Saving a curated entry writes the bean's row in the same transaction (test).
-  - The IAM key lists of the nightly and admin write roles gain `ADMIN_COFFEES` in the same pull request, so a deploy of this code alone does not fail (template test). No new table, index or function.
-  - docs/05 Data model updated. `npm test` in `backend/` and `infra/`, `cdk synth`.
-
 ### M8-T32 Backend: the coffee list route and catalogue pictures
 - status: todo
 - owner: backend-engineer

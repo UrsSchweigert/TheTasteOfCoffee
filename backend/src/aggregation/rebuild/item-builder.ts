@@ -48,6 +48,7 @@ function users<K>(map: Map<K, Set<string>>, key: K): Set<string> {
 export class ItemBuilder {
   readonly #criteria = new Map<Criterion, WeightedAccumulator>(CRITERIA.map((c) => [c, new WeightedAccumulator()]));
   readonly #raters = new Set<string>();
+  #brews = 0;
   readonly #intensities = new Map<string, number>();
   readonly #intensityRaters = new Map<IntensityDimension, Set<string>>();
   readonly #notes = new Map<FlavourNote, number>();
@@ -62,6 +63,7 @@ export class ItemBuilder {
   add(cup: CountedCup, weight: number): void {
     for (const criterion of CRITERIA) this.#criteria.get(criterion)?.add(weight, cup.units[criterion]);
     this.#raters.add(cup.userId);
+    this.#brews += 1;
     for (const dimension of INTENSITY_DIMENSIONS) {
       const level = cup.intensities[dimension];
       if (level === undefined) continue;
@@ -147,6 +149,7 @@ export class ItemBuilder {
       weight_denominator: WEIGHT_DENOMINATOR,
       score_units_per_bean: SCORE_UNITS_PER_BEAN,
       raters: this.#raters.size,
+      ...(method === undefined ? { brews: this.#brews } : {}),
       criteria,
       intensities,
       notes,

@@ -26,6 +26,8 @@ export const ADMIN_WRITE_OWN_KEYS: readonly string[] = [
 ];
 /** The bean items: read, checked in a transaction, and rewritten whole by the confirmation of a `suggest_verify` proposal. Never deleted. */
 export const ADMIN_WRITE_BEAN_KEYS: readonly string[] = ['BEAN#*'];
+/** The coffee directory (ADR 0118 point 5): a saved curated entry puts its bean's row in the same transaction. Put only. */
+export const ADMIN_WRITE_DIRECTORY_KEYS: readonly string[] = ['ADMIN_COFFEES'];
 /** The keys a `ConditionCheckItem` in a transaction names: the bean (it must exist) and the moderation list. */
 export const ADMIN_WRITE_CHECK_KEYS: readonly string[] = ['BEAN#*', 'MODERATED_BEANS'];
 
@@ -87,6 +89,12 @@ export class CupmarkAdminWrite extends Construct {
           actions: ['dynamodb:PutItem'],
           resources: [tableArn],
           conditions: onKeys(ADMIN_WRITE_BEAN_KEYS),
+        }),
+        new iam.PolicyStatement({
+          sid: 'TableDirectoryPut',
+          actions: ['dynamodb:PutItem'],
+          resources: [tableArn],
+          conditions: onKeys(ADMIN_WRITE_DIRECTORY_KEYS),
         }),
         new iam.PolicyStatement({
           sid: 'TableCheck',

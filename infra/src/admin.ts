@@ -63,6 +63,7 @@ export const ADMIN_READ_INDEX_ACTIONS = ['dynamodb:Query'] as const;
  * list and the code disagree. The index statement has no such condition (the key is that of the index).
  */
 export const ADMIN_READ_LEADING_KEYS: readonly string[] = [
+  'ADMIN_COFFEES*',
   'AUDIT#*',
   'AUDIT_SUBJECT#*',
   'BARCODE#*',

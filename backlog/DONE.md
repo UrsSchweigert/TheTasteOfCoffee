@@ -9843,3 +9843,17 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - `adminGetPhoto` also serves a picture stored under `catalogue/` (description only).
   - The register gets only new paths on existing entries, no new entry or exception; the register check, `lint-admin.mjs` and `scripts/check-no-free-text.sh` pass. Generated types are updated; the new operation is listed as contract-only in the backend and infra route tests until M8-T32 and T33.
 - note: done 2026-12-24 (admin contract 0.19.0, additive). The operation is in `NOT_YET_SERVED` of `backend/test/admin/route-table.test.ts`; M8-T32 removes it. The infra tests have no list of unrouted admin operations, so none was added.
+
+### M8-T31 Store: brews per bean and the coffee directory
+- status: done
+- owner: backend-engineer
+- batch: alone (store)
+- depends: M8-T30
+- implements: ADR 0118 points 4 and 5; ADR 0035; CLAUDE.md invariants 4 and 5
+- acceptance:
+  - The nightly job writes `brews` (counted brews) on `AGG#ALL`; an item without the field still parses; rankings, community and top-recipe answers are unchanged (tests).
+  - The nightly job writes one `ADMIN_COFFEES` / `<beanId>` row for each bean that has none, and nothing when all exist; the row holds no user id and no other data (tests, DynamoDB Local).
+  - Saving a curated entry writes the bean's row in the same transaction (test).
+  - The IAM key lists of the nightly and admin write roles gain `ADMIN_COFFEES` in the same pull request, so a deploy of this code alone does not fail (template test). No new table, index or function.
+  - docs/05 Data model updated. `npm test` in `backend/` and `infra/`, `cdk synth`.
+- note: done 2026-12-24. The nightly role writes ADMIN_COFFEES by BatchWriteItem only, the admin write role by PutItem only; the admin read list gained ADMIN_COFFEES* here, because the curated store it loads now builds that key. Not deployed.

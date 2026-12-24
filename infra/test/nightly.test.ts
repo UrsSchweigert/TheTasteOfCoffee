@@ -113,7 +113,7 @@ describe.each(STAGES)('stage %s, default settings', (stage) => {
   it('has a role with exactly the log and table statements, on the table ARN only, and the boundary', () => {
     const policies = role?.Properties.Policies as { PolicyDocument: { Statement: Statement[] } }[];
     const statements = policies.flatMap((p) => p.PolicyDocument.Statement);
-    expect(statements.map((s) => s.Sid)).toEqual(['Logs', 'ScanTable', 'WriteAggregates', 'WriteAudit', 'SharingSwitch', 'WriteShelfStats', 'ShelfStatsSwitch']);
+    expect(statements.map((s) => s.Sid)).toEqual(['Logs', 'ScanTable', 'WriteAggregates', 'WriteCoffeeDirectory', 'WriteAudit', 'SharingSwitch', 'WriteShelfStats', 'ShelfStatsSwitch']);
     // Scan carries no key, so it has no key condition; exactly the table ARN (no index, no stream).
     expect(statements[1]).toEqual({ Sid: 'ScanTable', Effect: 'Allow', Action: 'dynamodb:Scan', Resource: { 'Fn::GetAtt': [tableId, 'Arn'] } });
     // Writes: only BEAN# and RANK# partitions (DeleteItem and PutItem stay: batch sub-requests are authorised against them).
@@ -124,8 +124,16 @@ describe.each(STAGES)('stage %s, default settings', (stage) => {
       Resource: { 'Fn::GetAtt': [tableId, 'Arn'] },
       Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['BEAN#*', 'RANK#*'] } },
     });
-    // The run's audit record (M4-T35): a put into AUDIT#<month>, no delete, no batch write.
+    // The coffee directory (ADR 0118 point 5): batched puts into its one partition.
     expect(statements[3]).toEqual({
+      Sid: 'WriteCoffeeDirectory',
+      Effect: 'Allow',
+      Action: 'dynamodb:BatchWriteItem',
+      Resource: { 'Fn::GetAtt': [tableId, 'Arn'] },
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['ADMIN_COFFEES'] } },
+    });
+    // The run's audit record (M4-T35): a put into AUDIT#<month>, no delete, no batch write.
+    expect(statements[4]).toEqual({
       Sid: 'WriteAudit',
       Effect: 'Allow',
       Action: 'dynamodb:PutItem',

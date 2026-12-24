@@ -30,6 +30,8 @@ export const AggregateBody = z
     // Absent on an item written before M2-T134: it decodes, so the rebuild can replace it, and is never served.
     score_units_per_bean: Count.optional(),
     raters: Count,
+    // On `AGG#ALL` only, and absent on an item written before ADR 0118.
+    brews: Count.optional(),
     criteria: z.record(Criterion, CriterionTotals),
     intensities: z.partialRecord(Dimension, z.partialRecord(IntensityLevelSchema, Count)),
     notes: z.partialRecord(FlavourNoteSchema, Count),
@@ -44,6 +46,7 @@ export const AggregateBody = z
   })
   .superRefine((item, context) => {
     if ((item.kind === 'method') !== (item.method !== undefined)) context.addIssue({ code: 'custom', message: 'method is present exactly when kind is method' });
+    if (item.kind === 'method' && item.brews !== undefined) context.addIssue({ code: 'custom', message: 'brews is on the all-methods item only' });
     for (const parameter of AGGREGATE_PARAMETER_IDS) {
       const buckets = item.histograms[parameter];
       if (buckets === undefined) continue;
@@ -94,8 +97,8 @@ function withoutKeyAttributes(item: Record<string, unknown>): Record<string, unk
 export function parseAggregateBody(value: unknown): FoundAggregateItem | undefined {
   const parsed = AggregateBody.safeParse(value);
   if (!parsed.success) return undefined;
-  const { method, score_units_per_bean: units, ...rest } = parsed.data;
-  return { ...rest, ...(method === undefined ? {} : { method }), ...(units === undefined ? {} : { score_units_per_bean: units }) };
+  const { method, score_units_per_bean: units, brews, ...rest } = parsed.data;
+  return { ...rest, ...(method === undefined ? {} : { method }), ...(units === undefined ? {} : { score_units_per_bean: units }), ...(brews === undefined ? {} : { brews }) };
 }
 
 /** The aggregate a stored item holds, split from its key and type attributes, or undefined if it does not decode. */

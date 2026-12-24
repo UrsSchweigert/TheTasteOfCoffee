@@ -40,6 +40,9 @@ export const NIGHTLY_WRITE_PARTITIONS = ['BEAN#*', 'RANK#*'] as const;
  * append-only, so no delete and no batch write. A run is not about an account and is not a
  * once-a-day record, so `AUDIT_SUBJECT#` and `AUDIT_ONCE#` are not needed (and not matched).
  */
+/** The coffee directory of the admin list (ADR 0118 point 5): missing rows are put in batches, never deleted. */
+export const NIGHTLY_DIRECTORY_ACTIONS = ['dynamodb:BatchWriteItem'] as const;
+export const NIGHTLY_DIRECTORY_PARTITIONS = ['ADMIN_COFFEES'] as const;
 export const NIGHTLY_AUDIT_ACTIONS = ['dynamodb:PutItem'] as const;
 export const NIGHTLY_AUDIT_PARTITIONS = ['AUDIT#*'] as const;
 
@@ -103,6 +106,12 @@ export class CupmarkNightly extends Construct {
           // Only the partitions the rebuild owns: BEAN#<id> (AGG# items) and RANK#<facet>. Never
           // USER#, DELETED# or BARCODE#. Key prefixes are in backend/src/repository/keys.ts.
           conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...NIGHTLY_WRITE_PARTITIONS] } },
+        }),
+        new iam.PolicyStatement({
+          sid: 'WriteCoffeeDirectory',
+          actions: [...NIGHTLY_DIRECTORY_ACTIONS],
+          resources: [data.table.tableArn],
+          conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...NIGHTLY_DIRECTORY_PARTITIONS] } },
         }),
         new iam.PolicyStatement({
           sid: 'WriteAudit',

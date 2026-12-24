@@ -88,6 +88,7 @@ type Scanned =
   | { readonly kind: 'top'; readonly key: Key; readonly body: TopBodyValue | undefined }
   | { readonly kind: 'aggregate'; readonly key: Key; readonly body: FoundAggregateItem | undefined }
   | { readonly kind: 'ranking'; readonly key: Key; readonly body: RankingBodyValue | undefined }
+  | { readonly kind: 'listed'; readonly beanId: string }
   | { readonly kind: 'skip' };
 
 const SKIP: Scanned = { kind: 'skip' };
@@ -225,6 +226,7 @@ function classify(raw: unknown, rule: SharingRule | undefined): Scanned {
     const facet = parseRankingPk(pk);
     return { kind: 'ranking', key, body: decoded !== undefined && facet !== undefined && decoded.body.run_day === sk ? decoded.body : undefined };
   }
+  if (pk === PREFIX.adminCoffees) return { kind: 'listed', beanId: sk };
   // BARCODE#, DELETED# (account tombstones), counters and every other partition: skipped.
   return SKIP;
 }
@@ -326,6 +328,8 @@ export interface ScanAndRebuildOptions {
 export interface ScanAndRebuild {
   readonly result: RebuildResult;
   readonly existing: ExistingAggregates;
+  /** Beans without a row in `ADMIN_COFFEES`, sorted (ADR 0118 point 5). */
+  readonly unlistedBeanIds: readonly string[];
   readonly itemsScanned: number;
   /** Bean `META` items seen. */
   readonly beansSeen: number;
@@ -367,6 +371,7 @@ export async function scanAndRebuild(client: DynamoDBDocumentClient, tableName: 
   const rule: SharingRule | undefined = options.sharing === true ? { runTimeMs: options.runTimeMs } : undefined;
   const beans: Bean[] = [];
   const found = new FoundCollector();
+  const listed = new Set<string>();
   /** Every partition key any segment has opened (open or finished). A key can be opened once: a second opening, in the same or another segment, means it would be judged in two halves. */
   const claimed = new Set<string>();
   let itemsScanned = 0;
@@ -404,6 +409,7 @@ export async function scanAndRebuild(client: DynamoDBDocumentClient, tableName: 
         if (scanned.kind !== 'profile' && scanned.kind !== 'shelf' && scanned.kind !== 'brew') {
           found.add(scanned);
           if (scanned.kind === 'bean') beans.push(scanned.bean);
+          else if (scanned.kind === 'listed') listed.add(scanned.beanId);
           continue;
         }
         let partition = current;
@@ -440,5 +446,6 @@ export async function scanAndRebuild(client: DynamoDBDocumentClient, tableName: 
     failed = true;
     throw error;
   }
-  return { result: rebuilder.finish(beans), existing: found.existing(), itemsScanned, beansSeen: beans.length, peakRetainedBrews: peak, segments };
+  const unlistedBeanIds = beans.map((bean) => bean.bean_id).filter((beanId) => !listed.has(beanId)).sort();
+  return { result: rebuilder.finish(beans), existing: found.existing(), unlistedBeanIds, itemsScanned, beansSeen: beans.length, peakRetainedBrews: peak, segments };
 }

@@ -58,6 +58,7 @@ const FIXED_KEYS = [
   'brews_counted',
   'brews_orphaned',
   'brews_seen',
+  'directory_added',
   'dry_run',
   'duration_ms',
   'items_deleted',
@@ -272,6 +273,7 @@ describe('fail closed', () => {
           writes += 1;
           return Promise.reject(new Error('must not be called'));
         },
+        addToCoffeeDirectory: () => Promise.reject(new Error('must not be called')),
       }),
     });
     await expect(h.run()).rejects.toThrow('scan down');
