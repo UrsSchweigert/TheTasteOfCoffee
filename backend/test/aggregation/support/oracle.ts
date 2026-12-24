@@ -253,7 +253,10 @@ class Item {
   readonly buckets = new Map<string, Rat>();
   readonly bucketRaters = new Map<string, Set<string>>();
 
+  private brews = 0;
+
   add(cup: Cup, weight: Rat): void {
+    this.brews += 1;
     const { brew } = cup.row;
     const rating = brew.values.rating;
     this.raters.add(cup.user);
@@ -326,6 +329,7 @@ class Item {
       weight_denominator: WEIGHT_DENOMINATOR,
       score_units_per_bean: SCORE_UNITS_PER_BEAN,
       raters: this.raters.size,
+      ...(method === undefined ? { brews: this.brews } : {}),
       criteria,
       intensities,
       notes,

@@ -9,8 +9,10 @@ import { readAggregate, readAggregates, readTopAggregate } from './aggregate-rea
 import type { AggregateRead, BeanAggregateRead, TopRead } from './aggregate-read.ts';
 import { isModerated } from './moderation-read.ts';
 import { readRankingList } from './ranking-read.ts';
+import { adminCoffeeKey } from './keys.ts';
 import type { RankingFacet } from './keys.ts';
 import { replaceAggregates } from './aggregate-write.ts';
+import { sendAll } from './batch-write.ts';
 import type { WriteReport } from './aggregate-write.ts';
 import { InvalidCursorError, InvalidValuesError } from './errors.ts';
 import type { ExistingAggregates } from './existing-aggregates.ts';
@@ -76,6 +78,14 @@ export class AggregateRepository {
     runDay: string,
   ): Promise<WriteReport> {
     return replaceAggregates(this.#client, this.#table, this.#sleep, existing, next, runDay);
+  }
+
+  /**
+   * Writes a row of the coffee directory (`ADMIN_COFFEES`, ADR 0118 point 5) for each of these beans: the key alone. The caller
+   * passes only beans without one; a repeat writes the same item. In batches of their own (the role's key condition).
+   */
+  public async addToCoffeeDirectory(beanIds: readonly string[]): Promise<void> {
+    await sendAll(this.#client, this.#table, this.#sleep, beanIds.map((beanId) => ({ PutRequest: { Item: { ...adminCoffeeKey(beanId) } } })));
   }
 
   /**

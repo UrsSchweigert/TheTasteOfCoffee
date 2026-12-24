@@ -1642,43 +1642,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 
 Order: T30, T41 (contract), T31, T32, T42 (backend), T33, T43 (infra), T34 to T37 and T44 (page), T38 (dev), T39 (human). T40 waits for the contributor work.
 
-### M8-T31 Store: brews per bean and the coffee directory
-- status: todo
-- owner: backend-engineer
-- batch: alone (store)
-- depends: M8-T30
-- implements: ADR 0118 points 4 and 5; ADR 0035; CLAUDE.md invariants 4 and 5
-- acceptance:
-  - The nightly job writes `brews` (counted brews) on `AGG#ALL`; an item without the field still parses; rankings, community and top-recipe answers are unchanged (tests).
-  - The nightly job writes one `ADMIN_COFFEES` / `<beanId>` row for each bean that has none, and nothing when all exist; the row holds no user id and no other data (tests, DynamoDB Local).
-  - Saving a curated entry writes the bean's row in the same transaction (test).
-  - The IAM key lists of the nightly and admin write roles gain `ADMIN_COFFEES` in the same pull request, so a deploy of this code alone does not fail (template test). No new table, index or function.
-  - docs/05 Data model updated. `npm test` in `backend/` and `infra/`, `cdk synth`.
-
-### M8-T32 Backend: the coffee list route and catalogue pictures
-- status: todo
-- owner: backend-engineer
-- batch: alone (backend)
-- depends: M8-T31
-- implements: ADR 0118 points 5, 6, 7 and 11
-- acceptance:
-  - `GET /admin/coffees` pages the directory newest first with the signed cursor and reads by key only (test: no Scan command, no `USER#` key).
-  - `counts` is absent at 4 raters and present at 5, and absent while the item has no `brews` yet (tests at 0, 4, 5).
-  - State, review fields, names and picture id follow ADR 0118 points 6, 7 and 11, with a test for a scanned, a curated draft, a published, a hidden and a CoffeeDB bean; a row whose bean is missing is skipped.
-  - `GET /admin/photos/{photo_id}` serves a `catalogue/` picture; an unknown id is 404; no other prefix becomes readable (test).
-  - `ADMIN_READ_LEADING_KEYS` and the actions the route needs (`BatchGetItem`) are updated with their tests.
-
-### M8-T33 Infra: route the coffee list and the curated admin routes
-- status: todo
-- owner: infra-engineer
-- batch: alone (infra)
-- depends: M8-T32
-- implements: ADR 0118 points 5 and 9; ADR 0048; CLAUDE.md invariants 5 and 9
-- acceptance:
-  - `GET /admin/coffees`, `GET` and `POST /admin/curated_makers`, `GET` and `POST /admin/curated_entries`, `POST /admin/curated_publications` and the three dry runs are routed behind the operator authorizer only (template test).
-  - The read role gets `s3:GetObject` on `catalogue/*`; the write role gets only what a save without a contributor photo needs on `CURATED_*` and `ADMIN_COFFEES`. No grant on `contributions/` or `labels/` (that stays in M8-T15).
-  - A handler test or synth check shows the curated routes do not answer 404 for a missing dependency. `cupmark-` names, no new table, bucket or fixed-fee resource. `npm test`, `cdk synth`. Not deployed.
-
 ### M8-T34 Admin page: the "Coffees" table
 - status: todo
 - owner: backend-engineer (plain HTML and TypeScript, as M4-T40)

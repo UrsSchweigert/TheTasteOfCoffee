@@ -472,3 +472,15 @@ describe('logs', () => {
     for (const line of w.logs) expect(Object.keys(line).sort().every((key) => ['operation', 'status', 'request_id', 'error', 'reason'].includes(key))).toBe(true);
   });
 });
+
+describe('the coffee directory (ADR 0118 point 5)', () => {
+  it('gets the bean\'s row in the same transaction as the saved entry', async () => {
+    const w = world();
+    w.table.put(makerDoc(MAKER_X, 'Maker One'));
+    expect((await w.save('/admin/curated_entries', { maker_id: MAKER_X, name: 'Guji', vocabulary_version: 2, attributes: {} })).statusCode).toBe(200);
+    expect(w.table.keys('ADMIN_COFFEES')).toHaveLength(1);
+    const transaction = w.table.transactions.at(-1) ?? [];
+    const puts = transaction.flatMap((entry) => (entry.Put === undefined ? [] : [(entry.Put as { Item: { pk: string } }).Item.pk]));
+    expect(puts).toEqual(expect.arrayContaining(['ADMIN_COFFEES', 'CURATED_ENTRIES']));
+  });
+});

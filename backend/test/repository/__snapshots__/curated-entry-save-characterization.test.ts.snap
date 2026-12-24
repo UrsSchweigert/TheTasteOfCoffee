@@ -58,6 +58,15 @@ exports[`planEntrySave, every branch (characterisation) > existing bean, accepti
       }
     },
     {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "ADMIN_COFFEES",
+          "sk": "01JEA00000000000000000000A"
+        }
+      }
+    },
+    {
       "Update": {
         "TableName": "cupmark-test-main",
         "Key": {
@@ -171,6 +180,15 @@ exports[`planEntrySave, every branch (characterisation) > existing bean, barcode
         },
         "ConditionExpression": "attribute_not_exists(pk)"
       }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "ADMIN_COFFEES",
+          "sk": "01JEA00000000000000000000A"
+        }
+      }
     }
   ],
   "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:2026-11-01T10:00:00.000Z|entry:0",
@@ -246,6 +264,15 @@ exports[`planEntrySave, every branch (characterisation) > existing bean, barcode
         },
         "ConditionExpression": "attribute_not_exists(pk)"
       }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "ADMIN_COFFEES",
+          "sk": "01JEA00000000000000000000A"
+        }
+      }
     }
   ],
   "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:2026-11-01T10:00:00.000Z|entry:0",
@@ -319,6 +346,15 @@ exports[`planEntrySave, every branch (characterisation) > existing bean, first d
           "updatedAt": "2026-12-09T10:00:00.000Z"
         },
         "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "ADMIN_COFFEES",
+          "sk": "01JEA00000000000000000000A"
+        }
       }
     }
   ],
@@ -394,6 +430,15 @@ exports[`planEntrySave, every branch (characterisation) > existing bean, new bar
           "updatedAt": "2026-12-09T10:00:00.000Z"
         },
         "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "ADMIN_COFFEES",
+          "sk": "01JEA00000000000000000000A"
+        }
       }
     }
   ],
@@ -494,6 +539,15 @@ exports[`planEntrySave, every branch (characterisation) > existing draft keeps i
           ":read": 1
         }
       }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "ADMIN_COFFEES",
+          "sk": "01JEA00000000000000000000A"
+        }
+      }
     }
   ],
   "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:2026-11-01T10:00:00.000Z|entry:1",
@@ -569,6 +623,15 @@ exports[`planEntrySave, every branch (characterisation) > existing draft keeps i
           ":read": 1
         }
       }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "ADMIN_COFFEES",
+          "sk": "01JEA00000000000000000000A"
+        }
+      }
     }
   ],
   "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:2026-11-01T10:00:00.000Z|entry:1",
@@ -642,6 +705,15 @@ exports[`planEntrySave, every branch (characterisation) > existing draft, new pi
         },
         "ExpressionAttributeValues": {
           ":read": 1
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "ADMIN_COFFEES",
+          "sk": "01JEA00000000000000000000A"
         }
       }
     }
@@ -724,6 +796,15 @@ exports[`planEntrySave, every branch (characterisation) > existing draft, remove
           ":read": 1
         }
       }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "ADMIN_COFFEES",
+          "sk": "01JEA00000000000000000000A"
+        }
+      }
     }
   ],
   "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:2026-11-01T10:00:00.000Z|entry:1",
@@ -796,6 +877,15 @@ exports[`planEntrySave, every branch (characterisation) > existing draft, resave
         },
         "ExpressionAttributeValues": {
           ":read": 1
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "ADMIN_COFFEES",
+          "sk": "01JEA00000000000000000000A"
         }
       }
     }
@@ -913,6 +1003,15 @@ exports[`planEntrySave, every branch (characterisation) > new bean, accepting a 
           "updatedAt": "2026-12-09T10:00:00.000Z"
         },
         "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "ADMIN_COFFEES",
+          "sk": "<CREATED>"
+        }
       }
     },
     {
@@ -1048,6 +1147,15 @@ exports[`planEntrySave, every branch (characterisation) > new bean, accepting a 
       }
     },
     {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "ADMIN_COFFEES",
+          "sk": "<CREATED>"
+        }
+      }
+    },
+    {
       "Update": {
         "TableName": "cupmark-test-main",
         "Key": {
@@ -1174,6 +1282,15 @@ exports[`planEntrySave, every branch (characterisation) > new bean, barcode 1`] 
         },
         "ConditionExpression": "attribute_not_exists(pk)"
       }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "ADMIN_COFFEES",
+          "sk": "<CREATED>"
+        }
+      }
     }
   ],
   "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:new|barcode:free",
@@ -1268,6 +1385,15 @@ exports[`planEntrySave, every branch (characterisation) > new bean, image id 1`]
         },
         "ConditionExpression": "attribute_not_exists(pk)"
       }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "ADMIN_COFFEES",
+          "sk": "<CREATED>"
+        }
+      }
     }
   ],
   "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:new",
@@ -1349,6 +1475,15 @@ exports[`planEntrySave, every branch (characterisation) > new bean, no barcode 1
         },
         "ConditionExpression": "attribute_not_exists(pk)"
       }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "ADMIN_COFFEES",
+          "sk": "<CREATED>"
+        }
+      }
     }
   ],
   "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:new",
@@ -1424,6 +1559,15 @@ exports[`planEntrySave, every branch (characterisation) > new bean, remove pictu
         },
         "ConditionExpression": "attribute_not_exists(pk)"
       }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "ADMIN_COFFEES",
+          "sk": "<CREATED>"
+        }
+      }
     }
   ],
   "fingerprint": "maker:2026-12-01T10:00:00.000Z|contribution:-|bean:new",
@@ -1498,6 +1642,15 @@ exports[`planEntrySave, every branch (characterisation) > other maker 1`] = `
           "updatedAt": "2026-12-09T10:00:00.000Z"
         },
         "ConditionExpression": "attribute_not_exists(pk)"
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "ADMIN_COFFEES",
+          "sk": "<CREATED>"
+        }
       }
     }
   ],
@@ -1585,6 +1738,15 @@ exports[`planEntrySave, every branch (characterisation) > published entry keeps 
         },
         "ExpressionAttributeValues": {
           ":read": 1
+        }
+      }
+    },
+    {
+      "Put": {
+        "TableName": "cupmark-test-main",
+        "Item": {
+          "pk": "ADMIN_COFFEES",
+          "sk": "01JEA00000000000000000000A"
         }
       }
     }

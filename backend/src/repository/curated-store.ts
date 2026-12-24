@@ -49,6 +49,7 @@ import { CorruptItemError, InvalidCursorError, InvalidValuesError } from './erro
 import { CuratedTextError, curatedMakerName, curatedName } from './curated-text.ts';
 import {
   PREFIX,
+  adminCoffeeKey,
   barcodeKey,
   beanMetaKey,
   canonicalBarcode,
@@ -243,6 +244,51 @@ export function isCancelledByCondition(error: unknown): boolean {
   return error instanceof TransactionCanceledException && (error.CancellationReasons ?? []).some((reason) => reason.Code === 'ConditionalCheckFailed' || reason.Code === 'TransactionConflict');
 }
 
+/** The stored entry of a `CURATED_ENTRIES` item, or CorruptItemError. */
+export function curatedEntryOf(item: Item, beanId: string): EntryRecord {
+  const parsed = EntryItem.safeParse(item);
+  if (!parsed.success || parsed.data.pk !== curatedEntryKey(beanId).pk || parsed.data.sk !== beanId) throw new CorruptItemError('stored curated entry is invalid');
+  return entryRecordOf(parsed.data);
+}
+
+/** The id and name of a `CURATED_MAKERS` item, or CorruptItemError. */
+export function curatedMakerOf(item: Item): { readonly makerId: string; readonly name: string } {
+  const parsed = MakerItem.safeParse(item);
+  if (!parsed.success || parsed.data.sk !== parsed.data.makerId) throw new CorruptItemError('stored maker is invalid');
+  return { makerId: parsed.data.makerId, name: parsed.data.name };
+}
+
+/** An entry as the operator's routes answer it. */
+export function adminEntryOf(entry: EntryRecord): AdminCuratedEntry {
+  return {
+    bean_id: entry.beanId,
+    maker_id: entry.makerId,
+    name: entry.name,
+    revision: entry.revision,
+    ...(entry.publishedRevision === undefined ? {} : { published_revision: entry.publishedRevision }),
+    vocabulary_version: entry.vocabularyVersion,
+    attributes: entry.attributes,
+    ...(entry.barcode === undefined ? {} : { barcode: entry.barcode }),
+    ...(entry.imageId === undefined ? {} : { image_id: entry.imageId }),
+    updated_at: entry.updatedAt,
+  };
+}
+
+function entryRecordOf(stored: z.infer<typeof EntryItem>): EntryRecord {
+  return {
+    beanId: stored.beanId,
+    makerId: stored.makerId,
+    name: stored.name,
+    vocabularyVersion: stored.vocabularyVersion,
+    attributes: stored.attributes,
+    ...(stored.barcode === undefined ? {} : { barcode: stored.barcode }),
+    ...(stored.imageId === undefined ? {} : { imageId: stored.imageId }),
+    revision: stored.revision,
+    ...(stored.publishedRevision === undefined ? {} : { publishedRevision: stored.publishedRevision }),
+    updatedAt: stored.updatedAt,
+  };
+}
+
 function textOf(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
@@ -322,28 +368,13 @@ export class CuratedStore {
   public async getEntry(beanId: string): Promise<EntryRecord | undefined> {
     const key = curatedEntryKey(beanId);
     const item = await this.#get(key);
-    return item === undefined ? undefined : this.#entryOf(this.#decode(EntryItem, item, key, 'curated entry'));
-  }
-
-  #entryOf(stored: z.infer<typeof EntryItem>): EntryRecord {
-    return {
-      beanId: stored.beanId,
-      makerId: stored.makerId,
-      name: stored.name,
-      vocabularyVersion: stored.vocabularyVersion,
-      attributes: stored.attributes,
-      ...(stored.barcode === undefined ? {} : { barcode: stored.barcode }),
-      ...(stored.imageId === undefined ? {} : { imageId: stored.imageId }),
-      revision: stored.revision,
-      ...(stored.publishedRevision === undefined ? {} : { publishedRevision: stored.publishedRevision }),
-      updatedAt: stored.updatedAt,
-    };
+    return item === undefined ? undefined : entryRecordOf(this.#decode(EntryItem, item, key, 'curated entry'));
   }
 
   /** Every entry (the partition is small: the owner's 30 to 50 coffees). */
   public async listAllEntries(): Promise<EntryRecord[]> {
     const items = await this.#queryAll({ KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': PREFIX.curatedEntries }, ConsistentRead: true });
-    return items.map((item) => this.#entryOf(this.#decode(EntryItem, item, { pk: PREFIX.curatedEntries, sk: textOf(item.sk) }, 'curated entry')));
+    return items.map((item) => entryRecordOf(this.#decode(EntryItem, item, { pk: PREFIX.curatedEntries, sk: textOf(item.sk) }, 'curated entry')));
   }
 
   public async listAllMakers(): Promise<MakerRecord[]> {
@@ -367,18 +398,7 @@ export class CuratedStore {
   /** Entries A to Z by name, optionally of one maker (`GET /admin/curated_entries`). */
   public async listEntries(options: { readonly limit: number; readonly cursor?: string | undefined; readonly makerId?: string | undefined }): Promise<CuratedPage<AdminCuratedEntry>> {
     const entries = (await this.listAllEntries()).filter((entry) => options.makerId === undefined || entry.makerId === options.makerId);
-    const rows: AdminCuratedEntry[] = entries.map((entry) => ({
-      bean_id: entry.beanId,
-      maker_id: entry.makerId,
-      name: entry.name,
-      revision: entry.revision,
-      ...(entry.publishedRevision === undefined ? {} : { published_revision: entry.publishedRevision }),
-      vocabulary_version: entry.vocabularyVersion,
-      attributes: entry.attributes,
-      ...(entry.barcode === undefined ? {} : { barcode: entry.barcode }),
-      ...(entry.imageId === undefined ? {} : { image_id: entry.imageId }),
-      updated_at: entry.updatedAt,
-    }));
+    const rows = entries.map(adminEntryOf);
     return pageOf(rows.sort(byName((row) => row.bean_id)), (row) => row.bean_id, options);
   }
 
@@ -635,6 +655,8 @@ export class CuratedStore {
     if (CuratedStore.#pictureRefused(input, existingEntry)) return { kind: 'invalid' };
     const imageId = input.removePicture === true ? undefined : (input.imageId ?? existingEntry?.imageId);
     items.push(this.#entryPut({ input, maker, name: draft.name, beanId, entryBarcode, imageId, revision, existingEntry, at: draft.at }));
+    // The bean appears on the admin's coffee list at once (ADR 0118 point 5). The item is its key, so writing it again changes nothing.
+    items.push({ Put: { TableName: this.#table, Item: { ...adminCoffeeKey(beanId) } } });
 
     let deletePhotoIds: readonly string[] = [];
     if (contribution !== undefined) {

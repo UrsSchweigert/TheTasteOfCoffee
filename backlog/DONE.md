@@ -9843,3 +9843,43 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - `adminGetPhoto` also serves a picture stored under `catalogue/` (description only).
   - The register gets only new paths on existing entries, no new entry or exception; the register check, `lint-admin.mjs` and `scripts/check-no-free-text.sh` pass. Generated types are updated; the new operation is listed as contract-only in the backend and infra route tests until M8-T32 and T33.
 - note: done 2026-12-24 (admin contract 0.19.0, additive). The operation is in `NOT_YET_SERVED` of `backend/test/admin/route-table.test.ts`; M8-T32 removes it. The infra tests have no list of unrouted admin operations, so none was added.
+
+### M8-T31 Store: brews per bean and the coffee directory
+- status: done
+- owner: backend-engineer
+- batch: alone (store)
+- depends: M8-T30
+- implements: ADR 0118 points 4 and 5; ADR 0035; CLAUDE.md invariants 4 and 5
+- acceptance:
+  - The nightly job writes `brews` (counted brews) on `AGG#ALL`; an item without the field still parses; rankings, community and top-recipe answers are unchanged (tests).
+  - The nightly job writes one `ADMIN_COFFEES` / `<beanId>` row for each bean that has none, and nothing when all exist; the row holds no user id and no other data (tests, DynamoDB Local).
+  - Saving a curated entry writes the bean's row in the same transaction (test).
+  - The IAM key lists of the nightly and admin write roles gain `ADMIN_COFFEES` in the same pull request, so a deploy of this code alone does not fail (template test). No new table, index or function.
+  - docs/05 Data model updated. `npm test` in `backend/` and `infra/`, `cdk synth`.
+- note: done 2026-12-24. The nightly role writes ADMIN_COFFEES by BatchWriteItem only, the admin write role by PutItem only; the admin read list gained ADMIN_COFFEES* here, because the curated store it loads now builds that key. Not deployed.
+
+### M8-T32 Backend: the coffee list route and catalogue pictures
+- status: done
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: M8-T31
+- implements: ADR 0118 points 5, 6, 7 and 11
+- acceptance:
+  - `GET /admin/coffees` pages the directory newest first with the signed cursor and reads by key only (test: no Scan command, no `USER#` key).
+  - `counts` is absent at 4 raters and present at 5, and absent while the item has no `brews` yet (tests at 0, 4, 5).
+  - State, review fields, names and picture id follow ADR 0118 points 6, 7 and 11, with a test for a scanned, a curated draft, a published, a hidden and a CoffeeDB bean; a row whose bean is missing is skipped.
+  - `GET /admin/photos/{photo_id}` serves a `catalogue/` picture; an unknown id is 404; no other prefix becomes readable (test).
+  - `ADMIN_READ_LEADING_KEYS` and the actions the route needs (`BatchGetItem`) are updated with their tests.
+- note: done 2026-12-24, with three limits. The cursor is the admin API's unsigned canonical cursor, not HMAC-signed (the admin read function has no cursor key). No CoffeeDB roaster name is sent (the kept record has none; the cached one needs the CoffeeDB switch). No capture fallback picture id is stored anywhere yet, so none is sent. S3 access to catalogue/ is M8-T33.
+
+### M8-T33 Infra: route the coffee list and the curated admin routes
+- status: done
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M8-T32
+- implements: ADR 0118 points 5 and 9; ADR 0048; CLAUDE.md invariants 5 and 9
+- acceptance:
+  - `GET /admin/coffees`, `GET` and `POST /admin/curated_makers`, `GET` and `POST /admin/curated_entries`, `POST /admin/curated_publications` and the three dry runs are routed behind the operator authorizer only (template test).
+  - The read role gets `s3:GetObject` on `catalogue/*`; the write role gets only what a save without a contributor photo needs on `CURATED_*` and `ADMIN_COFFEES`. No grant on `contributions/` or `labels/` (that stays in M8-T15).
+  - A handler test or synth check shows the curated routes do not answer 404 for a missing dependency. `cupmark-` names, no new table, bucket or fixed-fee resource. `npm test`, `cdk synth`. Not deployed.
+- note: done 2026-12-24, not deployed. The write role also needs BARCODE#* (a draft's barcode check and the publish claim) and BEAN#* UpdateItem (publish, unpublish, maker rename). A save that names a contributor submission is refused by IAM (500) until M8-T15. Handler test backend/test/handlers/admin-curated-wiring.test.ts.

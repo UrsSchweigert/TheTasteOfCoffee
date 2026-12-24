@@ -18,6 +18,7 @@ import {
   TIMEOUT_SHARE_TRIGGER,
   dump,
   isAggregateKey,
+  isDirectoryKey,
   printMeasurement,
   runHandler,
 } from './harness.ts';
@@ -85,8 +86,9 @@ describe('the full job on the in-memory table', () => {
     visitNumbers(written.filter(isAggregateKey), (n) => {
       if (!Number.isSafeInteger(n)) throw new Error('a number in an aggregate item is not a safe integer');
     });
-    // The personal items are untouched.
-    expect(dump(written, (i) => !isAggregateKey(i))).toBe(before);
+    // The personal items are untouched; beside the aggregates only the directory rows are new.
+    expect(dump(written, (i) => !isAggregateKey(i) && !isDirectoryKey(i))).toBe(before);
+    expect(dump(written, isDirectoryKey)).toBe(fixture.expected.directory);
 
     // A second run on the same day with the same input writes nothing.
     const afterFirst = dump(written);

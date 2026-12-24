@@ -160,6 +160,8 @@ interface Spec {
   readonly bean: string;
   readonly method?: Method;
   readonly raters: number;
+  /** Counted cups of the bean, on the all-methods item only. */
+  readonly brews?: number;
   readonly totals: readonly [V: number, P: number, Q: number];
   /** What the floor of 1 bean adds to the formulas of criteriaOf: [sum, sum of squares]. */
   readonly floored?: { readonly aroma: readonly [number, number]; readonly acidity: readonly [number, number] };
@@ -176,6 +178,7 @@ function expectedItem(spec: Spec): AggregateItem {
     weight_denominator: 2520,
     score_units_per_bean: 4,
     raters: spec.raters,
+    ...(spec.brews === undefined ? {} : { brews: spec.brews }),
     criteria: flooredCriteria(criteriaOf(V, P, Q), spec.floored),
     intensities: spec.parts?.intensities ?? {},
     notes: spec.parts?.notes ?? {},
@@ -264,6 +267,7 @@ export const expectedAggregates: readonly AggregateItem[] = [
   expectedItem({
     bean: 'beanA',
     raters: 6,
+    brews: 10,
     totals: [17_640, 273_840, 4_455_360],
     parts: {
       buy_again: { yes: 3360, no: 1260 },
@@ -316,7 +320,7 @@ export const expectedAggregates: readonly AggregateItem[] = [
   ...(['all', 'v60'] as const).map((level) =>
     expectedItem({
       bean: 'beanB',
-      ...(level === 'v60' ? { method: 'v60' as const } : {}),
+      ...(level === 'v60' ? { method: 'v60' as const } : { brews: 5 }),
       raters: 5,
       totals: [12_600, 189_000, 2_845_080],
       parts: {
@@ -326,10 +330,10 @@ export const expectedAggregates: readonly AggregateItem[] = [
       },
     }),
   ),
-  expectedItem({ bean: 'beanC', raters: 4, totals: [10_080, 141_120, 2_056_320] }),
+  expectedItem({ bean: 'beanC', raters: 4, brews: 8, totals: [10_080, 141_120, 2_056_320] }),
   expectedItem({ bean: 'beanC', method: 'espresso', raters: 1, totals: [2520, 40_320, 665_280] }),
   expectedItem({ bean: 'beanC', method: 'v60', raters: 3, totals: [7560, 100_800, 1_391_040] }),
-  expectedItem({ bean: 'beanD', raters: 5, totals: [12_600, 178_080, 2_661_120], floored: FLOORED_D }),
+  expectedItem({ bean: 'beanD', raters: 5, brews: 7, totals: [12_600, 178_080, 2_661_120], floored: FLOORED_D }),
   expectedItem({ bean: 'beanD', method: 'v60', raters: 5, totals: [12_600, 178_080, 2_661_120], floored: FLOORED_D }),
 ];
 

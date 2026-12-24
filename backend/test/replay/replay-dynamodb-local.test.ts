@@ -11,7 +11,7 @@ import { connectDynamoDbLocal, createTestTable, deleteTestTable } from '../integ
 import type { Item } from '../repository/fake-table.ts';
 import { buildFixture, itemsOf } from './fixture.ts';
 import type { Fixture } from './fixture.ts';
-import { FAILING_PAGE, FULL_RUN_BUDGET_MS, HEAP_SHARE_TRIGGER, LAMBDA_MEMORY_MB, LAMBDA_TIMEOUT_MS, TIMEOUT_SHARE_TRIGGER, dump, isAggregateKey, printMeasurement, runHandler } from './harness.ts';
+import { FAILING_PAGE, FULL_RUN_BUDGET_MS, HEAP_SHARE_TRIGGER, LAMBDA_MEMORY_MB, LAMBDA_TIMEOUT_MS, TIMEOUT_SHARE_TRIGGER, dump, isAggregateKey, isDirectoryKey, printMeasurement, runHandler } from './harness.ts';
 
 const local = await connectDynamoDbLocal();
 const MB = 1024 * 1024;
@@ -78,7 +78,8 @@ describe.skipIf(!local.reachable)('the replay and load test on DynamoDB Local', 
     visitNumbers(written.filter(isAggregateKey), (n) => {
       if (!Number.isSafeInteger(n)) throw new Error('a number in an aggregate item is not a safe integer');
     });
-    expect(dump(written, (i) => !isAggregateKey(i))).toBe(dump(personal));
+    expect(dump(written, (i) => !isAggregateKey(i) && !isDirectoryKey(i))).toBe(dump(personal));
+    expect(dump(written, isDirectoryKey)).toBe(fixture.expected.directory);
 
     const afterFirst = dump(written);
     const second = await runHandler(documentClient, tableName, { scanPageSize: 137, shuffleSeed: 11 });

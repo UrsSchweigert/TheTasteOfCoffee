@@ -72,6 +72,8 @@ export interface NightlyStore {
     existing: ExistingAggregates,
     runDay: string,
   ): Promise<WriteReport>;
+  /** Writes the coffee directory rows of these beans (ADR 0118 point 5). */
+  addToCoffeeDirectory(beanIds: readonly string[]): Promise<void>;
 }
 
 /**
@@ -163,6 +165,7 @@ export function createNightlyHandler(deps: NightlyDependencies): (event: unknown
       const result = afterScan(scan.result);
       stage = 'write';
       const report = dryRun ? undefined : await deps.store.replaceAggregates(result, scan.existing, utcDay(runTimeMs));
+      if (!dryRun) await deps.store.addToCoffeeDirectory(scan.unlistedBeanIds);
 
       const reasons = Object.fromEntries(REASON_IDS.map((id) => [id, result.counts.reasons[id]]));
       const timed = timing();
@@ -185,6 +188,7 @@ export function createNightlyHandler(deps: NightlyDependencies): (event: unknown
           top_skipped_tie: result.counts.top_skipped_tie,
           items_written: report?.written ?? 0,
           items_deleted: report?.deleted ?? 0,
+          directory_added: dryRun ? 0 : scan.unlistedBeanIds.length,
           ...(deps.shelfStats === undefined
             ? {}
             : {

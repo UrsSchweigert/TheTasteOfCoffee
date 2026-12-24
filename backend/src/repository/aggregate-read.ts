@@ -226,6 +226,41 @@ export async function readAggregates(
   return answers;
 }
 
+/** Brews and testers of one bean for the operator's coffee list (ADR 0118 points 2 and 4), with the day of the run. */
+export interface RaterCounts {
+  readonly testers: number;
+  readonly brews: number;
+  readonly day: string;
+}
+
+/**
+ * The counts of the all-methods items of at most BEANS_PER_BATCH beans, for the operator only. A bean has no entry below
+ * MIN_RATERS distinct raters (invariant 4), without the item, while the item has no `brews` yet, or when it is too old or
+ * has no score unit (the rules of `readAggregate`). Moderation is not applied: the operator also sees a hidden coffee.
+ */
+export async function readRaterCounts(
+  client: DynamoDBDocumentClient,
+  table: string,
+  now: Date,
+  sleep: (ms: number) => Promise<void>,
+  beanIds: readonly string[],
+): Promise<ReadonlyMap<string, RaterCounts>> {
+  const distinct = [...new Set(beanIds)];
+  if (distinct.length > BEANS_PER_BATCH) throw new RangeError('a batch read takes at most 50 beans');
+  const counts = new Map<string, RaterCounts>();
+  if (distinct.length === 0) return counts;
+  for (const stored of await batchGetItems({ client, table, sleep }, distinct.map((beanId) => aggregateAllKey(beanId)))) {
+    const decoded = decodeStoredAggregate(stored);
+    if (decoded?.body.kind !== 'all' || decoded.pk !== aggregateAllKey(decoded.body.bean_id).pk || decoded.sk !== aggregateAllKey(decoded.body.bean_id).sk) {
+      throw new CorruptItemError('a stored aggregate does not match its schema or its key');
+    }
+    const item = decoded.body;
+    if (item.raters < MIN_RATERS || item.brews === undefined || item.score_units_per_bean === undefined || !isServable(item.run_day, utcDay(now.getTime()))) continue;
+    counts.set(item.bean_id, { testers: item.raters, brews: item.brews, day: item.run_day });
+  }
+  return counts;
+}
+
 /** A range of one parameter in the scaled integer unit of the bucket file. A side that would be an outer edge of the set is absent. */
 export interface ServedRange {
   readonly low?: number;
