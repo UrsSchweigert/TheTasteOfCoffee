@@ -30,7 +30,6 @@ struct TutorialScreen: View {
     /// The question field has the keyboard.
     @FocusState private var isAsking: Bool
     @Environment(\.scenePhase) private var scenePhase
-    private static let questionBlockID = "tutorial-question-block"
     @State private var position: TutorialPosition
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -135,7 +134,6 @@ struct TutorialScreen: View {
                 // The question block belongs to the step on screen only.
                 if let coach, index == position.index {
                     BrewCoachBlock(coach: coach, question: question, focus: $isAsking)
-                        .id(Self.questionBlockID)
                 }
                 if scrollsControls {
                     strip(at: index)
@@ -146,12 +144,11 @@ struct TutorialScreen: View {
                 .padding()
             }
             .scrollDismissesKeyboard(.interactively)
-            // Once the keyboard is up (the room is final then), the end of the question block, with Ask, is brought just
-            // above it.
+            // Once the keyboard is up (the room is final then), the field with Ask is brought just above it.
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
                 guard isAsking, index == position.index else { return }
                 withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
-                    proxy.scrollTo(Self.questionBlockID, anchor: .bottom)
+                    proxy.scrollTo(BrewCoachBlock.askAnchorID, anchor: .bottom)
                 }
             }
         }

@@ -10,6 +10,9 @@ struct BrewCoachBlock: View {
     let coach: BrewGuideModel
     let question: BrewQuestionDraft
     let focus: FocusState<Bool>.Binding
+    /// The field with Ask: what the screen brings above the keyboard. The lines under it are left out, or at the largest
+    /// text sizes they would push the field off the top.
+    static let askAnchorID = "brew-coach-ask"
 
     var body: some View {
         if coach.offersTerms {
@@ -74,6 +77,7 @@ struct BrewCoachBlock: View {
                     send()
                 }
             }
+            .id(Self.askAnchorID)
             Text(verbatim: L10n.brewQuestionLeft(coach.questionsLeft.formatted()))
                 .font(.footnote)
                 .secondaryText()
