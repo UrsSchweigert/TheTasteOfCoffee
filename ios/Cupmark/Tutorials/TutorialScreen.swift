@@ -4,25 +4,39 @@ import SwiftUI
 ///
 /// One card per step: the step's text, and above it a picture: the method's hero on the first card, the step's own picture from the app bundle on the others (a step without one shows none). Swipe or Next moves on,
 /// Back moves back, progress dots and "Step n of N" show where the person is, Close (between Back and Next) ends it. Nothing is
-/// saved, sent or counted here. VoiceOver reads the step text; the picture is decorative. At large Dynamic Type the
+/// saved or counted here, and nothing is sent when it opens or the step changes. VoiceOver reads the step text; the picture is decorative. At large Dynamic Type the
 /// picture gets smaller and the text wraps and scrolls. With Reduce Motion the card changes without an animation.
 ///
 /// Text never sits straight on the marble: the method's name is on a plate, the step on a card, the counter and the
 /// buttons on a solid strip. At the accessibility text sizes the name, the counter and the buttons scroll with the card
 /// instead of staying fixed: a fixed strip would take a quarter of the screen there, and the long step text would run on
 /// underneath it.
+///
+/// This is the one brew guide (ADR 0116): steps and pictures for everyone. With the coach (paid or trial, available) the
+/// current card has the question block under it (`BrewCoachBlock`). The typed text lives in `question` only and is cleared
+/// when the step changes, after Ask, on Close, in the background and when the screen closes. While the field has the
+/// keyboard the strip is not pinned: there is no room for it and it would lie over Ask. It is back when the keyboard
+/// closes (a drag down onto it, or its send key).
 struct TutorialScreen: View {
     /// The tutorial shown: the shipped content, with the server's texts and photos merged in as they arrive (M10-T22, T23).
     @State private var model: TutorialModel
     @Environment(\.apiClient) private var apiClient
     /// The method's name as the vocabulary labels it in the person's language, shown above the steps.
     let methodName: String
+    /// The coach's questions at a step; nil without a recipe to send. It shows nothing for a person without the coach.
+    let coach: BrewGuideModel?
+    /// The typed question of the step on screen (ADR 0109): in memory here only, cleared as the type says.
+    @State private var question = BrewQuestionDraft()
+    /// The question field has the keyboard.
+    @FocusState private var isAsking: Bool
+    @Environment(\.scenePhase) private var scenePhase
     @State private var position: TutorialPosition
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(content: TutorialContent, methodName: String, language: VocabularyLanguage = .fallback) {
+    init(content: TutorialContent, methodName: String, language: VocabularyLanguage = .fallback, coach: BrewGuideModel? = nil) {
+        self.coach = coach
         _model = State(initialValue: TutorialModel(content: content, language: language))
         self.methodName = methodName
         _position = State(initialValue: TutorialPosition(count: content.stepCount))
@@ -48,7 +62,7 @@ struct TutorialScreen: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .accessibilityIdentifier("tutorial-pager")
-                if !scrollsControls {
+                if !scrollsControls && !isAsking {
                     strip(at: position.index)
                 }
             }
@@ -63,6 +77,39 @@ struct TutorialScreen: View {
         .task(id: position.index) {
             await model.loadPictures(around: position.index)
         }
+        .sheet(isPresented: Binding(get: { coach?.isShowingConsent ?? false }, set: { shown in
+            if !shown { coach?.decline() }
+        })) {
+            if let coach {
+                BrewCoachConsent(coach: coach)
+            }
+        }
+        .onAppear {
+            coach?.show(step: position.index)
+            coach?.start()
+        }
+        // A swipe and the buttons both end here.
+        .onChange(of: position.index) { _, index in
+            question.clear()
+            isAsking = false
+            coach?.show(step: index)
+        }
+        .onChange(of: coach?.offersQuestion ?? false) { _, offered in
+            // The field is gone (a cap, a refusal): nothing typed stays behind.
+            if !offered {
+                question.clear()
+                isAsking = false
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active {
+                question.clear()
+            }
+        }
+        .onDisappear {
+            question.clear()
+            coach?.stop()
+        }
     }
 
     private var pageSelection: Binding<Int> {
@@ -72,8 +119,9 @@ struct TutorialScreen: View {
     /// One page of the pager: the card, and at the accessibility sizes the name above it and the strip below it. The
     /// strip of a page that is not showing is hidden from VoiceOver and the UI tests, so its buttons are not found twice.
     private func page(step: TutorialStepSpec, at index: Int) -> some View {
-        ScrollView {
-            VStack(spacing: 16) {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 16) {
                 if scrollsControls {
                     methodHeader
                 }
@@ -83,13 +131,26 @@ struct TutorialScreen: View {
                     remoteImage: { model.image(for: $0) },
                     maxPictureHeight: scrollsControls ? 120 : 260
                 )
+                // The question block belongs to the step on screen only.
+                if let coach, index == position.index {
+                    BrewCoachBlock(coach: coach, question: question, focus: $isAsking)
+                }
                 if scrollsControls {
                     strip(at: index)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .accessibilityHidden(index != position.index)
                 }
             }
-            .padding()
+                .padding()
+            }
+            .scrollDismissesKeyboard(.interactively)
+            // Once the keyboard is up (the room is final then), the field with Ask is brought just above it.
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                guard isAsking, index == position.index else { return }
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
+                    proxy.scrollTo(BrewCoachBlock.askAnchorID, anchor: .bottom)
+                }
+            }
         }
     }
 
@@ -185,16 +246,11 @@ struct TutorialScreen: View {
 /// text is long. The card is on `Surface`, as the onboarding's steps are: text drawn straight on the marble sits on its
 /// light veins and failed the contrast audit.
 ///
-/// "Help me brew" uses the same card: `coachText` is the coach's words for the step, shown above the fixed
-/// text with the AI label (VoiceOver reads the label first), and `showsText` is false when the coach's text stands in
-/// place of the fixed text.
 struct TutorialCard: View {
     let text: TutorialStepText
     let picture: TutorialPictureSource?
     let remoteImage: (String) -> UIImage?
     let maxPictureHeight: CGFloat
-    var coachText: String?
-    var showsText = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -208,29 +264,12 @@ struct TutorialCard: View {
                     .accessibilityHidden(true)
                     .accessibilityIdentifier("tutorial-picture")
             }
-            if let coachText {
-                // The label first, then the text: VoiceOver reads them in this order as one element.
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L10n.coachAnswerLabel)
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
-                    Text(verbatim: coachText)
-                        .font(.title3)
-                        .foregroundStyle(Theme.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+            stepText
+                .font(.title3)
+                .foregroundStyle(Theme.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("guide-coach-text")
-            }
-            if showsText {
-                stepText
-                    .font(coachText == nil ? .title3 : .body)
-                    .foregroundStyle(Theme.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("tutorial-step-text")
-            }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("tutorial-step-text")
         }
         .themeCardPanel()
     }

@@ -240,6 +240,23 @@ final class CoachClientTests: XCTestCase {
         }
     }
 
+    func testTheBrewStepMemoryGoesAndComesAsItIsAndA400IsAnInvalidRequest() async throws {
+        var changed = brewStepAnswer()
+        changed.memory = "c2VhbGVkMg"
+        let answer = changed
+        let server = try StubServer { _ in StubResponse(status: 200, body: try JSONEncoder().encode(answer)) }
+        var request = try brewStepRequest(question: "Wie fein?")
+        request.memory = "c2VhbGVkMQ"
+        let outcome = try await client(server).explainBrewStep(request)
+        XCTAssertEqual(outcome, .step(answer))
+        let sent = try XCTUnwrap(server.requests.first?.body)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: sent) as? [String: Any])
+        XCTAssertEqual(object["memory"] as? String, "c2VhbGVkMQ")
+        let refusing = try StubServer { _ in StubResponse(status: 400, body: Data()) }
+        let refused = try await client(refusing).explainBrewStep(request)
+        XCTAssertEqual(refused, .invalidRequest)
+    }
+
     func testTheTextRulesFollowTheContract() {
         XCTAssertEqual(CoachAnswerText.usable("  Grind finer. "), "Grind finer.")
         XCTAssertNil(CoachAnswerText.usable(nil))

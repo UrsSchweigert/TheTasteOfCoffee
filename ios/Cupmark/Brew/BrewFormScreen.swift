@@ -13,6 +13,14 @@ struct BrewRoute: Identifiable, Hashable {
     var id: BrewRoute { self }
 }
 
+/// What one opening of the brew guide needs. A second opening starts a new coach model.
+private struct BrewGuideLaunch: Identifiable {
+    let id = UUID()
+    let content: TutorialContent
+    let methodName: String
+    let coach: BrewGuideModel?
+}
+
 /// The brew form of a shelf entry (docs/04 F2), shown in a sheet.
 ///
 /// - Method: a pick list, required. Dose, water or yield, temperature and normalised grind:
@@ -46,20 +54,13 @@ struct BrewFormScreen: View {
     /// rating in its place instead.
     let dismissesOnSave: Bool
     @State private var numberSheet: BrewNumberSheetRoute?
-    /// The method whose tutorial is open. Opening it saves and sends nothing.
-    @State private var tutorialMethod: Vocabulary.Method?
-    /// The plans, opened from "How to brew" of a paid tutorial by a free person.
-    @State private var isShowingPaywall = false
-    /// What the person may open: nil until read (the free tutorial still opens, every other one counts as locked).
-    @State private var entitlement: Entitlement?
-    /// The method whose tutorial is free for this person, worked out from the brews on the phone.
-    @State private var freeTutorialMethod: Vocabulary.Method?
-    /// "Help me brew": what the coach's status said (read only for paid or trial access), and the guide that is open.
-    @State private var coachAvailability: CoachCardModel.Availability = .unknown
+    /// The brew guide that is open. Opening it saves and sends nothing.
     @State private var guideLaunch: BrewGuideLaunch?
+    /// What the person may use: nil until read. Only paid or trial access reads the coach's status.
+    @State private var entitlement: Entitlement?
+    @State private var coachAvailability: CoachCardModel.Availability = .unknown
     @Environment(\.resolvedCoachService) private var coachService
     @Environment(\.entitlementProvider) private var entitlementProvider
-    @Environment(\.subscriptionStore) private var subscriptionStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
@@ -137,27 +138,21 @@ struct BrewFormScreen: View {
         .bagTypeHierarchy()
         // The drawer: the wood of the sheet shows through the form; the rows keep their cards.
         .drawerScreen()
-        .sheet(item: $tutorialMethod) { method in
-            if let content = TutorialContent(methodID: method.rawValue) {
-                TutorialScreen(
-                    content: content,
-                    methodName: VocabularyLabels.label(for: method, in: vocabulary, language: language),
-                    language: language
-                )
-            }
-        }
-        .sheet(isPresented: $isShowingPaywall) {
-            PaywallSheet(store: subscriptionStore)
-        }
         .sheet(item: $guideLaunch) { launch in
-            BrewGuideScreen(launch: launch)
+            TutorialScreen(
+                content: launch.content,
+                methodName: launch.methodName,
+                language: language,
+                coach: launch.coach
+            )
         }
         .task {
             entitlement = await entitlementProvider?.current() ?? .free
             await readCoachAvailability()
         }
-        .task {
-            freeTutorialMethod = TutorialAccess.freeMethod(brewMethodIDs: model.brewMethodIDs())
+        // The guide may have been opened before the status arrived.
+        .onChange(of: coachAvailability) { _, availability in
+            guideLaunch?.coach?.update(availability: availability)
         }
         .sheet(item: $numberSheet) { route in
             BrewNumberSheet(
@@ -269,52 +264,24 @@ struct BrewFormScreen: View {
                 Text(L10n.brewMethod)
             }
             .accessibilityIdentifier("brew-method")
-            // The tutorial of the chosen method: hidden for a method without one; it follows the method.
-            // The first tutorial is free, the others are paid: the entry stays for every method; a locked one
-            // shows a lock and opens the plans for a free person.
+            // The brew guide of the chosen method, the same for everyone: hidden for a method without one; it follows
+            // the method.
             if let method = model.method, TutorialContent(methodID: method.rawValue) != nil {
-                let locked = TutorialAccess.isLocked(method, freeMethod: freeTutorialMethod, entitlement: entitlement)
                 Button {
-                    openTutorial(of: method)
+                    openGuide(of: method)
                 } label: {
-                    HStack(spacing: 8) {
-                        Text(L10n.howToButton)
-                        if locked {
-                            ThemeGlyph(Theme.Icon.lock)
-                                .accessibilityHidden(true)
-                        }
-                    }
-                    .frame(minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
+                    Text(L10n.howToButton)
+                        .frame(minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
-                .accessibilityHint(Text(locked ? L10n.howToLockedHint : L10n.howToHint))
+                .accessibilityHint(Text(L10n.howToHint))
                 .accessibilityIdentifier("brew-how-to")
-                if offersGuide {
-                    Button {
-                        openGuide(of: method)
-                    } label: {
-                        Text(L10n.brewGuideButton)
-                            .frame(minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityHint(Text(L10n.brewGuideButtonHint))
-                    .accessibilityIdentifier("brew-help")
-                }
             }
         } footer: {
             Text(L10n.brewMethodFooter)
                 .sectionNotePlate()
         }
         .surfaceRow()
-    }
-
-    /// "Help me brew" shows only for paid or trial access while the coach's status says available (ADR 0078 addendum of
-    /// 2026-12-20). A free person, a coach that is not available and a failed status read show nothing, never an error.
-    private var offersGuide: Bool {
-        guard entitlement?.canAddOrEditPaidContent() == true, case .available = coachAvailability else {
-            return false
-        }
-        return model.draft.parameters != nil
     }
 
     /// Reads the coach's status once, for paid or trial access only; a free person's phone asks nothing.
@@ -333,13 +300,13 @@ struct BrewFormScreen: View {
         }
     }
 
-    /// Opens the guide of the chosen method. Opening it saves and sends nothing; the coach is asked only inside it.
+    /// Opens the guide of the chosen method. Opening it saves and sends nothing; the coach is asked only on "Ask".
     private func openGuide(of method: Vocabulary.Method) {
-        guard let content = TutorialContent(methodID: method.rawValue), let parameters = model.draft.parameters else {
+        guard let content = TutorialContent(methodID: method.rawValue) else {
             return
         }
-        guideLaunch = BrewGuideLaunch(
-            guide: BrewGuideModel(
+        let coach = model.draft.parameters.map { parameters in
+            BrewGuideModel(
                 content: content,
                 method: method,
                 language: language,
@@ -349,28 +316,13 @@ struct BrewFormScreen: View {
                 service: coachService,
                 gate: .stored(in: model.store),
                 gap: BrewGuideModel.launchGap
-            ),
-            tutorial: TutorialModel(content: content, language: language),
-            methodName: VocabularyLabels.label(for: method, in: vocabulary, language: language)
+            )
+        }
+        guideLaunch = BrewGuideLaunch(
+            content: content,
+            methodName: VocabularyLabels.label(for: method, in: vocabulary, language: language),
+            coach: coach
         )
-    }
-
-    /// Opens the tutorial when it opens for this person, else the plans. The entitlement is read again if it is not known
-    /// yet, so a quick tap never shows the plans to a subscriber.
-    private func openTutorial(of method: Vocabulary.Method) {
-        if TutorialAccess.opens(method, freeMethod: freeTutorialMethod, entitlement: entitlement) {
-            tutorialMethod = method
-            return
-        }
-        Task {
-            let current = await entitlementProvider?.current() ?? .free
-            entitlement = current
-            if TutorialAccess.opens(method, freeMethod: freeTutorialMethod, entitlement: current) {
-                tutorialMethod = method
-            } else {
-                isShowingPaywall = true
-            }
-        }
     }
 
     private var amountsSection: some View {

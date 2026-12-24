@@ -416,7 +416,7 @@ final class ConsentSettingsTests: XCTestCase {
         XCTAssertNil(try profile(store).aiTermsVersion, "the older consent stores no version")
     }
 
-    // MARK: - Help me brew (the steps and the typed question)
+    // MARK: - How to brew (the typed question)
 
     private func guide(_ service: FakeBrewStepService, store: AccountStore) throws -> BrewGuideModel {
         let method = try XCTUnwrap(Vocabulary.Method(rawValue: "espresso"))
@@ -433,84 +433,76 @@ final class ConsentSettingsTests: XCTestCase {
         )
     }
 
-    func testWithoutTheAnswerHelpMeBrewSendsNothingAndShowsNoQuestionField() async throws {
+    func testWithoutTheAnswerTheGuideSendsNothingAndShowsTheRowNotTheField() async throws {
         let service = FakeBrewStepService()
         let store = try store(on)
         let model = try guide(service, store: store)
         XCTAssertTrue(model.usesTermsSheet)
         model.start()
-        XCTAssertTrue(model.isShowingConsent, "the terms sheet comes first")
+        XCTAssertTrue(model.offersTerms)
+        XCTAssertFalse(model.isShowingConsent, "no sheet on opening")
         XCTAssertFalse(model.offersQuestion, "no question field before the answer")
         XCTAssertFalse(model.askQuestion("How fine?"), "a question is never sent without the answer")
-        model.next()
-        model.next()
+        model.openTerms()
         model.decline()
-        XCTAssertTrue(model.hasDeclinedTerms)
-        XCTAssertFalse(model.offersQuestion)
+        XCTAssertTrue(model.offersTerms)
         XCTAssertFalse(model.askQuestion("How fine?"))
-        XCTAssertNil(model.currentDisplay.coachText)
-        XCTAssertTrue(model.currentDisplay.showsFixedText, "the plain step text stays")
-        model.next()
         try await Task.sleep(for: .milliseconds(150))
         XCTAssertTrue(service.requests.isEmpty, "nothing was sent")
         XCTAssertEqual(service.otherCalls, 0)
         XCTAssertFalse(try profile(store).isUsingAICoach)
     }
 
-    func testAnOlderVersionStopsTheGuideAskingUntilTheTermsAreAgainAgreed() async throws {
-        let service = FakeBrewStepService()
+    func testAnOlderVersionShowsTheTermsRowUntilTheTermsAreAgainAgreed() async throws {
         let store = try store(on)
         try leave(store) { $0.aiCoach = true }
-        let model = try guide(service, store: store)
+        let model = try guide(FakeBrewStepService(), store: store)
         model.start()
-        XCTAssertTrue(model.isShowingConsent, "a yes with no version asks the terms again")
-        try await Task.sleep(for: .milliseconds(100))
-        XCTAssertTrue(service.requests.isEmpty)
+        XCTAssertTrue(model.offersTerms, "a yes with no version asks the terms again")
+        XCTAssertFalse(model.offersQuestion)
     }
 
-    func testWithTheAnswerTheGuideAsksTheStepAndTheQuestionFieldShows() async throws {
-        let step = Result<CoachBrewOutcome, APIError>.success(.step(API.CoachBrewStep(
-            topic: .preparation, text: "Warm the cup first.", brewSession: "01HZX0000000000000000000A",
-            stepsLeft: 11, language: .en, creditsLeftThisMonth: 39, creditsAllowanceThisMonth: 150
-        )))
-        let service = FakeBrewStepService([step])
+    func testAPersonWhoAgreedToVersionOneIsAskedOnceMoreBeforeTheNextQuestion() async throws {
+        XCTAssertEqual(AITermsVersion.current, 2)
+        let service = FakeBrewStepService()
         let store = try store(on)
-        try store.giveAICoachAnswer()
+        try leave(store) { $0.aiCoach = true; $0.aiTermsVersion = 1 }
         let model = try guide(service, store: store)
         model.start()
-        XCTAssertFalse(model.isShowingConsent)
-        for _ in 0..<300 where service.requests.isEmpty {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        XCTAssertEqual(service.requests.count, 1)
-        for _ in 0..<300 where !model.offersQuestion {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        XCTAssertTrue(model.offersTerms)
+        XCTAssertFalse(model.askQuestion("How fine?"))
+        XCTAssertTrue(service.requests.isEmpty)
+        model.openTerms()
+        await model.agree()
+        XCTAssertEqual(try profile(store).aiTermsVersion, 2)
         XCTAssertTrue(model.offersQuestion)
-        XCTAssertFalse(model.hasDeclinedTerms)
         model.stop()
+        let again = try guide(service, store: store)
+        again.start()
+        XCTAssertFalse(again.offersTerms, "only once")
     }
 
     func testAgreeingInTheGuideStoresTheTermsAnswer() async throws {
-        let service = FakeBrewStepService()
         let store = try store(on)
-        let model = try guide(service, store: store)
+        let model = try guide(FakeBrewStepService(), store: store)
         model.start()
+        model.openTerms()
         await model.agree()
         XCTAssertEqual(try profile(store).aiTermsVersion, AITermsVersion.current)
         XCTAssertTrue(store.isAICoachAgreed())
+        XCTAssertTrue(model.offersQuestion)
         model.stop()
     }
 
-    func testWithTheSwitchOffTheGuideIsAsBefore() async throws {
-        let service = FakeBrewStepService()
+    func testWithTheSwitchOffTheGuideUsesTheOlderConsentSheet() async throws {
         let store = try store(off)
-        let model = try guide(service, store: store)
+        let model = try guide(FakeBrewStepService(), store: store)
         XCTAssertFalse(model.usesTermsSheet)
         model.start()
+        model.openTerms()
         XCTAssertTrue(model.isShowingConsent)
         model.decline()
-        XCTAssertFalse(model.hasDeclinedTerms, "no new note with the switch off")
+        XCTAssertTrue(model.offersTerms)
         model.stop()
     }
 }

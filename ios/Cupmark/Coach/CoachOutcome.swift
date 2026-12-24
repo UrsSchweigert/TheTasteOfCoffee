@@ -85,11 +85,13 @@ enum CoachShopOutcome: Equatable, Sendable {
     }
 }
 
-/// How `POST /coach/brew_steps` ended when the server answered (ADR 0078 addendum of 2026-12-20, Help me brew). The
+/// How `POST /coach/brew_steps` ended when the server answered (a typed question in "How to brew", ADR 0116). The
 /// per-brew cap (`brew_cap_reached`) is read as `.refused(.notAvailable)`: the brew goes on with the fixed step texts.
 enum CoachBrewOutcome: Equatable, Sendable {
     case step(API.CoachBrewStep)
     case refused(CoachRefusal)
+    /// A 400: the server did not take the request (for a follow-up, a sealed memory it can no longer open, ADR 0115).
+    case invalidRequest
 }
 
 /// What the coach's route may be asked, so the card and the Settings row are tested with a fake. `APIClient` is the real

@@ -8126,3 +8126,52 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - Input bound, measured with `estimateTokens`, over every step, method and language with a current question of 300 four-byte characters: one exchange of a 300 `ä` question and a 600 `ä` answer is kept and the prompt is at most 2,500; with two such exchanges the older one is dropped whole and the prompt equals the one-exchange prompt; two typical exchanges (100-character question, 300-character answer) are both kept; an exchange that does not fit alone is dropped too. No memory content gives a prompt over 2,500 or a 400.
   - The memory block itself (marker request block and returned block), the marker question and the marker answer appear in no log line, error body, zod issue output, metric or table item on the success, drop, retry, refusal, validation-failure, bad-block and failure paths.
   - Done 2026-12-23: `backend/src/coach/memory.ts` seals and opens the block; the route opens it before the reservation, reserves the memory worst case and returns the next block; the prompt drops whole exchanges at 2,500; tests in `backend/test/coach/brew-memory.test.ts`. Not deployed, no model call.
+
+### M15-T65 iOS: one brew button and screen, guides free for everyone
+- status: done
+- owner: ios-engineer
+- batch: ios-follow-ups
+- depends: M15-T62, M15-T63
+- implements: ADR 0116, "The screen", "Free and paid", "Terms and consent", "Safety steps"
+- acceptance:
+  - The brew form has one button (the name of M15-T62) for every method with a tutorial, with no lock and no plans page; `TutorialAccess` and the guide screen of "Help me brew" are removed; every step and picture shows for a free person, every step's fixed text always shows.
+  - No request is made on opening or changing a step. A free person's phone reads no coach status, sees no field, no terms row and no sheet.
+  - Paid and trial with the coach available: the question field as today (one question per step until M15-T58), answer with its label, credits left; without the AI terms a row with a button opens the terms sheet and the field shows only after the yes; with the coach off, unavailable or offline at the status read there is no field and no error.
+  - Swipe and buttons both forget the draft; the keyboard leaves field and Ask free; VoiceOver, 44 pt, accessibility text sizes; UI tests (free, paid, terms row, coach off, step change) moved into the tutorial tests; strings no longer used are removed; one What's new entry for the batch; `scripts/check-no-free-text.sh` and the smoke set pass.
+  - Done 2026-12-24: one "How to brew" button and screen, guides free; the typed question is in the tutorial for paid and trial; the "Help me brew" screen and `TutorialAccess` are gone; unit and tutorial UI tests pass; the smoke set is run by the lead before the merge.
+
+### M15-T57 iOS: the guide's model and client keep the step's memory
+- status: done
+- owner: ios-engineer
+- batch: ios-follow-ups
+- depends: M15-T54, M15-T65
+- implements: ADR 0115, "In the app", "Rate limits and the brew cap"
+- acceptance:
+  - The client sends `memory` only with a question of the same step and takes it from the response; a response without it keeps the last one.
+  - The memory is dropped on a step change and on closing the guide, is kept over a trip to the background, and an answer arriving for a left step stores nothing.
+  - At most 3 asks per step for the life of the guide (leaving and returning gives no new ones); each ask counts, whatever the outcome; a 400 drops the memory.
+  - Nothing of it is in the store, outbox, export or a log (unit tests).
+  - Done 2026-12-24: the model sends and keeps the sealed memory per step, at most 3 asks, a 400 (`invalidRequest`) drops it; "stores nothing" for a late answer is read as the memory, the answer text stays at its step as ADR 0116 says.
+
+### M15-T58 iOS: asking a follow-up on the brew step
+- status: done
+- owner: ios-engineer
+- batch: ios-follow-ups
+- depends: M15-T56, M15-T57
+- implements: ADR 0115; ADR 0109 (field, hint, label)
+- acceptance:
+  - After an answer the field is there again, empty, until 3 questions are asked at the step; it shows how many are left, then is gone; it also closes at the cap, the day or the month limit; the latest answer shows with "Written by AI. It can be wrong." first.
+  - The hint also says that the coach remembers the questions until the step is left; strings en and de (du) through the catalogue; VoiceOver, 44 pt, accessibility text sizes; UI tests for two follow-ups, the third using the field up, and a step change; the batch's What's new entry names follow-ups; `scripts/check-no-free-text.sh` and the smoke set pass.
+  - Done 2026-12-24: two follow-ups with the number left, the hint names the memory, UI test for two follow-ups and a step change.
+
+### M15-T67 iOS: AI terms, consent and hint texts for the one guide and the memory
+- status: done
+- owner: ios-engineer
+- batch: ios-follow-ups
+- depends: M15-T65, M15-T58
+- implements: ADR 0116, "Terms and consent"; ADR 0114; docs/design/lawyer-preview-texts.md
+- acceptance:
+  - "What is sent" says that a follow-up sends the step's earlier questions and answers again and that Mokiva does not save them; the off note no longer speaks of coach words at the steps; the older consent sheet (build switch off) and the field hint agree; en and de (du).
+  - `AITermsVersion.current` is 2, so a person who agreed to version 1 is asked once more before the next question (test). The texts stay lawyer-gated (dev preview only).
+  - Done 2026-12-24: AI terms "What is sent", off note and older consent sheet rewritten en and de, `AITermsVersion` 2; the texts stay lawyer-gated.
+

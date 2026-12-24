@@ -83,7 +83,7 @@ The sheet shown when a switch is turned on again repeats the matching `consent.b
 | `aiterms.personal.title` | Please do not share personal data | Bitte gib keine persönlichen Daten ein |
 | `aiterms.personal.body` | Do not type health information, names, addresses or contact details. | Gib keine Gesundheitsdaten, Namen, Adressen oder Kontaktdaten ein. |
 | `aiterms.sent.title` | What is sent | Was gesendet wird |
-| `aiterms.sent.body` | Numbers and ids from your brew and, if you type one, your question. They go to an AI service in the EU. Mokiva does not save them. | Zahlen und Kennungen aus deinem Brew und, wenn du eine tippst, deine Frage. Sie gehen an einen KI-Dienst in der EU. Mokiva speichert sie nicht. |
+| `aiterms.sent.body` | Numbers and ids from your brew and, if you type one, your question. A follow-up sends the earlier questions and answers of that step again. They go to an AI service in the EU. Mokiva does not save them. | Zahlen und Kennungen aus deinem Brew und, wenn du eine tippst, deine Frage. Eine Nachfrage sendet die früheren Fragen und Antworten zu diesem Schritt noch einmal. Sie gehen an einen KI-Dienst in der EU. Mokiva speichert sie nicht. |
 | `aiterms.credits.title` | Credits | Guthaben |
 | `aiterms.credits.body` | Each answer uses credits. The app shows how much you used and what is left. You can buy more. Your plan states the amount it includes. | Jede Antwort verbraucht Guthaben. Die App zeigt, wie viel du verbraucht hast und was übrig ist. Du kannst mehr kaufen. Dein Abo nennt die enthaltene Menge. |
 | `aiterms.choice.title` | Your choice | Deine Entscheidung |
@@ -97,7 +97,7 @@ The sheet shown when a switch is turned on again repeats the matching `consent.b
 | `settings.aiterms.switch` | Use the AI coach | KI-Coach nutzen |
 | `settings.aiterms.date` | Agreed on | Zugestimmt am |
 
-"Agree and continue" is disabled until the box is ticked. Without the answer the coach words and the typed question in Help me brew, the Explain card and the coach shop ranking are off.
+"Agree and continue" is disabled until the box is ticked. Without the answer the typed questions in How to brew, the Explain card and the coach shop ranking are off.
 
 ## Added while building the Settings rows and the AI gating (M22-T12 to T15)
 
@@ -105,7 +105,7 @@ Lines the app needed that the drafts above do not have. Written by the builder i
 
 | Key | English | German |
 | --- | --- | --- |
-| `aiterms.off.features` | Without the AI coach there are no coach words at the steps of Help me brew, no question at a step, no Explain this card and no Explain this order. The steps and timers of Help me brew still work. | Ohne den KI-Coach gibt es keine Coach-Worte bei den Schritten von Hilf mir beim Brühen, keine Frage zu einem Schritt, keine Karte „Erkläre das“ und kein „Erkläre die Reihenfolge“. Die Schritte und Timer von Hilf mir beim Brühen funktionieren weiter. |
+| `aiterms.off.features` | Without the AI coach there is no question field in How to brew, no Explain this card and no Explain this order. The steps and pictures of How to brew stay. | Ohne den KI-Coach gibt es bei „So brühst du es“ kein Feld für Fragen, keine Karte „Erkläre das“ und kein „Erkläre die Reihenfolge“. Die Schritte und Bilder von „So brühst du es“ bleiben. |
 | `aiterms.button.done` | Done | Fertig |
 | `settings.aiterms.row.hint` | Opens the AI coach terms. | Öffnet die Bedingungen für den KI-Coach. |
 | `settings.aiterms.hint.agree` | Shows the AI coach terms first, then asks you to agree. | Zeigt zuerst die Bedingungen für den KI-Coach und fragt dann nach deiner Zustimmung. |

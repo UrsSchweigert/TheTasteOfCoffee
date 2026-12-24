@@ -3625,50 +3625,6 @@ Owner decision, 2026-12-21 (three answers, given one at a time): in "Help me bre
 Owner decisions, 2026-12-22: (1) the person may ask up to 2 follow-up questions per step (3 typed questions in all), and the coach remembers the earlier exchange of that step; it is forgotten when the step is left. Each follow-up is one more model call, about a quarter more expensive with memory, inside the existing monthly cap (ADR 0115). (2) "How to brew" and "Help me brew" become one screen with the tutorials as the basis, one button: everyone, free too, gets the steps and pictures; paid users also get the question field with follow-ups; no automatic AI text per step, so all 12 requests of a brew are typed questions (ADR 0116). Order: M15-T52 (done, the wording), T62 (the button's name), T53 and T54 (docs, contract), T55, T63 and T56 (backend), T65, T57, T58 and T67 (iOS), T64 (contract tidy-up), T59 (quality cases), T60 and T66 (lawyer and public texts), T61 (dev check).
 
 
-### M15-T65 iOS: one brew button and screen, guides free for everyone
-- status: todo
-- owner: ios-engineer
-- batch: ios-follow-ups
-- depends: M15-T62, M15-T63
-- implements: ADR 0116, "The screen", "Free and paid", "Terms and consent", "Safety steps"
-- acceptance:
-  - The brew form has one button (the name of M15-T62) for every method with a tutorial, with no lock and no plans page; `TutorialAccess` and the guide screen of "Help me brew" are removed; every step and picture shows for a free person, every step's fixed text always shows.
-  - No request is made on opening or changing a step. A free person's phone reads no coach status, sees no field, no terms row and no sheet.
-  - Paid and trial with the coach available: the question field as today (one question per step until M15-T58), answer with its label, credits left; without the AI terms a row with a button opens the terms sheet and the field shows only after the yes; with the coach off, unavailable or offline at the status read there is no field and no error.
-  - Swipe and buttons both forget the draft; the keyboard leaves field and Ask free; VoiceOver, 44 pt, accessibility text sizes; UI tests (free, paid, terms row, coach off, step change) moved into the tutorial tests; strings no longer used are removed; one What's new entry for the batch; `scripts/check-no-free-text.sh` and the smoke set pass.
-
-### M15-T57 iOS: the guide's model and client keep the step's memory
-- status: todo
-- owner: ios-engineer
-- batch: ios-follow-ups
-- depends: M15-T54, M15-T65
-- implements: ADR 0115, "In the app", "Rate limits and the brew cap"
-- acceptance:
-  - The client sends `memory` only with a question of the same step and takes it from the response; a response without it keeps the last one.
-  - The memory is dropped on a step change and on closing the guide, is kept over a trip to the background, and an answer arriving for a left step stores nothing.
-  - At most 3 asks per step for the life of the guide (leaving and returning gives no new ones); each ask counts, whatever the outcome; a 400 drops the memory.
-  - Nothing of it is in the store, outbox, export or a log (unit tests).
-
-### M15-T58 iOS: asking a follow-up on the brew step
-- status: todo
-- owner: ios-engineer
-- batch: ios-follow-ups
-- depends: M15-T56, M15-T57
-- implements: ADR 0115; ADR 0109 (field, hint, label)
-- acceptance:
-  - After an answer the field is there again, empty, until 3 questions are asked at the step; it shows how many are left, then is gone; it also closes at the cap, the day or the month limit; the latest answer shows with "Written by AI. It can be wrong." first.
-  - The hint also says that the coach remembers the questions until the step is left; strings en and de (du) through the catalogue; VoiceOver, 44 pt, accessibility text sizes; UI tests for two follow-ups, the third using the field up, and a step change; the batch's What's new entry names follow-ups; `scripts/check-no-free-text.sh` and the smoke set pass.
-
-### M15-T67 iOS: AI terms, consent and hint texts for the one guide and the memory
-- status: todo
-- owner: ios-engineer
-- batch: ios-follow-ups
-- depends: M15-T65, M15-T58
-- implements: ADR 0116, "Terms and consent"; ADR 0114; docs/design/lawyer-preview-texts.md
-- acceptance:
-  - "What is sent" says that a follow-up sends the step's earlier questions and answers again and that Mokiva does not save them; the off note no longer speaks of coach words at the steps; the older consent sheet (build switch off) and the field hint agree; en and de (du).
-  - `AITermsVersion.current` is 2, so a person who agreed to version 1 is asked once more before the next question (test). The texts stay lawyer-gated (dev preview only).
-
 ### M15-T64 Contract: `question` is required on the brew step request
 - status: todo
 - owner: contract-keeper
@@ -3717,6 +3673,19 @@ Owner decisions, 2026-12-22: (1) the person may ask up to 2 follow-up questions 
 - needs: human. The lead deploys dev under ADR 0054. The owner or operator runs the brew cases once (costs money; the lead's profile is denied the model) and checks on the phone in en and de: one button, all guides open for a free account with no AI text and no field; with a paid or trial account the terms (version 2), a question, two follow-ups, "and if it still fails?", leaving the step and returning. This replaces the step-wording parts of M15-T44's checklist. Prod stays off (M15-T14, M15-T15).
 - acceptance:
   - A `human` issue holds the ticked checklist; the live run passes the threshold; the measured tokens of a follow-up are written into docs/06 and ADR 0115; no question or answer text is in the coach log or the tables.
+
+### M15-T68 iOS: review follow-ups of the one brew guide
+- status: todo
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: M15-T58
+- implements: ADR 0115, 0116 (review of the M15-T65 batch)
+- acceptance:
+  - A 400 for a brew session the server no longer knows also forgets the app's brew session, so the next question starts a new one (unit test).
+  - A tutorial UI test checks that no keyboard is up before the tap and that the step text can be reached with the keyboard open.
+  - The accessibility audit also runs with the terms row and with an answer card on screen.
+  - A unit test shows the memory is kept over a trip to the background.
+  - docs/04 and the app agree whether the credits left stay visible after the third answer.
 
 ### M16-T15 Human: lawyer check and the owner's go
 - status: blocked (owner action)

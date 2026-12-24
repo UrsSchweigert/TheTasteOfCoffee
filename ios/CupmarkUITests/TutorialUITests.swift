@@ -3,6 +3,11 @@ import XCTest
 /// The brew tutorial from the brew form (M10-T6, ADR 0082 as amended by ADR 0092): choose a method, open "How to brew",
 /// go to the last step, close, and the brew can still be saved. Methods are picked from the menu by their English label;
 /// nothing is typed (invariant 1). Taps of this flow: Add Brew, the menu, the method, How to brew, six Next, Close, Save.
+/// The repeat-brew path (Add Brew, Save, rate, save) does not pass through the guide.
+///
+/// The coach in the guide: the stub API answers its routes by `-CupmarkUITestCoach <mode>`;
+/// `-CupmarkUITestCoachConsent on` seeds the person's yes and `-CupmarkUITestBrewGuideGap` shortens the 10 seconds between
+/// two requests.
 final class TutorialUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -222,7 +227,7 @@ final class TutorialUITests: XCTestCase {
         XCTAssertTrue(later.waitForExistence(timeout: 15), "the rating did not follow the save")
     }
 
-    // MARK: - The first tutorial is free (M12-T29)
+    // MARK: - One guide for everyone (ADR 0116)
 
     /// From the title screen: Add Brew and a method chosen from the menu by its English label; "How to brew" is shown.
     @MainActor
@@ -242,28 +247,307 @@ final class TutorialUITests: XCTestCase {
         return howTo
     }
 
-    /// A free person whose most brewed basic method is espresso (the fixtures): the moka pot's tutorial is paid, so "How to
-    /// brew" stays visible and opens the plans; "Not now" brings the form back and the brew still saves.
-    @MainActor
-    func testAFreePersonSeesThePlansForASecondTutorial() throws {
-        let app = UITestKit.launch(screen: "shelf")
-        let howTo = chooseMethod("Moka pot", in: app)
-        howTo.tap()
-        XCTAssertTrue(app.buttons["paywall-not-now"].waitForExistence(timeout: 10), "a paid tutorial did not open the plans")
-        XCTAssertFalse(UITestKit.element("tutorial-step-count", in: app).exists, "the paid tutorial opened for a free person")
-        app.buttons["paywall-not-now"].tap()
-        let save = app.buttons["brew-save"]
-        XCTAssertTrue(save.waitForExistence(timeout: 10), "the brew form did not come back after the plans")
-        XCTAssertTrue(howTo.exists, "How to brew is gone after the plans")
+    private func coachArguments(_ mode: String, entitlement: String = "trial", consent: Bool = true, extra: [String] = []) -> [String] {
+        var arguments = [
+            "-CupmarkUITestEntitlement", entitlement, "-CupmarkUITestCoach", mode, UITestKit.trafficArgument,
+            "-CupmarkUITestBrewGuideGap", "0.3",
+        ] + extra
+        if consent {
+            arguments += ["-CupmarkUITestCoachConsent", "on"]
+        }
+        return arguments
     }
 
-    /// A person in the trial opens the moka pot's tutorial as any other.
     @MainActor
-    func testAPersonInTheTrialOpensEveryTutorial() throws {
-        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestEntitlement", "trial"])
+    private func traffic(_ app: XCUIApplication) -> String {
+        UITestKit.element("ui-test-stub-traffic", in: app).label
+    }
+
+    /// A free person, coach and all, opens a method that is not their most brewed one: every step, no lock, no plans, no
+    /// row, no field, and the coach is never asked for anything.
+    @MainActor
+    func testAFreePersonOpensEveryGuideAndTheCoachIsNeverAsked() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments("available", entitlement: "free", consent: false))
         let howTo = chooseMethod("Moka pot", in: app)
         howTo.tap()
-        XCTAssertTrue(UITestKit.element("tutorial-step-count", in: app).waitForExistence(timeout: 10), "the trial did not open the tutorial")
-        XCTAssertFalse(app.buttons["paywall-not-now"].exists, "the plans opened in the trial")
+        XCTAssertTrue(UITestKit.element("tutorial-step-count", in: app).waitForExistence(timeout: 10), "the guide did not open")
+        XCTAssertFalse(app.buttons["paywall-not-now"].exists, "the plans opened")
+        XCTAssertTrue(UITestKit.element("tutorial-step-text", in: app).exists)
+        XCTAssertTrue(waitForNextToBeHittable(in: app))
+        app.buttons["tutorial-next"].tap()
+        XCTAssertTrue(UITestKit.element("tutorial-step-text", in: app).waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["tutorial-coach-terms"].exists)
+        XCTAssertFalse(app.textFields["guide-question"].exists)
+        XCTAssertFalse(traffic(app).contains("/coach/"), traffic(app))
+    }
+
+    /// With the coach off, not reachable at the status read or not stubbed at all there is no field, no row and no error.
+    @MainActor
+    func testACoachThatIsOffOrOfflineGivesNoFieldAndNoError() throws {
+        for mode in ["unavailable", "status_offline"] {
+            let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments(mode, consent: false))
+            openTheTutorialOfEspresso(in: app)
+            XCTAssertTrue(UITestKit.element("tutorial-step-text", in: app).waitForExistence(timeout: 10))
+            XCTAssertTrue(UITestKit.poll(timeout: 15) { self.traffic(app).contains("/coach/status") }, "\(mode): the status was not read")
+            XCTAssertFalse(app.textFields["guide-question"].exists, mode)
+            XCTAssertFalse(app.buttons["tutorial-coach-terms"].exists, mode)
+            XCTAssertFalse(UITestKit.element("brew-error", in: app).exists, mode)
+            XCTAssertFalse(traffic(app).contains("/coach/brew_steps"), traffic(app))
+            app.terminate()
+        }
+    }
+
+    // MARK: - The typed question (ADR 0109)
+
+    /// The guide of Espresso, open with the field in reach.
+    @MainActor
+    private func openTheGuideWithTheField(_ app: XCUIApplication) -> XCUIElement {
+        openTheTutorialOfEspresso(in: app)
+        let field = app.textFields["guide-question"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "no question field")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(field, in: app), "the field is not in reach")
+        return field
+    }
+
+    @MainActor
+    private func waitUntilEnabled(_ element: XCUIElement) -> Bool {
+        let enabled = NSPredicate(format: "isEnabled == true")
+        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: enabled, object: element)], timeout: 15) == .completed
+    }
+
+    /// With the keyboard up: the field, the count and the whole of Ask are between the navigation bar and the keyboard,
+    /// and the strip is not there to lie over them. At the accessibility text sizes (`stripScrolls`) the strip is part of
+    /// the scroll content, so it may exist but must not overlap Ask.
+    @MainActor
+    private func assertAskIsFreeAboveTheKeyboard(
+        _ app: XCUIApplication,
+        stripScrolls: Bool = false,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 15), "no keyboard", file: file, line: line)
+        let field = app.textFields["guide-question"]
+        let count = UITestKit.element("guide-question-count", in: app)
+        let ask = app.buttons["guide-question-ask"]
+        let inReach = UITestKit.poll(timeout: 10) {
+            let top = app.navigationBars.firstMatch.frame.maxY
+            let bottom = keyboard.frame.minY
+            return [field, count, ask].allSatisfy { $0.frame.minY >= top && $0.frame.maxY <= bottom } && ask.isHittable
+        }
+        XCTAssertTrue(
+            inReach,
+            "field \(field.frame), count \(count.frame), Ask \(ask.frame), keyboard \(keyboard.frame)",
+            file: file,
+            line: line
+        )
+        XCTAssertGreaterThanOrEqual(ask.frame.height, 43.9, file: file, line: line)  // 44 pt, less float rounding
+        let next = app.buttons["tutorial-next"]
+        if stripScrolls {
+            XCTAssertFalse(next.exists && next.frame.intersects(ask.frame), "Next lies over Ask", file: file, line: line)
+        } else {
+            XCTAssertFalse(next.exists, "the strip is up while typing", file: file, line: line)
+        }
+    }
+
+    /// A tap on the screen point in the middle of Ask: whatever lies there gets it, and nothing scrolls first.
+    @MainActor
+    private func tapAskWhereItIs(_ app: XCUIApplication, stripScrolls: Bool = false) {
+        assertAskIsFreeAboveTheKeyboard(app, stripScrolls: stripScrolls)
+        app.buttons["guide-question-ask"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    /// Closes the keyboard as a person does, with a drag down onto it. The drag starts just above the keyboard and is
+    /// short: a long one scrolls to the top and then pulls the whole sheet down.
+    @MainActor
+    private func closeKeyboard(_ app: XCUIApplication) {
+        let window = app.windows.firstMatch.frame
+        let above = app.keyboards.firstMatch.frame.minY - 60
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: (above - window.minY) / window.height))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        XCTAssertTrue(UITestKit.poll(timeout: 10) { !app.keyboards.firstMatch.exists }, "the drag did not close the keyboard")
+    }
+
+    @MainActor
+    private func tapNext(_ app: XCUIApplication, to step: Int) {
+        let next = app.buttons["tutorial-next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10), "no Next before step \(step)")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(next, in: app))
+        next.tap()
+        XCTAssertTrue(waitForStepCount("Step \(step) of 7", in: app), "the guide did not reach step \(step)")
+    }
+
+    @MainActor
+    private func questionCount(_ app: XCUIApplication) -> String {
+        UITestKit.element("guide-question-count", in: app).label
+    }
+
+    /// A paid person types and asks: the answer under its AI label, the credits left, and after Next an empty field.
+    @MainActor
+    func testTypeAskAnswerShownWithItsLabelAndCredits() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments("available"))
+        let field = openTheGuideWithTheField(app)
+        XCTAssertFalse(traffic(app).contains("/coach/brew_steps"), "opening the guide sent a request: \(traffic(app))")
+        let ask = app.buttons["guide-question-ask"]
+        XCTAssertFalse(ask.isEnabled, "Ask is on while the field is empty")
+        field.tap()
+        field.typeText("Is my grind too fine?")
+        XCTAssertEqual(questionCount(app), "21 of 300 characters")
+        XCTAssertTrue(waitUntilEnabled(ask), "Ask did not turn on")
+        tapAskWhereItIs(app)
+        let answer = UITestKit.element("guide-question-answer", in: app)
+        XCTAssertTrue(answer.waitForExistence(timeout: 20), "no answer to the question")
+        XCTAssertTrue(answer.label.hasPrefix("Written by AI. It can be wrong."), answer.label)
+        XCTAssertTrue(answer.label.contains("A slightly finer grind"), answer.label)
+        XCTAssertTrue(UITestKit.element("tutorial-step-text", in: app).exists, "the fixed text stays")
+        XCTAssertTrue(waitForStepCount("Step 1 of 7", in: app), "the tap on Ask moved the guide")
+        tapNext(app, to: 2)
+        XCTAssertFalse(UITestKit.element("guide-question-answer", in: app).exists, "the answer of the step left is gone")
+        XCTAssertEqual(questionCount(app), "0 of 300 characters")
+    }
+
+    /// Types one question and asks it with the keyboard's send key, then waits for the field or its end.
+    @MainActor
+    private func ask(_ app: XCUIApplication, _ question: String) {
+        let field = app.textFields["guide-question"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "no field for \(question)")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(field, in: app), "the field is not in reach")
+        XCTAssertEqual(questionCount(app), "0 of 300 characters", "the field is not empty")
+        field.tap()
+        field.typeText(question)
+        XCTAssertTrue(waitUntilEnabled(app.buttons["guide-question-ask"]), "Ask did not turn on")
+        field.typeText("\n")
+    }
+
+    @MainActor
+    private func waits(for text: String, in element: XCUIElement) -> Bool {
+        let shown = NSPredicate(format: "label CONTAINS %@", text)
+        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: shown, object: element)], timeout: 20) == .completed
+    }
+
+    /// A question and two follow-ups: the field comes back empty with the number left, the latest answer shows under its
+    /// label, the third question uses the field up, and the next step starts with three again.
+    @MainActor
+    func testTwoFollowUpsUseTheFieldUpAndTheNextStepStartsAgain() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments("available"))
+        _ = openTheGuideWithTheField(app)
+        let left = UITestKit.element("guide-questions-left", in: app)
+        XCTAssertEqual(left.label, "Questions left at this step: 3")
+        ask(app, "Is my grind too fine?")
+        let answer = UITestKit.element("guide-question-answer", in: app)
+        XCTAssertTrue(answer.waitForExistence(timeout: 20), "no answer")
+        XCTAssertTrue(waits(for: "A slightly finer grind", in: answer), answer.label)
+        XCTAssertTrue(waits(for: "step: 2", in: left), left.label)
+        ask(app, "And if it still fails?")
+        XCTAssertTrue(waits(for: "one step finer again", in: answer), answer.label)
+        XCTAssertTrue(answer.label.hasPrefix("Written by AI. It can be wrong."), answer.label)
+        XCTAssertTrue(waits(for: "step: 1", in: left), left.label)
+        ask(app, "And then?")
+        XCTAssertTrue(app.textFields["guide-question"].waitForNonExistence(timeout: 20), "a fourth question is offered")
+        XCTAssertTrue(answer.exists, "the latest answer stays")
+        tapNext(app, to: 2)
+        XCTAssertTrue(app.textFields["guide-question"].waitForExistence(timeout: 10), "the next step has no field")
+        XCTAssertEqual(left.label, "Questions left at this step: 3")
+        XCTAssertFalse(answer.exists)
+    }
+
+    /// The buttons and a swipe both forget a typed draft, and so does closing the guide.
+    @MainActor
+    func testADraftIsForgottenByNextBySwipeAndByClose() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments("available"))
+        var field = openTheGuideWithTheField(app)
+        field.tap()
+        field.typeText("Is the water too hot?")
+        XCTAssertEqual(questionCount(app), "21 of 300 characters")
+        closeKeyboard(app)
+        tapNext(app, to: 2)
+        XCTAssertEqual(questionCount(app), "0 of 300 characters")
+        field = app.textFields["guide-question"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(field, in: app))
+        field.tap()
+        field.typeText("Too hot?")
+        closeKeyboard(app)
+        UITestKit.element("tutorial-pager", in: app).swipeRight()
+        XCTAssertTrue(waitForStepCount("Step 1 of 7", in: app), "the swipe did not go back")
+        XCTAssertEqual(questionCount(app), "0 of 300 characters")
+        field = app.textFields["guide-question"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(field, in: app))
+        field.tap()
+        field.typeText("Too hot?")
+        closeKeyboard(app)
+        app.buttons["tutorial-close"].tap()
+        let howTo = app.buttons["brew-how-to"]
+        XCTAssertTrue(howTo.waitForExistence(timeout: 10), "the guide did not close")
+        howTo.tap()
+        XCTAssertTrue(app.textFields["guide-question"].waitForExistence(timeout: 10))
+        XCTAssertEqual(questionCount(app), "0 of 300 characters")
+    }
+
+    /// The keyboard's send key asks, and the strip is back.
+    @MainActor
+    func testTheSendKeyAsksTheQuestion() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments("available"))
+        let field = openTheGuideWithTheField(app)
+        field.tap()
+        field.typeText("Is my grind too fine?")
+        XCTAssertTrue(waitUntilEnabled(app.buttons["guide-question-ask"]), "Ask did not turn on")
+        field.typeText("\n")
+        XCTAssertTrue(UITestKit.element("guide-question-answer", in: app).waitForExistence(timeout: 20), "send did not ask")
+        XCTAssertTrue(app.buttons["tutorial-next"].waitForExistence(timeout: 10), "Next did not come back")
+    }
+
+    /// The 301st character is not accepted.
+    @MainActor
+    func testTheFieldStopsAt300() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments("available"))
+        let field = openTheGuideWithTheField(app)
+        field.tap()
+        field.typeText(String(repeating: "a", count: 305))
+        XCTAssertEqual(questionCount(app), "300 of 300 characters")
+        XCTAssertEqual((field.value as? String)?.count, 300, "the 301st character was accepted")
+    }
+
+    /// At the largest accessibility size the field, the count and Ask are free above the keyboard, and the screen passes
+    /// the contrast audit.
+    @MainActor
+    func testAskIsFreeAboveTheKeyboardAtTheLargestTextSize() throws {
+        let app = UITestKit.launch(
+            screen: "shelf",
+            extraArguments: coachArguments("available", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        )
+        openTheTutorialOfEspresso(in: app)
+        let field = app.textFields["guide-question"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "no question field")
+        // The screen as it opens: scrolled further, the long hint lies partly under the navigation bar and the audit reads
+        // the bar's pixels as its background.
+        try app.performAccessibilityAudit(for: .contrast) { issue in
+            // Text the audit cannot place (no frame) is not judged.
+            if issue.element?.frame == .zero { return true }
+            // Printed so a failure names the element in the log.
+            print("AUDIT-FAIL guide \(Self.describe(issue))")
+            return false
+        }
+        XCTAssertTrue(UITestKit.scrollUntilHittable(field, in: app), "the field is not in reach")
+        field.tap()
+        field.typeText("Too hot?")
+        XCTAssertTrue(waitUntilEnabled(app.buttons["guide-question-ask"]), "Ask did not turn on")
+        tapAskWhereItIs(app, stripScrolls: true)
+        XCTAssertTrue(UITestKit.element("guide-question-answer", in: app).waitForExistence(timeout: 20), "no answer")
+    }
+
+    /// A question that is not about coffee gets the app's own line, and no error banner.
+    @MainActor
+    func testAQuestionNotAboutCoffeeGetsTheFixedLine() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments("not_coffee"))
+        let field = openTheGuideWithTheField(app)
+        field.tap()
+        field.typeText("What is the capital of France?")
+        XCTAssertTrue(waitUntilEnabled(app.buttons["guide-question-ask"]))
+        tapAskWhereItIs(app)
+        let answer = UITestKit.element("guide-question-answer", in: app)
+        XCTAssertTrue(answer.waitForExistence(timeout: 20))
+        XCTAssertEqual(answer.label, "I can only help with coffee.")
+        XCTAssertFalse(UITestKit.element("brew-error", in: app).exists)
     }
 }
