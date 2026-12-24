@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.18.0
+  version: 0.19.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -35,7 +35,12 @@ info:
     pair under /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal), so GET
     /tutorial_pictures/{picture_id} answers 404 for it; audit/v7 adds its decision id. Since 0.12.0
     (M19-T96) each item of GET /admin/highlight_pool that has a country_id also carries country_code, so the page can show the country's name in the page's language.
-    Since 0.13.0 (M16-T4, ADR 0086) GET /admin/shelf_stats gives the operator, per coffee, how many people have it on a shelf and a boxplot of the days bags stayed on the shelf: counts and numbers only, no name, no user id, no shelf entry id, no mean. Since 0.14.0 (M16-T22) each item may also carry the coffee's catalogue name (response only, operator only, marked x-free-text-from, absent when the bean has none). Since 0.16.0 (M12-T30, ADR 0081, ADR 0084) GET /admin/lists and the dry-run-then-confirm writes POST /admin/lists and POST /admin/list_publications make, change, publish and unpublish the editorial lists: a title and a blurb (operator text, marked x-free-text: operator, at most 60 and 140 characters) and the ordered bean ids of published catalogue coffees; audit/v8 adds the subject kind editorial_list and the decisions editorial_list_saved, editorial_list_published and editorial_list_unpublished. 0.17.0 (M22-T22, ADR 0117) removes the coach session list GET /admin/coach_sessions and its schemas; no route of this contract carries model-generated text. 0.18.0 (M22-T25, ADR 0117) adds GET /admin/coach_ratings, read only: its reason is the eleventh exception of invariant 1, marked x-free-text: coach_rating_reason on CoachRatingItem only. Every other string is an id
+    Since 0.13.0 (M16-T4, ADR 0086) GET /admin/shelf_stats gives the operator, per coffee, how many people have it on a shelf and a boxplot of the days bags stayed on the shelf: counts and numbers only, no name, no user id, no shelf entry id, no mean. Since 0.14.0 (M16-T22) each item may also carry the coffee's catalogue name (response only, operator only, marked x-free-text-from, absent when the bean has none). Since 0.16.0 (M12-T30, ADR 0081, ADR 0084) GET /admin/lists and the dry-run-then-confirm writes POST /admin/lists and POST /admin/list_publications make, change, publish and unpublish the editorial lists: a title and a blurb (operator text, marked x-free-text: operator, at most 60 and 140 characters) and the ordered bean ids of published catalogue coffees; audit/v8 adds the subject kind editorial_list and the decisions editorial_list_saved, editorial_list_published and editorial_list_unpublished. 0.17.0 (M22-T22, ADR 0117) removes the coach session list GET /admin/coach_sessions and its schemas; no route of this contract carries model-generated text. 0.18.0 (M22-T25, ADR 0117) adds GET /admin/coach_ratings, read only: its reason is the eleventh exception of invariant 1, marked x-free-text: coach_rating_reason on CoachRatingItem only. Since 0.19.0
+    (M8-T30, ADR 0118) GET /admin/coffees lists all coffees, one page at a time, for the screen
+    "Coffees": it takes a cursor only; brew and tester counts appear only from 5 distinct raters
+    (invariant 4), else the server leaves both out; its free text is the curated text and catalogue
+    text already named above (plus the CoffeeDB coffee and roaster name of AdminCoffeeDbText), response
+    only. Every other string is an id
     from contracts/audit/v8/audit.json (or an API enum of contracts/openapi.yaml,
     or a vocabulary id bound by x-vocabulary),
     a server-generated id or other value with an anchored pattern, or a
@@ -518,16 +523,53 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /admin/coffees:
+    get:
+      operationId: adminListCoffees
+      summary: All coffees, newest first, for the screen "Coffees" (ADR 0118).
+      description: >-
+        One row per Cupmark bean (ADR 0118 point 3), newest first; the whole
+        CoffeeDB catalogue is not listed. The cursor is the only parameter:
+        there is no search, filter, sort or page size, the page filters and
+        sorts the rows it has loaded (point 8). A page holds at most 100 rows
+        and may hold fewer, also none, while next_cursor is present; only an
+        answer without next_cursor is the last. A coffee made by an app user
+        appears after the next nightly run, a saved curated entry at once
+        (point 5). counts is left out below 5 distinct raters (invariant 4).
+        No user is named, and no label, contribution or raw capture photo is
+        referred to (point 11). Curated text and catalogue text are rendered
+        as text content, never as markup, the catalogue text labelled with its
+        source.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of coffees.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCoffeePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /admin/photos/{photo_id}:
     get:
       operationId: adminGetPhoto
-      summary: The JPEG of a submission's photo, of a label photo of an unverified bean, of a curated picture, or of a tutorial photo.
+      summary: The JPEG of a submission's photo, of a label photo of an unverified bean, of a picture under catalogue/, or of a tutorial photo.
       description: >-
         The stored, metadata-stripped copy (ADR 0016, ADR 0069 points 5 and
         6), by its server id: a contributor's photo of a submission that is
         still stored, a label photo of a bean that is still in the review
         queue (GET /admin/unverified_beans; ADR 0016 keeps these for the
-        admins' private review), a curated picture, or, since 0.9.0 (M10-T12,
+        admins' private review), a picture stored under catalogue/ (since 0.19.0,
+        ADR 0118 point 11: a curated picture of a draft or published entry, the
+        stored Open Food Facts copy, or the capture fallback picture), or, since 0.9.0 (M10-T12,
         ADR 0092 point 5), a tutorial photo or hero picture under the prefix
         tutorial/ whether it is only in a draft or already published (the
         operator previews drafts here; the app route serves published pictures
@@ -4718,6 +4760,120 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/AdminUnverifiedBean'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    AdminCoffeeDbText:
+      description: >-
+        The CoffeeDB coffee name the server keeps for a saved coffee and its
+        roaster's name (ADR 0067 point 3, ADR 0118 point 6): untrusted
+        catalogue text, shown as text content only, labelled with its source.
+        A field that is not known is left out.
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+          readOnly: true
+          x-free-text-from: coffeedb
+        roaster:
+          type: string
+          minLength: 1
+          maxLength: 120
+          readOnly: true
+          x-free-text-from: coffeedb
+
+    AdminCoffeeCounts:
+      description: >-
+        Brews and testers of one coffee from the last nightly run (ADR 0118
+        points 2 and 4). Present only from 5 distinct raters (invariant 4), so
+        neither number can be below 5; the page says "fewer than 5" without it.
+      type: object
+      additionalProperties: false
+      required: [testers, brews, day]
+      properties:
+        testers:
+          description: Distinct users with at least one counted brew (raters).
+          type: integer
+          minimum: 5
+          maximum: 1000000000
+        brews:
+          description: Counted brews of people who share.
+          type: integer
+          minimum: 5
+          maximum: 1000000000
+        day:
+          description: The day of the nightly run the numbers come from.
+          $ref: '#/components/schemas/Day'
+
+    AdminCoffee:
+      description: >-
+        One row of the screen "Coffees" (ADR 0118), one Cupmark bean. The
+        review column follows from verified and curated (revision and
+        published_revision). The name and maker shown are the first that
+        exists of coffeedb, curated with maker_name, and open_food_facts
+        (point 6). The picture shown is the first that exists of
+        curated.image_id, open_food_facts_image_id and curated.capture_image_id
+        (point 11), each fetched with GET /admin/photos/{photo_id}. A person's
+        own bag name, maker or photo is never here.
+      type: object
+      additionalProperties: false
+      required: [bean_id, created_at, vocabulary_version, verified, state, picked_attributes, operator_attributes]
+      dependentRequired:
+        curated: [maker_name]
+        maker_name: [curated]
+      properties:
+        bean_id:
+          $ref: '#/components/schemas/Id'
+        created_at:
+          description: When the bean was created.
+          $ref: '#/components/schemas/Timestamp'
+        vocabulary_version:
+          $ref: '#/components/schemas/VocabularyVersion'
+        barcode:
+          $ref: '#/components/schemas/Barcode'
+        verified:
+          type: boolean
+        state:
+          description: Whether the coffee is shown (ADR 0048).
+          $ref: '#/components/schemas/BeanState'
+        state_since:
+          description: Since when the coffee is hidden or blocked; absent while visible.
+          $ref: '#/components/schemas/Timestamp'
+        coffeedb:
+          $ref: '#/components/schemas/AdminCoffeeDbText'
+        open_food_facts:
+          $ref: '#/components/schemas/AdminOpenFoodFactsText'
+        open_food_facts_image_id:
+          description: The stored Open Food Facts picture, a catalogue image; absent when there is none.
+          $ref: '#/components/schemas/Id'
+        curated:
+          description: The curated entry, its draft; absent when the bean has none.
+          $ref: '#/components/schemas/AdminCuratedEntry'
+        maker_name:
+          description: The name of the maker curated.maker_id names.
+          $ref: '#/components/schemas/CuratedMakerName'
+        picked_attributes:
+          description: The users' picks for the bean.
+          $ref: '#/components/schemas/CuratedAttributes'
+        operator_attributes:
+          description: The operator's values of the bean, which win over the users' picks.
+          $ref: '#/components/schemas/CuratedAttributes'
+        counts:
+          $ref: '#/components/schemas/AdminCoffeeCounts'
+
+    AdminCoffeePage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AdminCoffee'
         next_cursor:
           $ref: '#/components/schemas/Cursor'
 

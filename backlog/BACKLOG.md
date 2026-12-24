@@ -1642,18 +1642,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 
 Order: T30, T41 (contract), T31, T32, T42 (backend), T33, T43 (infra), T34 to T37 and T44 (page), T38 (dev), T39 (human). T40 waits for the contributor work.
 
-### M8-T30 Contract: the admin coffee list and catalogue pictures for admins
-- status: todo
-- owner: contract-keeper
-- batch: alone (contract)
-- depends: none
-- implements: ADR 0118 points 2, 3, 6, 7, 9 and 11; CLAUDE.md invariants 1 and 4
-- acceptance:
-  - `contracts/admin.openapi.yaml` gains `GET /admin/coffees` (cursor only, no other parameter; at most 100 rows) with a row schema: bean id, creation time, vocabulary version, barcode, verified, shown state and since when, the CoffeeDB kept name and roaster, the Open Food Facts text (the existing `AdminOpenFoodFactsText`) and picture id, the curated entry (the existing `AdminCuratedEntry`) with its maker name, the operator's and users' picks, and `counts` (`testers` and `brews`, both with minimum 5, and the run day).
-  - `counts` is optional and all its fields are required, so a number below 5 cannot be answered (lint test). No user id, user code or label photo id in the schema (test).
-  - `adminGetPhoto` also serves a picture stored under `catalogue/` (description only).
-  - The register gets only new paths on existing entries, no new entry or exception; the register check, `lint-admin.mjs` and `scripts/check-no-free-text.sh` pass. Generated types are updated; the new operation is listed as contract-only in the backend and infra route tests until M8-T32 and T33.
-
 ### M8-T31 Store: brews per bean and the coffee directory
 - status: todo
 - owner: backend-engineer

@@ -79,12 +79,12 @@ export const ADMIN_CURATED_TEXT = [
   {
     schema: 'CuratedName', maxLength: 80,
     requests: ['adminSaveCuratedEntry', 'adminSaveCuratedEntryDryRun'],
-    responses: ['adminListContributions', 'adminListCuratedEntries'],
+    responses: ['adminListContributions', 'adminListCuratedEntries', 'adminListCoffees'],
   },
   {
     schema: 'CuratedMakerName', maxLength: 60,
     requests: ['adminSaveCuratedMaker', 'adminSaveCuratedMakerDryRun'],
-    responses: ['adminListContributions', 'adminListCuratedMakers'],
+    responses: ['adminListContributions', 'adminListCuratedMakers', 'adminListCoffees'],
   },
 ];
 
@@ -143,8 +143,12 @@ export const ADMIN_CATALOGUE_TEXT = [
   { schema: 'AdminRoaster', property: 'city', source: 'coffeedb', operations: ['adminListBrands', 'adminListRoasters'] },
   // Since admin 0.4.0 (ADR 0069 point 5): the review queue of unverified beans shows the cached
   // Open Food Facts name and brand apart from any entry.
-  { schema: 'AdminOpenFoodFactsText', property: 'name', source: 'open_food_facts', operations: ['adminListUnverifiedBeans'] },
-  { schema: 'AdminOpenFoodFactsText', property: 'brand', source: 'open_food_facts', operations: ['adminListUnverifiedBeans'] },
+  { schema: 'AdminOpenFoodFactsText', property: 'name', source: 'open_food_facts', operations: ['adminListUnverifiedBeans', 'adminListCoffees'] },
+  { schema: 'AdminOpenFoodFactsText', property: 'brand', source: 'open_food_facts', operations: ['adminListUnverifiedBeans', 'adminListCoffees'] },
+  // Since admin 0.19.0 (ADR 0118 point 6): the kept CoffeeDB coffee name and its roaster's name on the operator's
+  // coffee list.
+  { schema: 'AdminCoffeeDbText', property: 'name', source: 'coffeedb', operations: ['adminListCoffees'] },
+  { schema: 'AdminCoffeeDbText', property: 'roaster', source: 'coffeedb', operations: ['adminListCoffees'] },
   // Since admin 0.5.0 (ADR 0088 addendum 3): the name of the coffee a scanned barcode resolves to, from the
   // catalogue or the Open Food Facts cache, on the operator's barcode lookup only.
   { schema: 'AdminBarcodeLookup', property: 'name', source: 'open_food_facts', operations: ['adminGetBarcode'] },

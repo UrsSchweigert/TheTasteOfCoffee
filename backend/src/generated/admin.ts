@@ -1082,6 +1082,51 @@ export const AdminUnverifiedBeanPageSchema = z.strictObject({
 });
 export type AdminUnverifiedBeanPage = z.infer<typeof AdminUnverifiedBeanPageSchema>;
 
+export const AdminCoffeeDbTextSchema = z.strictObject({
+  name: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 150, { error: 'Too long' }).optional(),
+  roaster: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 120, { error: 'Too long' }).optional(),
+});
+export type AdminCoffeeDbText = z.infer<typeof AdminCoffeeDbTextSchema>;
+
+export const AdminCoffeeCountsSchema = z.strictObject({
+  testers: z.int().min(5).max(1000000000),
+  brews: z.int().min(5).max(1000000000),
+  day: DaySchema,
+});
+export type AdminCoffeeCounts = z.infer<typeof AdminCoffeeCountsSchema>;
+
+export const AdminCoffeeSchema = z.strictObject({
+  bean_id: IdSchema,
+  created_at: TimestampSchema,
+  vocabulary_version: VocabularyVersionSchema,
+  barcode: BarcodeSchema.optional(),
+  verified: z.boolean(),
+  state: BeanStateSchema,
+  state_since: TimestampSchema.optional(),
+  coffeedb: AdminCoffeeDbTextSchema.optional(),
+  open_food_facts: AdminOpenFoodFactsTextSchema.optional(),
+  open_food_facts_image_id: IdSchema.optional(),
+  curated: AdminCuratedEntrySchema.optional(),
+  maker_name: CuratedMakerNameSchema.optional(),
+  picked_attributes: CuratedAttributesSchema,
+  operator_attributes: CuratedAttributesSchema,
+  counts: AdminCoffeeCountsSchema.optional(),
+}).superRefine((value, ctx) => {
+  if (isPresent(value, 'curated') && !isPresent(value, 'maker_name')) {
+    ctx.addIssue({ code: 'custom', message: 'curated requires maker_name', path: ['maker_name'] });
+  }
+  if (isPresent(value, 'maker_name') && !isPresent(value, 'curated')) {
+    ctx.addIssue({ code: 'custom', message: 'maker_name requires curated', path: ['curated'] });
+  }
+});
+export type AdminCoffee = z.infer<typeof AdminCoffeeSchema>;
+
+export const AdminCoffeePageSchema = z.strictObject({
+  items: z.array(AdminCoffeeSchema).max(100),
+  next_cursor: CursorSchema.optional(),
+});
+export type AdminCoffeePage = z.infer<typeof AdminCoffeePageSchema>;
+
 export const AdminContributorPageSchema = z.strictObject({
   items: z.array(AdminContributorSchema).max(100),
   next_cursor: CursorSchema.optional(),
@@ -1706,6 +1751,10 @@ export const componentSchemas = {
   AdminUnverifiedBean: AdminUnverifiedBeanSchema,
   AdminOpenFoodFactsText: AdminOpenFoodFactsTextSchema,
   AdminUnverifiedBeanPage: AdminUnverifiedBeanPageSchema,
+  AdminCoffeeDbText: AdminCoffeeDbTextSchema,
+  AdminCoffeeCounts: AdminCoffeeCountsSchema,
+  AdminCoffee: AdminCoffeeSchema,
+  AdminCoffeePage: AdminCoffeePageSchema,
   AdminContributorPage: AdminContributorPageSchema,
   CuratedEntryEdit: CuratedEntryEditSchema,
   CuratedEntryEditConfirmed: CuratedEntryEditConfirmedSchema,
