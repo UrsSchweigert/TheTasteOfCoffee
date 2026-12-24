@@ -238,6 +238,7 @@ enum L10n {
     static func brewQuestionCount(_ typed: String, _ limit: String, bundle: Bundle = .main) -> String { String(localized: "brew_question.count \(typed) \(limit)", bundle: bundle) }
     static var brewQuestionHint: LocalizedStringKey { "brew_question.hint" }
     static var brewQuestionLabel: LocalizedStringKey { "brew_question.label" }
+    static func brewQuestionLeft(_ count: String, bundle: Bundle = .main) -> String { String(localized: "brew_question.left \(count)", bundle: bundle) }
     static var brewQuestionLimitReached: String { String(localized: "brew_question.limit_reached") }
     static var brewQuestionNotCoffee: LocalizedStringKey { "brew_question.not_coffee" }
     static func buttonOffValue(_ reason: LocalizedStringKey) -> Text { Text("button.off.value \(Text(reason))") }

@@ -29,6 +29,10 @@ enum UITestCoach {
     static let shopAnswerText = "The first bag shares the process and the roast of the coffees you rated highest, so it comes first."
     /// The text of the stub's answer to a typed question at a brew step (ADR 0109).
     static let brewQuestionAnswerText = "A slightly finer grind will slow the flow."
+    /// Stand-ins for the sealed memory after one and two exchanges.
+    static let brewMemories = ["c3R1Yi1tZW1vcnktMQ", "c3R1Yi1tZW1vcnktMg"]
+    /// The text of the stub's answer to a follow-up (a question that brought the step's memory back).
+    static let brewFollowUpAnswerText = "Then grind one step finer again."
     static let answerText = "A finer grind slows the water down, so it pulls out more sweetness and the sourness settles."
 
     private static let lock = NSLock()
@@ -174,12 +178,14 @@ enum UITestCoach {
             let left = max(0, 12 - (request?.stepIndex ?? 0) - 1)
             return json(API.CoachBrewStep(
                 topic: mode == "not_coffee" ? .notCoffee : .process,
-                text: mode == "not_coffee" ? nil : (mode == "bad_text" ? String(repeating: "a", count: 601) : brewQuestionAnswerText),
+                text: mode == "not_coffee" ? nil : (mode == "bad_text" ? String(repeating: "a", count: 601) : (request?.memory == nil ? brewQuestionAnswerText : brewFollowUpAnswerText)),
                 brewSession: "01HZX0000000000000000000A",
                 stepsLeft: min(12, left),
                 language: request?.language ?? .en,
                 creditsLeftThisMonth: creditsLeft,
-                creditsAllowanceThisMonth: allowance
+                creditsAllowanceThisMonth: allowance,
+                // As the server: a block after the first and the second exchange, none after the third.
+                memory: mode == "not_coffee" || request?.memory == brewMemories[1] ? nil : brewMemories[request?.memory == nil ? 0 : 1]
             ))
         default:
             return nil

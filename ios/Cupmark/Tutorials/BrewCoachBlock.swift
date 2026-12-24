@@ -2,9 +2,10 @@ import SwiftUI
 
 /// What stands under the card of the brew guide for a person with the coach (ADR 0116, ADR 0109): the row that opens the
 /// AI terms while the person has not agreed, else the latest answer of the step under its label "Written by AI. It can be
-/// wrong." (VoiceOver reads the label first) and the question field with the credits left. A person without the coach gets
+/// wrong." (VoiceOver reads the label first) and the question field with the questions left at this step (ADR 0115: a
+/// question and two follow-ups, then the field is gone) and the credits left. A person without the coach gets
 /// nothing. Identifiers: `tutorial-coach-terms`, `guide-question-answer`, `guide-question`, `guide-question-count`,
-/// `guide-question-ask`, `guide-credits`.
+/// `guide-question-ask`, `guide-questions-left`, `guide-credits`.
 struct BrewCoachBlock: View {
     let coach: BrewGuideModel
     let question: BrewQuestionDraft
@@ -73,6 +74,11 @@ struct BrewCoachBlock: View {
                     send()
                 }
             }
+            Text(verbatim: L10n.brewQuestionLeft(coach.questionsLeft.formatted()))
+                .font(.footnote)
+                .secondaryText()
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("guide-questions-left")
             if let credits = coach.creditsLeft {
                 Text(verbatim: CoachCreditsText.left(credits))
                     .font(.footnote)

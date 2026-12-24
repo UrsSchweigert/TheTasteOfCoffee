@@ -407,6 +407,51 @@ final class TutorialUITests: XCTestCase {
         XCTAssertEqual(questionCount(app), "0 of 300 characters")
     }
 
+    /// Types one question and asks it with the keyboard's send key, then waits for the field or its end.
+    @MainActor
+    private func ask(_ app: XCUIApplication, _ question: String) {
+        let field = app.textFields["guide-question"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "no field for \(question)")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(field, in: app), "the field is not in reach")
+        XCTAssertEqual(questionCount(app), "0 of 300 characters", "the field is not empty")
+        field.tap()
+        field.typeText(question)
+        XCTAssertTrue(waitUntilEnabled(app.buttons["guide-question-ask"]), "Ask did not turn on")
+        field.typeText("\n")
+    }
+
+    @MainActor
+    private func waits(for text: String, in element: XCUIElement) -> Bool {
+        let shown = NSPredicate(format: "label CONTAINS %@", text)
+        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: shown, object: element)], timeout: 20) == .completed
+    }
+
+    /// A question and two follow-ups: the field comes back empty with the number left, the latest answer shows under its
+    /// label, the third question uses the field up, and the next step starts with three again.
+    @MainActor
+    func testTwoFollowUpsUseTheFieldUpAndTheNextStepStartsAgain() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments("available"))
+        _ = openTheGuideWithTheField(app)
+        let left = UITestKit.element("guide-questions-left", in: app)
+        XCTAssertEqual(left.label, "Questions left at this step: 3")
+        ask(app, "Is my grind too fine?")
+        let answer = UITestKit.element("guide-question-answer", in: app)
+        XCTAssertTrue(answer.waitForExistence(timeout: 20), "no answer")
+        XCTAssertTrue(waits(for: "A slightly finer grind", in: answer), answer.label)
+        XCTAssertTrue(waits(for: "step: 2", in: left), left.label)
+        ask(app, "And if it still fails?")
+        XCTAssertTrue(waits(for: "one step finer again", in: answer), answer.label)
+        XCTAssertTrue(answer.label.hasPrefix("Written by AI. It can be wrong."), answer.label)
+        XCTAssertTrue(waits(for: "step: 1", in: left), left.label)
+        ask(app, "And then?")
+        XCTAssertTrue(app.textFields["guide-question"].waitForNonExistence(timeout: 20), "a fourth question is offered")
+        XCTAssertTrue(answer.exists, "the latest answer stays")
+        tapNext(app, to: 2)
+        XCTAssertTrue(app.textFields["guide-question"].waitForExistence(timeout: 10), "the next step has no field")
+        XCTAssertEqual(left.label, "Questions left at this step: 3")
+        XCTAssertFalse(answer.exists)
+    }
+
     /// The buttons and a swipe both forget a typed draft, and so does closing the guide.
     @MainActor
     func testADraftIsForgottenByNextBySwipeAndByClose() throws {
@@ -471,11 +516,19 @@ final class TutorialUITests: XCTestCase {
             screen: "shelf",
             extraArguments: coachArguments("available", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         )
-        let field = openTheGuideWithTheField(app)
+        openTheTutorialOfEspresso(in: app)
+        let field = app.textFields["guide-question"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "no question field")
+        // The screen as it opens: scrolled further, the long hint lies partly under the navigation bar and the audit reads
+        // the bar's pixels as its background.
         try app.performAccessibilityAudit(for: .contrast) { issue in
             // Text the audit cannot place (no frame) is not judged.
-            issue.element?.frame == .zero
+            if issue.element?.frame == .zero { return true }
+            // Printed so a failure names the element in the log.
+            print("AUDIT-FAIL guide \(Self.describe(issue))")
+            return false
         }
+        XCTAssertTrue(UITestKit.scrollUntilHittable(field, in: app), "the field is not in reach")
         field.tap()
         field.typeText("Too hot?")
         XCTAssertTrue(waitUntilEnabled(app.buttons["guide-question-ask"]), "Ask did not turn on")

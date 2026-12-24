@@ -692,13 +692,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Frage geht an den KI-Dienst und wird nicht gespeichert. Bitte gib keine Namen oder persönlichen Angaben ein."
+            "value" : "Deine Frage geht an den KI-Dienst und wird nicht gespeichert. Der Coach merkt sich deine Fragen zu diesem Schritt, bis du ihn verlässt. Bitte gib keine Namen oder persönlichen Angaben ein."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your question goes to the AI service and is not saved. Please do not type names or personal details."
+            "value" : "Your question goes to the AI service and is not saved. The coach remembers your questions at this step until you leave it. Please do not type names or personal details."
           }
         }
       }
@@ -28607,13 +28607,30 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit dem KI-Coach kannst du zu jedem Schritt fragen. Er formuliert die Schritte nicht mehr von selbst."
+            "value" : "Mit dem KI-Coach kannst du zu jedem Schritt fragen und zweimal nachfragen. Er formuliert die Schritte nicht mehr von selbst."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "With the AI coach you can ask about each step. It no longer words the steps on its own."
+            "value" : "With the AI coach you can ask about each step and add two follow-ups. It no longer words the steps on its own."
+          }
+        }
+      }
+    },
+    "brew_question.left %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch mögliche Fragen zu diesem Schritt: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questions left at this step: %@"
           }
         }
       }
