@@ -1500,10 +1500,11 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - S3 grants of the admin functions as M8-T10 built them (`images/admin-photo-store.ts`; template test): the admin read function gets GetObject on `contributions/`, `labels/` and `catalogue/`; the admin write function gets `s3:ListBucketVersions` (with the `contributions/*` prefix condition), DeleteObject and DeleteObjectVersion on `contributions/*` only. Both set `PHOTO_BUCKET`.
   - M8-T13 (submissions) must not be enabled in a deployed stage before this task is deployed, so a submission's photos can always be deleted; the admin page (M8-T16) must not use pictures before M8-T11.
   - docs/05 (components, security) and docs/06 (cents a month for about 1,000 pictures, proposal) updated. `cdk synth` passes. Not deployed.
+- note (2026-12-24, ADR 0118): the admin maker, entry and publication routes come earlier through M8-T33; this task keeps the app routes and the admin grants for contributor photos.
 - note (2026-12-09, backend-engineer, M8-T11 review): acceptance addition. The admin write function gets `s3:GetObject` on `contributions/*` (the plan reads the promoted photo) and `s3:PutObject` on `catalogue/*` (the copy). A missing grant answers AccessDenied, which the photo reader maps to a silent 404 ('not found'), so a missing GetObject looks like a missing photo; the infra test asserts both grants. Orphan copy: a refused or crashed commit after the copy leaves an unreferenced copy of a contributor photo in `catalogue/` with no expiry. Proposal: tag the copy (`pending=1`, `s3:PutObjectTagging`) and clear it after the commit, with a lifecycle rule expiring tagged objects after 1 day, or a delete grant limited to the orphan path; decide here.
 
 ### M8-T16 Admin page: review queue
-- status: todo
+- status: superseded (2026-12-24, ADR 0118: unverified beans go to M8-T34 to T37, submissions to M8-T40)
 - owner: backend-engineer (plain HTML and TypeScript, as M4-T40)
 - batch: admin-1
 - depends: M4-T40, M8-T10, M8-T13
@@ -1515,7 +1516,7 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Tests: Vitest with jsdom, `admin/test/review-queue.test.ts`; the test that the page loads no external script still passes.
 
 ### M8-T17 Admin page: add and edit a coffee
-- status: todo
+- status: superseded (2026-12-24, ADR 0118: by M8-T36 and T37)
 - owner: backend-engineer (plain HTML and TypeScript, as M4-T40)
 - batch: admin-1
 - depends: M4-T40, M8-T10, M8-T11
@@ -1629,11 +1630,11 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - The task note records the commit, the time and the result. The admin page hosting is not part of it (M8-T27). Prod is not touched.
 
 ### M8-T27 Human: the admin page in dev and the admins' logins
-- status: blocked (owner action; waits for M8-T16 to T18 and T26)
+- status: blocked (owner action; waits for M8-T18, T26 and T40)
 - owner: human
 - batch: alone (human)
 - needs: human. The owner approves the cost (0 to 1 EUR a month, ADR 0048) and the first dev deploy of the admin page hosting (M4-T39) with the files of M4-T40 and M8-T16 to T18; the owner, or the deputy the owner named, creates one login per admin in `cupmark-dev-operator` (TOTP). A `human` issue is opened when this is actionable.
-- depends: M4-T39, M8-T16, M8-T17, M8-T18, M8-T26
+- depends: M4-T39, M8-T40, M8-T18, M8-T26
 - note (2026-12-09): the hosting deploy, its cost approval and the first admin logins now come earlier through M11-T17 and M11-T18 (the shop capture path); this task then only adds the M8 views to that deploy and the check of them.
 - implements: ADR 0048; ADR 0060 addendum (admins are a group)
 - acceptance:
@@ -1656,12 +1657,177 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 - batch: alone (human)
 - needs: human. The owner asks the lawyer (the lawyer item #37 gets the lines; docs/07 D5): entries typed from the package beside Open Food Facts data (ODbL share-alike), own photos of packs whose design belongs to the brand, contributor text and photos published to other users, the App Store rules for user-submitted content as ADR 0069 point 9 records them, and whether consent (Art. 6(1)(a) GDPR) is the right legal basis for contributions when published content stays after the consent is withdrawn (ADR 0069 points 4 and 8). From the proposal, "What the owner can do now".
 - depends: M8-T1
+- note (2026-12-24, ADR 0118 point 13): the question on own photos of packs also covers the admin's uploaded package photo shown to all users; needed before prod. The lead adds it to `docs/design/privacy-lawyer-checklist.md`.
 - note (2026-12-19, M12-T2): the section "Offers" of `docs/design/privacy-lawyer-checklist.md` holds ten more questions for the same letter (labels, DSA, Awin, the redirect, Apple's ad rules, first contact with a roaster).
 - implements: ADR 0060; proposal, Licences; docs/07 D5
 - acceptance:
   - The answers are recorded in docs/07 (D5) and M8-T1's ADR; each change they ask for becomes a task. Blocks no dev work; it is needed before any production release of M8, which is not planned here.
 
 ---
+
+## M8 addition: the "Coffees" screen on the admin page (ADR 0118; owner 2026-12-24)
+
+Order: T30, T41 (contract), T31, T32, T42 (backend), T33, T43 (infra), T34 to T37 and T44 (page), T38 (dev), T39 (human). T40 waits for the contributor work.
+
+### M8-T30 Contract: the admin coffee list and catalogue pictures for admins
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: none
+- implements: ADR 0118 points 2, 3, 6, 7, 9 and 11; CLAUDE.md invariants 1 and 4
+- acceptance:
+  - `contracts/admin.openapi.yaml` gains `GET /admin/coffees` (cursor only, no other parameter; at most 100 rows) with a row schema: bean id, creation time, vocabulary version, barcode, verified, shown state and since when, the CoffeeDB kept name and roaster, the Open Food Facts text (the existing `AdminOpenFoodFactsText`) and picture id, the curated entry (the existing `AdminCuratedEntry`) with its maker name, the operator's and users' picks, and `counts` (`testers` and `brews`, both with minimum 5, and the run day).
+  - `counts` is optional and all its fields are required, so a number below 5 cannot be answered (lint test). No user id, user code or label photo id in the schema (test).
+  - `adminGetPhoto` also serves a picture stored under `catalogue/` (description only).
+  - The register gets only new paths on existing entries, no new entry or exception; the register check, `lint-admin.mjs` and `scripts/check-no-free-text.sh` pass. Generated types are updated; the new operation is listed as contract-only in the backend and infra route tests until M8-T32 and T33.
+
+### M8-T31 Store: brews per bean and the coffee directory
+- status: todo
+- owner: backend-engineer
+- batch: alone (store)
+- depends: M8-T30
+- implements: ADR 0118 points 4 and 5; ADR 0035; CLAUDE.md invariants 4 and 5
+- acceptance:
+  - The nightly job writes `brews` (counted brews) on `AGG#ALL`; an item without the field still parses; rankings, community and top-recipe answers are unchanged (tests).
+  - The nightly job writes one `ADMIN_COFFEES` / `<beanId>` row for each bean that has none, and nothing when all exist; the row holds no user id and no other data (tests, DynamoDB Local).
+  - Saving a curated entry writes the bean's row in the same transaction (test).
+  - The IAM key lists of the nightly and admin write roles gain `ADMIN_COFFEES` in the same pull request, so a deploy of this code alone does not fail (template test). No new table, index or function.
+  - docs/05 Data model updated. `npm test` in `backend/` and `infra/`, `cdk synth`.
+
+### M8-T32 Backend: the coffee list route and catalogue pictures
+- status: todo
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: M8-T31
+- implements: ADR 0118 points 5, 6, 7 and 11
+- acceptance:
+  - `GET /admin/coffees` pages the directory newest first with the signed cursor and reads by key only (test: no Scan command, no `USER#` key).
+  - `counts` is absent at 4 raters and present at 5, and absent while the item has no `brews` yet (tests at 0, 4, 5).
+  - State, review fields, names and picture id follow ADR 0118 points 6, 7 and 11, with a test for a scanned, a curated draft, a published, a hidden and a CoffeeDB bean; a row whose bean is missing is skipped.
+  - `GET /admin/photos/{photo_id}` serves a `catalogue/` picture; an unknown id is 404; no other prefix becomes readable (test).
+  - `ADMIN_READ_LEADING_KEYS` and the actions the route needs (`BatchGetItem`) are updated with their tests.
+
+### M8-T33 Infra: route the coffee list and the curated admin routes
+- status: todo
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M8-T32
+- implements: ADR 0118 points 5 and 9; ADR 0048; CLAUDE.md invariants 5 and 9
+- acceptance:
+  - `GET /admin/coffees`, `GET` and `POST /admin/curated_makers`, `GET` and `POST /admin/curated_entries`, `POST /admin/curated_publications` and the three dry runs are routed behind the operator authorizer only (template test).
+  - The read role gets `s3:GetObject` on `catalogue/*`; the write role gets only what a save without a contributor photo needs on `CURATED_*` and `ADMIN_COFFEES`. No grant on `contributions/` or `labels/` (that stays in M8-T15).
+  - A handler test or synth check shows the curated routes do not answer 404 for a missing dependency. `cupmark-` names, no new table, bucket or fixed-fee resource. `npm test`, `cdk synth`. Not deployed.
+
+### M8-T34 Admin page: the "Coffees" table
+- status: todo
+- owner: backend-engineer (plain HTML and TypeScript, as M4-T40)
+- batch: admin-coffees
+- depends: M8-T32
+- implements: ADR 0118 points 2, 3, 6 to 8 and 11
+- acceptance:
+  - A view "Coffees" in the menu: picture, name, maker, shown, review, brews, testers; all pages are loaded on opening; on a phone each row is a card.
+  - Without `counts` both cells read "fewer than 5" (test); with counts the run day is shown.
+  - Filters and sort are selects only; the view has no `input` or `textarea` (test).
+  - Texts are set with `textContent` (test with markup in a name); Open Food Facts and CoffeeDB text carry their source.
+  - Thumbnails load only for rows on screen, at most four at a time; no picture shows a placeholder (tests). Vitest with jsdom; no external script.
+
+### M8-T35 Admin page: hide and block from the table
+- status: todo
+- owner: backend-engineer
+- batch: admin-coffees
+- depends: M8-T34
+- implements: ADR 0118 point 10; ADR 0048
+- acceptance:
+  - Each row offers the other shown states with the reason select, using the existing `bean_states` dry run, dialog and confirm; after success the row shows the new state (test). There is no delete control.
+
+### M8-T36 Admin page: add and edit a coffee
+- status: todo
+- owner: backend-engineer
+- batch: admin-coffees
+- depends: M8-T34, M8-T33
+- implements: ADR 0118 point 9; ADR 0060; ADR 0069 point 1
+- acceptance:
+  - "Add coffee" and "Edit" open one form: barcode (digits, the contract's pattern), name, maker as a select or a new maker's name, properties as pick lists; these three are the only typed inputs and their limits hold (test).
+  - Prefill follows ADR 0118 point 9 and never uses Open Food Facts text (test). Dry run, then confirm; a stale revision is said and reloaded; a CoffeeDB bean has no "Edit" (tests).
+  - A saved new coffee appears in the table after the reload. If the pull request passes about 400 changed lines, the new-maker part is split off as its own task.
+
+### M8-T37 Admin page: publish and unpublish
+- status: todo
+- owner: backend-engineer
+- batch: admin-coffees
+- depends: M8-T36
+- implements: ADR 0118 points 7 and 9; ADR 0069 points 1 and 2
+- acceptance:
+  - A draft or changed entry has "Publish", a published one "Unpublish", each with dry run and confirmation; the dialog says unpublishing keeps the properties and that hiding is a separate action; the review column updates (tests).
+
+### M8-T38 Dev: deploy the Coffees screen
+- status: todo
+- owner: infra-engineer (run by the Mac lead under ADR 0054)
+- batch: alone (deploy)
+- depends: M8-T33, M8-T35, M8-T37, M8-T43, M8-T44
+- implements: ADR 0054; ADR 0118; CLAUDE.md invariants 6 and 9
+- acceptance:
+  - `cdk diff` of dev shows only `cupmark-` changes; after the deploy the new routes refuse a call without an operator token; after one nightly run the directory is filled. Date and commit written here. Prod is not touched.
+
+### M8-T39 Human: check the Coffees screen in dev
+- status: blocked (owner action; waits for M8-T38)
+- owner: human
+- batch: alone (human)
+- needs: human (owner): sign in to the dev admin page on the phone and walk the checklist of one `human` issue.
+- depends: M8-T38
+- implements: ADR 0118
+- acceptance:
+  - The owner reports each as pass or a fix task exists: the table and pictures load; "fewer than 5" on small coffees; add, edit, publish, hide, show again; upload an own package photo from the phone, publish, remove, publish.
+
+### M8-T40 Admin page: review contributor submissions
+- status: todo
+- owner: backend-engineer
+- batch: admin-1
+- depends: M8-T13, M8-T15, M8-T36
+- implements: ADR 0060; ADR 0069 point 5 (the rest of the superseded M8-T16)
+- acceptance:
+  - From the Contributions view a pending submission opens with its photos, picks and typed text as text only; "Accept" opens the form of M8-T36 with the picture chosen from its photos (ADR 0069 point 6); "Reject" asks for a reason; both dry run then confirm, and the audit view shows the record (`admin/test/review-queue.test.ts`).
+
+### M8-T41 Contract: upload a package photo to a curated entry
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M8-T30
+- implements: ADR 0118 point 13
+- acceptance:
+  - `contracts/admin.openapi.yaml` gains `POST /admin/curated_entries/{entry_id}/photos` (presigned upload, as `adminCreateTutorialPhoto`) and `POST .../photos/{photo_id}/complete` with `expected_revision` only, answering the entry; 404 unknown entry, 409 stale revision, no upload, not a JPEG, over 1600 px or over 1 MiB.
+  - A new audit list version adds `curated_picture_uploaded`; no published version is edited. No string field other than ids (lint). Generated types updated; the operations are listed as contract-only until M8-T42 and T43.
+
+### M8-T42 Backend: store an uploaded package photo
+- status: todo
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: M8-T41, M8-T31
+- implements: ADR 0118 point 13; ADR 0069 point 6; ADR 0092 point 5 (the upload pattern)
+- acceptance:
+  - Completion strips the upload with `stripJpeg` (test with a JPEG that carries GPS data: none in the result), writes only the stripped copy to `catalogue/<new id>.jpg`, sets it as the draft's picture, adds one revision and writes the audit record.
+  - Each refusal of M8-T41 stores nothing (tests, with 1600/1601 px and 1 MiB/1 MiB plus one byte). The published picture changes only on publish; `remove_picture` then publish removes it (tests). A repeat of completion changes nothing.
+
+### M8-T43 Infra: routes and permissions of the photo upload
+- status: todo
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M8-T42, M8-T33
+- implements: ADR 0118 point 13; CLAUDE.md invariants 5, 6 and 9
+- acceptance:
+  - Both routes are behind the operator authorizer only. The function that serves them may write and read `uploads/operator/*` and write `catalogue/*`, with no delete and no `contributions/` or `labels/` grant (template test).
+  - The existing 1-day lifecycle rule of `uploads/` covers the raw upload (test). No new bucket or fixed-fee resource. `npm test`, `cdk synth`. Not deployed.
+
+### M8-T44 Admin page: upload and remove the package photo
+- status: todo
+- owner: backend-engineer
+- batch: admin-coffees
+- depends: M8-T42, M8-T36, M8-T37
+- implements: ADR 0118 point 13
+- acceptance:
+  - The edit form of a coffee with a draft offers "Upload photo" (camera or file) and "Remove picture", with the line "Only your own photo of the package, with no people in it"; a coffee without a draft says to save first.
+  - The page sends a JPEG of at most 1600 px and 1 MiB, lowering quality or size until it fits (test); a refusal is said in plain words.
+  - The preview shows the draft picture and says that users see the change after "Publish" (test). No external script.
 
 ## Later ideas (not planned, not scheduled)
 
@@ -1909,7 +2075,7 @@ Later batches (after the walk; the analysis half):
   - `POST /admin/capture_proposals/{proposal_id}/decision` is a dry run then a confirm (M4-T37's `confirmation_id`). Reject writes a `decided` audit record; confirm creates or updates a curated entry as a **draft** through the same handler and validation as M8-T10 (the rules of M4-T41 run on it first and their reason ids are shown in the dry run), never published: publishing stays its own step (ADR 0069 point 1) (test: after confirm the bean is unchanged for the app until published).
   - A vocabulary proposal is confirmed only by recording the decision and a task for the contract-keeper: no route changes `contracts/vocabulary/` (test), the operator opens the change as a normal contract task.
   - A replayed or expired confirmation is refused; a proposal already decided is 409; every decision writes an audit record naming the operator by opaque id, pointing at the proposal (`overrides`).
-  - The name and maker (if present) are not applied by the route: the operator enters them in the entry form of M8-T17 (test: the confirm body has no text field).
+  - The name and maker (if present) are not applied by the route: the operator enters them in the entry form of M8-T36 (test: the confirm body has no text field).
   - Tests: `backend/test/admin/capture-decisions.test.ts`; the existing M8-T10 tests pass unchanged.
 
 ### M11-T37 Backend: the 30-day sweep of decided visits
@@ -1947,11 +2113,11 @@ Later batches (after the walk; the analysis half):
 - status: blocked (waits for T12 and T9; the owner's answers of T2)
 - owner: backend-engineer (plain HTML and TypeScript as M4-T40)
 - batch: admin-page-2
-- depends: M11-T12, M11-T9, M8-T17
+- depends: M11-T12, M11-T9, M8-T36
 - implements: ADR 0088 points 9 to 13; ADR 0048 point 8; ADR 0069 point 5
 - acceptance:
   - On a visit: a button "Analyse with Claude" that first shows the dry run (bag and photo count, per-run cap, the cost range and whether the month's cap would be exceeded), asks for confirmation, then shows the run state (polling, count of bags done, spend so far); a stop reason such as `budget_stopped` is shown with its reason id label.
-  - A review list of the visit's proposals as stacked cards: the bag's photos as a strip (front, back, side), the picks as labels from the vocabulary, the reason id, the version, the web-supported flag, a duplicate marker; confirm and reject with the dry-run result and a confirmation dialog that fits a small screen; vocabulary proposals in a separate section, each with a note that confirming only records the decision and opens a contract task. Name and maker, if the owner allowed them, are shown as text (`textContent`, test with markup), with no copy button into an entry other than the operator typing them in the M8-T17 form.
+  - A review list of the visit's proposals as stacked cards: the bag's photos as a strip (front, back, side), the picks as labels from the vocabulary, the reason id, the version, the web-supported flag, a duplicate marker; confirm and reject with the dry-run result and a confirmation dialog that fits a small screen; vocabulary proposals in a separate section, each with a note that confirming only records the decision and opens a contract task. Name and maker, if the owner allowed them, are shown as text (`textContent`, test with markup), with no copy button into an entry other than the operator typing them in the M8-T36 form.
   - A photo flagged as a person is not shown (placeholder with its reason id). Every decision appears in the audit log view.
   - Tests: Vitest with jsdom from fixed responses (`admin/test/capture-review.test.ts`): the dry-run and confirm flow, budget stop display, markup in a name, the vocabulary section; the page still loads no external script. Not deployed by this task.
 
@@ -2254,7 +2420,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - status: todo
 - owner: backend-engineer (plain HTML and TypeScript as M4-T40)
 - batch: lists
-- depends: M12-T31, M4-T40, M8-T17
+- depends: M12-T31, M4-T40, M8-T36
 - implements: ADR from M12-T17 point (j); ADR 0048
 - acceptance:
   - A phone-first "Lists" view: create, reorder and publish a list; the title and blurb are the only typed inputs of the view, in one named file allowed in the check script by the owner's answer of M12-T3 (otherwise the task keeps them out); the coffee picker is the existing catalogue search; the dry run and confirmation dialog as in the other views. Vitest with jsdom; the page loads no external script. Not deployed.
