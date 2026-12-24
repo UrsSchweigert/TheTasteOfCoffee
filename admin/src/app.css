@@ -227,3 +227,35 @@ figure { margin: 0 0 0.5rem; }
 .roaster, .proposal, .source { margin-top: 0.75rem; padding-top: 0.5rem; border-top: 1px solid var(--muted); overflow-wrap: anywhere; min-width: 0; }
 .roaster-name { margin: 0 0 0.25rem; font-weight: 600; }
 .roaster a { display: inline-block; min-height: 44px; line-height: 44px; }
+
+/* Coffees (ADR 0118): each row is a card on a phone, a table row on a wide screen. */
+.coffees, .coffees tbody, .coffees tr, .coffees td { display: block; width: 100%; }
+.coffees thead { display: none; }
+.coffees tr { background: var(--surface); border: 1px solid var(--line); border-radius: 0.75rem; padding: 0.875rem 1rem; margin-bottom: 0.75rem; }
+.coffees td { display: flex; justify-content: space-between; gap: 1rem; min-width: 0; }
+.coffees td::before { content: attr(data-label); color: var(--muted); flex: none; }
+.coffees td > * { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.coffee-actions { flex: 1 1 auto; }
+.coffee-actions summary { min-height: 44px; line-height: 44px; cursor: pointer; }
+.coffee-actions select { width: 100%; }
+.coffee-source { display: block; color: var(--muted); font-size: 0.875rem; }
+.coffee-picture { display: flex; flex-direction: column; align-items: flex-end; }
+.coffee-thumb { width: 4rem; height: 4rem; object-fit: cover; border-radius: 0.5rem; }
+.coffee-placeholder { display: flex; align-items: center; justify-content: center; width: 4rem; height: 4rem; background: var(--line); border-radius: 0.5rem; color: var(--muted); font-size: 0.75rem; text-align: center; }
+@media (min-width: 720px) {
+  .page:has(.coffees) { max-width: 72rem; }
+  .coffees { display: table; border-collapse: collapse; }
+  .coffees thead { display: table-header-group; }
+  .coffees tbody { display: table-row-group; }
+  .coffees tr { display: table-row; }
+  .coffees th, .coffees td { display: table-cell; width: auto; padding: 0.5rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .coffees td::before { content: none; }
+  .coffees td > * { text-align: left; }
+  .coffee-picture { align-items: flex-start; }
+}
+
+.coffee-field { display: block; margin-top: 0.75rem; font-weight: 600; }
+.coffee-field[hidden] { display: none; }
+.coffee-field input, .coffee-field select { display: block; width: 100%; min-height: 44px; font: inherit; font-size: 1rem; font-weight: 400; }
+.coffee-field input { color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 0.625rem; padding: 0.5rem 0.75rem; }
+.coffee-field input:read-only { color: var(--muted); }

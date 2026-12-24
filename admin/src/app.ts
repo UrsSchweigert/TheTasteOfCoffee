@@ -11,6 +11,8 @@ import { showPlacements } from './views/placements.ts';
 import { showProposals } from './views/proposals.ts';
 import { showDecisions } from './views/decisions.ts';
 import { showPeople } from './views/people.ts';
+import { showCoffees } from './views/coffees.ts';
+import type { CoffeesView } from './views/coffees.ts';
 import { showBeanStates } from './views/bean-states.ts';
 import { showThresholds } from './views/thresholds.ts';
 import { showFeedback } from './views/feedback.ts';
@@ -60,7 +62,7 @@ export interface AppDeps {
   readonly clearSearch: () => void;
 }
 
-type ViewName = 'health' | 'audit' | 'highlight' | 'capture' | 'tutorials' | 'shelf' | 'placements' | 'thresholds' | 'proposals' | 'decisions' | 'beanstates' | 'people' | 'brands' | 'roasters' | 'contributions' | 'unverified' | 'feedback' | 'coachratings';
+type ViewName = 'coffees' | 'health' | 'audit' | 'highlight' | 'capture' | 'tutorials' | 'shelf' | 'placements' | 'thresholds' | 'proposals' | 'decisions' | 'beanstates' | 'people' | 'brands' | 'roasters' | 'contributions' | 'unverified' | 'feedback' | 'coachratings';
 /**
  * The one list of views. `bar` entries sit in the fixed bottom row (at most MAX_BAR, the More button
  * included); every other entry is a large row in the sheet behind More. A later view adds one line
@@ -77,6 +79,7 @@ const VIEWS: readonly ViewEntry[] = [
   { name: 'health', title: () => 'Health', where: 'bar' },
   { name: 'audit', title: () => 'Audit', where: 'bar' },
   { name: 'capture', title: () => t('menu'), where: 'bar' },
+  { name: 'coffees', title: () => 'Coffees', where: 'more' },
   { name: 'highlight', title: () => 'Highlight pool', where: 'more' },
   { name: 'tutorials', title: () => tt('menu'), where: 'more' },
   { name: 'placements', title: () => 'Placements', where: 'more' },
@@ -198,6 +201,16 @@ export async function startApp(deps: AppDeps): Promise<void> {
     });
     tutorialsView.show(into);
   };
+  let coffeesView: CoffeesView | undefined;
+  const openCoffees = (into: HTMLElement): void => {
+    const env = deps.capture;
+    coffeesView = showCoffees(api, into, expired, {
+      objectUrl: env?.objectUrl ?? (() => undefined),
+      revokeUrl: (url) => {
+        URL.revokeObjectURL?.(url);
+      },
+    });
+  };
   const open = (name: ViewName): void => {
     if (!isOperatorAccessToken(token, config, deps.now()) || secondsLeft(token, deps.now()) === 0) {
       expired();
@@ -212,9 +225,12 @@ export async function startApp(deps: AppDeps): Promise<void> {
     clear(content);
     tutorialsView?.dispose();
     tutorialsView = undefined;
+    coffeesView?.dispose();
+    coffeesView = undefined;
     if (name === 'health') void showHealth(api, content).then((outcome) => outcome === 'unauthorized' && expired());
     else if (name === 'capture') openCapture(content);
     else if (name === 'tutorials') openTutorials(content);
+    else if (name === 'coffees') openCoffees(content);
     else if (name === 'shelf') {
       const first = shelfFirst;
       shelfFirst = undefined;

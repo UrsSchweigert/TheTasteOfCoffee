@@ -20,6 +20,8 @@ export interface ConfirmFlow {
   readonly onApplied: () => void;
   /** Called when the token is no longer accepted. */
   readonly onUnauthorized: () => void;
+  /** Words for a refused dry run or write where the general ones would mislead. */
+  readonly refusal?: (result: Exclude<WriteResult<unknown>, { kind: 'ok' }>) => string;
 }
 
 /** Plain words for a write answer that is not `ok`. */
@@ -104,7 +106,7 @@ export async function confirmedWrite(host: HTMLElement, flow: ConfirmFlow): Prom
     return closed;
   }
   if (dry.kind !== 'ok') {
-    finish(refusalText(dry), true);
+    finish((flow.refusal ?? refusalText)(dry), true);
     return closed;
   }
 
@@ -121,7 +123,7 @@ export async function confirmedWrite(host: HTMLElement, flow: ConfirmFlow): Prom
         closeIt();
         flow.onUnauthorized();
       } else if (result.kind === 'ok') finish('Done. The change is saved and written to the audit log.', false, flow.onApplied);
-      else finish(refusalText(result), true, flow.onApplied);
+      else finish((flow.refusal ?? refusalText)(result), true, flow.onApplied);
     });
   });
   actions.replaceChildren(confirm, cancel);

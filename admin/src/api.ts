@@ -649,6 +649,8 @@ export interface DryRunEffect {
   readonly to_state?: string;
   readonly from_value?: number;
   readonly to_value?: number;
+  /** The revision a curated entry would have after the write. */
+  readonly to_revision?: number;
 }
 
 export interface DryRun {
@@ -659,6 +661,8 @@ export interface DryRun {
 
 export interface Applied {
   readonly audit_id: string;
+  /** The bean or maker the write created. */
+  readonly created_id?: string;
 }
 
 const PLACEMENT_ID = /^[a-z][a-z0-9_]{2,39}$/;
@@ -729,6 +733,7 @@ export function parseDryRun(value: unknown): DryRun | undefined {
   if (e.to_state !== undefined && !isId('bean_states', e.to_state)) return undefined;
   if (e.from_value !== undefined && !isThresholdValue(e.from_value)) return undefined;
   if (e.to_value !== undefined && !isThresholdValue(e.to_value)) return undefined;
+  if (e.to_revision !== undefined && !(isCount(e.to_revision) && e.to_revision >= 1 && e.to_revision <= 1_000_000)) return undefined;
   return {
     confirmation_id: value.confirmation_id,
     expires_at: value.expires_at,
@@ -738,6 +743,7 @@ export function parseDryRun(value: unknown): DryRun | undefined {
       ...(typeof e.to_state === 'string' ? { to_state: e.to_state } : {}),
       ...(typeof e.from_value === 'number' ? { from_value: e.from_value } : {}),
       ...(typeof e.to_value === 'number' ? { to_value: e.to_value } : {}),
+      ...(typeof e.to_revision === 'number' ? { to_revision: e.to_revision } : {}),
     },
   };
 }
@@ -793,7 +799,8 @@ export function parseApplied(value: unknown): Applied | undefined {
   if (!isObj(value) || !only(value, ['audit_id', 'created_id', 'run_id'])) return undefined;
   if (value.created_id !== undefined && !(typeof value.created_id === 'string' && ULID.test(value.created_id))) return undefined;
   if (value.run_id !== undefined && !(typeof value.run_id === 'string' && ULID.test(value.run_id))) return undefined;
-  return typeof value.audit_id === 'string' && AUDIT_ID.test(value.audit_id) ? { audit_id: value.audit_id } : undefined;
+  if (typeof value.audit_id !== 'string' || !AUDIT_ID.test(value.audit_id)) return undefined;
+  return { audit_id: value.audit_id, ...(typeof value.created_id === 'string' ? { created_id: value.created_id } : {}) };
 }
 
 // ---- Accounts: subscription state and data requests (M4-T40c; read only) ----
@@ -1118,7 +1125,7 @@ function parseAttributes(value: unknown): CuratedAttributes | undefined {
   return out;
 }
 
-const isVocabularyVersion = (v: unknown): v is number => isInt(v, 1, 7);
+const isVocabularyVersion = (v: unknown): v is number => isInt(v, 1, 8);
 function parseIdList(value: unknown, max: number): string[] | undefined {
   if (!Array.isArray(value) || value.length > max || !value.every(isUlid26)) return undefined;
   return value as string[];
@@ -1281,6 +1288,39 @@ export class AdminApi {
     if (state !== undefined) query.state = state;
     if (cursor !== undefined) query.cursor = cursor;
     return this.get('/admin/contributions', query, parseContributionPage);
+  }
+
+  /** All coffees, newest first (ADR 0118); a page may be short or empty and still have a next one. */
+  public coffees(cursor?: string): Promise<ReadResult<Page<AdminCoffee>>> {
+    return this.get('/admin/coffees', cursor === undefined ? {} : { cursor }, parseCoffeePage);
+  }
+
+  public curatedMakers(cursor?: string): Promise<ReadResult<Page<AdminMaker>>> {
+    return this.get('/admin/curated_makers', cursor === undefined ? {} : { cursor }, parseMakerPage);
+  }
+
+  public dryRunMaker(name: string): Promise<WriteResult<DryRun>> {
+    return this.send('POST', '/admin/curated_makers/dry_run', { name }, parseDryRun);
+  }
+
+  public saveMaker(name: string, confirmationId: string): Promise<WriteResult<Applied>> {
+    return this.send('POST', '/admin/curated_makers', { name, confirmation_id: confirmationId }, parseApplied);
+  }
+
+  public dryRunCoffeeEntry(edit: CoffeeEntryEdit): Promise<WriteResult<DryRun>> {
+    return this.send('POST', '/admin/curated_entries/dry_run', edit, parseDryRun);
+  }
+
+  public saveCoffeeEntry(edit: CoffeeEntryEdit, confirmationId: string): Promise<WriteResult<Applied>> {
+    return this.send('POST', '/admin/curated_entries', { ...edit, confirmation_id: confirmationId }, parseApplied);
+  }
+
+  public dryRunPublication(change: Publication): Promise<WriteResult<DryRun>> {
+    return this.send('POST', '/admin/curated_publications/dry_run', change, parseDryRun);
+  }
+
+  public publishEntry(change: Publication, confirmationId: string): Promise<WriteResult<Applied>> {
+    return this.send('POST', '/admin/curated_publications', { ...change, confirmation_id: confirmationId }, parseApplied);
   }
 
   public unverifiedBeans(cursor?: string): Promise<ReadResult<Page<AdminUnverifiedBean>>> {
@@ -1532,4 +1572,144 @@ export class AdminApi {
       return { kind: 'error' };
     }
   }
+}
+
+// ---- All coffees (GET /admin/coffees, ADR 0118) ----
+
+export interface AdminCoffeeEntry {
+  readonly maker_id: string;
+  readonly name: string;
+  readonly revision: number;
+  readonly published_revision?: number;
+  readonly attributes: CuratedAttributes;
+  readonly barcode?: string;
+  readonly image_id?: string;
+  readonly capture_image_id?: string;
+}
+
+export interface AdminCoffee {
+  readonly bean_id: string;
+  readonly created_at: string;
+  readonly barcode?: string;
+  readonly verified: boolean;
+  readonly state: string;
+  readonly coffeedb?: { readonly name?: string; readonly roaster?: string };
+  readonly open_food_facts?: { readonly name?: string; readonly brand?: string };
+  readonly open_food_facts_image_id?: string;
+  readonly curated?: AdminCoffeeEntry;
+  readonly maker_name?: string;
+  readonly picked_attributes: CuratedAttributes;
+  readonly operator_attributes: CuratedAttributes;
+  /** Present only from 5 distinct raters. */
+  readonly counts?: { readonly testers: number; readonly brews: number; readonly day: string };
+}
+
+/** The server never sends a smaller number (invariant 4); a smaller one is refused, never shown. */
+export const MIN_TESTERS = 5;
+const BEAN_VERSION_MAX = 8;
+const isRevisionNumber = (v: unknown): v is number => isInt(v, 1, 1_000_000);
+const isShownCount = (v: unknown): v is number => isInt(v, MIN_TESTERS, 1_000_000_000);
+
+/** `{name?, roaster|brand?}` of another source, each with its length limit. */
+function parseSourceText(value: unknown, makerKey: string, makerMax: number): Record<string, string> | undefined {
+  if (!isObj(value) || !only(value, ['name', makerKey])) return undefined;
+  if (!isOpt(value.name, (v): v is string => isText(v, 150)) || !isOpt(value[makerKey], (v): v is string => isText(v, makerMax))) return undefined;
+  return value as Record<string, string>;
+}
+
+function parseCoffeeEntry(value: unknown, beanId: string): AdminCoffeeEntry | undefined {
+  const keys = ['bean_id', 'maker_id', 'name', 'revision', 'published_revision', 'vocabulary_version', 'attributes', 'barcode', 'image_id', 'capture_image_id', 'updated_at'];
+  if (!isObj(value) || !only(value, keys) || value.bean_id !== beanId) return undefined;
+  const attributes = parseAttributes(value.attributes);
+  if (!isUlid26(value.maker_id) || !isText(value.name, 80) || !isRevisionNumber(value.revision) || !isOpt(value.published_revision, isRevisionNumber)) return undefined;
+  if (attributes === undefined || !isInt(value.vocabulary_version, 1, BEAN_VERSION_MAX) || !isTime(value.updated_at)) return undefined;
+  if (!isOpt(value.barcode, isBarcode) || !isOpt(value.image_id, isUlid26) || !isOpt(value.capture_image_id, isUlid26)) return undefined;
+  return {
+    maker_id: value.maker_id,
+    name: value.name,
+    revision: value.revision,
+    attributes,
+    ...(typeof value.published_revision === 'number' ? { published_revision: value.published_revision } : {}),
+    ...(typeof value.barcode === 'string' ? { barcode: value.barcode } : {}),
+    ...(typeof value.image_id === 'string' ? { image_id: value.image_id } : {}),
+    ...(typeof value.capture_image_id === 'string' ? { capture_image_id: value.capture_image_id } : {}),
+  };
+}
+
+export function parseCoffee(value: unknown): AdminCoffee | undefined {
+  const keys = ['bean_id', 'created_at', 'vocabulary_version', 'barcode', 'verified', 'state', 'state_since', 'coffeedb', 'open_food_facts', 'open_food_facts_image_id', 'curated', 'maker_name', 'picked_attributes', 'operator_attributes', 'counts'];
+  if (!isObj(value) || !only(value, keys)) return undefined;
+  const picked = parseAttributes(value.picked_attributes);
+  const operator = parseAttributes(value.operator_attributes);
+  if (!isUlid26(value.bean_id) || !isTime(value.created_at) || !isInt(value.vocabulary_version, 1, BEAN_VERSION_MAX)) return undefined;
+  if (!isOpt(value.barcode, isBarcode) || typeof value.verified !== 'boolean' || !isId('bean_states', value.state) || !isOpt(value.state_since, isTime)) return undefined;
+  if (picked === undefined || operator === undefined || !isOpt(value.open_food_facts_image_id, isUlid26)) return undefined;
+  const coffeedb = value.coffeedb === undefined ? undefined : parseSourceText(value.coffeedb, 'roaster', 120);
+  const off = value.open_food_facts === undefined ? undefined : parseSourceText(value.open_food_facts, 'brand', 100);
+  if ((value.coffeedb !== undefined && coffeedb === undefined) || (value.open_food_facts !== undefined && off === undefined)) return undefined;
+  // The entry and its maker's name come together.
+  const curated = value.curated === undefined ? undefined : parseCoffeeEntry(value.curated, value.bean_id);
+  if ((value.curated !== undefined && curated === undefined) || (value.curated === undefined) !== (value.maker_name === undefined)) return undefined;
+  if (!isOpt(value.maker_name, (v): v is string => isText(v, 60))) return undefined;
+  let counts: AdminCoffee['counts'];
+  if (value.counts !== undefined) {
+    const c = value.counts;
+    if (!isObj(c) || !only(c, ['testers', 'brews', 'day']) || !isShownCount(c.testers) || !isShownCount(c.brews) || !isDay(c.day)) return undefined;
+    counts = { testers: c.testers, brews: c.brews, day: c.day };
+  }
+  return {
+    bean_id: value.bean_id,
+    created_at: value.created_at,
+    verified: value.verified,
+    state: value.state as string,
+    picked_attributes: picked,
+    operator_attributes: operator,
+    ...(typeof value.barcode === 'string' ? { barcode: value.barcode } : {}),
+    ...(coffeedb === undefined ? {} : { coffeedb }),
+    ...(off === undefined ? {} : { open_food_facts: off }),
+    ...(typeof value.open_food_facts_image_id === 'string' ? { open_food_facts_image_id: value.open_food_facts_image_id } : {}),
+    ...(curated === undefined ? {} : { curated }),
+    ...(typeof value.maker_name === 'string' ? { maker_name: value.maker_name } : {}),
+    ...(counts === undefined ? {} : { counts }),
+  };
+}
+
+export function parseCoffeePage(value: unknown): Page<AdminCoffee> | undefined {
+  return parseItemsPage(value, parseCoffee);
+}
+
+// ---- Curated makers and entry drafts (ADR 0069, used by the Coffees screen) ----
+
+export interface AdminMaker {
+  readonly maker_id: string;
+  readonly name: string;
+}
+
+/** A draft as the save route takes it: ids, a barcode and the one typed name. */
+export interface CoffeeEntryEdit {
+  readonly bean_id?: string;
+  readonly barcode?: string;
+  readonly maker_id: string;
+  readonly name: string;
+  readonly vocabulary_version: number;
+  readonly attributes: CuratedAttributes;
+  readonly expected_revision?: number;
+}
+
+/** Publish (true) or unpublish (false) the entry of a bean, at the revision the admin saw. */
+export interface Publication {
+  readonly bean_id: string;
+  readonly publish: boolean;
+  readonly expected_revision: number;
+  readonly reason_id: string;
+}
+
+function parseMaker(value: unknown): AdminMaker | undefined {
+  if (!isObj(value) || !only(value, ['maker_id', 'name', 'entries', 'published'])) return undefined;
+  if (!isUlid26(value.maker_id) || !isText(value.name, 60) || !isCount(value.entries) || !isCount(value.published)) return undefined;
+  return { maker_id: value.maker_id, name: value.name };
+}
+
+export function parseMakerPage(value: unknown): Page<AdminMaker> | undefined {
+  return parseItemsPage(value, parseMaker);
 }

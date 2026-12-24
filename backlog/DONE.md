@@ -9883,3 +9883,49 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The read role gets `s3:GetObject` on `catalogue/*`; the write role gets only what a save without a contributor photo needs on `CURATED_*` and `ADMIN_COFFEES`. No grant on `contributions/` or `labels/` (that stays in M8-T15).
   - A handler test or synth check shows the curated routes do not answer 404 for a missing dependency. `cupmark-` names, no new table, bucket or fixed-fee resource. `npm test`, `cdk synth`. Not deployed.
 - note: done 2026-12-24, not deployed. The write role also needs BARCODE#* (a draft's barcode check and the publish claim) and BEAN#* UpdateItem (publish, unpublish, maker rename). A save that names a contributor submission is refused by IAM (500) until M8-T15. Handler test backend/test/handlers/admin-curated-wiring.test.ts.
+
+### M8-T34 Admin page: the "Coffees" table
+- status: done
+- owner: backend-engineer (plain HTML and TypeScript, as M4-T40)
+- batch: admin-coffees
+- depends: M8-T32
+- implements: ADR 0118 points 2, 3, 6 to 8 and 11
+- acceptance:
+  - A view "Coffees" in the menu: picture, name, maker, shown, review, brews, testers; all pages are loaded on opening; on a phone each row is a card.
+  - Without `counts` both cells read "fewer than 5" (test); with counts the run day is shown.
+  - Filters and sort are selects only; the view has no `input` or `textarea` (test).
+  - Texts are set with `textContent` (test with markup in a name); Open Food Facts and CoffeeDB text carry their source.
+  - Thumbnails load only for rows on screen, at most four at a time; no picture shows a placeholder (tests). Vitest with jsdom; no external script.
+- note: done 2026-12-24 (admin/src/views/coffees.ts). Not deployed. CoffeeDB coffees have no roaster name and no picture, as the server sends none.
+
+### M8-T35 Admin page: hide and block from the table
+- status: done
+- owner: backend-engineer
+- batch: admin-coffees
+- depends: M8-T34
+- implements: ADR 0118 point 10; ADR 0048
+- acceptance:
+  - Each row offers the other shown states with the reason select, using the existing `bean_states` dry run, dialog and confirm; after success the row shows the new state (test). There is no delete control.
+- note: done 2026-12-24 (the row's Actions, with the bean_states dry run, dialog and confirm). Not deployed.
+
+### M8-T36 Admin page: add and edit a coffee
+- status: done
+- owner: backend-engineer
+- batch: admin-coffees
+- depends: M8-T34, M8-T33
+- implements: ADR 0118 point 9; ADR 0060; ADR 0069 point 1
+- acceptance:
+  - "Add coffee" and "Edit" open one form: barcode (digits, the contract's pattern), name, maker as a select or a new maker's name, properties as pick lists; these three are the only typed inputs and their limits hold (test).
+  - Prefill follows ADR 0118 point 9 and never uses Open Food Facts text (test). Dry run, then confirm; a stale revision is said and reloaded; a CoffeeDB bean has no "Edit" (tests).
+  - A saved new coffee appears in the table after the reload. If the pull request passes about 400 changed lines, the new-maker part is split off as its own task.
+- note: done 2026-12-24 (form in admin/src/views/coffee-form.ts, new maker included, not split). Not deployed. The page cannot tell a CoffeeDB bean without a kept name (the list sends no catalogue id), so it offers Edit there and the server refuses it with 409.
+
+### M8-T37 Admin page: publish and unpublish
+- status: done
+- owner: backend-engineer
+- batch: admin-coffees
+- depends: M8-T36
+- implements: ADR 0118 points 7 and 9; ADR 0069 points 1 and 2
+- acceptance:
+  - A draft or changed entry has "Publish", a published one "Unpublish", each with dry run and confirmation; the dialog says unpublishing keeps the properties and that hiding is a separate action; the review column updates (tests).
+- note: done 2026-12-24 (the row's Actions). Not deployed. A changed entry offers both Publish and Unpublish.
