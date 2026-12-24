@@ -3378,16 +3378,6 @@ Part A removes the review (M22-T21 to T24, T32 to T34, T36). Part B builds the r
 
 If a parity test between contract, backend and infra fails for M22-T25 alone, T26 to T28 join its pull request.
 
-### M22-T21 Admin page: remove the "Coach sessions" view
-- status: todo
-- owner: backend-engineer
-- batch: alone (admin page)
-- depends: none
-- implements: ADR 0117 "The old review" point 1
-- acceptance:
-  - The view, its probe, its API client and parser are gone; the page never calls `/admin/coach_sessions`; a test shows no such request on load or navigation.
-  - The admin tests and `backend/test/admin/coach-sessions-page-pins.test.ts` (which imports the page) are removed or adjusted; `admin/README.md` updated; admin and backend tests pass.
-
 ### M22-T22 Contract: remove the session review list, deprecate `coach_review`
 - status: blocked (needs the owner's yes to the reworded sentences of exceptions 5 and 10, ADR 0117)
 - owner: contract-keeper

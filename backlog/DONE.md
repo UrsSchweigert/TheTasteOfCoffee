@@ -9614,3 +9614,14 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The "Help me brew" section of docs/design/privacy-lawyer-checklist.md says: one brew guide, no automatic coach request, up to 3 questions per step, earlier questions and answers go to the model again with each follow-up, travel encrypted through the phone, are not stored by the server or the app's store; it asks whether the hint, the AI terms (version 2) and the privacy pages say enough.
   - The App Privacy notes for the coach (the same checklist, for M15-T14) say whether anything changes in the answers: typed questions and earlier answers processed for the reply only and not kept; pace of a brew only when a question is asked; `node scripts/check-docs.mjs` passes.
   - Done 2026-12-24: checklist section extended (one guide, follow-ups, sealed memory, App Privacy notes, and that the Settings summary of the coach does not mention typed questions).
+
+### M22-T21 Admin page: remove the "Coach sessions" view
+- status: done
+- owner: backend-engineer
+- batch: alone (admin page)
+- depends: none
+- implements: ADR 0117 "The old review" point 1
+- acceptance:
+  - The view, its probe, its API client and parser are gone; the page never calls `/admin/coach_sessions`; a test shows no such request on load or navigation.
+  - The admin tests and `backend/test/admin/coach-sessions-page-pins.test.ts` (which imports the page) are removed or adjusted; `admin/README.md` updated; admin and backend tests pass.
+  - Done 2026-12-24: view, probe, client, parser, styles and README text removed; page-pins test deleted; a menu test shows no `/admin/coach_sessions` request.
