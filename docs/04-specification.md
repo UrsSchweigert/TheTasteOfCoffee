@@ -300,7 +300,7 @@ A `not_coffee` answer, a failed or a dropped answer does not ask. Nothing asks a
 | --- | --- |
 | Offline | Scan, brew and rate work offline and sync later; the device holds a full copy of the user's own data |
 | Speed | API responses under 300 ms at the 95th percentile, cold starts excluded; the coach route is the one exception (ADR 0078 point 14) |
-| Privacy | EU data residency; no advertising SDKs; no third-party analytics; account deletion in the app (it also deletes the brew photos on the device) |
+| Privacy | EU data residency; no advertising SDKs; no third-party analytics; account deletion in the app (it also deletes the brew photos on the device; from M6-T5 and M6-T7 on it asks Apple again and revokes the Sign in with Apple tokens, without ever blocking the deletion, ADR 0119) |
 | Durability | No loss of a confirmed write; recovery to any point in the last 35 days |
 | Accessibility | Dynamic Type and VoiceOver on every control |
 | Localisation | All labels are keys; German and English at launch |

@@ -1,4 +1,5 @@
 // M1-T2: the Cognito user pool, its domain and the iOS app client of each stage.
+import { readFileSync } from 'node:fs';
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { STAGES } from '../src/config.ts';
@@ -7,6 +8,7 @@ import {
   APPLE_PROVIDER_COGNITO_ACTIONS,
   APPLE_PROVIDER_RESOURCE_TYPE,
   APPLE_SIGN_IN,
+  APP_BUNDLE_ID,
   APP_CALLBACK_URL,
   APP_SIGN_OUT_URL,
   appleKeyRotationContextKey,
@@ -39,6 +41,14 @@ describe('Sign in with Apple configuration (M0-T7)', () => {
     expect(APPLE_SIGN_IN.servicesId).toBe('app.cupmark.signin');
     expect(APPLE_SIGN_IN.teamId).toBe('2F695PTZC6');
     expect(APPLE_SIGN_IN.keyId).toBe('3WKKAZFM6M');
+  });
+
+  it('uses the app\'s bundle id as the client id of account deletion (ADR 0119), as the backend does', () => {
+    expect(APP_BUNDLE_ID).toBe('app.cupmark.Cupmark');
+    const project = readFileSync(new URL('../../ios/Cupmark.xcodeproj/project.pbxproj', import.meta.url), 'utf8');
+    expect(project).toContain(`PRODUCT_BUNDLE_IDENTIFIER = ${APP_BUNDLE_ID};`);
+    const backend = readFileSync(new URL('../../backend/src/apple/signed-data.ts', import.meta.url), 'utf8');
+    expect(backend).toContain(`APP_BUNDLE_ID = '${APP_BUNDLE_ID}'`);
   });
 
   it('requests no name and no email from Apple: authorize_scopes is empty, not openid', () => {

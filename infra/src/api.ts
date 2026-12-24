@@ -23,6 +23,7 @@ import type { CupmarkData } from './data.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, OPERATOR_UPLOAD_PREFIX, REVIEW_QUEUE_INDEX, UPLOAD_PHOTO_PREFIX } from './data.ts';
 import { COACH_LIMITS, COACH_SWITCH_ENV, coachFunction, coachSwitchParameter, createCoachSwitch } from './coach.ts';
 import { cupmarkFunction } from './functions.ts';
+import { APPLE_SIGN_IN, APP_BUNDLE_ID, applePrivateKeyParameter } from './identity.ts';
 import { createShelfStatsSwitch } from './shelf-stats.ts';
 import { SHARING_SWITCH_ENV, createSharingSwitch, sharingSwitchParameter, sharingSwitchReadStatement } from './sharing.ts';
 import { createTutorialsSwitch, tutorialsReadFunction } from './tutorials.ts';
@@ -276,6 +277,11 @@ export class CupmarkApi extends Construct {
         // Cognito user is deleted from this pool.
         DELETION_LOG_BUCKET: data.deletionLogBucket.bucketName,
         USER_POOL_ID: props.userPool.userPoolId,
+        // ADR 0119: account deletion revokes Sign in with Apple. Ids and the key's parameter name, no secret.
+        APPLE_TEAM_ID: APPLE_SIGN_IN.teamId,
+        APPLE_KEY_ID: APPLE_SIGN_IN.keyId,
+        APPLE_CLIENT_ID: APP_BUNDLE_ID,
+        APPLE_KEY_PARAMETER: applePrivateKeyParameter(stage),
         // ADR 0046: the App Store environments the stage accepts (fixed per stage).
         APPLE_ENVIRONMENTS: STAGE_SETTINGS[stage].appleEnvironments,
         // Owner 2026-12-11 (ADR 0072 addendum): dev only; prod sets nothing, so the default 200 applies.
@@ -401,6 +407,13 @@ export class CupmarkApi extends Construct {
           sid: 'DeletionLog',
           actions: ['s3:PutObject'],
           resources: [data.deletionLogBucket.arnForObjects(`${DELETION_LOG_PREFIX}*`)],
+        }),
+        // ADR 0119: the Apple `.p8` key, read at account deletion only; decrypted with the
+        // AWS-managed `aws/ssm` key, which needs no grant.
+        new iam.PolicyStatement({
+          sid: 'AccountDeletionAppleKey',
+          actions: ['ssm:GetParameter'],
+          resources: [parameterArn(applePrivateKeyParameter(stage))],
         }),
         new iam.PolicyStatement({
           sid: 'AccountDeletionUser',

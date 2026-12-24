@@ -38,7 +38,7 @@ Every request passes the token check and server-side validation before it reache
 | Component | Choice | Why it is the cheap and safe option |
 | --- | --- | --- |
 | Client | Native iOS: SwiftUI, SwiftData local store, VisionKit scanner, StoreKit 2 | Scanning and offline storage run on the device at no cloud cost |
-| Identity | Cognito user pool, Lite tier, Sign in with Apple as the only provider | First 10,000 monthly active users are free; no passwords or emails to store |
+| Identity | Cognito user pool, Lite tier, Sign in with Apple as the only provider. Account deletion also revokes Apple's tokens with a one-time code the app sends (ADR 0119; built by M6-T5 and M6-T6) | First 10,000 monthly active users are free; no passwords or emails to store |
 | API | API Gateway HTTP API with its built-in JWT authorizer | Cheaper than REST API; token check needs no extra Lambda |
 | Compute | Lambda on arm64, one API function plus three small workers: the health check, the Apple identity provider function (`apple-idp`) and the nightly aggregates job (`nightly-aggregates`). The CoffeeDB pick flow (ADR 0067) runs in the API function: four routes, no function, schedule, table or bucket of its own (M7-T25). The AI coach gets a function of its own, `cupmark-<stage>-coach`, the only one allowed to call the model (ADR 0078; code built, infrastructure M15-T8 not yet; see "The coach function") | Billed per request; large permanent free allowance |
 | Data | DynamoDB, one table, on-demand capacity | No minimum fee; multi-AZ by default; encrypted at rest |

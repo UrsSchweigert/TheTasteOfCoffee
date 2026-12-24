@@ -3680,6 +3680,37 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
     - a test covers an edit made during the GET while `sentWithoutAnswer` is already true.
   - Mac: the `ios` job.
 
+### M6-T4 Contract and ADR: revoke the Sign in with Apple tokens at account deletion
+- status: done
+- owner: contract-keeper
+- depends: none
+- note: owner decision 2026-12-24: the app may send Apple's one-time authorization code as machine data (length limit and pattern); no free-text exception, no register entry; used once, never stored or logged. ADR 0119; contract 0.57.0, the optional header `Apple-Authorization-Code`.
+- implements: docs/04 (account deletion in the app); ADR 0017; Apple's account-deletion requirement for apps with Sign in with Apple (App Review guideline 5.1.1(v))
+- acceptance:
+  - An ADR records the flow, the owner's decision on the field, what happens when Apple is unreachable (deletion of the Cupmark data still completes) and that nothing new has a fixed monthly fee (the key stays an SSM SecureString, never Secrets Manager).
+  - `contracts/openapi.yaml` carries the authorization code on account deletion with a length limit and a character pattern, optional so that older builds can still delete; a contract test rejects a value with spaces, control characters or above the limit, and `scripts/check-no-free-text.sh` passes.
+
+### M6-T5 Backend: exchange the code and revoke at account deletion
+- status: done
+- owner: backend-engineer
+- depends: M6-T4
+- implements: ADR 0119; ADR 0017
+- note: the code arrives in the header `Apple-Authorization-Code` (lower case in the Lambda event); a value that `AppleAuthorizationCodeSchema` refuses is ignored, never a 400. Client id `app.cupmark.Cupmark`, no redirect_uri; revoke the refresh token. Run after the deletion log and before the Cognito user is deleted, all Apple calls under one 3 s deadline.
+- acceptance:
+  - With a code, deletion exchanges it at Apple's token endpoint and calls Apple's revoke endpoint with the returned token; a test with a fake Apple sees both calls, and the client secret is signed from the stage's `.p8` key.
+  - A failing or slow Apple call does not stop or undo the deletion; the failure is logged with a fixed id. No code, token or key appears in any log line, stored item or response (test).
+  - A second deletion call and a call without a code both succeed as today.
+- note (2026-12-24): built in `backend/src/account/apple-revoke.ts`; a failure is logged as `apple_revoke_failed` (or `apple_revoke_not_configured`), tests in `backend/test/account/apple-revoke.test.ts`.
+
+### M6-T6 Infra: the deletion path may read the Apple key
+- status: done
+- owner: infra-engineer
+- depends: M6-T5
+- implements: ADR 0119; `infra/src/identity.ts` (the Apple key parameter)
+- acceptance:
+  - The function that deletes accounts gets `ssm:GetParameter` on `/cupmark/<stage>/apple-sign-in-key` only and the key id, team id and client id it needs; a template test pins the statement and that no other function gains it. `cdk synth` and `npm test` in `infra/` pass.
+- note (2026-12-24): the API role has `ssm:GetParameter` on the key parameter only; the permissions boundary already allows it, no policy file changed.
+
 ## M7 CoffeeDB catalogue
 
 ### M7-T1 ADR: CoffeeDB as a second catalogue source

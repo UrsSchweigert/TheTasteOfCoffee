@@ -7,7 +7,9 @@
 // GET /catalogue_images is 404) and label photo uploads (both routes 500).
 // DELETE /account needs PHOTO_BUCKET, DELETION_LOG_BUCKET and USER_POOL_ID;
 // without any of them it answers 500 before it changes anything, and every
-// other route keeps working. The CoffeeDB lookup (M7-T22, M7-T23, M7-T13) is
+// other route keeps working. Its Sign in with Apple revocation (ADR 0119) needs
+// APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_CLIENT_ID and APPLE_KEY_PARAMETER; without
+// them the deletion still runs. The CoffeeDB lookup (M7-T22, M7-T23, M7-T13) is
 // off unless COFFEEDB_SWITCH_PARAMETER names a parameter whose value is
 // exactly `on` and COFFEEDB_KEY_PARAMETER a usable key (both set by M7-T25,
 // neither created by CDK); off, the pick flow answers not_available and
@@ -29,6 +31,7 @@ import { S3Client } from '@aws-sdk/client-s3';
 import { SSMClient } from '@aws-sdk/client-ssm';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
+import { appleRevoker } from '../account/apple-revoke.ts';
 import { s3DeletionLogStore } from '../account/deletion-log.ts';
 import { cognitoUserDirectory } from '../account/user-pool.ts';
 import type { AccountDeletionConfig } from '../api/account.ts';
@@ -72,11 +75,18 @@ function optionalImages(s3: S3Client): Pick<ApiDependencies, 'catalogueImages' |
 }
 
 /** The parts DELETE /account needs; each is absent without its configuration (the route then answers 500). */
-function accountDeletion(s3: S3Client): AccountDeletionConfig {
+function accountDeletion(s3: S3Client, ssm: SSMClient): AccountDeletionConfig {
   const photos = s3PhotoDeletionStore(s3, process.env[ENV.photoBucket]);
   const deletionLog = s3DeletionLogStore(s3, process.env[ENV.deletionLogBucket]);
   const users = cognitoUserDirectory(new CognitoIdentityProviderClient({}), process.env[ENV.userPoolId]);
+  const apple = appleRevoker(ssm, {
+    teamId: process.env[ENV.appleTeamId],
+    keyId: process.env[ENV.appleKeyId],
+    clientId: process.env[ENV.appleClientId],
+    keyParameter: process.env[ENV.appleKeyParameter],
+  });
   return {
+    ...(apple === undefined ? {} : { apple }),
     ...(photos === undefined ? {} : { photos }),
     ...(deletionLog === undefined ? {} : { deletionLog }),
     ...(users === undefined ? {} : { users }),
@@ -174,7 +184,7 @@ function build(overrides: PictureOverrides): Api | undefined {
     // The per-user write rate limit (M19-T28): off unless the stage switches it on.
     ...writeRateLimitOption(repository),
     ...optionalImages(s3),
-    accountDeletion: accountDeletion(s3),
+    accountDeletion: accountDeletion(s3, ssm),
     // The coach's session records: deleted on a review flag turned off and on account deletion (M15-T19).
     coachReview: new CoachReviewRepository({ client, tableName }),
     // The sharing switch (ADR 0102): on only for exactly `on`; a failed read is told apart from off and answers 503.

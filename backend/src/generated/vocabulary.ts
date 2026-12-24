@@ -4708,6 +4708,7 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       }
     }
   },
+  "AppleAuthorizationCode": {},
   "SubscriptionTransactionRequest": {
     "properties": {
       "signed_transaction": {

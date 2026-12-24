@@ -34,6 +34,9 @@ export const APPLE_SIGN_IN = {
   scopes: [] as readonly string[],
 } as const;
 
+/** The app's bundle id: Apple's client id of the authorization the app asks for at account deletion (ADR 0119). */
+export const APP_BUNDLE_ID = 'app.cupmark.Cupmark';
+
 /** Cognito's provider name for Sign in with Apple (also its ProviderType). */
 export const APPLE_PROVIDER_NAME = 'SignInWithApple';
 

@@ -730,3 +730,7 @@ CSV export: new item type `coach_rating` (last) and new columns `coach_surface` 
 Admin: `GET /admin/coach_ratings` (paged) answers `CoachRatingPage`: per item `day`, `surface`, `rating`, `method`, `model_id` and `reason` (response only). No user id, no counts. Admin free text that users typed is now the two fields of `ADMIN_USER_TEXT` (`lib/admin.mjs`).
 
 Register: `coach_rating_reason` and `coach_rating_reason_admin_view` (exception 11; `files` empty until M22-T30). Additive, not breaking. Tests: `test/coach-rating.test.mjs`. Deploy order: backend before app.
+
+### The Apple authorization code on account deletion, app 0.57.0 (M6-T4, ADR 0119)
+
+`DELETE /account` takes the optional request header `Apple-Authorization-Code` (component parameter `AppleAuthorizationCodeHeader`, schema `AppleAuthorizationCode`, `^[A-Za-z0-9._-]{1,1024}$`): Apple's one-time code, which the server uses once to revoke Apple's tokens. Machine data, not a free-text exception, no register entry; never stored or logged. A value that does not fit is ignored, not a 400, so the route's answers are unchanged (204, 401, 429) and it still has no body. No lint rule changed. Additive, not breaking. Tests: `test/apple-revoke.test.mjs`. Deploy order: backend and infra before app.
