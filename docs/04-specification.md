@@ -232,9 +232,9 @@ Decided in ADR 0078 and its addendum of 2026-12-09. The server is built (M15-T5 
 
 When the status says the coach is not available, the button is not shown at all. A month allowance used up, a not-available answer and a refusal that says no paid access also remove the button for the rest of that card; the other sentences keep it so the person can try again. The sentences, en: "The coach needs an internet connection.", "The coach is busy. Wait a few seconds and try again.", "You have asked a lot just now. Try again later.", "Your coaching credits for this month are used up.", "The coach is not available right now.", "No explanation is available this time."; German in the catalogue (`coach.notice.*`). The answer text is read from the response only, must be 1 to 600 characters of plain text without control characters (else it counts as an unusable answer) and is shown under the label "Written by AI. It can be wrong.", which VoiceOver reads first as one element.
 
-**No session review (ADR 0117).** The server keeps no record of coaching answers and the admin page lists none. `consent.coach_review` stays in the contract as deprecated and ignored, because older development builds still send it, and the CSV export keeps its column. The switches for it leave onboarding and Settings with M22-T32. The coach rating below takes its place.
+**No session review (ADR 0117).** The server keeps no record of coaching answers and the admin page lists none. `consent.coach_review` stays in the contract as deprecated and ignored, because older development builds still send it, and the CSV export keeps its column. Onboarding and Settings have no switch for it. The coach rating below takes its place.
 
-**Coach rating (ADR 0117, owner 2026-12-21 and 22; the eleventh free-text exception; contract 0.56.0, server and app decided, being built with M22-T26 to T31; dark with the coach, dev only).** The person says whether a coaching conversation helped, and why not.
+**Coach rating (ADR 0117, owner 2026-12-21 and 22; the eleventh free-text exception; contract 0.56.0, built with M22-T26 to T31; dark with the coach, dev only).** The person says whether a coaching conversation helped, and why not.
 
 *When the app asks.* Each conversation once, remembered in memory only:
 
@@ -244,7 +244,7 @@ When the status says the coach is not available, the button is not shown at all.
 | Explain card | the one answer is shown | a row under the answer, no pop-up |
 | Shop help | the coach's one text is shown | a row under the text, no pop-up |
 
-A `not_coffee` answer, a failed or a dropped answer does not ask. Nothing asks after the app was ended or the system left a screen. "Helpful" sends at once. "Not helpful" opens a sheet with one reason field (1 to 300 characters, newlines allowed, a counter) with Send and Skip; one request is sent when the sheet ends, without the reason on Skip or dismissal. A failed send says so and can be tried again while it is open.
+A `not_coffee` answer, a failed or a dropped answer does not ask. Nothing asks after the app was ended or the system left a screen. "Helpful" sends at once. "Not helpful" opens a sheet with one reason field (1 to 300 characters, newlines allowed, a counter) with Send and Skip (at the accessibility text sizes both stand in the sheet's top bar, and Send appears once there is text); one request is sent when the sheet ends, without the reason on Skip or dismissal. A failed send says so and can be tried again while it is open; closing after a failed send sends nothing.
 
 *The notes under the field*, shown to everyone (en and de, German with du): it goes to Mokiva Team; it never goes into community numbers; do not write personal or health data; it is deleted after 12 months. People in local-only mode are asked too, with the same notes, and the request is still sent.
 

@@ -29,11 +29,9 @@ final class CoachSettingsTests: XCTestCase {
     func testBothSwitchesStartOffAndAnOlderProfileReadsAsOff() throws {
         let model = CoachSettingsModel(store: try storeWithProfile())
         XCTAssertFalse(model.isCoachOn)
-        XCTAssertFalse(model.isReviewOn)
-        XCTAssertFalse(model.showsReviewDeleted)
     }
 
-    func testTheCoachSwitchGivesAndWithdrawsTheConsentWithoutTouchingTheReview() throws {
+    func testTheCoachSwitchGivesAndWithdrawsTheConsentWithoutTouchingTheReviewFlag() throws {
         let store = try storeWithProfile()
         let model = CoachSettingsModel(store: store)
         model.setCoach(true)
@@ -44,21 +42,6 @@ final class CoachSettingsTests: XCTestCase {
         model.setCoach(false)
         XCTAssertEqual(try store.profile()?.aiCoach, false)
         XCTAssertEqual(try store.apiProfileConsent().aiCoach, false, "a withdrawal is a plain write of false")
-    }
-
-    func testTheReviewSwitchGoesToTheProfileAndOffSaysTheSessionsAreDeleted() throws {
-        let store = try storeWithProfile()
-        let model = CoachSettingsModel(store: store)
-        model.setReview(true)
-        XCTAssertEqual(try store.apiProfileConsent().coachReview, true)
-        XCTAssertNil(try store.profile()?.aiCoach)
-        XCTAssertFalse(model.showsReviewDeleted, "no sentence while it is on")
-        model.setReview(false)
-        XCTAssertFalse(model.isReviewOn)
-        XCTAssertTrue(model.showsReviewDeleted, "turning it off says the reviewed sessions are deleted")
-        XCTAssertEqual(try store.apiProfileConsent().coachReview, false)
-        model.setReview(true)
-        XCTAssertFalse(model.showsReviewDeleted)
     }
 
     func testTheSameValueAgainQueuesNothingMore() throws {
@@ -72,9 +55,9 @@ final class CoachSettingsTests: XCTestCase {
 
     func testWithoutAProfileASwitchSaysItCouldNotSave() throws {
         let model = CoachSettingsModel(store: try AccountStore.inMemory())
-        model.setReview(true)
+        model.setCoach(true)
         XCTAssertTrue(model.saveFailed)
-        XCTAssertFalse(model.isReviewOn)
+        XCTAssertFalse(model.isCoachOn)
     }
 
     func testTheCoachRowShowsOnlyForPaidAccessWhileAvailableOrToWithdraw() async throws {
@@ -113,54 +96,22 @@ final class CoachSettingsTests: XCTestCase {
         XCTAssertFalse(model.saveFailed)
     }
 
-    func testTheRowsStandInThePrivacyGroupNextToEachOther() {
+    func testSettingsHasNoReviewRow() {
         let rows = SettingsLayout.rows(in: .privacy)
-        let coach = rows.firstIndex(of: .coach)
-        let review = rows.firstIndex(of: .coachReview)
-        XCTAssertNotNil(coach)
-        XCTAssertEqual(review, coach.map { $0 + 1 }, "the review switch is next to the coach row")
+        XCTAssertEqual(rows, [.consent, .shelfStatistics, .coach, .notes, .signOut, .deleteAccount])
     }
 
     // MARK: - Onboarding
 
-    func testOnboardingLeavesTheReviewOffByDefaultAndSkipLeavesItOff() throws {
+    func testOnboardingNeverSendsTheReviewFlag() throws {
         let store = try AccountStore.inMemory()
         let model = OnboardingModel(store: store, preferredLanguages: { ["en"] }, marker: SharingNoticeMarker(defaults: try defaults()), choiceMarker: ShelfStatisticsChoiceMarker(defaults: try defaults()))
-        XCTAssertFalse(model.reviewsCoach)
         model.next()
         model.next()
         let profile = try XCTUnwrap(try store.profile())
-        XCTAssertFalse(profile.isAllowingCoachReview)
-        XCTAssertNil(try profile.apiProfile().consent.coachReview, "off sends nothing, so the server's word stays")
+        XCTAssertNil(try profile.apiProfile().consent.coachReview, "the switch is gone, so nothing is sent for it")
         XCTAssertNil(try profile.apiProfile().consent.aiCoach, "the coach consent is only ever asked at the button")
-
-        let skipped = try AccountStore.inMemory()
-        let other = OnboardingModel(store: skipped, preferredLanguages: { ["en"] }, marker: SharingNoticeMarker(defaults: try defaults()), choiceMarker: ShelfStatisticsChoiceMarker(defaults: try defaults()))
-        other.reviewsCoach = true
-        other.skip()
-        XCTAssertFalse(try XCTUnwrap(try skipped.profile()).isAllowingCoachReview, "skipping leaves it off whatever the switch says")
-    }
-
-    func testOnboardingWritesAYesToTheReviewFlagAlone() throws {
-        let store = try AccountStore.inMemory()
-        let model = OnboardingModel(store: store, preferredLanguages: { ["de"] }, marker: SharingNoticeMarker(defaults: try defaults()), choiceMarker: ShelfStatisticsChoiceMarker(defaults: try defaults()))
-        model.next()
-        model.reviewsCoach = true
-        model.next()
-        let profile = try XCTUnwrap(try store.profile())
-        XCTAssertTrue(profile.isAllowingCoachReview)
-        XCTAssertEqual(try profile.apiProfile().consent.coachReview, true, "it goes to consent.coach_review with the profile")
-        XCTAssertFalse(profile.contributeToAggregates)
-        XCTAssertFalse(profile.isContributingShelfStatistics)
-        XCTAssertFalse(profile.isUsingAICoach)
-    }
-
-    func testTheRulesBuildTheProfileWithTheReviewOnlyForAYes() {
-        let on = OnboardingRules.profile(agreed: false, coachReview: true, preferredLanguages: ["en"])
-        XCTAssertEqual(on.consent.coachReview, true)
-        let off = OnboardingRules.profile(agreed: true, coachReview: false, preferredLanguages: ["en"])
-        XCTAssertNil(off.consent.coachReview)
-        XCTAssertEqual(OnboardingRules.profile(agreed: true, preferredLanguages: ["en"]).consent.contributeToAggregates, true)
+        XCTAssertNil(OnboardingRules.profile(agreed: true, preferredLanguages: ["en"]).consent.coachReview)
     }
 
     // MARK: - The paywall
@@ -183,14 +134,13 @@ final class CoachSettingsTests: XCTestCase {
         let app = Bundle(for: AppBundleToken.self)
         for language in ["en", "de"] {
             let bundle = try XCTUnwrap(Bundle(path: try XCTUnwrap(app.path(forResource: language, ofType: "lproj"))))
-            for key in ["coach.review.title", "coach.review.short", "coach.review.full", "coach.review.deleted", "coach.answer.label", "coach.answer.not_coffee", "coach.explain.button"] {
+            for key in ["coach.answer.label", "coach.answer.not_coffee", "coach.explain.button"] {
                 let value = bundle.localizedString(forKey: key, value: "MISSING", table: nil)
                 XCTAssertNotEqual(value, "MISSING", "\(key) in \(language)")
             }
         }
         let en = try XCTUnwrap(Bundle(path: try XCTUnwrap(app.path(forResource: "en", ofType: "lproj"))))
         let de = try XCTUnwrap(Bundle(path: try XCTUnwrap(app.path(forResource: "de", ofType: "lproj"))))
-        XCTAssertEqual(en.localizedString(forKey: "coach.review.title", value: nil, table: nil), "Help improve the coach by letting us review your coaching sessions")
         XCTAssertEqual(en.localizedString(forKey: "coach.answer.label", value: nil, table: nil), "Written by AI. It can be wrong.")
         XCTAssertEqual(de.localizedString(forKey: "coach.answer.label", value: nil, table: nil), "Von KI geschrieben. Kann falsch sein.")
         XCTAssertEqual(en.localizedString(forKey: "coach.answer.not_coffee", value: nil, table: nil), "I can only help with coffee.")

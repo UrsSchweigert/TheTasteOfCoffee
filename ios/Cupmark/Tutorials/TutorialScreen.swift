@@ -29,6 +29,8 @@ struct TutorialScreen: View {
     @State private var question = BrewQuestionDraft()
     /// The question field has the keyboard.
     @FocusState private var isAsking: Bool
+    /// The rating asked as the guide closes (ADR 0117).
+    @State private var rating: CoachRatingModel?
     @Environment(\.scenePhase) private var scenePhase
     @State private var position: TutorialPosition
     @Environment(\.dismiss) private var dismiss
@@ -67,6 +69,12 @@ struct TutorialScreen: View {
                 }
             }
             .marbleScreen()
+            // The guide closes whatever was chosen. A "not helpful" dismissed before a send goes without a reason; after a
+            // failed send, closing sends nothing.
+            .sheet(item: $rating, onDismiss: { dismiss() }) { asked in
+                CoachRatingSheet(model: asked)
+                    .onDisappear { asked.sheetEnded() }
+            }
             .navigationTitle(L10n.howToTitle)
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -211,7 +219,7 @@ struct TutorialScreen: View {
             }
             Spacer()
             Button {
-                dismiss()
+                close()
             } label: {
                 Text(L10n.howToClose)
                     .frame(minHeight: 44)
@@ -232,6 +240,17 @@ struct TutorialScreen: View {
         }
         .padding(.horizontal)
         .padding(.bottom, 12)
+    }
+
+    /// Close: with an answer shown in this visit the coach is rated first, then the guide closes.
+    private func close() {
+        question.clear()
+        isAsking = false
+        if let asked = coach?.takeRating() {
+            rating = asked
+        } else {
+            dismiss()
+        }
     }
 
     /// Moves the card, animated unless the person has Reduce Motion on.

@@ -17,6 +17,9 @@ import Foundation
 ///
 /// `status_offline` fails the status read like a lost connection too.
 ///
+/// `POST /coach/ratings` answers 204 in every mode and is noted as `/coach/ratings#<surface>-<rating>-<none or reason>`
+/// (never the reason itself).
+///
 /// `POST /coach/brew_steps` (a question in the brew guide) answers by the same modes: every mode that refuses an explanation
 /// refuses the step the same way, `offline` fails it like a lost connection, `not_coffee` answers without text, and the
 /// others answer `brewQuestionAnswerText` and use 3 credits. Every request is noted as `/coach/brew_steps#asked`. The guide waits
@@ -34,6 +37,11 @@ enum UITestCoach {
     /// The text of the stub's answer to a follow-up (a question that brought the step's memory back).
     static let brewFollowUpAnswerText = "Then grind one step finer again."
     static let answerText = "A finer grind slows the water down, so it pulls out more sweetness and the sourness settles."
+
+    /// Launch argument: the first rating fails like a lost connection, the next ones are stored
+    /// (`-CupmarkUITestRatingOffline once`).
+    static let ratingOfflineArgument = "-CupmarkUITestRatingOffline"
+    nonisolated(unsafe) private static var hasFailedARating = false
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var creditsLeft = startingCredits
@@ -68,6 +76,13 @@ enum UITestCoach {
     static func failsOffline(method: String, path: String, arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
         if mode(arguments: arguments) == "status_offline", path == "/coach/status" {
             return true
+        }
+        if method == "POST", path == "/coach/ratings", arguments.contains(ratingOfflineArgument) {
+            lock.lock()
+            defer { lock.unlock() }
+            let fails = !hasFailedARating
+            hasFailedARating = true
+            return fails
         }
         return mode(arguments: arguments) == "offline" && method == "POST" && (path == "/coach/explanations" || path == "/coach/shop_explanations" || path == "/coach/brew_steps")
     }
@@ -187,6 +202,13 @@ enum UITestCoach {
                 // As the server: a block after the first and the second exchange, none after the third.
                 memory: mode == "not_coffee" || request?.memory == brewMemories[1] ? nil : brewMemories[request?.memory == nil ? 0 : 1]
             ))
+        case ("POST", "/coach/ratings"):
+            // Read as plain JSON: the marker names the surface, the choice and whether words came, never the words.
+            let sent = body().flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+            let surface = sent["surface"] as? String ?? "unreadable"
+            let value = sent["rating"] as? String ?? "unreadable"
+            UITestTraffic.note("/coach/ratings#\(surface)-\(value)-\(sent["reason"] == nil ? "none" : "reason")")
+            return (204, Data())
         default:
             return nil
         }

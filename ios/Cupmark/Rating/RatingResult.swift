@@ -96,6 +96,16 @@ enum RatingResultClosing {
     /// The card that carries the "Next time" advice stays a little longer, so it can be read (M12-T22).
     static let delayWithAdvice: Duration = .seconds(10)
 
+    /// Debug-only launch argument for the accessibility audits: the card waits for Done, as with VoiceOver. An audit of the
+    /// card takes longer than `delayWithAdvice`, and the card closed in the middle of it.
+    static var isKeptForUITest: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-CupmarkUITestKeepRatingResult")
+        #else
+        false
+        #endif
+    }
+
     static func automatic(voiceOver: Bool, withAdvice: Bool = false) -> Duration? {
         voiceOver ? nil : (withAdvice ? delayWithAdvice : delay)
     }
@@ -199,7 +209,7 @@ struct RatingResultCard: View {
                 changes: result.nextTime,
                 loadEntitlement: { await entitlementProvider?.current() ?? .free },
                 onEntitlement: { entitlement = $0; startCoach(for: $0) },
-                voiceOver: voiceOver
+                voiceOver: voiceOver || RatingResultClosing.isKeptForUITest
             ) { finish(unlessCoachIsInUse: true) }
         }
         .onDisappear { coach?.stop() }

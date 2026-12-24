@@ -532,6 +532,20 @@
         "whats_new.r86.line1",
         "whats_new.r86.line2"
       ]
+    },
+    {
+      "release": 87,
+      "date": "2026-12-24",
+      "tasks": [
+        "M22-T30",
+        "M22-T31",
+        "M22-T32"
+      ],
+      "lines": [
+        "whats_new.r87.line1",
+        "whats_new.r87.line2",
+        "whats_new.r87.line3"
+      ]
     }
   ]
 }

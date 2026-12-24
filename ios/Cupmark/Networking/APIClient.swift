@@ -580,6 +580,20 @@ final class APIClient: Sendable {
         return .refused(CoachRefusal(status: response.status, error: error, retryAfterHeader: response.retryAfterSeconds))
     }
 
+    /// `POST /coach/ratings` (ADR 0117): one rating, write-only, 204 with no body. A 429 with `Retry-After` is the daily
+    /// limit; every other refusal is `refused`. Only a failed connection or an expired sign-in throws. The reason is in
+    /// the body of this one request and nowhere else.
+    func sendCoachRating(_ request: API.CoachRatingRequest) async throws -> CoachRatingDelivery {
+        let response = try await exchange(.postCoachRating, body: encode(request))
+        if response.status == API.Endpoint.postCoachRating.successStatus {
+            return .sent
+        }
+        if response.status == 401 {
+            throw APIError.unauthorized
+        }
+        return response.status == 429 && response.retryAfterSeconds != nil ? .dailyLimit : .refused
+    }
+
     /// `GET /export`: the CSV file, as received.
     func exportData() async throws -> Data {
         try await send(.exportData)

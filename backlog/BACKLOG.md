@@ -3537,7 +3537,7 @@ If a parity test between contract, backend and infra fails for M22-T25 alone, T2
 
 
 ### M22-T30 iOS: rating model, reason sheet, and rating on the Explain card and shop help
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - batch: ios-rating
 - depends: M22-T25
@@ -3547,9 +3547,10 @@ If a parity test between contract, backend and infra fails for M22-T25 alone, T2
   - Helpful sends one request at once; Not helpful opens the sheet with `ios/Cupmark/Coach/CoachRatingReasonField.swift` (the only new typed control; 300 limit with counter), Send and Skip; Skip or dismissal sends the rating without reason; a failed send says so and can be retried while open.
   - The four notes of "Screen texts" are visible, en and de (du), also in local-only mode, where the request is still sent (test); nothing is written to the store or outbox (test); the draft is cleared in the background.
   - The register entry names the file; `scripts/check-no-free-text.sh`, VoiceOver and Dynamic Type audit, unit tests, UI tests of both surfaces and the smoke set pass. Carries the batch's What's new entry.
+- note: built. Unit tests, the UI tests of both surfaces and the reason sheet test with audit at the largest text size passed on the Mac on 2026-12-24. Not verified: the smoke set (not run yet).
 
 ### M22-T31 iOS: ask at the end of How to brew
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - batch: ios-rating
 - depends: M22-T30
@@ -3558,24 +3559,27 @@ If a parity test between contract, backend and infra fails for M22-T25 alone, T2
   - Close and Done after at least one answer with text show the sheet once, then the guide closes whatever the choice; "Not now" sends nothing.
   - Without such an answer (free person, no question, only `not_coffee` or failures) the guide closes at once; a step change never asks.
   - The request has surface `brew_guide` and the method id only; unit and UI tests, smoke set pass.
+- note: built. Unit tests and UI tests passed on the Mac on 2026-12-24. Not verified: the smoke set (not run yet).
 
 ### M22-T32 iOS: remove the review switch from onboarding and Settings
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - batch: ios-rating
 - depends: M22-T23
 - implements: ADR 0117 "The old review" point 3
 - acceptance:
   - No review switch or its texts in onboarding or Settings; unused strings removed; the walkthrough and Settings layout tests are updated; unit tests, UI tests of both screens and the smoke set pass. No store or sync change.
+- note: unit tests and the UI tests of both screens passed on the Mac on 2026-12-24; the smoke set was not run yet (no long UI runs before the evening).
 
 ### M22-T33 iOS store and sync: stop sending and reading `coach_review`
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - batch: alone (sync)
 - depends: M22-T32
 - implements: ADR 0117 "The old review" point 3
 - acceptance:
   - `PUT /profile` never carries `coach_review` and a pull ignores it; the stored property stays in the schema, unused (no new schema version); the coach consent behaves as before (sync tests); unit tests and smoke set pass.
+- note: built. `apiProfile` leaves `coach_review` out, the profile init, `adoptCoachConsent` and the unconfirmed-profile check ignore it, `setCoachReviewConsent` is gone; a write queued by an older build is built at send time from the stored values, so it goes out without it too (tests). Unit tests passed on the Mac on 2026-12-24. Not verified: the smoke set (not run yet).
 
 ### M22-T34 Pages and lawyer checklist: rating in, review out
 - status: todo

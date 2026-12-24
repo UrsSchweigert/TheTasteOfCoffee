@@ -13,6 +13,8 @@ final class FakeCoachService: CoachService, Sendable {
         var shopOutcomes: [Result<CoachShopOutcome, APIError>] = []
         var continuation: CheckedContinuation<Void, Never>?
         var holds = false
+        var ratings: [API.CoachRatingRequest] = []
+        var ratingOutcomes: [Result<CoachRatingDelivery, APIError>] = []
     }
 
     private let state: Locked<State>
@@ -43,6 +45,21 @@ final class FakeCoachService: CoachService, Sendable {
             return continuation
         }
         waiting?.resume()
+    }
+
+    var ratings: [API.CoachRatingRequest] { state.value.ratings }
+
+    /// What the next ratings are answered, in order; without one a rating is stored.
+    func setRatingOutcomes(_ outcomes: [Result<CoachRatingDelivery, APIError>]) {
+        state.change { $0.ratingOutcomes = outcomes }
+    }
+
+    func sendCoachRating(_ request: API.CoachRatingRequest) async throws -> CoachRatingDelivery {
+        state.change { $0.ratings.append(request) }
+        let next = state.change { value -> Result<CoachRatingDelivery, APIError>? in
+            value.ratingOutcomes.isEmpty ? nil : value.ratingOutcomes.removeFirst()
+        }
+        return try (next ?? .success(.sent)).get()
     }
 
     func coachStatus() async throws -> API.CoachStatus {
@@ -288,6 +305,30 @@ final class CoachCardModelTests: XCTestCase {
         model.explainTapped()
         await settle(model)
         XCTAssertEqual(model.phase, .notCoffee)
+    }
+
+    func testOnlyAnAnswerWithATextAsksForARating() async throws {
+        let answered = FakeCoachService(outcomes: [.success(.explanation(explanation()))])
+        let model = try await makeModel(answered, store: try store(), consent: true)
+        XCTAssertNil(model.coachRating)
+        model.explainTapped()
+        await settle(model)
+        let rating = try XCTUnwrap(model.coachRating)
+        rating.helpful()
+        for _ in 0..<300 where rating.phase != .sent {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(rating.phase, .sent)
+        XCTAssertEqual(answered.ratings.map(\.surface), [.explain])
+        XCTAssertEqual(answered.ratings.first?.method, try request().parameters.method)
+
+        for outcome: Result<CoachOutcome, APIError> in [.success(.explanation(explanation(topic: .notCoffee))), .success(.refused(.notAvailable))] {
+            let service = FakeCoachService(outcomes: [outcome])
+            let other = try await makeModel(service, store: try store(), consent: true)
+            other.explainTapped()
+            await settle(other)
+            XCTAssertNil(other.coachRating)
+        }
     }
 
     func testAnUnusableTextIsRefused() async throws {

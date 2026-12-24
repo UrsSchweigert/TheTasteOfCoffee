@@ -973,6 +973,384 @@
         }
       }
     },
+    "coach.feedback.close" : {
+      "comment" : "Button: close the rating sheet after a failure.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        }
+      }
+    },
+    "coach.feedback.failed.limit" : {
+      "comment" : "The daily limit of ratings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesendet. Du hast die Grenze für Bewertungen für heute erreicht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent. You have reached the limit of ratings for today."
+          }
+        }
+      }
+    },
+    "coach.feedback.failed.offline" : {
+      "comment" : "A rating could not be sent without a network.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesendet. Du bist offline."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent. You are offline."
+          }
+        }
+      }
+    },
+    "coach.feedback.failed.other" : {
+      "comment" : "A rating could not be sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesendet. Versuch es später noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent. Please try again later."
+          }
+        }
+      }
+    },
+    "coach.feedback.helpful" : {
+      "comment" : "Button: the coach helped.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilfreich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helpful"
+          }
+        }
+      }
+    },
+    "coach.feedback.not_helpful" : {
+      "comment" : "Button: the coach did not help; opens the reason sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht hilfreich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not helpful"
+          }
+        }
+      }
+    },
+    "coach.feedback.not_now" : {
+      "comment" : "Button at the end of How to brew: no rating.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt nicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        }
+      }
+    },
+    "coach.feedback.note.community" : {
+      "comment" : "Note at the reason field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie fließen nie in Community-Zahlen ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They never go into community numbers."
+          }
+        }
+      }
+    },
+    "coach.feedback.note.personal" : {
+      "comment" : "Note at the reason field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schreib keine persönlichen Daten und keine Gesundheitsdaten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do not write personal or health data."
+          }
+        }
+      }
+    },
+    "coach.feedback.note.retention" : {
+      "comment" : "Note at the reason field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie werden nach 12 Monaten gelöscht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They are deleted after 12 months."
+          }
+        }
+      }
+    },
+    "coach.feedback.note.team" : {
+      "comment" : "Note at the reason field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Bewertung und dein Grund gehen an das Mokiva Team."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your rating and reason go to Mokiva Team."
+          }
+        }
+      }
+    },
+    "coach.feedback.question" : {
+      "comment" : "Question under an answer of the coach and in the sheet at the end of How to brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "War der Coach hilfreich?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was the coach helpful?"
+          }
+        }
+      }
+    },
+    "coach.feedback.reason.count %@ %@" : {
+      "comment" : "Counter under the reason field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ von %2$@ Zeichen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of %2$@ characters"
+          }
+        }
+      }
+    },
+    "coach.feedback.reason.hint" : {
+      "comment" : "VoiceOver hint of the reason field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geht an das Mokiva Team. Schreib keine persönlichen Daten und keine Gesundheitsdaten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goes to Mokiva Team. Do not write personal or health data."
+          }
+        }
+      }
+    },
+    "coach.feedback.reason.label" : {
+      "comment" : "Label of the reason field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Grund (freiwillig)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your reason (optional)"
+          }
+        }
+      }
+    },
+    "coach.feedback.reason.title" : {
+      "comment" : "Heading of the reason sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum war es nicht hilfreich?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why was it not helpful?"
+          }
+        }
+      }
+    },
+    "coach.feedback.retry" : {
+      "comment" : "Button after a failed send of a rating.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
+    },
+    "coach.feedback.send" : {
+      "comment" : "Button: send the rating with the reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send"
+          }
+        }
+      }
+    },
+    "coach.feedback.sending" : {
+      "comment" : "Status while a rating is sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Bewertung wird gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending your rating."
+          }
+        }
+      }
+    },
+    "coach.feedback.sent" : {
+      "comment" : "Status after a rating was sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danke. Deine Bewertung wurde gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thank you. Your rating was sent."
+          }
+        }
+      }
+    },
+    "coach.feedback.skip" : {
+      "comment" : "Button: send the rating without a reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überspringen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip"
+          }
+        }
+      }
+    },
     "coach.loading" : {
       "comment" : "Coach card. Shown while one request is on its way.",
       "extractionState" : "manual",
@@ -1095,96 +1473,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No explanation is available this time."
-          }
-        }
-      }
-    },
-    "coach.review.deleted" : {
-      "comment" : "Settings, under the coach review switch right after it was turned off: one sentence that the sessions are deleted.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ausgeschaltet. Deine angesehenen Coaching-Sitzungen werden gelöscht."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Switched off. Your reviewed coaching sessions are deleted."
-          }
-        }
-      }
-    },
-    "coach.review.full" : {
-      "comment" : "The coach review switch: the full text behind the info icon.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn du das einschaltest, darf der Betreiber deine Coaching-Sitzungen ansehen, um den Coach zu verbessern. Zu jeder Antwort speichern wir die gesendeten Kennungen und Zahlen und den Text der Antwort, höchstens 30 Tage lang. Der Eintrag enthält keine Nutzer-ID und keinen Namen, und nur der Betreiber kann ihn lesen. Wenn du es ausschaltest oder dein Konto löschst, werden deine Einträge sofort gelöscht. Es ist aus, solange du es nicht einschaltest, und es ist unabhängig von deiner Zustimmung zur Nutzung des Coaches."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "If you switch this on, the operator can review your coaching sessions to improve the coach. For each answer we keep the ids and numbers that were sent and the text of the answer, for at most 30 days. The record has no user id and no name, and only the operator can read it. If you switch this off or delete your account, your records are deleted at once. It is off unless you switch it on, and it is separate from your agreement to use the coach."
-          }
-        }
-      }
-    },
-    "coach.review.hint" : {
-      "comment" : "The coach review switch: VoiceOver hint.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erlaubt dem Betreiber, deine Coaching-Sitzungen anzusehen, um den Coach zu verbessern."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lets the operator review your coaching sessions to improve the coach."
-          }
-        }
-      }
-    },
-    "coach.review.short" : {
-      "comment" : "The coach review switch: the short text under the title.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wir speichern die Kennungen und Zahlen jeder Antwort und die Antwort selbst bis zu 30 Tage lang, ohne deine Nutzer-ID, um den Coach zu prüfen. Aus, solange du es nicht einschaltest."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We keep the ids and numbers of each answer and the answer itself for up to 30 days, without your user id, to check the coach. Off unless you switch it on."
-          }
-        }
-      }
-    },
-    "coach.review.title" : {
-      "comment" : "The coach review switch (onboarding and Settings): title, and the name the info icon explains.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hilf mit, den Coach zu verbessern, indem wir deine Coaching-Sitzungen ansehen dürfen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Help improve the coach by letting us review your coaching sessions"
           }
         }
       }
@@ -21761,6 +22049,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "If the coffee is already on your shelf, the page tells you."
+          }
+        }
+      }
+    },
+    "whats_new.r87.line1" : {
+      "comment" : "What's new, release 87.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach einer Antwort des Coaches kannst du jetzt sagen, ob sie geholfen hat."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After the coach answers, you can now say if it helped."
+          }
+        }
+      }
+    },
+    "whats_new.r87.line2" : {
+      "comment" : "What's new, release 87.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hat sie nicht geholfen, kannst du dem Mokiva Team sagen, warum, oder das überspringen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If it did not help, you can tell Mokiva Team why, or skip that."
+          }
+        }
+      }
+    },
+    "whats_new.r87.line3" : {
+      "comment" : "What's new, release 87.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Schalter zum Ansehen deiner Coaching-Sitzungen ist weg."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The switch for reviewing coaching sessions is gone."
           }
         }
       }

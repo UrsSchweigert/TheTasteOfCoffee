@@ -47,6 +47,17 @@ final class ShopUITests: XCTestCase {
         XCTAssertTrue(answer.label.hasPrefix("Written by AI. It can be wrong."), answer.label)
         XCTAssertEqual(UITestKit.element("coach-credits", in: app).label, "41 coaching credits left this month")
         XCTAssertEqual(rows.count, 3, "the list stays")
+
+        // The row under the text rates it: no pop-up, one request at once (ADR 0117).
+        let helpful = app.buttons["rating-helpful"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(helpful, in: app), "no rating row under the coach's text")
+        XCTAssertGreaterThanOrEqual(helpful.frame.height, 44)
+        helpful.tap()
+        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["shop-helpful-none": 1], in: app), "the rating was not sent")
+        let status = UITestKit.element("rating-status", in: app)
+        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        XCTAssertEqual(status.label, "Thank you. Your rating was sent.")
+        XCTAssertFalse(app.buttons["rating-helpful"].exists, "asked once")
     }
 
     /// While the coach is not available the row does not show at all.

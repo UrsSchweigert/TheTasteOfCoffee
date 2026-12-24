@@ -50,8 +50,6 @@ enum SettingsRow: CaseIterable, Hashable, Sendable {
     case shelfStatistics
     /// The AI coach's consent and the credits left (ADR 0078); only while the coach can be asked or was agreed to.
     case coach
-    /// The switch that lets the operator review the person's coaching sessions (ADR 0078 addendum, section 7).
-    case coachReview
     /// Where private notes live (M4-T20).
     case notes
     /// Sign Out (M2-T51).
@@ -93,9 +91,9 @@ enum SettingsLayout {
         case .yourData: return [.methods, .nearby, .photoBackup, .freshnessReminders, .export, .localData, .testData]
         case .privacy:
             if previewSwitch.isOn {
-                return [.consent, .coach, .coachReview, .notes, .signOut, .deleteAccount]
+                return [.consent, .coach, .notes, .signOut, .deleteAccount]
             }
-            return [.consent, .shelfStatistics, .coach, .coachReview, .notes, .signOut, .deleteAccount]
+            return [.consent, .shelfStatistics, .coach, .notes, .signOut, .deleteAccount]
         case .subscription: return [.subscription]
         case .about: return [.whatsNew, .explainerVideo, .sources, .feedback, .rateApp]
         }

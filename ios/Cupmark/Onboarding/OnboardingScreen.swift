@@ -165,7 +165,6 @@ struct OnboardingScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("onboarding-sharing-subscribers-off")
             ShelfStatisticsSwitch(isOn: $model.countsShelf, identifier: "onboarding-shelf-statistics")
-            CoachReviewSwitch(isOn: $model.reviewsCoach, identifier: "onboarding-coach-review")
         case .consent:
             line(Theme.Icon.group, L10n.onboardingConsentShortShared, identifier: "onboarding-line-shared")
             line(Theme.Icon.star, L10n.onboardingConsentShortSeen, identifier: "onboarding-line-seen")
@@ -179,7 +178,6 @@ struct OnboardingScreen: View {
                 .font(.footnote)
                 .secondaryText()
             ShelfStatisticsSwitch(isOn: $model.countsShelf, identifier: "onboarding-shelf-statistics")
-            CoachReviewSwitch(isOn: $model.reviewsCoach, identifier: "onboarding-coach-review")
         }
     }
 

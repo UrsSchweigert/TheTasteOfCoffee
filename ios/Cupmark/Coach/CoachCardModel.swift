@@ -66,6 +66,8 @@ final class CoachCardModel {
 
     private(set) var availability: Availability = .unknown
     private(set) var phase: Phase = .idle
+    /// The rating of the answer shown (ADR 0117), one per answer; nil without a text.
+    private(set) var coachRating: CoachRatingModel?
     /// The person pressed "Not now" on the AI usage terms (ADR 0114 point 2): the card shows the short note and the fixed
     /// description of what is off, until the next tap on the button. Never set while the build switch is off.
     private(set) var hasDeclinedTerms = false
@@ -259,6 +261,16 @@ final class CoachCardModel {
         }
     }
 
+    private func makeRating() -> CoachRatingModel? {
+        guard let service else { return nil }
+        if let shopRequest {
+            return CoachRatingModel(surface: .shop, method: nil, vocabularyVersion: shopRequest.vocabularyVersion, service: service)
+        }
+        return request.map {
+            CoachRatingModel(surface: .explain, method: $0.parameters.method, vocabularyVersion: $0.vocabularyVersion, service: service)
+        }
+    }
+
     private func finish(_ outcome: CoachOutcome) {
         switch outcome {
         case .explanation(let explanation):
@@ -267,6 +279,7 @@ final class CoachCardModel {
                 phase = .notCoffee
             } else if let text = CoachAnswerText.usable(explanation.text) {
                 phase = .answer(text)
+                coachRating = makeRating()
             } else {
                 phase = .notice(.unusable)
             }

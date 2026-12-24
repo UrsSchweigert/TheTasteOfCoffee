@@ -80,6 +80,12 @@ class AccessibilityUITestCase: XCTestCase {
         return app
     }
 
+    /// Waits for `element` and fails when it does not come.
+    @MainActor
+    fileprivate func expectExistence(_ element: XCUIElement, _ message: String) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10), message)
+    }
+
     /// Scrolls the screen until `element` can be tapped; stops at the end of the scroll
     /// (`UITestKit.scrollUntilHittable`). This base-class helper holds an XCTAssertTrue; the
     /// audit class only calls it from the timer's `prepare` and has no assertion of its own.
@@ -204,15 +210,15 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
         try auditAtBothSizes(.settings) { app in app.switches["settings-consent"] }
     }
 
-    /// Settings with the coach row, its credits and the review switch (the stub says the coach is available).
+    /// Settings with the coach row and its credits (the stub says the coach is available).
     @MainActor
     func testSettingsWithTheCoachRowsPassTheAudit() throws {
         try auditAtBothSizes(
             .settings,
             extraArguments: ["-CupmarkUITestEntitlement", "trial", "-CupmarkUITestCoach", "available", "-CupmarkUITestCoachConsent", "on"],
             prepare: { app in
-                let review = app.switches["settings-coach-review"]
-                try scrollUntilHittable(review, in: app, attempts: 25)
+                let coach = app.switches["settings-coach"]
+                try scrollUntilHittable(coach, in: app, attempts: 25)
             }
         ) { app in app.switches["settings-consent"] }
     }
@@ -222,7 +228,7 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
     func testTheCoachCardPassesTheAudit() throws {
         try auditAtBothSizes(
             .shelf,
-            extraArguments: ["-CupmarkUITestEntitlement", "trial", "-CupmarkUITestCoach", "available"],
+            extraArguments: ["-CupmarkUITestEntitlement", "trial", "-CupmarkUITestCoach", "available", "-CupmarkUITestKeepRatingResult"],
             prepare: { app in try openTheCoachCard(in: app) }
         ) { app in app.buttons["shelf-scan"] }
     }
@@ -232,9 +238,10 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
     func testTheCoachConsentSheetPassesTheAudit() throws {
         try auditAtBothSizes(
             .shelf,
-            extraArguments: ["-CupmarkUITestEntitlement", "trial", "-CupmarkUITestCoach", "available"],
+            extraArguments: ["-CupmarkUITestEntitlement", "trial", "-CupmarkUITestCoach", "available", "-CupmarkUITestKeepRatingResult"],
             prepare: { app in
                 try openTheCoachCard(in: app)
+                try scrollUntilHittable(app.buttons["coach-explain"], in: app, attempts: 30)
                 app.buttons["coach-explain"].tap()
                 _ = app.buttons["coach-consent-agree"].waitForExistence(timeout: 10)
             }
@@ -248,11 +255,25 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
         try scrollUntilHittable(addBrew, in: app, attempts: 40)
         addBrew.tap()
         app.buttons["brew-save"].tap()
-        _ = app.buttons["rating-fold"].waitForExistence(timeout: 15)
+        // At the accessibility size the rows stand far below each other (the fold is not built yet), and the intensity
+        // is a pushed list instead of segments (`IntensityPicker`).
+        let isLargest = app.launchArguments.contains(TextSize.largestAccessibility.rawValue)
+        if !isLargest {
+            _ = app.buttons["rating-fold"].waitForExistence(timeout: 15)
+        }
         UITestKit.scoreOverall(in: app)
-        let acidity = app.segmentedControls["Acidity"].firstMatch
-        try scrollUntilHittable(acidity, in: app)
-        acidity.buttons["High"].tap()
+        if isLargest {
+            let acidity = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Acidity")).firstMatch
+            try scrollUntilHittable(acidity, in: app, attempts: 40)
+            acidity.tap()
+            let high = app.buttons["High"].firstMatch
+            expectExistence(high, "no list of levels")
+            high.tap()
+        } else {
+            let acidity = app.segmentedControls["Acidity"].firstMatch
+            try scrollUntilHittable(acidity, in: app)
+            acidity.buttons["High"].tap()
+        }
         app.buttons["rating-save-pill"].tap()
         _ = app.buttons["coach-explain"].waitForExistence(timeout: 15)
     }

@@ -848,13 +848,13 @@ extension StoredRecipe {
 // MARK: - Profile
 
 extension StoredProfile {
-    /// A profile from the server's values: the shelf-statistics and the two coach consents as the server holds them,
-    /// none when the answer has none (read as false).
+    /// A profile from the server's values: the shelf-statistics and the coach consent as the server holds them, none
+    /// when the answer has none (read as false). A `coach_review` in the answer is not read (ADR 0117 "The old review"
+    /// point 3): the stored `coachReview` stays in the schema, unused.
     convenience init(_ profile: API.Profile) {
         self.init(localeID: profile.locale.rawValue, contributeToAggregates: profile.consent.contributeToAggregates)
         contributeShelfStatistics = profile.consent.contributeShelfStatistics
         aiCoach = profile.consent.aiCoach
-        coachReview = profile.consent.coachReview
     }
 
     /// Locale and the aggregates consent. The shelf-statistics and coach consents are left as they are: a screen's
@@ -877,31 +877,27 @@ extension StoredProfile {
         return true
     }
 
-    /// Takes the server's coach consent and session-review consent, each when the answer says true or false; a flag
-    /// the answer leaves out keeps the local value. True when a value as read changed. A local nil that the server
-    /// confirms as false stays nil: both read as false.
+    /// Takes the server's coach consent when the answer says true or false; an answer that leaves it out keeps the
+    /// local value. True when the value as read changed. A local nil that the server confirms as false stays nil: both
+    /// read as false. A `coach_review` in the answer is ignored (ADR 0117 "The old review" point 3).
     @discardableResult
     func adoptCoachConsent(from consent: API.Consent) -> Bool {
-        var changed = false
-        if let server = consent.aiCoach, server != isUsingAICoach {
-            aiCoach = server
-            changed = true
+        guard let server = consent.aiCoach, server != isUsingAICoach else {
+            return false
         }
-        if let server = consent.coachReview, server != isAllowingCoachReview {
-            coachReview = server
-            changed = true
-        }
-        return changed
+        aiCoach = server
+        return true
     }
 
     /// The locale, nil for a language the app has no labels for.
     var locale: VocabularyLanguage? { VocabularyLanguage(rawValue: localeID) }
 
     /// The `PUT /profile` body. It always carries the shelf-statistics consent, false when none was ever set: the
-    /// server stores a write without it as false (ADR 0086 point 4), so leaving it out would withdraw it. Each coach
+    /// server stores a write without it as false (ADR 0086 point 4), so leaving it out would withdraw it. The coach
     /// consent goes only once the person has set it, true or false, and is left out while it was never set (ADR 0078):
     /// the server keeps a flag a write leaves out, so a device that never had the choice cannot turn another device's
-    /// "yes" off (a false `coach_review` deletes the review records), and a withdrawal is one plain write of false.
+    /// "yes" off, and a withdrawal is one plain write of false. `coach_review` is never sent (ADR 0117 "The old review"
+    /// point 3), whatever an older build stored in `coachReview`.
     ///
     /// `carryingAnswers` (the lawyer preview's build switch is on, `AgreementsSyncState.carriesAnswers`; ADR 0112, 0113,
     /// 0114): the body also carries the roaster-talks answer and the offers answer, always, false when never set (the
@@ -916,7 +912,6 @@ extension StoredProfile {
         var consent = API.Consent(
             contributeToAggregates: contributeToAggregates,
             aiCoach: aiCoach,
-            coachReview: coachReview,
             contributeShelfStatistics: isContributingShelfStatistics
         )
         if carryingAnswers {

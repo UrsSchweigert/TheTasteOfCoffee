@@ -424,7 +424,7 @@
       "subject": "The reason a person types after rating a coaching conversation as not helpful, sent with the rating to the one write-only route POST /coach/ratings",
       "limit": {
         "max_characters": 300,
-        "note": "No control characters except newline, skippable, kept 12 months, never stored on the phone, never sent to a model, never logged. The caller's own CSV export returns it in the message column. The app's input file is added with M22-T30."
+        "note": "No control characters except newline, skippable, kept 12 months, never stored on the phone, never sent to a model, never logged. The caller's own CSV export returns it in the message column. The app's input file takes at most 300 code points (M22-T30)."
       },
       "contract_paths": [
         {
@@ -433,7 +433,12 @@
           "max_length": 300
         }
       ],
-      "files": [],
+      "files": [
+        "ios/Cupmark/Coach/CoachRatingReasonField.swift"
+      ],
+      "ios_controls": [
+        "TextEditor"
+      ],
       "visible_to": "Mokiva Team on the admin page (without a user id) and the person who wrote it (own export); no other user; never in an aggregate"
     },
     {

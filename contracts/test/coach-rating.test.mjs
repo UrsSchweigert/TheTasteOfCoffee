@@ -98,7 +98,7 @@ test('the register has the two entries of exception 11', () => {
   const register = loadRegister();
   const entries = register.entries.filter((e) => e.exception_number === 11);
   assert.deepEqual(entries.map((e) => [e.id, e.direction, e.limit.max_characters, e.files]), [
-    ['coach_rating_reason', 'request', 300, []],
+    ['coach_rating_reason', 'request', 300, ['ios/Cupmark/Coach/CoachRatingReasonField.swift']],
     ['coach_rating_reason_admin_view', 'response', 300, []],
   ]);
   assert.deepEqual(checkFreeTextRegister(register, { openapi: app, admin }), []);
