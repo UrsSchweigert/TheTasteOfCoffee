@@ -77,7 +77,7 @@ enum BrewGuideQuestionText {
 ///   Answers are held here in memory and nowhere else: not in the store, the outbox, an export or a log.
 /// - A follow-up (ADR 0115) sends the step's sealed memory back unchanged, so the coach knows the earlier questions of the
 ///   step. The app cannot read or make it. It is held here only, dropped when the step changes, the guide closes or the
-///   server refuses the request as invalid, and kept over a trip to the background.
+///   server refuses the request as invalid (which also drops the brew session), and kept over a trip to the background.
 @MainActor
 @Observable
 final class BrewGuideModel {
@@ -190,9 +190,10 @@ final class BrewGuideModel {
 
     var stepCount: Int { content.stepCount }
 
-    /// The credits left this month, while the field is offered.
+    /// The credits left this month, while the field is offered or an answer of the step is on screen: they stay under the
+    /// answer when the step's questions are used up (docs/04).
     var creditsLeft: Int? {
-        if case .available(let left, _) = availability, offersQuestion {
+        if case .available(let left, _) = availability, offersQuestion || (coachIsOffered && consent == .ready && questionAnswers[index] != nil) {
             return left
         }
         return nil
@@ -421,9 +422,10 @@ final class BrewGuideModel {
                 break
             }
         case .invalidRequest:
-            if sentAt == visit {
-                memory = nil
-            }
+            // The server answers 400 with no reason. It may no longer know the brew session (it ran out), so the
+            // session is forgotten and the next question starts a new one. The memory is sealed for that session.
+            brewSession = nil
+            memory = nil
         case nil:
             break
         }

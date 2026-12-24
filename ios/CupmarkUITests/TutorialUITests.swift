@@ -72,6 +72,34 @@ final class TutorialUITests: XCTestCase {
         }
     }
 
+    /// No keyboard comes up by itself; with it up, the step's text can still be scrolled into view.
+    @MainActor
+    func testNoKeyboardBeforeTheTapAndTheStepTextIsInReachWhileTyping() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: coachArguments("available"))
+        let field = openTheGuideWithTheField(app)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "a keyboard is up before the tap")
+        field.tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 15), "no keyboard")
+        assertAskIsFreeAboveTheKeyboard(app)
+        let text = UITestKit.element("tutorial-step-text", in: app)
+        let window = app.windows.firstMatch.frame
+        var reached = false
+        for _ in 0..<6 where !reached {
+            let top = app.navigationBars.firstMatch.frame.maxY
+            if text.frame.minY >= top, text.frame.minY < keyboard.frame.minY - 44 {
+                reached = true
+                break
+            }
+            // A drag down that ends above the keyboard, so it scrolls and does not close it.
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: (top + 20 - window.minY) / window.height))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: (keyboard.frame.minY - 80 - window.minY) / window.height))
+            from.press(forDuration: 0.05, thenDragTo: to)
+        }
+        XCTAssertTrue(reached, "step text \(text.frame), keyboard \(keyboard.frame)")
+        XCTAssertTrue(keyboard.exists, "scrolling closed the keyboard")
+    }
+
     /// The most times the Dynamic Type check looks at one text before its verdict counts.
     private static let dynamicTypeLooks = 3
 
@@ -446,6 +474,7 @@ final class TutorialUITests: XCTestCase {
         ask(app, "And then?")
         XCTAssertTrue(app.textFields["guide-question"].waitForNonExistence(timeout: 20), "a fourth question is offered")
         XCTAssertTrue(answer.exists, "the latest answer stays")
+        XCTAssertTrue(UITestKit.element("guide-credits", in: app).exists, "the credits left stay under it")
         tapNext(app, to: 2)
         XCTAssertTrue(app.textFields["guide-question"].waitForExistence(timeout: 10), "the next step has no field")
         XCTAssertEqual(left.label, "Questions left at this step: 3")

@@ -23,7 +23,20 @@ struct BrewCoachBlock: View {
         }
         if coach.offersQuestion {
             questionCard
+        } else if let credits = coach.creditsLeft {
+            // The questions of the step are used up: the credits left stay under the answer.
+            creditsLine(credits)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .themeCardPanel()
         }
+    }
+
+    private func creditsLine(_ credits: Int) -> some View {
+        Text(verbatim: CoachCreditsText.left(credits))
+            .font(.footnote)
+            .secondaryText()
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("guide-credits")
     }
 
     private var termsRow: some View {
@@ -84,11 +97,7 @@ struct BrewCoachBlock: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("guide-questions-left")
             if let credits = coach.creditsLeft {
-                Text(verbatim: CoachCreditsText.left(credits))
-                    .font(.footnote)
-                    .secondaryText()
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("guide-credits")
+                creditsLine(credits)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

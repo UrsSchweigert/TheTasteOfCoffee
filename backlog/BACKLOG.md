@@ -420,7 +420,7 @@ Order: M6-T4 (contract), M6-T5 and M6-T6 (backend, infra), then the iOS tasks. M
   - A Release build contains no Test data row, no offer preview and no triple-tap switch (the script test checks that any tool the owner keeps for test builds is behind a compile flag that the App Store archive does not set).
 
 ### M6-T2 iOS: privacy and terms links point at the companion site
-- status: blocked (owner decision, see needs)
+- status: in-progress (owner, 2026-12-24: the two links are written in ios/Config; set; done when the final legal texts, M18-T10, are live)
 - owner: ios-engineer
 - depends: M18-T10
 - needs: human (owner): both `Config/*.xcconfig` files still point at the old page. The site's domain is kept out of the repo (invariant 9, second exception; a repo test of M18-T7 refuses it outside the allowed places), so the owner decides how the address reaches the build (for example an Xcode Cloud environment variable read by a build script) or allows it in `ios/Config`. The owner also brings the final legal texts (M18-T10).
@@ -3149,6 +3149,7 @@ Owner decisions, 2026-12-22: (1) the person may ask up to 2 follow-up questions 
   - The accessibility audit also runs with the terms row and with an answer card on screen.
   - A unit test shows the memory is kept over a trip to the background.
   - docs/04 and the app agree whether the credits left stay visible after the third answer.
+- note (2026-12-24): four of five criteria are built and tested. Open: the accessibility audit with the terms row and an answer card on screen; no test for it is in the tree. Tried in `TutorialUITests` at the standard size: the terms row passed; with an answer card the audit failed three ways in turn (predicted clipping of the question field; contrast on the hint cut by the bottom strip, then on the fully shown "Written by AI" label after a scroll that had not reached the end; after scrolling to the end, "Potentially inaccessible text" on an element with no frame and no label). No layout fault is shown by these. The largest size was not run. The next try needs to find what that last finding points at.
 
 ### M16-T15 Human: lawyer check and the owner's go
 - status: blocked (owner action)
@@ -3465,17 +3466,6 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 | alone (dev rollout) | M22-T17 | lead, dev only |
 | alone (human) | M22-T18 | lawyer walkthrough |
 
-### M22-T20 iOS: preview-only What's new lines do not show in a build without the preview
-- status: todo (before any App Store build)
-- owner: ios-engineer
-- batch: alone (ios)
-- depends: M22-T16
-- implements: CLAUDE.md rule "every app PR carries a What's new entry"; ADR 0112
-- acceptance:
-  - Releases 80 and 81 carry `requires: "lawyer_preview"`.
-  - Release 83 is split: the three-box screen line and the "Turn this on?" sentence are gated; the hidden Highlight sentence stays visible in every build (a release needs 2 to 4 lines).
-  - `scripts/check-whats-new.mjs` and the What's new tests pass, with the switch on and off.
-
 ### M22-T17 Dev rollout and walkthrough build
 - status: todo
 - owner: backend-engineer (dev only, run by the lead session under ADR 0054)
@@ -3535,62 +3525,6 @@ Part A removes the review (M22-T21 to T24, T32 to T34, T36). Part B builds the r
 
 If a parity test between contract, backend and infra fails for M22-T25 alone, T26 to T28 join its pull request.
 
-
-### M22-T30 iOS: rating model, reason sheet, and rating on the Explain card and shop help
-- status: needs-mac-verification
-- owner: ios-engineer
-- batch: ios-rating
-- depends: M22-T25
-- implements: ADR 0117 "When a conversation is done", "What is sent", "Screen texts"
-- acceptance:
-  - Under a shown Explain answer and shop text: Helpful and Not helpful; none under `not_coffee` or a failure; asked once per answer.
-  - Helpful sends one request at once; Not helpful opens the sheet with `ios/Cupmark/Coach/CoachRatingReasonField.swift` (the only new typed control; 300 limit with counter), Send and Skip; Skip or dismissal sends the rating without reason; a failed send says so and can be retried while open.
-  - The four notes of "Screen texts" are visible, en and de (du), also in local-only mode, where the request is still sent (test); nothing is written to the store or outbox (test); the draft is cleared in the background.
-  - The register entry names the file; `scripts/check-no-free-text.sh`, VoiceOver and Dynamic Type audit, unit tests, UI tests of both surfaces and the smoke set pass. Carries the batch's What's new entry.
-- note: built. Unit tests, the UI tests of both surfaces and the reason sheet test with audit at the largest text size passed on the Mac on 2026-12-24. Not verified: the smoke set (not run yet).
-
-### M22-T31 iOS: ask at the end of How to brew
-- status: needs-mac-verification
-- owner: ios-engineer
-- batch: ios-rating
-- depends: M22-T30
-- implements: ADR 0117 "When a conversation is done"
-- acceptance:
-  - Close and Done after at least one answer with text show the sheet once, then the guide closes whatever the choice; "Not now" sends nothing.
-  - Without such an answer (free person, no question, only `not_coffee` or failures) the guide closes at once; a step change never asks.
-  - The request has surface `brew_guide` and the method id only; unit and UI tests, smoke set pass.
-- note: built. Unit tests and UI tests passed on the Mac on 2026-12-24. Not verified: the smoke set (not run yet).
-
-### M22-T32 iOS: remove the review switch from onboarding and Settings
-- status: needs-mac-verification
-- owner: ios-engineer
-- batch: ios-rating
-- depends: M22-T23
-- implements: ADR 0117 "The old review" point 3
-- acceptance:
-  - No review switch or its texts in onboarding or Settings; unused strings removed; the walkthrough and Settings layout tests are updated; unit tests, UI tests of both screens and the smoke set pass. No store or sync change.
-- note: unit tests and the UI tests of both screens passed on the Mac on 2026-12-24; the smoke set was not run yet (no long UI runs before the evening).
-
-### M22-T33 iOS store and sync: stop sending and reading `coach_review`
-- status: needs-mac-verification
-- owner: ios-engineer
-- batch: alone (sync)
-- depends: M22-T32
-- implements: ADR 0117 "The old review" point 3
-- acceptance:
-  - `PUT /profile` never carries `coach_review` and a pull ignores it; the stored property stays in the schema, unused (no new schema version); the coach consent behaves as before (sync tests); unit tests and smoke set pass.
-- note: built. `apiProfile` leaves `coach_review` out, the profile init, `adoptCoachConsent` and the unconfirmed-profile check ignore it, `setCoachReviewConsent` is gone; a write queued by an older build is built at send time from the stored values, so it goes out without it too (tests). Unit tests passed on the Mac on 2026-12-24. Not verified: the smoke set (not run yet).
-
-### M22-T34 Pages and lawyer checklist: rating in, review out
-- status: todo
-- owner: backend-engineer
-- batch: alone (docs)
-- depends: M22-T25
-- implements: ADR 0117 "For the lawyer"; M22-T19
-- acceptance:
-  - Drafts of site/privacy and site/de/privacy (and terms where they speak of the coach) describe the rating, the reason, Mokiva Team, 12 months, export and deletion; no sentence offers or describes the session review; `scripts/site.test.mjs` and `scripts/lawyer-preview-texts.test.mjs` pass.
-  - `docs/design/privacy-lawyer-checklist.md` has the questions of ADR 0117 and the old review questions are marked closed.
-  - Nothing is uploaded to prod before the lawyer's answer (M15-T14).
 
 ### M22-T35 Dev rollout of the rating
 - status: todo

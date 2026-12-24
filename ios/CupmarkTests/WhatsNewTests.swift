@@ -167,6 +167,28 @@ final class WhatsNewTests: XCTestCase {
         }
     }
 
+    /// What only a build with the preview has (the three-box screen, the Settings choices, the AI terms,
+    /// "Turn this on?") is in gated releases; the hidden Highlight is told in every build.
+    func testPreviewOnlyLinesAreGatedAndTheHighlightLineIsNot() throws {
+        let releases = WhatsNewLines.releases(bundle: appBundle)
+        for number in [80, 81, 84] {
+            XCTAssertEqual(releases.first { $0.release == number }?.requires, WhatsNewLines.lawyerPreviewFeature, "release \(number)")
+        }
+        let highlight = try XCTUnwrap(releases.first { $0.release == 83 })
+        XCTAssertNil(highlight.requires)
+        for language in ["en", "de"] {
+            let strings = try XCTUnwrap(appBundle.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
+            XCTAssertTrue(WhatsNewLines.lines(keys: highlight.lines, strings: strings)[0].contains("Highlight"), language)
+            for release in releases where release.requires == nil && release.release >= 80 {
+                for line in WhatsNewLines.lines(keys: release.lines, strings: strings) {
+                    for words in ["three-box", "drei Kästchen", "Turn this on", "Das einschalten"] {
+                        XCTAssertFalse(line.contains(words), "release \(release.release): \(line)")
+                    }
+                }
+            }
+        }
+    }
+
     /// The file is the one source: releases numbered 1, 2, 3 ... in order, dated, naming their tasks, each line's key
     /// named after its release and place (`scripts/check-whats-new.mjs` checks the same on Linux).
     func testTheReleasesAreNumberedInOrderAndTheirKeysNameThem() throws {

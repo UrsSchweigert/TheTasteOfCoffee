@@ -241,6 +241,15 @@ test('site: the privacy text follows the nightly rebuild of community numbers an
   assert.doesNotMatch(pages.de, /Wenn du das Teilen widerrufst|Wenn du Ja sagst/);
 });
 
+test('site: the privacy pages and terms describe the coach rating: limit, retention, export (M22-T34, ADR 0117)', () => {
+  for (const url of ['/privacy/', '/de/privacy/', '/terms/', '/de/terms/']) {
+    assert.match(read(url), /300 (characters|Zeichen)/, url);
+    assert.match(read(url), /12 (months|Monate)/, url);
+    assert.match(read(url), /CSV[- ][Ee]xport[^<]*(ratings|yours|Bewertungen|deine)/, url);
+    assert.match(read(url), /Mokiva Team/, url);
+  }
+});
+
 test('site: the privacy page and the terms keep their parts, with no open item', () => {
   // M19-T46: no fixed number of parts. The privacy page is a policy of several titled parts, in step across languages.
   for (const url of ['/privacy/', '/de/privacy/']) {
@@ -327,11 +336,11 @@ test('site: the legal pages say what the closed test lacks: a status sentence an
   assert.match(read('/de/privacy/'), /Kennungen, Zahlen und deine getippte Frage, die nie gespeichert wird/);
   assert.match(read('/privacy/'), /Roasters near you" screen[^]*trusted contributor/);
   assert.match(read('/de/privacy/'), /Röstereien in der Nähe“[^]*vertrauenswürdiger Beitragender/);
-  assert.match(read('/privacy/'), /kept for 12 months at most, like the feedback message/);
-  assert.match(read('/de/privacy/'), /höchstens 12 Monate aufbewahrt, wie die Rückmeldung/);
+  assert.match(read('/privacy/'), /They are kept for 12 months and then deleted/);
+  assert.match(read('/de/privacy/'), /Sie werden 12 Monate aufbewahrt und dann gelöscht/);
   // The coach rating replaces the session review; the minimum is five.
-  assert.match(read('/privacy/'), /After a coaching conversation the app asks you to rate it/);
-  assert.match(read('/de/privacy/'), /Nach einem Coaching-Gespräch bittet dich die App, es zu bewerten/);
+  assert.match(read('/privacy/'), /After a coaching conversation the app asks you whether the coach was helpful/);
+  assert.match(read('/de/privacy/'), /Nach einem Coaching-Gespräch fragt dich die App, ob der Coach hilfreich war/);
   // The home page: coffeeDB only while on, the coach card names the typed question, deals marked coming soon, no "free" tag on them.
   assert.match(read('/'), /Coffee data from coffeeDB is shown only while that feature is switched on\./);
   assert.match(read('/de/'), /Kaffeedaten von coffeeDB werden nur gezeigt, solange diese Funktion eingeschaltet ist\./);

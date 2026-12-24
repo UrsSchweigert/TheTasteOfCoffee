@@ -110,13 +110,19 @@ struct TutorialScreen: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active {
-                question.clear()
-            }
+            Self.sceneChanged(to: phase, question: question)
         }
         .onDisappear {
             question.clear()
             coach?.stop()
+        }
+    }
+
+    /// Leaving the foreground forgets the typed question and nothing else: the guide's model, with its answers and the
+    /// step's memory, is not touched.
+    static func sceneChanged(to phase: ScenePhase, question: BrewQuestionDraft) {
+        if phase != .active {
+            question.clear()
         }
     }
 

@@ -418,14 +418,18 @@ const APP_STORE_SETTINGS = {
 test('stage config: Dev and Prod xcconfigs set every value, in eu-central-1, with the registered URLs (M2-T9)', () => {
   for (const [file, stage] of [['Dev.xcconfig', 'dev'], ['Prod.xcconfig', 'prod']]) {
     const settings = readXcconfig(file);
-    // M4-T22: the two page addresses of the paywall: the owner's companion page (2026-12-02), or empty.
+    // M4-T22: the two page addresses of the paywall: the companion site's pages, or empty.
     assert.deepEqual(Object.keys(settings).sort(), [...Object.values(STAGE_SETTINGS), ...Object.values(LEGAL_SETTINGS), ...Object.values(APP_STORE_SETTINGS)].sort(), file);
     assert.match(settings.CUPMARK_APP_STORE_ID, /^[0-9]*$/, `${file}: the App Store id is digits or empty`);
     for (const name of Object.values(LEGAL_SETTINGS)) {
       assert.ok(settings[name] === '' || /^https:\/\/[^\s/]+(\/\S*)?$/.test(settings[name]), `${file}: ${name} is empty or an https address`);
     }
-    assert.equal(settings.CUPMARK_TERMS_URL, 'https://www.derschweigert.de/cupmark', `${file}: terms address`);
-    assert.equal(settings.CUPMARK_PRIVACY_URL, 'https://www.derschweigert.de/cupmark', `${file}: privacy address`);
+    // The companion site's two pages: one host, its own path each. The host is named
+    // only in the xcconfig files.
+    const [terms, privacy] = ['CUPMARK_TERMS_URL', 'CUPMARK_PRIVACY_URL'].map((name) => new URL(settings[name]));
+    assert.deepEqual([terms.protocol, terms.pathname], ['https:', '/terms/'], `${file}: terms address`);
+    assert.deepEqual([privacy.protocol, privacy.pathname], ['https:', '/privacy/'], `${file}: privacy address`);
+    assert.equal(terms.host, privacy.host, `${file}: both pages on one site`);
     // M2-T124: no video yet, so no link to a page that does not exist; set it when the owner has published one.
     assert.equal(settings.CUPMARK_EXPLAINER_VIDEO_URL, '', `${file}: explainer video address`);
     assert.equal(settings.CUPMARK_STAGE, stage);

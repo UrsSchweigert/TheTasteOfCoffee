@@ -28749,6 +28749,42 @@
         }
       }
     },
+    "whats_new.r81.line3" : {
+      "comment" : "What's new, line 3 of release 81.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hattest du schon etwas zum Teilen gewählt, siehst du einmal den neuen Bildschirm mit drei Kästchen, ohne die ältere Regal-Frage."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you made a sharing choice before, you now see the new three-box screen once, without the older shelf question."
+          }
+        }
+      }
+    },
+    "whats_new.r81.line4" : {
+      "comment" : "What's new, line 4 of release 81.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Das einschalten?“ zeigt beide Buttons ganz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Turn this on?” shows both buttons in full."
+          }
+        }
+      }
+    },
     "whats_new.r82.line1" : {
       "comment" : "What's new, line 1 of release 82.",
       "extractionState" : "manual",
@@ -28792,13 +28828,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hattest du schon etwas zum Teilen gewählt, siehst du einmal den neuen Bildschirm mit drei Kästchen, ohne die ältere Regal-Frage."
+            "value" : "Das Highlight des Tages ist ausgeblendet, solange es nichts zeigen kann."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "If you made a sharing choice before, you now see the new three-box screen once, without the older shelf question."
+            "value" : "Highlight of the day is hidden while it has nothing to show."
           }
         }
       }
@@ -28810,13 +28846,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Das einschalten?“ zeigt beide Buttons ganz. Das Highlight des Tages ist ausgeblendet, solange es nichts zeigen kann."
+            "value" : "Sobald es wieder etwas zu sehen gibt, erscheint es wieder."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Turn this on?” shows both buttons in full. Highlight of the day is hidden while it has nothing to show."
+            "value" : "It shows again as soon as there is something to see."
           }
         }
       }
@@ -28956,6 +28992,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "With the AI coach you can ask about each step and add two follow-ups. It no longer words the steps on its own."
+          }
+        }
+      }
+    },
+    "whats_new.r88.line1" : {
+      "comment" : "What's new, line 1 of release 87.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach deiner letzten Frage zu einem Brühschritt bleiben die übrigen Coaching-Punkte unter der Antwort."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After your last question at a brew step, the coaching credits left stay under the answer."
+          }
+        }
+      }
+    },
+    "whats_new.r88.line2" : {
+      "comment" : "What's new, line 2 of release 87.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hat der Coach deinen Brühvorgang vergessen, beginnt deine nächste Frage neu, statt ohne Antwort zu bleiben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If the coach lost track of your brew, your next question starts fresh instead of staying unanswered."
           }
         }
       }
