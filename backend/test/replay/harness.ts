@@ -171,6 +171,14 @@ export function printMeasurement(target: string, label: string, report: RunRepor
 export const isAggregateKey = (item: Item): boolean =>
   (String(item.pk).startsWith(PREFIX.bean) && String(item.sk).startsWith(PREFIX.aggregate)) || String(item.pk).startsWith(PREFIX.ranking);
 
+/** A row of the coffee directory: the one other thing the job writes. */
+export const isDirectoryKey = (item: Item): boolean => item.pk === 'ADMIN_COFFEES';
+
+/** The directory after a run, from the input alone: one row, the key and nothing else, for every bean there is. */
+export function expectedDirectory(input: RebuildInput): string {
+  return dump(input.beans.map((bean) => ({ pk: 'ADMIN_COFFEES', sk: bean.bean_id })));
+}
+
 /** Every item as canonical text, in key order: two tables are the same when these are the same string. */
 export function dump(items: Iterable<Item>, only: (item: Item) => boolean = () => true): string {
   return [...items]
@@ -181,8 +189,8 @@ export function dump(items: Iterable<Item>, only: (item: Item) => boolean = () =
 }
 
 /** What the oracle says the table must hold afterwards, as stored items. */
-export function expectedDump(input: RebuildInput): { text: string; result: RebuildResult } {
+export function expectedDump(input: RebuildInput): { text: string; directory: string; result: RebuildResult } {
   const { result } = analyse(input);
   const items: Item[] = [...result.aggregates.map((a) => storedAggregate(a)), ...result.tops.map((t) => storedTop(t)), ...result.rankings.map((r) => storedRanking(r))];
-  return { text: dump(items), result };
+  return { text: dump(items), directory: expectedDirectory(input), result };
 }
