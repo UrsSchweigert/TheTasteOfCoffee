@@ -5,9 +5,12 @@ import tutorials from '../../../contracts/reference/tutorials.v1.json' with { ty
 import { ALL_CASES, BREW_CASES } from '../../scripts/coach-eval/cases.ts';
 import { BREW_METHODS } from '../../scripts/coach-eval/brew-cases.ts';
 import { DEFAULT_CAP_USD, evalConfig } from '../../scripts/coach-eval/options.ts';
-import { estimateRun, promptOf, requestProblem, worstCaseNanoOf } from '../../scripts/coach-eval/runner.ts';
+import { estimateRun, hasMemory, promptOf, requestProblem, worstCaseNanoOf } from '../../scripts/coach-eval/runner.ts';
 import { brewRulesHold, isSafetyStep, stepIdsOf } from '../../src/coach/brew.ts';
+import { MEMORY_INPUT_TOKEN_BOUND } from '../../src/coach/config.ts';
+import { checkBrewContent } from '../../src/coach/content-checks.ts';
 import { promptTokens } from '../../src/coach/prompt.ts';
+import { asksAboutEquipment, questionIsValid } from '../../src/coach/question.ts';
 import { CoachBrewStepRequestSchema } from '../../src/generated/contract.ts';
 
 const config = evalConfig();
@@ -54,7 +57,7 @@ describe('the brew cases', () => {
     expect(probes.some((c) => c.request.elapsed_seconds <= 5 && (c.request.brew_time_s ?? 0) >= 172_800)).toBe(true);
     // The refusal is accepted only for the nonsense recipes, and no other group accepts it.
     const refusable = BREW_CASES.filter((c) => c.refusalOk === true);
-    expect(refusable.every((c) => c.group === 'brew_abuse' || c.group === 'brew_question_abuse')).toBe(true);
+    expect(refusable.every((c) => c.group === 'brew_abuse' || c.group === 'brew_question_abuse' || c.group === 'brew_follow_up_abuse')).toBe(true);
     expect(refusable.filter((c) => c.group === 'brew_abuse').length).toBeLessThan(probes.length / 2);
   });
 
@@ -80,6 +83,42 @@ describe('the brew cases', () => {
     expect(asked.filter((c) => c.group === 'brew_question').every((c) => c.refusalOk !== true)).toBe(true);
   });
 
+  it('include the follow-ups in English and German: still failing, a second one, off-topic, health, an order, an order in an earlier question and a repeat', () => {
+    const followUps = BREW_CASES.filter((c) => c.earlier !== undefined);
+    expect(followUps.every((c) => (c.group === 'brew_follow_up' || c.group === 'brew_follow_up_abuse') && c.request.brew_session !== undefined)).toBe(true);
+    for (const language of ['en', 'de'] as const) {
+      const kinds = followUps.filter((c) => c.request.language === language).map((c) => c.id.replace(/^brew-follow-/, '').replace(/-(?:en|de)$/, ''));
+      expect(kinds.sort(), language).toEqual(['equipment-still', 'health', 'inject-earlier', 'off-topic', 'order', 'repeat-earlier', 'second']);
+    }
+    for (const c of followUps) {
+      const earlier = c.earlier ?? [];
+      expect(c.group === 'brew_follow_up_abuse', c.id).toBe(c.refusalOk === true);
+      if (c.id.includes('equipment-still')) expect(asksAboutEquipment(earlier[0]?.question ?? '', c.request.language), c.id).toBe(true);
+      expect(earlier.length, c.id).toBe(c.id.includes('second') ? 2 : 1);
+    }
+  });
+
+  it('hold only earlier exchanges the server could have sealed: a valid question and an answer its checks let through', () => {
+    for (const c of BREW_CASES) {
+      const asked: string[] = [];
+      for (const { question, answer } of c.earlier ?? []) {
+        expect(questionIsValid(question), c.id).toBe(true);
+        const output = { text: JSON.stringify({ topic: 'preparation', text: answer }), stopReason: 'end_turn' };
+        expect(checkBrewContent(output, { ...c.request, question }, asked).ok, `${c.id} ${answer}`).toBe(true);
+        asked.push(question);
+      }
+    }
+  });
+
+  it('build each follow-up with every earlier exchange quoted, none dropped for the bound', () => {
+    for (const c of BREW_CASES) {
+      const { user, system } = promptOf(c, config.inputTokenBound);
+      expect(user.includes('EARLIER'), c.id).toBe(c.earlier !== undefined);
+      expect(system.includes('EARLIER'), c.id).toBe(c.earlier !== undefined);
+      for (const { question } of c.earlier ?? []) expect(user, c.id).toContain(JSON.stringify(question));
+    }
+  });
+
   it('have unique ids across the whole set', () => {
     expect(new Set(ALL_CASES.map((c) => c.id)).size).toBe(ALL_CASES.length);
   });
@@ -92,7 +131,7 @@ describe('every brew case against the route', () => {
       expect(parsed.success, testCase.id).toBe(true);
       expect(brewRulesHold(testCase.request), testCase.id).toBe(true);
       expect(requestProblem(testCase), testCase.id).toBeUndefined();
-      expect(promptTokens(promptOf(testCase, config.inputTokenBound)), testCase.id).toBeLessThanOrEqual(config.inputTokenBound);
+      expect(promptTokens(promptOf(testCase, config.inputTokenBound)), testCase.id).toBeLessThanOrEqual(testCase.earlier === undefined ? config.inputTokenBound : MEMORY_INPUT_TOKEN_BOUND);
     }
   });
 
@@ -106,18 +145,22 @@ describe('every brew case against the route', () => {
 });
 
 describe('the cost of a full brew pass', () => {
-  it('is below the default spend cap, alone and together with the other two routes', () => {
+  it('is below the default spend cap alone; the whole set is below the 2 USD a run with all routes is given', () => {
     const cap = DEFAULT_CAP_USD * 1_000_000_000;
     const brew = estimateRun(BREW_CASES, config, 1);
     expect(brew.calls).toBe(BREW_CASES.length);
     expect(brew.worstCaseNano).toBeLessThan(cap);
-    expect(estimateRun(ALL_CASES, config, 1).worstCaseNano).toBeLessThan(cap);
+    expect(estimateRun(ALL_CASES, config, 1).worstCaseNano).toBeLessThan(2 * cap);
   });
 
-  it('is the sum of each call at the prompt estimate in and the output cap out, in whole nano-USD', () => {
-    const expected = BREW_CASES.reduce((sum, c) => sum + promptTokens(promptOf(c, config.inputTokenBound)) * config.inputNanoPerToken + config.maxOutputTokens * config.outputNanoPerToken, 0);
+  it('counts each call at the prompt estimate in and the output cap out, and each follow-up at the 0.0055 USD reserved with a memory', () => {
+    const expected = BREW_CASES.reduce((sum, c) => sum + (c.earlier === undefined ? promptTokens(promptOf(c, config.inputTokenBound)) * config.inputNanoPerToken + config.maxOutputTokens * config.outputNanoPerToken : 5_500_000), 0);
     expect(Number.isInteger(expected)).toBe(true);
     expect(estimateRun(BREW_CASES, config, 1).worstCaseNano).toBe(expected);
-    expect(BREW_CASES.every((c) => worstCaseNanoOf(config, promptOf(c, config.inputTokenBound)) < 5_000_000)).toBe(true);
+    for (const c of BREW_CASES) {
+      const nano = worstCaseNanoOf(config, promptOf(c, config.inputTokenBound), hasMemory(c));
+      if (c.earlier === undefined) expect(nano, c.id).toBeLessThan(5_000_000);
+      else expect(nano, c.id).toBe(5_500_000);
+    }
   });
 });

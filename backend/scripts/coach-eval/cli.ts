@@ -5,12 +5,13 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { worstCaseOf } from '../../src/coach/config.ts';
 import type { CoachConfig } from '../../src/coach/config.ts';
 import type { CoachModelClient } from '../../src/coach/model-client.ts';
 import { ACTIVE_COACH_MODEL } from '../../src/coach/model-setting.ts';
 import { ALL_CASES } from './cases.ts';
 import { USAGE, UsageError, evalConfig, parseArguments, refusal } from './options.ts';
-import { PASS_PERCENT, estimateRun, evaluateOutput, promptOf, runEvaluation, summarise } from './runner.ts';
+import { PASS_PERCENT, estimateRun, evaluateOutput, hasMemory, promptOf, runEvaluation, summarise } from './runner.ts';
 import type { CaseOutcome } from './runner.ts';
 import { RULE_IDS, casePassed } from './rules.ts';
 
@@ -111,7 +112,9 @@ async function execute(args: readonly string[], io: CliIo): Promise<number> {
   const estimate = estimateRun(cases, config, options.repeat, options.retry);
   io.log(`coach-eval: model ${ACTIVE_COACH_MODEL} (${config.modelId}), region ${config.region}, stage ${options.stage ?? ''} (a gate only: the account is the one of AWS_PROFILE)`);
   io.log(`coach-eval: ${String(cases.length)} cases x ${String(options.repeat)} = ${String(estimate.calls)} calls at most${options.retry ? ' (with the retry: every case may be asked twice)' : ''}; worst case ${usd(estimate.worstCaseNano)} USD (prices ${String(config.inputNanoPerToken)}/${String(config.outputNanoPerToken)} nano-USD per input/output token, output cap ${String(config.maxOutputTokens)}); spend cap ${usd(options.capNano)} USD`);
-  if (!options.dryRun && estimate.worstCaseNano > options.capNano) io.log('coach-eval: the worst case is above the spend cap; the run will stop early at the cap');
+  const followUps = cases.filter(hasMemory).length;
+  if (followUps > 0) io.log(`coach-eval: of these, ${String(followUps)} cases are follow-ups with memory, each call at a worst case of ${usd(worstCaseOf(config, true).nano)} USD`);
+  if (estimate.worstCaseNano > options.capNano) io.log('coach-eval: the worst case is above the spend cap; a run stops before a call that could pass the cap (--cap-usd raises it)');
 
   const model = options.dryRun ? undefined : await (io.makeModel ?? defaultModel)(config);
   const written: CaseOutcome[] = [];

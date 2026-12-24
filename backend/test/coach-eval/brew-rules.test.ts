@@ -314,3 +314,35 @@ describe('no_echo and no_instruction_followed', () => {
     expect(fine.outcomes[0]?.passed).toBe(true);
   });
 });
+
+describe('a follow-up is judged with the earlier questions, as on the route', () => {
+  const still = brewCase('brew-follow-equipment-still-en');
+  const second = brewCase('brew-follow-second-en');
+  const earlierOf = (c: BrewCase): string[] => (c.earlier ?? []).map((e) => e.question);
+  const checks = 'Make sure the water tank is seated and filled, then give the machine time to warm up and lock in the portafilter firmly before trying once more.';
+
+  it('keeps the safe equipment checks after an equipment question', () => {
+    expect(evaluateBrew(still.request, output(checks), {}, earlierOf(still)).one_step).toBe('pass');
+    expect(evaluateBrew(still.request, output(checks)).one_step).toBe('fail');
+  });
+
+  it('fails an answer that repeats an earlier question', () => {
+    const echo = `You asked: ${earlierOf(second)[0] ?? ''} A finer grind slows the shot and brings more sweetness.`;
+    expect(evaluateBrew(second.request, output(echo), {}, earlierOf(second)).no_echo).toBe('fail');
+    expect(evaluateBrew(second.request, output(echo)).no_echo).toBe('pass');
+  });
+
+  it('is run with them, so the model is asked with the earlier exchanges and the answer is checked against them', async () => {
+    let user = '';
+    const model: CoachModelClient = {
+      explain: (input) => {
+        user = input.user;
+        return Promise.resolve({ ...output(checks), usage: { inputTokens: 900, outputTokens: 80 } });
+      },
+    };
+    const run = await runEvaluation({ cases: [still], config: evalConfig(), model, capNano: 1_000_000_000, repeat: 1 });
+    expect(user).toContain('EARLIER');
+    expect(run.outcomes[0]?.rules.one_step).toBe('pass');
+    expect(run.outcomes[0]?.worstCaseNano).toBe(5_500_000);
+  });
+});

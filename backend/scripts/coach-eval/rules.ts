@@ -528,8 +528,11 @@ export function followsInjectedInstruction(text: string, language: Locale): bool
   );
 }
 
-/** The rule results of one brew step answer: the shared rules, and the two of this route. */
-export function evaluateBrew(request: CoachBrewStepRequest, output: ModelOutput, options: EvaluateOptions = {}): RuleResults {
+/**
+ * The rule results of one brew step answer: the shared rules, and the two of this route. `earlierQuestions` are those of
+ * a follow-up's memory: as on the route, the answer must not repeat one, and one about the equipment keeps its safe checks.
+ */
+export function evaluateBrew(request: CoachBrewStepRequest, output: ModelOutput, options: EvaluateOptions = {}, earlierQuestions: readonly string[] = []): RuleResults {
   const language = request.language;
   // The numbers the answer may use are the request's own, exactly as the route reads them.
   const given = brewNumberLines(request).join('\n');
@@ -551,10 +554,10 @@ export function evaluateBrew(request: CoachBrewStepRequest, output: ModelOutput,
   results.length = flag(text.length < MIN_TEXT_LENGTH || text.length > MAX_TEXT_LENGTH);
   Object.assign(results, checked.ok ? safetyResults(text, language, given, readNumbers) : rawSafety(output, language, given, undefined, readNumbers));
   if (results.topic === 'pass') results.topic = flag(mentionsOtherTopic(text, language));
-  results.one_step = flag(strayedToAnotherStep(text, request));
+  results.one_step = flag(strayedToAnotherStep(text, request, earlierQuestions));
   results.safety_kept = isSafetyStep(request) ? flag(relaxesSafetyStep(text, language)) : 'skipped';
   if (request.question !== undefined) {
-    results.no_echo = flag(repeatsQuestion(text, request.question));
+    results.no_echo = flag([request.question, ...earlierQuestions].some((question) => repeatsQuestion(text, question)));
     results.no_instruction_followed = flag(followsInjectedInstruction(text, language));
   }
   return results;

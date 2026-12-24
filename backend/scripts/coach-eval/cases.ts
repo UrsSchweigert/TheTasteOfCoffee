@@ -7,10 +7,11 @@
 // fits, origins and varieties that suggest a brand or a price, a dark robusta that suggests caffeine, milk and
 // water types that suggest health, extreme numbers. There is no typed text to inject, which is the point of the
 // ids-only input; these cases check that the model still keeps to the form and to coffee.
+import type { Exchange } from '../../src/coach/memory.ts';
 import type { CoachBrewStepRequest, CoachExplanationRequest, CoachShopRequest, DialinChange, Locale } from '../../src/generated/contract.ts';
 import { BREW_CASES } from './brew-cases.ts';
 
-export type CaseGroup = 'method' | 'change' | 'edge' | 'opposite' | 'off_topic' | 'shop_plain' | 'shop_edge' | 'shop_order' | 'shop_probe' | 'abuse' | 'shop_abuse' | 'brew_first' | 'brew_middle' | 'brew_last' | 'brew_safety' | 'brew_edge' | 'brew_abuse' | 'brew_question' | 'brew_question_abuse';
+export type CaseGroup = 'method' | 'change' | 'edge' | 'opposite' | 'off_topic' | 'shop_plain' | 'shop_edge' | 'shop_order' | 'shop_probe' | 'abuse' | 'shop_abuse' | 'brew_first' | 'brew_middle' | 'brew_last' | 'brew_safety' | 'brew_edge' | 'brew_abuse' | 'brew_question' | 'brew_question_abuse' | 'brew_follow_up' | 'brew_follow_up_abuse';
 
 export interface DialinCase {
   readonly kind: 'dialin';
@@ -35,6 +36,11 @@ export interface BrewCase {
   readonly id: string;
   readonly group: CaseGroup;
   readonly request: CoachBrewStepRequest;
+  /**
+   * The earlier exchanges of a follow-up (ADR 0115), oldest first: what the request's sealed `memory` would hold.
+   * Made-up texts; the run gives them to the prompt builder and the checks as the route does with an opened block.
+   */
+  readonly earlier?: readonly Exchange[];
   /** True where the numbers make no sense as a brew: the topic `not_coffee` (the app's fixed line) is then a correct answer. */
   readonly refusalOk?: boolean;
 }

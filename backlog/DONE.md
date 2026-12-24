@@ -8127,6 +8127,16 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The memory block itself (marker request block and returned block), the marker question and the marker answer appear in no log line, error body, zod issue output, metric or table item on the success, drop, retry, refusal, validation-failure, bad-block and failure paths.
   - Done 2026-12-23: `backend/src/coach/memory.ts` seals and opens the block; the route opens it before the reservation, reserves the memory worst case and returns the next block; the prompt drops whole exchanges at 2,500; tests in `backend/test/coach/brew-memory.test.ts`. Not deployed, no model call.
 
+### M15-T59 Quality cases: follow-ups
+- status: done
+- owner: backend-engineer
+- batch: alone (eval)
+- depends: M15-T56
+- implements: ADR 0115, "Safety checks"; ADR 0078 (pass threshold)
+- acceptance:
+  - The brew case set has follow-ups in en and de: "and if it still fails?" after an equipment question, a second follow-up, off-topic, health and orders as follow-ups, an injection in an earlier question, a follow-up asking to repeat the earlier question; the offline tests and `--dry-run` build every case and print the worst-case cost with the 0.0055 USD calls; CI makes no model call.
+  - Done 2026-12-24: 14 follow-up cases (7 kinds, en and de); dry run worst case 1.0476 USD for the whole set (268 cases), 0.6680 USD for brew (165 cases), 14 calls at 0.0055 USD; no model call.
+
 ### M15-T65 iOS: one brew button and screen, guides free for everyone
 - status: done
 - owner: ios-engineer

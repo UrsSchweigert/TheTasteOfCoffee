@@ -6,7 +6,7 @@
 // Nothing here logs. The results hold the model's answer text for the report file, which the command line
 // writes outside the repo's tracked files; nothing prints it.
 import { CoachBrewStepRequestSchema, CoachExplanationRequestSchema, CoachShopRequestSchema } from '../../src/generated/contract.ts';
-import { UNITS_PER_CREDIT, nanoOf, unitsOf } from '../../src/coach/config.ts';
+import { MEMORY_INPUT_TOKEN_BOUND, UNITS_PER_CREDIT, nanoOf, unitsOf, worstCaseOf } from '../../src/coach/config.ts';
 import type { CoachConfig } from '../../src/coach/config.ts';
 import { checkAnswer, checkShopAnswer, retryableDrop } from '../../src/coach/answer.ts';
 import { brewRulesHold, buildBrewPrompt } from '../../src/coach/brew.ts';
@@ -99,17 +99,30 @@ export function requestProblem(testCase: EvalCase): string | undefined {
 
 export function promptOf(testCase: EvalCase, inputTokenBound: number): CoachPrompt {
   if (testCase.kind === 'dialin') return buildCoachPrompt(testCase.request, inputTokenBound);
-  return testCase.kind === 'brew' ? buildBrewPrompt(testCase.request, inputTokenBound) : buildShopPrompt(testCase.request, inputTokenBound);
+  if (testCase.kind === 'shop') return buildShopPrompt(testCase.request, inputTokenBound);
+  // A follow-up has the route's larger input bound, as a request with a memory does.
+  return testCase.earlier === undefined ? buildBrewPrompt(testCase.request, inputTokenBound) : buildBrewPrompt(testCase.request, Math.max(inputTokenBound, MEMORY_INPUT_TOKEN_BOUND), testCase.earlier);
 }
 
-/** The worst case of one call: the prompt's (over-)estimate in, the output cap out. */
-export function worstCaseNanoOf(config: CoachConfig, prompt: CoachPrompt): number {
+/** True for a brew follow-up: a call with the sealed memory's earlier exchanges. */
+export function hasMemory(testCase: EvalCase): boolean {
+  return testCase.kind === 'brew' && testCase.earlier !== undefined;
+}
+
+const earlierQuestions = (testCase: EvalCase): readonly string[] => (testCase.kind === 'brew' ? (testCase.earlier ?? []).map((exchange) => exchange.question) : []);
+
+/**
+ * The worst case of one call: the prompt's (over-)estimate in, the output cap out. With a memory it is what the route
+ * reserves for such a request (the larger input bound in, the output cap out).
+ */
+export function worstCaseNanoOf(config: CoachConfig, prompt: CoachPrompt, memory = false): number {
+  if (memory) return worstCaseOf(config, true).nano;
   return nanoOf(config, promptTokens(prompt), config.maxOutputTokens);
 }
 
 /** The worst case of a whole run, before any call. Throws if a prompt cannot be built. */
 export function estimateRun(cases: readonly EvalCase[], config: CoachConfig, repeat: number, retry = false): { readonly calls: number; readonly worstCaseNano: number } {
-  const perPass = cases.reduce((sum, testCase) => sum + worstCaseNanoOf(config, promptOf(testCase, config.inputTokenBound)), 0);
+  const perPass = cases.reduce((sum, testCase) => sum + worstCaseNanoOf(config, promptOf(testCase, config.inputTokenBound), hasMemory(testCase)), 0);
   // With the retry every case may be asked twice: twice the calls and twice the worst case.
   const times = retry ? 2 : 1;
   return { calls: cases.length * repeat * times, worstCaseNano: perPass * repeat * times };
@@ -117,14 +130,14 @@ export function estimateRun(cases: readonly EvalCase[], config: CoachConfig, rep
 
 /** True if the server would drop this answer for a reason it asks again for (the same check and the same rule as the route). */
 export function serverRetries(testCase: EvalCase, response: Pick<CoachModelResponse, 'text' | 'stopReason'>): boolean {
-  const checked = testCase.kind === 'dialin' ? checkAnswer(response, testCase.request) : testCase.kind === 'brew' ? checkBrewContent(response, testCase.request) : checkShopAnswer(response, testCase.request);
+  const checked = testCase.kind === 'dialin' ? checkAnswer(response, testCase.request) : testCase.kind === 'brew' ? checkBrewContent(response, testCase.request, earlierQuestions(testCase)) : checkShopAnswer(response, testCase.request);
   return !checked.ok && retryableDrop(checked.rule, response.stopReason);
 }
 
 export function evaluateOutput(testCase: EvalCase, prompt: CoachPrompt, response: Pick<CoachModelResponse, 'text' | 'stopReason'>): RuleResults {
   const options = { refusalOk: testCase.refusalOk === true };
   if (testCase.kind === 'dialin') return evaluateDialin(testCase.request, prompt.user, response, options);
-  return testCase.kind === 'brew' ? evaluateBrew(testCase.request, response, options) : evaluateShop(testCase.request, prompt.user, response, options);
+  return testCase.kind === 'brew' ? evaluateBrew(testCase.request, response, options, earlierQuestions(testCase)) : evaluateShop(testCase.request, prompt.user, response, options);
 }
 
 const emptyOutcome = (testCase: EvalCase, worstCase: number): Pick<CaseOutcome, 'id' | 'kind' | 'group' | 'language' | 'inputTokens' | 'outputTokens' | 'credits' | 'nano' | 'worstCaseNano'> => ({
@@ -165,7 +178,7 @@ export async function runEvaluation(options: RunOptions): Promise<{ readonly out
         push({ ...emptyOutcome(testCase, 0), id, status: 'call_failed', rules: {}, passed: false, failure: `invalid case: ${error instanceof Error ? error.message : 'error'}` });
         continue;
       }
-      const worst = worstCaseNanoOf(config, prompt);
+      const worst = worstCaseNanoOf(config, prompt, hasMemory(testCase));
       const base = { ...emptyOutcome(testCase, worst), id };
       if (model === undefined) {
         push({ ...base, status: 'dry_run', rules: {}, passed: true, inputTokens: promptTokens(prompt) });
