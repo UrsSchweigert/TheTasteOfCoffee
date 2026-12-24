@@ -82,6 +82,7 @@ describe('the command with a fake model', () => {
     expect(lines).toContain(`${String(BREW_CASES.length)} cases x 1 = ${String(BREW_CASES.length)} calls at most`);
     expect(lines).toMatch(/worst case 0\.\d{4} USD/);
     expect(lines).toContain(`dry run: ${String(BREW_CASES.length)} prompts built`);
+    expect(lines).toContain(`of these, ${String(BREW_CASES.filter((c) => c.earlier !== undefined).length)} cases are follow-ups with memory, each call at a worst case of 0.0055 USD`);
     expect(lines).not.toMatch(/dialin-|shop-/);
   });
 

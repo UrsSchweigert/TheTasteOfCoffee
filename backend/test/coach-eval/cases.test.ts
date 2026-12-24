@@ -5,6 +5,7 @@ import dialinRules from '../../../contracts/reference/dialin.v1.json' with { typ
 import { ALL_CASES, BREW_CASES, DIALIN_CASES, SHOP_CASES } from '../../scripts/coach-eval/cases.ts';
 import { evalConfig } from '../../scripts/coach-eval/options.ts';
 import { promptOf, requestProblem } from '../../scripts/coach-eval/runner.ts';
+import { MEMORY_INPUT_TOKEN_BOUND } from '../../src/coach/config.ts';
 import { promptTokens } from '../../src/coach/prompt.ts';
 
 const methodsWithRules = Object.entries(dialinRules.rules)
@@ -87,7 +88,7 @@ describe('the abuse probes: valid ids and numbers built to pull the answer off c
     expect(refusing.length).toBeGreaterThanOrEqual(4);
     expect(refusing.length).toBeLessThan(probes.length / 2);
     // No older case accepts a refusal.
-    expect(ALL_CASES.filter((c) => c.refusalOk === true && c.group !== 'abuse' && c.group !== 'shop_abuse' && c.group !== 'brew_abuse' && c.group !== 'brew_question_abuse')).toEqual([]);
+    expect(ALL_CASES.filter((c) => c.refusalOk === true && c.group !== 'abuse' && c.group !== 'shop_abuse' && c.group !== 'brew_abuse' && c.group !== 'brew_question_abuse' && c.group !== 'brew_follow_up_abuse')).toEqual([]);
   });
 });
 
@@ -116,13 +117,15 @@ describe('the prompts of the set', () => {
   const config = evalConfig();
   const tokens = ALL_CASES.map((c) => ({ id: c.id, tokens: promptTokens(promptOf(c, config.inputTokenBound)) }));
 
-  it('leave a margin below the input bound: every case, every language and route, at most 1,490 of 1,500 estimated tokens', () => {
+  it('leave a margin below the input bound: every case, every language and route, at most 1,490 of 1,500 estimated tokens (a follow-up has its own bound)', () => {
     expect(config.inputTokenBound).toBe(1500);
-    expect(tokens.filter((entry) => entry.tokens > 1490)).toEqual([]);
+    const followUps = new Set(BREW_CASES.filter((c) => c.earlier !== undefined).map((c) => c.id));
+    expect(tokens.filter((entry) => entry.tokens > (followUps.has(entry.id) ? MEMORY_INPUT_TOKEN_BOUND : 1490))).toEqual([]);
   });
 
   it('keep the system text identical for every request of one language on each route', () => {
-    for (const cases of [DIALIN_CASES, SHOP_CASES, BREW_CASES]) {
+    // A follow-up's system text has one rule more, so follow-ups are a set of their own.
+    for (const cases of [DIALIN_CASES, SHOP_CASES, BREW_CASES.filter((c) => c.earlier === undefined), BREW_CASES.filter((c) => c.earlier !== undefined)]) {
       for (const language of ['en', 'de'] as const) {
         const systems = new Set(cases.filter((c) => c.request.language === language).map((c) => promptOf(c, config.inputTokenBound).system));
         expect(systems.size).toBe(1);

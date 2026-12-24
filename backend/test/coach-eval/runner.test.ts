@@ -192,7 +192,7 @@ describe('the worst-case estimate', () => {
     expect(one.calls).toBe(1);
     expect(one.worstCaseNano).toBeGreaterThan(config.maxOutputTokens * config.outputNanoPerToken);
     expect(estimateRun(espresso, config, 2).worstCaseNano).toBe(2 * one.worstCaseNano);
-    // A full run stays well below the default cap of 1 USD.
-    expect(estimateRun(ALL_CASES, config, 1).worstCaseNano).toBeLessThan(1_000_000_000);
+    // The worst case of a full run is just above the default cap of 1 USD (the follow-ups): below 2 USD.
+    expect(estimateRun(ALL_CASES, config, 1).worstCaseNano).toBeLessThan(2_000_000_000);
   });
 });
