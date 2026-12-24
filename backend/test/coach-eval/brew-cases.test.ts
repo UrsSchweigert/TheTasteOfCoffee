@@ -145,7 +145,7 @@ describe('every brew case against the route', () => {
 });
 
 describe('the cost of a full brew pass', () => {
-  it('is below the default spend cap alone; the whole set is below the 2 USD a run with all routes is given', () => {
+  it('is below the default spend cap alone; the whole set is below 2 USD', () => {
     const cap = DEFAULT_CAP_USD * 1_000_000_000;
     const brew = estimateRun(BREW_CASES, config, 1);
     expect(brew.calls).toBe(BREW_CASES.length);
