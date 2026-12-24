@@ -15,16 +15,6 @@ enum UITestAppReview {
     }
 }
 
-/// The line after a move goes by itself after 10 seconds, which a UI test on a busy machine can miss. With
-/// `-CupmarkUITestLongToast` it stays long enough to be checked and tapped.
-enum UITestMoveToast {
-    static let argument = "-CupmarkUITestLongToast"
-
-    static func visibleFor(arguments: [String] = ProcessInfo.processInfo.arguments) -> Duration? {
-        arguments.contains(argument) ? .seconds(180) : nil
-    }
-}
-
 /// A fake opener: shows the address of the last `openURL` call as text with the identifier `ui-test-opened-url`.
 struct UITestOpenedURL<Content: View>: View {
     @State private var opened: String?
