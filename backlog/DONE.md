@@ -106,6 +106,14 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - A test shows the check failing on a lockfile entry with a GPL or unknown licence.
   - This guards the Dependabot npm updates from M0-T8, which can bring in new transitive dependencies.
 
+### M0-T12 CI: run the admin page tests
+- status: done (2026-12-24 backlog tidy: merged) was: todo (added 2026-12-09 with M4-T56, which could not add the job because scripts/check-workflows.test.mjs pins the job list)
+- owner: infra-engineer
+- depends: M4-T56
+- implements: CLAUDE.md definition of done (`npm test` in every package)
+- acceptance:
+  - `.github/workflows/ci.yml` has an `admin` job like `infra` (checkout, setup-node with `admin/package-lock.json` cache, `npm ci`, licence check `node scripts/check-licences.mjs admin`, `npm run typecheck`, `npm test`, `npm run build`) and `ci-ok` needs it; `scripts/check-workflows.mjs` and its tests are updated for the new job (pinned action SHAs, timeout, read-only token); `scripts/licence-policy.json` or the default project list covers `admin`.
+
 ## M1 Personal log, backend
 
 ### M1-T1 Table, buckets and safety properties
@@ -2348,6 +2356,48 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - Tests: model tests for the single-brew path and the add-flow return (including cancel); UI tests for both paths; strings en and de; no typed text; check-no-free-text passes.
   - Mac: the `ios` job and the touched UI tests (with M2-T193 one UI run for the batch (smoke set, ADR 0075)).
 
+### M2-T174 iOS: photos are stored small (JPEG at a sensible size), the bag look is no longer a large PNG
+- status: done (2026-12-24 backlog tidy: merged) was: in-progress (built on the Mac, waits for the reviewer)
+- note for the reviewer: Cup photos 1600 px / 600 KiB, label photos 2048 px / 1 MiB (server limits unchanged, now Limits.serverMaxBytes for the presigned post), both shrink rather than fail; bag look is HEIC with alpha (9.8 KB against 98.7 KB as PNG for the 250x340 art), kept label at most 720 px. No store schema or contract change; old files are not re-encoded (decided: not worth the risk). The backdrop is already no longer made (M2-T196).
+- owner: ios-engineer
+- batch: ios-images (with M2-T172, M2-T173) or the next app batch; store format change: check with the store and sync rules before batching (2026-12-08: not in ios-methods; the app batch after it)
+- depends: none
+- implements: owner request of 2026-12-07 ("photos taken get stored and sized efficiently rather than as large pngs")
+- acceptance:
+  - Findings to confirm first (put them in the pull request): cup photos (`BrewPhotoLimits.encoding`, 2048 px, up to 2 MiB) and label photos (`LabelPhotoEncoder.Limits.upload`, 4096 px, up to 8 MiB) are already baseline JPEGs without metadata; the large PNGs are the bag look made from the package photo (`BagLookMaker`: the tinted bag and the backdrop are encoded `.png`, the label `.jpeg`).
+  - Bag look: the bag and the backdrop are stored as lossy files at the pixel size they are shown at (the display's pixel size, at most 1200 px on the long side), HEIC or JPEG with the alpha where the cut-out needs it (WebP or HEIC with alpha, or a PNG only where a transparent edge cannot be kept otherwise, at a reduced size and 8 bit); a test shows the stored size of a typical bag look is at most 25 percent of today's.
+  - Cup photos: longest side 1600 px and at most 600 KB (qualities 0.8 down to 0.45); label photos keep what the server accepts (contract, ADR 0016) but are encoded at 2048 px and at most 1 MiB, which stays readable for the label check. State the numbers and the reason in the pull request.
+  - Existing files stay readable and are not rewritten on open; an optional one-time background re-encode on the free-space clean-up may shrink old files (a decision for the pull request, only if it is safe offline and idempotent; never delete an original before the new file is verified).
+  - Backup and export carry the smaller files; the privacy wording does not change.
+  - Tests: encoder size limits with fixed fixture images, orientation and metadata stay stripped, old large files still load, bag look size test.
+  - Mac: the `ios` job.
+
+### M2-T186 iOS: every place that names or hard-codes 5 raters follows the new number of 3
+- status: done (2026-12-24 backlog tidy: merged) was: in-progress (2026-12-09; ready for the reviewer. Note for the reviewer: `CommunityState.minimumRaters` is 3 and is the one number; any `raters` below it is `.notEnoughRatings` in `CommunityState` and `BeanPageState` (invariant 4: the client guard refuses a body that breaks the contract). The "x of 3 ratings" progress text was dropped because the server never serves a count below 3 (invariant 4), so there is no count to show. Recipe ranges have no client count to test (ADR 0047). `explore-five-raters` is now `explore-min-raters`; the consent text in the app says 3 and a line is in the lawyer checklist; `site/` is untouched on purpose.)
+- owner: ios-engineer
+- batch: alone (touches the community and explore screens and the strings; not batched with the bag-screen batches)
+- depends: M2-T185
+- implements: M2-T184; docs/04 (community numbers); ADR of M2-T184
+- reading (checked in the code): `CommunityState.minimumRaters` (`ios/Cupmark/Community/CommunityState.swift`, used by `ExploreBeanModel` as `CommunityState.minimumRaters`) is the app's copy of the rule; comments and texts that name 5: `CommunityState.swift`, `CommunityViews.swift`, `Explore/ExploreBeanModel.swift` ("5 or more", "Fewer than 5 raters"), `Explore/ExploreRecipeRanges.swift`, `ExploreBeanScreen.swift` and `ExploreScreen.swift` (identifier `explore-five-raters`), the strings in `Localizable.xcstrings` and `L10n.swift` (the "not enough ratings" sentences and the progress text), `ios/README.md`, UI tests `ExploreUITests`, `CommunityNumbersUITests`, `CommunityBeforeRatingUITests`, and the generated `API.swift` comments (regenerated by M2-T185). A fresh `grep` for "raters", "5 ratings", "of 5", "five" over `ios/` at the start of the task is the list; do not trust this one.
+- acceptance:
+  - `CommunityState.minimumRaters` is 3 and is the only number in the app for this rule; every comment, string (en and de) and test that says 5 for this rule says 3; the progress text reads "x of 3 ratings" (de: "x von 3 Bewertungen"), where x is the server's count when the server gives one, else the existing sentence without a number (the app never invents a count); the identifier `explore-five-raters` is renamed to a neutral `explore-min-raters` in code and tests. The app still shows no number the server did not return: the client check against the minimum stays as a second guard (a body with 2 raters shows the sentence, with 3 the number).
+  - Strings: the string audit passes (en and de complete, plural forms where a count is spoken); VoiceOver reads the new sentence; the diagram of M2-T181/T182 uses the same constant for its community shape.
+  - Tests: model tests at 2, 3 and 4 raters for the bean page, the confirm screen, the give-to-get overall-only state and the recipe ranges; UI tests changed to the new number, not weakened; a search of `ios/` finds no remaining "5 raters" meaning this rule.
+  - Mac: the `ios` job and the touched UI tests; one UI run (smoke set, ADR 0075).
+
+### M2-T188 Tooling: the full UI run uses two simulators at the same time
+- status: done (2026-12-24 backlog tidy: merged) was: todo
+- owner: ios-engineer (scripts only; no app code)
+- batch: alone (tooling)
+- depends: none
+- implements: owner request of 2026-12-07 ("actually, do two simulators"): the full UI run took about 90 minutes on one simulator; split it over two.
+- acceptance:
+  - `scripts/local-check.sh --ui-full` splits the UI test classes into two groups of about equal expected time (a fixed list kept in one place in `scripts/`, with a test that fails when a UI test class is in neither group, so a new class cannot be forgotten) and runs the two groups at the same time, each on its own simulator (two named simulators created or reused by the script, each with its own derived data folder and `scripts/ci/prime-storekit.sh` run once per simulator), then merges the two results into one pass or fail with the failing tests named.
+  - The unit tests stay on one simulator and run first. `--ui` (the lighter suite) may also use the two simulators. Clean up: both simulators are shut down and erased after the run (disk upkeep rule); a failed or interrupted run leaves no simulator running.
+  - Measure and write down in `scripts/README` or the script help: time of the full run before and after on this Mac; if the run is not at least 30 percent faster, say so and keep the split only if it is not slower.
+  - The AccessibilityAuditTests stay skipped as today. The run must give the same set of executed tests as one simulator (test: the two groups together equal the one-simulator list).
+  - Tests: `scripts/local-check.test.mjs` covers the split (every class in exactly one group, the commands built for both simulators, the merge of two results including one failure); a real full run on this Mac is the demonstration. Docs: the next-task skill and CLAUDE.md "Environment notes" one line each.
+
 ## M3 Aggregation
 
 ### M2-T117 iOS: the describe screen leads with the label photo and the bean description
@@ -3501,6 +3551,76 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - Views for the moderated beans, brands and roasters and the aggregates behind the 3-rater rule, and the feedback list. Feedback text is shown as text content only, never as HTML; a test uses a message that contains markup.
   - Phone first as in M4-T40 (viewport tag, one column, 44 px targets, no horizontal scroll at 360 px, light and dark, safe areas, cards not tables); tests with jsdom from fixed responses; no external script or style; labels are ids from the contract, never free text. Not deployed by this task.
 
+### M4-T2 Contract: entitlement and subscription routes
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (2026-12-01: contract 0.10.0, backend and generated Swift done and checked on Linux; the Swift generated file and `APITypesTests` need a macOS run)
+- owner: contract-keeper
+- depends: M4-T1
+- implements: ADR 0046 (T1); docs/05-system-design.md, Subscriptions
+- acceptance:
+  - `contracts/openapi.yaml`: `Profile` gains a read-only `entitlement` object (`state` enum `trial`, `subscribed`, `expired`, `free`; `trial_ends_on` and `expires_on` as `date` format, optional); `PUT /profile` ignores it (a test: the request schema has no entitlement field, so a client cannot set it; invariant 3 and ADR 0046).
+  - `POST /subscription/transactions` (authenticated; body: the signed transaction as one string with a `pattern` for the compact JWS form and a `maxLength`; response: the new `entitlement`). `POST /apple/notifications` (no authentication, security `[]` like `/health`; body: the signed payload with the same `pattern` and `maxLength`; 200 with an empty body). Error responses use the existing error schema; a bad signature is 400 and never echoes the input.
+  - The API lint passes with no new exception: the signed strings are bounded by pattern and length, not free text; a test lists them as the only new string fields.
+  - Backend and Swift types regenerate; `npm run check:generated` and the iOS generator check pass; `scripts/check-no-free-text.sh` passes.
+  - Stands alone (contract).
+  - Note (2026-12-01): added the 409 for an original transaction owned by another account on `POST /subscription/transactions` (ADR 0046 point 7; the bullets above omit it). Other points the bullets did not say: `PUT /profile` takes the new `ProfileInput` and `Profile` carries the optional `entitlement` (also with `subscription`: product, expiry, source, environment); the closed lists are `x-api-enum` lists in `contracts/lib/openapi.mjs`, not a vocabulary version (ADR 0049); the lint gained the notification route as a second unauthenticated route (ADR 0049), so "no new exception" holds only for free text; the routes are contract only until M4-T10 and M4-T17.
+
+### M4-T3 Contract: community and Explore read routes
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (2026-12-01: contract 0.11.0, backend and generated Swift done and checked on Linux; the Swift generated file and `APITypesTests` need a macOS run)
+- owner: contract-keeper
+- depends: M4-T1, M4-T2
+- implements: docs/04-specification.md F4 (bean page, method breakdown, rankings); ADR 0035; ADR 0046
+- acceptance:
+  - `GET /beans/{bean_id}/community`: per criterion the rounded mean and spread, the overall mean, the rater count, the buy-again share, the intensity means (became per-level shares, ADR 0049 addendum), the most-picked flavour notes (ids) and the per-method overall (the method breakdown); every optional part is optional in the schema because it can be withheld (below 5 raters for that part). A bean with fewer than 5 raters returns a typed "not enough ratings" body with no number.
+  - `GET /rankings`: query parameters are vocabulary ids only (origin country, process, roast level, method, price band); response items hold a bean id and the overall mean, in rank order, paged by the existing cursor.
+  - Numbers are decimals with `minimum` and `maximum`, never counts or sums of a criterion; a test fails if any response schema has a property named `sum`, `count`, `weighted_count` or `sum_squares` (rater count excepted by name).
+  - Responses carry an `entitlement_required` error (403) for a free user, except the overall for a bean the user rated (give-to-get), which returns only the overall and the rater count.
+  - Generated types updated; lint, `check-no-free-text.sh` pass. Stands alone (contract).
+  - Note (2026-12-01): the typed answers need no `oneOf` (the generators reject it): `Community` is one object with a required `status` (`x-api-enum: community_status`: `ok`, `overall_only`, `not_enough_ratings`, `not_available`) and optional parts. Rater count is `raters` (5 to 10,000,000), served only with numbers. Means have no `multipleOf` (one-decimal rounding is the server's). `findAggregateCounters` in `contracts/lib/openapi.mjs` is the forbidden-name test and runs in `checkOpenApi`. The rankings page has a `status` (`ok` or `not_available`) so a stale ranking is not an empty list. 403 `entitlement_required` is a bodiless response, like every error. The routes are contract only (`CONTRACT_ONLY_PATHS`, `CONTRACT_ONLY`) until M4-T11 and M4-T12 (backend) and M4-T17 (infra).
+
+### M4-T5 Contract: top recipes route and aggregate item shape
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification
+- owner: contract-keeper
+- depends: M4-T3, M4-T4
+- implements: ADR 0047 (T4); docs/04-specification.md F4 (Top recipes); `contracts/README.md` (aggregate item shapes)
+- acceptance:
+  - `GET /beans/{bean_id}/recipes/top?method=<id>`: ranges (low and high from bucket edges) for ratio, temperature, grind and time, each optional because each is its own part with its own rater minimum; "not enough ratings" typed body like T3.
+  - `contracts/README.md` documents the new `AGG#TOP#<method>` item (ADR 0047 point 6: `run_day`, `weight_denominator`, `raters`, `histograms`, `raters_by_part.histograms`, `cut_overall`; integers only) and the bucket definitions stay in `contracts/` (invariant 2; ADR 0047 reuses `aggregation/v1/histogram_buckets.json`, so no new aggregation version); a test checks that every bucket edge is exact in binary floating point or scaled integers (ADR 0004).
+  - The response has a typed `status` (`ok`, `not_enough_ratings`, `not_available`), parts with optional `low` and `high` in the bucket file's scaled integer unit (an outer edge of a set is omitted, ADR 0047 point 7), 403 `entitlement_required` for a free user with no give-to-get exception, and no property named `sum`, `count`, `weighted_count`, `sum_squares` or `cut_overall`.
+  - Lint, generation checks and `check-no-free-text.sh` pass. Stands alone (contract).
+- note: done on Linux (openapi 0.12.0, `x-api-enum: top_recipes_status`, `cut_overall` forbidden name, README `AGG#TOP#<method>`, backend and Swift types regenerated). Needs a Mac run: the client method `APIClient.getBeanTopRecipes(_:method:)`, its `Route` entry in `APIClientTests` and the type and decode tests in `APITypesTests` are written (on Linux, not compiled); the `ios` job compiles them first. The response carries no rater count (decided here, see contracts/README.md).
+
+### M4-T6 Contract: vocabulary v5 (feedback topics and counter events), feedback and counter routes, free-text marker
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification
+- owner: contract-keeper
+- depends: M4-T1
+- implements: ADR 0043; CLAUDE.md invariant 1
+- acceptance:
+  - A new vocabulary version v5 is added and locked (v1 to v4 untouched): `feedback_topics` (`wish`, `problem`, `praise`, `other`), `feedback_satisfaction` (1 to 5, optional), `placement_events` (`shown`, `tapped`, `opened_in_store`); labels in en and de; the lists are in the API only as ids; `VocabularyVersion.maximum` is 5 and the backend accepts versions 1 to 5 (the deploy order note of M2-T73a applies: backend before app).
+  - `POST /feedback` (authenticated, write-only): body `topic`, optional `satisfaction`, `app_version` (a pattern), and `message` with `maxLength` 1000 and the marker `x-free-text: feedback`. `POST /placement_events` (authenticated or not as ADR 0046 decides; recommendation: authenticated to allow a rate limit, the user id is not stored): a list of at most 20 items of `placement_id` (pattern) and `event` (enum). No response schema returns a message.
+  - The API lint (`contracts/bin/lint-openapi.mjs`) accepts a free string only with `x-free-text: feedback` and only in that one request field; it fails if the marked field appears in any response schema, in the export schema of another user's data, or if a second field carries the marker (tests for each).
+  - Must keep the `feedback_topics` and `placement_events` ids identical to `contracts/audit/v1/audit.json` (a mirror test exists), or drop them from the audit lists in `audit/v2`.
+  - Generated types updated (backend and Swift); `check-no-free-text.sh` still passes (the iOS allowance is T7). Stands alone (contract).
+- note: done on Linux; the Swift (generated files, the two `APIClient` methods and the test samples) first compiles on the macOS run. The route is `/placement_events`, not `/placement-events`: the lint allows only snake_case path segments (like `/label_photos`). Both requests carry the required `vocabulary_version` (every request with vocabulary values does, and the lists exist from v5), so T14 and T16 reject a version below 5 through `conformsToVocabulary`. `feedback_topics` and `placement_events` stay in `audit/v1/audit.json` as a mirror (`checkMirroredLists` plus a vocabulary test). The Xcode project bundles `v5`, and the reference recipe and taste sets are re-stamped `vocabulary_version` 5 (the app tests need them equal to the bundled version). Deploy order (M2-T73a): backend before app. `POST /feedback` answers 204 with no body. Contract 0.13.0 (minor, not breaking).
+
+### M4-T31 Human: deploy the M4 backend to dev
+- status: done (2026-12-24 backlog tidy: merged) was: blocked (the owner approved decision 5 on 2026-12-01; waits for T10, T13, T14, T16, T17; the deploy run still needs the owner's approval)
+- owner: human
+- needs: human. Approve and run the dev deploy of the merge commit that contains T17 (`cdk deploy` through the existing pipeline of M1-T7 and M1-T9, as for earlier deploys); confirm `cdk diff` shows no resource outside `cupmark-` and no resource with a fixed monthly fee; deploy order: backend before any app build that uses vocabulary v5. Then register the dev notification URL in App Store Connect (T30). Expected cost: pay per request, about 0 to 1 EUR a month at dev volume.
+- depends: M4-T17, M4-T30 (for the product ids)
+- acceptance:
+  - The owner reports the deploy result and the post-deploy checks of M3-T13 style pass; `GET /health` and an unauthenticated `POST /apple/notifications` with a bad body answer 400.
+
+### M4-T58 iOS: ask for an App Store rating after a positive feedback, and a "Rate Cupmark" row for everyone
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (2026-12-14, ios-engineer: built in batch ios-polish-2; unit tests `AppReviewTests` with a fake asker (asked after the top two values, not after neutral, negative, unset or a failed send; not again within 30 days), UI tests `RateAndRailUITests` (the Settings row opens the write-review page through a fake opener; no row without an App Store id); the last ask is a date in the device's defaults (`reviewLastAskDate`), never sent; the row is named "Rate Mokiva" like the other strings; the row shows only while `CUPMARK_APP_STORE_ID` of `Config/*.xcconfig` is set, and it is empty until the app has an App Store id: the owner must give it before the row appears; the review text cannot be prefilled, see docs/04)
+- owner: ios-engineer
+- batch: with other small iOS tasks
+- depends: M4-T27 (the feedback screen)
+- implements: decided by the lead under ADR 0014 (no cloud cost); Apple's `SKStoreReviewController` / the App Store write-review link are Apple's own APIs, not a third-party SDK (invariant 7)
+- acceptance:
+  - After a feedback is sent with a positive satisfaction value (the top two values of the closed list), the app asks Apple's own rating dialog (`requestReview`; Apple decides whether it shows, at most three times a year). The text of a review cannot be prefilled (Apple offers no way); the task says so in docs/04. Not offered after a negative or neutral feedback, and never on a failed send.
+  - To avoid steering only happy users to the store (App Store review rules), Settings, About gets a row "Rate Cupmark" for everyone that opens the App Store write-review page.
+  - Nothing is sent to our API about it; the date of the last ask is kept in the device's defaults (not in the SwiftData store, not synced, not exported). Strings in English and German via the catalogue; unit test with a fake review requester (asked after positive, not after neutral, negative or failure); UI test for the Settings row (it opens the link through a fake opener).
+
 ## M6 Launch
 
 ### M2-T35 Failed saves put edited fields back
@@ -4373,6 +4493,364 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - Each country row shows its flag (drawn from the country id, no network); VoiceOver reads the country name; the map is decorative for VoiceOver with the list as the accessible path.
   - Dynamic Type, Reduce Motion and dark mode hold; no typed text; a UI test.
 
+### M7-T80 Contract: offered-only coffee lists; roaster pages up to 200
+- status: done (2026-12-24 backlog tidy: merged) was: in-progress
+- note: contract-keeper, 2026-12-06: API 0.24.0 on `task/m7-t80-contract-offered`. Offered-only wording on `GET /roasters/{roaster_id}/coffees`, `GET /catalogue_coffees/{id}` keeps `available: false` and says so, `GET /roasters` takes its own `RoasterLimitQuery` (1 to 200, default 50), `RoasterPage.items` `maxItems` 200; `LimitQuery` unchanged. Backend zod and Swift types regenerated. Additive, no vocabulary change. Waits for the `reviewer`. The server's `parseLimit` and the app's `APIClient.limitRange` still stop at 100 until M7-T82 and the ios-browse tasks.
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: none
+- implements: ADR 0070 points 1.1, 1.2 and 3.4
+- acceptance:
+  - `GET /roasters/{roaster_id}/coffees`: the description says only coffees the roaster offers are listed (not available and archived are left out), pages are full except at the end of the list or after the server's bounded read-on (ADR 0070 point 1.3, with `next_cursor` set), and `available` is always `true` in a list answer (kept so 0.22.0 clients decode). A roaster with nothing on offer answers an empty page.
+  - `GET /catalogue_coffees/{id}` keeps answering `available: false` for a coffee no longer offered or archived; its wording says so explicitly.
+  - `GET /roasters` takes its own `limit` parameter, 1 to 200 (default 50); `RoasterPage.items` `maxItems` 200. The shared `LimitQuery` is unchanged for every other route.
+  - The version is the next minor after `main` (M8-T1 took 0.23.0); `CHANGELOG` entry; the contract lint, `findAggregateCounters` and `scripts/check-no-free-text.sh` pass. Generated types (backend zod, iOS) regenerated with `check:generated`. Stands alone (contract).
+
+### M7-T127 iOS: a small shelf of the best community coffees in "Community"
+- status: done (2026-12-24 backlog tidy: merged) was: in-progress (built on the Mac, waits for the reviewer)
+- note for the reviewer: `Explore/CommunityShelf.swift`. Hidden and blocked coffees are dropped by the server's ranking (`aggregate-repository.readRanking`), the app has no block list of its own. Coffees picked from CoffeeDB have no picture in `GET /beans`, so they show a stock bag; as on the rankings and "New today" cards there is no per-card credit.
+- owner: ios-engineer
+- depends: M7-T124
+- implements: owner request of 2026-12-08 ("this section can also hold a small shelf with the best community coffees"); F4 (paid rankings, ADR 0046); invariant 4
+- notes: not part of ios-nearby, which already has six tasks; it joins the next app batch. No contract or server change: `GET /rankings` without a filter gives bean ids and the overall mean, and names and pictures come from the reads the rankings screen already uses. The size (up to five bags) and the hidden states are the lead's defaults.
+- acceptance:
+  - For an entitled user the section "Community" shows, above the row "Rankings and community numbers", a shelf of up to five bags in rank order from `GET /rankings` with no filter, each with name, roaster and overall mean; a tap opens the coffee's community page.
+  - A user without the subscription sees no shelf and no community number, only the row with its locked state; the app sends no rankings request for them (test).
+  - No shelf, and no error on the home screen, when the page is empty, `not_available`, offline or failing. Only beans the server ranks appear (the server's minimum of distinct raters: 3 once M2-T184 to T186 are done, owner 2026-12-07).
+  - Blocked coffees do not appear. The home screen does not wait for the shelf to load.
+  - Unit and UI tests cover entitled, not entitled and empty; targets are 44 pt and nothing is cut at the largest Dynamic Type size; strings through the catalogue; `scripts/check-no-free-text.sh` passes.
+
+### M7-T128 iOS: coffee explanations shown directly, in five wordings each
+- status: done (2026-12-24 backlog tidy: merged) was: in-progress (built on the Mac, waits for the reviewer)
+- note for the reviewer: 940 texts (94 ids, five wordings, en and de); wording 1 is the old text, 2 to 5 restate its facts. Please check the facts of all wordings, also that none drops a hedge ("often", "mostly"). The info icon on these rows is gone.
+- owner: ios-engineer
+- depends: M7-T114
+- implements: owner request of 2026-12-08, phone check of #443 (issue #445): the texts directly on the page, not behind the "i", and five different wordings for each so they do not repeat
+- notes: the texts are ours, bundled with the app (not from CoffeeDB, not assembled from parts). No server or contract change. The next app batch after ios-nearby.
+- acceptance:
+  - On the coffee page the explanations for origin, variety and process are visible directly under their values; no tap is needed.
+  - Each of the 94 explained ids has five wordings in en and de that differ in sentence structure and in which fact leads, with the same facts and nothing new that is unchecked; at most 280 characters each (tests for count, length and no identical pair).
+  - The wording is chosen from the coffee and the attribute, so one coffee page reads the same every time and neighbouring coffees tend to differ (test). Within one page no two blocks start the same way.
+  - The reviewer checks the facts of all wordings; the owner reads a sample on the phone.
+  - Readable at the largest Dynamic Type size; `scripts/check-ios-strings.mjs` and `scripts/check-no-free-text.sh` pass.
+
+### M7-T129 Rename the app before release
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-11 on `task/m7-t129-rename-mokiva`, batch ios-brand-1 with M14-T51: static checks only; the unit and UI tests have not run on a Mac yet; waits for the reviewer, the Mac run and the owner's phone check; ADR 0096. Owner, 2026-12-10: do the rename in the app batch right after the Home batch M14-T48/T49, together with M14-T51; the owner's own steps below run in parallel and stay in a `human` issue)
+- owner: ios-engineer (the owner's steps: human)
+- batch: ios-brand-1, with M14-T51 (and M14-T50 only if the Mac is free), after the Home batch
+- depends: none
+- implements: owner decision of 2026-12-08 to rename before release (another coffee app already uses the working name); the new name is **Mokiva** (owner, 2026-12-11: the name may now appear anywhere in the repository; "Mokiva shall be the signature": where the name is a title it is the signature picture of M14-T51)
+- design: `docs/design/brand-rename-and-signature.md` (2026-12-11): the full list of places, what stays, the signature, the status word, the order of work, the tests, the risks and three open questions for the owner (free-tier word, sign-in header, "Premium" against "Explore").
+- notes: the name was kept out of the repository until 2026-12-11; that rule is lifted. Internal names stay Cupmark (ADR 0096 to write in the batch, list in the design note, section 1.6).
+- needs: human: (1) trademark check (DPMA, EUIPO, others as the lawyer advises); (2) set the name in App Store Connect; (3) buy the web addresses wanted (this costs money). Then say so.
+- acceptance:
+  - Every name a user sees (home screen, app strings en and de, paywall, consent and privacy texts in the app, share and export labels) shows the new name; a test finds no old name in user-facing strings.
+    - Concretely (design note, section 1): the 30 keys of `Localizable.xcstrings` whose en and de values say Cupmark (Cupmark becomes Mokiva, nothing else; two more keys only in their comment); `INFOPLIST_KEY_CFBundleDisplayName` = Mokiva; the camera and location prompts in `project.pbxproj` and `InfoPlist.xcstrings` (en equal in both); the export file `mokiva-export-YYYY-MM-DD.csv`; the bag look log header; the StoreKit test group name; the UI-test fixture place names; a "What's new" release saying the app is now called Mokiva.
+    - Tests: `RetiredWordsTests` lists `Cupmark` in both languages, and a test reads `InfoPlist.xcstrings` and the `INFOPLIST_KEY_*` lines for it; the assertion in `WhatsNewTests` that kept the name out is removed; `HomeScreenUITests` (title and back button "Mokiva") and `WelcomeUITests` ("Welcome to Mokiva") follow.
+  - The bundle id, the `cupmark-` AWS resources and the repository name stay unchanged (an ADR records this: ADR 0096, which also keeps the Xcode target and module, the keychain services, the `cupmark://` URL scheme, the Info.plist keys, the launch arguments and the server's User-Agent).
+  - Docs: `docs/03-project-brief.md`, `docs/04-specification.md` and `README.md` say once that the public name is Mokiva and Cupmark the internal one; the title-screen, home-element and icon-system notes call the title plate "bean and signature"; the lawyer checklist gets the name change in the consent and location texts.
+  - The website follows in its pre-launch rework; the store texts and keywords are drafted for en and de.
+  - Subscription status after the name (owner, 2026-12-11): where the app shows its name as the title (the Home title, and the About and paywall headers if they show the name; the engineer lists every place first, together with M14-T51), the name is followed by the status word: **Mokiva Trial** while the person is in a free trial, **Mokiva Premium** while they have a paid subscription, and the name alone on the free tier (assumption; the owner may want a word there too). The word is plain text (not part of the signature picture of M14-T51), small and set next to the name, the same word in English and German (strings in the catalogue, so the owner can change it), read by VoiceOver as part of the name ("Mokiva, Premium"). It comes from the app's existing entitlement state (StoreKit) with no new API field, and it works offline from the last known state; it changes when the status changes (trial ends, subscription lapses, restore) without a restart; it never shows a price, a date or a count of days. Tests: the title shows each of the three states; the small phone keeps its fit (`SmallPhoneLayoutUITests`, `HomeSceneLayoutTests`); no layout jump when the status changes.
+    - Detail (design note, section 3): only on the Home title plate (the only place the name is a title). Keys `app.status.trial` "Trial" and `app.status.premium` "Premium", the same in en and de; `.caption` semibold in `Theme.cream` on the plate, capped at `.accessibility1`. Source: `Entitlement.state` through the environment's `EntitlementProvider` (cached, lapsed offline by `Entitlement.asOf`): `trial` is Trial, `subscribed` Premium, `expired` and `free` nothing; one pure, unit-tested mapping. "Trial" is the server's free month (contract `EntitlementState.trial`), not a StoreKit introductory offer (the products have none); an App Store free trial added later would read "Premium" until the offer type is read. Live through `ServerEntitlementProvider.didChangeNotification`, as the trial banner. VoiceOver: label "Mokiva", value the word. UI tests with `-CupmarkUITestEntitlement trial|subscribed|free|expired`, one change without a relaunch with the `shelf-scan` frame unchanged.
+
+### M7-T130 iOS: see-through cards on the bag screen
+- status: done (2026-12-24 backlog tidy: merged) was: in-progress (built on the Mac, waits for the reviewer)
+- note for the reviewer: `Theme/SeeThroughCards.swift`; the cards take the dark appearance's text colours in both appearances (dark text cannot stand on a dark card). The light edge reads the list cell's `maskedCorners` (a UIKit view in the row background; sides only if the system stops setting them).
+- owner: ios-engineer
+- depends: none
+- implements: owner choice of 2026-12-08 from a mock-up ("B: see-through"): the card backgrounds were too dark and did not tie in; the page background stays
+- notes: next app batch after ios-nearby, with M7-T127 and T128.
+- acceptance:
+  - On the bag screen and the confirm screen the cards are a darker shade of what lies behind them (the bag's colour), partly see-through, with a thin light edge, instead of the solid brown surface; the page backdrop is unchanged.
+  - Text keeps at least the contrast the audits require on light and dark bags, in light and dark appearance (test over the lightest and darkest package colours).
+  - With Reduce Transparency or Increase Contrast the cards are solid as today.
+
+### M7-T139 Dev tooling: made-up raters in the dev stage
+- status: done (2026-12-24 backlog tidy: merged) was: in-progress
+- owner: backend-engineer
+- batch: alone (touches a real, if dev, account)
+- depends: M3-T9
+- implements: owner decision 2026-12-09 ("fake raters in the dev server"); ADR 0085; addendum to ADR 0054 guardrail 4
+- acceptance:
+  - `scripts/seed-dev-test-data.mjs`: dry run by default, `--apply` writes; refuses any stage but dev, a table not named `cupmark-dev-...`, an untagged table or the wrong account (`--account`); `--remove` lists and `--remove --apply` deletes exactly the items under the reserved prefix.
+  - Tests: node tests with a fake AWS (apply, refusals, remove never touches other items); a backend test through the item decoders and `rebuild()` (every cup counts, 3 raters give aggregates, 20 give top items); every id from `contracts/vocabulary/`.
+  - The lead runs it in dev after review (ADR 0054); done after the numbers show on the tester's phone and the made-up raters are removed again.
+
+### M7-T109 Backend: accept the larger pictures real shops serve
+- status: done (2026-12-24 backlog tidy: merged) was: in-progress
+- note (backend, 2026-12-07): code and review fixes are in; done only after the lead's dev deploy and phone check. Limits are 8 MiB and 9 million pixels; measured, a 9-megapixel decode needs 300 to 500 MB, more than the API function's 256 MB, so a memory guard refuses from the header what would not fit (at 256 MB about 4.5 million pixels for a PNG and 3.5 million for a 4:2:0 JPEG: the reported 1705 x 2557 PNG passes, by 3 %; 2500 x 3000 does not until the function has 512 to 1024 MB, an infra and cost question for the lead; ADR 0072 addendum).
+- note (backend, 2026-12-09, follow-up of M7-T109; the lead called it M7-T108, which is the unrelated iOS bag-look task): 27 of 61 dev `getCataloguePicture` calls in 24 h were 503 `image_too_big` (the tile guard at 256 MB; a fetch over the limit logs `fetch_too_large`). Owner decision 2026-12-09: CoffeeDB pictures are accepted at any size; sharp (libvips, LGPL part unmodified and dynamic) is approved for the picture function only. Done in code, not deployed: `GET /catalogue_pictures/{image_id}` is served by its own function `cupmark-<stage>-pictures` (arm64, 1024 MB, 20 s, own role), 50 MiB and 8 s fetch, up to 200 million pixels from the header, tile by sharp (shrink-on-load) and the same encoder and stripper; the API function stays at 256 MB. ADR 0090 (and the ADR 0072 addendum of 2026-12-09), docs/05 and docs/06, `scripts/licence-policy.json` (14 exceptions), `backend/scripts/picture-modules.ts` (the linux-arm64 binaries from the lockfile, integrity checked). Needs the lead's dev deploy; then check on the phone, and in the log `Max Memory Used`, `Duration` p99 and the share of `image_too_big` of `cupmark-dev-pictures`, including a WebP followed by a JPEG in the same warm instance, a progressive 4:4:4 JPEG near the limit (about 100 million pixels), a large 16-bit PNG (time risk) and a CMYK JPEG (acceptance of this note); before prod, check that the reserved concurrency of all functions leaves the account at least 100 unreserved executions (the picture function reserves 10 in prod). Review fix, 2026-12-09: a progressive JPEG costs 2 bytes a pixel for each unit of load (measured 1208 MB for 196 MP at 4:4:4), so `sharpPixelBudget` refuses from the header what does not fit the function's memory: at 1024 MB about 108 million pixels at 4:4:4 and 81 million with four components; every other kind 200 million (ADR 0090). The pull request body must name M7-T109.
+- owner: backend-engineer
+- depends: M7-T93, M7-T104
+- implements: ADR 0072 (addendum); owner, 2026-12-07: a "New today" card had no picture.
+- cause (lead, from the dev logs and the source): `getCataloguePicture` answered 503 `image_too_big` for the card's coffee. Its picture (a Shopify PNG, 1705 x 2557 px, 4.7 MB) is over both limits, `MAX_PICTURE_BYTES` 3 MiB (`pictures/fetcher.ts`) and `MAX_PIXELS` 4 million (`pictures/image.ts`). Shop pictures are often this size.
+- acceptance:
+  - Raise the limits to 8 MiB and 9 million pixels (3000 x 3000); the other guards stay (interlaced PNG refused, type by the first bytes, size read from the header before decoding, https only, 2 redirects, SSRF guard). Check the decode of a 9 MP PNG and JPEG stays inside the function's memory and time (measure in a test, or lower the pixel limit and say why); a note in ADR 0072 (addendum) with the new numbers and the reason.
+  - Tests: a 5 MB and a 2500 x 3000 picture now give a tile; one above the new limits is still refused as before; the existing refusal tests follow the new numbers.
+  - The lead deploys to dev after review (ADR 0054) and checks the card on the phone.
+
+### M7-T143 iOS: What's new shows on every start of a new build until the user hides it for this version
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-10 on the Mac, waits for the reviewer; added 2026-12-10, owner request after the phone check of #484: "for every new build keep displaying it unless the user checks a hide for this version box")
+- owner: ios-engineer
+- batch: with M14-T46
+- depends: M7-T136
+- implements: M7-T136 (the What's new sheet); decided by the lead under ADR 0014 (no cloud cost)
+- acceptance:
+  - After an update to a new build, the What's new sheet appears at every app start until the user ticks "Do not show again for this version" (a switch or checkbox in the sheet) and closes it; a new build (new version string) shows it again. It still does not appear on a fresh install and can still be opened from Settings, About.
+  - The choice is kept only in the app's local store (no API, no sync); it holds the last version string hidden, nothing else.
+  - Unit tests with a fake version: shown on first start of a new version, shown again on the next start, hidden after the tick, shown again for the next version, never on a fresh install. UI test of the tick. Strings in English and German through the catalogue.
+
+### M7-T144 iOS: test data for TestFlight checks
+- status: done (2026-12-24 backlog tidy: merged) was: in-review (built 2026-12-10, alone because M10-T5 to T8 were not unblocked; Mac run green: all 2411 unit tests, the smoke set, `TestDataUITests`; waits for the reviewer and the PR)
+- owner: ios-engineer
+- batch: ios-tutorials (built alone: M10-T5 to T8 are blocked by M10-T4, M10-T2 and M10-T3)
+- depends: M7-T136
+- implements: owner request of 2026-12-10, decided by the lead under ADR 0014 (no cloud cost); ADR 0091
+- acceptance:
+  - Settings, "Your data", has a row "Test data" that exists only in a Debug, TestFlight or sandbox-receipt build (`TestDataGate`, unit-tested: never with the App Store receipt). It opens one screen with "Add test bags and brews" and "Remove test data" (after a confirmation); nothing is typed; strings in English and German.
+  - Adding makes three bags (one finished) with at least three rated brews each, scores varied on the scale, flavour notes and methods from the closed vocabulary, some brews in the last week, no photo; a catalogue coffee the account already has is used for a bag. Adding twice adds nothing. Removing deletes exactly what was added.
+  - The rows are local-only: store schema 12 adds `LocalOnlyMark`; no outbox operation is ever made for a marked item or a brew of a marked bag (create, edit, rating, coffee change, delete); a delete removes the row at once. Documented in docs/04 and ADR 0091. Unit tests (gate, plan, add, twice, removing, local-only edits, a real bag still queues, migration 11 to 12) and a UI test.
+
+### M7-T146 Server, contract and admin: the Highlight of the day is prepared on the server per country from a vetted pool, and the phone only shows it
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: in-progress (contract done 2026-12-11: ADR 0095, API 0.29.0, admin API 0.7.0; backend done 2026-12-11, backend part 2 (phone reports, candidates, paid check) done 2026-12-11; infra and iOS follow; admin page done 2026-12-11) (added 2026-12-11, owner choice "v1" after the Highlight shelf went missing in build 103: the phone made bag looks one at a time with Vision text recognition and many CoffeeDB pictures gave no good look)
+- owner: contract-keeper first, then backend-engineer, infra-engineer, ios-engineer (never batched with other tasks: it changes the contract)
+- depends: M7-T137, ADR 0073, ADR 0093; the quick fix M14-T58 (Highlight comes back) is merged
+- cost: small and pay-per-use (one scheduled job a day, one small table or object per country); the owner chose it knowingly (2026-12-11)
+- why: today the phone picks the Highlight from the new-today list and tries to make a bag look from each picture; some pictures give no good look and the shelf is empty or plain. The server should only offer coffees that are known to make a good bag.
+- acceptance:
+  - Design first (ADR, short): the pool (coffees with a picture that gave a good look; marked by the operator on the admin page from the phone's look result, or by the operator's review card; no user data, no picture stored on our side, ADR 0072 stays true), the set of countries (the countries of the roasters the catalogue holds, plus a default list), the daily choice (a fixed rule, stable for the whole UTC day, no randomness the client can see), and the contract field. Any licence question (storing derived pictures) is NOT part of v1 and goes to `docs/design/privacy-lawyer-checklist.md` as a question only.
+  - Contract first (`contract-keeper`): the Highlight response carries the day's list per the country of the request (a country id from the vocabulary or the token's region; no free text); an older app keeps working.
+  - Backend: a daily scheduled job writes the day's list per country; the endpoint serves it directly (one read); an empty pool for a country falls back to the default list; entitlement rules of ADR 0093 unchanged; tests.
+  - Admin page: the operator marks a coffee "good bag" or "poor" (a flag per coffee id, never shown to users), with a list of the current pool; contract and tests.
+  - iOS: the Highlight shows the server's list without a client filter and without waiting for looks (the look is made after the card is shown, as for any bag); the filter and wait of M14-T57/T58 are removed or reduced to a safety net; the Home load gate keeps the group appearing once; unit and UI tests; the smoke set.
+  - Docs updated; `scripts/check-no-free-text.sh` passes; an ADR for the decision.
+  - AMENDED 2026-12-11 (owner; ADR 0095 addendum, API 0.30.0, admin API 0.8.0): the phones set the flag, not the operator. Route `PUT /catalogue_coffees/{catalogue_coffee_id}/look_result` body `{result: good|poor}` (`HighlightQuality`), 204, paid (403 `entitlement_required`), 404 unknown coffee, 429 over 30 reports a day per account; stores only latest result and time per coffee, no user id; newest report wins; one report is enough; a flag with `source: operator` (admin `AdminHighlightPoolItem.source: operator|phones`) is never changed by reports. `GET /catalogue_daily` adds `look_candidates` (up to 30 of `{catalogue_coffee_id, image_id}`, new today, unflagged, country) and `CatalogueDailyItem.look_unchecked` (top-up until three good coffees; phone filters by look and reports poor). Backend: report route, flag source, candidates, top-up, tests. iOS: after the shown cards, in idle time, one at a time, at most 10 random candidates per phone per local day, report each result; fetch pictures via `/catalogue_pictures/{image_id}`. Admin page shows `source`.
+- iOS done (2026-12-11, `ios-engineer`, branch `task/m7-t146-highlight-reports-ios`, needs-mac-verification: unit tests and smoke set passed on the Mac): Highlight shows the cards of `GET /catalogue_daily` at once (`NewTodayLooks.visible`, client filter and 1.5 s wait removed); `look_unchecked` candidates drop out when their look settles unusable; reports `PUT /catalogue_coffees/{id}/look_result` once per coffee and local day (`HighlightLookReports.swift`, ledger in UserDefaults); idle tests of at most 10 random `look_candidates` a day, one at a time, only while Home is visible; no `country_id` sent (the app has no country signal yet).
+- notes: v2 (the server draws the finished bag image) was NOT chosen; it needs image processing cost and a licence answer first.
+- contract (ADR 0095, `contract-keeper`, 2026-12-11), exact names:
+  - App API 0.29.0, additive: `GET /catalogue_daily` takes the optional query `country_id` (`Id`, from `GET /roaster_countries`; absent or no vetted coffee in that country gives the default list, Germany); `CatalogueDaily` gains the optional `country_id` (`Id`) and `is_default_list` (boolean). Still paid (ADR 0093), still `coffees` up to 3.
+  - Admin API 0.7.0: `GET /admin/highlight_pool` (operationId `adminListHighlightPool`; query `cursor`, `limit`, `quality`, `country_id`; answers `AdminHighlightPoolPage { items, next_cursor }`) and `PUT /admin/highlight_pool/{coffee_id}` (`adminSetHighlightQuality`; body `HighlightQualityChange { quality }`; answers `AdminHighlightPoolItem { catalogue_coffee_id, quality, set_at, country_id?, name? }`; 404 for an unknown coffee). `quality` is the closed enum `HighlightQuality`: `good` | `poor` (`x-admin-enum: highlight_quality`). The PUT is an own-record write (no dry run, no confirmation, not audited separately; `ADMIN_OWN_RECORD_WRITES`). `name` is cached CoffeeDB text, response only (`ADMIN_CATALOGUE_TEXT`).
+  - Backend: scheduled job writes one item per country and day (ids only); hash rule `FNV-1a(cupmark-highlight|<country_id>|<UTC date>|<coffee id>)`, one per roaster, first three; `backend/src/generated/*` already regenerated. Infra: one schedule, the two admin routes. iOS: send `country_id`, read the new fields (Swift types come from `scripts/` generation on the Mac); the two new admin operations stay out of the app.
+  - Backend done (2026-12-11, `backend-engineer`): scheduled handler `handler` in `backend/src/handlers/highlight-daily.ts` (needs TABLE_NAME; table read, query, put, update; once a day shortly after 00:00 UTC; rule in `backend/src/coffeedb/highlight.ts`). Admin routes in their own Lambda: `handler` in `backend/src/handlers/admin-highlight.ts` (TABLE_NAME, OPERATOR_CLIENT_ID; table only, no S3, no SSM; routes `GET /admin/highlight_pool` and `PUT /admin/highlight_pool/{coffee_id}`; module `backend/src/admin/highlight-api.ts`). Items: flags `CDB#HIGHLIGHT` / `COFFEE#<id>`, prepared lists `CDB#HIGHLIGHTLIST#<code>#<date>` / `LIST` (TTL end of the UTC day). `GET /catalogue_daily` reads the prepared list (asked country, else Germany, else today's first-request build). ADR 0093's paid check is not in the router yet; this task did not add it.
+  - Admin page done (2026-12-11, branch task/m7-t146-highlight-reports-admin): a "Highlight pool" tab in `admin/src/views/highlight.ts` (the list of flags with name when present, country id, quality, source and time; buttons All/Good/Poor and a country select filled from the answers; "Load more" with the cursor; per row Good and Poor send `PUT /admin/highlight_pool/{coffee_id}` and show the stored item with source operator). `admin/src/api.ts` parses the items (closed ids checked; a missing source reads as operator). The contract ids of `highlight_quality` and `highlight_quality_source` are extracted by `admin/scripts/contract-ids.ts` (which now reads inline enums too). Tests in `admin/test/highlight.test.ts`. Still open: infra (the two admin routes on the admin Lambda) and iOS.
+  - Backend part 2 done (2026-12-11, `backend-engineer`): `PUT /catalogue_coffees/{catalogue_coffee_id}/look_result` is served by the existing API Lambda (`backend/src/handlers/api.ts`, router entry `putCatalogueCoffeeLookResult`, module `backend/src/api/look-result.ts`, wired as `lookReports: coffeeDbStore`); no new Lambda. Its IAM role needs on the one table what it has for the pictures counter (transact write: update and condition check on `USER#<sub>`, put, update on `CDB#HIGHLIGHT`; read and query). New items: the daily counter `USER#<sub>` / `LOOK_REPORT_DAILY#<UTC date>` (type `LOOK_REPORT_DAILY`, attribute `reports`, cap 30, `expires_at` two days after the day start, in the caller's partition so account deletion removes it); the flag gains `flag_by` (`operator` or `phones`, absent means operator); the coffee way-back item gains `roaster_country` (seeded from the lot, so a report finds the country without a source call). The 403 of `GET /catalogue_daily` was NOT enforced before; it is now (`requirePaid`, before any lookup) with tests. `GET /catalogue_daily` adds `look_candidates` (up to 30 unflagged coffees with a picture of the asked, else default, country; only while pictures are on) and tops the list up to three with `look_unchecked` items. Admin routes return `source`. The daily job is unchanged (pool = `good` flags of either source).
+
+### M7-T147 iOS: the owner's phone tests the first 100 coffees to start the Highlight pool
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (added 2026-12-11, owner request; after M7-T146; built 2026-12-11: `Settings/TestData/HighlightBulkTest.swift`, a bulk-tried set in `HighlightDayLedger`, paid-only disabled row with a note; a test row, no release-notes change)
+- owner: ios-engineer (small; may be batched with other iOS tasks that do not change the contract)
+- depends: M7-T146 (the report route `PUT /catalogue_coffees/{id}/look_result` and `look_candidates` in `GET /catalogue_daily`), M7-T144 (the Test data row in Settings)
+- why: with only 10 random tests per phone per day (M7-T146) the pool of good bags would fill slowly. The owner's phone tests the first 100 candidates once, so the Highlight has good coffees from the first day.
+- acceptance:
+  - In the Settings "Test data" section (M7-T144, removed before the public launch by M7-T145) a row "Test 100 coffees" (a tap, no typing): the app takes up to 100 candidates from `look_candidates` (several `GET /catalogue_daily` calls are not needed: use the candidates the server already sends; if fewer than 100 are offered it tests what it has and says how many), tries their bag looks one at a time through `BagLookWorkGate` in the foreground with a progress line ("23 of 100"), and reports each result with the report route (good or poor). It can be stopped, resumes without testing a coffee twice (the ids tried are kept locally with the day's ledger), and does not count against the 10 a day budget of normal phones.
+  - Only in a build where the Test data row exists (the same gate as M7-T144); M7-T145 removes it with the row.
+  - Unit tests (stops at 100, skips tried ids, stop and resume, reports once per coffee), a UI test with the stub; the smoke set; `scripts/check-no-free-text.sh` passes. Strings through the catalogue (en, de). The notes check needs a release-notes edit only if people can see the change; the row is a test row, so say so in the PR if the check is not required.
+
+### M7-T150 Backend and contract: the look candidates reach back to older coffees, and the phone can ask for 100
+- status: done (2026-12-24 backlog tidy: merged) was: in-review (built 2026-12-11, branch `task/m7-t150-older-candidates`, no PR yet; backend suite and contract tests pass; the iOS follow-up is open)
+- owner: backend-engineer (the contract change by the lead, ADR 0095 addendum of 2026-12-11)
+- depends: M7-T146 (the candidates), M7-T147 (the "Test 100 coffees" row that asks for them)
+- why: on dev the "Test 100 coffees" row got 18 candidates. The candidates were cut to the first 40 German lots and to today's new ones of those; the owner wants older coffees tested too (a good older coffee is listed with no date limit).
+- acceptance:
+  - Candidates: after today's new unflagged coffees with a picture, the older ones fill up, newest release first, ties by our id; read from the same source pages (up to the 1,000 newest offered lots), at most five page calls a day in all, cached; the pick of three unchanged; flagged coffees (good or poor) never listed; no duplicate.
+  - Limit: `GET /catalogue_daily` takes `look_limit`, an integer 1 to 100, default 30; anything else is 400. Contract API 0.31.0 (additive; `look_candidates` up to 100). An app that sends nothing keeps the default.
+  - Tests in `backend/` (Vitest): the default of 30 unchanged, the older fill-up, the limit of 100, the order, no duplicate with the flagged coffees, the source calls bounded and cached, the 400s; `contracts/` tests pinned to 0.31.0. `npm test` in `backend/` and `contracts/` pass.
+  - ADR 0095 addendum (2026-12-11, M7-T150).
+- follow-up (iOS, `ios-engineer`, not in this branch): the "Test 100 coffees" row sends `look_limit=100` with its one `GET /catalogue_daily` call; regenerate `ios/Cupmark/Generated/API.swift` for 0.31.0 with `scripts/generate-ios-api.mjs` on the Mac (until then the CI check `generate-ios-api --check` fails on this branch, as the contract version moved). Normal phones send nothing and keep 30.
+- cost: pay-per-use only. The candidates' way back is written again on each request (up to 100 candidates now); if the writes show on the bill, seed only the coffees not yet seeded.
+
+### M7-T148 iOS: the roaster's coffee list loads no picture, the coffee's page loads its own (frugal pictures)
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (added 2026-12-11, owner request; branch `task/m7-t148-frugal-pictures`, ios-engineer)
+- owner: ios-engineer
+- cause/fix: every row of a roaster's coffee list asked `GET /catalogue_pictures/{image_id}` (ADR 0072, 200 a day per account); the row now shows no picture (name and facts as before), and only the coffee's page loads its picture when it opens. The "Add to shelf" pick list is unchanged.
+
+### M7-T160 Backend: no unchecked pick; the day is built from the good flags; the dev wipe rebuilds at once; a dead picture is read again
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: in-review (added 2026-12-11, the lead's investigation of the dev logs and the owner's phone report; backend only, branch `task/m7-t160-daily-fallback-refs`, no PR)
+- owner: backend-engineer (ADR 0095 addendum M7-T160)
+- depends: M7-T146, M7-T153, ADR 0095 addendum (2026-12-11, M7-T160)
+- cause: (1) with no prepared list for the day, `GET /catalogue_daily` served the ADR 0073 German pick as checked cards, ignoring the look, so the phone hid them and Home was empty. (2) The dev wipe deleted the phones' good flags but did not rebuild today's lists. (3) `GET /catalogue_pictures/{image_id}` answered `unknown` for a picture whose record had expired, while the cached coffee still named that picture.
+- fix: the ADR 0073 pick is no longer served. A day without a global list is built from the good flags now, by the job's rule, once, with no CoffeeDB call (also on a good phone report); an empty day writes nothing, and the answer is the live checked coffees, filled from the other good flags, then the look candidates marked `look_unchecked`. A dead coffee is dropped; a country list with nothing live gives way to the global list. A failed flag read serves no checked coffee (`build_failed`). The dev wipe replaces today's lists in the same invoke. A cached coffee whose picture record is missing or expired is read again (caps and budget respected; without a read it is served without its picture id). Way-back items and the daily seed's coffee cache are written by conditional puts: an older write never shortens a live expiry.
+- acceptance:
+  - Vitest: no prepared list and good flags give the list built from them, checked; the build makes no CoffeeDB call and a second build changes nothing; no good flag gives only `look_unchecked` candidates and no pick item; a failed flag read gives no checked coffee; the job's cap spent serves no uncached coffee (503) and still builds with no call (`backend/test/coffeedb/fallback-lists.test.ts`).
+  - Vitest: the dev wipe deletes the phones' good flags and replaces the day's lists in the same invoke (`global-wipe.test.ts`); prod unchanged.
+  - Vitest: a missing or expired picture record is read again once; a live one is not; with the caller's cap spent the coffee is served without its picture id and no call is made.
+  - Vitest: `writeRefs` never lowers an expiry; a plain coffee write still replaces (`test/repository/coffeedb-store.test.ts`).
+  - `npm test` and `npm run lint` in backend pass; `scripts/check-no-free-text.sh` passes.
+- no contract change (no version bump, no iOS API regeneration); no infra change (the API role already has Query, GetItem, PutItem and UpdateItem on the table).
+- follow-up: the store's ADR 0073 pick items are unused by the service and can be deleted in a cleanup. The app side is M7-T161 (another agent).
+
+### M7-T162 Contract 0.32.0, backend and iOS: "Test 100 coffees" continues with "Next 100", up to 300 coffees
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (added 2026-12-11, owner request "can I request another 100 coffees to test after the 100?"; branch `task/m7-t162-test-more-coffees`, no PR yet; ADR 0095 addendum M7-T162)
+- owner: contract-keeper (`look_limit` 1 to 300, API 0.32.0), backend-engineer (the cap of 300), ios-engineer (the row's limit, "Next 100", the tests)
+- acceptance:
+  - contract 0.32.0: `look_limit` is 1 to 300, default 30, and `look_candidates` holds up to 300; `contracts/test/openapi.test.mjs` pins it; `ios/Cupmark/Generated/API.swift` and `backend/src/generated/contract.ts` regenerated. Prod default stays 30; normal phones send no `look_limit`.
+  - backend: `LOOK_CANDIDATE_MAX` is 300 (`backend/src/coffeedb/daily.ts`). Vitest in `look-candidates.test.ts`: 300 accepted with a full 300 candidates from a pool of 320 lots, 301 is 400. The pool stays 1,000 lots and the CoffeeDB calls stay as they were (five cached page reads a day).
+  - iOS: the row's limit starts at 100 and is kept on the phone (`HighlightDayLedger.currentBulkLimit`); "Next 100" (`HighlightBulkTest.raiseLimit`, shown by `canRaiseLimit` once the limit is reached and below 300) raises it by 100, up to 300, and runs at once; the fetch asks for the raised limit; the coffees already tested are skipped; "Start over" resets the limit to 100 and forgets the tested ones. No free text, no new control that types.
+  - The counts line stays "Server offered N, M already tested, K new". The day ledger rules and `ruleVersion` 2 are unchanged.
+  - XCTest in `HighlightLookReportsTests.swift`: Next 100 raises the limit and skips the tested coffees; the row stops at 300; Start over brings the newest hundred back; the limit is kept and capped on the phone. `APIClientTests`: the row asks 100 then 200, normal callers send none. The unit tests of the touched areas pass on the Mac.
+  - What's new release 15 (M7-T162) in `WhatsNewNotes.json`, en and de strings, no technical words.
+  - Phone check (owner, a build is needed): run "Test 100 coffees" to its end, then "Next 100" appears; after the second "Next 100" the row stops at 300; "Start over" starts from 100 again.
+
+### M7-T161 iOS: a shelf bag of a catalogue coffee shows the whole picture when its look has no front; a 404 for the picture re-reads the coffee once
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (added 2026-12-11, owner's build 111: a catalogue coffee on the shelf still showed no picture; branch `task/m7-t161-shelf-picture-fallback`, no PR)
+- owner: ios-engineer (lead's investigation, ADR 0072 addendum M7-T161)
+- cause (a): a shelf bag took only a good look. A look with no front, a fallback or a poor look gave the plain bag or the stock bag, while the coffee page and the Highlight cards draw the whole picture on the stock bag (`NewTodayLooks.photo`).
+- cause (b): the server's picture copy expires after 24 hours while the app holds the coffee answer for 24 hours; the shelf's 404 for the picture was remembered for the session (`CataloguePictureLoader.unknown`), so every app open logged a 404 after the coffee read.
+- fix (a): `BagLookLibrary` keeps the whole picture in memory for a catalogue bag whose look is missing, has no label or is a fallback (`photos`, `photo(of:)`), and publishes the stock bag for those looks; the title screen's carousel, the shelf's bag screen graphic draw it (`BagFigure` `photo:`). The page's whole picture (`NewTodayLooks.madePhoto`, `CatalogueSession.madePhoto`) is taken over with no read.
+- fix (b): on a 404 for a held picture id (`CataloguePictureLoader.isUnknown`), the held coffee answer is dropped (`CatalogueSession.forgetCoffee`), the coffee is read once more and its picture asked once more. At most once per coffee per session; still 404 is the stock bag.
+- acceptance:
+  - XCTest in `BagLookTests.swift` (`BagLookLibraryTests`): a fallback look shows the whole picture on the stock bag, with no look (`testAFallbackLookOnTheShelfDrawsTheWholePictureOnTheStockBag`); a poor look still shows the picture (`testAPoorLookOnTheShelfStillShowsThePicture`); a good look keeps its front and no picture; the page's whole picture is taken over with no read; a 404 reads the coffee once and asks the fresh id once; a 404 again is the stock bag with no loop.
+  - No new API field, no free text, nothing written to the device (ADR 0072). No flow or tap count changes.
+  - What's new release 14 (M7-T161) in `WhatsNewNotes.json`, en and de strings.
+  - Phone check (owner, a build is needed): a catalogue coffee with a fallback look shows its picture on its shelf bag.
+
+### M7-T164 Backend: the look candidates have a time budget (7 s); a repeated call goes on past the last one
+- status: done (2026-12-24 backlog tidy: merged) was: in-review (2026-12-12, branch `task/m7-t164-candidates-budget`, pushed, no PR, no deploy; ADR 0095 addendum M7-T164)
+- owner: backend-engineer (the owner's dev log of 2026-12-12: "daily fetch: failed, server(status: 500), look_limit 100"; CloudWatch `REPORT ... Status: timeout` at 10 s)
+- cause: the look candidates read the newest-lots pages one after another and then seeded up to `look_limit` lots, one CoffeeDB lookup each; about 100 lots do not fit in 10 s.
+- acceptance:
+  - `CANDIDATES_BUDGET_MS` (7000) measured from the start of the candidates call: no further page is read once spent (outcome `partial`, the pages read are kept), and no further seed group starts once spent (`seedInGroups` takes a stop check and reports `stopped`); the call answers 200 with the candidates it has.
+  - A lot already seeded (coffee cache live, picture live, coffee way back live) is not written again (`seed` in `lookup.ts`, `CoffeeDbStore.hasLiveCoffeeRef`), so a repeated call makes progress; a coffee cached without its way back is seeded again.
+  - `coffeedb-candidates` line gains `budget_spent` (boolean); keys otherwise unchanged.
+  - Vitest `backend/test/coffeedb/candidates-budget.test.ts` (11 tests, injected clock): not spent unchanged; spent while reading pages (no seed, partial); spent while seeding (one group, not an error); the pages read in a timed-out call are kept (the next call reads only the page not yet cached); a repeated call writes only the new lots and returns the first ones again; `seedInGroups` stop check; seed skip of a cached lot. Existing exact-key tests in `candidates-robust.test.ts` updated for `budget_spent`.
+  - No contract change, no infra change, no deploy. `npm test`, `npm run lint` and `check-no-free-text.sh` pass.
+- open (not done here): a cold pool whose pages alone take the 7 s gives a call with no candidates (accepted; the next call goes on); the pick and the top-up around the candidates call are outside the budget (a request-wide deadline is a follow-up).
+
+### M7-T165 Backend: the Highlight answers fast (6.5 s request budget, the list first; the day's look candidates kept 15 minutes; pages in two waves)
+- status: done (2026-12-24 backlog tidy: merged) was: in-review (2026-12-13, branch `task/m7-t165-daily-fast`, pushed, no PR, no deploy; ADR 0095 addendum M7-T165)
+- owner: backend-engineer (the lead's brief of 2026-12-13 from the dev logs of 2026-12-11 22:00 to 12-13 09:22)
+- cause: every finished request took 2.9 to 9.1 s (usually 5 to 6 s) for three coffees, because the look candidates (the pages and the seeds of 30 coffees) were redone on every request; the app gives up at 8 s and the function at 10 s, so the Highlight section was missing when a request was slow; three requests of the first of the UTC day timed out.
+- acceptance:
+  - `REQUEST_BUDGET_MS` (6500) from the start of the request. The list is read in full and first; the fill, the candidates (`min(CANDIDATES_BUDGET_MS, what is left)`) and the top-up are skipped or cut once it is spent. A slow candidate step (8 s) still returns the list (Vitest `backend/test/coffeedb/daily-deadline.test.ts`, injected clock and fake source).
+  - The day's look candidates kept in the store (`CDB#DAILYLOOK#<date>`, ids only, TTL the end of the day) and read for 15 minutes for a look limit of that size or less; a larger limit, an older set or a set cut short by the budget is computed again. A hit reads no page and seeds nothing (the flags are read once, so a flagged coffee is dropped).
+  - The first request of the day reads the list's coffees and roasters together and the pool pages in two waves (page 0, then the other four only when the pool goes on): a short pool costs one call, as before.
+  - `coffeedb-daily` line gains `duration_ms`, `budget_stage` and `candidates_from_cache`; `coffeedb-candidates` unchanged.
+  - Tests: the list within budget with slow candidates; the list served in full when it takes longer than the budget; the candidates get the rest; the fast path unchanged; the cache hit, expiry, larger limit, next day, a flag set since; failed cache read or write does not fail the answer; the store item round trip and refusals. Existing tests updated where the pages now come in two waves and a repeat request reads the kept set.
+  - ADR 0095 addendum (2026-12-13, M7-T165) and `docs/05-system-design.md` (the key table and the New today paragraph).
+  - No deploy. Not measured: the timings only show after a deploy (the owner's dev check of the Home Highlight and the logs).
+- open: the first request of a day still makes up to five CoffeeDB calls; their time is CoffeeDB's and is not reduced here.
+
+### M7-T158 iOS: a shelf bag wears the look its coffee page made (no second read of the picture)
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (added 2026-12-11, owner's build 110 screenshots: the coffee page's bag had the package's label, the shelf bag added from that page had the stock bag with only its text; branch `task/m7-t158-shelf-bag-photo`, no PR)
+- owner: ios-engineer (lead's investigation, ADR 0095 addendum M7-T158)
+- cause: the page's look is made in the session (`NewTodayLooks`) and kept; the shelf made its own look through a second picture read (`BagLookLibrary`), and a failed read (copy gone after 24 hours, daily cap pause, 404 kept for the session) left the stock bag.
+- fix: `BagLookLibrary.settleCatalogueCoffee` takes `CatalogueSession.madeLook(pictureID:)` first: the good look the page or a card made for that picture (`NewTodayLooks.madeLook(imageID:)`). A poor or fallback look is not taken over. Nothing is written.
+- acceptance:
+  - XCTest: a shelf bag of a catalogue coffee wears the page's look with the picture read refused by the server (404), reads no picture, and writes nothing (`BagLookTests.testABagAddedFromACoffeePageWearsThePackageThePageShowedWithoutReadingThePictureAgain`); a poor page look is not taken over (`testAPoorLookOnThePageIsNotTakenOverByTheShelfBag`).
+  - What's new release 13 (M7-T158) in `WhatsNewNotes.json`, en and de strings.
+  - Phone check (owner, a build is needed): add a bag from a coffee page; the bag on Home has the same label photo as the page.
+
+### M7-T157 Pictures: a 5xx is one picture, not a pause; the Test 100 row waits for a pause; the picture route repeats a raced counter write, then 503
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (iOS part; backend part tested on Linux with Vitest; branch `task/m7-t157-picture-500`, no PR yet)
+- owner: ios-engineer and backend-engineer (lead's investigation of the owner's phone log and CloudWatch, 2026-12-11; ADR 0095 addendum M7-T157)
+- evidence: during "Test 100 coffees" one `getCataloguePicture` answered 500 (`WriteConflictError`, three loads at once). The app paused all picture loading for 30 s on any non-200/404/429/503 status, so about 80 coffees were marked "picture not read" in one second; only about 20 were tested.
+- fix (iOS): `APIClient.cataloguePicture` maps any 5xx to `.unavailable` (that picture only, 10 minutes). The loader pauses all loading only for a transport error; any other thrown failure hides only its picture.
+- fix (iOS, bulk test): `HighlightBulkTest` waits while the picture loader is paused, in one-second steps, for at most 40 s; past that the run stops and keeps what it did. A coffee whose picture was not read is not counted (as before).
+- fix (server): the picture route repeats its call when the picture counter write races (`attempt`, three tries, the same as the other writes); still racing it answers 503 (`WriteConflictError` in the log), not 500. The cap rules are unchanged.
+- release note: release 12 (`whats_new.r12.line1` and `line2`, en and de).
+- acceptance:
+  - iOS unit tests: the 5xx mapping (500, 502, 503, 504 to `.unavailable`); a thrown server error hides one picture and does not pause; the bulk test waits for a pause and asks no picture during it; the wait stops after the budget; a coffee not read during a pause is not counted.
+  - Vitest: a raced picture counter write is repeated and served; a write that keeps racing answers 503 with three tries and counts nothing.
+  - `scripts/check-no-free-text.sh` passes; the smoke set is not run for this batch (the lead's call); the full UI suite is not run.
+- no contract change; no infra change; no new resource.
+
+### M7-T156 Backend: the look candidates survive a refused page; the look-report cap is set per stage; the shelf reads get BatchGetItem
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: in-review (added 2026-12-11, owner's dev phone report and the dev logs; backend and infra only, branch `task/m7-t156-candidates-fix`, no PR)
+- owner: backend-engineer (lead's investigation, ADR 0095 addendum M7-T156)
+- evidence (dev logs, read only): the job's counter `DAILYJOB#<day>` reached exactly its cap of 10 at 08:51:05 UTC on 2026-12-11 (the pick's and the global list's cold coffee and roaster reads, and the candidate pages 200, 400, 600). The candidates then needed page 800 (the 11th call): the refusal is silent (no `coffeedb-lookup` line), and `readPool` gave up on the whole read, so `look_candidates` was empty for the rest of the day although pages 0 to 600 were cached.
+- fix (candidates): a page that cannot be read ends the read and the lots of the pages before it are kept; each lot is seeded on its own (a lot that cannot be seeded is left out, the others stay); a failed flag read gives none. One line per request: `{operation: 'coffeedb-candidates', outcome: ok|partial|not_reachable|unavailable|error, pages_read, lots, unflagged, returned, error?}` (counts and the error's NAME only; the pick's line stays the last line of the request). Reproduced in `backend/test/coffeedb/candidates-robust.test.ts` (the cap spent before page 800 gave 0 candidates before the fix, 100 after).
+- fix (look-report cap): `LOOK_REPORT_DAILY_CAP` (the API function only; `routes.ts` puts `PUT .../look_result` there), 1 to 10000, unset or invalid means the contract's 30. Dev 1000 (`STAGE_SETTINGS.dev.lookReportDailyCap`), prod unset (30). The env is read like `PICTURE_DAILY_CAP`.
+- fix (shelf reads): `API_TABLE_ACTIONS` lacked `dynamodb:BatchGetItem`, which `curatedRevisions` (M8-T8, commit 835ab834, 2026-12-09) uses for every shelf entry read and write. Every `listShelfEntries`, `getShelfEntry`, `createShelfEntry` and `replaceShelfEntry` answered 500 `AccessDeniedException` (80 lines in the dev log from 2026-12-10 11:18 UTC; one `createShelfEntry` 500 means the entry was written and the answer failed). Granted on the table ARN, nothing else; the permissions boundary already allows it.
+- acceptance:
+  - Vitest: the cap-spent case returns the candidates of the pages read; a 500 on page 400 keeps pages 0 and 200; one lot that cannot be seeded is left out and the others stay; a failed flag read gives none with the error name; the log line has exactly its keys and no id or message; the look-report cap from the env (default 30, 1000 on dev).
+  - infra: the API function's variables carry `LOOK_REPORT_DAILY_CAP` on dev only; the API role's table actions include `BatchGetItem`; `cdk synth` succeeds.
+  - no contract change (API 0.31.0 unchanged); no new resource, no IAM change beyond one table action on the API role.
+- deploy: a `cdk deploy` of the dev stage (API function env, API role action) and the dev deploy of the server; the shelf 500s stop with the API role change. Prod: the owner's approval as usual.
+- decided by the lead (ADR 0014, 2026-12-11; ADR 0095 addendum points 5 and 6): `DAILY_JOB_CALL_CAP` (1 to 800, unset or invalid = 10); dev 40 on the API function (`STAGE_SETTINGS.dev.dailyJobCallCap`), prod unset (10) until reviewed. A coffee or roaster of the prepared list that cannot be read is dropped (the list is shorter); 503 only when nothing can be served.
+
+### M7-T155 iOS: the Test 100 row forgets the coffees tested on this phone (rule version 2, "Start over", counts line)
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (added 2026-12-11, owner's phone report: "No coffees left to test." after the server flags were wiped; branch `task/m7-t155-bulk-reset`, ios-engineer; unit tests of the touched areas on the Mac, no UI run)
+- owner: ios-engineer
+- decision: owner, 2026-12-11. The phone kept the coffees it had tested (`HighlightDayLedger.bulkTried` and the daily `tried` set), so after the server's flags were wiped the row still skipped them all.
+- fix: `HighlightDayLedger.ruleVersion` (2) in the existing `UserDefaults` storage (`cupmark.highlight.rule`). When the stored version is older, the ledger clears `bulkTried` and `tried` once and stores the version. `startOver()` clears both lists (not the reports already sent). The Test data row gets a second button "Start over" (de "Von vorn beginnen", `test-data-look-start-over`), 44pt target, only when not running. A run that found candidates and skipped all of them says "All offered coffees were already tested on this phone. Tap Start over to test them again."; a run with nothing offered keeps "No coffees left to test.".
+- counts: after each run the row shows "Server offered N coffees, M already tested on this phone, K new." (`test-data-look-counts`, numbers only). A failed fetch shows the failure text (`test_data.look.failed`) instead of the finish line. `HighlightBulkTest` publishes `offered`, `alreadyTested`, `newCount`, `fetchFailed`.
+- look log (M7-T155, owner 2026-12-11): a "Copy log" button on Test data copies one plain-text log to the clipboard (in memory, session-long, at most 300 lines, ids and numbers only). Nothing is sent or stored; the copy is the owner's own tap. See ADR 0091 addendum.
+- open: reports sent today for a coffee stay in the day's reported set, so a re-test on the same day does not send that coffee again. Owner decision if needed.
+- no contract change, no server change, no new UserDefaults file, the 100 limit unchanged.
+- acceptance:
+  - The rule version clears the tried ids once and then keeps them (`HighlightLookReportsTests.testTheRuleVersionClearsTheTriedIdsOnceAndThenKeepsThem`).
+  - Start over clears both lists and keeps the reports (`testStartOverClearsTheTriedIdsButNotTheReports`, `testStartOverResetsTheRowAndTheRowTestsAgain`).
+  - The message variants: all already tested, nothing offered, something left (`testNothingOfferedIsNotAllAlreadyTested`, `testSomethingLeftIsNotAllAlreadyTested`), the counts (`testTheCountsAreWhatTheServerOfferedAndWhatThePhoneSkipped`), a failed fetch (`testAFailedFetchIsReportedAsAFailureNotAsNoneOffered`).
+  - The 100 limit holds (`testTheRowStopsAtOneHundredAndReportsEachCoffeeOnce`).
+
+### M7-T154 iOS: a bag look that cannot run is not a stock bag for good; a failed outline request is the fallback look; a good look needs a photo label; a "Bag looks" counter row on Test data
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (added 2026-12-11, owner's phone report on build 107 and owner decision of the same day; branch `task/m7-t154-look-errors`, ios-engineer; unit tests of the touched areas on the Mac, no UI run)
+- owner: ios-engineer
+- decision: owner, 2026-12-11. A Highlight card for "Halbstarker Entkoffeiniert" (a pack photo on white) still wore the stock bag with a plain label, and its raw photo stayed on the Highlight, although a fallback look counts as poor (M7-T152, M7-T149). Cause: `BagLookMaker.make` returned nil (the "could not run" path) for a mask request that threw, so no fallback was made; `NewTodayLooks` then left the card visible and retried it every 60 seconds forever, and `BagLookLibrary` kept the stock bag until a restart. Added at the owner's request the same day: a colours-only look (outline found, no front) counts as poor, too (ADR 0095 addendum).
+- fix: `BagLookMaker.run` returns the record and the stage that went wrong (`BagLookStage`). A throwing `vision.mask` is no outline: the fallback look, stage `visionError(code:)`, logged with the error's domain and code only. The fallback no longer returns nil for picture-specific failures: a pixel or crop failure gives the empty, poor record (`stage` pixels or crop). Nil (could not run) only for a picture that does not decode (`decode`) and a missing bag art (`art`); a bag that cannot be tinted or encoded is the empty poor look (`pixels`, owner review 2026-12-11). `NewTodayLooks` counts the tries that could not run per picture: after `BagLookDiagnostics.couldNotRunLimit` (3) the card is hidden for the session (`gaveUp`), with no report to the server. `BagLookLibrary` keeps the stock bag after three tries, until `retryFailed()`. A look is good only with an outline and a photo label (`NewTodayLooks.verdict`, `load`): a colours-only look is drawn, but poor (hidden, reported poor). `HighlightBulkTest` reports only a verdict (a failed read or a could-not-run work is not reported, M7-T149), as the idle tester does.
+- diagnostic: `BagLookDiagnostics` (in memory, `@MainActor`, shared) counts the pictures read and not read, the looks made clean, fallback, poor and could-not-run, and the last stage that went wrong. The Test data screen shows it in one read-only row "Bag looks" (`test-data-looks`). Gated like the other test rows (`TestDataGate`), removed with M7-T145. No persistence, no picture, no name, fixed text only.
+- no contract change, no server change, no new storage; the look record version is unchanged (a record made before this stays as it is).
+- open: how the fallback looks on a phone is not verified on a device; the owner reads the "Bag looks" row after a build and reports it.
+- acceptance:
+  - A throwing outline request gives the fallback look, counted as poor (`BagLookTests.testAFailedOutlineRequestGivesTheFallbackLook`, `NewTodayLooksTests.testAFailedOutlineRequestGivesTheFallbackLookAndCountsPoor`, `BagLookTests.testAFailedRequestKeepsNothingAndTheBagLooksAsAlways` for a picture that does not decode).
+  - A fallback crop that cannot be cut is the poor, empty record, not nil (`BagLookTests.testAWindowThatCannotBeCutIsTheCropStage`).
+  - Three tries that could not run hide the card for the session without a report (`NewTodayLooksTests.testThreeTriesThatCannotRunHideTheCardWithoutAReport`), and the library keeps the stock bag after three, also across `retryFailed()` (`BagLookTests.testAMakeThatCannotRunIsTriedAgainOnlyAfterThePauseAndStopsAfterThree`).
+  - A colours-only look is drawn and poor, hidden from the Highlight (`NewTodayLooksTests.testAColoursOnlyLookIsDrawnButPoorAndHidden`); a look with a label is good (`testALookWithALabelIsGood`).
+  - The counters follow the pictures (`NewTodayLooksTests.testTheCountersFollowThePictures`).
+  - What's new release 10 (`whats_new.r10.line1`, `line2`, English and German in the String Catalog; the diff check asked for it).
+  - Side effect to check on a phone: `NewTodayLooks.visible` is also used by the New today section, so a colours-only card leaves that section too, as a poor card already did (M7-T149).
+
+### M7-T152 iOS: a bag whose package outline is not found gets a fallback look (the whole picture as its label, in a colour from the picture), which still counts as poor for the Highlight
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (added 2026-12-11, owner decision of the same day; branch `task/m7-t152-look-fallback`, ios-engineer; unit tests of the touched classes on the Mac, no UI run)
+- owner: ios-engineer
+- decision: owner, 2026-12-11. When the maker cannot find the package's outline (no Vision mask, or a mask area outside `BagLookMaker.packageAreaRange`, e.g. a pack on white or a small pack on a dark square), the shelf, the coffee page and the roaster's bags show a fallback look instead of the stock bag and name label. The Highlight still counts the fallback as poor, so only a picture with a clean outline counts as good for the Highlight and for the server's report.
+- fix: `BagLookMaker.fallback` samples the picture (96 cells), takes the border colour as the mean of its edge, and marks the cells at least `farDistance` (0.12) away from it as the package. Fewer than 2 % of the cells is a uniform picture: the empty record, as before. Otherwise the palette comes from those cells (`PackageColours.palette(of:include:)`), the label is the box around them cut to the label's shape (`labelWindow`), and the bag takes the colour as usual. `BagLookRecord.fallback` (additive, optional) marks it and `BagLookRecord.currentVersion` is 2, so cached poor records are made again. `BagLook.isFallback` draws it like a look; `NewTodayLooks` puts a fallback in `poor` and settles it as poor, so `visible`, `verdict` and the report treat it as poor. A fixed-text log names the failing stage and the package share, never the picture.
+- no contract change, no server change, no new storage; `BagLabelCheck` (the capture note on the label photo) is unchanged.
+- open: how the fallback looks on a phone (the whole picture on a white or dark square) is not verified on a device.
+- acceptance:
+  - A white-background picture and a dark-square picture with no outline give a fallback look with a bag and a label; a uniform picture gives no look (`BagLookTests.testAPictureWithoutAnOutlineGivesTheFallbackLook`, `testADarkSquareWithASmallPackageGivesTheFallbackLookInThePackagesColour`, `testAUniformPictureGivesNoLookAndThatIsKept`, `testTheFallbackColoursAreThoseAwayFromTheBorder`, `testTheFallbackWindowHasTheLabelsShape...`).
+  - A package with a clean outline is not a fallback (`BagLookTests.testAPackageWithAnOutlineIsNotAFallback`).
+  - The shelf shows the fallback look and keeps it (`BagLookTests.testAFallbackLookIsShownOnTheShelfAndKept`).
+  - A fallback is drawn but reported poor and hidden from the Highlight (`NewTodayLooksTests.testAFallbackLookIsDrawnButCountsAsPoor`, `HighlightLookReportsTests.testAFallbackLookIsTriedAndReportedPoor`).
+  - What's new release 8 (`whats_new.r8.line1`, `line2`, English and German in the String Catalog, the text says Highlight, never "title screen").
+
+### M7-T149 iOS: the Highlight of the day leaves out a prepared coffee whose look is poor on this phone; why package photos on white get no look
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (added 2026-12-11, owner's phone report on the Pink Bourbon Anaerobic and EL ENCANTO cards; branch `task/m7-t149-look-rejects`, ios-engineer; unit tests of the touched area on the Mac, no UI run)
+- owner: ios-engineer
+- cause: `BagLookMaker.make` makes no look (a poor one) when the foreground mask finds no package or an area outside 0.08 to 0.95 (`PackageVision.liveMask` finds no subject on a white pack on a white photo). The Highlight kept every prepared card whatever its look, so the card showed the raw photo on the stock bag. A failed picture read or a maker that could not run was reported to `look_result` as poor (a flag flip from a network error).
+- fix: a poor verdict hides the card for the rest of the session on this phone (`NewTodayLooks.visible`, prepared and candidate cards alike; the section hides when none is left); a card that is pending or whose picture did not load stays; only a maker verdict is reported (`NewTodayLooks.load`, `HighlightIdleTester` through `verdict`).
+- open: the maker's rejection stage on a white pack is not verified on a device; a debug log of the stage would settle it. A poor flag from the server (not from this phone) is still shown until the next day's list.
+- acceptance:
+  - A prepared Highlight card whose look settles poor is hidden; pending, failed-read and good cards stay (`NewTodayLooksTests.testAPreparedCardWhoseLookIsPoorLeavesTheShelf`, `testAPreparedCardWhosePictureDidNotLoadStaysOnTheShelf`, `testAPreparedCardWithAGoodLookStaysOnTheShelf`, `testWhenEveryPreparedCardIsPoorNothingIsVisible`).
+  - A failed read or a maker that could not run is not reported to `look_result` (`NewTodayLooksTests.testAPictureThatDidNotLoadIsNotReportedAsPoor`, `testWorkThatCouldNotRunIsNotReportedAsPoor`, `HighlightLookReportsTests.testAPictureThatDidNotLoadIsNeitherReportedNorCounted`).
+  - What's new release 7 (`whats_new.r7.line1`, `line2`, English and German in the String Catalog; the text says Highlight, never "title screen"). Note: release 6 (PR 569) is not on main yet, so the release numbers skip 6 and `scripts/check-whats-new.mjs` numbering fails until it lands.
+
+### M7-T153 Backend and contract: the Highlight is global (candidates of every country, a global default list)
+- status: done (2026-12-24 backlog tidy: merged) was: in-review (added 2026-12-11, owner request; backend and contract only, no PR; branch `task/m7-t153-global-highlight`)
+- owner: backend-engineer (contract text by the lead)
+- depends: M7-T146, M7-T150, M7-T151, ADR 0095 addendum (2026-12-11, M7-T153)
+- why: the "Test 100 coffees" row stopped at 18 of 18 because the look candidates were German lots only (about 30 of the newest 1,000 are German). The owner wants the Highlight for all countries.
+- acceptance:
+  - Look candidates: offered coffees with a picture and no flag, of every country, newest first, ties by id, at most `look_limit`; the pick of the day is unchanged (German, ADR 0073).
+  - The daily job writes a global list from all good flags (one per roaster, FNV-1a of `cupmark-highlight|global|<date>|<id>`), besides the country lists; the replace (M7-T151) writes it too.
+  - `GET /catalogue_daily` with no `country_id` serves the global list; a country with a list serves it; a country without one falls back to the global list, not Germany. Response shape unchanged; no field added, so no version bump (contract descriptions updated).
+  - Source calls unchanged in number (at most five page calls a day, shared with the pick).
+  - Vitest: candidates across countries, ordering, flagged excluded, limit; global list from several countries, one per roaster; country list wins; fallback to global; replace writes the global list; a report on a non-German coffee stores its country; the pick unchanged (`backend/test/coffeedb/global-highlight.test.ts` and the updated highlight, candidate and job tests).
+  - Dev only: an invoke event of exactly `{"wipe_phone_good": true}` deletes the flags the phones set as good (never operator or poor flags), logs the count, runs no job; prod is `wipe-ignored`. Infra: one `TableWipe` statement (`dynamodb:DeleteItem`, same table, LeadingKeys `CDB#HIGHLIGHT*`) on the dev job role only; a dev `cdk deploy` is needed. A dev replace clears the list of every scope with no pick left (day index `CDB#HIGHLIGHTDAY#<date>`, ADR 0095 addendum point 10). Invoke: `aws lambda invoke --function-name cupmark-dev-highlight-daily --cli-binary-format raw-in-base64-out --payload '{"wipe_phone_good":true}' --profile cupmark-operator out.json`.
+  - `npm test` and `npm run lint` in backend, `npm test` in contracts pass; `npm test` and `npm run lint` in infra pass. iOS follow-up: regenerate `ios/Cupmark/Generated/API.swift` (`node scripts/generate-ios-api.mjs`, the CI check fails until then); the app's own default (its device region) needs no change.
+
+### M7-T151 Backend: a manual replace of today's Highlight lists on dev (invoke event)
+- status: done (2026-12-24 backlog tidy: merged) was: in-review (added 2026-12-11, owner request; backend only, no PR until the owner asks; branch `task/m7-t151-highlight-replace`)
+- owner: backend-engineer
+- depends: M7-T146 (the job), ADR 0095 addendum (2026-12-11)
+- why: the owner invokes `cupmark-dev-highlight-daily` by hand after the pool changes; the day's list already existed, so the write-once run wrote nothing.
+- acceptance:
+  - An invoke event of exactly `{"replace": true}` overwrites today's list of each country and logs `replaced: <n>`; the scheduled event (`{}`) keeps the write-once rule.
+  - Replace is honoured on the dev stage only (stage from `TABLE_NAME`); on prod it is ignored and logged as `replace-ignored`; any other payload is ignored.
+  - No new resource, no IAM change (PutItem already granted to the job).
+  - Vitest: scheduled event write-once; replace on dev overwrites and counts `replaced`; replace on prod ignored; unknown shapes ignored (`backend/test/handlers/highlight-daily.test.ts`).
+  - `npm test` and `npm run lint` in backend pass.
+- invoke (dev): `aws lambda invoke --function-name cupmark-dev-highlight-daily --cli-binary-format raw-in-base64-out --payload '{"replace":true}' --profile cupmark-operator out.json`
+
 ## M8 Own coffee database
 
 ### M8-T0 Review: what of M7 (CoffeeDB) is still wanted beside the own database
@@ -4409,6 +4887,49 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - Deciding a submission (accept through the entry save, reject) deletes every version of its photos after any promoted copy is made (ADR 0069 point 8; test with the S3 fakes).
   - Tests: `backend/test/admin/curated-entries.test.ts`.
 - note (2026-12-09, backend-engineer, branch `task/m8-t10-curated-backend`): built, waits for review. Four write routes with dry-run twins (`/admin/curated_makers`, `/admin/curated_entries`, `/admin/curated_publications`, `/admin/contribution_rejections`) and five reads (`/admin/contributions`, `/admin/unverified_beans`, `/admin/photos/{photo_id}`, `/admin/curated_makers`, `/admin/curated_entries`). Judgement calls: (1) `picture_photo_id` is 400 until M8-T11; `capture_image_id` is not served. (2) The server picks no field; an entry save takes every value from the body. (2b) A draft's barcode is kept only in its `CURATED_ENTRIES` item; the bean holds no barcode and there is no `BARCODE#` pointer until publish, which claims it in the same transaction (409 if taken meanwhile; a save is 409 if another bean or draft has the code). (2c) The name's trim happens in the store before the code points are counted (ADR 0069 point 4), but the contract's `maxLength` counts the raw string, so an 80-point name with a trailing space is 400 at the schema; fixing that needs a contract change (contract-keeper, new task) because a `maxLength` cannot trim. A decided submission's `photoIds` is cleared. A cursor whose id is no longer in the list is 400. The publish raises the bean's `vocabularyVersion` to the entry's if higher (commented in code). (3) A new entry is a bean with the status `draft` (404 in every app answer, not shelvable); draft entries live in the `CURATED_ENTRIES` partition. (4) A maker rename changes the maker name of up to 40 published entries in one transaction (tested); more is 400. An entry whose draft has unpublished changes keeps revision above published revision through a rename (both go up by one). (5) The photos of a decided submission are deleted after the transaction, best effort (the write stands, the log says `PhotoDeletionIncomplete`); with photos to delete and no photo store the write is 500 and nothing is written. (6) The admin Lambdas now reach S3 through `images/admin-photo-store.ts`: M8-T15 and M4-T50 must grant GetObject on `contributions/`, `labels/` and `catalogue/` to the read function and list-versions plus delete (object and version) on `contributions/*` to the write function. (7) The item layout of a submission and the prefix `contributions/` are provisional; M8-T13 writes the matching items with `CuratedStore.newContributionItems`. (8) A label photo completed before this change has no `gsi1` key and is not found by the photo route. (9) The integration test against DynamoDB Local is unrun here (port 8000 is taken). (10) Existing structure tests were changed on purpose: route counts, the S3 import allowed for `admin-photo-store.ts`.
+
+### M8-T8 Backend: curated entries storage and revision
+- status: done (2026-12-24 backlog tidy: merged) was: in-progress (built on branch `task/m8-t10-curated-backend`, waits for the reviewer)
+- owner: backend-engineer
+- batch: backend-1
+- depends: M8-T1
+- implements: ADR 0060; M8-T1's ADR; `docs/design/own-coffee-database-proposal.md` (Data model and precedence; Pictures and updates); docs/05 Data model
+- acceptance:
+  - `backend/src/repository/` stores the bean's `curated` group (product name, maker, picture id, revision) apart from `open_food_facts`, `operator_attributes` and the CoffeeDB fields, tagged with its source as the contract says; a curated entry without a barcode is stored as M8-T1 settles. Only the repository writes it (structural test, as for the `CDB#` prefix).
+  - Every write raises the revision by one on the condition of the revision it read; a stale write is refused (test). A new picture always gets a new image id; no image id is reused.
+  - Name and maker follow ADR 0069 point 4: ends trimmed, NFC; empty text, text over the contract's limit (counted in code points) and any control character are refused with 400, never removed or cut (unlike Open Food Facts text, `backend/src/openfoodfacts/text.ts`); never logged (test of the log lines).
+  - Nothing is read from the `open_food_facts` group or from CoffeeDB data to write `curated` (test; proposal, Licences; ADR 0061).
+  - The nightly job still takes community numbers from `operator_attributes` only: its tests pass unchanged, plus one with a curated bean.
+  - Tests: `backend/test/repository/curated-store.test.ts`, `backend/test/integration/curated-store.test.ts` (DynamoDB Local). docs/05 Data model updated.
+- note (2026-12-09, backend-engineer, branch `task/m8-t10-curated-backend`): built, waits for review. `repository/curated-store.ts` (reads and write plans; the only builder of the keys `CURATED_MAKERS`, `CURATED_ENTRIES`, `CONTRIBUTION#`), `repository/curated-text.ts` (the text rule: trim, NFC, refuse; 80 and 60 code points), the bean's `curated` group in `BeanItem`/`beanOf`, bean status `draft` (404 for users, not shelvable; `visible()` and `#beanUsable` follow). One revision counter per entry, every write conditional on the revision it read. Judgement calls: a draft lives in `CURATED_ENTRIES` (one small partition), not in the bean; `curated.revision` is the revision at publish; a new picture takes an id from `mintImageId()` and the entry refuses the current id again (the S3 copy is M8-T11). Tests: `test/repository/curated-store.test.ts` (33), `test/aggregation/curated-bean.test.ts` (nightly unchanged with a curated bean), `test/integration/curated-store.test.ts` (DynamoDB Local, not run here: port 8000 taken).
+
+### M8-T9 Backend: app reads follow the precedence
+- status: done (2026-12-24 backlog tidy: merged) was: in-progress (built on branch `task/m8-t10-curated-backend`, waits for the reviewer)
+- owner: backend-engineer
+- batch: backend-1
+- depends: M8-T8
+- implements: ADR 0060; ADR 0061 addendum of 2026-12-04 (order of precedence); M8-T1's ADR (precedence per field)
+- acceptance:
+  - `GET /barcodes/{barcode}` and `GET /beans/{bean_id}` (also as the pull calls it) carry the `curated` group of a published entry with its revision; an unpublished entry or a pending submission is in no app answer (table test).
+  - Every shelf entry the server answers (`GET /shelf`, `GET /shelf/{shelf_entry_id}`, the `POST` and `PUT` answers) carries `curated_revision` of its bean's published entry, read with one eventually consistent `BatchGetItem` per page whose `UnprocessedKeys` are retried with backoff until answered or the request fails (ADR 0069 point 7); absent when there is none (test, including after an unpublish).
+  - The groups stay apart in the answer; where M8-T1 has the server pick a field, it follows the order per field (name and maker: CoffeeDB, own database, Open Food Facts; properties: CoffeeDB mapping, operator, user picks; picture: operator, Open Food Facts copy). The person's own values (ADR 0052, 0058) stay on the phone. One test per field.
+  - A curated value never replaces a CoffeeDB value (test with a bean made from a catalogue coffee).
+  - Tests: `backend/test/api/curated-reads.test.ts`; the existing tests of `catalogue.test.ts` and `catalogue-coffees.test.ts` pass unchanged. docs/05 Barcode lookup updated.
+- note (2026-12-09, backend-engineer, branch `task/m8-t10-curated-backend`): built, waits for review. `Repository.curatedRevisions` (one `BatchGetItem` per 100 distinct beans, projection `pk, curated.revision`, unprocessed keys retried up to 8 requests with a jittered wait, then `CuratedRevisionsUnavailableError`, 500); the shelf resource joins `curated_revision` on list, get, create and replace. Judgement calls: the server picks no field, so "one test per field" checks that each source stays in its own group (the order is the app's, M8-T20); `visible()` also drops a stray `curated` from a catalogue-coffee bean; a draft bean is 404. Tests: `test/api/curated-reads.test.ts` (22); the existing catalogue tests pass unchanged.
+
+### M8-T11 Backend: pictures of curated entries
+- status: done (2026-12-24 backlog tidy: merged) was: in-progress (built on branch `task/m8-t11-curated-pictures`, waits for the reviewer)
+- owner: backend-engineer
+- batch: backend-1
+- depends: M8-T10
+- implements: ADR 0060; ADR 0011, 0016; proposal, Pictures and updates and Licences; M8-T1's ADR
+- acceptance:
+  - An admin sets an entry's picture only by promoting a photo of a contributor's submission (ADR 0069 point 6; a label photo is refused, 404): the server copies the stripped photo (D12) under a new image id to `catalogue/` in the photo bucket, one size only; a photo with a long edge over 1600 px is refused (409), read from the JPEG header, with no resizer and no new dependency. Only then is the image id set on the entry with a revision raise; dry run, confirm and audit as M8-T10.
+  - `GET /catalogue_images/{image_id}` serves it with the existing headers (test).
+  - No Open Food Facts image is ever copied into `curated` (test; proposal, Licences).
+  - What happens to a picture taken by a contributor who deletes the account follows M8-T1 (test in M8-T13).
+  - Tests: `backend/test/admin/curated-pictures.test.ts` with the fakes of `backend/test/s3-fakes.ts`.
+- note (2026-12-09, backend-engineer, branch `task/m8-t11-curated-pictures`): built, waits for review. `AdminWriteRepository` takes `pictures` (read plus `putCuratedPicture`); `#entryPlan` checks the source at dry run and confirm, `#applyPlan` copies before the transaction. `jpegDimensions` in `images/jpeg.ts`. Judgement calls: (1) a photo over the 1 MB catalogue limit, not a JPEG of the accepted kind, or over the 4 MB admin read limit is 409 as well; (2) an unreferenced copy can remain if the transaction then loses a race (no delete grant in `catalogue/`); (3) no contract change (the 404 and 409 were already in `admin.openapi.yaml`); (4) the account-deletion line stays with M8-T13; (5) infra: the admin write function needs `PutObject` on `catalogue/*` (M8-T15). The old test that `picture_photo_id` is 400 was replaced.
 
 ## Later ideas (not planned, not scheduled)
 
@@ -4983,6 +5504,93 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - In the method view: per step and for the hero a photo area (choose a file or take a photo with a file input, no media stream, replace, remove), the page resizes in the browser to a long edge of at most 1600 px as JPEG, asks for the upload target, posts to storage, calls `complete`, and shows the stored picture through the operator read route; the hero area marks the shipped picture as "AI placeholder" until the operator replaces it; status shows photo yes or no and "in draft" until published; a reminder line (no faces, no brand marks, no screens). Failures show plain words and keep the draft.
   - Tests: resize output type and size limit, the upload sequence with the fake API (target, post, complete), replace and remove update the status and the preview, a failed upload keeps the previous photo, the preview shows no picture for a step without a photo.
 
+### M10-T5 iOS: the tutorial screen
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (built 2026-12-12 in batch ios-tutorials; unit tests and the UI test are written, the Mac run is pending; ADR 0082 as amended by ADR 0092)
+- owner: ios-engineer
+- batch: ios-tutorials
+- depends: M10-T4, M10-T1
+- implements: ADR 0082 as amended by ADR 0092
+- acceptance:
+  - A generic tutorial screen driven by the reference file and the method id: step card with the text and, only where a step has one, the picture, swipe or Next, progress dots, a Close button; the picture is decorative for VoiceOver (the step text is read); Dynamic Type: the picture shrinks, the text wraps and scrolls; Reduce Motion respected; strings en and de through the catalogue (the shipped fallback). A step with no photo draws no picture and keeps no empty space; the method's hero picture (shipped asset, M10-T4) shows on the first card only (ADR 0092 point 7). The screen reads its content through one small model (`TutorialContent`: step id, text en and de, optional photo reference, optional hero reference) built here from the shipped file only; the server content joins it in M10-T22. Pure model tests (step order, first and last step, a method without a tutorial gives none, a step without a photo has no picture, the hero only on the first card).
+
+### M10-T6 iOS: the "How to brew" entry in the brew form
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (built 2026-12-12 in batch ios-tutorials; the How to brew button and its UI test are written; tap counts in the PR; the Mac run is pending)
+- owner: ios-engineer
+- batch: ios-tutorials
+- depends: M10-T5
+- implements: ADR 0082
+- acceptance:
+  - After a method is chosen, the brew form shows "How to brew" (a button of at least 44 pt) that opens the tutorial of that method; changing the method changes the tutorial; a method without a tutorial hides the button; nothing is saved or sent by opening it; the repeat-brew path and the Save button take the same taps as before (count in the PR). Where the person's recipe has amounts (dose, water), the matching steps show them (display only).
+  - UI test: choose a method, open the tutorial, go to the last step, close; the brew can still be saved. Existing brew UI tests pass unchanged.
+
+### M10-T7 iOS: the tutorials for all methods
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (built 2026-12-12 in batch ios-tutorials: the 13 hero pictures, 487,725 bytes at 800 px; the generated data and the catalogue entries; the Mac run is pending)
+- owner: ios-engineer
+- batch: ios-tutorials
+- depends: M10-T6, M9-T6
+- implements: ADR 0082 as amended by ADR 0092
+- acceptance:
+  - The texts and reference entries of every method of vocabulary v7 are in the app as the shipped fallback (catalogue entries generated from `tutorial-texts.v1.json`), including the machine methods, and the hero picture of every method is in the asset catalogue; a test fails if a method id has no tutorial or no hero, or a hero name points to a missing asset. The app size effect is measured (about 1 MB expected) and written in the PR; the colour, accessibility and string audits pass.
+
+### M10-T8 iOS: audits and docs for the tutorials batch
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (built 2026-12-12 in batch ios-tutorials: docs/04 brew log updated, art README filled in; the Mac run of the smoke set is pending)
+- owner: ios-engineer
+- batch: ios-tutorials
+- depends: M10-T7
+- implements: ADR 0082
+- acceptance:
+  - docs/04 (brew logging) and the design notes updated (shipped texts and heroes; the server part follows in M10-T22 to T25); Sources lists the picture tool as the art's origin only if the rights statement says so; the privacy texts need no change (state why in the PR). Mac: the `ios` job and the UI run (smoke set, `scripts/local-check.sh --ui-smoke`, ADR 0075) for the batch.
+
+### M10-T18 Infra: the tutorial functions, routes, prefix and the switch (dark)
+- status: done (2026-12-24 backlog tidy: merged) was: in-review (2026-12-14: built and tested offline, no guardrail change needed; done when the `cdk diff --no-lookups` against the deployed dev stack is shown in the PR by the lead with the dev profile, then deployed with M10-T21)
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M10-T12, M10-T14, M10-T15, M10-T16, M10-T17, M11-T10
+- needs: human only if `cdk diff` shows that the permission boundary of the deploy role must be widened for the two new roles; then the owner applies the guardrail change (`scripts/aws/apply-guardrails.sh`) before the deploy (M10-T21), and a `human` issue says exactly which statement.
+- implements: ADR 0092 points 8 and 9; CLAUDE.md invariants 5, 6, 9
+- acceptance:
+  - A function `cupmark-<stage>-admin-tutorials` and its admin routes on the existing admin API behind the operator authorizer only (template test: none on the app authorizer): own role with the tutorial items, `s3:PutObject` and `s3:GetObject` on `uploads/operator/*` and `tutorial/*`, no delete, no listing; reserved concurrency (no provisioned), a log group with retention set.
+  - A function `cupmark-<stage>-tutorials-read` serving `GET /tutorials` and `GET /tutorial_pictures/{picture_id}` on the app API behind the app authorizer; own read-only role (the tutorial items, `s3:GetObject` on `tutorial/*`); the SSM standard parameter `/cupmark/<stage>/tutorials-enabled` created off in every stage, readable by both functions only.
+  - The photo bucket's CORS for the admin origin already allows the staging POST (ADR 0088); no new bucket, no CloudFront, no `sharp`. Template tests: no NAT, no VPC, no WAF, no fixed-fee resource, `cupmark-` names and `project=cupmark` tags, the existing routes, roles and pools unchanged, no resource of another project referenced. `cdk diff` is shown in the PR. `cdk synth` and `npm test` in `infra/` pass. Not deployed. docs/05 components and docs/06 cost lines (estimates) updated.
+
+### M10-T22 iOS: read the tutorials from the server, cache them, fall back to the shipped texts
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (`TutorialStore`, `TutorialServerContent`, `APIClient.tutorials`; unit tests in `TutorialServerTests`)
+- note: not tried against a real server: M10-T21 (the dev deploy and the dev switch) is still blocked, so only the fake client and the stub were used.
+- owner: ios-engineer
+- batch: ios-tutorials-2
+- depends: M10-T21, M10-T7
+- implements: ADR 0092 point 7
+- acceptance:
+  - A small client for `GET /tutorials` (generated types) and a cache of the last answer and its revision as a file in the app's cache directory (not the store, not synced, excluded from backup; no store schema change): opening a tutorial shows the cached or shipped content at once and asks the route in the background with the cached revision as `If-None-Match`, at most once an hour and only when a tutorial is opened; 200 swaps in the new content, 304 keeps the cache, `available: false`, an error, offline, a different `contract_version`, or an unknown method or step all keep the shipped content (an unknown step is ignored; no crash). Server text replaces the shipped text per step and language; a missing language falls back to the shipped one. The app sends no user data and no id of the person beyond the token.
+  - Pure tests with a fake client: the merge, the hourly limit, 304, every failure keeps the shipped content, an old cache with an unknown step id, the tap count of the brew form unchanged. Strings through the catalogue; no force unwraps. Mac: unit tests and the smoke set.
+
+### M10-T23 iOS: step photos fetched lazily and hidden until they exist
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (`TutorialPictureStore`, `TutorialModel`; unit tests and a UI test of the unreachable server)
+- owner: ios-engineer
+- batch: ios-tutorials-2
+- depends: M10-T22
+- implements: ADR 0092 point 7
+- acceptance:
+  - A card whose step has a `photo_id` fetches `GET /tutorial_pictures/{id}` when it is about to show (and prefetches the next card), caches the file by picture id in the cache directory, and shows it above the text; while it loads, on a failure or offline, the card shows its text with no picture and no placeholder; a step with no `photo_id` shows no picture; the method's hero (the server's `hero_photo_id` if present, else the shipped asset) shows on the first card only. The picture is decorative for VoiceOver; Dynamic Type and Reduce Motion as in M10-T5. A new picture id replaces the old one on the next revision; the old file is removed from the cache.
+  - Pure tests with a fake client and a temporary directory (hidden without an id, hidden on a failure, cached after the first load, no second request for a cached id, hero precedence). UI test: open a tutorial offline: the text shows and the brew can still be saved. Existing tutorial UI tests pass.
+
+### M10-T24 iOS: audits and docs for the server-driven tutorials
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (docs/04 updated; the cache size of the 110 server pictures is an estimate until the operator has uploaded them, see the PR)
+- owner: ios-engineer
+- batch: ios-tutorials-2
+- depends: M10-T23
+- implements: ADR 0092
+- acceptance:
+  - The colour, accessibility and string audits pass; the privacy texts need no change (state why in the PR: only the token goes to our own server, nothing about the person); the app size (the shipped growth stays at about 1 MB against the 8 MB target) and the cache size of all 110 pictures (a download, not part of the app size) are measured and written in the PR; docs/04 (brew logging, the tutorial) updated. Mac: the `ios` job and the UI smoke set (`scripts/local-check.sh --ui-smoke`, ADR 0075) for the batch.
+
+### M10-T82 iOS: a picture for every tutorial step in the app bundle
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (built 2026-12-13; the Mac run of the unit tests and the tutorial UI tests is pending)
+- owner: ios-engineer
+- depends: M10-T7
+- implements: ADR 0092 addendum of 2026-12-13 (owner approved the AI step pictures that day)
+- acceptance:
+  - All 97 steps of `tutorials.v1.json` have a HEIC image set (long edge 960 px, quality 60) in the asset catalogue, made by `scripts/art/tutorials/build-step-assets.mjs`; the 13 hero image sets keep their names and are the final heroes; the total is under 3 MB. Every card shows its step picture (the hero on the first card as before); a step with no asset shows no picture and reserves no space; the picture is decorative for VoiceOver; no network. Tests: every step has an asset (Node and XCTest), a UI test that a card shows a picture, the accessibility audit at both text sizes. What's new release 30.
+
 ## M11 Operator shop capture and AI proposals
 
 ### M11-T1 ADR: operator shop capture and AI proposals
@@ -5465,6 +6073,72 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - acceptance:
   - App contract: `GET /lists` (authenticated, paged: list id, title, blurb, number of coffees, a `free` flag) and `GET /lists/{list_id}` (ordered catalogue bean ids only, the app resolves them through its normal catalogue reads); title and blurb read-only and marked as operator text per M12-T3; no score, count of raters or ranking field; `editorial: true` is constant. Admin contract: create, edit, publish and unpublish a list (dry run then confirm, operator-entered title and blurb bounded and marked, coffee ids as server ids, the operator may only add published catalogue coffees). Lint and tests as for M12-T5; version bump noted.
 
+### M12-T19 iOS: the trial month and the paywall lead with personal features
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (`PaywallFeatures.swift`, `PaywallFeaturesTests`; the paywall lists only the features the app has, see the PR)
+- owner: ios-engineer
+- batch: ios-appeal-1
+- depends: M12-T17, M4-T22
+- implements: ADR from M12-T17 point (b); docs/08 (paywall placement)
+- acceptance:
+  - The paywall and the trial banner list the personal features first and the community features after (a model test pins the order), in plain words, en and de; the paywall is still never shown at onboarding or in the logging flow (existing tests pass); where a free person meets a paid personal feature the sheet opens the same paywall, no new purchase path. No change to products, prices or the entitlement logic. StoreKit tests run on the Mac only (ADR 0055).
+
+### M12-T21 iOS: the dial-in model (pure)
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (`DialInRules`, `DialInAdvisor`, `DialInPhrases`; `dialin.v1.json` bundled and on the CI path list; `DialInAdvisorTests`)
+- note: with no earlier brew the order of the rules file `contracts/reference/dialin.v1.json` is the reference (M12-T20, ADR 0083 point e); a change is skipped when tried between two rated brews and the overall score went down (unrated brews are skipped).
+- owner: ios-engineer
+- batch: ios-appeal-1
+- depends: M12-T20, M9-T6
+- implements: ADR from M12-T17 point (e)
+- acceptance:
+  - A pure `DialInAdvisor`: from a rated brew and the person's earlier brews of the same bean and method it returns at most two ordered change ids from the reference file (what has already been tried and rated worse is skipped; with no earlier brew it returns the reference recipe's direction); nothing is written to a brew and nothing leaves the phone. Tests with fixed brews: too sour then finer or hotter, too bitter then coarser or cooler, a change tried before is not repeated, a method without rules returns none, a machine method never suggests a grind change.
+
+### M12-T22 iOS: the dial-in card after a rated brew (paid)
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (`NextTimeCard.swift`, `RatingResult.nextTimeChanges`; `NextTimeCardTests`, `RatingResultUITests` trial and free; the smoke set is the lead's)
+- owner: ios-engineer
+- batch: ios-appeal-1
+- depends: M12-T21, M12-T19, M4-T22
+- implements: ADR from M12-T17 points (b), (c), (e)
+- acceptance:
+  - After a brew is rated, a card "Next time" shows the advisor's changes in plain words (strings en and de) for a subscriber or a person in the trial; a free person sees one line that names the feature and opens the paywall (never in the middle of logging; shown after saving only). The card never changes the saved brew and never blocks the next step. The existing brew UI tests pass unchanged; a new UI test covers a trial user and a free user. Mac: the `ios` job and the touched UI tests.
+
+### M12-T24 iOS: coffee year and trends (paid)
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (`CoffeeYear.swift` pure model, `CoffeeYearModel.swift`, `CoffeeYearScreen.swift` with Swift Charts and VoiceOver summaries, the entry at the foot of Statistics: a NavigationLink for the trial and subscribers, one locked line that opens the paywall for a free person; the cost per cup is a range from the price band and the dose; `PaywallFeature.coffeeYear` is named now; `CoffeeYearTests`, `CoffeeYearUITests` passed on the Mac simulator; the phone check is the owner's)
+- owner: ios-engineer
+- batch: ios-appeal-2
+- depends: M12-T17, M12-T19
+- implements: ADR from M12-T17 point (g)
+- acceptance:
+  - A "My coffee year" screen reached from Statistics (the free statistics stay as they are): how taste shifted over months (the average per criterion per month from the person's own brews), the best bag per method, cups per month and cost per cup only where a price was entered; a pure model with fixed brews tests the months, a missing price and an empty year; subscribers and the trial see it, a free person sees the title and a locked line. Everything runs on the phone; Dynamic Type, VoiceOver summaries for charts, strings en and de.
+
+### M12-T25 iOS: the yearly review and a rating card as share images
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (`ShareCards.swift`: `YearReviewCard` and `RatingCard` hold only vocabulary labels, numbers and the catalogue's coffee and roaster name; `ImageRenderer` at a fixed width, cream on espresso, a small app-name mark, no link; `ShareLink` to the system share sheet on "My coffee year" and on the bag screen of a rated catalogue coffee (the rating card is free, the yearly review is inside the paid coffee year); `ShareCardsTests` (the fields of every model, the own name and maker never reach a card, a render smoke test) and `CoffeeYearUITests` (the share button) passed on the Mac simulator; no UI test opens the share sheet, and the bag's rating card has no UI test because no fixture bag is a rated catalogue coffee; the phone check is the owner's)
+- owner: ios-engineer
+- batch: ios-appeal-2
+- depends: M12-T24
+- implements: ADR from M12-T17 point (g); the research report (seeding raters: a share card)
+- acceptance:
+  - From the coffee year, the person shares a yearly review image (`ImageRenderer`, the system share sheet; nothing is uploaded and nothing is typed); and from a rated catalogue coffee a rating card image with the coffee and the person's own rating. Each image holds only vocabulary labels, numbers and the catalogue's own coffee and maker name; a test fails if the image model takes an own bag name, an own maker, a note or a photo (ADR 0058, 0044). No tracking link in the image; a small Cupmark mark only.
+  - Tests: the image model with fixed data (the fields it accepts), a render smoke test; strings en and de.
+
+### M12-T26 iOS: freshness reminders (paid)
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-14: Settings switch with 7, 14, 21 or 35 days, permission asked on turn-on, one local notification per open bag with a roast date at 09:00, generic text, cancelled on finish, delete, sign-out, account deletion and Remove local data; free people see the title and a locked line; unit and UI tests pass on the Mac; phone check of a real reminder open)
+- owner: ios-engineer
+- batch: ios-appeal-2
+- depends: M12-T17, M12-T19
+- implements: ADR from M12-T17 point (h)
+- acceptance:
+  - A switch "Freshness reminders" in Settings (off by default) with a closed choice of days after the roast date (for example 7, 14, 21, 35); turning it on asks the system permission then, not before; a local notification is scheduled per open bag that has a roast date and removed when the bag is finished or deleted; the text is generic ("A bag is at its best now", en and de) with no bag name; nothing is sent to the server and no offer ever appears in a notification (test over the strings). "Remove local data" and account deletion cancel them.
+  - Tests: a pure scheduler with a fake clock (the date for each choice, a bag without a roast date is skipped, a finished bag is cancelled), a fake notification centre; no UI test needs the permission dialog.
+
+### M12-T29 iOS: the first tutorial is free
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (`TutorialAccess.swift`: the free tutorial is the basic method the person brews most, ties by the vocabulary's order, a person with no basic brew gets the first basic method in the vocabulary's order, never the one in the picker (review); the brew form's "How to brew" stays, shows a lock and opens the plans for a free person; `TutorialAccessTests`, `TutorialUITests` free and trial, all six TutorialUITests passed on the Mac simulator; the phone check is the owner's)
+- owner: ios-engineer
+- batch: ios-appeal-2
+- depends: M12-T17, M10-T7, M12-T19
+- implements: ADR from M12-T17 point (d); ADR 0075
+- acceptance:
+  - The tutorial of the one free method opens for everyone; the others open for subscribers and trial users and open the paywall for a free person; the "How to brew" button stays visible everywhere and the repeat-brew path keeps its tap count. A model test pins which methods are free; existing tutorial tests pass.
+
 ## M13 Roaster outreach research
 
 ### M7-T108 iOS: a bag with a coffee picture looks like that bag everywhere, "New today" included
@@ -5521,6 +6195,619 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - One ADR "Design review quick wins" records, each as one decision with the lead's recommendation and the superseded part named: (a) Q1: the home Add Brew opens a form prefilled from the last brew of the target bag (extends ADR 0028; the blank form stays for a bag with no brew); (b) Q4: Brew Shot shows only in the 20 minutes after a brew and Add Brew shows the target bag as a second line; (c) Q5: a tap on a bag tile opens the bag screen, "Set as primary" lives on the bag screen (M2-T178) and as an accessibility action (reverses the tile menu of ADR 0041 in part); (d) Q6: the welcome sheet shows once after onboarding, stays reachable from Settings, has no "Do not show again" switch (people who already switched it off stay off); (e) Q9: the system location prompt appears only after a tap on the nearby tile (ADR 0045: same data, same consent, later moment); (f) Q7: the word table below.
   - `docs/04-specification.md` gets the word table (one word per action, en and de, with the retired variants listed): start a brew "Add Brew / Brew hinzufügen"; plans "Plans / Abos" (recommendation; the lead picks one German word and writes it); empty bag "Finished / Leer"; voice "Your / Deine" (recommendation); "home / Start" instead of "title screen / Startbildschirm" in user text; photos "Brew Shot" for the picture and "Gallery" for the list. It names the places this changes in `ios/Cupmark/Localizable.xcstrings`.
   - States for each decision the invariant check (1 to 9: none is touched) and that there is no cost. Docs only: `scripts/check-no-free-text.sh` passes.
+
+### M14-T17 iOS: a result moment after a rating
+- status: done (2026-12-24 backlog tidy: merged) was: in-progress (built on the Mac, waits for the reviewer)
+- note for the reviewer: RatingResult.swift holds the numbers, the 5 s close and the card; the community line shows only when the rating screen already has numbers, no new request. Tests: RatingResultTests (5), RatingResultUITests (2); BrewPathUITests and RatingStableLayoutUITests passed unchanged. Repeat path stays 4 taps, the card closes by itself.
+- owner: ios-engineer
+- batch: the app batch after ios-nearby (with M14-T21 and M2-T174; the limit stays six; moved 2026-12-08, M7-T121 to T125 go first)
+- depends: M14-T5
+- implements: review N1; M12-T22 (the dial-in card will use the same view, not built here); CLAUDE.md invariant 4 (community numbers only from the server rules)
+- taps: the repeat path stays 4: the card never needs a tap, it closes by itself after 5 seconds or by a swipe or a tap anywhere; with VoiceOver on it does not time out and has one "Done" button.
+- acceptance:
+  - After Save of a rating, a short card replaces the instant close: the overall score, "above/below your average for this bag by 0.4" (own numbers, on the phone), "brew number N of this bag", the community line only when the entitled community answer is already in memory on that screen (no new request, nothing stored, below the community threshold nothing is shown), and a "Done" button; no paywall, no offer, no ad on this card (logging flow).
+  - Tests: the text model (first brew of a bag, above, below, equal, no history), the auto-close timer with a fake clock, Reduce Motion path, VoiceOver path; a UI test saves and lands on the home screen with no extra tap required.
+  - Mac: one UI run for the batch (smoke set, ADR 0075).
+
+### M14-T21 iOS: onboarding on one page and a short consent page
+- status: done (2026-12-24 backlog tidy: merged) was: in-progress (built on the Mac, waits for the reviewer)
+- note for the reviewer: Two screens (intro and layered consent), full consent text unchanged behind info-onboarding-consent, agree control and stored profile unchanged; taps 3 to 2. OnboardingTests, OnboardingUITests (1), the onboarding audit and PaywallUITests pass. A lawyer-checklist entry was added (needs a human issue or a line in #37). The full text still says 5 people: that is M2-T186.
+- owner: ios-engineer
+- batch: ios-design-4 (2026-12-08: goes in the app batch after ios-nearby)
+- depends: M14-T10
+- implements: review N8; `Onboarding/OnboardingScreen.swift`; `docs/design/privacy-lawyer-checklist.md`
+- taps: onboarding 3 (Next, Next, Get Started) before, 2 after (Get started, then the consent page's Continue), plus the consent switch if the person wants it; first launch to first rated brew about 23 before, 21 after together with M14-T8.
+- decided (owner, 2026-12-07): yes, the consent page is three short lines with icons and the full text one tap away.
+- needs: human (only the lawyer-checklist entry, not a blocker; the owner's layout decision is made): the consent page is shown in a new layout (three icon bullets: what is shared, who sees it, what never leaves) with the full current text one tap away behind an (i); the meaning of the words does not change and consent stays off by default. A new entry in `docs/design/privacy-lawyer-checklist.md` records the layout change; the lead opens a `human` issue; the owner decides whether to ship it before the answer.
+- acceptance:
+  - Page one: three icon lines (log, private, offline) and "Get started"; page two: the consent page as above; the existing consent states and the Settings switch behave as before; strings en and de; the full old text is reachable.
+  - Tests: the page flow, consent off by default, consent on stores what it stored before; a UI test of the two-tap path; the audit tests pass.
+
+### M14-T40 iOS: the title screen in one column with four kinds of element
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (built 2026-12-09 on branch `task/m14-t40-title-column`; results in the pull request) (the optional head "Your collection" is decided: yes, owner 2026-12-09)
+- owner: ios-engineer
+- batch: alone, or with M14-T38 (same files; T38 first)
+- depends: M14-T39, M14-T20
+- implements: `docs/design/home-element-system.md`; ADR 0089 addendum of 2026-12-09
+- acceptance:
+  - Tokens: an enum `HomeColumn` holds `inset` 16, `contentPadding` 16, `cornerRadius` 16, `itemGap` 8, `blockGap` 24, `tileGap` 8 and the row's least height 52 (`@ScaledMetric(relativeTo: .body)` where it is used). The list's own side margin is 0 on the title screen; the rows place themselves. `ThemeSectionHeader` takes a corner radius (default unchanged, so no other screen changes).
+  - One view `HomeNavigationRow` draws every row that opens a screen: sync issues and bags to check (with their count), "Rankings and community numbers", "Your Brew Shots", "All bags"; "Your week" and "More Artisans" with the globe use the same plate, edges, radius and chevron (the 80 to 20 split and `ExploreRowParts` stay). `.headline` title, `ThemeRowIcon`, amber chevron, the whole row one target, label = visible title, no `.isLink`.
+  - Heads, rows, state cards, the tile row and the pills are as wide as the column; the three Highlight cards fill it; the nearby strips and the community shelf start on the column and scroll to the screen's edge on both sides. Every plate, card and tile on the screen has the one radius; only the title pills are capsules and the gear a circle.
+  - Nothing else changes: order of the blocks (ADR 0089), first-run screen, destinations, identifiers (`shelf-title`, `shelf-settings`, `shelf-sync-issues`, `shelf-pending-beans`, `trial-banner*`, `home-add-brew`, `home-cup-shot`, `home-your-week-header`, `home-your-week`, `nearby-*`, `home-explore-near`, `home-explore-browse`, `home-new-today-header`, `home-new-today-card`, `home-community-header`, `home-community-bag`, `home-explore-community`, `shelf-photo-gallery`, `shelf-all-bags`), strings (except the optional head below), store, sync, contract.
+  - The head (owner said yes, 2026-12-09): a head "Your collection" / "Deine Sammlung" (`home-collection-header`) over "Your Brew Shots" and "All bags"; one new string in the catalogue, en and de.
+  - Largest text and smallest phone as in the spec: at accessibility sizes a row's title wraps without a limit, the row with the globe becomes two rows, tiles and pills stack; on 375 by 667 nothing is cut and nothing but a strip scrolls sideways.
+  - Unit test `HomeColumnTests`: the token values; three tiles fill the column exactly at 288, 343 and 398 pt.
+  - Script test (`scripts/ios-scripts.test.mjs`): in the title screen's files `marbleRow(horizontal:` is called only with `HomeColumn.inset` or `0`, `themeCard(cornerRadius:` and `marblePlate(cornerRadius:` only with `HomeColumn.cornerRadius` (the gear's circle is the one named exception), and the title screen's rows use no `.cardRow()` or `.surfaceRow()`.
+  - UI test (frames against the window, 0.5 pt tolerance; in English, and once in German on the small phone): every head (`home-your-week-header`, `nearby-roasters-header`, `home-new-today-header`, `home-community-header`), every row (`home-your-week`, the plate around `home-explore-near` and `home-explore-browse`, `home-explore-community`, `shelf-photo-gallery`, `shelf-all-bags`) and Add Brew alone start 16 pt from the window's left edge and end 16 pt from its right edge; rows with a one-line title are equally high and at least 44 pt; the heads are equally high; the first `home-new-today-card` starts and the last ends on the column; the first `nearby-tile` starts on the column at rest and, after a swipe, a tile's frame reaches past the column to the window's edge. A head's accessibility frame is its plate. `HomeScreenUITests`, `SmallPhoneLayoutUITests`, `DenseListsUITests`, `NearbyUITests`, `NewTodayUITests`, `CommunityShelfUITests` and `AccessibilityAuditTests` pass without weakening what they prove.
+  - Docs in the same pull request: `docs/design/title-screen-look.md` (layers 4.1 to 6 and the token table) and `ios/README.md` ("Title screen") describe the new rows; `docs/04-specification.md` only if point 5 (the new head) is built.
+  - Mac: unit tests, the changed UI classes and the smoke set (ADR 0075). Then the owner's phone check: the lead opens a GitHub issue with the label `human` (edges line up; heads do not look like buttons; the rows that open a screen look alike; the strips run to the screen's edge; one look at the largest text size).
+
+### M14-T42 iOS: one icon view, seven families, one tint each (no new art)
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-09 on branch `task/m14-t42-icons-gaps`, batched with M14-T45; unit tests, the UI tests of the changed screens and the checks ran on the Mac, see the pull request; waits for the reviewer, then the owner's phone check in a `human` issue. For the lead: the licence note of `ios/README.md` was written for rows, so the nearby strip's coffeeDB tile and the roaster page header keep the roaster drum and an Apple Maps place keeps the bean until `CatalogueRowSource.markCoversStripTilesAndPageHeader` is turned on)
+- owner: ios-engineer
+- batch: alone, after M14-T40 (it touches the same rows: `HomeNavigationRow` takes `ThemeIcon(..., family: .row)`)
+- depends: M14-T41, M14-T40
+- implements: `docs/design/icon-system.md` sections 2, 3, 5 and 8; ADR 0032 addendum of 2026-12-09
+- acceptance:
+  - `ios/Cupmark/Theme/ThemeIcon.swift`: `ThemeIcon(_ source: ThemeIcon.Source, family: ThemeIcon.Family)` with sources `.art(Theme.Icon)` and `.system(String)` and families `row`, `inline(Font.TextStyle)`, `control`, `plate(PlateSize)`, `hero`, `source(CatalogueRowSource)` and `brand`; each family sets tint, size (`@ScaledMetric` relative to its text style) and cap as the design doc's table; the row family draws 24 pt in a 28 pt slot; `Theme.Icon` is an enum of the `Icon*` assets. `ThemeRowIcon`, `ThemeGlyph`, `ThemeBeanBadge`, the disc of `ThemeBeanFormHeader`, `ThemeMessageCard`'s picture, the icons of `TitlePillLabel` and `ThemePillLabel`, `CatalogueSourceMark` and `CatalogueRowSourceMark` draw through it (or are replaced by it).
+  - Assets: every `Icon*.imageset` has `"template-rendering-intent": "template"`; `IconAppBean` is renamed `BrandAppBean` and `LogoCoffeeDBMarkWhite` `BrandCoffeeDBMarkWhite` (the coffeeDB PNG byte for byte unchanged), both `original`; `IconBeanAmber` and `IconBeanCream` become `IconBean`, `IconStatistics` and `IconStatisticsCream` become `IconStatistics`, `IconScan` and `IconScanDark` become `IconScan` (the dead copies deleted); `Theme.Art.sizes`, `ThemeArtTests` and the image list of `scripts/ios-scripts.test.mjs` follow.
+  - New colour set `Amber` (light `#94560F`, dark `#E8942A`) as `Theme.amber`; the rating beans are `IconBean` templates in it, the empty bean `TextSecondary` at 35 %.
+  - Retints and replacements of the design doc's section 3: the gear and every header disc and badge cream (plate family); "Your Brew Shots", "All bags", the globe, the sync-issues row and every Settings row in the row family (caramel, one slot); every Settings row has an icon; the scan tiles use `IconScan` in the row family; message card SF heroes in the 40 pt hero frame; `cup.and.saucer` replaced by `IconCupShot`; one source tile (42 pt) on the nearby strip, the roaster page header, "More Artisans" and the pick lists; the one-meaning table applied (drum for More Artisans and Apple places, `arrow.clockwise` for repeat and retry, `bubble.left` for feedback, `IconAddBrew` for brew methods, `sparkle` for what's new, `text.book.closed` for sources). Before the coffeeDB mark is used on the nearby strip and the roaster page header, the lead confirms that the licence note in `ios/README.md` covers those places; if it does not, those two keep the drum and Apple places keep the bean.
+  - Accessibility: every family icon is decorative; the gear and the globe keep their labels and get `.accessibilityShowsLargeContentViewer`; brand marks `accessibilityIgnoresInvertColors()`; no accessibility label, identifier or string changes, and no new string.
+  - Script test (`scripts/ios-scripts.test.mjs`), each shown failing on a fixture: (a) outside `Theme/ThemeIcon.swift` and `Theme/ThemeArt.swift` no Swift file draws an `Icon*` or `Brand*` asset itself (`Image(` / `Image(decorative:` with `Theme.Art.icon`, `Theme.Icon`, or an `"Icon` / `"Brand` literal); (b) no `ThemeIcon(` expression carries its own `.foregroundStyle(` or `.frame(`; (c) every `Icon*.imageset/Contents.json` has the template intent and every `Brand*` set the original intent, and the test's brand list equals the `Brand*` sets on disk; (d) no image set name matches `^Icon.*(Amber|Cream|Dark|White)`; (e) in the title screen's files and `Settings/`, `Image(systemName:` appears only for chevrons.
+  - `scripts/check-ios-colours.mjs`: an `ICON_FAMILIES` list (family, tint, ground) checked at 4.5:1 in both appearances, and a test that fails when `ThemeIcon.swift` declares a family with no entry; new pairings `Amber` on `Surface` and on `FormBackground`; the cream plate glyph on opaque `Espresso` and on the marble plate (worst pixel) under their new labels; the amber disc and badge pairings removed; `ThemeColourTests` mirrors it. The system red delete icons stay the documented 3:1 exception.
+  - Unit test `ThemeIconTests`: each family's base size, text style, cap and tint token; the row slot is 28 at the default size.
+  - Docs in the same pull request: `docs/design/title-screen-look.md` (the icon rows of its tables and "The function icons" point to `icon-system.md`), `ios/README.md` (asset names).
+  - Mac: unit tests, the UI tests of the changed screens (`HomeScreenUITests`, `FirstRunHomeUITests`, `NearbyUITests`, `DenseListsUITests`, `AccessibilityAuditTests` and the UI test class that covers Settings) and the smoke set (ADR 0075). Then the owner's phone check: the lead opens a GitHub issue with the label `human` (title screen and Settings: every row icon the same colour and size, titles line up; no amber icon left except the rating beans and the Add Brew pill; gear and header discs cream; one size of source tile on the nearby strip; one look at the largest text size and with Bold Text).
+
+### M14-T43 Art and iOS: our own icon set, redrawn in one style (option A)
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (part 1 merged on main. Part 2 built 2026-12-10 on branch `task/m14-t43-icon-assets`: the 29 `Icon*.imageset` hold their approved SVG, template, vector data preserved, single scale, no PNG; `Theme.Art.sizes` and `ThemeArtTests` check each icon loads as a template; script test shown failing on fixtures; docs point to `art/icons/`. Waits for the reviewer, the full UI suite before the build, and the owner's phone check)
+- owner: ios-engineer (the drawing by an Opus design agent, never Fable; the asset replacement by ios-engineer)
+- batch: alone. Part 1 (drawing and preview: `art/icons/`, `docs/design/` and one script test; no Swift or asset) may run beside M14-T42. Part 2 (assets) is its own pull request after M14-T44 is done and M14-T42 is merged.
+- depends: M14-T41; part 2 also M14-T42 and M14-T44
+- follow-up: after the owner's phone check, delete `art/icons/reference/old/` and the old PNG scripts in `scripts/art/` (`icons.py`, `icons80.py`, `sheet80.py`, `style80.py`) and freeze the preview sheet
+- implements: `docs/design/icon-system.md` section 2 ("One meaning per icon", "Format", "Grid") and section 6; ADR 0032 addendum of 2026-12-09, point 6
+- acceptance:
+  - Part 1, drawing:
+    - Every `Icon*` concept of the one-meaning table (about 30, one drawing per row; `IconBean`, `IconStatistics` and `IconScan` once each) is drawn as SVG on the grid: `viewBox="0 0 24 24"`, 2 pt clear, 1.5 pt stroke, round caps and joins, 1.5 pt corner radius, one optical size, outline style, fills only for `IconStarFill`, `IconBookmarkFill`, play, stop and the rating bean, one colour (black), no gradient, opacity, raster or text, strokes outlined to fills in the exported file.
+    - The six coffee concepts come first (bean, roaster drum, Add Brew, Brew Shot, scan, gallery).
+    - Today's PNGs are a reference for meaning only (not traced). Brand marks (`BrandAppBean`, `BrandCoffeeDBMarkWhite`) are not redrawn.
+    - The sources are committed under `art/icons/` with a short README on the grid and how to export.
+  - Part 1, preview: `docs/design/icon-set-preview.html` (self-contained, SVGs inline) and a PNG render of it in `docs/design/`. It shows every new icon:
+    - at 16, 24 and 32 pt;
+    - in each family's tint on its ground, in both appearances: caramel on `Surface`, cream on opaque `Espresso` and on the marble plate, the dark and amber pill colours, `ErrorText` and `TextSecondary` on `Surface`;
+    - beside the old icon;
+    - with the remaining SF Symbols (`chevron.right`, `checkmark`, `camera`, `info.circle`, `arrow.clockwise`, `bubble.left`, `sparkle`, `text.book.closed`, `globe`) at the same sizes.
+
+    The sheet states the format chosen (plain SVG, or custom symbols for all; the Bold Text gap named if plain SVG). A script test checks each SVG of `art/icons/`: the `viewBox` is 24 by 24; there is one colour; there is no `<image>`, `<text>`, gradient or opacity.
+  - Part 2, assets (only after M14-T44):
+    - Each `Icon*.imageset` holds its approved SVG under the same name, with `"preserves-vector-representation": true` and `"template-rendering-intent": "template"`, single scale. Every `Icon*` PNG is deleted. The asset catalogue takes SVG with preserved vector data from iOS 13; the app's minimum is iOS 17.
+    - `ThemeIcon`, `Theme.Icon` and the checks of M14-T42 apply unchanged, and no call site changes.
+    - Script test, shown failing on a fixture: every `Icon*.imageset` contains exactly one `.svg` and no `.png`, with both properties set. `Theme.Art.sizes` and `ThemeArtTests` drop the 256 px sizes and check instead that each icon loads as a template image.
+    - `docs/design/title-screen-look.md` ("The function icons") and `scripts/art/README.md` point to `art/icons/`.
+  - Mac: unit tests, the UI tests of the screens with changed icons and the smoke set (ADR 0075), then the full UI suite before the build the owner is asked to create (the icons are on every screen).
+  - The owner's phone check, through a `human` issue: one weight, one optical size, nothing blurred at 16 pt, the six coffee icons read at a glance.
+
+### M14-T45 iOS: the title screen's vertical gaps (itemGap and blockGap applied)
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-09 on branch `task/m14-t42-icons-gaps`, batched with M14-T42; `HomeGapUITests` measures 24 and 8 on a 375 pt simulator; waits for the reviewer, then the owner's phone check with M14-T42)
+- owner: ios-engineer
+- batch: alone, or with M14-T42 (same files)
+- depends: M14-T40
+- implements: `docs/design/home-element-system.md` (tokens `itemGap` 8 and `blockGap` 24); review of M14-T40, which defined both and applied neither
+- acceptance:
+  - `HomeColumn.itemGap` is the gap between a head and its content and between two rows of one block; `HomeColumn.blockGap` is the gap above each head and above a block that has none; the "Your collection" head and its two rows are one section (done in M14-T40). The row insets and list spacing that stand in for them today are removed, not stacked.
+  - The small phone keeps its fit: on 375 by 667 nothing is cut, and the shelf scene and Add Brew stay as high as before (`SmallPhoneLayoutUITests`, `HomeSceneLayoutTests`).
+  - UI test on a 375 pt wide phone (an SE-class simulator): the distance above every head is `blockGap` and between a head and its first row is `itemGap` (0.5 pt tolerance); `HomeColumnUITests` still passes.
+  - Docs: the "defined but not applied yet" notes in `docs/design/title-screen-look.md`, `docs/design/home-element-system.md` and `ios/README.md` are removed.
+
+### M14-T46 iOS: the number sheet opens tall, and a value shows that it can be tapped
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-10 on the Mac, waits for the reviewer; added 2026-12-10 from the owner's phone check of #456: on the phone the sheet opens over the lower half and hides the wheel, and nothing shows that the label or value can be tapped)
+- owner: ios-engineer
+- batch: with M7-T143 (small iOS changes)
+- depends: M14-T15
+- implements: M14-T15 (`Brew/BrewNumberSheet.swift`, the dose, water, temperature and grind rows in the brew form)
+- acceptance:
+  - The number sheet opens at a height that shows the value, the chips and the wheel together (a fitted or large detent, not the medium one); on the smallest phone it can still be dragged to full height and nothing is cut. UI test on a 375 by 667 phone and at the largest text size: the value and the wheel are visible without dragging (measured 2026-12-10: at the largest text size on 375 by 667 the chips follow below the wheel, 35 points past the window, and are reached by a scroll).
+  - Each row that opens the sheet shows its value as a tappable pill (a rounded plate around the value with a small up and down chevron, as the Method picker does) so the tap target is visible; the plus and minus stay; the label and the value both open the sheet. VoiceOver keeps its action. No new colour outside the theme tokens.
+  - Strings only through the catalogue (English and German). UI tests of the brew form updated; `scripts/check-ios-*.mjs` pass.
+
+### M14-T48 iOS: hold each screen back until its data has loaded, then animate it in once
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-10 on branch `task/m14-t48-home-load-shelves`, batched with M14-T49; unit tests, the UI tests of the changed screens and the checks ran on the Mac, see the pull request; waits for the reviewer, the smoke set, then the owner's phone check in a `human` issue) (added 2026-12-10, owner remark: every time the app loads, even twice on the same day, all fetches run and the screen jumps or changes in steps, the highlight too)
+- owner: ios-engineer
+- batch: with other iOS tasks that touch the Home screen (not with the store, sync or contract tasks)
+- depends: M14-T45
+- implements: `docs/design/home-element-system.md`; the loading states of the title page
+- acceptance:
+  - First find out which sections change after first draw (the highlight, community rows, "your usual", counts, nearby, offers, whatever else a fetch or a store read fills in) and list them in the task's notes. Then each such section is held back (a fixed-size placeholder that reserves the final height, no spinner flicker) until its data is ready, and the whole group fades or slides in once, not section by section. A section that fails or has no data collapses once, inside the same animation, and never pops in later.
+  - A cached or local value is shown at once if it is the final value; a later fetch that returns the same value changes nothing on screen. A different value is applied without moving what the person is reading (no layout shift above the fold).
+  - There is a time limit (about 1.5 seconds): sections that are still not ready then appear in their own placeholder state and fill in without moving anything else.
+  - Reduce Motion: no slide, a plain cross-fade only. VoiceOver reads the group once, after it has appeared.
+  - Unit tests for the loading state model (held, ready, timed out, empty, failed, same value, different value); a UI test that the highlight does not change after the screen is first shown when the fetch returns the same value. `scripts/local-check.sh --ui-smoke` passes.
+  - The owner's phone check through a `human` issue: open the app twice on the same day; nothing jumps.
+- notes (2026-12-10, the audit of what changes after the first draw, read from `ShelfScreen` and its sections):
+  1. The bags of the shelf scene, the rows above it (sync issues, bags to check), Add Brew and the Brew Shot pill, "Your week", the first-run blocks and the store-error note: the local store's first read (`reloadHome` in `onAppear`; before it, `HomeBlocks.all` was drawn and then reduced). Local and final: drawn at once with the top (gate section `store`).
+  2. The trial banner above the scene: `TrialBannerModel.reload`, the cached entitlement read asynchronously in a `.task`; it pushed the scene down a moment after the first draw. Local (no request): the top waits for it (gate section `entitlement`).
+  3. The nearby strips: the permission state (local), then the position, Apple's two searches (a "searching" card with a spinner, then the tiles), then the CoffeeDB roasters mixed into the first strip (a second step), then the towns resolved (a third). A refresh after 10 minutes reset the strips to "searching". Gate section `nearby`; a refresh now keeps the tiles until the new answer is in.
+  4. The globe of the roaster row: `GET /roaster_countries` (the row is local, the globe appears in it). Gate section `lookup`.
+  5. "Highlight of the day": `GET /catalogue_daily` (held in memory per title screen, so a new start asks again), then each bag's look from its picture (stock bag first, then the look). Gate section `highlight`; the looks are made before the section appears (the same picture reads, started earlier).
+  6. The community bags: the entitlement, `GET /rankings` and a bean read per place, then the looks. Gate section `community`; the head and the row are local.
+  7. The collection rows ("Your Brew Shots", "All bags"): local, but they stood under the sections above and moved down when those came; they now appear with the group.
+  8. Offers: no offer or deal section is on the title screen today (the offer preview is a hidden switch on the title plate, the Deals list is M12-T63); nothing to hold.
+  Not held, and why: the bag looks of the scene come from the device's look cache (`BagLookLibrary`) and change no size; a pull that changes the store (a new sync issue, an entitlement the server changed) is a real change and is applied when it comes; the towns of the CoffeeDB tiles may reorder the first strip once after it is shown (the resolution is a second, slow step that the gate does not wait for).
+  How it works (`Home/HomeLoadGate.swift`): the top is drawn once the store and the cached entitlement are in; everything below is one held group: each section filled by a read keeps a placeholder of its final height (the head's room and the strip's or board's room, empty, no spinner) and the group fades in once when every section has settled, at most `HomeLoadGate.timeLimit` (1.5 s) after the screen appeared. A section still out then keeps its placeholder and fills it later on its own; one that is empty or failed collapses with the group. The same value again changes nothing; another value is applied in place. Reduce Motion: a plain cross-fade (no slide); the lead's brief said "no animation, just appear", the acceptance above says a cross-fade, and the acceptance was followed. Placeholders and hidden rows are hidden from VoiceOver until the group is there. No request was added or changed, no cache rule changed (the 24 h rule, ADR 0072), no contract, store or sync change. The nearby strip's held height is an estimate (a tile with a two-line name); the boards of M14-T49 are exact.
+
+### M14-T49 iOS: the Highlight of the day and the community bags stand on a wooden shelf, with the same bag look as the title shelf
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-10 on branch `task/m14-t48-home-load-shelves`, batched with M14-T48; the design note `docs/design/home-shelf-boards.md` first; unit tests, the UI tests of the changed screens and the checks ran on the Mac, see the pull request; the "Opus design agent" review the task names was not run by the builder: the lead decides whether the reviewer covers it; waits for the reviewer, the smoke set, then the owner's phone check in a `human` issue) (added 2026-12-10, owner request: put the highlights and the community bags on a wooden shelf like the one at the very top of the app, with the same look and the same bags)
+- owner: ios-engineer (design review by an Opus design agent first, never Fable)
+- batch: with other Home screen tasks (not with the store, sync or contract tasks)
+- depends: M14-T45, M14-T48 (the sections load in one step before they animate in)
+- implements: `docs/design/title-screen-look.md` (the shelf scene: back, tiles with shadow, front), `docs/design/home-element-system.md`
+- acceptance:
+  - A short design note first (`docs/design/`): which sections get a shelf (the "Highlight of the day" cards and the community bag strips; say which strips exist today), how many bags stand on one board, how the board scrolls sideways, how it looks with one, two or three bags, and what the empty and the locked states (ADR 0093: the Highlight is a paid feature, a locked teaser has no CoffeeDB data) look like. The note decides whether the title shelf's art (`TitleShelfBack`, `TitleShelfFront`) is reused as is or whether a shorter board is cut from the same art. No new art without the owner's yes.
+  - Owner, 2026-12-10: four bags stand on each lower shelf (the community shelves), so they are drawn a bit smaller than on the title shelf, with the same bag look. The Highlight of the day keeps its three bags. With fewer than four bags the board is not stretched: the bags keep their size and the rest of the board stays empty. At the largest text sizes the bags scroll sideways instead of shrinking further. Every bag keeps a tap target of at least 44 pt.
+  - Owner, 2026-12-10: the community and Highlight bags have no proper label today (a blank cream label, M7-T108 writes the name only below the bag). They get the same label as the title shelf's bags (the coffee's name and the score on the label, truncated the same way) and never an empty label. A bag that has the coffee's own package picture shows it as today; one with no picture shows the plain bag with a written label. The name text is the catalogue's own text, response-only and drawn on the phone (no new text field, nothing stored).
+  - The bags are drawn by the same bag look as the title shelf (`BagGraphic`, the look made on the phone, M2-T156 and M7-T108), with the same shadow and standing line. A bag keeps its tap target (at least 44 pt) and its identifiers; the credit "Data by coffeeDB" stays visible and linked where the data comes from CoffeeDB.
+  - The shelf has a section header like the other sections, stays inside the one column of M14-T40, uses the colours of the colour sets in light and dark, and keeps its height small (no more than the title shelf's 20 % of the screen height).
+  - Reduce Motion, Dynamic Type up to the largest accessibility size (the board may grow or the bags may scroll, never clip), VoiceOver reads each bag as a button with its name and says that it stands on a shelf only once, per section.
+  - Unit tests for the layout model (one, two, three, many bags; empty; locked); UI tests that the section's bags are reachable and that the smoke set passes (`scripts/local-check.sh --ui-smoke`); `scripts/check-ios-*.mjs` pass.
+  - The owner's phone check through a `human` issue: the shelf looks like the one at the top, the bags look the same, nothing jumps (M14-T48).
+- notes (2026-12-10): decisions in `docs/design/home-shelf-boards.md`. Two sections get a board (the Highlight's three cards and the community strip of up to five bags; the nearby strips hold places, not bags, and keep their tiles). The title shelf's `TitleShelfBack` and `TitleShelfFront` are reused as is at the title scene's scale (no board cut, no new art); a board wider than the column (scrolling) stretches the art along its length. Three bags on the Highlight's board (the title shelf's bag size; the board is as high as the title scene), four on the community's (240 of 1200 px, 72 %); fewer keep their size, more scroll sideways with the board; at accessibility sizes the bags are 1.3 times larger and the board scrolls and grows. Every bag has the title shelf's label (the name; the community score on the community bags; no score on the Highlight); a bag with a front shows the photo label with the name on its strip, a bag with only the whole picture shows it above the same strip (new composition `pictureStrip`), a bag without a picture is the stock bag with the name. Nothing is written under the bags any more (the roaster and the maker stay in VoiceOver's label). The board is one container VoiceOver names once ("On a shelf" / "Im Regal", one new string); bags keep their identifiers and labels. Empty: no board. Locked (ADR 0093): the layout model has the state (three stock bags, no data); the teaser view is M12-T62's. The Highlight had no "Data by coffeeDB" credit on the title screen before (it is on the coffee page a tap away) and has none now: for the owner to say whether the board should carry one.
+
+### M14-T50 iOS tests: a faster full UI run (two simulators at once, no fixed pauses)
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (built 2026-12-13 on `task/m14-t50-ios-small-1`, batch ios-small-1. Done: `--ui-workers N` / `CUPMARK_UI_WORKERS` (1 to 4, default 1; N above 1 adds `-parallel-testing-enabled YES -parallel-testing-worker-count N` to the full and `--ui` suites, the smoke set stays serial; the clones are deleted when the run ends), script tests, the memory and disk note in `scripts/nightly/README.md`, and the fixed pauses replaced by `UITestKit.poll` / `UITestKit.waitUntilSettled` in 15 UI test classes (the old count of 13 was stale; the 10 left are windows that watch for something NOT to happen, plus the marketing screenshot pause, pinned by a script test). STILL TO DO by hand: the comparison run of acceptance (a), about 2 h, `scripts/local-check.sh --ui-full --ui-workers 2` against a serial run on the same commit (wall time against 6843 s, failures); until it shows no more failures the default stays 1 (d).) (added 2026-12-10, owner yes after the full UI run of that day took 6843 s for 268 tests and a Haiku read of the result bundle)
+- comparison (lead, 2026-12-14, acceptance (a) and (d)): full UI run on main `3e8bef25`, same commit, iPhone 18 Pro, iOS 27.2: serial (1 worker) 135 min (UI step 7806 s, 305 tests, 3 skipped, 0 failures); 2 workers 73 min (UI step about 70 min, 0 failures). The 2-worker run is 46 percent faster and no flakier on this commit. The default stays 1 until the owner decides; the nightly run can use `--ui-workers 2`.
+- owner: ios-engineer
+- batch: alone (test tooling, no app code)
+- depends: none
+- implements: ADR 0075 (the full suite runs before every build and every night); ADR 0056 (UI tests run on the Mac only)
+- notes: measured on 2026-12-10: median test 19.5 s, 310 app launches (about 15 percent of the time), about a quarter of the time is waiting for the app to settle, 13 fixed `Thread.sleep` calls; the slowest classes are SmallPhoneLayoutUITests (787 s), BagScreenUITests (586 s) and HomeScreenUITests (233 s). Shorter timeouts save almost nothing on a green run; do not split the slowest test.
+- acceptance:
+  - (a) `scripts/local-check.sh --ui-full` and the nightly run can use two simulators at once (parallel testing with a worker count of 2, or two cloned simulators with the tests split by class into two balanced groups); the worker count is a flag with 1 as the safe default; one manual comparison run is recorded in the task notes (wall time and failures against 6843 s and the failures of a serial run on the same commit).
+  - (b) Disk and memory care: the run warns under 30 GB free (as today), erases its cloned simulators afterwards, and says in `scripts/nightly/README` how much memory two simulators need.
+  - (c) The 13 fixed `Thread.sleep` calls in the UI tests (BagLookUITests, BagSwipeUITests, BagScreenUITests, BagOrderUITests) are replaced by waits on the real state, with the same assertions.
+  - (d) If two simulators make tests flaky (more failures than the serial run on the same commit), the default stays at 1 and the finding is written down; no coverage is dropped either way (the smoke set and the full suite keep their lists).
+  - (e) `node --test scripts/ios-scripts.test.mjs` and the script tests for the changed scripts pass.
+
+### M14-T51 iOS: the handwritten signature instead of the letters of the app name
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-11 on `task/m7-t129-rename-mokiva`, batch ios-brand-1: static checks only; the write-in animation (optional, section 2.3 of the design note) is not built; waits for the reviewer, the Mac run and the owner's phone check) (added 2026-12-10, owner request: use the signature instead of the letters, in the batch after the Home batch)
+- owner: ios-engineer (design review by an Opus design agent first, never Fable)
+- batch: ios-brand-1, with M7-T129 (the same strings and the same screens)
+- depends: M7-T129 (the signature shows the new name), M14-T45
+- implements: the owner's choice of 2026-12-10: signature number 1 of six handwritten renderings, white strokes on transparent, already on the companion site (`site/assets/brand/`, a transparent png and a webp, 852 by 324 px); `docs/design/title-screen-look.md`
+- notes: where the app writes its name in styled letters today (the title screen head, the welcome screens, the about or consent header, the paywall header, share and export cards: the engineer lists every place first), the signature picture is shown instead. Plain text uses of the name (system alerts, the share sheet title, the app name under the icon, strings in the catalogue) stay text. The picture is copied into the asset catalogue under a neutral name (`BrandSignature`, 2026-12-11: the `Brand*` prefix of `docs/design/icon-system.md`, original rendering, never recoloured; it was `WordmarkSignature`), not under the app's name, and is not new art (already approved by the owner). There is no vector source (image-model raster), so the PNG is used as it is; the webp stays on the site.
+- design: done, `docs/design/brand-rename-and-signature.md` (2026-12-11). Places found: (1) the Home title plate (`ShelfScreen.titleRow`, `shelf-title`: the bean stays, the word becomes the signature, 30 pt high scaled with `.title3` to at most 40 pt, then the status word of M7-T129); (2) the sign-in screen (`Auth/SignInView`: the signature, 56 pt high to at most 84 pt, on an opaque espresso plate in place of the bean badge, and the card title becomes "Welcome" / "Willkommen"; open question 2 of the note). No other place writes the name as a title: welcome, paywall, onboarding, Settings, export and share have none; there are no share cards, widgets, intents or notifications. White on the espresso plate everywhere (the app is always dark, ADR 0040); no light ground in this batch, a dark template tint from the same asset only with an ADR line first.
+- acceptance:
+  - A short design note first (`docs/design/`): the list of places and, for each, size, colour on the espresso and on the cream backgrounds (the picture is white: where the ground is light, say whether a dark tint of the same picture is used, rendered from the same asset as a template image, no new art), how it sits on the small phone (375 pt), the dark mode, and the write-in animation (once, optional, off with Reduce Motion). (Done: `docs/design/brand-rename-and-signature.md`.)
+  - The signature is drawn by one view (`BrandSignatureView`, `Theme.Brand.signature`), never by an `Image` at a call site; `accessibilityIgnoresInvertColors()`; the pairing "White signature on the marble plate" is pinned in `scripts/check-ios-colours.mjs` and `ThemeColourTests`; the brand list of the icon test includes it.
+  - The write-in (optional): once per cold start on Home, a left-to-right mask of 1.2 s with the full frame reserved; none with Reduce Motion or `-CupmarkUITestDisableAnimations`.
+  - Every listed place shows the signature as an image with the app name as its VoiceOver label and no visible text duplicate; Dynamic Type does not break the layout; the small phone keeps its fit (`SmallPhoneLayoutUITests`, `HomeSceneLayoutTests` pass).
+  - A test finds the asset in the catalogue (the name is neutral) and that no styled-letter name view remains in the listed places; UI tests for the title screen and one more place; `scripts/check-no-free-text.sh` passes.
+    - Concretely: `UIImage(named: "BrandSignature")` loads at 852 by 324 px with original rendering; a static test in `scripts/ios-scripts.test.mjs` finds no `Text(L10n.appTitle)` in `ShelfScreen.titleRow` and `SignInView`; UI tests: `shelf-title` reads "Mokiva" with its status value, and the sign-in screen's `sign-in-signature` is a header labelled "Mokiva"; `SmallPhoneLayoutUITests.testTheTitleRowFits...` at L and AX XXXL, en and de, with the longest word ("Premium").
+
+### M14-T52 iOS: a coffee added from a roaster's list wears its own bag look on the shelf
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-10 on branch `task/m14-t52-owner-build-fixes`, batch owner-build-fixes; unit tests and the UI tests of the changed screens ran on the Mac; waits for the reviewer and the owner's phone check) (added 2026-12-10, owner's check of the latest build: "When adding a specialty roaster to the shelf, the label graphic is not added.")
+- owner: ios-engineer
+- batch: owner-build-fixes (with M14-T53, M14-T54, M14-T55)
+- depends: M7-T108, M2-T156
+- implements: owner, 2026-12-10; M7-T110 option B (memory only, no store or contract change)
+- notes: cause, read in the code and shown by the new unit test: the bag look (`BagLookLibrary`) was made only from the bag's own photo or its Open Food Facts picture (`BagPackagePhotoSource`). A bag added from a roaster's list (Explore, More Artisans, a nearby roaster's page: a CoffeeDB coffee, M7-T27) has neither, and the store keeps no CoffeeDB picture id (ADR 0072), so the shelf drew the plain stock bag while the coffee's card and page wore its package. This was the open point of M7-T110 (blocked for an owner decision); the fix is that task's option B, which needs no store, sync, contract or backend change: the look is made in memory from the coffee's picture, the picture id taken from the coffee's answer held for the session (`CatalogueSession`, at most 24 hours) or from one read of `GET /catalogue_coffees/{id}`, the picture through the session's loader (`GET /catalogue_pictures/{image_id}`). Nothing of the picture or the look is written; a new start reads it again (two small pay-per-request reads per catalogue bag and session at most; a 403 without access or a 404 is not asked again in that session). The lead should tell the owner that this settles M7-T110 with option B unless the owner prefers otherwise. Owner OK, 2026-12-10 (relayed by the lead): option B and its extra catalogue picture reads (small pay-per-request cost) are accepted. Both reads are free in the contract, so a free account gets the look as well.
+- acceptance:
+  - A bag of a CoffeeDB coffee with a picture is drawn on the shelf, on the bag screen and in its backdrop with the look made from that picture (`BagFigure`, same maker as M2-T156); the stock bag while it loads, without a picture, without access, offline and for a poor look. An own photo still wins and is kept as before.
+  - Nothing of the CoffeeDB picture or its look is written to disk and nothing is queued to be sent (unit test); the coffee and the picture are read at most once per session.
+  - Unit tests in `BagLookTests` (`testABagAddedFromARoastersListWearsItsCoffeesPictureInMemoryOnly` fails before the fix; `testACatalogueCoffeeBagWithoutAPictureOrAccessKeepsTheStockBagAndAnOwnPhotoWins`).
+
+### M14-T53 iOS: one mark per kind of place, in one box: coffeeDB roaster, Apple Maps roaster, coffee house
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-10 on branch `task/m14-t52-owner-build-fixes`, batch owner-build-fixes; waits for the reviewer and the owner's phone check) (added 2026-12-10, owner's check of the latest build: "The iconography is not consistent: Apple roaster, coffeeDB roaster, coffee bar. And the boxes are not of equal size.")
+- owner: ios-engineer
+- batch: owner-build-fixes (with M14-T52, M14-T54, M14-T55)
+- depends: M7-T140, M14-T42, M14-T43
+- implements: owner, 2026-12-10; `docs/design/icon-system.md` (the source family)
+- decision (owner, 2026-12-10, relayed by the lead): "please use three different icons. Apple and CoffeeDB roasters: you have the icon. A cup shall be a coffee house."
+- decision (owner, 2026-12-10, second, relayed by the lead): "I want an extra icon" for the coffee house. Built: `IconCoffeeHouse`, a new drawing of `art/icons/src/icons.mjs` (a plain cup with a handle on a saucer and two curls of steam, no lens; the M14-T43 grid, 1.5 pt stroke, round caps, one filled path, template, vector preserved), its image set, `Theme.Icon.coffeeHouse`, on the preview sheet `docs/design/icon-set-preview.html` (rebuilt by `art/icons/build-preview.mjs`) and in `docs/design/icon-system.md`. The coffee house kind of `PlaceSourceMark` draws it; `IconCupShot` keeps its one meaning (the Brew Shot). This replaces the "missing art" point of the notes below. Checked in the 42 pt source tile and at the cap (67 pt), light and dark (rendered beside the drum and the Brew Shot cup: clearly different). Tests after the icon (2026-12-10): `PlaceSourceMarkTests`, `ThemeArtTests`, `ThemeBlocksTests`, `ThemeIconTests`, `CatalogueSourceMarkTests`, `WhatsNewTests`, `BagLookTests` (55, all pass); the smoke set with `RoastersNearMeUITests` (three mark tests) and `NearbyUITests` (42, all pass); `scripts/ios-scripts.test.mjs` (icon grid, image set byte for byte, 30 cases).
+- notes: cause: the same kind of place wore different marks in different places. The rows of More Artisans showed coffeeDB's mark for a coffeeDB roaster and the drum for an Apple Maps roaster, but the nearby strip showed the drum for a coffeeDB roaster (the licence switch `markCoversStripTilesAndPageHeader` was off) and the bean for every Apple Maps place, roaster or coffee bar alike. Now one view (`PlaceSourceMark`, three kinds `PlaceMarkKind`) draws every mark in the one source tile of `ThemeIcon` (42 pt, growing with the text to at most 1.6 times): coffeeDB roaster = coffeeDB's own mark, Apple Maps roaster = the roaster drum (`IconRoasterMark`), coffee house = the cup (`IconCupShot` at first; since the owner's second decision `IconCoffeeHouse`). The licence switch is turned on so a coffeeDB roaster wears coffeeDB's mark on the strip and the roaster page header too (the brand rules of the licence note hold there as on the rows; the lead may turn it off again with one value). Missing art, not drawn (no new art without the owner): the icon set has no plain cup; `IconCupShot` is the cup with the Brew Shot's small lens, so it now means two things (Brew Shot and coffee house). A plain cup in the M14-T43 style would be new art for the owner to approve. "Boxes not of equal size": the tile is the same size for every kind in code (`PlaceSourceMarkTests` measures all three at five text sizes); what differs is the drawing inside, because coffeeDB's mark must keep its clear space (14 pt in the 42 pt tile) while the other glyphs fill 55 % of it. If the owner still sees boxes of different size on the phone, a screenshot is needed. Batch test run (2026-12-10, own simulator): unit tests 2452 of 2453 pass (the one failure is the known intermittent `StoreKitTestSessionTests.testARenewalAndARefundArriveThroughTheUpdates`, issue #281, 6 of 6 alone); the smoke set and the batch's UI tests, 74 tests run directly with xcodebuild (local-check stopped at the StoreKit flake before its UI step): 72 passed at once, the two failing were new tests of this batch with a fault in the test code (fixed in f4b4ca29) and pass on the rerun, so all 74 pass.
+- acceptance:
+  - Every place mark is drawn by one view in one tile; the three kinds have three different marks from the icon set; a coffeeDB roaster wears the same mark on the rows, the strip and its page header.
+  - Unit tests (`PlaceSourceMarkTests`): every kind has the same box at every text size, the row, strip and header wrappers are that box, three different marks, each place asks for its kind. UI test `RoastersNearMeUITests.testTheStripsMarkEachKindOfPlace` (pixels of each mark on the strip); `RoastersNearMeUITests.testEveryRowShowsItsSourceMark` still passes.
+
+### M14-T54 iOS: the community shelf is pages of four bags, swiped sideways
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-10 on branch `task/m14-t52-owner-build-fixes`, batch owner-build-fixes; waits for the reviewer and the owner's phone check) (added 2026-12-10, owner's check of the latest build: "The community coffees are on a giant shelf rather than a paginated swipe shelf.")
+- owner: ios-engineer
+- batch: owner-build-fixes (with M14-T52, M14-T53, M14-T55)
+- depends: M14-T49
+- implements: owner, 2026-12-10; `docs/design/home-shelf-boards.md` (section "Pages of the community shelf")
+- notes: cause: M14-T49 drew the five community bags on one board as wide as its bags (5/4 of the column) that scrolled freely, and at the largest text sizes the board grew longer. Now the community shelf is pages (`HomeShelfPagedBoard`, model `HomeShelfPages`): each page one board of the column's width with up to four bags (fewer of the larger bags at the accessibility sizes, so a page never scrolls), the system's paged scrolling between pages, and the title shelf's page dots under them when there is more than one page (one adjustable VoiceOver element "Shelf pages", "1 of 2"). The Highlight of the day keeps its one board. Batch test run (2026-12-10, own simulator): unit tests 2452 of 2453 pass (the one failure is the known intermittent `StoreKitTestSessionTests.testARenewalAndARefundArriveThroughTheUpdates`, issue #281, 6 of 6 alone); the smoke set and the batch's UI tests, 74 tests run directly with xcodebuild (local-check stopped at the StoreKit flake before its UI step): 72 passed at once, the two failing were new tests of this batch with a fault in the test code (fixed in f4b4ca29) and pass on the rerun, so all 74 pass.
+- acceptance:
+  - The community bags stand four to a page; a sideways swipe turns the page; the last page holds the rest; one page shows no dots; no bags show no shelf. Board height, labels, taps and identifiers as before; each page is named "On a shelf" once; the dots read the page position and turn the page for VoiceOver; Reduce Motion turns the page without animation; at the largest text size every bag is on a page and none is cut by the screen's edge.
+  - Unit tests `HomeShelfPagesTests` (one page, several pages, last page with fewer than four, empty, a page never scrolls, the placeholder height); UI tests `HomeShelfBoardUITests.testASwipeTurnsTheCommunityShelfToItsSecondPage` and `testAtTheLargestTextSizeEveryCommunityBagIsOnAPage` (stub ranking `many`, five bags).
+
+### M14-T55 iOS: What's new shows the notes of the installed build, from one file that CI keeps current
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-10 on branch `task/m14-t52-owner-build-fixes`, batch owner-build-fixes; waits for the reviewer and the owner's phone check) (added 2026-12-10, owner's check of the latest build: "The release notes at the beginning do not seem to update automatically.")
+- owner: ios-engineer
+- batch: owner-build-fixes (with M14-T52, M14-T53, M14-T54)
+- depends: M7-T136, M7-T143
+- implements: owner, 2026-12-10; docs/04 ("What's new")
+- notes: cause: the lines were looked up by the app's short version (`CFBundleShortVersionString`), which has been 0.1.0 for every TestFlight build (only the build number changes, set by Xcode Cloud), so every build showed the first and only list, written for 0.1.0, and no one was reminded to write new lines. Design (the simplest with no manual step beyond writing the lines in the pull request that changes the app): the notes are one file the build includes, `ios/Cupmark/WhatsNew/WhatsNewNotes.json`, a list of releases (number, date, the task ids it covers, two to four catalogue keys `whats_new.r<n>.line<m>`, English and German in the String Catalog); the screen shows the newest release in the installed build, whatever the version string says. `scripts/check-whats-new.mjs` checks the file (numbering, dates, task ids of this backlog, 2 to 4 lines, both languages) in the contracts job, and on every pull request (its own `whats-new` job, which `ci-ok` needs; first in the changes job, moved after the review so a missing notes line never hides the macOS `ios` results) fails when the app (`ios/Cupmark/`, except `UITestSupport/` and `Generated/`) changed and the notes say nothing new. Each build needs a new release entry, or an edit of the newest release while it is not shipped yet (its `lines` list, or the English or German text of one of its lines); a task id alone, whitespace or a change of an older release fails (lead, 2026-12-10, review). `scripts/local-check.sh` runs both. Release 1 keeps the 0.1.0 lines; release 2 is this build (Home in one step, the shelves, these four fixes). No version bump is needed. Batch test run (2026-12-10, own simulator): unit tests 2452 of 2453 pass (the one failure is the known intermittent `StoreKitTestSessionTests.testARenewalAndARefundArriveThroughTheUpdates`, issue #281, 6 of 6 alone); the smoke set and the batch's UI tests, 74 tests run directly with xcodebuild (local-check stopped at the StoreKit flake before its UI step): 72 passed at once, the two failing were new tests of this batch with a fault in the test code (fixed in f4b4ca29) and pass on the rerun, so all 74 pass.
+- acceptance:
+  - The screen and the Settings row show the newest release of the file in the build; a new build with a new release shows the new lines (and, as before, every new build shows the screen until hidden for it).
+  - Unit tests `WhatsNewTests` (the newest release whatever the version, numbering and keys, both languages, a build without notes shows nothing); Node tests `scripts/check-whats-new.test.mjs`; UI test `WhatsNewUITests.testTheSheetShowsTheNewestReleaseOfTheBuild`.
+
+### M14-T56 iOS: a CoffeeDB roaster's coffee opens its page without freezing the app (build 100 froze; bag pictures missing)
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-10 on branch `task/m14-t56-home-freeze-fix`, urgent, own branch; waits for the owner's TestFlight check; no PR yet)
+- owner: ios-engineer
+- batch: none (urgent, own branch)
+- depends: M14-T48, M14-T49, M14-T54
+- implements: owner, 2026-12-10 (the app freezes, watchdog 0x8BADF00D, main thread stuck over 5 s in SwiftUI layout, after a CoffeeDB roaster is opened from the strip or "More Artisans" and one of its coffees is tapped; CoffeeDB pictures no longer show on bags)
+- notes: cause: the owner's crash report of build 100 (0x8BADF00D, main thread over 5 s in SwiftUI layout, 9.8 s CPU) shows four utility-priority tasks of the app running Vision text recognition (`VNRecognizeTextRequest`, `BagLookMaker.make`, via `Task.detached`) at the same time. The Home batch (M14-T48) reads the pictures of the bags early and at once, so many looks were made concurrently, and every finished look was one state change of `store.bagLookLibrary.looks`, which ShelfScreen's body read, so the whole Home (and the pages pushed over it) re-rendered per look. Earlier stub runs did not freeze because the stub makes no real looks. Fix: (1) `BagLookWorkGate` (one look at a time, utility priority, off the main actor) around every `BagLookMaker.make` call (`BagLookLibrary`, `NewTodayLooks`); (2) `LookBatch`: finished looks are published as one update, at most every 250 ms (and at the end of a library round, and by `flushPending`); (3) ShelfScreen passes a per-id look lookup (`HomeCarouselView.lookOf`), not the dictionary, so the Home body does not read the looks; (4) the Home's bag looks start only while the Home is on screen (`homeOnScreen`, set by ShelfScreen); the early reads of M14-T48 stay, throttled by (1). The picture symptom ("CoffeeDB pictures no longer show on bags") is not explained by this; check it on the device build. Test-side: `RoasterCoffeeOpenUITests` (regression of the stub path) and the `-CupmarkUITestLongRoaster` fixture (300 coffees). Unit tests `BagLookBatchingTests` (gate limit, hand-over, one update per pause, flush, cancel).
+- acceptance:
+  - Opening a CoffeeDB roaster from the strip or "More Artisans" and tapping a coffee of a list of 300, with real pictures, does not freeze (device check on TestFlight).
+  - Bags show their CoffeeDB pictures again.
+  - UI test `RoasterCoffeeOpenUITests` stays green.
+
+### M14-T59 iOS: a CoffeeDB bag shows its kept look at once; visible bags first; no reload on background
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-11 on branch `task/m14-t59-cached-bags`; unit tests `CatalogueBagLookCacheTests` and `BagLookTests` to run on the Mac; waits for the reviewer and the owner's phone check)
+- owner: ios-engineer
+- batch: none (own branch)
+- depends: M14-T57, M7-T161
+- implements: owner, 2026-12-11 (the shelf took about 10 s to show 10 CoffeeDB bags: the phone made each bag's look one at a time at about 1 s each). Owner's choice "cached bags".
+- notes: (1) a persistent copy of the finished look of a CoffeeDB picture, per coffee, for at most 24 hours, in `Caches/CatalogueBagLooks` (`CatalogueBagLookCache`): excluded from backup, complete file protection, never in the store, outbox, sync, export or any call; deleted on sign-out, on account deletion and when the account's caches are removed; switched on for Debug and TestFlight builds only (`TestDataGate`), off in the App Store build until the lawyer's check (ADR 0072 addendum, `docs/design/privacy-lawyer-checklist.md`). Read before any network read. (2) Not built here (owner, 2026-12-11): no whole picture as a stand-in while a look is made; the ghost outline with shimmer is M14-T60. The whole picture still shows where the finished look has no label (M7-T161). (3) Bags on the visible Home page go first in the work queue (`BagLookLibrary.prioritized`); the work gate keeps its limit of 1 (M14-T56). (4) Going to the background cancels the round (`pauseWork`); a picture read cut short is no failure and the return carries on; a finished look is never made again or shown empty. Release note 15. No per-bag state input for the effect task (`finished | making | none`) is built; M14-T60 defines what it needs. Not done: the Test data "Start over" row does not clear the kept looks (that screen belongs to M7-T162); the shelf list rows have no priority of their own (only the Home page does).
+- acceptance:
+  - A kept look is shown at the next start with no picture request and no look work (`CatalogueBagLookCacheTests.testAKeptLookIsShownAtOnceWithNoPictureRequestAndNoLookWork`).
+  - A kept entry is used for 24 hours and deleted on the first read after that; the folder keeps to 30 MB, oldest first; excluded from backup; off means nothing is written (`CatalogueBagLookCacheTests`).
+  - The App Store build keeps nothing (`testTheProductionGateIsOff...`); account removal deletes the folder (`testRemovingTheCachesDeletesTheFolder`).
+  - Visible bags are worked on first (`testTheBagsOnScreenAreWorkedOnBeforeTheHiddenOnes`).
+  - Backgrounding does not reload or fail a bag (`testBackgroundingCancelsNothingThatFailsAndTheReturnMakesNoLookAgain`).
+  - Owner's phone check (a `human` issue): 10 CoffeeDB bags show at once on the second start.
+
+### M14-T57 iOS: the Highlight of the day and the shelf bags keep their look and name while a picture loads
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-10 on branch `task/m14-t57-highlight-bag-look`; unit tests and the smoke set run on the Mac, see the report; waits for the reviewer and the owner's phone check)
+- owner: ios-engineer
+- batch: none (own branch, after M14-T56)
+- depends: M14-T49, M14-T52, M14-T56
+- implements: owner, 2026-12-10 (a coffee added from a CoffeeDB roaster's list gets its look and label; the bags of the Highlight of the day stayed plain, without a label)
+- notes: cause: a picture load cancelled while the card was read (the bag's task restarts when the Home goes off screen, or a row leaves the screen, `CataloguePictureLoader.waiterLeft` cancels a load nobody waits for) came back as "no picture", and `NewTodayLooks.load` and `BagLookLibrary.settleCatalogueCoffee` then kept the bag on its stock look for 60 seconds. Every appearance inside that minute asked nothing, so the Highlight bags stayed plain. Fix: a cancelled read is no failure (`Task.isCancelled` checked before the pause is set), so the next appearance asks at once. Test-data bags (picks only, no picture) keep the stock bag with their name line, by design: no picture, no look.
+- acceptance:
+  - A Highlight bag whose picture load was cancelled gets its look at the next appearance, not after the pause (`NewTodayLooksTests.testACancelledLoadIsAskedAgainAtOnceNotAfterThePause`).
+  - The Highlight shows only cards whose picture gives a good look: a poor or missing look is left out, all left out hides the section, and a look still out after the gate's time limit is not waited for (`NewTodayLooksTests.testTheHighlightKeepsOnlyTheCardsWhoseLookIsGood`, `testWhenNoLookIsGoodNothingQualifies`, `testASlowWaitEndsAtTheLimitAndDoesNotWaitForTheWork`). Design note `docs/design/home-shelf-boards.md`.
+  - Unit tests of `NewTodayLooks` and `BagLookLibrary` stay green; the smoke set passes.
+  - Owner's phone check (a `human` issue): the Highlight bags show their package and name after opening and returning to Home.
+
+### M14-T60 iOS: a bag's label pops in when its look is ready (a ghost while it is made, a short pulse of light)
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-11 on branch `task/m14-t60-bag-pop-in`; the unit tests of the pop-in, the library and the release note and the UI test `BagPopInUITests` run on the Mac, see the report; waits for the reviewer and the owner's phone check). Release note 17.
+- owner: ios-engineer
+- batch: none (own branch; it touches the bag view every screen draws)
+- depends: M14-T59 (cached bags: finished looks from a 24 h cache, shown at once)
+- implements: owner, 2026-12-11 ("instead of showing an incomplete bag and completing it later, an animation of where something should be and then popping it in, preferably with particle effects"). Design note `docs/design/bag-pop-in.md` (the places, the state machine, the timings, the particles, Reduce Motion, the budget, the owner's open questions).
+- notes: (renumbered from M14-T58 by the lead: that id was used by an old unmerged branch.) Owner decisions 2026-12-11: a pulse of light instead of particles (no bean burst, no particle cap: one pulse per bag, at most two pulses on screen), only the ghost while loading (no whole picture first), the bag screen's big bag pops in too; the acceptance lines below that name a bean burst or particles read as 'light pulse'. Pure SwiftUI (`Canvas`, `TimelineView`, springs), no new dependency, no asset, no new string, no new colour. The add-bag burst (M2-T101) stays.
+- acceptance:
+  - While a bag's look is really being made, its label spot shows a soft outline with a gentle shimmer (the ghost), never a bare incomplete bag; the ghost shows only after a 0.15 s grace and stays at least 0.4 s once visible (no flicker). A bag with no picture never shows a ghost.
+  - When the look is ready the label pops in with a small overshoot spring and a burst of coffee-bean particles (amber, cream, espresso of `Theme`); a fallback or poor look (the whole picture on the bag, M7-T161) pops in the same way without the burst.
+  - Once per bag per app session: the popped set is in memory only (`BagPopInLedger`), keyed by the look's source (`picture:<image id>` shared by the Highlight card, the coffee page and the shelf bag); a pop cut short is not replayed; background and foreground, screen switches and scrolling back never restart the animation or start a load; a look that arrives off screen is shown finished; a finished look (cache or this session) is drawn finished in its first frame; a load cancelled by backgrounding resumes without a failure (M14-T57).
+  - Reduce Motion: a still outline and a 0.25 s fade, no shimmer, no spring, no particles.
+  - VoiceOver announces nothing for the effect; the bag keeps its label; no frame changes.
+  - Performance: at most 16 particles per burst and at most 2 bursts at a time on screen; no animation for a bag off screen; the look work stays off the main actor and the `making` input is published in the `LookBatch` groups (no regression of M14-T56; `RoasterCoffeeOpenUITests` green); 60 fps on an iPhone 12-class device, checked with Instruments (Animation Hitches and SwiftUI templates) and written in the task's report.
+  - All timing numbers and the particle cap are constants in one place (`BagPopInTiming`).
+  - Unit tests of the state machine: ghost to popped, once per bag per session, no replay after background and foreground, off-screen arrival, failure without a ghost coming back, the Reduce Motion path, and the particle cap and burst budget.
+  - UI test: a bag with a finished look shows no ghost, also after background and foreground; `-CupmarkNoParticles` skips the burst; `SmallPhoneLayoutUITests` and the smoke set pass.
+  - Owner's phone check (a `human` issue): on the Home and on a coffee page with an empty look cache, a bag shows a soft outline while its look is made, then its label pops in with a short glow, once; the bag screen's big bag pops in the same way; no replay after switching apps or screens; with Reduce Motion only a plain fade, no shimmer and no glow; VoiceOver says nothing new.
+
+### M14-T62 iOS: make the bag's pop-in clearly visible (dark ghost, label and name off while it is made, brighter pulse)
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-11 on branch `task/m14-t62-visible-ghost`; the unit tests of `BagPopInTests`, the UI test `BagPopInUITests` and the smoke set are not run on the Mac here, the Mac was busy with a UI run; waits for the reviewer and the owner's phone check).
+- owner: ios-engineer
+- batch: none (own branch; it changes the bag view every screen draws)
+- depends: M14-T60 (the bag pop-in, done as needs-mac-verification)
+- implements: owner's phone check of build 116: the ghost and the pulse were cream over the bag's own cream label and nearly invisible; the coffee name stayed drawn under the ghost; the body change kraft to silver came with the pop and hid the growing label; the ghost was up only 0.4 to 0.6 s. Design note `docs/design/bag-pop-in.md` ("Visible ghost").
+- notes: (1) in the waiting and ghost states the bag is drawn without its label, name and score (`BagPopInMachine.isMaking`). (2) The ghost is dark: `Theme.ghostFill` (espresso 35 %), an outline in `Theme.busy` (the new teal, `#008287`, colour set `Busy`, for loading or waiting only, never decoration; ADR 0032 amendment) with 2 pt, a `Theme.busy` shimmer at 55 % peak. The pulse keeps cream (no teal rim: that would be decoration; owner to decide). (3) The pulse is brighter (`plusLighter`, peak 85 %) and runs 12 % of the label's size past its edge. (4) The body stays the stock art while the look is made and fades to the look with the pop (`BagFigure.priorArt`). (6) Owner decision 2026-12-11: the ghost outline and shimmer use `Theme.busy`, a new teal (`#008287`, colour set `Busy`), for loading or waiting only, never decoration (ADR 0032 amendment); 3:1 on espresso and cream, checked. The pulse keeps cream (no teal rim, since that would be decoration; owner to decide). Other spinners are a follow-up. (5) `ghostMinimum` is 0.8 s, and it only holds a ghost that showed; a look within the 0.15 s grace is still shown at once. Reduce Motion unchanged. All colours and gradients in `Theme.swift`. Release note 18 (new entry, since release 17 is the unshipped M14-T60 batch and is left as it is).
+- acceptance:
+  - While a bag's look is made, the bag has no label, no name and no score; the label spot shows the dark ghost (outline, fill, shimmer), visible on cream labels and on kraft bags.
+  - The ghost stays at least 0.8 s once visible; a look that arrives within the 0.15 s grace shows at once with no ghost; a bag with no picture never shows a ghost.
+  - The body change (stock art to the look's body) fades in with the pop, not before it, and not in front of the label.
+  - The pulse of light is brighter than before and runs slightly past the label edge; one pulse per label, at most two on screen; Reduce Motion: no pulse, no shimmer, a 0.25 s fade.
+  - All colours, gradients and opacities of the ghost and the pulse are named in `Theme.swift` (`scripts/check-ios-colours.mjs` passes).
+  - Unit tests: `isMaking` in waiting, ghost and pending, not after the pop starts; the ghost minimum only for a ghost that showed; the timing constants. The UI test `BagPopInUITests` keeps its expectations (the ghost marker is unchanged).
+  - Owner's phone check (a `human` issue): on the Home, the ghost is clearly visible while a look is made (dark, with a bright outline), the name is not drawn under it, the kraft-to-look change happens with the label, the pulse is seen once.
+
+### M14-T63 iOS: the bag pop-in as one effect: a silhouette glow for the whole bag, one reveal and one flash when it is ready
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-11 on branch `task/m14-t63-silhouette-ghost`; not compiled here: the Mac is reserved for a long UI run, so the unit tests `BagPopInTests`, `ThemeColourTests`, the UI test `BagPopInUITests` and the smoke set are not run; waits for the reviewer and the owner's phone check). Release note 20.
+- owner: ios-engineer
+- batch: none (own branch; it changes the bag view every screen draws)
+- depends: M14-T62 (the visible ghost, done as needs-mac-verification)
+- implements: owner's phone check of the M14-T62 build: the ghost sat on the label spot, not on the bag (the offset maths put it right and down by half the margin), the stock bag with its box stayed drawn under it, the body, the label and the pulse changed on separate clocks, and the bags did not share one moment of being ready. Design note `docs/design/bag-pop-in.md` (rewritten).
+- notes: (1) The ghost is the whole bag as a silhouette: the alpha of the stock art is the mask; inside it an espresso base (hides the printed label) with `Theme.busy` at 40 % and a shimmer band; behind it the same shape, blurred 8 pt, `Theme.busy`, breathing slowly (the glow). Every layer has the bag's frame and is centred on it: no offset maths. From the first frame of making the bag is the silhouette (never the stock bag with a box); the glow comes after the 0.15 s grace. (2) One reveal: `BagMade` (look, whole picture, making flag) is published as one group by `BagLookLibrary` and `NewTodayLooks` (`LookBatch`), so the input is ready only when the body and its label, or the whole picture, are there. The reveal brings the body and its label in as one layer (scale 0.92 to 1, spring) while the silhouette fades; one flash: a cream `plusLighter` copy of the silhouette swells once (`BagFlash`, at most two flashes on screen). (3) `BagPopInMachine` states: waiting, ghost, revealing, shown, plain. `pending`, the label-only pulse, the separate body fade and the minimum ghost time are removed (the silhouette is the bag, so nothing blinks). (4) The pop key is known from the moment a bag is queued (`BagLookLibrary.popKey`: `queued:<bag id>` until the look's key is known), so the once-per-session ledger covers a second view of a bag that is still made. (5) The carousel's row clip grows up and down by the glow's reach (`BagGlowReachClip`); sideways it is unchanged (the paging). The bag screen's scroll view and the coffee page are not changed: a glow at their very top edge may be cut by the scroll view (to check on the phone). (6) Reduce Motion: a still silhouette with a still glow, no shimmer, a 0.25 s fade of the look, no flash. (7) Colours and gradients only in `Theme.swift` (`ghostTint`, `ghostGlow`, the opacities); no new colour name, so `scripts/check-ios-colours.mjs` and `ThemeColourTests` are unchanged (`Busy` on `Espresso` and `Cream` already checked). (8) The DEBUG marker `<prefix>-ghost` (shown in the glow phase) and `-CupmarkUITestSlowLook` are kept. (9) Two places not reached by a unit test: the library's `popKey` and the single publish of look and picture; they are checked by the reviewer and the UI tests on the Mac.
+- acceptance:
+  - While a bag's look is made, the bag is drawn as its silhouette over its whole shape (the stock bag's alpha), with no stock box and no label or name; the glow is seen round the whole bag after 0.15 s; a bag with no picture stays a stock bag and never shows a silhouette.
+  - The reveal happens once, when the look is ready (body and label, or the whole picture, published together): the bag and its label come in together, the silhouette fades, and one cream flash passes. No second flash, no pulse of other kinds.
+  - A look ready within the grace is one reveal too (no separate flicker).
+  - Once per bag per session: the ledger key is set when the bag is queued (`queued:<bag id>`) and the look's key when it is known; a second view of the same picture is shown at once; a reveal cut short is not replayed.
+  - Reduce Motion: a still silhouette, a 0.25 s fade, no shimmer, no flash.
+  - Colours and gradients only in `Theme.swift`; `scripts/check-ios-colours.mjs` passes.
+  - Unit tests of the new states (`BagPopInTests`): silhouette from the first frame, glow after the grace, reveal from ghost and from waiting, once per key, a cut reveal not replayed, off-screen shown, failure without silhouette coming back, the flash budget, the Reduce Motion style, the glow reach clip.
+  - UI test `BagPopInUITests` keeps its expectations (the glow marker is `home-bag-ghost` in the glow phase); `SmallPhoneLayoutUITests` and the smoke set pass.
+  - Owner's phone check (a `human` issue): on the Home and on a coffee page with an empty look cache, a bag shows a dark silhouette with a teal glow round its whole shape while its look is made, then the bag appears as one piece with one cream flash; with Reduce Motion only a plain fade; the glow is not cut at the top or bottom of the Home carousel.
+
+### M14-T64 iOS: a bag added to the shelf is no longer stuck as the ghost; the carousel goes to it, the burst follows the scroll, and the ghost has a living grain
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-11 on branch `task/m14-t64-stuck-ghost`; not compiled here: the Mac was reserved for a long UI run, so the unit tests `BagLookTests`, `BagPopInTests`, `HomeScreenTests`, `AddBagFlowTests`, `ThemeArtTests` and the smoke set are not run; waits for the reviewer and the owner's phone check). Release note 21.
+- owner: ios-engineer
+- batch: none (own branch; it changes the library's publish path and the Home screen)
+- depends: M14-T63 (the single silhouette and reveal, done as needs-mac-verification)
+- implements: owner's report after a Highlight coffee was added: the new shelf bag stayed the flat teal ghost, and paging away and back showed it correctly. Cause (Opus): the carousel read the bag through a change that waited in `LookBatch` and registered no dependency on the observed state, so the publish redrew nothing. Also: the add landed on the first page with the carousel still on another page, and the burst fired before the shelf was in view. Design note `docs/design/bag-pop-in.md`.
+- notes: (1) `BagLookLibrary.made(_:)` reads the published look, picture and making flag first, always, so a view that draws a bag while its change waits is told when the change is published. (2) `refresh` shows a catalogue bag's picture at once when the session already made a look (or a whole picture) for it (`sessionLook`, the coffee's held answer and the page's or card's look): finished in the first frame, key `picture:<image id>`, no ghost and no second reveal. (3) The ghost has a time limit, `BagPopInTiming.ghostLimit` (15 s): `BagFigure` sleeps in the ghost phase and then calls `BagPopInMachine.ghostTimedOut()`, which shows the stock bag as a failure; a look that comes later still reveals once. (4) `HomeCarouselModel.select(bag:)` selects the page of the bag just added (kept until its tile is among the tiles); `HomeCarouselView` calls it on every add (the burst changes). (5) The Home screen scrolls the shelf (`ShelfScreen.shelfScrollID`, `ScrollViewReader`) to its top `BagBurst.scrollDelay` (0.7 s) after the add, animated over `scrollDuration` (0.35 s, not under Reduce Motion); the burst starts at `BagBurst.afterScroll` (scroll end plus 0.1 s), so the particles fly once the bag is in view. The burst is drawn in the carousel's own space and follows the bag's place on the page. (6) The ghost has a grain: `GhostGrain` (`Theme.swift`), a 128 px tile of white speckles in its alpha (`GhostGrain.imageset`, made by a seeded script, fixed seed), tinted `Theme.ghostGrainColour` (busy at 25 %), drifting 24 pt back and forth over 4 s; still under Reduce Motion; placed between the tint and the shimmer, inside the clip and the mask.
+- acceptance:
+  - A bag added from any flow is on the shelf in view at once: the carousel shows its page, the Home screen scrolls to the shelf, and its burst starts after that.
+  - A bag whose look is made while it is drawn as a silhouette becomes the finished bag (no ghost stays): unit test `testAViewThatReadsABagWhileItsChangeWaitsIsToldWhenItIsPublished` (fails before the fix).
+  - A bag whose picture the session already made a look for is finished at its first draw, with no ghost: `testABagOfAPictureThePageMadeIsFinishedAtOnceWithNoGhost`.
+  - A silhouette that is not ready after 15 s becomes the stock bag; a look that arrives later reveals once: `BagPopInTests` (the ghost time limit tests).
+  - The carousel selects the added bag's page, also when its tile comes with a later update: `HomeCarouselModelTests` (`testSelectingAddedBagGoesToItsPage`, `testTheAddedBagIsSelectedWhenItsTileComesLater`).
+  - The burst starts only after the scroll: `AddBagFlowTests.testTheBurstStartsOnlyAfterTheShelfHasScrolledIntoView`.
+  - The grain is in the silhouette, drifts with an endless animation and stays still under Reduce Motion; no colour literal outside `Theme.swift` (`scripts/check-ios-colours.mjs`); `ThemeArtTests` counts the grain in the art sizes.
+  - Release note 21 in English and German, plain words, at most 140 characters; `scripts/check-whats-new.mjs` passes.
+
+### M14-T70 iOS: "Roasters near you" finds the roasters within the radius (investigated; the search asked Apple one phrase and cut the answer)
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built on branch `task/m14-t70-nearby-roasters`; the unit tests are run on the Mac before the owner's phone check; the cause below is from reading the code, not from a device)
+- owner: ios-engineer
+- batch: ios-nearby-1
+- depends: M7-T122, M2-T73b (the search, done)
+- implements: the owner's phone report of 2026-12-12/13: "Roasters near you" showed no coffee shops within 50 km, which is unlikely in a city.
+- cause (from the code): the roaster search asked Apple Maps once, with one phrase in the app's own language ("coffee roaster" in English, "Kaffeerösterei" in German), as a natural-language search in a region about 100 km wide, and got at most about 25 results ranked by how well they match the words. The region only biases that ranking, so the 25 slots could go to matches far away; the app then kept only the places within 50 km and so could keep few or none. A phone set to English searched only "coffee roaster", even in Germany, where roasters are often named "Rösterei". The empty answer then showed only the CoffeeDB sentence ("CoffeeDB lists no roaster within 50 km"), which hid that Apple had found nothing. The coffee-shop search (the `cafe` category) is not part of this list at all: it runs only for the title strip, within 250 m to 2 km.
+- fix: roaster searches run once per phrase in both languages ("coffee roaster", "roastery", "Kaffeerösterei", "Rösterei"; the catalogue keys `nearby.roaster_phrase` and `nearby.roaster_phrase_alt`, read from each language's own `.lproj`), concurrently; the answers are merged, one per place id; the searches fail only when all of them failed (`MapKitNearbySearch.merged`). The distance cut, the limit and the sort by distance are as before. Cafés are added by M14-T72 (below), off by default.
+- notes: (1) the phrases are fixed catalogue strings, never typed, sent only to Apple's map service as before (ADR 0045). (2) Four searches on open instead of one: MapKit may throttle (`loadingThrottled` is shown as the throttled message). (3) Decided by the owner on 2026-12-13: the list also shows cafés, filtered out by default (see M14-T72).
+- acceptance:
+  - both languages' phrases are searched whatever the app's language: `NearbyRoasterSearchTests.testTheRoasterPhrasesAreInBothLanguagesWhateverTheAppLanguage` (the four phrases, from the test bundle's `.lproj`).
+  - the merge keeps one place per id, fails only when every search failed, and keeps a partial answer: `NearbyRoasterSearchTests`.
+  - the existing nearby tests and the smoke set still pass.
+  - on the owner's phone: a city with roasters within 50 km lists them (phone check; the Mac can only check the code path, not Apple's answer).
+
+### M14-T71 iOS: nearby roasters link to their website (CoffeeDB record or the Apple Maps place)
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (built on branch `task/m14-t70-nearby-roasters`)
+- owner: ios-engineer
+- batch: ios-nearby-1
+- depends: M14-T70 (same branch)
+- implements: the owner asked for the roaster's website on the nearby roasters.
+- notes: (1) an Apple Maps place takes its website from `MKMapItem.url`, kept in memory with the place (`NearbyPlace.website`), only when it is https with a host, no user and no password (`NearbyRules.httpsWebsite`). (2) A CoffeeDB row on "Roasters near you" has no website: the list's roaster summary (`API.RoasterSummary`) has no `website` field and there is no per-roaster read; the website is on the full roaster record, which only the bean screens read. Showing it on the list needs a contract change (`website` on the summary) and a backend change, so it is not done in this batch: follow-up M14-T77. (3) The link opens in Safari when tapped (`Link`, as the CoffeeDB credit); nothing is loaded from the site and nothing is sent to it.
+- acceptance:
+  - an Apple place with an https URL shows a "Website" link row with the host; one without a URL, or with http, shows none: `NearbyRoasterSearchTests` (`testOnlyAnHttpsWebsiteWithAHostIsShown`, `testTheWebsiteShowsItsHostWithoutAWWW`, `testAnAppleItemKeepsItsHTTPSWebsiteOnly`).
+  - the link has the label "Website", the host as its value and the hint "Opens the website in Safari.": UI test `RoastersNearMeUITests.testAnApplePlaceShowsItsWebsiteLink` (fixture with a URL).
+  - nothing is typed or sent: the link opens in Safari only on a tap.
+
+### M14-T72 iOS: "Roasters near you" list: Apple Maps attribution where the CoffeeDB credit is, sort by name or distance, and a filter field (ADR 0097)
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (built on branch `task/m14-t70-nearby-roasters`)
+- owner: ios-engineer
+- batch: ios-nearby-1
+- depends: M14-T70, ADR 0097 (the owner's decision of 2026-12-13: typing for the filter only)
+- implements: the owner asked for the Apple Maps attribution where the CoffeeDB credit stands, a sort by name and by distance, and a search field to filter the list.
+- notes: (1) the attribution "Apple Maps" moved out of the subtitle into the trailing edge of the row, where a CoffeeDB row has "Data by coffeeDB"; a tap opens the place in Apple Maps (`NearbyAppleCredit`). (2) The sort is a segmented control under the distance switch: "By distance" (default) or "By name" (`NearMeSort`, `NearMeListOptions.arrange`). (3) The filter is the one typed control of the nearby screens (ADR 0097): a short single line of up to 40 characters, used only to pick the rows on the screen by name and town (`NearMeListOptions.matches`), never stored, never restored, never sent, logged or exported, cleared when the screen closes. It lives in `ios/Cupmark/Nearby/NearMeSearchField.swift`, the one file of that folder allowed a TextField (`scripts/check-no-free-text.sh`, tests in `scripts/check-no-free-text.test.mjs`). (4) When the filter keeps nothing, the line "No roaster matches this filter." shows; the unrecognised group is filtered too. (5) VoiceOver: the field, the clear button (44 pt), the sort control and the attribution each have a label and a hint. (6) Cafés (owner, 2026-12-13): the list also shows coffee houses with the cup icon (`PlaceMarkKind.coffeeHouse`, spoken kind "Café"), filtered out by default by the switch "Cafés" beside the filter field (`near-me-cafes`; it shares the field's row so the list keeps its room, and drops under the field at large text sizes). The café search (`MKLocalPointsOfInterestRequest`, `cafe` category, already in `MapKitNearbySearch`) runs only once the switch is turned on, once per radius per opening (`RoastersNearMeModel.setIncludesCafes`; changed by M14-T80: one search per opening, a failed one is not kept); cafés are mixed in as Apple entries, so the sort, the typed filter and the distance apply to them, and a café that the roaster search found too stays once. The switch is kept for the screen only, like the sort. Release note 26.
+- acceptance:
+  - sorting: by distance (default, nearest first) and by name (A to Z, folded): `NearMeListOptionsTests`.
+  - the filter: matches name and town, case and diacritics folded, empty matches all, clipped to 40 characters: `NearMeListOptionsTests`.
+  - the filter is cleared when the screen closes: UI test `RoastersNearMeUITests.testTheFilterFiltersTheListAndIsNotKept` (type, filter, leave, come back: empty field).
+  - the Apple attribution sits at the trailing edge of its row: UI test `RoastersNearMeUITests` (identifier `near-me-apple-credit-<id>`).
+  - the free-text check passes with the one allowed file: `scripts/check-no-free-text.test.mjs`.
+  - cafés are off by default and not searched; the switch mixes them in nearest first, searches once, and takes them out again; the list rules apply to them: `NearMeCafesTests`. UI: `RoastersNearMeUITests.testCoffeeHousesAreFilteredOutUntilTheSwitchIsOn` (default off, on shows three with the café icon and kind), `testTheListSortsByDistanceOrByName`, `testTheSearchFieldFindsACafeOnlyWhenCafesAreOn`.
+
+### M14-T73 iOS: CoffeeDB roaster page: credit beside the name, Add to shelf on the right, and Buy now on a coffee's page
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (built on branch `task/m14-t70-nearby-roasters`)
+- owner: ios-engineer
+- batch: ios-nearby-1
+- depends: none beyond M7-T95 (the coffee rows, done)
+- implements: the owner's phone findings: the CoffeeDB credit sat far below the roaster name; "Add to shelf" sat in the middle of a coffee row; a coffee had no way to its page on CoffeeDB to buy it.
+- notes: (1) the roaster page's credit "Data by coffeeDB" stands on the roaster's name line (wraps under it at large text sizes); the name and town stay one VoiceOver element, the credit a link. (2) "Add to shelf" is the trailing button of a coffee row (Learn more on the leading side). (3) "Buy now" (en) / "Jetzt kaufen" (de) on the coffee's page opens the coffee's CoffeeDB page (`coffee.coffeedbUrl`) when it is an https coffeedb.pro link (`CatalogueRecord.creditURL`), in Safari when tapped, with no tag or parameter added. It does not sell anything in the app and is not an affiliate link. (4) The button's label is "Buy now"; the owner may want another word.
+- acceptance:
+  - the credit stands on the roaster name's line on the roaster page (`catalogue-browse-roaster-credit` beside `catalogue-browse-roaster`); the existing UI test `CatalogueBrowseUITests` covers the credit, the rows and the side-by-side buttons.
+  - "Add to shelf" is the trailing button of a coffee row (the `-add` button sits right of the `-learn` button): layout, checked on the owner's phone; no test written for it yet.
+  - "Buy now" is shown only for an https coffeedb.pro coffee URL (`CatalogueRecord.creditURL`, existing rule) and opens it in Safari: shown on the fixture's coffee page by `CatalogueBrowseUITests.testLearnMoreOpensTheCoffeePageWhichCanAddToShelf`; opening Safari is the owner's phone check. Release note 26.
+  - all strings in the String Catalog in English and German; no colour literal outside `Theme.swift`.
+
+### M14-T77 Website of a CoffeeDB roaster on the nearby list (follow-up of M14-T71): contract, backend and app
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (backend part done 2026-12-13 on branch `task/m14-t77-roaster-website`: `GET /roasters` fills `website` from the stored record, https only, tests in `backend/test/api/catalogue-coffees.test.ts`; app part built 2026-12-13, release note 32 (renumber at merge if taken))
+- owner: contract-keeper (contract first), then backend-engineer, then ios-engineer
+- batch: none yet (contract change, so on its own; ADR 0070 addendum on the roaster summary)
+- depends: M14-T71 (the app side for Apple places is done)
+- implements: the owner's request that a CoffeeDB roaster on "Roasters near you" links to its website, as an Apple Maps place does. Today `API.RoasterSummary` (the `GET /roasters` list item) has no `website` field, and there is no per-roaster read, so the list cannot show it.
+- scope: (1) contract: add an optional `website` (`x-free-text-from: coffeedb`; no pattern, the free-text lint forbids it, so https is checked in the backend and again in the app by `CatalogueRecord.websiteURL`) to the `RoasterSummary` schema in `contracts/openapi.yaml`, a minor version bump; (2) backend: the list read fills `website` from the CoffeeDB record it already stores, no new request to CoffeeDB; (3) app: the CoffeeDB row of `RoastersNearMeScreen` shows `NearbyWebsiteLink` when the summary has an https website (the link view exists from M14-T71), and `CatalogueRecord.websiteURL` is the rule.
+- acceptance: the contract lint passes; the backend test returns `website` only when https; the app test shows the link row only for https and the UI test `RoastersNearMeUITests` covers one CoffeeDB row with a website; no new request is sent by the app; the free-text check passes (the website is an untrusted server text, shown read-only, opened only on a tap).
+- app note (2026-12-13): the link also shows on the "unrecognised" CoffeeDB rows (same data, same https rule); no UI test covers that row; check on the phone that the note button on a row with a link sits right (reviewer's nit).
+- notes: the website is not part of the nearby search's privacy story (it is CoffeeDB data, like the name); no affiliate tag is added.
+
+### M14-T74 iOS: a bag set as primary on its own screen moves to the first place on the title screen
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-13 on branch `task/m14-t74-shelf-primary`; the Mac run on the merged tree (with `origin/main` efa1aeaf): build, `CupmarkTests` 2587 passed (StoreKitTestSessionTests skipped: it hangs, two minutes each), UI classes of the Home, Shelf and bag screens 70 passed, 0 failed; waits for the reviewer and the owner's phone check). Release note 23.
+- owner: ios-engineer
+- batch: ios-shelf-2
+- depends: M2-T178 (the bag screen's "Set as primary"), M2-T153 (the carousel goes to the first page), M14-T64 (the select and scroll mechanism)
+- implements: owner's phone finding of 2026-12-12/13: after "Set as primary" on the bag screen, the screen closed and the title screen already showed the bag in the first place, with no movement.
+- notes: (1) Cause: the store's save reloads the title screen while the bag screen is still on top (`reloadHome`), so the carousel's reorder ran unseen behind it. (2) `ShelfEntryEditorScreen` tells its `BagScreen` owner (`onMakingPrimary`) before the write; `ShelfScreen.holdHomeOrder` keeps the rows the carousel showed (`PrimaryHold`), and `reloadHome` does not update the carousel while the hold is set. The carousel shows the held rows. (3) On return (`isOnScreen` true), `releasePrimaryHold`: when the bag is first now (`HomeCarouselModel.isMoved`), the shelf scrolls into view (`BagBurst.scrollDuration`, at once under Reduce Motion), then `HomeCarouselModel.showPrimary` and `update` move the tile (or the page slides there from another page, without a second motion, as `makePrimary`). The selection follows the bag, so the carousel is on page 0. No burst and no haptic on this path. (4) Without a move (the write failed, or the bag was first already) the hold is only released. (5) The order itself (`ShelfOrder`, `moveShelfEntry(_:to: 0)`) is unchanged.
+- acceptance:
+  - A bag made primary on its screen is the first tile when the title screen is back, and Add Brew opens with it: UI test `BagOrderUITests.testSetAsPrimaryInTheTopBoxMakesTheBagTheFirstOne` (extended in this batch only where needed).
+  - From the first page the tile slides (`reorderCount` +1); from another page the page slides and the tiles do not reorder on top: `HomeScreenTests` (`testAPrimaryBagOnTheFirstPageSlidesItsTile`, `testAPrimaryBagFromAnotherPageSlidesThePageWithoutAReorder`, `testAMovedBagIsOneThatIsFirstNowAndWasNot`).
+  - Reduce Motion: the move is at once, no scroll animation (code path; the animation itself is not asserted by a test).
+  - Not verified on a Mac: the animation's look on the phone (owner's check).
+
+### M14-T75 iOS: a long bag name fits in two lines (it shrinks before it is cut)
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-13 on branch `task/m14-t74-shelf-primary`; `BagTitleFitUITests` passed on the Mac after the fixture fix; waits for the reviewer and the owner's phone check). Release note 23.
+- owner: ios-engineer
+- batch: ios-shelf-2
+- depends: none
+- implements: owner's phone finding of 2026-12-12/13: a long bag name ran on over many lines on the bag screen.
+- notes: `BagTypeScale.nameLineLimit` (2) and `BagTypeScale.nameMinimumScale` (0.6). The bag screen's name (`BagHeader`) and the photo viewer's title (`BrewPhotoViewerScreen`) use `lineLimit` and `minimumScaleFactor`, and no longer `fixedSize`, so the text shrinks to fit two lines before it is cut. Dynamic Type still sets the size; the floor is 60 % of it. VoiceOver reads the full name (the label is unchanged). The Home bag labels already wrapped to two lines with a scale (`BagFigure`, M14-T60 era) and are unchanged. The fixture `-CupmarkUITestLongBagName` gives the first bag the longest own name the app takes, 39 characters (`UITestFixtures.longBagName`; the limit of an own name is 40, `BagTextRules.maxCharacters`; a longer fixture was refused by the store and the shelf never loaded).
+- acceptance:
+  - Constants and the two uses in the source: `BagTypeScaleTests` (`testALongNameIsTwoLinesAndShrinksToAFloorBeforeItIsCut`, `testTheBagNameAndTheViewerTitleUseTheTwoLineRule`).
+  - UI test `BagTitleFitUITests.testALongBagNameStaysInTwoLinesOnTheBagScreen`: the name's frame is at most 2.5 title lines high at the default size, and its label is the whole name.
+  - Not verified on a Mac in this session unless run; the owner's check at the largest Dynamic Type sizes.
+
+### M14-T76 iOS: the title screen's cold start: placeholder cards with a shimmer, no wait for pictures, and the cold start timed in the log
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built 2026-12-13 on branch `task/m14-t74-shelf-primary`; measurements in the notes; waits for the reviewer and the owner's phone check). Release note 23.
+- owner: ios-engineer
+- batch: ios-shelf-2
+- depends: M14-T48 (the loading gate), M14-T60 (the pop-in of a bag whose look is made after it is shown)
+- implements: owner's phone finding of 2026-12-12/13: on a cold start the parts of the title screen load one after another and leave empty space.
+- notes: (1) Reading (the awaits before the first draw): the top waits for the store read (synchronous in `onAppear`) and the cached entitlement (`trialBanner.reload`); the group (nearby, "New today", the community strip) waits for every section or the 1.5 s time limit (`HomeLoadGate`). Community waited for the picture reads and the looks of its bags before it reported (`preloadLooks`); it now reports once its bags are in, and the looks are made behind them (`Task`, the pop-in of M14-T60 shows each look when it is ready). (2) Placeholders: `HomePlaceholder` was an empty row of the section's final height; it is now `SkeletonCard` (`Theme.swift`), a `Surface` card of that height with a `Theme.busy` shimmer sweeping across it every `BagPopInTiming.shimmerPeriod` (1.6 s). Still under Reduce Motion (no sweep). Only while a section is loading (the phase `placeholder`); a collapsed or empty section shows nothing. Decorative, hidden from VoiceOver. (3) Timing: `HomeLoadTiming` (unified log, category `HomeLoad`, info level): each section's first answer and the group's opening, in milliseconds from the gate's creation (the cold start of the title screen). Nothing is stored or sent. Read with `xcrun simctl spawn booted log show --predicate 'category == "HomeLoad"'` on a simulator run.
+- measurements: not captured in this session. The `HomeLoad` lines were written by the simulator runs of `HomeLoadUITests` (passed), but `log show` on the Mac and in the simulator returned no lines for the category, so no numbers are reported. To read them: Console.app on a run, or `log show --info --predicate 'category == "HomeLoad"'` on the Mac while a simulator run is up. Open for the next run.
+- acceptance:
+  - The community section does not wait for its pictures: `HomeScreenTests`/`HomeLoadGateTests` unchanged (the gate's own rules are unchanged); the code path is in `ShelfScreen.loadCommunity`.
+  - The gate's rules (held, together, time limit, late sections) are unchanged: `HomeLoadGateTests`.
+  - UI tests `HomeLoadUITests` (the sections appear together and stay still) keep passing on the Mac.
+  - Reduce Motion: a still placeholder card, no movement (code path, `HomePlaceholder`).
+
+### M14-T65 iOS: bring the colour back into the roast photos of the 'Roasters near you' and coffee shop tiles on Home
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (branch `task/m14-t65-nearby-colour`, PR 607). On the Mac on 2026-12-13, on a dedicated simulator: `NearbyUITests`, `RoastersNearMeUITests` and `HomeColumnUITests` 24 of 24 passed; `CupmarkTests` 2587 executed, 5 skipped, 0 failures, with `StoreKitTestSessionTests` skipped (it hung in an earlier run). The smoke set and the device check remain. Release note 22.
+- owner: ios-engineer
+- batch: none (own branch; it changes the tile every Home strip draws)
+- depends: M2-T89 (the tiles and their photos, done), M14-T42 (the source mark, done)
+- implements: the owner's report on the Home screen: the tile photos are dark and nearly colourless ("try something and bring colour back in the background tiles"). Cause: the espresso scrim of 72 % to 90 % over the roast photos. ADR 0045 addendum 2026-12-12.
+- decisions of 2026-12-12: the owner asked for the photo to keep its colour, with no brown plate and no brown scrim, the tiles at their size, and the logo smaller. The soft text shadow is the lead's choice of the same day, not the owner's. The Reduce Transparency special case is removed: the tile always shows its photo.
+- notes: (1) The photo has no scrim and no plate. The cream name and town carry a soft dark shadow (`nearbyTextShadow()`, `Theme.swift`: black 60 % radius 3 and black 35 % radius 8). (2) The bean or roaster icon on a nearby tile is 70 % of its former size (`ThemeIcon.nearbyTileShare`, passed by `CatalogueSourceMark(tileShare:)` and `NearbyPlaceMark`); the whole tile scales, so the clear space holds; the touch area is the whole tile; the lists and page headers keep the usual size. (3) The tile size and text positions do not change. (4) An earlier plate version (espresso at 75 % behind the text, about 6:1 over a white pixel) was built, tested and taken out. (5) `scripts/check-ios-colours.mjs` does not compute text over a photo, so no pairing is listed for it (the count of pairings dropped by the two nearby pairings); the legibility is judged on the device. (6) The 50 roast photos are not grey (median mean chroma about 0.16); none was regenerated and no tint is added. (7) The full 'Roasters near you' screen (`RoastersNearMeScreen`) does not draw these tiles, so it is unchanged.
+- acceptance:
+  - The tile photo keeps its colour (no scrim, no plate); the cream text carries the two-shadow modifier; a before and after screenshot in the report.
+  - The tile keeps its size and its text keeps its place; the existing `NearbyUITests`, `RoastersNearMeUITests` and `HomeColumnUITests` frame checks pass (equal heights, the column start, the 44 pt target).
+  - Colours and shadows only in `Theme.swift`; no colour literal in `Nearby/` (`scripts/check-ios-colours.mjs`).
+  - Release note 22 in English and German, plain words, at most 140 characters; `scripts/check-whats-new.mjs` passes.
+
+### M14-T66 BUG iOS: Add Brew always uses the primary coffee, not the bag at the first place of the scrolled page
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (built on branch `task/m14-t66-brew-screen`, batch `ios-brew-1`; the unit tests of `HomeScreenTests`, `BagChoiceTests` and the brew UI tests are run in the batch's Mac run). Release note 22.
+- owner: ios-engineer
+- batch: ios-brew-1
+- depends: none
+- implements: owner's phone check 2026-12-12: the title screen's "Add Brew" brewed on the bag at the first place of the page the carousel showed, not on the primary coffee (the first bag of the shelf, "Set as primary").
+- notes: (1) Cause: `HomeCarouselModel.brewTargetBagID` returned the selected tile first (ADR 0074 a and ADR 0041: "a bag the user scrolled to stays the one Add Brew uses"), then the first bag. The selected page's first bag won. (2) Fix (owner's decision, 2026-12-13, addendum to ADR 0074 a and ADR 0041): Add Brew always uses the primary bag, the first bag of the shelf; scrolling the carousel only moves the tiles. The Add Brew pill's second line and its VoiceOver label name that same bag, so the pill and the form agree. (3) The repeat-brew path keeps its taps: Add Brew, Save, last rating, Save (4 taps, ADR 0074 a). (4) `BrewBagChoiceScreen` is for the brew, not the carousel; "Set as primary" is unchanged.
+- acceptance:
+  - With a primary bag that is not on the selected page, Add Brew (and its label) names the primary bag: `HomeScreenTests.testAddBrewIsForThePrimaryBagWhenItIsNotTheFirstTileOnItsPage`, `testAddBrewIsAlwaysForThePrimaryBagNotTheScrolledToOne`, `testAddBrewStaysOnThePrimaryBagOnEveryPage`.
+  - The bag choice and the reorder tests keep their meaning under the new rule: `BagChoiceTests` (one assertion updated to the primary bag), `ShelfOrderTests` and `HomeShelfGesturesTests` (unchanged, still hold).
+  - No tap is added to the repeat-brew path: `BrewPathUITests.testAddBrewSaveLastRatingSaveIsFourTapsAndStoresTheEarlierNumbers` stays green.
+  - A UI test on a shelf with more than three tiles (a second carousel page) is not in this batch: the `shelf` fixture has two bags, so it needs a new fixture (follow-up). The unit tests cover the paged rule.
+  - Release note 22.
+
+### M14-T67 iOS: the bag choice of a brew draws the labelled bags, as on the shelf
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (built on branch `task/m14-t66-brew-screen`, batch `ios-brew-1`; the unit tests `BrewBagChoiceFigureTests` and the `FinishedBagsUITests` choice tests are run in the batch's Mac run). Release note 22.
+- owner: ios-engineer
+- batch: ios-brew-1
+- depends: M14-T60, M14-T63 (the bag pop-in, done as needs-mac-verification), M14-T59 (the look cache)
+- implements: owner's phone check 2026-12-12: "choose another bag" on the Add Brew screen listed plain bags with no label and no photo.
+- notes: (1) Each card is `BagGraphicView` (the shelf's `BagFigure`, with `title` and `score`), at a bag width of 104 pt (scaled with the text, at most 128 pt), with the look, the whole picture and the pop-in of the bag from `store.bagLookLibrary` (`look(of:)`, `photo(of:)`, `popIn(of:marker:)`). Nothing is made again: the looks already in memory are drawn at once. (2) A bag with no look yet is made by `refresh(_:client:first:)` on appear, as the shelf does, so the pop-in ghost applies. (3) Pure helper `BrewBagChoiceFigure.choice(for:look:)`; the card keeps its button, its VoiceOver label (name and score), its selected trait and `brew-bag-choice`. (4) The card's bag is decorative; the label is read from the button.
+- acceptance:
+  - A bag with a look in memory is drawn as that look, and a bag without one as the shelf's stock art for its id: `BrewBagChoiceFigureTests`.
+  - The label and picture are the shelf's layers for the same look (`BagFigureComposition` equal): `testTheLabelOfALookWithAFrontAndAScoreIsThePhotoLabelAsOnTheShelf`.
+  - The cards draw `BagGraphicView` from the library and make missing looks: `testTheCardsDrawTheShelfsBagFromTheLibrary`.
+  - No plain stock image on the cards.
+
+### M14-T68 iOS: the brew timer is a countdown with a target time picked from a wheel
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (built on branch `task/m14-t66-brew-screen`, batch `ios-brew-1`; `BrewCountdownTests`, `BrewTimerTests`, the brew UI tests and `AccessibilityAuditTests` (timer) run in the batch's Mac run). Release note 22.
+- owner: ios-engineer
+- batch: ios-brew-1
+- depends: M2-T21 (the brew timer), M14-T7 (the timer's ticks)
+- implements: owner's request: the Add Brew timer counts down from a target time, with a default for the method and a pick list of times, not a stopwatch.
+- notes: (1) `BrewCountdown` (`Brew/BrewCountdown.swift`): the wheel's steps (every 5 s to 10 min, then every 15 min to 24 h, a closed list, never typed), `snapped`, the default per method: the median brew time of the method's reference recipes (`ReferenceRange.brewTimeS`) on the nearest step, else a fixed default of the method's class (espresso 30 s, machines 60 s, aeropress and siphon 2 min, moka pot, cezve and french press 4 min, filter brewers 3 min, cold brew 12 h), exhaustive over `Vocabulary.Method`. (2) `BrewTimerModel`: `targetSeconds` (the chosen one, else the method's default; `setDefaultTarget` from `BrewFormModel` at init and on every method change), `chooseTarget` (only before the start), `remaining()` and `remainingSeconds()` (rounded up: the full target at the start, zero when over), `announceEndIfDue()` (VoiceOver "Time is up.", once per run). (3) The stored brew time is still the ELAPSED time the timer ran (`stop`), not the target. The timer keeps running after zero until Stop. (4) No haptic or sound at zero: the app has no such pattern (its haptics are for start, stop, save, primary bag and rating); the VoiceOver announcement is the signal. (5) `BrewTimerRow`: the readout counts down; before the start it shows the target in secondary colour; a "Target time" row (`brew-timer-target`) opens `BrewCountdownSheet` (one wheel, `brew-countdown-wheel`, Done `brew-countdown-done`); the row is disabled while the timer runs. Reset keeps the target. Identifiers `brew-timer-readout`, `brew-timer-start`, `brew-timer-stop`, `brew-timer-reset` are unchanged. (6) Strings: `brew.timer.target`, `.target.hint`, `.announce.ended`, `.value.remaining`, `.value.target` (en and de).
+- acceptance:
+  - The countdown starts at the default for the method (or at the chosen target), counts down, stops at zero for the readout and announces the end once: `BrewCountdownTests`.
+  - The stored brew time is the elapsed time, unchanged by the countdown: `testTheRemainingTimeIsZeroWhenItIsOverAndTheStoredTimeIsStillTheElapsedOne`, and `BrewTimerTests` (unchanged, green).
+  - The default follows the method and is on the wheel; a chosen target is kept when the method changes; the target changes only before the start: `testAChosenTargetWinsOverTheDefaultAndCanOnlyChangeBeforeTheStart`.
+  - The wheel has only steps, nothing typed (`check-no-free-text.sh`); VoiceOver reads the readout as "Brew time" with the time left; Dynamic Type: the readout and the target row stack at the largest sizes; Reduce Motion: no added motion.
+  - The accessibility audit of the timer (`AccessibilityAuditTests`) stays green.
+
+### M14-T69 iOS: the Add Brew form is a wooden drawer that slides up (dark roast wood, a frame, a transparent band at the top)
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (built on branch `task/m14-t66-brew-screen`, batch `ios-brew-1`; the screenshot of the result is in the scratchpad, the phone check is the owner's). Release note 22.
+- owner: ios-engineer
+- batch: ios-brew-1
+- depends: M14-T45 (the home element system), M14-T46 (the tall sheets)
+- implements: owner's request: the Add Brew screen as a wooden drawer that slides up, with a wooden frame and a dark roast wood texture as background; the top of the sheet is transparent, so the title screen shows through.
+- notes: (1) Art: `DrawerWood` (`Assets.xcassets/DrawerWood.imageset/drawer-wood.jpg`, 1024x1024), a seamless dark roast oak made with fal.ai `fal-ai/flux/dev` (three candidates, 0.03 USD list each; the candidate with the least grain and the most even dark tone was taken, and its edges were cross-faded so it tiles without a seam). Its extreme pixels are measured in `scripts/check-ios-colours.mjs` (`IMAGES.drawerWood`). (2) `Theme/ThemeDrawer.swift`: `Theme.Drawer` (detent 0.9, corner radius 22, frame 14 pt, frame shade, edge highlight), `DrawerWoodBackground` (the panel, the frame as the same wood darkened with the espresso of the theme, a cream hairline), and `drawerScreen()` (no list background, an espresso navigation bar with light text). Art names and colours only in Theme. (3) `BrewSheet` shows the drawer only while the form is open (`BrewDrawerPresentation`): detent `fraction 0.9` (the band above is transparent, the title screen shows through) and `.large`, the wood as the sheet's presentation background; the rating after the save keeps its sheet. (4) `BrewFormScreen` and `BrewBagChoiceScreen` use `drawerScreen()`; the form's cards (Surface) and its note plates stay as they are. Number and countdown sheets on top keep their own marble. (5) Contrast: cream on the espresso note plate over the wood's lightest pixel and cream on the bare wood are added to `imagePairings` (`scripts/check-ios-colours.mjs`), both at or above 4.5:1. (6) Reduce Transparency: the drawer's picture is opaque and the plates are opaque (as before); the transparent band is the system's dim of the title screen, which the owner asked to keep. (7) No tap count changes: the repeat path is the same.
+- acceptance:
+  - The Add Brew sheet is a drawer: the wood background and frame, a transparent band at the top of the screen, a detent below the full height: `BrewSheet` (code), the screenshot `after.png`.
+  - Text on the wood sits on a plate of the theme, 4.5:1 or more in both appearances: `scripts/check-ios-colours.mjs` (`Cream on the espresso note plate over the drawer wood`, `Cream on the bare drawer wood`).
+  - The wood is a seamless tile (wrap difference of the same order as a neighbouring-pixel difference, measured when the asset was made).
+  - Dynamic Type: the form scrolls at the largest size inside the drawer; no tap count changes (`BrewPathUITests`).
+  - Design note: ADR 0032 addendum 2026-12-13 and `docs/design/home-element-system.md` addendum (the drawer).
+  - Release note 22.
+
+### M14-T79 iOS: the drawer's wood is light, not dark
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (branch `task/m14-t79-light-wood`). What's new release 29 (birch).
+- owner: ios-engineer
+- depends: M14-T69 (the brew drawer, done)
+- implements: the owner's request of 2026-12-13, "the dark wood for the drawer is too dark. let's try a light wood."
+- notes: `DrawerWood` is a new light birch plank tile (the owner chose birch from three candidates, birch, maple and ash, with `fal-ai/flux/dev`, about 0.09 USD; one plank cut from the birch picture and repeated three times down the tile, joined sideways with `scripts/art/drawer/seamless.py`; `scripts/art/README.md`). The wood's extreme pixels and the pairings in `scripts/check-ios-colours.mjs` follow: cream on the espresso note plate over the lightest pixel, espresso on the bare wood's darkest pixel (the plank joint) (the count stays 78). The hairline between panel and frame is espresso at low strength (cream did not show on light wood). ADR 0032 has a dated note.
+- acceptance:
+  - The drawer shows light wood in a readable wooden frame in both appearances (screenshots in the scratchpad: `BrewDrawerUITests`, attachment `brew-drawer-open`).
+  - Contrast at 4.5:1 or more in both appearances and with Reduce Transparency: `scripts/check-ios-colours.mjs`, `scripts/ios-colours.test.mjs`; `DrawerThemeTests.testTheDrawerWoodIsLight` keeps the picture and the hard-coded extremes in step.
+  - `BrewDrawerUITests`, `BrewPathUITests` and the brew form audit stay green; no tap count changes.
+
+### M14-T90 iOS: the nearby strips no longer wait for CoffeeDB (owner report, 2026-12-20)
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (branch `task/nearby-strips-diagnosis`; What's new release 72)
+- owner: ios-engineer
+- depends: M14-T48
+- implements: the owner's report of 2026-12-20: with paid access the "Roasters near you" strip on the title screen showed nothing.
+- cause: `NearbyModel.isSearching` stayed true while the CoffeeDB read (country list and every roaster page, 30 s per request) was out, so the Home load gate kept the strip on its invisible placeholder although Apple's places were in.
+- notes: `isSearching` follows Apple's searches alone; the CoffeeDB tiles join through `mix()`; the CoffeeDB read has a deadline (`NearbyModel.catalogueDeadline`, 10 s) and then counts as failed; a search generation stops a cancelled search's late writes. Tests: `NearbyStripSettlingTests`.
+- acceptance:
+  - With a CoffeeDB read that is slow or never answers, the strip shows Apple's roasters as soon as Apple has answered.
+  - The CoffeeDB tiles are mixed in when the read comes in; a failed or timed-out read leaves Apple's strip.
+  - A cancelled search cannot change the state of a newer one.
+  - `NearbyModelTests`, `RoasterMixingTests` and the nearby UI tests pass unchanged.
+
+### M14-T89 iOS: the brew drawer is marble only and opens to the top (owner, 2026-12-20)
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (branch `task/drawer-marble-only`; What's new release 71)
+- owner: ios-engineer
+- depends: M14-T86
+- implements: the owner's request of 2026-12-20, "remove the wood from the add brew drawer. just marble in the back and open all the way to the top of the screen."
+- notes: `BrewDrawerPresentation` uses one `.large` detent and `MarbleBackground` as the sheet background; the wood frame, `Theme.Drawer`, `Theme.Art.drawerWood`, the `DrawerWood` asset, `make-drawer-wood.sh` and the wood's colour pairings are removed; ADR 0032 and `docs/design/home-element-system.md` have a dated addendum.
+- acceptance:
+  - The drawer shows the dark marble edge to edge, no frame, no hairline, no band at the top; Reduce Transparency keeps the flat espresso floor.
+  - `DrawerThemeTests`, `BrewDrawerUITests`, `BrewPathUITests` and `scripts/check-ios-colours.mjs` pass; no tap count changes.
+
+### M14-T86 iOS: the brew drawer's floor is the brown marble, the birch wood stays as its outer frame (owner, 2026-12-14)
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (`DrawerWoodBackground`: the light birch wood as the outer frame, not darkened (`frameShade` removed), the title screen's marble (`MarbleBackground`, flat espresso with Reduce Transparency) as the floor inside it, a cream hairline at 0.35 where they meet; the frame picture is now sized by the sheet, which also fixes a frame that the scaled-to-fill picture had pushed off the screen; three new pairings per appearance in `scripts/check-ios-colours.mjs` (cream on the note plate over the darkest and lightest marble pixel, the opaque plate with Reduce Transparency); `DrawerThemeTests` updated; `BrewDrawerUITests` passed in light and dark (screenshots `brew-drawer-open` in the builder's scratchpad), `BrewPathUITests` and the brew form audit run on the Mac simulator; the phone check is the owner's)
+- owner: ios-engineer
+- batch: ios-appeal-2, with M12-T29, M12-T23, M12-T24, M12-T25
+- depends: M14-T79 (the light birch wood, done)
+- implements: the owner's request of 2026-12-14: "have the birchwood as an outer frame of the drawer but the floor of the drawer to also be the brown marble background."
+- notes: `DrawerWoodBackground` (`ios/Cupmark/Theme/ThemeDrawer.swift`) now fills the whole drawer with the birch wood and draws a darker band of the same wood along the edges as the frame. Change it so the floor inside the frame is the dark brown marble of the title screen (`Theme.Art.marble`, as `MarbleBackground` draws it) and the frame is the light birch wood, not darkened any more than it needs to be to read as a frame. The form on the drawer sits on its plates as before (`drawerScreen()`), so no text lands on bare marble (standing rule: text on marble only on `marblePlate()` or a solid `Espresso` bar). The espresso hairline between floor and frame may need a light line now, because it sits on dark marble: decide it by looking at the screenshot. No new art is needed.
+- acceptance:
+  - The drawer shows a birch wood frame around a brown marble floor, in both appearances (screenshot in the scratchpad: `BrewDrawerUITests`, attachment `brew-drawer-open`).
+  - `scripts/check-ios-colours.mjs` and `scripts/ios-colours.test.mjs` cover the new pairings (text and controls over the marble, the frame's wood extremes) at 4.5:1 or more in both appearances and with Reduce Transparency; `DrawerThemeTests` is updated to the new layout.
+  - `BrewDrawerUITests`, `BrewPathUITests` and the brew form audit stay green; no tap count changes; a What's new entry for the batch mentions it.
+
+### M14-T78 iOS: Highlight of the day always shows something: the kept list first, one shared load, retries, a calm placeholder
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (branch `task/m14-t78-highlights-robust`). Release note 25 (23 and 24 are the shelf and brew batches).
+- owner: ios-engineer
+- depends: M7-T165 (the server answers within its budget, done), M14-T48 (the load gate, done), M14-T49 (the shelf boards, done)
+- implements: the owner's report of 2026-12-13, "still no highlights on cold start and on warm start"; ADR 0095 addendum 2026-12-13 (M14-T78).
+- cause (read in the code): (1) the answer was held in memory only, so every cold start began with nothing; (2) a failed read set `lastRead` and was not tried again for 60 s (`retryInterval`), so a failure at launch (the first request of a day takes about 6 s on the server, the app gave up at 8 s) left the section empty for the whole session unless the app went to the background and back after a minute; (3) the two start loads (`.task` and the scene becoming active) raced: the second call found `isReading` and returned at once with no cards, and the title screen reported the Highlight as empty (collapsed) to the load gate while the first request was still under way; (4) every failure collapsed the section with no word, so a warm start after a failure showed nothing and sent no request.
+- acceptance:
+  - The last good list (coffees only, no look candidates) is kept in a file in the Caches folder (`HighlightKeeper`), at most 24 hours; any start shows it at once and fetches behind it; the new list replaces it.
+  - One shared load: a call while a load runs waits for it and sends no request; a cancelled caller does not cancel the load.
+  - A failed request (also an empty list) is tried again after 2, 5 and 15 seconds; one request is cancelled at 12 seconds.
+  - Never hidden silently: skeleton while loading, a calm line "Highlights will appear shortly" (English and German, du style) when all tries failed and nothing is kept; a later success replaces it with no jump (same height as the board).
+  - Each try is logged on `os.Logger` category `HomeLoad` (outcome word, try number, duration; no id, no text).
+  - Unit tests (`NewTodayTests`: the kept list first, the retry schedule with an injected clock, the failure state, the shared load) and UI tests (`NewTodayUITests`: the first load fails and the second succeeds; the kept list on a warm start; the calm line; `HomeLoadUITests`: the skeleton).
+  - Release note 25 in English and German; `scripts/check-whats-new.mjs` passes; `scripts/check-no-free-text.sh` passes.
+
+### M14-T80 iOS: the "Cafés" switch on "Roasters near you" changes the list (bug of TestFlight build 127)
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (branch `task/m14-t80-cafes-switch`; unit and UI tests run on a Mac simulator, see acceptance; the real-phone check is the owner's).
+- owner: ios-engineer
+- depends: M14-T72 (the switch, batch ios-nearby-1)
+- implements: the owner's report on build 127 (main at fe7188f0): turning "Cafés" on did not change the list, although there are cafés nearby.
+- cause: (1) the café search asked Apple's points-of-interest request (`MKLocalPointsOfInterestRequest`) for a radius of 50 or 100 km, while Apple documents a maximum of 2,000 m (`MKLocalPointsOfInterestRequest.maxRadius`, read on the Mac: 2000.0). The iOS 27.2 simulator answers such a request anyway (about 50 cafés, all within 500 m, in Zurich and Berlin), so the simulator and the stubbed UI tests could not show the fault; the owner's phone runs iOS 26.7. (2) Whatever made the request fail there (the out-of-range radius, a network error, or Apple's rate limit: on the Mac the 51st natural-language search within a minute was refused with `loadingThrottled`, and "Roasters near you" makes 4 or 8 phrase searches plus up to 20 town lookups on top of the title screen's), the failure was swallowed (`try?`) and the nil answer was kept for the whole opening, so every later switch reused it and the list never changed, with no word on screen. (3) A second, smaller fault: an older arranging (the run's own, after the towns were placed) could finish after the switch's arranging and put back a list without the cafés.
+- fix: the café request is asked at most at Apple's maximum (`MapKitNearbySearch.pointsOfInterestRadius`); one café search per opening serves both distances (Apple answers with the nearest cafés only); a failed café search is kept in the model as a failure, is not cached, and the next switch on asks again; a calm line under the switch says "Cafés could not be loaded. Try again." or "No cafés found in this distance." (English and German, `near.cafes.failed`, `near.cafes.none`); only the newest arranging writes the list (`showGeneration`); `os.Logger` (subsystem Cupmark, category NearMe) logs the café search's start, its counts and its failure as one word (no names, no positions).
+- acceptance:
+  - A failed café search is shown and tried again on the next switch; on, off, on keeps an answered search; none found says so; one search serves both distances; the request radius never exceeds 2 km: `NearMeCafesTests`.
+  - UI: `RoastersNearMeUITests.testAFailedCafeSearchSaysSoAndTheNextSwitchListsTheCafes` (`-CupmarkUITestNearby cafes-flaky`: the first café search fails, the next answers) and `testNoCafeNearbySaysSo`.
+  - Strings in the catalogue in English and German (du style); Theme colours only; `scripts/check-no-free-text.sh` passes.
+  - Not verified on a real phone: whether iOS 26.7 refuses the 50 km request (the likely cause); the owner checks on the next build that the switch lists cafés.
+
+### M14-T84 Add Brew: the Cancel and Save buttons are unreadable at the top (owner, 2026-12-13)
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification
+- owner: ios-engineer
+- depends: M14-T69
+- implements: on iOS 26 the two bar buttons of the brew drawer sit on a light glass pill over the dark espresso bar; caramel text on it cannot be read while the list is scrolled to the top (the owner's phone, build 129). Fix: `drawerBarButton()` hides the pill on iOS 26 (guarded by `#if compiler(>=6.2)` because the CI Xcode 16.4 has no such API). What's new release 31.
+- acceptance: the buttons read well at the top and scrolled (owner's phone); the brew UI tests pass.
+
+### M14-T85 iOS: the filled buttons on Welcome, What's new and the trial banner use the app's own style (lead, 2026-12-13)
+- status: done (2026-12-24 backlog tidy: merged) was: needs-mac-verification (built 2026-12-13 on `task/m14-t50-ios-small-1`, batch ios-small-1; What's new release 32; `scripts/ios-scripts.test.mjs` pins no non-destructive `.borderedProminent`)
+- owner: ios-engineer
+- batch: ios-small-1, with M14-T50
+- depends: none
+- implements: ADR 0032 (OnAccent on the accent); `.borderedProminent` writes white on the caramel accent, about 2:1
+- notes: `WelcomeScreen.swift`, `WhatsNewScreen.swift`, `TrialBannerSection.swift` use `.buttonStyle(.borderedProminent)`; `ProminentButtonStyle` (`.prominent`, `Theme.swift`) already exists. Destructive buttons keep `.borderedProminent`.
+- acceptance:
+  - the three buttons use `.buttonStyle(.prominent)`; the tap targets stay at least 44 pt and the UI tests that tap them still find them (same accessibility ids).
+  - a contrast check or test pins that no non-destructive `.borderedProminent` is left in `ios/Cupmark` (an existing script check may be extended).
+  - a What's new entry (next free release number).
 
 ## Quick wins, batch ios-design-1: the brew path and the home pill
 
@@ -6099,6 +7386,106 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - why: a refused publish is a bare 409. The admin contract text of the publish and dry-run 409 should name the reasons: "the shipped text kept in one language only" and "nothing to publish" (besides the stale revision, no draft and a refused text).
 - acceptance: the descriptions of the 409 of `POST /admin/tutorials/{method_id}/publication` and `.../publication/dry_run` list the reasons; admin contract minor version; the contract lint passes.
 
+### M18-T2 Infra: companion site hosting on the default CloudFront domain
+- status: done (2026-12-24 backlog tidy: merged) was: in-review
+- owner: infra-engineer
+- depends: none
+- implements: ADR 0094 points 1 to 3 and 10; CLAUDE.md invariants 5, 6, 9; pattern of `infra/src/admin-site.ts` (ADR 0048, M4-T39)
+- acceptance:
+  - A construct `infra/src/site.ts` in the stage's core stack creates, for both stages: a private bucket `bucketName(stage, 'site')` (block public access, SSE-S3, TLS only, versioned, noncurrent versions expire after 30 days, retained on delete); an origin access control `cupmark-<stage>-site-oac`; a response headers policy `cupmark-<stage>-site-headers` with exactly the content security policy, HSTS (two years, no `includeSubDomains`, no `preload`), `nosniff`, frame `DENY`, `no-referrer` and the `Permissions-Policy` of ADR 0094 point 3; a distribution with comment `cupmark-<stage>-site`, price class 100, HTTP/2 and 3, redirect to HTTPS, GET and HEAD only, `defaultRootObject` `index.html`, the managed `CachingOptimized` cache policy, origin 403 and 404 answered as 404 with `/index.html` as the body, logging off.
+  - Stack outputs `SiteBucketName`, `SiteDistributionId`, `SiteUrl`.
+  - Template tests: the bucket is not public and only this distribution may read it; bucket and distribution are tagged `project=cupmark` and named `cupmark-`; no `AWS::WAFv2::*`, `AWS::CloudFront::Function`, `AWS::CloudFront::CachePolicy`, `AWS::CloudFront::RealtimeLogConfig`, `AWS::Route53::*` or `AWS::CertificateManager::*` resource, no logging config, no alias and no certificate on the dev distribution; the header values are pinned; the existing admin page's distribution is unchanged.
+  - The construct needs no change to `CupmarkCfnExecution` or `CupmarkBoundary` (a test checks every CloudFront action the template needs is in the 20 the guardrail allows).
+  - `docs/05` (Components: the site hosting) and `docs/06` (its cost line, 0 to 5 cents a month per stage, ESTIMATE) are updated in the same pull request. `npm test` in `infra/` and `cdk synth` pass. No deploy by this task.
+
+### M18-T3 Script: sync `site/` to the site bucket
+- status: done (2026-12-24 backlog tidy: merged) was: in-review
+- owner: infra-engineer
+- depends: M18-T2
+- implements: ADR 0094 points 2 and 6
+- acceptance:
+  - `scripts/deploy/site-sync.sh dev|prod` checks the region (eu-central-1) and the caller (dev: the `cupmark-operator` profile's user; prod: the assumed `CupmarkGitHubDeploy` role in GitHub Actions; anything else exits 2 before any change), reads the bucket from the output `SiteBucketName` of `cupmark-<stage>-core`, uploads `site/` without `*.md` files with a content type per extension, `Cache-Control: public, max-age=300` for HTML and `public, max-age=86400` for every other file, uploads each `<dir>/index.html` a second time under the key `<dir>/` as `text/html`, and deletes bucket objects no longer in `site/`.
+  - For `prod` it exits 2 before any upload while any HTML file in `site/` contains `class="todo"` or `class="draft"`.
+  - It never calls CloudFront (no invalidation), never prints the account id (masked in Actions as `deploy-stage.sh` does), and names no domain.
+  - Tests (node test runner, with a stubbed `aws` on `PATH`, in the style of the existing script tests) cover: the key list for the current `site/` (including `de/`), the headers per file type, the `*.md` exclusion, the delete of a stale key, the prod refusal on a draft, a wrong caller and a wrong region refused. Every relative link in `site/*.html` resolves to an uploaded key (test).
+
+### M18-T4 Script: smoke check of the published site
+- status: done (2026-12-24 backlog tidy: merged) was: in-review
+- owner: infra-engineer
+- depends: M18-T2
+- implements: ADR 0094 points 3, 6 and 7
+- acceptance:
+  - `scripts/smoke/site.sh <https-url>` checks, and exits non-zero naming the first failure: `/` answers 200 `text/html` with `<html lang="en">`; `/de/` answers 200 with `<html lang="de">`; `/style.css` answers 200 `text/css`; every answer carries the content security policy, HSTS, `nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy` of ADR 0094 point 3, and no `Set-Cookie`; the `http://` address redirects to `https://`; an unknown path answers 404; a `*.md` path answers 404.
+  - Tests with a stubbed `curl` cover a passing site and each failure. The script reads no AWS credentials and names no domain.
+
+### M18-T5 Dev: deploy the site hosting, sync and smoke check
+- status: done (2026-12-24 backlog tidy: merged) was: blocked (waits for M18-T2, T3, T4 merged)
+- owner: infra-engineer (run by the Mac lead under ADR 0054)
+- batch: alone (deploy)
+- depends: M18-T2, M18-T3, M18-T4
+- needs: human only if the CloudFront statements of `CupmarkCfnExecution` (ADR 0048 addendum 2026-12-09) are not applied yet; that is the same owner step as M11-T17, not a second one. Hosting itself is the owner's decision of 2026-12-10, and dev deploys are the lead's under ADR 0054 (memory: the lead may approve dev deploys).
+- implements: ADR 0054; ADR 0094
+- acceptance:
+  - `cdk diff` of the dev stage shows only the new `cupmark-dev-site` resources (bucket, bucket policy, origin access control, headers policy, distribution) and the outputs; anything else stops the task.
+  - `scripts/deploy/site-sync.sh dev` and then `scripts/smoke/site.sh` against the output `SiteUrl` pass. The task note records the commit, the time and the result (not the distribution domain). Prod is not touched.
+
+### M18-T6 Guardrails: what attaching an existing ACM certificate needs
+- status: done (2026-12-24 backlog tidy: merged) was: in-review (2026-12-10, reopened on branch task/m18-acm-read: the first prod deploy of cupmark-prod-core failed on the site distribution ("The specified SSL certificate doesn't exist, isn't in us-east-1 region, isn't valid, ..."; rolled back cleanly) because CloudFront reads the certificate with the caller's permissions and `CupmarkCfnExecution` denied `acm:*` and every non-eu-central-1 call. Addendum 3's "no ACM permission needed" was wrong in practice; ADR 0094 addendum 4 records the fix: the policy is split into `CupmarkCfnExecution` (every Deny) and `CupmarkCfnExecutionExtra` (IAM, CloudFront and ACM-read allows); `acm:*` leaves the deny list, the ACM write and management actions stay denied; `acm:DescribeCertificate` and `acm:GetCertificate` on `arn:aws:acm:us-east-1:<account>:certificate/*` and `acm:ListCertificates` in us-east-1 only are allowed and exempt from the region deny. **The owner (or an admin identity, not `CupmarkOperator`) applies it** with `scripts/aws/apply-guardrails.sh` (dry run, then `--apply`), before the prod deploy is retried. Earlier note: addendum 3 had found no ACM permission in the CloudFormation handler permissions, the Service Authorization Reference or the CloudFront Developer Guide.)
+- owner: infra-engineer
+- depends: none
+- needs: human only if a policy must change: the owner (or an admin identity, not `CupmarkOperator`) applies it with `scripts/aws/apply-guardrails.sh` (dry run, then `--apply`).
+- implements: ADR 0094 point 4 (Guardrail) and addendum 2
+- acceptance:
+  - The task finds out from the AWS documentation whether CloudFront requires the caller of `CreateDistribution` or `UpdateDistribution` with an ACM certificate to hold an ACM permission, and records the answer in ADR 0094. If it does: `CupmarkCfnExecution` is first split into two managed policies (`apply-guardrails.sh` attaches both), `acm:*` leaves its deny list, and a us-east-1 `acm:DescribeCertificate` allow on certificates tagged `project=cupmark` is added. If it does not: the task closes with the ADR note and no policy change.
+  - `CupmarkBoundary` is not changed. Optionally the operator policy gains read-only `acm:DescribeCertificate` in us-east-1 (owner applies it).
+  - `infra/test/guardrails-script.test.ts` and `infra/test/policies.test.ts` pin the size limit of each managed policy and that no Route 53 action is allowed.
+
+### M18-T7 Infra: the owner's domain and existing certificate on the prod distribution
+- status: done (2026-12-24 backlog tidy: merged) was: in-review (2026-12-10, branch task/m18-prod-site; built on M18-T2 of the same base; no deploy)
+- owner: infra-engineer
+- depends: M18-T2, M18-T6
+- implements: ADR 0094 point 4 and addendum 2
+- acceptance:
+  - (a) With the contexts `cupmark:siteDomain` and `cupmark:siteCertificateArn` both set, the prod site distribution gets the aliases apex and `www` of that domain and that certificate (SNI only, minimum TLSv1.2_2021); no `AWS::CertificateManager` resource, no lookup.
+  - (b) The synth fails if either context is set for dev, if only one is set, or if the ARN is not `arn:aws:acm:us-east-1:<this account>:certificate/<uuid>`.
+  - (c) One narrow, tested exception in `infra/src/guards.ts` for exactly this distribution in prod with exactly that ARN shape (the aliases and certificate guards stay for every other distribution); no `Certificate.fromCertificateArn` unless it is allowed in `isKnownInternalReference` only for this ARN.
+  - (d) `scripts/deploy/deploy-stage.sh` passes `SITE_DOMAIN` and `SITE_CERTIFICATE_ARN` (masked) as these contexts when set; without them the prod synth is unchanged.
+  - (e) Tests use a placeholder domain under `example.org` and a placeholder ARN. A repo test fails if any file outside `docs/` and `backlog/` names a domain other than the allowed placeholders and the existing hosts.
+  - (f) `docs/05` and `infra/README.md` describe the single deploy and the alias records without the domain, ARN or zone id. `npm test` in `infra/` and `cdk synth` pass. No deploy by this task.
+
+### M18-T8 Infra and workflow: prod uploads of the site files
+- status: done (2026-12-24 backlog tidy: merged) was: in-review (2026-12-10, branch task/m18-prod-site; the inline policy UploadCupmarkSiteFiles reaches the live role by the owner's deploy of cupmark-github-oidc or by the lead's put-role-policy of the same document; plus the owner's drafts override: `site-sync.sh prod --allow-drafts` from the workflow input `allow_drafts`, default false)
+- owner: infra-engineer
+- depends: M18-T1, M18-T3, M18-T4
+- needs: human. The owner deploys the changed `CupmarkGitHubDeploy` (ADR 0018: an owner step), and approves every run of the new job in the `prod` environment. If the owner chose uploads from the Mac in M18-T1, this task becomes a runbook entry only.
+- implements: ADR 0094 point 6
+- acceptance:
+  - `CupmarkGitHubDeploy` (`infra/src/github-oidc.ts`) gains one inline statement: `s3:ListBucket` on `arn:aws:s3:::cupmark-*-site-*` and `s3:PutObject`, `s3:DeleteObject` on `arn:aws:s3:::cupmark-*-site-*/*`; a test pins it and that nothing else changed; `scripts/aws/check-github-deploy-role.sh` knows the statement.
+  - A `workflow_dispatch` job (in `.github/workflows/deploy.yml` or a new workflow) runs in the GitHub environment `prod`, assumes `CupmarkGitHubDeploy` with region eu-central-1, runs `scripts/deploy/site-sync.sh prod` and then `scripts/smoke/site.sh` against the owner's domain from the environment secret (masked); `scripts/check-workflows.test.mjs` is updated for the new job.
+
+### M18-T9 Docs: the site's own hosting in its privacy text and the runbook
+- status: done (2026-12-24 backlog tidy: merged) was: in-review
+- owner: infra-engineer
+- depends: M18-T2
+- implements: ADR 0094 point 7; M2-T39 open item "what the host of the page logs"
+- acceptance:
+  - `site/privacy/index.html` and `site/de/privacy/index.html` say, in the section on the page itself ("Changes"), that the site is served from Amazon Web Services (files in Frankfurt, eu-central-1, delivered through Amazon CloudFront), that no access logs are kept, no cookies are set and nothing is loaded from another host; the open item for the host's logging is closed in both languages; `scripts/site.test.mjs` pins both sentences and that the number of open items still matches between the languages.
+  - `infra/README.md` gains a "Companion site" section: the dev sync and smoke commands, the prod path, deploys 1 and 2, and the owner's DNS steps of ADR 0094 point 5 without any domain, zone id or account id.
+
+### M18-T11 Human: the prod deploy, DNS alias records and the first prod upload
+- status: done (2026-12-24 backlog tidy: merged) was: blocked (waits for M18-T5, M18-T7, M18-T8, M18-T9, M18-T10, and M18-T6 if it changed a policy)
+- owner: human
+- batch: alone (human)
+- depends: M18-T5, M18-T7, M18-T8, M18-T9, M18-T10 (and M18-T6 only if it changed a policy)
+- needs: human for the secrets and approvals; the lead for the DNS records (invariant 9, second exception: the lead may manage the project domain's zone records with the `cupmark-operator` profile inside its guardrails, never creates a hosted zone and never touches another record; the owner applies any guardrail policy change). A `human` issue with this checklist, opened when the dependencies are done. No zone id, ARN, account id or domain is written into the issue; they come from the `prod` environment secrets or the lead's chat.
+  1. The owner sets `SITE_DOMAIN` and `SITE_CERTIFICATE_ARN` in the GitHub environment `prod` and confirms the certificate (us-east-1) shows Issued and carries the tag `project=cupmark`.
+  2. Approve the one prod deploy (the core stack with the site bucket and the distribution with the names and the certificate). Cost: 0 to 5 cents a month (ESTIMATE).
+  3. The lead creates, in the existing hosted zone, the alias records A and AAAA for the apex and A and AAAA for `www`, each as an alias to the CloudFront distribution whose comment is `cupmark-prod-site` (no other record is changed; no hosted zone is created; the validation CNAME records already exist and stay).
+  4. Approve the prod site upload job (M18-T8).
+  5. Open the apex and `www` pages and `/de/` on the phone and on the Mac.
+- implements: ADR 0094 points 4 to 6 and addendum 2; the stop-and-ask rule for prod deploys and real accounts
+- acceptance:
+  - `scripts/smoke/site.sh` passes against `https://` the apex and `www`; the lead records the time and result in the task note and ticks the issue. Nothing outside `cupmark-` resources was created or changed by the repo.
 
 ## M19 Quality (three Opus assessments of 2026-12-14; owner decision 2026-12-14: plan and build packages A, B and C, then run the full UI suite)
 
@@ -7010,6 +8397,38 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - evidence: 2026-12-17, on the Mac, `StoreKitTestSessionTests.testARenewalAndARefundArriveThroughTheUpdates` failed with "timed out (session [0:1, 1:1], posted 1, recorded 1, owed [])" (StoreKitTestSessionTests.swift:300) in three full unit runs (M20-T12, M20-T14, and a group run of the class), and passed when run alone and in later full runs. CI skips this class (ADR 0055), so only the Mac shows it.
 - acceptance:
   - Find why the update seen by the test arrives late or twice when other tests ran before it (shared StoreKit test session state, a second `Transaction.updates` listener, a leftover transaction from the previous test) and fix the test or its support code so it passes in the full unit run ten times in a row on the Mac; never raise the timeout, skip or bound the test as the fix; report the root cause in the pull request.
+
+### M19-T61 iOS: incremental pull with the cursor
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (unit tests and the smoke set passed on the Mac simulator; device check against dev left: a second pull sends `updated_since`, a delete on another device arrives. Cursor per list in `StoredSyncCursor` (local schema 13, migration test), full read without a cursor, daily, after `full_resync` or a refused cursor; cursors removed when the account is left; docs/05 "App (M19-T61, M19-T64)", ADR 0025 addendum. Done in one branch with M19-T64 at the lead's request, before M19-T66)
+- owner: ios-engineer
+- batch: q-sync-2 (T61 alone: it changes sync)
+- depends: M19-T60, M19-T66 (M19-T66 waived by the lead on 2026-12-15: T61 and T64 were built before it, in one branch)
+- needs: owner decision to use Opus (recommended: Opus; store and sync change)
+- implements: assessment C1 (`Puller.swift`, `SyncHost.swift`; the merge fetches every local entity)
+- acceptance:
+  - The puller stores one cursor per resource, requests only changes, applies deletes, and falls back to a full pull on `full_resync`, on a missing cursor and after sign-out (the cursor is part of the account store and removed with it); the merge fetches only the local entities with a changed id. Tests: a recorded pull sequence proves the same local result as the full pull on the same data (differential), an unchanged account issues one small request per resource, a lost cursor recovers, a delete arrives; sync UI tests and the smoke set pass. Schema change (the cursor) goes through the existing migration path with a migration test.
+  - A full pull (no `updated_since`) at least once a day, on first start and after `full_resync`, because an incremental pull does not carry a curator's publish or unpublish (`curated_revision`, ADR 0069 point 7; lead decision 2026-12-15, ADR 0101); test: a curated change reaches a device within a day.
+
+### M19-T64 iOS: use the key instead of list-and-match
+- status: done (2026-12-24 backlog tidy: merged; phone check in the human issues) was: needs-mac-verification (unit tests and the smoke set passed on the Mac simulator; device check against dev left: a create repeated after a lost answer makes no duplicate. `OutboxOperation.idempotencyKey` (local schema 13) made at the first send and kept; a repeat sends the same key and the body sent then; list-and-match removed; the four creates accept 200 (`APIClient.isSuccess`, generated file untouched))
+- owner: ios-engineer
+- batch: q-sync-2 (alone: sync)
+- depends: M19-T63, M19-T61
+- needs: owner decision to use Opus (recommended)
+- implements: assessment C3
+- acceptance:
+  - The outbox stores one key per create; a retry after a lost answer reuses it; the list-and-match recovery code is deleted; tests with a stub that loses the first answer prove no duplicate and that the local entity is linked to the server id; sync tests and the smoke set pass.
+  - The four creates accept 200 as well as 201 (`APIClient.send` requires `endpoint.successStatus`; contract 0.41.0 documents 201 only).
+
+### M19-T86 Human: the full UI suite at the end
+- status: done (2026-12-24 backlog tidy: merged) was: blocked (waits for every iOS task of M19)
+- owner: human
+- batch: alone (Mac)
+- depends: M19-T14, M19-T15, M19-T16, M19-T58, M19-T61, M19-T64, M19-T69, M19-T75, M19-T75b
+- needs: the lead runs it on the Mac (`scripts/local-check.sh --ui-full`), first reading `scripts/nightly/full-ui-run.sh --status`; a `human` issue is opened for any failure the lead cannot explain.
+- implements: owner decision 2026-12-14
+- acceptance:
+  - The full UI suite is green on the merged `main`; the result and the time are noted here and in `docs/design/quality-plan-2026-12.md`; a failure becomes a GitHub issue and a fix task before any build is requested.
 
 ## M20 Sharing always on, with an opt-out for subscribers (ADR 0102, owner decision 2026-12-16; supersedes ADR 0087 and M16-T16 to T20)
 
