@@ -763,6 +763,9 @@ test('site: the page for roasters uses the contact route of the imprint and prom
     assert.match(html, /no sub-id|keine Sub-ID/, url);
     assert.match(html, /Mokiva Team/, url);
   }
+  // Offers are not only in the Deals list: the planned cards on a coffee's page and a bag's page are named (ADR 0093 point 8, ADR 0113).
+  for (const url of ['/roasters/', '/offers/']) assert.match(read(url), /offer card on (a coffee's page and on a bag's page|the page of a coffee (or|and on the page) of a bag)/, url);
+  for (const url of ['/de/roasters/', '/de/offers/']) assert.match(read(url), /Angebotskarte auf der Seite eines Kaffees (und auf der Seite einer Packung|oder einer Packung)/, url);
   // The QR link, the three-rater rule and the planned wording are on the page; no claim of being a partner.
   assert.match(read('/roasters/'), /at least five different people/);
   assert.match(read('/de/roasters/'), /mindestens fünf verschiedene Personen/);
