@@ -35,14 +35,14 @@ import { SHELF_STATS_LEADING_KEYS, SHELF_STATS_SWITCH_ENV, SHELF_STATS_WRITE_ACT
 export const NIGHTLY_WRITE_ACTIONS = ['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:PutItem'] as const;
 /** Partition-key patterns the job may write (keys.ts: `BEAN#<id>` / `AGG#...`, `RANK#<facet>`). */
 export const NIGHTLY_WRITE_PARTITIONS = ['BEAN#*', 'RANK#*'] as const;
+/** The coffee directory of the admin list (ADR 0118 point 5): missing rows are put in batches, never deleted. */
+export const NIGHTLY_DIRECTORY_ACTIONS = ['dynamodb:BatchWriteItem'] as const;
+export const NIGHTLY_DIRECTORY_PARTITIONS = ['ADMIN_COFFEES'] as const;
 /**
  * The audit record of a run (M4-T35, ADR 0048): one conditional put, nothing else. The log is
  * append-only, so no delete and no batch write. A run is not about an account and is not a
  * once-a-day record, so `AUDIT_SUBJECT#` and `AUDIT_ONCE#` are not needed (and not matched).
  */
-/** The coffee directory of the admin list (ADR 0118 point 5): missing rows are put in batches, never deleted. */
-export const NIGHTLY_DIRECTORY_ACTIONS = ['dynamodb:BatchWriteItem'] as const;
-export const NIGHTLY_DIRECTORY_PARTITIONS = ['ADMIN_COFFEES'] as const;
 export const NIGHTLY_AUDIT_ACTIONS = ['dynamodb:PutItem'] as const;
 export const NIGHTLY_AUDIT_PARTITIONS = ['AUDIT#*'] as const;
 
