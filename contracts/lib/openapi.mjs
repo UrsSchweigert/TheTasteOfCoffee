@@ -205,6 +205,31 @@ export const BREW_MEMORY = {
 const BREW_MEMORY_REQUEST_POINTER = `#/components/schemas/${BREW_MEMORY.request}/properties/${BREW_MEMORY.property}`;
 const BREW_MEMORY_RESPONSE_POINTER = `#/components/schemas/${BREW_MEMORY.response}/properties/${BREW_MEMORY.property}`;
 /**
+ * 5d. The reason of a coach rating (ADR 0117, the eleventh exception, since 0.56.0): the optional `reason` of
+ *    CoachRatingRequest, request only. Its pattern refuses control characters except newline, line separators and
+ *    bidirectional controls; the server trims and checks it like a feedback message. checkCoachRating fails if the
+ *    marker sits anywhere else, the field or the condition (no reason with `helpful`) differs, or anything but the
+ *    request body of POST /coach/ratings reaches it.
+ */
+export const COACH_REASON_MARKER = 'coach_rating_reason';
+const COACH_REASON_REFUSED = '\\u0000-\\u0009\\u000B-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069';
+export const COACH_REASON = {
+  schema: 'CoachRatingRequest',
+  property: 'reason',
+  maxLength: 300,
+  route: '/coach/ratings',
+  method: 'post',
+  pattern: `^[^${COACH_REASON_REFUSED}]*$`,
+};
+const COACH_REASON_POINTER = `#/components/schemas/${COACH_REASON.schema}/properties/${COACH_REASON.property}`;
+/**
+ * The one `not` that is more than `required`: a reason is refused together with `rating: helpful`. Pinned by exact
+ * value and place; lintSchemas allows no other.
+ */
+export const PINNED_CONDITIONS = {
+  [`#/components/schemas/${COACH_REASON.schema}/not`]: { required: [COACH_REASON.property], properties: { rating: { enum: ['helpful'] } } },
+};
+/**
  * Where `x-free-text: <marker>` may sit in a document, with the marker and the
  * exact maxLength: the feedback message and the two typed curated fields.
  * lintSchemas takes this table; the admin contract passes its own.
@@ -213,6 +238,7 @@ export const TYPED_TEXT_FIELDS = {
   [FEEDBACK_POINTER]: { marker: FEEDBACK_MARKER, maxLength: FEEDBACK_MAX_LENGTH, label: 'feedback text' },
   [BREW_QUESTION_POINTER]: { marker: BREW_QUESTION_MARKER, maxLength: BREW_QUESTION.maxLength, label: 'brew question', pattern: BREW_QUESTION.pattern },
   [BREW_MEMORY_REQUEST_POINTER]: { marker: BREW_MEMORY_MARKER, maxLength: BREW_MEMORY.maxLength, label: 'brew memory', pattern: BREW_MEMORY.pattern },
+  [COACH_REASON_POINTER]: { marker: COACH_REASON_MARKER, maxLength: COACH_REASON.maxLength, label: 'coach rating reason', pattern: COACH_REASON.pattern },
   ...Object.fromEntries(CURATED_TYPED_TEXT.map(({ schema, maxLength }) => [`${SCHEMAS_PREFIX}${schema}`, { marker: CURATED_MARKER, maxLength, label: 'curated text' }])),
 };
 export const HEALTH_STATUS_KEYWORD = 'x-health-status';
@@ -277,6 +303,9 @@ export const API_ENUMS = {
   contribution_state: ['pending', 'accepted', 'rejected'],
   // The AI coach (M15-T4, ADR 0078). The topic of an answer (addendum section 6).
   coach_topic: ['preparation', 'process', 'tasting', 'not_coffee'],
+  // The coach rating (M22-T25, ADR 0117): where the conversation was and how it was rated.
+  coach_surface: ['brew_guide', 'explain', 'shop'],
+  coach_rating: ['helpful', 'not_helpful'],
   // Why a coach request got no answer. One code each; none says which global reason applied (addendum section 5).
   coach_error_code: ['not_entitled', 'no_consent', 'busy', 'short_window_limit', 'day_limit', 'allowance_used_up', 'not_available', 'unusable_answer', 'brew_cap_reached'],
   // The change ids of contracts/reference/dialin.v1.json; test/coach.test.mjs pins this list to that file.
@@ -526,6 +555,13 @@ export function lintSchemas(doc, typedText = TYPED_TEXT_FIELDS, freeTextSources 
       return;
     }
     if (context.inNot) {
+      const at = pointerOf(path);
+      const pinned = Object.entries(PINNED_CONDITIONS).find(([where]) => at === where || at.startsWith(`${where}/`));
+      if (pinned !== undefined) {
+        const [where, condition] = pinned;
+        if (at === where && JSON.stringify(schema) !== JSON.stringify(condition)) add(path, `not must be exactly ${JSON.stringify(condition)}`);
+        return;
+      }
       const keys = Object.keys(schema);
       const isRequired = keys.length === 1 && keys[0] === 'required' && Array.isArray(schema.required);
       // Several exclusive pairs on one object (ContributionInput, 0.23.0): not: { anyOf: [{ required }, ...] }.
@@ -917,7 +953,7 @@ export function checkResponseOnlyFields(doc, responseOnly = RESPONSE_ONLY_FIELDS
 }
 
 /** The `x-free-text` markers that are not the feedback message's. */
-const OTHER_TYPED_MARKERS = [CURATED_MARKER, BREW_QUESTION_MARKER, BREW_MEMORY_MARKER];
+const OTHER_TYPED_MARKERS = [CURATED_MARKER, BREW_QUESTION_MARKER, BREW_MEMORY_MARKER, COACH_REASON_MARKER];
 
 /**
  * The request-only free text of the feedback message. Fails if
@@ -1132,6 +1168,87 @@ export function checkBrewQuestion(doc) {
       problems.push(`the export schema ${schema} (${itemType}) reaches the brew question; the CSV export never holds it`);
     }
   }
+  return problems;
+}
+
+/** The coach rating reason (ADR 0117): one request-only field with its pinned pattern and condition. */
+export function checkCoachRating(doc) {
+  const problems = [];
+  const { schema: holder, property, maxLength, route, method, pattern: expectedPattern } = COACH_REASON;
+  const expected = `components/schemas/${holder}/properties/${property}`;
+  const marked = [];
+  const scan = (node, path) => {
+    if (Array.isArray(node)) node.forEach((child, i) => scan(child, [...path, i]));
+    else if (isMap(node)) {
+      for (const [key, child] of Object.entries(node)) {
+        if (key === FEEDBACK_KEYWORD && child === COACH_REASON_MARKER) marked.push(path.join('/'));
+        scan(child, [...path, key]);
+      }
+    }
+  };
+  scan(doc, []);
+  if (!marked.includes(expected)) problems.push(`${expected}: must carry ${FEEDBACK_KEYWORD}: ${COACH_REASON_MARKER}`);
+  for (const where of marked) {
+    if (where !== expected) problems.push(`${where}: ${FEEDBACK_KEYWORD}: ${COACH_REASON_MARKER} is allowed only on ${expected}`);
+  }
+
+  const schema = doc?.components?.schemas?.[holder];
+  const node = schema?.properties?.[property];
+  if (!isMap(node)) problems.push(`${expected}: missing (the coach rating reason of ADR 0117)`);
+  else {
+    if (node.type !== 'string' || node.minLength !== 1 || node.maxLength !== maxLength) problems.push(`${expected}: the reason is a string of 1 to ${maxLength} characters`);
+    if (node.pattern !== expectedPattern) problems.push(`${expected}: the reason needs exactly the pattern ${expectedPattern}`);
+    for (const key of ['enum', 'format', 'readOnly', FREE_TEXT_KEYWORD, 'contentMediaType']) {
+      if (key in node) problems.push(`${expected}: the reason takes no ${key} (it is request-only typed text)`);
+    }
+  }
+  if ((schema?.required ?? []).includes(property)) problems.push(`components/schemas/${holder}: ${property} must stay optional`);
+  if (JSON.stringify(schema?.not) !== JSON.stringify(PINNED_CONDITIONS[`${SCHEMAS_PREFIX}${holder}/not`])) {
+    problems.push(`components/schemas/${holder}: must refuse a reason together with rating helpful`);
+  }
+
+  const reaches = (start) => {
+    const seen = new Set();
+    let found = false;
+    const walk = (value) => {
+      if (Array.isArray(value)) return value.forEach(walk);
+      if (!isMap(value)) return;
+      if (value[FEEDBACK_KEYWORD] === COACH_REASON_MARKER) found = true;
+      for (const [key, child] of Object.entries(value)) {
+        if (key === '$ref' && typeof child === 'string') {
+          if (seen.has(child)) continue;
+          seen.add(child);
+          const target = resolveRef(doc, child);
+          if (target !== undefined) walk(target);
+          continue;
+        }
+        walk(child);
+      }
+    };
+    walk(start);
+    return found;
+  };
+  const operation = doc?.paths?.[route]?.[method];
+  if (operation?.requestBody?.content?.[JSON_MEDIA_TYPE]?.schema?.$ref !== `${SCHEMAS_PREFIX}${holder}`) {
+    problems.push(`${method.toUpperCase()} ${route}: the request body must be ${holder}`);
+  }
+  for (const [path, item] of Object.entries(isMap(doc?.paths) ? doc.paths : {})) {
+    for (const [key, op] of Object.entries(isMap(item) ? item : {})) {
+      if (key === 'parameters' && reaches(op)) problems.push(`${path} parameters: reach the coach rating reason`);
+      if (!HTTP_METHODS.includes(key)) continue;
+      const where = `${key.toUpperCase()} ${path}`;
+      for (const part of ['responses', 'callbacks', 'parameters', 'requestBody']) {
+        if (part === 'requestBody' && path === route && key === method) continue;
+        if (op?.[part] !== undefined && reaches(op[part])) problems.push(`${where}: the ${part} reaches the coach rating reason`);
+      }
+    }
+  }
+  for (const kind of ['responses', 'requestBodies', 'parameters', 'callbacks']) {
+    for (const [name, value] of Object.entries(isMap(doc?.components?.[kind]) ? doc.components[kind] : {})) {
+      if (reaches(value)) problems.push(`components.${kind}.${name}: reaches the coach rating reason`);
+    }
+  }
+  if (reaches(doc?.webhooks ?? {})) problems.push('webhooks: reach the coach rating reason');
   return problems;
 }
 
@@ -2039,15 +2156,17 @@ export const CSV_EXPORT = {
       ],
     },
     contribution_photo: { columns: ['photo_id', 'contribution_id'] },
+    // The caller's own coach ratings (ADR 0117): created_at holds the UTC day only, message the typed reason.
+    coach_rating: { columns: ['created_at', 'vocabulary_version', 'coach_surface', 'coach_rating', 'method', 'message'] },
   },
   // Response-only fields of a flattened schema that are not the caller's data, so no column:
   // ShelfEntry.curated_revision is catalogue data joined at read time (ADR 0069 point 7).
   omitted: { shelf_entry: ['curated_revision'] },
-  // The one free-text column of the export (ADR 0043): the feedback message of the user's own
-  // export, marked on the text/csv media type with `x-free-text: feedback` and
+  // The one free-text column of the export (ADR 0043, ADR 0117): the feedback message and the coach
+  // rating reason of the user's own export, marked on the text/csv media type with `x-free-text: feedback` and
   // `x-csv-free-text-column: <column>`. checkFeedbackText and checkCsvExport fail if the marker is
   // anywhere else, names another column, or the column is filled by another item type.
-  freeText: { itemType: 'feedback', column: 'message' },
+  freeText: { itemTypes: ['feedback', 'coach_rating'], column: 'message' },
   // The caller's own typed curated text (ADR 0069 point 8): the name and maker of their own
   // submissions, named on the text/csv media type by `x-csv-curated-text-columns`. checkCsvExport
   // and checkCuratedText fail if the list sits anywhere else, names other columns, or another
@@ -2189,13 +2308,15 @@ export function checkCsvExport(doc, exportSpec = CSV_EXPORT) {
       problems.push(`${where}: ${CSV_FREE_TEXT_COLUMN_KEYWORD} must be ${free.column}, the one free-text column, got ${JSON.stringify(media[CSV_FREE_TEXT_COLUMN_KEYWORD])}`);
     }
     if (!columns.includes(free.column)) problems.push(`${where}: the free-text column ${free.column} is not in ${CSV_COLUMNS_KEYWORD}`);
-    const itemColumns = exportSpec.itemTypes[free.itemType]?.columns;
-    if (!Array.isArray(itemColumns) || !itemColumns.includes(free.column)) problems.push(`${where}: item type ${free.itemType} does not have the free-text column ${free.column}`);
+    for (const itemType of free.itemTypes) {
+      const itemColumns = exportSpec.itemTypes[itemType]?.columns;
+      if (!Array.isArray(itemColumns) || !itemColumns.includes(free.column)) problems.push(`${where}: item type ${itemType} does not have the free-text column ${free.column}`);
+    }
     for (const [type, source] of Object.entries(exportSpec.itemTypes)) {
-      if (type !== free.itemType && (source.columns ?? []).includes(free.column)) problems.push(`${where}: item type ${type} must not fill the free-text column ${free.column}`);
+      if (!free.itemTypes.includes(type) && (source.columns ?? []).includes(free.column)) problems.push(`${where}: item type ${type} must not fill the free-text column ${free.column}`);
     }
     for (const [type, cols] of Object.entries(csvExportColumns(doc, exportSpec).byType)) {
-      if (type !== free.itemType && cols.includes(free.column)) problems.push(`${where}: item type ${type} must not fill the free-text column ${free.column}`);
+      if (!free.itemTypes.includes(type) && cols.includes(free.column)) problems.push(`${where}: item type ${type} must not fill the free-text column ${free.column}`);
     }
   } else if (media[CSV_FREE_TEXT_COLUMN_KEYWORD] !== undefined) {
     problems.push(`${where}: ${CSV_FREE_TEXT_COLUMN_KEYWORD} is not allowed here`);
@@ -2619,6 +2740,7 @@ export function checkOpenApi(doc, context) {
     ...checkOperatorText(doc),
     ...checkBrewQuestion(doc),
     ...checkBrewMemory(doc),
+    ...checkCoachRating(doc),
     ...checkRoasterDescription(doc),
     ...checkTutorialTexts(doc),
     ...checkCoachText(doc),

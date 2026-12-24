@@ -56,6 +56,9 @@ export const PREFIX = {
   deletedAccount: 'DELETED#',
   feedback: 'FEEDBACK#',
   feedbackDaily: 'FEEDBACK_DAILY#',
+  /** `COACH_RATING#<ratingId>`: one coach rating of the caller, with the optional typed reason; TTL. */
+  coachRating: 'COACH_RATING#',
+  coachRatingDaily: 'COACH_RATING_DAILY#',
   placementCounter: 'PLACEMENT#',
   placementDay: 'DAY#',
   placementCap: 'PLACEMENT_CAP#',
@@ -344,6 +347,40 @@ export function feedbackIndexKey(createdAt: string, feedbackId: string): ReviewQ
 /** True for a `gsi1sk` of the feedback list; the operator's paging cursor is one. */
 export function isFeedbackIndexSortKey(value: string): boolean {
   return new RegExp(`^${UTC_MS}#${ULID}$`).test(value);
+}
+
+// ---- coach ratings (ADR 0117) ----
+// The readers are the caller's export and the operator's list only (a structural test pins them).
+
+/** 32 hex characters from a random source. Not a ULID, which would hold the time of day. */
+const RATING_ID = /^[0-9a-f]{32}$/;
+
+function ratingId(value: string): string {
+  if (!RATING_ID.test(value)) throw new InvalidKeyError('invalid coach rating id');
+  return value;
+}
+
+/** `COACH_RATING#<ratingId>`: one rating of the caller. TTL `expires_at`. */
+export function coachRatingKey(user: UserId, id: string): Key {
+  return { pk: userPk(user), sk: `${PREFIX.coachRating}${ratingId(id)}` };
+}
+
+/** `COACH_RATING_DAILY#<YYYY-MM-DD>`: the ratings the caller sent that UTC day (the limit); TTL `expires_at`. */
+export function coachRatingDailyKey(user: UserId, utcDay: string): Key {
+  return { pk: userPk(user), sk: `${PREFIX.coachRatingDaily}${calendarDate(utcDay, 'coach rating day')}` };
+}
+
+/** The partition of the operator's rating list in `gsi1`. */
+export const COACH_RATING_INDEX_PK = 'COACH_RATING#ALL';
+
+/** `gsi1sk` is `<day>#<ratingId>`: by day, with no time of day. */
+export function coachRatingIndexKey(utcDay: string, id: string): ReviewQueueKey {
+  return { gsi1pk: COACH_RATING_INDEX_PK, gsi1sk: `${calendarDate(utcDay, 'coach rating day')}#${ratingId(id)}` };
+}
+
+/** True for a `gsi1sk` of the rating list; the operator's paging cursor is one. */
+export function isCoachRatingIndexSortKey(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}#[0-9a-f]{32}$/.test(value);
 }
 
 // ---- placement counters (ADR 0043) ----

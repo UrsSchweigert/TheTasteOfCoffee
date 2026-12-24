@@ -111,6 +111,17 @@ export const FeedbackItem = KeyAttributes.extend({
   createdAt: z.string(),
   expires_at: EpochSeconds,
 });
+/** A stored coach rating as the export reads it: shape only, so a later vocabulary cannot fail the export. */
+export const CoachRatingStoredItem = KeyAttributes.extend({
+  ratingId: z.string(),
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  vocabularyVersion: z.number().int(),
+  surface: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+  rating: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+  method: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/).optional(),
+  reason: z.string().optional(),
+  expires_at: EpochSeconds,
+});
 export const LabelPhotoCountItem = KeyAttributes.extend({ beanId: IdSchema, photos: z.number().int().nonnegative() });
 export const PlacementRegistryItem = KeyAttributes.extend({ placementIds: z.array(PlacementIdSchema) });
 export const LastKey = z.object({ pk: z.string(), sk: z.string(), gsi1sk: z.string().optional() });

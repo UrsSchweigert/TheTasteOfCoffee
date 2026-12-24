@@ -103,6 +103,8 @@ A failed, timed-out or dropped call is not charged to the person, but Bedrock ma
 
 **No session review records (ADR 0117).** The coach keeps no record of an answer, so there is nothing to store or write for it.
 
+**Coach ratings (ESTIMATE; ADR 0117).** Pay per use only: a few on-demand writes per rating (the item, its index entry and the day limit), at most 10 ratings a day per person, and one switch read (cached or one SSM `GetParameter` (standard, free) each). No model call, no new table, index, function or fixed fee. Far under 1 USD a month at 10,000 users.
+
 **Effect on the 5 USD goal (docs/03).** At 1,000 users and typical use the coach adds about 1 USD. At 10,000 users and typical use it adds about 10 USD, so the total of about 3 to 6 USD becomes about 13 to 16 USD and the goal of under 5 USD is not met; at full use the cap of 20 USD stops it. The hard ceiling is the global cap: at most 20 USD a month in prod plus about 2 USD in dev and the alarm. The owner accepted this on 2026-12-19. Revisit the caps, and the model, after the first real bills and after AWS answers about Haiku 5.5 (ADR 0078, Consequences).
 
 ## How the figures were derived

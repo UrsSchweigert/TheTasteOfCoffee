@@ -7,6 +7,7 @@ export {
   BATCH_WRITE_ATTEMPTS,
   BATCH_WRITE_CONCURRENCY,
   BATCH_WRITE_SIZE,
+  COACH_RATING_RETENTION_MONTHS,
   FEEDBACK_RETENTION_MONTHS,
   ITEM_TYPE,
   LABEL_PHOTOS_PER_BEAN,
@@ -19,8 +20,8 @@ export {
   TOMBSTONE_TTL_SECONDS,
   WRITE_RATE_TTL_SECONDS,
 } from './repository.ts';
-export type { AccountPhotos, AccountTombstone, ExportFeedback, ExportItems, LabelPhoto, ProfileRecord } from './repository.ts';
-export type { BeanCatalogueCoffeeRef, BeanRecord, BeanStatus, BrewKeyLayout, ListOptions, NewBean, NewFeedback, OpenFoodFactsCacheEntry, Page, PendingLabelPhoto, RepositoryOptions } from './repository.ts';
+export type { AccountPhotos, AccountTombstone, ExportCoachRating, ExportFeedback, ExportItems, LabelPhoto, ProfileRecord } from './repository.ts';
+export type { BeanCatalogueCoffeeRef, BeanRecord, BeanStatus, BrewKeyLayout, ListOptions, NewBean, NewCoachRating, NewFeedback, OpenFoodFactsCacheEntry, Page, PendingLabelPhoto, RepositoryOptions } from './repository.ts';
 export {
   IDEMPOTENCY_TTL_SECONDS,
   SYNC_DELETED_PAGE,

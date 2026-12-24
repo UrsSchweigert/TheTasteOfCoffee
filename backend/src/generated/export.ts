@@ -80,6 +80,8 @@ export const EXPORT_CSV_COLUMNS = [
   'attributes_origin',
   'attributes_species',
   'attributes_variety',
+  'coach_surface',
+  'coach_rating',
 ] as const;
 export type ExportCsvColumn = (typeof EXPORT_CSV_COLUMNS)[number];
 
@@ -94,5 +96,6 @@ export const EXPORT_CSV_ITEM_TYPES = [
   'contributor',
   'contribution',
   'contribution_photo',
+  'coach_rating',
 ] as const;
 export type ExportCsvItemType = (typeof EXPORT_CSV_ITEM_TYPES)[number];

@@ -47,7 +47,8 @@ import { createOpenFoodFactsClient } from '../openfoodfacts/client.ts';
 import { createAudit } from '../audit/writer.ts';
 import { createDailyService } from '../coffeedb/daily.ts';
 import { coffeeDbLookupFromEnvironment } from '../coffeedb/lookup.ts';
-import { COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, SHARING_SWITCH_PARAMETER_ENV, dailySwitch, picturesSwitch, sharingSwitchCachedReading } from '../coffeedb/switch.ts';
+import { ACTIVE_COACH_PROFILE_ID } from '../coach/model-setting.ts';
+import { COACH_SWITCH_PARAMETER_ENV, COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, SHARING_SWITCH_PARAMETER_ENV, coachSwitch, dailySwitch, picturesSwitch, sharingSwitchCachedReading } from '../coffeedb/switch.ts';
 import { createPictureFetcher } from '../pictures/fetcher.ts';
 import { functionMemoryMb } from '../pictures/image.ts';
 import { createPictureService } from '../pictures/service.ts';
@@ -168,6 +169,8 @@ function build(overrides: PictureOverrides): Api | undefined {
       dailyCap: lookupCapFromEnv(process.env[ENV.openFoodFactsLookupCap]),
     },
     feedback: { dailyLimit: feedbackLimitFromEnv(process.env[ENV.feedbackDailyLimit]) },
+    // POST /coach/ratings (ADR 0117): closed unless the coach switch is exactly `on`.
+    coachRating: { enabled: coachSwitch({ parameterName: process.env[COACH_SWITCH_PARAMETER_ENV], client: ssm }), modelId: ACTIVE_COACH_PROFILE_ID },
     // The per-user write rate limit (M19-T28): off unless the stage switches it on.
     ...writeRateLimitOption(repository),
     ...optionalImages(s3),

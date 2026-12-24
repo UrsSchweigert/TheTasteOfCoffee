@@ -14,6 +14,7 @@ import { methodRulesHold } from '../vocabulary/method-rules.ts';
 /** The part of the repository the API uses. Unit tests pass an in-memory fake. */
 export type ApiStore = Pick<
   Repository,
+  | 'createCoachRating'
   | 'listShelfChanges'
   | 'createShelfEntry'
   | 'getShelfEntry'

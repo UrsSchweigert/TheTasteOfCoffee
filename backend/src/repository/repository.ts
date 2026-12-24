@@ -33,6 +33,7 @@ import { createBean, curatedRevisions, findBeanIdByBarcode, findBeanIdByCatalogu
 import { createBrew, deleteBrew, getBrew, hasRatedBrewOfBean, listBrewChanges, listBrews, replaceBrew } from './repository-brews.ts';
 import type { RepoContext } from './repository-core.ts';
 import { addPlacementEvents, countWrite, createFeedback, registeredPlacementIds } from './repository-counters.ts';
+import { createCoachRating } from './repository-coach-rating.ts';
 import { cacheOpenFoodFactsResult, countLookup, getOpenFoodFactsCache } from './repository-lookups.ts';
 import { completeLabelPhoto, countLabelPhotoUpload, createPendingLabelPhoto, deleteBeanLabelPhoto, discardPendingLabelPhoto, getPendingLabelPhoto, hasLabelPhoto, labelPhotoCount } from './repository-photos.ts';
 import { getProfile, getProfileRecord, putProfile } from './repository-profile.ts';
@@ -43,7 +44,7 @@ import type { ProfileRecord } from './repository-schemas.ts';
 import { createShelfEntry, deleteShelfEntry, getShelfEntry, listShelfChanges, listShelfEntries, replaceShelfEntry } from './repository-shelf.ts';
 import { getIdempotencyEntry } from './repository-sync.ts';
 import type { ChangePage, ChangeQuery, IdempotencyEntry, IdempotencyWrite } from './repository-sync.ts';
-import type { AccountPhotos, AccountTombstone, BeanRecord, ExportItems, ListOptions, NewBean, NewFeedback, OpenFoodFactsCacheEntry, Page, PendingLabelPhoto, RepositoryOptions } from './repository-types.ts';
+import type { AccountPhotos, AccountTombstone, BeanRecord, ExportItems, ListOptions, NewBean, NewCoachRating, NewFeedback, OpenFoodFactsCacheEntry, Page, PendingLabelPhoto, RepositoryOptions } from './repository-types.ts';
 import { randomUUID } from 'node:crypto';
 
 // The public surface of this module, as before the split (M19-T36): the types and constants, the item schemas other modules read with, and the class.
@@ -54,11 +55,13 @@ export type {
   BeanRecord,
   BeanStatus,
   BrewKeyLayout,
+  ExportCoachRating,
   ExportFeedback,
   ExportItems,
   LabelPhoto,
   ListOptions,
   NewBean,
+  NewCoachRating,
   NewFeedback,
   OpenFoodFactsCacheEntry,
   Page,
@@ -71,6 +74,7 @@ export {
   BATCH_WRITE_SIZE,
   CURATED_REVISION_ATTEMPTS,
   CURATED_REVISION_BATCH,
+  COACH_RATING_RETENTION_MONTHS,
   FEEDBACK_RETENTION_MONTHS,
   ITEM_TYPE,
   KEPT_CONSENT_FLAGS,
@@ -259,6 +263,10 @@ export class Repository {
 
   public countWrite(user: UserId, limit: number): Promise<boolean> {
     return countWrite(this.#ctx, user, limit);
+  }
+
+  public createCoachRating(user: UserId, rating: NewCoachRating, dailyLimit: number): Promise<'stored' | 'limit'> {
+    return createCoachRating(this.#ctx, user, rating, dailyLimit);
   }
 
   public createFeedback(user: UserId, feedback: NewFeedback, dailyLimit: number): Promise<'stored' | 'limit'> {

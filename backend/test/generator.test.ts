@@ -103,6 +103,25 @@ describe('generator', () => {
     expect(componentSchemas.ContributionInput.safeParse({ ...base, barcode: '4006381333931' }).success).toBe(false);
   });
 
+  it('turns the one conditional not (ADR 0117) into a check, and fails on a wider one', () => {
+    const rating = (when: unknown) => ({
+      A: {
+        type: 'object', additionalProperties: false,
+        properties: { a: { type: 'boolean' }, b: { type: 'string', enum: ['x', 'y'] } },
+        not: { required: ['a'], properties: when },
+      },
+    });
+    expect(generate(rating({ b: { enum: ['x'] } }))).toContain("message: 'a is not allowed with b x'");
+    expect(() => generate(rating({ b: { enum: ['x', 'y'] } }))).toThrow(/enum of one string/);
+    const base = { vocabulary_version: 7, surface: 'shop', rating: 'not_helpful' };
+    expect(componentSchemas.CoachRatingRequest.safeParse({ ...base, reason: 'x'.repeat(300) }).success).toBe(true);
+    expect(componentSchemas.CoachRatingRequest.safeParse({ ...base, reason: 'x'.repeat(301) }).success).toBe(false);
+    expect(componentSchemas.CoachRatingRequest.safeParse({ ...base, reason: '' }).success).toBe(false);
+    expect(componentSchemas.CoachRatingRequest.safeParse({ ...base, reason: 'a\tb' }).success).toBe(false);
+    expect(componentSchemas.CoachRatingRequest.safeParse({ ...base, rating: 'helpful' }).success).toBe(true);
+    expect(componentSchemas.CoachRatingRequest.safeParse({ ...base, rating: 'helpful', reason: 'x' }).success).toBe(false);
+  });
+
   it.each([
     ['another marker value', { type: 'string', maxLength: 1000, 'x-free-text': 'note' }, /must be feedback/],
     ['another length', { type: 'string', maxLength: 5000, 'x-free-text': 'feedback' }, /needs maxLength 1000/],

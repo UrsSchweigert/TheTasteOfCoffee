@@ -101,6 +101,20 @@ export const IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60;
 /** Feedback items expire this many calendar months after their timestamp (ADR 0043; the deletion is the table's TTL). */
 export const FEEDBACK_RETENTION_MONTHS = 12;
 
+/** Coach ratings expire this many calendar months after the start of their day (ADR 0117; the table's TTL deletes them). */
+export const COACH_RATING_RETENTION_MONTHS = 12;
+
+/** What `createCoachRating` stores. The reason is already trimmed and checked by the API. */
+export interface NewCoachRating {
+  readonly vocabularyVersion: number;
+  readonly surface: string;
+  readonly rating: string;
+  readonly method?: string | undefined;
+  readonly reason?: string | undefined;
+  /** The model the coach is set to, added by the server. */
+  readonly modelId: string;
+}
+
 /** Placement counter items expire this many calendar months after the end of their day (ADR 0046 default; the deletion is the table's TTL). */
 export const PLACEMENT_COUNTER_RETENTION_MONTHS = 24;
 /** Transactions tried in total for one placement batch that meets concurrent counter writes (M19-T24); a wait with jitter between them. */
@@ -135,6 +149,8 @@ export const ITEM_TYPE = {
   labelPhotoUploads: 'PHOTO_UPLOADS',
   feedback: 'FEEDBACK',
   feedbackDaily: 'FEEDBACK_DAILY',
+  coachRating: 'COACH_RATING',
+  coachRatingDaily: 'COACH_RATING_DAILY',
   placementCounter: 'PLACEMENT_COUNTER',
   placementCap: 'PLACEMENT_CAP',
   writeRate: 'WRITE_RATE',
@@ -202,6 +218,16 @@ export interface ExportFeedback {
   readonly message: string;
 }
 
+/** One of the caller's own coach ratings as the export needs it (the model id is not exported). */
+export interface ExportCoachRating {
+  readonly day: string;
+  readonly vocabularyVersion: number;
+  readonly surface: string;
+  readonly rating: string;
+  readonly method?: string;
+  readonly reason?: string;
+}
+
 /** Every exported item of a caller (GET /export), each kind sorted by ascending id (feedback by ascending creation time, then storage order). */
 export interface ExportItems {
   readonly profile?: Profile;
@@ -210,6 +236,7 @@ export interface ExportItems {
   readonly recipes: readonly Recipe[];
   readonly labelPhotos: readonly LabelPhoto[];
   readonly feedback: readonly ExportFeedback[];
+  readonly coachRatings: readonly ExportCoachRating[];
 }
 
 /** Completed label photos per user and bean (docs/04 F1 step 4; ADR 0016). */

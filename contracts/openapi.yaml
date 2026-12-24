@@ -2,14 +2,17 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.55.0
+  version: 0.56.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). Since 0.47.0 (ADR 0109, the tenth free-text
     exception) the question of CoachBrewStepRequest is the one more typed request text, marked
     x-free-text: brew_question, never kept. Since
     0.54.0 (ADR 0115) the same route also takes and returns memory, an opaque
     block only the server can make and open (request x-free-text: brew_memory,
-    response x-free-text-from: sealed_memory). No other request carries free
+    response x-free-text-from: sealed_memory). Since 0.56.0 (ADR 0117, the eleventh exception) POST /coach/ratings takes
+    one more typed text, the optional reason of CoachRatingRequest, marked
+    x-free-text: coach_rating_reason; it comes back only in the caller's own
+    CSV export. No other request carries free
     text: every string a client sends is an id from the closed vocabulary in
     contracts/vocabulary, a server-generated id, a digit-only barcode or an
     ISO date. There are two kinds of text. One is response-only: the product name and
@@ -1573,6 +1576,42 @@ paths:
         '503':
           $ref: '#/components/responses/CoachNotAvailable'
 
+  /coach/ratings:
+    post:
+      operationId: postCoachRating
+      summary: Rate one coaching conversation, with an optional typed reason. Write-only.
+      description: >-
+        Since 0.56.0 (ADR 0117, the eleventh free-text exception). reason is
+        the one typed field: 1 to 300 code points, newline the only control
+        character, only with rating not_helpful, marked x-free-text:
+        coach_rating_reason. The server trims it and refuses what POST
+        /feedback refuses (400). It is stored under the token's user with the
+        model id and the UTC day, no time of day, for 12 months; never logged,
+        never sent to a model, in no aggregate, and returned by no route of
+        this contract except the caller's own CSV export (GET /export, item
+        type coach_rating, column message). No answer id or answer text is
+        sent. The route needs a signed-in user, not the paid tier and not the
+        AI terms answer, and there is no idempotency key. At most 10 ratings
+        per user and UTC day (429). 503, with nothing written, while the coach
+        stage switch is off. The answer has no body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoachRatingRequest'
+      responses:
+        '204':
+          description: The rating is stored. No body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/CoachRatingTooManyRequests'
+        '503':
+          $ref: '#/components/responses/CoachRatingClosed'
+
   /coach/status:
     get:
       operationId: getCoachStatus
@@ -2318,8 +2357,9 @@ paths:
       description: |-
         All of the caller's items as one CSV file (ADR 0017). Every value is an
         id, a vocabulary id, a number, a boolean, a date or a timestamp, with
-        two exceptions: the `message` column of the `feedback` item type holds
-        the caller's own feedback text (ADR 0043), and, since 0.23.0, the
+        two exceptions: the `message` column holds the caller's own feedback text
+        (item type `feedback`, ADR 0043) or coach rating reason (item type
+        `coach_rating`, ADR 0117), and, since 0.23.0, the
         `name` and `maker` columns of the `contribution` item type hold the
         name and maker the caller typed in their own submissions (ADR 0069
         point 8). They are the only free text in the file, they are the
@@ -2334,7 +2374,7 @@ paths:
         - Every field is enclosed in double quotes, the header too. No value
           can contain a double quote, comma, CR or LF, except `message`,
           `name` and `maker` (next bullet).
-        - `message` (item type `feedback`) is written as follows, in this
+        - `message` (item types `feedback` and `coach_rating`) is written as follows, in this
           order; `name` and `maker` (item type `contribution`) are written by
           the same rule (they never hold a line break, because POST
           /contributions refuses every control character). First, if its first character is `=`, `+`, `-`, `@`, TAB,
@@ -2395,9 +2435,9 @@ paths:
           and that it holds exactly one column for every field of the
           exported resources (contracts/README.md, "CSV export").
 
-        item_types: profile,shelf_entry,brew,recipe,label_photo,feedback,contributor,contribution,contribution_photo
+        item_types: profile,shelf_entry,brew,recipe,label_photo,feedback,contributor,contribution,contribution_photo,coach_rating
 
-        columns: item_type,locale,contribute_to_aggregates,ai_coach,coach_review,sharing_opt_out,contribute_shelf_statistics,contribute_roaster_talks,offers,agreements_version,ai_terms_version,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,finished_date,position,attribute_overrides_process,attribute_overrides_roast_level,attribute_overrides_origin,attribute_overrides_species,attribute_overrides_variety,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,machine_strength,machine_amount,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id,created_at,topic,satisfaction,message,contributor_code,contributor,publication_consent,role_granted_at,consent_given_at,contribution_id,state,barcode,name,maker,maker_id,attributes_process,attributes_roast_level,attributes_origin,attributes_species,attributes_variety
+        columns: item_type,locale,contribute_to_aggregates,ai_coach,coach_review,sharing_opt_out,contribute_shelf_statistics,contribute_roaster_talks,offers,agreements_version,ai_terms_version,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,finished_date,position,attribute_overrides_process,attribute_overrides_roast_level,attribute_overrides_origin,attribute_overrides_species,attribute_overrides_variety,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,machine_strength,machine_amount,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id,created_at,topic,satisfaction,message,contributor_code,contributor,publication_consent,role_granted_at,consent_given_at,contribution_id,state,barcode,name,maker,maker_id,attributes_process,attributes_roast_level,attributes_origin,attributes_species,attributes_variety,coach_surface,coach_rating
 
         Item types:
 
@@ -2428,13 +2468,20 @@ paths:
         - `contribution_photo`: a photo of one of those submissions that is
           still stored. The row holds its photo_id and contribution_id only;
           the image bytes are not in the file.
+        - `coach_rating` (since 0.56.0, ADR 0117): one of the caller's own
+          coach ratings that is still kept (12 months). The row holds
+          `created_at` (the UTC day only, a CalendarDate), `vocabulary_version`,
+          `coach_surface`, `coach_rating`, `method` (empty when not sent) and,
+          in `message`, the typed reason (empty when there is none), written by
+          the same quoting rule as a feedback message. The model id is not
+          exported. Rows are sorted by ascending `created_at`.
 
         The columns, the item types that fill each one, and the value
         each one holds:
 
         | column | item types | value |
         |---|---|---|
-        | `item_type` | profile, shelf_entry, brew, recipe, label_photo, feedback, contributor, contribution, contribution_photo | one of the item types |
+        | `item_type` | profile, shelf_entry, brew, recipe, label_photo, feedback, contributor, contribution, contribution_photo, coach_rating | one of the item types |
         | `locale` | profile | Locale |
         | `contribute_to_aggregates` | profile | boolean |
         | `ai_coach` | profile | boolean (since 0.35.0; empty when the profile has no value, which means false) |
@@ -2446,7 +2493,7 @@ paths:
         | `agreements_version` | profile | integer (since 0.52.0, ADR 0112; the version of the sharing and offers text the person answered; empty when none) |
         | `ai_terms_version` | profile | integer (since 0.52.0, ADR 0114; the version of the AI terms the person agreed to; empty when none) |
         | `shelf_entry_id` | shelf_entry, brew | Id. For a brew, its shelf entry. |
-        | `vocabulary_version` | shelf_entry, brew, recipe, contribution | VocabularyVersion of the item |
+        | `vocabulary_version` | shelf_entry, brew, recipe, contribution, coach_rating | VocabularyVersion of the item |
         | `bean_id` | shelf_entry, label_photo, contribution | Id |
         | `purchase_date` | shelf_entry | CalendarDate |
         | `roast_date` | shelf_entry | CalendarDate |
@@ -2462,7 +2509,7 @@ paths:
         | `attribute_overrides_variety` | shelf_entry | Variety (as above) |
         | `brew_id` | brew | Id |
         | `brewed_at` | brew | Timestamp |
-        | `method` | brew, recipe | Method |
+        | `method` | brew, recipe, coach_rating | Method |
         | `dose_dg` | brew, recipe | DoseDg (integer decigrams) |
         | `water_g` | brew, recipe | WaterG |
         | `water_temp_c` | brew, recipe | WaterTempC |
@@ -2490,10 +2537,10 @@ paths:
         | `buy_again` | brew | boolean |
         | `recipe_id` | recipe | Id |
         | `photo_id` | label_photo, contribution_photo | Id |
-        | `created_at` | feedback, contribution | Timestamp (the server's time when the message or the submission was stored) |
+        | `created_at` | feedback, contribution, coach_rating | Timestamp (the server's time when the message or the submission was stored); for coach_rating the UTC day only (CalendarDate) |
         | `topic` | feedback | FeedbackTopic |
         | `satisfaction` | feedback | FeedbackSatisfaction (empty when not answered) |
-        | `message` | feedback | The caller's own feedback text, free text; quoted as described above |
+        | `message` | feedback, coach_rating | The caller's own feedback text or coach rating reason, free text; quoted as described above |
         | `contributor_code` | contributor | ContributorCode (the caller's code, GET /contributor) |
         | `contributor` | contributor | boolean (true while an admin has given the caller the role) |
         | `publication_consent` | contributor | boolean (the caller's consent, PUT /contributor/consent) |
@@ -2510,6 +2557,8 @@ paths:
         | `attributes_origin` | contribution | Origin (as above) |
         | `attributes_species` | contribution | Species (as above) |
         | `attributes_variety` | contribution | Variety (as above) |
+        | `coach_surface` | coach_rating | CoachSurface |
+        | `coach_rating` | coach_rating | CoachRatingValue |
 
         Not exported: the app version of a feedback message, the daily lookup counters, the feedback and placement caps, the label-photo cap
         counters, the daily submission counter, pending label photo and contribution photo uploads, the curated_revision a
@@ -2525,7 +2574,7 @@ paths:
               schema:
                 type: string
                 contentMediaType: text/csv
-              x-csv-item-types: [profile, shelf_entry, brew, recipe, label_photo, feedback, contributor, contribution, contribution_photo]
+              x-csv-item-types: [profile, shelf_entry, brew, recipe, label_photo, feedback, contributor, contribution, contribution_photo, coach_rating]
               x-free-text: feedback
               x-csv-free-text-column: message
               x-csv-curated-text-columns: [name, maker]
@@ -2606,6 +2655,8 @@ paths:
                 - attributes_origin
                 - attributes_species
                 - attributes_variety
+                - coach_surface
+                - coach_rating
         '401':
           $ref: '#/components/responses/Unauthorized'
         '429':
@@ -2751,6 +2802,23 @@ components:
         has consent.sharing_opt_out true and the person is not subscribed. A
         free, trial or expired person cannot opt out (the trial counts as
         free). Nothing was stored. No body.
+    CoachRatingTooManyRequests:
+      description: >-
+        The per-user daily limit of coach ratings is reached (10 a UTC day, ADR
+        0117), or the stage throttle. No body. `Retry-After`, when present, is
+        the whole seconds until the limit resets (the next UTC midnight).
+      headers:
+        Retry-After:
+          description: Whole seconds until the daily limit resets, 1 to 86400. Optional.
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 86400
+    CoachRatingClosed:
+      description: >-
+        Coach ratings are closed (the coach stage switch is not on, ADR 0117).
+        No body; nothing was written.
     CoachForbidden:
       description: >-
         The coach refuses the caller. The body is a CoachError whose code is
@@ -5833,6 +5901,50 @@ components:
       type: string
       enum: [preparation, process, tasting, not_coffee]
       x-api-enum: coach_topic
+
+    CoachSurface:
+      description: Where the rated coaching conversation took place (ADR 0117).
+      type: string
+      enum: [brew_guide, explain, shop]
+      x-api-enum: coach_surface
+
+    CoachRatingValue:
+      description: Whether the person found the conversation helpful (ADR 0117).
+      type: string
+      enum: [helpful, not_helpful]
+      x-api-enum: coach_rating
+
+    CoachRatingRequest:
+      description: >-
+        One rating of one coaching conversation (ADR 0117). Ids, and the one
+        typed field reason, which is allowed only with rating not_helpful.
+        method is sent for brew_guide and explain.
+      type: object
+      additionalProperties: false
+      required: [vocabulary_version, surface, rating]
+      not:
+        required: [reason]
+        properties:
+          rating:
+            enum: [helpful]
+      properties:
+        vocabulary_version:
+          $ref: '#/components/schemas/VocabularyVersion'
+        surface:
+          $ref: '#/components/schemas/CoachSurface'
+        rating:
+          $ref: '#/components/schemas/CoachRatingValue'
+        method:
+          $ref: '#/components/schemas/Method'
+        reason:
+          description: >-
+            The text the person typed. Write-only, optional. 1 to 300 code
+            points, no control characters except newline.
+          type: string
+          minLength: 1
+          maxLength: 300
+          pattern: '^[^\u0000-\u0009\u000B-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069]*$'
+          x-free-text: coach_rating_reason
 
     CoachErrorCode:
       description: >-

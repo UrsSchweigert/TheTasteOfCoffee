@@ -229,7 +229,7 @@ test('the proposed wording of invariant 1 drops no exception', () => {
   const current = adrs(inv1);
   assert.ok(current.size >= 9, 'the current invariant names its ADRs');
   for (const a of current) assert.ok(proposed.has(a), `ADR ${a} of the current invariant 1 is missing in the proposal`);
-  // Every register exception of the ten (exception_number set) has its first ADR named; the others are covered by the register.
+  // Every register exception of the eleven (exception_number set) has its first ADR named; the others are covered by the register.
   for (const e of register.entries.filter((x) => x.exception_number !== null)) {
     assert.ok(e.adrs.some((a) => proposed.has(a)), `${e.id}: none of its ADRs is named in the proposal`);
   }
@@ -245,7 +245,7 @@ test('the proposed wording of invariant 1 drops no exception', () => {
   assert.match(coach.limit.note, /Never kept on the server \(ADR 0117/);
   assert.doesNotMatch(coach.limit.note, /30 days|admin panel/);
   const numbers = new Set(register.entries.map((e) => e.exception_number).filter((n) => n !== null));
-  assert.equal(numbers.size, 10);
+  assert.equal(numbers.size, 11);
 });
 
 // ---- The API contract: the model-generated, response-only text of the AI coach (M15-T4, ADR 0078 addendum section 4) ----

@@ -382,6 +382,45 @@ export const FeedbackPageSchema = z.strictObject({
 });
 export type FeedbackPage = z.infer<typeof FeedbackPageSchema>;
 
+export const CoachSurfaceSchema = z.enum(['brew_guide', 'explain', 'shop']);
+export type CoachSurface = z.infer<typeof CoachSurfaceSchema>;
+
+export const CoachRatingValueSchema = z.enum(['helpful', 'not_helpful']);
+export type CoachRatingValue = z.infer<typeof CoachRatingValueSchema>;
+
+export const CoachRatingMethodSchema = z.enum([
+  'espresso',
+  'moka_pot',
+  'v60',
+  'chemex',
+  'kalita',
+  'batch_filter',
+  'aeropress',
+  'french_press',
+  'cold_brew',
+  'cezve',
+  'siphon',
+  'fully_automatic',
+  'pod_machine',
+]);
+export type CoachRatingMethod = z.infer<typeof CoachRatingMethodSchema>;
+
+export const CoachRatingItemSchema = z.strictObject({
+  day: DaySchema,
+  surface: CoachSurfaceSchema,
+  rating: CoachRatingValueSchema,
+  method: CoachRatingMethodSchema.optional(),
+  model_id: z.string().regex(new RegExp('^[a-z][a-z0-9.:-]{1,149}$', 'u')).refine((value) => codePointLength(value) <= 150, { error: 'Too long' }),
+  reason: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 300, { error: 'Too long' }).optional(),
+});
+export type CoachRatingItem = z.infer<typeof CoachRatingItemSchema>;
+
+export const CoachRatingPageSchema = z.strictObject({
+  items: z.array(CoachRatingItemSchema).max(100),
+  next_cursor: CursorSchema.optional(),
+});
+export type CoachRatingPage = z.infer<typeof CoachRatingPageSchema>;
+
 export const SubscriptionRecordSchema = z.strictObject({
   product: SubscriptionProductSchema,
   expires_at: TimestampSchema,
@@ -1594,6 +1633,11 @@ export const componentSchemas = {
   PlacementCounterList: PlacementCounterListSchema,
   FeedbackItem: FeedbackItemSchema,
   FeedbackPage: FeedbackPageSchema,
+  CoachSurface: CoachSurfaceSchema,
+  CoachRatingValue: CoachRatingValueSchema,
+  CoachRatingMethod: CoachRatingMethodSchema,
+  CoachRatingItem: CoachRatingItemSchema,
+  CoachRatingPage: CoachRatingPageSchema,
   SubscriptionRecord: SubscriptionRecordSchema,
   SubscriptionState: SubscriptionStateSchema,
   ItemCounts: ItemCountsSchema,

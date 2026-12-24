@@ -181,13 +181,23 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(JSON.stringify(variables)).not.toMatch(/secret|api[_-]?key|token":/i);
     });
 
-    it('is the only function with the coach environment', () => {
+    it('is the only function with the coach configuration; the switch name is also the API function\'s, for the rating route (ADR 0117)', () => {
       for (const [, f] of ofType('AWS::Lambda::Function')) {
         if (f.Properties.FunctionName === fnName) continue;
         const variables = (f.Properties.Environment?.Variables ?? {}) as Record<string, unknown>;
         expect(variables, String(f.Properties.FunctionName)).not.toHaveProperty(COACH_CONFIG_ENV);
-        expect(variables, String(f.Properties.FunctionName)).not.toHaveProperty(COACH_SWITCH_ENV);
+        if (f.Properties.FunctionName === `cupmark-${stage}-api`) expect(variables).toHaveProperty(COACH_SWITCH_ENV, coachSwitchParameter(stage));
+        else expect(variables, String(f.Properties.FunctionName)).not.toHaveProperty(COACH_SWITCH_ENV);
       }
+    });
+
+    it('lets the API role read the switch, exactly that parameter (the rating route), and no model', () => {
+      const api = ofType('AWS::IAM::Role').find(([, r]) => r.Properties.RoleName === `cupmark-${stage}-api`)?.[1];
+      const statements = (api?.Properties.Policies as { PolicyDocument: { Statement: Json[] } }[]).flatMap((p) => p.PolicyDocument.Statement);
+      const statement = statements.find((s) => s.Sid === 'CoachSwitch');
+      expect(statement?.Action).toBe('ssm:GetParameter');
+      expect(list(statement?.Resource).map(arnText)).toEqual([`arn:aws:ssm:${REGION}:${FAKE_ACCOUNT}:parameter/cupmark/${stage}/coach-enabled`]);
+      expect(JSON.stringify(statements)).not.toMatch(/bedrock/i);
     });
   });
 
@@ -265,7 +275,8 @@ describe.each(STAGES)('stage %s', (stage) => {
   });
 
   describe('the routes', () => {
-    const routes = ofType('AWS::ApiGatewayV2::Route').filter(([, r]) => String(r.Properties.RouteKey).includes('/coach/'));
+    // POST /coach/ratings is the API function's (ADR 0117): no model, no coach throttle.
+    const routes = ofType('AWS::ApiGatewayV2::Route').filter(([, r]) => String(r.Properties.RouteKey).includes('/coach/') && r.Properties.RouteKey !== 'POST /coach/ratings');
     const authorizers = ofType('AWS::ApiGatewayV2::Authorizer');
     const appAuthorizerId = authorizers.find(([, a]) => a.Properties.Name === `cupmark-${stage}-cognito`)?.[0];
 
@@ -287,6 +298,19 @@ describe.each(STAGES)('stage %s', (stage) => {
       const serving = ofType('AWS::ApiGatewayV2::Route').filter(([, r]) => JSON.stringify(r.Properties.Target).includes(`"${coachIntegrations[0]?.[0]}"`));
       expect(serving.map(([, r]) => r.Properties.RouteKey).sort()).toEqual(['GET /coach/status', 'POST /coach/brew_steps', 'POST /coach/explanations', 'POST /coach/shop_explanations']);
       expect(coachIntegrations[0]?.[1].Properties.PayloadFormatVersion).toBe('2.0');
+    });
+
+    it('leaves the rating route to the API function, behind the app authorizer, at the stage default throttle (ADR 0117)', () => {
+      const rating = ofType('AWS::ApiGatewayV2::Route').filter(([, r]) => r.Properties.RouteKey === 'POST /coach/ratings');
+      expect(rating).toHaveLength(1);
+      expect(rating[0]?.[1].Properties.AuthorizationType).toBe('JWT');
+      expect(rating[0]?.[1].Properties.AuthorizerId).toEqual({ Ref: appAuthorizerId });
+      const target = rating[0]?.[1].Properties.Target as { 'Fn::Join': [string, [string, { Ref: string }]] };
+      const integration = target['Fn::Join'][1][1].Ref;
+      const uri = ofType('AWS::ApiGatewayV2::Integration').find(([id]) => id === integration)?.[1].Properties.IntegrationUri as unknown;
+      const apiFnId = ofType('AWS::Lambda::Function').find(([, f]) => f.Properties.FunctionName === `cupmark-${stage}-api`)?.[0];
+      expect(JSON.stringify(uri)).toContain(`"${String(apiFnId)}"`);
+      for (const [, s] of ofType('AWS::ApiGatewayV2::Stage')) expect(Object.keys((s.Properties.RouteSettings ?? {}) as object)).not.toContain('POST /coach/ratings');
     });
 
     it('have a low route throttle of their own, below the stage default', () => {

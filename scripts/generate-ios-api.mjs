@@ -89,6 +89,15 @@ export const SERVER_CHECKED_EXCLUSIONS = [
   { schema: 'ContributionInput', pairs: [['bean_id', 'barcode'], ['maker', 'maker_id']] },
 ];
 
+/**
+ * `not` conditions on a value that stay two Swift properties: only the server refuses them (400). Every entry must
+ * equal a `not` of the contract.
+ */
+export const SERVER_CHECKED_CONDITIONS = [
+  // A coach rating takes a reason only with not_helpful (ADR 0117); the app's rating sheet sends one only then.
+  { schema: 'CoachRatingRequest', not: { required: ['reason'], properties: { rating: { enum: ['helpful'] } } } },
+];
+
 /** The components that become hand-written support structs, by their format. */
 export const DATE_COMPONENTS = { date: 'CalendarDate', 'date-time': 'Timestamp' };
 
@@ -415,6 +424,11 @@ function describeStruct(doc, name, kinds, lists, groups, serverChecked) {
     }
     for (const key of pairs.flat()) {
       if (!Object.hasOwn(properties, key) || required.includes(key)) throw new Error(`${where}: exclusive ${key} must be an optional property`);
+    }
+  } else if (SERVER_CHECKED_CONDITIONS.some((c) => c.schema === name)) {
+    const expected = SERVER_CHECKED_CONDITIONS.find((c) => c.schema === name).not;
+    if (group !== undefined || JSON.stringify(schema.not) !== JSON.stringify(expected)) {
+      throw new Error(`${where}: SERVER_CHECKED_CONDITIONS expects not: ${JSON.stringify(expected)}`);
     }
   } else if (schema.not !== undefined || group !== undefined) {
     const notRequired = schema.not?.required;

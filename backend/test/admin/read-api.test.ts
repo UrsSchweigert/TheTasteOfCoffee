@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AccountSummarySchema,
   AuditPageSchema,
+  CoachRatingPageSchema,
   FeedbackPageSchema,
   ModeratedBeanPageSchema,
   PlacementCounterListSchema,
@@ -15,8 +16,8 @@ import {
 } from '../../src/generated/admin.ts';
 import { AUDIT_SETTINGS } from '../../src/generated/audit.ts';
 import { newUlid } from '../../src/ids/ulid.ts';
-import { feedbackIndexKey, moderatedBeanKey } from '../../src/repository/index.ts';
-import { ALICE, BOB, NOW, OPERATOR_CLAIMS, adminEvent, harness } from './support.ts';
+import { coachRatingIndexKey, feedbackIndexKey, moderatedBeanKey } from '../../src/repository/index.ts';
+import { APP_CLIENT, ALICE, BOB, NOW, OPERATOR_CLAIMS, adminEvent, harness } from './support.ts';
 import type { Harness } from './support.ts';
 
 const MS = (iso: string): number => Date.parse(iso);
@@ -62,6 +63,7 @@ describe('the guard of every route', () => {
     '/admin/placements',
     '/admin/placement_counters?from=2026-12-01&to=2026-12-02',
     '/admin/feedback',
+    '/admin/coach_ratings',
     `/admin/subscriptions/${ALICE}`,
     `/admin/data_requests/${ALICE}`,
     '/admin/rebuild_status',
@@ -670,5 +672,62 @@ describe('failures and logs', () => {
       ['adminListAudit', 400],
       ['adminListThresholds', 403],
     ]);
+  });
+});
+
+describe('GET /admin/coach_ratings', () => {
+  function rating(sub: string, day: string, hex: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
+    const id = hex.repeat(32);
+    return {
+      pk: `USER#${sub}`,
+      sk: `COACH_RATING#${id}`,
+      ...coachRatingIndexKey(day, id),
+      type: 'COACH_RATING',
+      ratingId: id,
+      day,
+      vocabularyVersion: 5,
+      surface: 'explain',
+      rating: 'not_helpful',
+      modelId: 'eu.anthropic.claude-haiku-4-5-20251001-v1:0',
+      expires_at: SECONDS('2027-12-01T00:00:00.000Z'),
+      ...extra,
+    };
+  }
+
+  it('returns the newest day first, with no user id, key or rating id in the body', async () => {
+    const h = harness();
+    h.put(rating(ALICE, '2026-12-01', 'a', { reason: 'older <b>x</b>' }));
+    h.put(rating(BOB, '2026-12-05', 'b', { rating: 'helpful', method: 'v60' }));
+    const text = (await h.call('/admin/coach_ratings')).body ?? '';
+    expect(CoachRatingPageSchema.parse(JSON.parse(text))).toEqual({
+      items: [
+        { day: '2026-12-05', surface: 'explain', rating: 'helpful', method: 'v60', model_id: 'eu.anthropic.claude-haiku-4-5-20251001-v1:0' },
+        { day: '2026-12-01', surface: 'explain', rating: 'not_helpful', model_id: 'eu.anthropic.claude-haiku-4-5-20251001-v1:0', reason: 'older <b>x</b>' },
+      ],
+    });
+    for (const hidden of [ALICE, BOB, 'USER#', 'COACH_RATING', 'a'.repeat(32), 'b'.repeat(32)]) expect(text).not.toContain(hidden);
+    expect(h.table.queries).toEqual([{ index: 'gsi1', condition: '#p = :p' }]);
+  });
+
+  it('pages, skips expired items and refuses a cursor or limit it did not issue', async () => {
+    const h = harness();
+    h.put(rating(ALICE, '2026-12-01', '1'));
+    h.put(rating(ALICE, '2026-12-02', '2', { expires_at: SECONDS('2026-12-07T12:00:00.000Z') }));
+    h.put(rating(BOB, '2026-12-03', '3'));
+    const first = CoachRatingPageSchema.parse(await h.body('/admin/coach_ratings', 'limit=1'));
+    const second = CoachRatingPageSchema.parse(await h.body('/admin/coach_ratings', `limit=1&cursor=${first.next_cursor ?? ''}`));
+    expect([first, second].flatMap((page) => page.items.map((item) => item.day))).toEqual(['2026-12-03', '2026-12-01']);
+    const forged = Buffer.from(`USER#${ALICE}`, 'utf8').toString('base64url');
+    for (const query of [`cursor=${forged}`, 'limit=0', 'limit=101', 'user_id=x']) {
+      expect((await h.call('/admin/coach_ratings', query)).statusCode, query).toBe(400);
+    }
+  });
+
+  it('is refused to an app token before any read', async () => {
+    const h = harness();
+    h.put(rating(ALICE, '2026-12-01', 'a'));
+    const result = await h.call('/admin/coach_ratings', '', { sub: ALICE, token_use: 'access', client_id: APP_CLIENT });
+    expect(result.statusCode).toBe(403);
+    expect(h.table.queries).toEqual([]);
   });
 });

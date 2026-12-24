@@ -3,6 +3,7 @@
 // the contract's shapes and closed lists before anything is shown.
 import { contractIdsOf, isId } from './labels.ts';
 import bean from '../../contracts/vocabulary/v7/bean.json';
+import brew from '../../contracts/vocabulary/v8/brew.json';
 import { MAX_LENGTH } from './tutorials/rules.ts';
 
 export type ReadResult<T> =
@@ -1012,6 +1013,38 @@ export function parseFeedbackPage(value: unknown): Page<FeedbackItem> | undefine
   return parseItemsPage(value, parseFeedbackItem);
 }
 
+export interface CoachRatingItem {
+  readonly day: string;
+  readonly surface: string;
+  readonly rating: string;
+  readonly method?: string;
+  readonly model_id: string;
+  readonly reason?: string;
+}
+
+export const COACH_REASON_MAX = 300;
+const MODEL_ID = /^[a-z][a-z0-9.:-]{1,149}$/;
+
+function parseCoachRating(value: unknown): CoachRatingItem | undefined {
+  if (!isObj(value) || !only(value, ['day', 'surface', 'rating', 'method', 'model_id', 'reason'])) return undefined;
+  if (!isDay(value.day) || !inList(contractIdsOf('coach_surface'), value.surface) || !inList(contractIdsOf('coach_rating'), value.rating)) return undefined;
+  if (value.method !== undefined && !brew.methods.some((m) => m.id === value.method)) return undefined;
+  if (typeof value.model_id !== 'string' || !MODEL_ID.test(value.model_id)) return undefined;
+  if (!isOpt(value.reason, (v): v is string => isText(v, COACH_REASON_MAX))) return undefined;
+  return {
+    day: value.day,
+    surface: value.surface,
+    rating: value.rating,
+    ...(typeof value.method === 'string' ? { method: value.method } : {}),
+    model_id: value.model_id,
+    ...(typeof value.reason === 'string' ? { reason: value.reason } : {}),
+  };
+}
+
+export function parseCoachRatingPage(value: unknown): Page<CoachRatingItem> | undefined {
+  return parseItemsPage(value, parseCoachRating);
+}
+
 export function parseAdminRoaster(value: unknown): AdminRoaster | undefined {
   if (!isObj(value) || !only(value, ['roaster_id', 'name', 'city', 'country_id', 'country_code', 'coffeedb_url'])) return undefined;
   if (!isUlid26(value.roaster_id) || !isText(value.name, 120) || !isOpt(value.city, (v): v is string => isText(v, 100))) return undefined;
@@ -1220,6 +1253,10 @@ export class AdminApi {
 
   public feedback(cursor?: string): Promise<ReadResult<Page<FeedbackItem>>> {
     return this.get('/admin/feedback', cursor === undefined ? {} : { cursor }, parseFeedbackPage);
+  }
+
+  public coachRatings(cursor?: string): Promise<ReadResult<Page<CoachRatingItem>>> {
+    return this.get('/admin/coach_ratings', cursor === undefined ? {} : { cursor }, parseCoachRatingPage);
   }
 
   public brands(cursor?: string): Promise<ReadResult<Page<AdminBrand>>> {

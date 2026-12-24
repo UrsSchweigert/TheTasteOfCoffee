@@ -4,7 +4,7 @@
 // accept an app token.
 //
 // Routes here (GET only; nothing writes):
-//   /admin/placements, /admin/placement_counters, /admin/feedback,
+//   /admin/placements, /admin/placement_counters, /admin/feedback, /admin/coach_ratings,
 //   /admin/subscriptions/{lookup_id}, /admin/data_requests/{lookup_id},
 //   /admin/rebuild_status, /admin/audit, /admin/proposals,
 //   /admin/moderated_beans, /admin/thresholds,
@@ -36,6 +36,7 @@ import {
   AccountSummarySchema,
   ActorSchema,
   AuditPageSchema,
+  CoachRatingPageSchema,
   AdminContributionPageSchema,
   AdminCuratedEntryPageSchema,
   AdminCuratedMakerPageSchema,
@@ -173,6 +174,15 @@ async function listFeedback(context: RouteContext): Promise<Outcome> {
   if (paging === undefined) return bad();
   const page = await context.deps.store.feedback(paging);
   return ok(FeedbackPageSchema, { items: page.items, ...(page.nextCursor === undefined ? {} : { next_cursor: page.nextCursor }) });
+}
+
+/** The only admin route that returns a reason (ADR 0117). */
+async function listCoachRatings(context: RouteContext): Promise<Outcome> {
+  const query = parseQuery(context.event, ['cursor', 'limit']);
+  const paging = query === undefined ? undefined : parseLimitAndCursor(query);
+  if (paging === undefined) return bad();
+  const page = await context.deps.store.coachRatings(paging);
+  return ok(CoachRatingPageSchema, { items: page.items, ...(page.nextCursor === undefined ? {} : { next_cursor: page.nextCursor }) });
 }
 
 async function getSubscription(context: RouteContext): Promise<Outcome> {
@@ -398,6 +408,7 @@ export const READ_ROUTES: readonly Route[] = [
   { operation: 'adminListPlacements', method: 'GET', path: '/admin/placements', handle: listPlacements },
   { operation: 'adminListPlacementCounters', method: 'GET', path: '/admin/placement_counters', handle: listCounters },
   { operation: 'adminListFeedback', method: 'GET', path: '/admin/feedback', handle: listFeedback },
+  { operation: 'adminListCoachRatings', method: 'GET', path: '/admin/coach_ratings', handle: listCoachRatings },
   { operation: 'adminGetSubscription', method: 'GET', path: '/admin/subscriptions/{lookup_id}', handle: getSubscription },
   { operation: 'adminGetDataRequests', method: 'GET', path: '/admin/data_requests/{lookup_id}', handle: getDataRequests },
   { operation: 'adminGetRebuildStatus', method: 'GET', path: '/admin/rebuild_status', handle: getRebuildStatus },

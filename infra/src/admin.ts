@@ -90,6 +90,8 @@ export const ADMIN_READ_ROUTES: readonly string[] = [
   '/admin/placements',
   '/admin/placement_counters',
   '/admin/feedback',
+  // ADR 0117: the coach ratings, read through gsi1 like the feedback list.
+  '/admin/coach_ratings',
   '/admin/subscriptions/{lookup_id}',
   '/admin/data_requests/{lookup_id}',
   '/admin/rebuild_status',

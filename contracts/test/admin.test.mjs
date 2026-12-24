@@ -107,7 +107,7 @@ test('the admin routes are separate: none is in the app contract, and the app co
 test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => {
   const found = ops(doc).map(({ route, method }) => `${method.toUpperCase()} ${route}`);
   const reads = [
-    'GET /admin/placements', 'GET /admin/placement_counters', 'GET /admin/feedback', 'GET /admin/subscriptions/{lookup_id}',
+    'GET /admin/placements', 'GET /admin/placement_counters', 'GET /admin/feedback', 'GET /admin/coach_ratings', 'GET /admin/subscriptions/{lookup_id}',
     'GET /admin/data_requests/{lookup_id}', 'GET /admin/rebuild_status', 'GET /admin/audit', 'GET /admin/proposals',
     'GET /admin/moderated_beans', 'GET /admin/thresholds', 'GET /admin/brands', 'GET /admin/roasters',
     'GET /admin/roaster_countries',
@@ -179,7 +179,7 @@ test('the operator token is the only identity: no route is open, and no request 
   assert.deepEqual(Object.keys(doc.components.securitySchemes), ['bearerAuth']);
 });
 
-test('the feedback message is the only free-text field, read only, and only GET /admin/feedback returns it', () => {
+test('the feedback message is one of two user texts, read only, and only GET /admin/feedback returns it', () => {
   const text = schemas(doc).FeedbackItem.properties.message;
   assert.equal(text['x-free-text'], 'feedback');
   assert.equal(text.readOnly, true);
@@ -187,8 +187,8 @@ test('the feedback message is the only free-text field, read only, and only GET 
   // The curated text (ADR 0069) carries the same keyword with the value curated; see its own tests.
   const marked = JSON.stringify(doc).split('"x-free-text":"feedback"').length - 1;
   assert.equal(marked, 1);
-  // feedback, the curated texts, (since 0.9.0, ADR 0092) the tutorial text and (since 0.16.0, ADR 0084) the operator texts.
-  assert.equal(JSON.stringify(doc).split('"x-free-text"').length - 1, 1 + ADMIN_CURATED_TEXT.length + 1 + ADMIN_OPERATOR_TEXT.length);
+  // feedback, (since 0.18.0, ADR 0117) the coach rating reason, the curated texts, (since 0.9.0) the tutorial text and (since 0.16.0) the operator texts.
+  assert.equal(JSON.stringify(doc).split('"x-free-text"').length - 1, 2 + ADMIN_CURATED_TEXT.length + 1 + ADMIN_OPERATOR_TEXT.length);
   const returning = ops(doc).filter(({ op }) => JSON.stringify(op.responses).includes('FeedbackPage') || JSON.stringify(op.responses).includes('FeedbackItem'));
   assert.deepEqual(returning.map(({ op }) => op.operationId), [FEEDBACK_OPERATION]);
 });
@@ -292,7 +292,7 @@ const withSecondMessage = (d) => {
 };
 
 test('free text fails: a second marked field, a marker elsewhere, a wrong marker value', () => {
-  assertProblem(checkAdminFreeText(broken(withSecondMessage)), '2 fields carry x-free-text');
+  assertProblem(checkAdminFreeText(broken(withSecondMessage)), '3 fields carry x-free-text');
   assertProblem(checkAdminFreeText(broken(withSecondMessage)), 'is only allowed on #/components/schemas/FeedbackItem/properties/message');
   assertProblem(checkAdminFreeText(broken((d) => { schemas(d).FeedbackItem.properties.message['x-free-text'] = 'other'; })), 'x-free-text must be feedback');
   assertProblem(checkAdminFreeText(broken((d) => { delete schemas(d).FeedbackItem.properties.message['x-free-text']; })), 'the feedback message is missing');
@@ -592,7 +592,7 @@ test('the credit link is response-only in the admin contract too, in its roaster
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 
 test('admin 0.11.0: the version is pinned (0.10.0 plus the picture withdrawal pair of M10-T26a and audit/v7)', () => {
-  assert.equal(doc.info.version, '0.17.0');  // 0.17.0: the coach session list removed (ADR 0117)
+  assert.equal(doc.info.version, '0.18.0');  // 0.17.0: the coach session list removed; 0.18.0: the coach rating list (ADR 0117)
 });
 
 test('curated text: two typed schemas, taken only by the maker and entry writes, returned only by the queue, maker and entry reads', () => {
@@ -626,7 +626,7 @@ test('curated text fails: another typed field, a wrong bound, a pattern or readO
   assertProblem(checkAdminCuratedText(broken((d) => { delete schemas(d).CuratedName['x-free-text']; })), 'must carry x-free-text: curated');
   // The curated value does not count as a second feedback message, and the feedback value is not curated text.
   assert.deepEqual(checkAdminFreeText(doc), []);
-  assertProblem(checkAdminFreeText(broken((d) => { schemas(d).CuratedName['x-free-text'] = 'feedback'; })), '2 fields carry x-free-text');
+  assertProblem(checkAdminFreeText(broken((d) => { schemas(d).CuratedName['x-free-text'] = 'feedback'; })), '3 fields carry x-free-text');
 });
 
 test('curated text fails: reachable from another write, a parameter, or a read that is not listed', () => {
@@ -1373,7 +1373,7 @@ test('lists: audit/v8 holds the subject kind and the three decisions, and the ad
 
 // ---- The coach session list is gone (M22-T22, ADR 0117; admin 0.17.0) ----
 test('no route, parameter or schema of the coach session review is left', () => {
-  assert.ok(!Object.keys(doc.paths).some((route) => route.includes('coach')));
+  assert.deepEqual(Object.keys(doc.paths).filter((route) => route.includes('coach')), ['/admin/coach_ratings']);
   const names = Object.values(doc.components).flatMap((group) => Object.keys(group));
-  assert.deepEqual(names.filter((name) => name.startsWith('Coach')), []);
+  assert.deepEqual(names.filter((name) => name.startsWith('CoachSession')), []);
 });

@@ -34,5 +34,14 @@
   "highlight_quality_source": [
     "operator",
     "phones"
+  ],
+  "coach_surface": [
+    "brew_guide",
+    "explain",
+    "shop"
+  ],
+  "coach_rating": [
+    "helpful",
+    "not_helpful"
   ]
 }

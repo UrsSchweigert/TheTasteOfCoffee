@@ -288,6 +288,13 @@ final class APITypesTests: XCTestCase {
             creditsAllowanceThisMonth: 150,
             memory: "AQ_c2VhbGVk-bWVtb3J5"
         )
+        let coachRatingRequest = API.CoachRatingRequest(
+            vocabularyVersion: Vocabulary.version,
+            surface: .explain,
+            rating: .notHelpful,
+            method: try first(Vocabulary.Method.self),
+            reason: "Too long."
+        )
         let coachStatus = API.CoachStatus(available: true, creditsLeftThisMonth: 150, creditsAllowanceThisMonth: 150)
         let coachError = API.CoachError(code: try XCTUnwrap(API.CoachErrorCode.allCases.first), retryAfterSeconds: 10)
         let coffeeUrl = "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
@@ -566,6 +573,7 @@ final class APITypesTests: XCTestCase {
         all.append(coachShopRequest)
         all.append(coachShopAnswer)
         all.append(coachBrewRequest)
+        all.append(coachRatingRequest)
         all.append(coachBrewAnswer)
         all.append(coachStatus)
         all.append(coachError)
@@ -672,6 +680,7 @@ final class APITypesTests: XCTestCase {
             API.FeedbackRequest.self, API.PlacementEventItem.self, API.PlacementEventsRequest.self,
             API.RoasterCountry.self, API.RoasterCountryList.self, API.RoasterSummary.self, API.RoasterPage.self,
             API.TutorialStep.self, API.TutorialMethod.self, API.Tutorials.self,
+            API.CoachRatingRequest.self,
             API.CoachCriterionReading.self, API.CoachIntensityReading.self, API.CoachExplanationRequest.self,
             API.CoachExplanation.self, API.CoachShopCandidate.self, API.CoachShopTaste.self,
             API.CoachShopRequest.self, API.CoachShopExplanation.self,
