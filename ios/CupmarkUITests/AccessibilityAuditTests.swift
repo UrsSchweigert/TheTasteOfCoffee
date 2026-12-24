@@ -80,6 +80,12 @@ class AccessibilityUITestCase: XCTestCase {
         return app
     }
 
+    /// Waits for `element` and fails when it does not come.
+    @MainActor
+    fileprivate func expectExistence(_ element: XCUIElement, _ message: String) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10), message)
+    }
+
     /// Scrolls the screen until `element` can be tapped; stops at the end of the scroll
     /// (`UITestKit.scrollUntilHittable`). This base-class helper holds an XCTAssertTrue; the
     /// audit class only calls it from the timer's `prepare` and has no assertion of its own.
@@ -261,7 +267,7 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
             try scrollUntilHittable(acidity, in: app, attempts: 40)
             acidity.tap()
             let high = app.buttons["High"].firstMatch
-            XCTAssertTrue(high.waitForExistence(timeout: 10), "no list of levels")
+            expectExistence(high, "no list of levels")
             high.tap()
         } else {
             let acidity = app.segmentedControls["Acidity"].firstMatch
