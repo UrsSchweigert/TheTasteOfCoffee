@@ -1,9 +1,10 @@
 import Foundation
 
 /// The version of the AI usage terms of `docs/design/lawyer-preview-texts.md` (ADR 0114): one whole number, raised when the
-/// lawyer changes the terms. It is stored with the person's answer (`ai_terms_version`) and a newer number asks again.
+/// terms change (2: a follow-up sends the step's earlier
+/// questions and answers again, ADR 0116). It is stored with the person's answer (`ai_terms_version`) and a newer number asks again.
 enum AITermsVersion {
-    static let current = 1
+    static let current = 2
 }
 
 /// Whether the coach may be used, as one rule for every place that asks (ADR 0114 points 3 and 4). With the build switch

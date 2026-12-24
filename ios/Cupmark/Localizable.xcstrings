@@ -620,13 +620,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zustimmen und starten"
+            "value" : "Zustimmen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agree and start"
+            "value" : "Agree"
           }
         }
       }
@@ -638,13 +638,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um jeden Schritt deines Brews zu formulieren, sendet die App kaum mehr als Kennungen und Zahlen an Amazon Bedrock in der EU: die Methode, den Schritt und seine Stelle in der Liste, die Sekunden seit dem Öffnen der Anleitung, deine Brew-Werte (Dosis, Wasser, Temperatur, Mahlgrad und Zeit) und die Sprache. Wenn du eine Frage zu einem Schritt eintippst, geht dieser eine Text dazu, und nur zu diesem Zweck; er wird nicht gespeichert. Gib darin keine Namen oder persönlichen Angaben ein. Sonst sendet die App nie Text, nie deinen Namen, Packungsnamen, Notizen, Fotos oder dein Ort. Die Schritte und Timer bleiben deine: Der Coach startet, stoppt oder ändert sie nie. Die Antwort gibt keinen Rat zur Gesundheit. Sie wird von einer KI geschrieben und kann falsch sein. Es wird nichts gespeichert. Du kannst deine Zustimmung jederzeit in den Einstellungen zurücknehmen."
+            "value" : "Wenn du eine Frage zu einem Schritt stellst, sendet die App diesen Text und kaum mehr als Kennungen und Zahlen an Amazon Bedrock in der EU: die Methode, den Schritt und seine Stelle in der Liste, die Sekunden seit dem Öffnen der Anleitung, deine Brew-Werte (Dosis, Wasser, Temperatur, Mahlgrad und Zeit) und die Sprache. Eine Nachfrage sendet die früheren Fragen und Antworten zu diesem Schritt noch einmal. Mokiva speichert sie nicht. Gib in einer Frage keine Namen oder persönlichen Angaben ein. Sonst sendet die App nie Text, nie deinen Namen, Packungsnamen, Notizen, Fotos oder deinen Ort. Die Schritte bleiben, wie sie sind: Der Coach antwortet nur. Er gibt keinen Rat zur Gesundheit. Antworten schreibt eine KI und sie können falsch sein. Du kannst deine Zustimmung jederzeit in den Einstellungen zurücknehmen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To word each step of your brew, the app sends little more than ids and numbers to Amazon Bedrock in the EU: the method, the step and its place in the list, the seconds since you opened the guide, your brew numbers (dose, water, temperature, grind and time) and the language. If you type a question about a step, that one text goes along, for that purpose only, and is not saved. Do not put names or personal details in it. Otherwise the app never sends text, and never your name, bag names, notes, photos or place. The steps and timers stay yours: the coach never starts, stops or changes them. The answer gives no health advice. It is written by an AI and can be wrong. Nothing is saved. You can withdraw your consent any time in Settings."
+            "value" : "When you ask a question about a step, the app sends that text and little more than ids and numbers to Amazon Bedrock in the EU: the method, the step and its place in the list, the seconds since you opened the guide, your brew numbers (dose, water, temperature, grind and time) and the language. A follow-up sends the earlier questions and answers of that step again. Mokiva does not save them. Do not put names or personal details in a question. Otherwise the app never sends text, and never your name, bag names, notes, photos or place. The steps stay as they are: the coach only answers. It gives no health advice. Answers are written by an AI and can be wrong. You can withdraw your consent any time in Settings."
           }
         }
       }
@@ -656,13 +656,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Soll der KI-Coach dich durch das Brühen führen?"
+            "value" : "Soll der KI-Coach deine Fragen beantworten?"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Let the AI coach guide your brew?"
+            "value" : "Let the AI coach answer your questions?"
           }
         }
       }
@@ -27838,13 +27838,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zahlen und Kennungen aus deinem Brew und, wenn du eine tippst, deine Frage. Sie gehen an einen KI-Dienst in der EU. Mokiva speichert sie nicht."
+            "value" : "Zahlen und Kennungen aus deinem Brew und, wenn du eine tippst, deine Frage. Eine Nachfrage sendet die früheren Fragen und Antworten zu diesem Schritt noch einmal. Sie gehen an einen KI-Dienst in der EU. Mokiva speichert sie nicht."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Numbers and ids from your brew and, if you type one, your question. They go to an AI service in the EU. Mokiva does not save them."
+            "value" : "Numbers and ids from your brew and, if you type one, your question. A follow-up sends the earlier questions and answers of that step again. They go to an AI service in the EU. Mokiva does not save them."
           }
         }
       }
@@ -28252,13 +28252,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ohne den KI-Coach gibt es keine Coach-Worte bei den Schritten von Hilf mir beim Brühen, keine Frage zu einem Schritt, keine Karte „Erkläre das“ und kein „Erkläre die Reihenfolge“. Die Schritte und Timer von Hilf mir beim Brühen funktionieren weiter."
+            "value" : "Ohne den KI-Coach gibt es bei „So brühst du es“ kein Feld für Fragen, keine Karte „Erkläre das“ und kein „Erkläre die Reihenfolge“. Die Schritte und Bilder von „So brühst du es“ bleiben."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Without the AI coach there are no coach words at the steps of Help me brew, no question at a step, no Explain this card and no Explain this order. The steps and timers of Help me brew still work."
+            "value" : "Without the AI coach there is no question field in How to brew, no Explain this card and no Explain this order. The steps and pictures of How to brew stay."
           }
         }
       }

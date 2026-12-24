@@ -462,6 +462,26 @@ final class ConsentSettingsTests: XCTestCase {
         XCTAssertFalse(model.offersQuestion)
     }
 
+    func testAPersonWhoAgreedToVersionOneIsAskedOnceMoreBeforeTheNextQuestion() async throws {
+        XCTAssertEqual(AITermsVersion.current, 2)
+        let service = FakeBrewStepService()
+        let store = try store(on)
+        try leave(store) { $0.aiCoach = true; $0.aiTermsVersion = 1 }
+        let model = try guide(service, store: store)
+        model.start()
+        XCTAssertTrue(model.offersTerms)
+        XCTAssertFalse(model.askQuestion("How fine?"))
+        XCTAssertTrue(service.requests.isEmpty)
+        model.openTerms()
+        await model.agree()
+        XCTAssertEqual(try profile(store).aiTermsVersion, 2)
+        XCTAssertTrue(model.offersQuestion)
+        model.stop()
+        let again = try guide(service, store: store)
+        again.start()
+        XCTAssertFalse(again.offersTerms, "only once")
+    }
+
     func testAgreeingInTheGuideStoresTheTermsAnswer() async throws {
         let store = try store(on)
         let model = try guide(FakeBrewStepService(), store: store)
