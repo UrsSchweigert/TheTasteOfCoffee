@@ -28598,6 +28598,42 @@
           }
         }
       }
+    },
+    "whats_new.r92.line1" : {
+      "comment" : "What's new, line 1 of release 92.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Bewertungen unter deinen Beuteln erscheinen jetzt kurz nach dem Start der App."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The ratings under your bags now appear soon after the app starts."
+          }
+        }
+      }
+    },
+    "whats_new.r92.line2" : {
+      "comment" : "What's new, line 2 of release 92.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klappt das zuerst nicht, versucht die App es nach ein paar Sekunden erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If that fails at first, the app tries again after a few seconds."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

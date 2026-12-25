@@ -111,7 +111,8 @@ final class LocalOnlyCommunityTests: XCTestCase {
 
     func testCommunityOnYourBagsAsksNothingInLocalOnlyMode() async {
         let reader = CountingReader()
-        let model = ShelfCommunityModel()
+        // The pauses of the quick tries after the reader's failure return at once.
+        let model = ShelfCommunityModel(sleep: { _ in })
         await model.load(beanIDs: [beanID], reader: reader, mode: .localOnly)
         XCTAssertEqual(reader.calls, 0)
         XCTAssertTrue(model.tags.isEmpty)
@@ -119,7 +120,7 @@ final class LocalOnlyCommunityTests: XCTestCase {
         XCTAssertTrue(details.isLocalOnly)
         XCTAssertEqual(reader.calls, 0)
         await model.load(beanIDs: [beanID], reader: reader, mode: .community)
-        XCTAssertEqual(reader.calls, 1)
+        XCTAssertEqual(reader.calls, 1 + ShelfCommunityModel.quickRetryPauses.count, "the read and its quick tries after the failure")
     }
 
     // MARK: - The search

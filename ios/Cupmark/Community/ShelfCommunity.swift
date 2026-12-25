@@ -77,15 +77,19 @@ enum ShelfCommunityTag: Equatable, Sendable {
 /// The community numbers of the title screen's bags and the panel that is open (ADR 0098), kept in memory.
 ///
 /// - One `GET /shelf_community` per opening of the title screen's session, never one per bag. It is read again only
-///   when the set of the current bags' server bean ids changed or the paid flag changed; a failed read is tried again
-///   at most once a minute.
+///   when the set of the current bags' server bean ids changed or the paid flag changed. A read that failed in a way
+///   that may pass by itself (offline, too many requests, a server error) is tried again on its own after 2, 4 and 8
+///   seconds: at app start the server is busy with all the start-up reads and often turns one away. After that, and
+///   after any other failure, it is tried again at most once a minute.
 /// - Nothing is stored or queued: no SwiftData, outbox, defaults or file. The model lives with the title screen.
 /// - The app never decides a threshold: it shows what the server sent.
 @MainActor
 @Observable
 final class ShelfCommunityModel {
-    /// The least time between two reads after a failed one.
+    /// The least time between two reads after a failed one, once the quick tries are spent.
     static let retryPause: TimeInterval = 60
+    /// The pauses before the quick tries again after a failure that may pass by itself (`APIError.isRetryable`).
+    static let quickRetryPauses: [Duration] = [.seconds(2), .seconds(4), .seconds(8)]
 
     /// The tags by the server's bean id.
     private(set) var tags: [String: ShelfCommunityTag] = [:]
@@ -108,8 +112,12 @@ final class ShelfCommunityModel {
     @ObservationIgnored private var wanted: Key?
     @ObservationIgnored private var failedAt: (key: Key, at: Date)?
     @ObservationIgnored private var isReading = false
+    /// Waits out a pause between the quick tries; tests pass one that returns at once.
+    @ObservationIgnored private let sleep: @Sendable (Duration) async -> Void
 
-    init() {}
+    init(sleep: @escaping @Sendable (Duration) async -> Void = { pause in try? await Task.sleep(for: pause) }) {
+        self.sleep = sleep
+    }
 
     /// Whether the row of tags is drawn at all: paid access, or at least one rated current bag. No teaser row for a
     /// free person who has rated none.
@@ -172,6 +180,9 @@ final class ShelfCommunityModel {
         defer {
             isReading = false
         }
+        // The quick tries spent for `quickRetryKey`; a new key starts again from none.
+        var quickRetryKey: Key?
+        var quickRetries = 0
         while let key = wanted, key != loadedKey {
             if let failedAt, failedAt.key == key, now.timeIntervalSince(failedAt.at) < Self.retryPause {
                 return
@@ -198,13 +209,26 @@ final class ShelfCommunityModel {
                     closePanel()
                 }
             case .failure(let error):
-                // Empty slots, no error line; the next appearance tries again after a minute. A refusal for missing
-                // sharing answers hides the row.
+                // Empty slots, no error line. A refusal for missing sharing answers hides the row.
                 isRefusedForConsent = (error as? APIError) == .consentRequired
                 tags = [:]
                 loadedKey = nil
-                failedAt = (key, now)
                 closePanel()
+                if quickRetryKey != key {
+                    quickRetryKey = key
+                    quickRetries = 0
+                }
+                // A failure that may pass by itself is tried again soon, a few times. The pause runs in a task of its
+                // own, like the read: a screen task cancelled meanwhile only says what is wanted now, and the loop
+                // goes on with that (local-only mode or no beans end it).
+                if (error as? APIError)?.isRetryable == true, quickRetries < Self.quickRetryPauses.count {
+                    let pause = Self.quickRetryPauses[quickRetries]
+                    quickRetries += 1
+                    await Task { [sleep] in await sleep(pause) }.value
+                    continue
+                }
+                // The next appearance tries again after a minute.
+                failedAt = (key, now)
                 return
             }
         }
