@@ -3331,18 +3331,6 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 - acceptance:
   - A create sent without an answer and then refused with `consent_required` still counts as possibly on the server, so deleting the item sends a delete after the create and the item does not come back with the next pull (test).
 
-### M22-T39 Backend: refuse without all three answers
-- status: blocked (the app part is built; waits until the testers run a build that has it)
-- owner: backend-engineer
-- batch: alone (backend)
-- depends: M22-T40, M22-T38
-- acceptance:
-  - Switch on: each of the eleven operations answers 403 `consent_required` for no profile, and for each of the three answers missing alone, and writes nothing (no item, no upload URL, no idempotency record, no daily count); with all three it behaves as before.
-  - Switch off: all as before and no profile read is added. Switch unread: 503, nothing written.
-  - The read is strongly consistent and uses the token's user id only.
-  - A test calls every other route with no consent and none answers `consent_required`.
-  - `npm test` passes in `backend/` and `infra/`, `cdk synth` succeeds (the API function can already read the switch).
-
 ### Not in this milestone (follow-ups, ids reserved, not queued tasks)
 - M22-F1 Server-side refusal of uploads and community reads without all three answers: decided by the owner 2026-12-25, tasks M22-T40, M22-T38 and M22-T39 above (ADR 0120).
 - M22-F2 Coach credits on the plans page and top-ups: needs its own ADR and the owner's cost decision.

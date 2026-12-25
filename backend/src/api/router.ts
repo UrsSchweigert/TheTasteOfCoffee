@@ -79,6 +79,10 @@
 // deletes the session records and replaces the review key (through `coachReview`); DELETE /account
 // deletes them too.
 //
+// While the sharing switch is on, the routes marked `sharingConsent` (the writes that add to or change shared data
+// and the community reads, ADR 0120) answer 403 consent_required (consent.ts) to a caller without all three answers,
+// and 503 when the switch cannot be read; after the rate limit, before the entitlement and the route's own checks.
+//
 // Export, account deletion, a consent withdrawal and the two
 // subscription routes also write an audit record (src/audit/writer.ts), after
 // the operation ran; it never changes the answer.
@@ -112,6 +116,7 @@ import type { SubscriptionConfig, SubscriptionStore } from './subscription.ts';
 import type { CoffeeDbDependencies } from './catalogue-coffees.ts';
 import { fingerprintFields } from '../log/fingerprint.ts';
 import { ENTITLEMENT_REQUIRED, requirePaid } from './paid.ts';
+import { CONSENT_REQUIRED, requireSharingConsent } from './consent.ts';
 import { canOptOut, sharingOf } from '../entitlement/sharing.ts';
 import { agreementDatesAfter, agreementsOf } from '../repository/agreements.ts';
 import { writeRateRetryAfter } from './write-rate-limit.ts';
@@ -209,8 +214,8 @@ export interface ApiDependencies {
   readonly sharingOn?: () => Promise<boolean>;
   /**
    * The sharing switch with the three states. When present it replaces `sharingOn`: `unread` (the parameter could not
-   * be read) makes GET and PUT /profile answer 503 with no body and the PUT writes nothing, so a failed read never
-   * looks like a switch that is off.
+   * be read) makes GET and PUT /profile and the `sharingConsent` routes (ADR 0120) answer 503 with no body and nothing
+   * is written, so a failed read never looks like a switch that is off.
    */
   readonly sharingState?: () => Promise<'on' | 'off' | 'unread'>;
   /** The label photo store in the photo bucket and its daily cap; absent without a usable PHOTO_BUCKET (both routes 500). */
@@ -271,7 +276,7 @@ const WITHDRAWABLE = ['contribute_to_aggregates', 'contribute_shelf_statistics',
  * on. An answer a full replace leaves out is false; `ai_coach` left out keeps its value. A write that withdraws nothing
  * answers false, and no record is made. The record holds ids only (the process, the user id, the outcome), never which answer.
  */
-/** The sharing switch as the profile routes read it; `unread` only with `sharingState`. */
+/** The sharing switch as the profile and `sharingConsent` routes read it; `unread` only with `sharingState`. */
 async function sharingReading(deps: ApiDependencies): Promise<'on' | 'off' | 'unread'> {
   if (deps.sharingState !== undefined) {
     try {
@@ -552,6 +557,19 @@ export function createApi(deps: ApiDependencies): (event: ApiEvent) => Promise<A
           return done(route.operation, { result: { ...result, headers: { ...result.headers, 'retry-after': String(writeRateRetryAfter(now)) } }, error: 'WriteRateLimited' });
         }
       }
+      // Missing sharing answers (ADR 0120): after the rate limit, before the entitlement and every check of the route,
+      // so a refused request reads nothing further and writes nothing. The profile is read only while the switch is on.
+      let profiles: Pick<ApiStore, 'getProfileRecord'> = deps.store;
+      if (route.sharingConsent === true) {
+        const state = await sharingReading(deps);
+        if (state === 'unread') return done(route.operation, { result: empty(503), error: 'SharingSwitchUnread' });
+        if (state === 'on') {
+          const consent = await requireSharingConsent(deps.store, user);
+          if ('refused' in consent) return done(route.operation, { result: consent.refused, error: CONSENT_REQUIRED });
+          // The paid check below uses this read instead of a second one.
+          profiles = { getProfileRecord: () => Promise.resolve(consent.record) };
+        }
+      }
       // The central paid check: once, before the handler, so before any data read.
       let entitled = true;
       let bean: Bean | undefined;
@@ -565,7 +583,7 @@ export function createApi(deps: ApiDependencies): (event: ApiEvent) => Promise<A
       const switchedOff = route.paid === true && route.gate !== undefined && !(await route.gate.on(deps));
       if (route.gate !== undefined && switchedOff) handlerDeps = route.gate.off(deps);
       if (route.paid === true && route.paidInHandler !== true && !switchedOff) {
-        const denied = await requirePaid(deps.store, user, (deps.now ?? defaultNow)());
+        const denied = await requirePaid(profiles, user, (deps.now ?? defaultNow)());
         if (denied !== undefined) {
           const base = { event, user, params, deps };
           if (route.paidUnless === undefined || !(await route.paidUnless(base))) return done(route.operation, { result: denied.result, error: ENTITLEMENT_REQUIRED });

@@ -74,6 +74,7 @@ const photoRoutesTable: RouteDef[] = [
     path: '/beans/{bean_id}/label_photos',
     parameters: { bean_id: IdSchema },
     operation: 'createLabelPhotoUpload',
+    sharingConsent: true,
     guard: 'bare',
     rateLimited: true,
     handle: async ({ user, params, deps }) => {
@@ -86,6 +87,7 @@ const photoRoutesTable: RouteDef[] = [
     // PhotoIdPath: the contract's `Id`.
     parameters: { photo_id: IdSchema },
     operation: 'completeLabelPhoto',
+    sharingConsent: true,
     guard: 'bare',
     rateLimited: true,
     handle: async ({ user, params, deps }) => {

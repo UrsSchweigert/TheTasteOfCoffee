@@ -76,6 +76,7 @@ const beanRoutesTable: RouteDef[] = [
     path: '/beans',
     parameters: {},
     operation: 'createBean',
+    sharingConsent: true,
     guard: 'no_query',
     rateLimited: true,
     handle: async ({ event, user, deps: given }) => {

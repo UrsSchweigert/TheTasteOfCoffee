@@ -5,6 +5,7 @@
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { STAGES } from '../src/config.ts';
+import { API_ROUTES } from '../src/routes.ts';
 import type { StageName } from '../src/config.ts';
 import { SHARING_SWITCH_ENV, SHARING_SWITCH_OFF_VALUE, sharingSwitchParameter } from '../src/sharing.ts';
 import { testApp } from './helpers.ts';
@@ -26,6 +27,15 @@ describe('the names', () => {
     expect(sharingSwitchParameter('prod')).toBe('/cupmark/prod/sharing-enabled');
     expect(SHARING_SWITCH_OFF_VALUE).toBe('off');
   });
+});
+
+// ADR 0120: the routes that refuse missing sharing answers must be served by the function that can read the switch.
+it('serves the eleven consent-gated routes from the API function', () => {
+  const gated = [
+    'POST /beans', 'POST /beans/{bean_id}/label_photos', 'POST /label_photos/{photo_id}/complete', 'POST /shelf', 'PUT /shelf/{shelf_entry_id}',
+    'POST /brews', 'PUT /brews/{brew_id}', 'GET /beans/{bean_id}/community', 'GET /beans/{bean_id}/recipes/top', 'GET /rankings', 'GET /shelf_community',
+  ];
+  expect(API_ROUTES.filter((route) => route.target === 'api').map((route) => `${route.method} ${route.path}`)).toEqual(expect.arrayContaining(gated));
 });
 
 describe.each(STAGES)('stage %s', (stage) => {
