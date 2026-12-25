@@ -1,0 +1,43 @@
+# 0120 The server refuses uploads and community reads without all three sharing answers
+
+- Status: proposed. The owner decided the refusal (2026-12-25); the contract is **not** changed yet, because the apps as they are would stop sending data on this answer (see "What the app does today")
+- Date: 2026-12-25
+- Decided by: owner (refusal, 403 `consent_required`, cost accepted); the list of operations and the client rules are the contract keeper's recommendation under ADR 0014
+- Extends: ADR [0112](0112-voluntary-sharing-three-answers-local-only.md) point 4 (follow-up M22-F1)
+
+## Context
+In the preview only the app enforces local-only mode. A modified client can upload; the data counts nowhere. The owner wants the server to refuse too.
+
+## Decision
+1. **When.** Only while `/cupmark/<stage>/sharing-enabled` is on. Off (prod today): nothing changes and no profile is read for this. The switch cannot be read: 503, no body, nothing written (as `ProfileUnavailable`, contract 0.53.0); never a 403 and never a pass.
+2. **Who.** A caller whose stored profile does not have `contribute_to_aggregates`, `contribute_shelf_statistics` and `contribute_roaster_talks` all true. No profile is a refusal. The user id is from the token; the read is strongly consistent, so the first upload after `PUT /profile` is not refused.
+3. **Answer.** 403 with the body `{"code": "consent_required"}` (a closed enum, one value, as `CoachError`). A body is needed: the existing 403 `entitlement_required` has none, and the app must tell them apart. Nothing is read further, written, counted or stored for idempotency.
+4. **Order of checks.** Token, rate limit, switch, consent, then entitlement and the route's own checks. A route's own CoffeeDB switch stays first.
+5. **Refused writes** (they add to or change what others can see or count): `POST /beans`, `POST /beans/{bean_id}/label_photos`, `POST /label_photos/{photo_id}/complete`, `POST /shelf`, `PUT /shelf/{shelf_entry_id}`, `POST /brews`, `PUT /brews/{brew_id}`.
+6. **Refused community reads:** `GET /beans/{bean_id}/community`, `GET /beans/{bean_id}/recipes/top`, `GET /rankings`, `GET /shelf_community`.
+7. **Never refused:** every `DELETE` (taking data back must always work, `DELETE /account` included); `GET` and `PUT /profile`; `GET /export`; the person's own `GET /shelf`, `/brews`, `/recipes`; `POST` and `PUT /recipes` (no aggregate reads a recipe); catalogue and barcode reads, lists, deals, offers, tutorials; subscription; feedback; placement counters; the coach routes (their own terms, ADR 0114); the contributor routes (their own consent, ADR 0060); `PUT /catalogue_coffees/{id}/look_result` (a fact about a picture, no user data).
+
+## What the app does today
+`APIError(status: 403)` is `entitlementRequired`; the body is not read. In `SyncEngine.failure` it is not retryable and falls to `park(.unexpectedResponse)`: the operation is never sent again unless the person taps "redo" under sync issues, and brews of a parked bag are parked as `missing_reference`. Nothing is deleted from the phone and nothing is hammered, but the upload silently stops. A refused community read shows the subscription offer.
+
+Who would get the answer (prod: nobody, the switch is off):
+- **Dev builds from before the consent screens** (before 2026-12-22). They have no local-only mode, so every upload of a person without three answers would be parked. The switch is on in dev, so "a build without the consent screens is not locked out" holds only for stages with the switch off.
+- **The current dev build** keeps its outbox in local-only mode, but drains it before it pulls. After an answer is turned off on a second phone, this phone still sends and parks what it sends.
+
+## Order (no data lost)
+1. This contract change.
+2. The app (M22-T38): a 403 `consent_required` keeps the operation, holds uploads and pulls the profile. A dev TestFlight build with it is on every tester's phone.
+3. The server (M22-T39), deployed after that build.
+
+Older builds still installed at step 3 park their uploads. The owner has to accept this for the dev testers or ask them to update first.
+
+## Alternatives
+- 503 instead of 403: today's apps would keep the data, but retry without end, and while they retry they never pull, so they never learn why. Against the owner's 403.
+- Refuse only clients that announce they understand it: a modified client leaves the announcement out, so nothing is enforced.
+- 403 without a body: the app cannot tell it from `entitlement_required`.
+
+## Privacy trade-off
+Stronger than ADR 0112: data of a person who did not agree does not arrive at all. The person's own export, deletion and profile stay open.
+
+## Consequences
+One strongly consistent profile read per refused-eligible request while the switch is on (paid routes read it already); accepted by the owner. No new resource, no new text field, no invariant changed. Not breaking while the switch is off; while it is on, it changes behaviour for clients, so steps 2 and 3 keep their order.

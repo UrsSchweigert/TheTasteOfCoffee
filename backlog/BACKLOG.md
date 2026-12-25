@@ -3342,8 +3342,44 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 - acceptance:
   - The lawyer's answer or comments are recorded in the issue; the owner's go for prod is a separate decision.
 
+### M22-F1 Contract: refuse uploads and community reads without all three answers
+- status: blocked (owner: accept that older dev builds stop sending once the server refuses, see ADR 0120 "Order")
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M22-T4
+- needs: human (owner), one yes or no: after M22-T39 is deployed to dev, a build from before M22-T38 parks its uploads (kept on the phone, not sent). All testers update first, or this is accepted. The lawyer's view stays part of the prod gate (M20-T11).
+- acceptance:
+  - `openapi.yaml` 0.58.0 has a `ConsentError` schema (`code`, enum `consent_required` only, `additionalProperties: false`), and exactly the eleven operations of ADR 0120 points 5 and 6 declare a 403 with it; where an operation already has a 403, both answers are declared. A contract test lists the eleven and fails on any other operation that declares `consent_required`, `DELETE` routes, `/profile`, `/export` and `/account` included.
+  - Each of the eleven declares the 503 of point 1, and states that nothing applies while the sharing switch is off.
+  - `npm test` passes in `contracts/`; generated TypeScript and Swift types are regenerated and their checks pass.
+
+### M22-T38 iOS: keep the data on a 403 consent_required
+- status: blocked (waits for M22-F1)
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M22-F1
+- acceptance:
+  - A 403 with `consent_required` is its own `APIError`; a 403 without that body stays `entitlementRequired`.
+  - An outbox operation so answered is not parked and not counted as sent. Uploads are held except the profile write and deletes, the profile is pulled, and nothing is sent again until a server profile answer has all three true (test: one refused request, not two, over several drains).
+  - A second-phone test: answers turned off elsewhere, a queued brew is refused once, stays queued, and goes out after the answers are on again.
+  - The three direct `POST /beans` paths keep the bean on the phone with its queued create; a refused label photo is kept.
+  - A refused community read shows the local-only note, never the subscription offer.
+  - What's new entry; unit tests and the smoke set pass.
+
+### M22-T39 Backend: refuse without all three answers
+- status: blocked (waits for M22-F1; its dev deploy waits for the M22-T38 build on the testers' phones)
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: M22-F1, M22-T38
+- acceptance:
+  - Switch on: each of the eleven operations answers 403 `consent_required` for no profile, and for each of the three answers missing alone, and writes nothing (no item, no upload URL, no idempotency record, no daily count); with all three it behaves as before.
+  - Switch off: all as before and no profile read is added. Switch unread: 503, nothing written.
+  - The read is strongly consistent and uses the token's user id only.
+  - A test calls every other route with no consent and none answers `consent_required`.
+  - `npm test` passes in `backend/` and `infra/`, `cdk synth` succeeds (the API function can already read the switch).
+
 ### Not in this milestone (follow-ups, ids reserved, not queued tasks)
-- M22-F1 Server-side refusal: refuse uploads and community reads for a person without all three answers (403 `consent_required`); needs a decision (cost: one profile read per request, small) and the lawyer's view; before any prod go.
+- M22-F1 Server-side refusal of uploads and community reads without all three answers: decided by the owner 2026-12-25, task block below (ADR 0120).
 - M22-F2 Coach credits on the plans page and top-ups: needs its own ADR and the owner's cost decision.
 - M22-F3 Remove the superseded M20 parts: `sharing_opt_out`, the computed `sharing` object, the entitlement-based rule, the paid opt-out row, the lapse and tester notices, onboarding screen two, `SharingSyncState`, the `sharingAlwaysOn` switch; a contract change (major or deprecation step) and a migration; after the lawyer's answer.
 - M22-F4 The rating plus typed reason that replaces the opt-in coach session review (`consent.coach_review`): decided and planned, ADR 0117, tasks M22-T21 to M22-T37 below.
