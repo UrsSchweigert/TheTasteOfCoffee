@@ -2121,9 +2121,10 @@ paths:
         already made the picture a JPEG with a long edge of at most 1600 pixels
         and at most 1 MiB. Only for a coffee that has a curated entry (a saved
         draft); a CoffeeDB coffee cannot have one. A retry of the same upload
-        sends the photo_id issued before and gets a new target for it.
-        Own-record write: no dry run (ADMIN_OWN_RECORD_WRITES); changes nothing
-        in the entry until complete.
+        sends the photo_id issued before and gets a new target for it. 404 for
+        an unknown entry, or a photo_id not issued for this entry. Own-record
+        write: no dry run (ADMIN_OWN_RECORD_WRITES); changes nothing in the
+        entry until complete.
       parameters:
         - $ref: '#/components/parameters/EntryIdPath'
       requestBody:

@@ -6,6 +6,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
+import { CURATED_PHOTO_OPERATIONS } from '../../src/admin/curated-photo-api.ts';
 import { TUTORIAL_OPERATIONS } from '../../src/admin/tutorial-api.ts';
 import { WRITE_OPERATIONS } from '../../src/admin/write-api.ts';
 
@@ -141,17 +142,15 @@ describe('the routes are those of the admin contract, and only those this task o
       'adminStartAnalysisDryRun',
       'adminDecideCaptureProposal',
       'adminDecideCaptureProposalDryRun',
-      // The package photo of a curated entry (ADR 0118 point 13): contract only, no handler yet.
-      'adminCreateCuratedPhoto',
-      'adminCompleteCuratedPhoto',
       // The editorial list edit and publication, each with a dry run: in the contract, not served yet.
       'adminEditList',
       'adminEditListDryRun',
       'adminPublishList',
       'adminPublishListDryRun',
     ]);
-    // The tutorial routes (M10-T14, M10-T16) are served by their own Lambda (src/admin/tutorial-api.ts), like the capture routes.
-    const open = posts.map((post) => post.id).filter((id) => !WRITE_OPERATIONS.includes(id) && !later.has(id) && !TUTORIAL_OPERATIONS.includes(id));
+    // The tutorial routes (M10-T14, M10-T16) are served by their own Lambda (src/admin/tutorial-api.ts), like the capture routes;
+    // the package photo routes (ADR 0118 point 13) are in the write Lambda but not confirmed writes (src/admin/curated-photo-api.ts).
+    const open = posts.map((post) => post.id).filter((id) => !WRITE_OPERATIONS.includes(id) && !later.has(id) && !TUTORIAL_OPERATIONS.includes(id) && !CURATED_PHOTO_OPERATIONS.includes(id));
     expect(open).toEqual([]);
   });
 });

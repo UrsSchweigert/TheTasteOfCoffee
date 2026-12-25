@@ -412,6 +412,23 @@ export class CuratedStore {
     return { record: beanOf(parsed.data), updatedAt: textOf(item.updatedAt) };
   }
 
+  /**
+   * The Update that makes `imageId` the draft's picture and raises the revision by one (the package photo upload, ADR 0118
+   * point 13), conditional on the revision `entry` was read at. The published group on the bean is not touched.
+   */
+  public draftPictureUpdate(entry: EntryRecord, imageId: string): Item {
+    return {
+      Update: {
+        TableName: this.#table,
+        Key: curatedEntryKey(entry.beanId),
+        UpdateExpression: 'SET imageId = :image, #revision = :next, updatedAt = :now',
+        ConditionExpression: '#revision = :read',
+        ExpressionAttributeNames: { '#revision': 'revision' },
+        ExpressionAttributeValues: { ':image': imageId, ':next': entry.revision + 1, ':now': utcOf(this.#now()), ':read': entry.revision },
+      },
+    };
+  }
+
   // ---- submissions ----
 
   public async getContribution(contributionId: string): Promise<ContributionRecord | undefined> {

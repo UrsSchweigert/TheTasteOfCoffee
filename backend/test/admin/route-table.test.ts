@@ -1,4 +1,4 @@
-// The five admin routers and contracts/admin.openapi.yaml (M19-T35): every route of every router is an
+// The admin routers and contracts/admin.openapi.yaml (M19-T35): every route of every router is an
 // operation of the admin contract with the same method, path template and operation id; every admin
 // operation of the contract is served by exactly one router; no path can be matched by two routes of
 // one router; and every router refuses a caller who is not the operator before it reads anything
@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { CAPTURE_ROUTES } from '../../src/admin/capture-api.ts';
+import { CURATED_PHOTO_ROUTES } from '../../src/admin/curated-photo-api.ts';
 import { HIGHLIGHT_ROUTES } from '../../src/admin/highlight-api.ts';
 import { READ_ROUTES } from '../../src/admin/read-api.ts';
 import { TUTORIAL_ROUTES } from '../../src/admin/tutorial-api.ts';
@@ -26,6 +27,7 @@ const declared = Object.entries(contract.paths).flatMap(([path, item]) =>
 const TABLES: Record<string, readonly (PathRoute & { readonly operation?: string })[]> = {
   read: READ_ROUTES,
   write: WRITE_ROUTES,
+  curatedPhotos: CURATED_PHOTO_ROUTES,
   highlight: HIGHLIGHT_ROUTES,
   capture: CAPTURE_ROUTES,
   tutorials: TUTORIAL_ROUTES.map(({ method, path, operation }) => ({ method: method as PathRoute['method'], path, operation })),
@@ -37,9 +39,6 @@ const TABLES: Record<string, readonly (PathRoute & { readonly operation?: string
  * served nor listed, fails the test below.
  */
 const NOT_YET_SERVED = [
-  // The package photo of a curated entry (ADR 0118 point 13): contract only, no handler or route yet.
-  'POST /admin/curated_entries/{entry_id}/photos adminCreateCuratedPhoto',
-  'POST /admin/curated_entries/{entry_id}/photos/{photo_id}/complete adminCompleteCuratedPhoto',
   'DELETE /admin/curated_entries/{entry_id}/capture_picture adminRemoveCapturePicture',
   'GET /admin/brands adminListBrands',
   'GET /admin/contributors adminListContributors',

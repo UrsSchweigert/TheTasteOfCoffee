@@ -18,6 +18,7 @@ import {
   tutorialPublishedKey,
   tutorialRevisionKey,
   tutorialUploadKey,
+  curatedUploadKey,
   appleNotificationKey,
   appleOwnerKey,
   isOriginalTransactionId,
@@ -506,6 +507,7 @@ describe('tutorial keys (M10-T13; ADR 0092 point 2)', () => {
     expect(tutorialCounterKey()).toEqual({ pk: 'TUTORIALS', sk: 'REVISION' });
     expect(tutorialPictureKey(ULID)).toEqual({ pk: `TUTORIAL_PICTURE#${ULID}`, sk: 'META' });
     expect(tutorialUploadKey(ULID)).toEqual({ pk: `TUTORIAL_UPLOAD#${ULID}`, sk: 'META' });
+    expect(curatedUploadKey(ULID)).toEqual({ pk: `CURATED_UPLOAD#${ULID}`, sk: 'META' });
     expect(tutorialConfirmationKey(ULID)).toEqual({ pk: `TUTORIAL_CONFIRM#${ULID}`, sk: 'META' });
   });
 
@@ -522,6 +524,7 @@ describe('tutorial keys (M10-T13; ADR 0092 point 2)', () => {
     for (const bad of ['', 'x', `${ULID}#1`]) {
       expect(() => tutorialPictureKey(bad)).toThrow(InvalidKeyError);
       expect(() => tutorialUploadKey(bad)).toThrow(InvalidKeyError);
+      expect(() => curatedUploadKey(bad)).toThrow(InvalidKeyError);
       expect(() => tutorialConfirmationKey(bad)).toThrow(InvalidKeyError);
     }
   });
