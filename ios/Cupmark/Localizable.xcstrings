@@ -28606,13 +28606,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Community-Werte unter deinen Beuteln erscheinen jetzt kurz nach dem Start der App."
+            "value" : "Die Bewertungen unter deinen Beuteln erscheinen jetzt kurz nach dem Start der App."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The community numbers under your bags now appear soon after the app starts."
+            "value" : "The ratings under your bags now appear soon after the app starts."
           }
         }
       }
@@ -28624,13 +28624,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ist der Server beim Start beschäftigt, versucht die App es nach ein paar Sekunden erneut."
+            "value" : "Klappt das zuerst nicht, versucht die App es nach ein paar Sekunden erneut."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "If the server is busy at the start, the app tries again after a few seconds."
+            "value" : "If that fails at first, the app tries again after a few seconds."
           }
         }
       }
