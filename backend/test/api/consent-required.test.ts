@@ -1,4 +1,4 @@
-// The refusal for missing sharing answers (ADR 0120, M22-T39): the eleven operations of the contract, the switch
+// The refusal for missing sharing answers (ADR 0120): the eleven operations of the contract, the switch
 // off and unread, the read of the token's user only, and every other route never answering consent_required.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
