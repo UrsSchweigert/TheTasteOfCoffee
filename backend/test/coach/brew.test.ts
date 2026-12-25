@@ -218,7 +218,7 @@ describe('the brew prompt', () => {
     const { system } = buildBrewPrompt(brewRequest(), config.inputTokenBound);
     expect(system).toContain('You only talk about coffee');
     expect(system).toContain('You answer the question under QUESTION about coffee or the step under STEP');
-    expect(system).toContain('Answer every coffee question, also one not about this step (never not_coffee).');
+    expect(system).toContain('Answer every coffee question, also one not about this step (not_coffee only as rule 10 says).');
     expect(system).toContain('beans, colour, roast, grind, freshness, storage, origin, processing, equipment, brewing and taste');
     expect(system).toContain('Never say what to do next');
     expect(system).not.toMatch(/word (only )?(the|this)/iu);

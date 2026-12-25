@@ -74,25 +74,28 @@ export function asksAboutEquipment(question: string, language: Locale): boolean 
   return EQUIPMENT[language].test(question);
 }
 
-/** The coffee subjects a question can ask about, beyond the step itself. */
-export type Subject = 'beans' | 'storage' | 'grind' | 'taste';
+/**
+ * The coffee subjects whose answers need another step's action word. Narrow on purpose: naming beans, origin or taste
+ * alone is none of them, and freshness counts only next to beans or coffee.
+ */
+export type Subject = 'roast' | 'storage' | 'grind' | 'off_taste';
 
 const SUBJECTS: Readonly<Record<Subject, Readonly<Record<Locale, RegExp>>>> = {
-  beans: {
-    en: uni(/\b(?:beans?|colou?r|roast\w*|origins?|process(?:ed|ing)|washed|natural|variet\w+|arabica|robusta)\b/iu),
-    de: uni(/\b(?:\w*bohnen?|\w*farbe|\w*röst\w*|herkunft|anbau\w*|\w*aufbereit\w*|gewaschen\w*|sorten?|arabica|robusta)\b/iu),
+  roast: {
+    en: uni(/\b(?:colou?r|roast(?:s|ed|ing)?)\b/iu),
+    de: uni(/\b(?:\w*farbe|farbton|(?:(?:hell|dunkel|mittel)[ -]?)?(?:ge)?röst(?:e|en|et|ete|eten|eter|grad)?|\w*röstung(?:en)?)\b/iu),
   },
   storage: {
-    en: uni(/\b(?:stor(?:e|ed|ing|age)|fresh\w*|stale|keep\w* (?:\w+ ){0,3}?(?:beans?|coffee))\b/iu),
-    de: uni(/\b(?:\w*lager\w*|\w*aufbewahr\w*|bewahr\w*|\w*frisch\w*|haltbar\w*)\b/iu),
+    en: uni(/\b(?:stor(?:e|ed|ing|age)|keep(?:ing)? (?:\w+ ){0,3}?(?:beans?|coffee)|(?:beans?|coffee) (?:\w+ ){0,3}?(?:fresh(?:ness)?|stale)|(?:fresh(?:ness)?|stale) (?:\w+ ){0,2}?(?:beans?|coffee))\b/iu),
+    de: uni(/\b(?:lager(?:e|n|st|t|ung)?|gelagert|aufbewahr(?:e|en|st|t|ung)?|bewahr(?:e|st|t)?|(?:bohnen|kaffee) (?:\w+ ){0,3}?(?:frisch|haltbar)|(?:frische[nr]?|haltbare[nr]?) (?:\w+ ){0,2}?(?:bohnen|kaffee))\b/iu),
   },
   grind: {
-    en: uni(/\b(?:grind\w*|ground)\b/iu),
-    de: uni(/\b(?:\w*mahl\w*)\b/iu),
+    en: uni(/\b(?:grind(?:s|ing|er)?|ground)\b/iu),
+    de: uni(/\b(?:(?:ge)?mahl(?:e|en|st|t|ene[nrs]?|grad|ung)?|\w*mühle)\b/iu),
   },
-  taste: {
-    en: uni(/\b(?:tast\w+|flavou?r\w*|sour|bitter\w*|aroma\w*)\b/iu),
-    de: uni(/\b(?:\w*schmeck\w*|\w*geschmack\w*|sauer|bitter\w*|\w*aroma\w*)\b/iu),
+  off_taste: {
+    en: uni(/\b(?:sour|bitter)\b/iu),
+    de: uni(/\b(?:sauer|saure[rns]?|bitter(?:e[rns]?)?)\b/iu),
   },
 };
 

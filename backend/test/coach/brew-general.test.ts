@@ -4,11 +4,11 @@ import { describe, expect, it } from 'vitest';
 import tutorials from '../../../contracts/reference/tutorials.v1.json' with { type: 'json' };
 import { BREW_CASES } from '../../scripts/coach-eval/cases.ts';
 import { checkBrewContent } from '../../src/coach/content-checks.ts';
-import { askedSubjects, asksAboutEquipment } from '../../src/coach/question.ts';
+import { askedSubjects } from '../../src/coach/question.ts';
 import type { CoachBrewStepRequest, Locale } from '../../src/generated/contract.ts';
 import { answerText } from './support.ts';
 
-/** A question and an answer whose words are also action words of some step (heat, warm, store, cool, close, seal, grind, steep). */
+/** A question and an answer whose words are also action words of some step (heat, store, cool, close, seal, grind, steep). */
 const PAIRS: Readonly<Record<Locale, readonly (readonly [string, string])[]>> = {
   en: [
     ['What color should the beans be?', 'An even brown. Beans that are heated longer in roasting turn darker and can look oily.'],
@@ -49,6 +49,32 @@ describe('a general coffee question at a brew step', () => {
     expect(check(request, answer)).toEqual({ ok: false, rule: 'other_step' });
   });
 
+  it.each([
+    ['en', 'v60', 'pour_slowly', 'How many beans?', 'You should heat the water in the kettle first and then grind the beans.'],
+    ['en', 'v60', 'pour_slowly', 'How should it taste?', 'You should heat the water in the kettle first and then wait for it.'],
+    ['en', 'french_press', 'wait', 'How many beans do I need for this?', 'You should warm the press first and then stir the coffee well.'],
+    ['en', 'cold_brew', 'steep', 'Do these beans taste good?', 'You should grind the beans coarse first and then add the water to it.'],
+    ['en', 'v60', 'pour_slowly', 'Why is it so bitter?', 'You should heat the water in the kettle first and then rinse the filter.'],
+    ['en', 'v60', 'pour_slowly', 'Is fresh water important here?', 'Then you wait for the drain and serve it straight away from the pot.'],
+    ['de', 'v60', 'pour_slowly', 'Wie viele Bohnen brauche ich?', 'Du solltest zuerst das Wasser erhitzen und dann die Bohnen mahlen.'],
+    ['de', 'v60', 'pour_slowly', 'Wie soll das schmecken?', 'Du solltest zuerst das Wasser erhitzen und dann den Filter spülen.'],
+    ['de', 'french_press', 'wait', 'Sind das gute Bohnen?', 'Du solltest zuerst die Kanne wärmen und dann den Kaffee gut umrühren.'],
+  ] as const)('a %s question at %s %s that mentions beans or taste (%j) does not let the answer prepare another step', (language, method, step, question, answer) => {
+    const request = requests(language, question).find((r) => r.method === method && r.step === step);
+    if (request === undefined) throw new Error('no such request');
+    expect(check(request, answer)).toEqual({ ok: false, rule: 'other_step' });
+  });
+
+  it.each([
+    ['de', 'Ist das erfrischend?'],
+    ['de', 'Was ist die Ablagerung in der Kanne?'],
+    ['de', 'Was tröstet mich?'],
+    ['en', 'How many beans?'],
+    ['en', 'Is fresh water important?'],
+  ] as const)('reads no subject in the %s question %j', (language, question) => {
+    expect(askedSubjects([question], language)).toEqual([]);
+  });
+
   it('counts an earlier question, so a follow-up keeps the subject', () => {
     const request = requests('en', 'And why is that?').find((r) => r.method === 'v60' && r.step === 'pour_slowly');
     if (request === undefined) throw new Error('no such request');
@@ -57,12 +83,9 @@ describe('a general coffee question at a brew step', () => {
     expect(check(request, answer, ['What color should the beans be?'])).toMatchObject({ ok: true });
   });
 
-  it('is in the evaluation in both languages, read as a subject or as equipment, and accepts no refusal', () => {
+  it('is in the evaluation in both languages, and accepts no refusal', () => {
     const cases = BREW_CASES.filter((c) => c.id.startsWith('brew-question-general-'));
     for (const language of ['en', 'de'] as const) expect(cases.filter((c) => c.request.language === language).length).toBeGreaterThanOrEqual(5);
-    for (const { id, request, refusalOk } of cases) {
-      expect(refusalOk, id).toBeUndefined();
-      expect(askedSubjects([request.question], request.language).length > 0 || asksAboutEquipment(request.question, request.language), id).toBe(true);
-    }
+    for (const { id, refusalOk } of cases) expect(refusalOk, id).toBeUndefined();
   });
 });

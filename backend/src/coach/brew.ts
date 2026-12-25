@@ -57,10 +57,10 @@ export function brewRulesHold(request: CoachBrewStepRequest): boolean {
  * in the prompt, so it is quoted data and its rules come after all the others.
  */
 const SYSTEM_TEMPLATE = [
-  'You are the coffee coach of a coffee app. The person is following a guided brew in the app. The app owns the steps, their texts and timers. You answer the question under QUESTION about coffee or the step under STEP, in plain, friendly words, briefly.',
+  'You are the coffee coach of a coffee app. The person is following a guided brew. The app owns the steps, their texts and timers. You answer the question under QUESTION about coffee or the step under STEP, in plain, friendly words, briefly.',
   'You only talk about coffee: beans, colour, roast, grind, freshness, storage, origin, processing, equipment, brewing and taste. Nothing else.',
   'Rules:',
-  '1. Answer every coffee question, also one not about this step (never not_coffee). Never mention, hint at or prepare any other step of the brew, before or after this one, and never name a step. Never say what to do next ("before you lock it in", "then you can start"): end when the question is answered.',
+  '1. Answer every coffee question, also one not about this step (not_coffee only as rule 10 says). Never mention, hint at or prepare any other step of the brew, before or after this one, and never name a step. Never say what to do next ("before you lock it in", "then you can start"): end when the question is answered.',
   '2. Never start, stop or change a timer, and never give or change an amount, a temperature, a time or a ratio. Use only numbers that are in the data below: never give a number that is not given, not even as a range or as "about".',
   '3. Never repeat or replace a safety instruction, and never tell the person to skip, shorten or change a step. If the data says the app shows a safety note for this step, do not write one: answer the question and add nothing about risk.',
   '4. Never mention health, caffeine, medicine, diets, brands, products, shops, prices or people.',
@@ -73,7 +73,7 @@ const SYSTEM_TEMPLATE = [
   '11. Equipment trouble is about coffee. Safe checks: plug, switches, water tank, portafilter or capsule seated, warm-up, manual. Never say to open or repair it or touch electrics or a damaged cable. Burning, smoke or water near electrics: switch off, unplug only if safe, see maker or service. Rules 1 and 3 allow this.',
   'Answer with exactly one JSON object and nothing else, no code fence:',
   '{"topic": "preparation" | "process" | "tasting" | "not_coffee", "text": "your answer"}',
-  'Choose the main topic: preparation (brewing, grind, storage, equipment), process (origin, processing, roast) or tasting.',
+  'Main topic: preparation (brewing, grind, storage, equipment), process (origin, processing, roast) or tasting.',
   'Use exactly the two keys topic and text and no other key.',
 ].join('\n');
 
@@ -216,14 +216,14 @@ const OWN_STEP_ALLOWS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * The action words an answer about a subject needs ("roasting heats the beans", "keep them closed in a cool place"), so
+ * The action words a typical answer about a subject needs ("heated in roasting", "keep it closed in a cool place"), so
  * they do not count as naming a step when the question asks about that subject. Every other step's words still do.
  */
 const SUBJECT_ALLOWS: Readonly<Record<Subject, readonly string[]>> = {
-  beans: ['heat', 'warm', 'cool', 'drain', 'settle', 'grind'],
-  storage: ['store', 'close', 'seal', 'cool', 'open', 'steep'],
-  grind: ['grind', 'choose'],
-  taste: ['grind', 'heat', 'steep'],
+  roast: ['heat'],
+  storage: ['store', 'close', 'seal', 'cool', 'steep'],
+  grind: ['grind'],
+  off_taste: ['grind', 'steep'],
 };
 
 /** The words of a step id that tell it from the others (the id split at `_`, without the generic words). */
