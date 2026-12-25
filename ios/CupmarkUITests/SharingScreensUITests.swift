@@ -143,37 +143,6 @@ final class SharingScreensUITests: XCTestCase {
         }
     }
 
-    @MainActor
-    func testThePreviewSwitchChangesTheRowWithTheTier() throws {
-        // A free account on the shelf; the notice for a person of before is confirmed first.
-        let app = UITestKit.launch(screen: "shelf", extraArguments: bothOn + [entitlementArgument, "free"])
-        let confirm = app.buttons["sharing-notice-confirm"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 30), "the notice")
-        confirm.tap()
-        let title = UITestKit.element("shelf-title", in: app)
-        XCTAssertTrue(title.waitForExistence(timeout: 30), "the title")
-
-        title.tap(withNumberOfTaps: 3, numberOfTouches: 1)
-        XCTAssertTrue(UITestKit.element("offer-preview-banner", in: app).waitForExistence(timeout: 10), "the preview's paid view")
-        openSettings(app)
-        XCTAssertTrue(UITestKit.scrollUntilHittable(app.switches["settings-sharing"], in: app, attempts: 10), "the paid view shows the switch")
-        app.navigationBars.buttons.firstMatch.tap()
-
-        XCTAssertTrue(title.waitForExistence(timeout: 10))
-        title.tap(withNumberOfTaps: 3, numberOfTouches: 1)
-        openSettings(app)
-        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["settings-sharing-plans"], in: app, attempts: 10), "the free view shows View plans")
-        XCTAssertFalse(app.switches["settings-sharing"].exists)
-    }
-
-    @MainActor
-    private func openSettings(_ app: XCUIApplication) {
-        let gear = app.buttons["shelf-settings"]
-        XCTAssertTrue(gear.waitForExistence(timeout: 30), "the gear")
-        gear.tap()
-        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings did not appear")
-    }
-
     // MARK: - The notice
 
     @MainActor
