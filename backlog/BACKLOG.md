@@ -3322,6 +3322,15 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 - acceptance:
   - The lawyer's answer or comments are recorded in the issue; the owner's go for prod is a separate decision.
 
+### M22-T41 iOS: a refusal keeps the "sent without an answer" mark
+- status: todo
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M22-T38
+- implements: ADR 0120 (review of M22-T38)
+- acceptance:
+  - A create sent without an answer and then refused with `consent_required` still counts as possibly on the server, so deleting the item sends a delete after the create and the item does not come back with the next pull (test).
+
 ### M22-T39 Backend: refuse without all three answers
 - status: blocked (the app part is built; waits until the testers run a build that has it)
 - owner: backend-engineer
