@@ -24,6 +24,7 @@ const communityRoutesTable: RouteDef[] = [
     path: '/beans/{bean_id}/community',
     parameters: { bean_id: IdSchema },
     operation: 'getBeanCommunity',
+    sharingConsent: true,
     guard: 'bare',
     paid: true,
     beforePaid: knownBean,
@@ -47,6 +48,7 @@ const communityRoutesTable: RouteDef[] = [
     path: '/beans/{bean_id}/recipes/top',
     parameters: { bean_id: IdSchema },
     operation: 'getBeanTopRecipes',
+    sharingConsent: true,
     paid: true,
     beforePaid: knownBean,
     handle: async ({ event, params, deps }) => {
@@ -69,6 +71,7 @@ const rankingRoutesTable: RouteDef[] = [
     path: '/rankings',
     parameters: {},
     operation: 'listRankings',
+    sharingConsent: true,
     paid: true,
     handle: async ({ event, user, deps }) => {
       const query = parseQuery(event, RANKING_QUERY);
@@ -97,6 +100,7 @@ const shelfCommunityRoutesTable: RouteDef[] = [
     path: '/shelf_community',
     parameters: {},
     operation: 'getShelfCommunity',
+    sharingConsent: true,
     guard: 'bare',
     handle: async ({ user, deps }) => {
       if (deps.aggregates === undefined) return { result: empty(500), error: 'AggregatesUnavailable' };

@@ -91,6 +91,13 @@ export interface RouteDef extends PathRoute {
    */
   readonly rateLimited?: true;
   /**
+   * A write that adds to or changes what others can see or count, or a community read (ADR 0120): while the sharing
+   * switch is on, `createApi` refuses a caller without all three sharing answers, before `beforePaid`, the paid check
+   * and the handler. Must equal the contract's operations that declare `ConsentError` (a test compares both ways).
+   * Never on a DELETE: taking data back always works.
+   */
+  readonly sharingConsent?: true;
+  /**
    * Runs before the paid check, after the path parameters. The contract answers 404 for an unknown or
    * rejected bean before the entitlement (bean existence is public), so these routes look the bean up here
    * once and hand it to the handler. `refuse` is the answer to return as is.

@@ -10018,3 +10018,16 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The "Copy log" button and its `test_data.log.*` strings, `BagLookLog`, `BagLookLogHeader`, `BagLookSource` and the look log lines in `NewTodayLooks`, `BagLookLibrary`, `HighlightLookReporter` and `HighlightBulkTest` (M7-T155) go with the screen too, and the look-log calls are removed with them.
   - The "Bag looks" diagnostic (M7-T154) goes with the screen: the row in `TestDataScreen` (`looksSection`, `stageName`), the `test_data.looks.*` strings in the String Catalog and their `L10n` accessors, `ios/Cupmark/BagLook/BagLookDiagnostics.swift` (`BagLookDiagnostics`, `BagLookStage` and `BagLookRun` stay only if the maker still needs them without it), its calls in `NewTodayLooks`, `BagLookLibrary` and `HighlightBulkTest`, and its tests (`NewTodayLooksTests.testTheCountersFollowThePictures`, `testALookWithALabelIsGood`'s counter asserts, `BagLookTests.testAMakeThatCannotRunIsTriedAgainOnlyAfterThePauseAndStopsAfterThree`'s counter asserts). The row is listed in ADR 0091 (addendum 2026-12-11, M7-T154) and goes with it.
 - note: done 2026-12-25 (folders removed, ADR 0091 addendum; the marketing screenshot script is retired; LocalOnlyMark stays; kept bag looks are off in every build).
+
+### M22-T39 Backend: refuse without all three answers
+- status: done
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: M22-T40, M22-T38
+- acceptance:
+  - Switch on: each of the eleven operations answers 403 `consent_required` for no profile, and for each of the three answers missing alone, and writes nothing (no item, no upload URL, no idempotency record, no daily count); with all three it behaves as before.
+  - Switch off: all as before and no profile read is added. Switch unread: 503, nothing written.
+  - The read is strongly consistent and uses the token's user id only.
+  - A test calls every other route with no consent and none answers `consent_required`.
+  - `npm test` passes in `backend/` and `infra/`, `cdk synth` succeeds (the API function can already read the switch).
+- note: done 2026-12-25. The owner installed a build with the app part on 2026-12-25. The routes are flagged `sharingConsent` in the route table (`backend/src/api/consent.ts`); tests in `backend/test/api/consent-required.test.ts`. No infra change (the API function already reads the switch). Deploy of dev is the lead's step.

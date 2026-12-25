@@ -10,6 +10,8 @@ import { BAD_REQUEST, attempt, defaultNow, jitteredDelay, outcomeOf, run } from 
 import type { Call, RouteDef } from './kit.ts';
 
 export function routesOf<I extends { vocabulary_version: number }, O>(resource: Resource<I, O>): RouteDef[] {
+  // Shelf and brew writes are shared data (ADR 0120); no aggregate reads a recipe. Reads and deletes are never refused.
+  const shared = resource.collection === 'recipes' ? {} : ({ sharingConsent: true } as const);
   const collection = `/${resource.collection}`;
   const item = `${collection}/{${resource.idParam}}`;
   // Every item id in these paths is a server-generated `Id` (contracts/openapi.yaml, *IdPath).
@@ -67,6 +69,7 @@ export function routesOf<I extends { vocabulary_version: number }, O>(resource: 
       path: collection,
       parameters: none,
       operation: resource.operations.create,
+      ...shared,
       guard: 'no_query',
       rateLimited: true,
       handle: async ({ event, user, deps }) => {
@@ -111,6 +114,7 @@ export function routesOf<I extends { vocabulary_version: number }, O>(resource: 
       path: item,
       parameters: id,
       operation: resource.operations.replace,
+      ...shared,
       guard: 'no_query',
       rateLimited: true,
       handle: async (call) => {
