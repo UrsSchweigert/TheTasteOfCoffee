@@ -209,17 +209,22 @@ extension AccountStore {
     }
 
     /// The first delete in sequence order, for `OutboxGate.profileAndDeletes`: deletes are never refused (ADR 0120 point
-    /// 7) and a delete never waits for its own item. A shelf entry's delete behind any other waiting operation stays
-    /// queued: that operation may still name the bag (a brew of it, a move away from it), and the server refuses to
-    /// delete a bag that still has brews.
+    /// 7). Two kinds stay queued behind held operations:
+    /// - A delete of an item that has an earlier operation of its own still queued (its create, an edit): the engine
+    ///   would remove an item without a server id on the phone only, and a create that went out without an answer may
+    ///   have made it on the server, which would then keep it for ever. The delete goes after its own operations.
+    /// - A shelf entry's delete behind any other waiting operation: that operation may still name the bag (a brew of it,
+    ///   a move away from it), and the server refuses to delete a bag that still has brews.
     private func firstDelete(in candidates: [OutboxOperation], skipping: Set<Int>) -> OutboxOperation? {
         var earlierWaits = false
-        for operation in candidates where !skipping.contains(operation.sequence) && operation.resource != .profile {
-            guard operation.action == .delete else {
+        var itemsWaiting = Set<UUID>()
+        for operation in candidates where operation.resource != .profile {
+            guard operation.action == .delete, !skipping.contains(operation.sequence) else {
                 earlierWaits = true
+                itemsWaiting.insert(operation.localID)
                 continue
             }
-            if operation.resource == .shelfEntry, earlierWaits {
+            if itemsWaiting.contains(operation.localID) || (operation.resource == .shelfEntry && earlierWaits) {
                 continue
             }
             return operation

@@ -212,6 +212,46 @@ final class ConsentRefusalTests: XCTestCase {
         XCTAssertEqual(try store.nextOutboxOperation(at: now, gate: .asBefore)?.resource, .recipe, "without the hold, as before")
     }
 
+    /// Marks the create of `localID` as sent without an answer: the server may have made the item.
+    private func markCreateSentWithoutAnswer(_ store: AccountStore, _ localID: UUID) throws {
+        try store.writeAndSave {
+            let create = try XCTUnwrap(try store.outboxOperations(for: localID).first { $0.action == .create })
+            create.sentWithoutAnswer = true
+        }
+    }
+
+    func testADeleteWaitsBehindItsOwnCreateThatMayHaveReachedTheServer() throws {
+        let store = try AccountStore.inMemory()
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        // Another brew the server has, deleted later: its delete may go.
+        let values = try StoreFixtures.brewInput()
+        var other = try StoredBrew(values, serverID: FakeSyncBackend.id(600))
+        try store.addBrew(&other, shelfEntry: entry, syncState: .synced)
+
+        // A brew, a recipe and a bag, each created, sent without an answer, then deleted.
+        let brew = try addBrew(store, to: entry)
+        try markCreateSentWithoutAnswer(store, brew.localID)
+        try store.markDeleted(brew)
+        let recipeID = try store.addRecipe { StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())) }
+        try markCreateSentWithoutAnswer(store, recipeID)
+        try store.markDeleted(try XCTUnwrap(try store.recipe(localID: recipeID)))
+        var bag = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        try store.addShelfEntry(&bag, bean: try XCTUnwrap(entry.bean))
+        try markCreateSentWithoutAnswer(store, bag.localID)
+        try store.markDeleted(bag)
+        for localID in [brew.localID, recipeID, bag.localID] {
+            XCTAssertEqual(try store.outboxOperations(for: localID).compactMap(\.action), [.create, .delete], "the create and the delete are both queued")
+        }
+
+        XCTAssertNil(try store.nextOutboxOperation(at: now, gate: .profileAndDeletes), "no delete overtakes its own create")
+
+        try store.markDeleted(other)
+        let next = try XCTUnwrap(try store.nextOutboxOperation(at: now, gate: .profileAndDeletes))
+        XCTAssertEqual(next.localID, other.localID, "a delete of an item with nothing else queued still goes")
+        XCTAssertEqual(next.action, .delete)
+    }
+
     // MARK: - The outbox
 
     func testOneRefusedRequestKeepsEveryOperationAndNothingIsSentAgain() async throws {
