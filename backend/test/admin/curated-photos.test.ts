@@ -1,4 +1,4 @@
-// The package photo of a curated entry (M8-T42; ADR 0118 point 13): the upload target, `complete` (check, strip, store under
+// The package photo of a curated entry (ADR 0118 point 13): the upload target, `complete` (check, strip, store under
 // catalogue/, set in the draft), what the app reads only after publish, removal, who may call. The real routers,
 // repositories and stores on the in-memory table and the versioned bucket fake. Nothing reaches AWS.
 import type { APIGatewayProxyEventV2WithJWTAuthorizer } from 'aws-lambda';

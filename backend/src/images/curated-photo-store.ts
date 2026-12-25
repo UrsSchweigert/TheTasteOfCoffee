@@ -6,7 +6,7 @@
 // Nothing here deletes an object, and nothing reads or writes `contributions/` or `labels/`.
 //
 // The bucket comes from its own variable, not PHOTO_BUCKET: that one also switches on the contribution photo reads and
-// deletes of the admin write function, which have no grant yet (M8-T15).
+// deletes of the admin write function, which have no grant yet.
 import { S3Client } from '@aws-sdk/client-s3';
 import { s3AdminPhotoStore } from './admin-photo-store.ts';
 import type { CuratedPictureWriter } from './admin-photo-store.ts';

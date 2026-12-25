@@ -1,4 +1,4 @@
-// The package photo upload records against DynamoDB Local (M8-T42): the update expressions and the transaction of a
+// The package photo upload records against DynamoDB Local: the update expressions and the transaction of a
 // completion (draft picture, record, audit) on real DynamoDB. Run with `npm run test:integration`.
 import { GetCommand } from '@aws-sdk/lib-dynamodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
