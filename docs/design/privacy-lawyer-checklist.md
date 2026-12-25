@@ -100,7 +100,7 @@ For the one letter to the lawyer (#37). Planned, built dark: prod stays opt-in a
 
 ## Kept bag looks on the phone (M14-T59, ADR 0072 addendum, 2026-12-11)
 
-- May the app keep, on the phone, the derived bag look and the cut label of a CoffeeDB picture (and the whole picture small, where the look has no front) for at most 24 hours? It is kept in the app's Caches folder, excluded from backup, never sent anywhere, deleted at sign-out and account deletion. Built and on in Debug and TestFlight builds; off in the App Store build until this question is answered. Owner's rule of 2026-12-10: build and test as if the answer is ok.
+- May the app keep, on the phone, the derived bag look and the cut label of a CoffeeDB picture (and the whole picture small, where the look has no front) for at most 24 hours? It is kept in the app's Caches folder, excluded from backup, never sent anywhere, deleted at sign-out and account deletion. Built, and off in every build of the app until this question is answered (ADR 0072, ADR 0091 addendum 2026-12-25). Owner's rule of 2026-12-10: build and test as if the answer is ok.
 
 ## The public name Mokiva (M7-T129, ADR 0096, 2026-12-11)
 

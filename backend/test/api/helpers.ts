@@ -88,6 +88,9 @@ export function harness(overrides: Partial<Omit<ApiDependencies, 'store'>> & { s
     cursorSigner: () => Promise.resolve(signer),
     log: (entry) => logs.push(entry),
     coachReview: new FakeReviewRecords(),
+    // A fixed day inside the trial a write starts on the fake store's clock, and after the dates the bodies use, so no
+    // result changes with the calendar.
+    now: () => new Date(store.now.getTime() + 15 * 24 * 60 * 60 * 1000),
     ...overrides,
   });
   return {

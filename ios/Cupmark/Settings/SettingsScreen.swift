@@ -33,17 +33,14 @@ struct SettingsScreen: View {
     private let nearby: NearbySettingsModel?
     private let vocabulary: VocabularyStore?
     private let language: VocabularyLanguage
-    /// Whether this build is a test build (M7-T144); the "Test data" row exists only then.
-    private let testDataGate: TestDataGate
     @State private var isConfirmingRemoval = false
     @State private var isConfirmingSignOut = false
     /// For the sign-out row (M2-T51); nil in previews and the UI-test screen, which show no row.
     @Environment(AuthModel.self) private var auth: AuthModel?
     /// The StoreKit purchase layer (M4-T21); nil in a build without a stage configuration.
     @Environment(\.subscriptionStore) private var subscriptions
-    /// The account's entitlement (the real one, or the hidden preview's) and the preview, for the sharing row.
+    /// The account's entitlement, for the sharing row and the coach.
     @Environment(\.entitlementProvider) private var entitlementProvider
-    @Environment(\.offerPreview) private var offerPreview
     /// The explainer video (M2-T124); nil until the owner has published it.
     @Environment(\.explainerVideoURL) private var explainerVideoURL
     /// The App Store's write-review page (M4-T58); nil until the app has an App Store id.
@@ -60,15 +57,13 @@ struct SettingsScreen: View {
         folders: BrewPhotoFolders? = .standard,
         nearby: NearbySettingsModel? = nil,
         vocabulary: VocabularyStore? = nil,
-        language: VocabularyLanguage = .en,
-        testDataGate: TestDataGate = .live
+        language: VocabularyLanguage = .en
     ) {
         self.account = account
         self.store = store
         self.nearby = nearby
         self.vocabulary = vocabulary
         self.language = language
-        self.testDataGate = testDataGate
         _model = State(initialValue: SettingsModel(store: store, backup: backup, folders: folders))
         _sharingRow = State(initialValue: SharingRowModel(store: store))
         _sharingAnswers = State(initialValue: SharingAnswersModel(store: store))
@@ -147,7 +142,7 @@ struct SettingsScreen: View {
     /// After a purchase (or a lapse) the entitlement is newer than the server's last `sharing` answer; the pull
     /// (`GET /profile`) brings `opt_out_available` up to date before the switch shows.
     private func pullIfSharingIsBehind() async {
-        let real = await entitlementProvider.underlyingProvider?.current() ?? .free
+        let real = await entitlementProvider?.current() ?? .free
         if sharingRow.needsPull(for: real) {
             sync?.requestPull()
         }
@@ -165,7 +160,6 @@ struct SettingsScreen: View {
         case .freshnessReminders: FreshnessReminderRows()
         case .export: exportRows
         case .localData: localDataRows
-        case .testData: testDataRows
         case .consent: consentRows
         case .shelfStatistics: shelfStatisticsRows
         case .coach: CoachSettingsRows(model: coach)
@@ -185,14 +179,13 @@ struct SettingsScreen: View {
     /// explanation with "View plans".
     @ViewBuilder
     private var consentRows: some View {
-        let preview = offerPreview?.mode
         if store.previewSwitch.isOn {
             // The lawyer preview (ADR 0112, 0113): the three answers and the offers switch replace the rows below.
             SharingAnswersRows(model: sharingAnswers)
         } else {
-            switch sharingRow.presentation(preview: preview) {
+            switch sharingRow.presentation {
             case .optIn: optInRows
-            case .subscriberSwitch: subscriberSharingRows(preview: preview)
+            case .subscriberSwitch: subscriberSharingRows
             case .explanation: sharingExplanationRows
             }
         }
@@ -241,11 +234,11 @@ struct SettingsScreen: View {
 
     /// A subscriber's switch: sharing on by default; turning it off asks nothing more and the text says when the
     /// ratings leave the numbers.
-    private func subscriberSharingRows(preview: OfferPreviewModel.Mode?) -> some View {
+    private var subscriberSharingRows: some View {
         Group {
             Toggle(isOn: Binding(
-                get: { sharingRow.isSharing(preview: preview) },
-                set: { value in sharingRow.setSharing(value, preview: preview) }
+                get: { sharingRow.isSharing },
+                set: { value in sharingRow.setSharing(value) }
             )) {
                 Label {
                     Text(L10n.settingsSharingPaidToggle)
@@ -551,25 +544,6 @@ struct SettingsScreen: View {
                 .foregroundStyle(Theme.textPrimary)
             }
             .accessibilityIdentifier("settings-export")
-        }
-    }
-
-    /// "Test data" (M7-T144): pushes the screen that adds and removes the test bags. Only in a test build.
-    @ViewBuilder
-    private var testDataRows: some View {
-        if testDataGate.isOpen {
-            NavigationLink {
-                TestDataScreen(store: store)
-            } label: {
-                Label {
-                    Text(L10n.settingsTestDataRow)
-                } icon: {
-                    ThemeIcon(.system("testtube.2"), family: .row)
-                }
-                .foregroundStyle(Theme.textPrimary)
-            }
-            .minimumTapTarget()
-            .accessibilityIdentifier("settings-test-data")
         }
     }
 

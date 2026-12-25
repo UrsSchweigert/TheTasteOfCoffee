@@ -44,11 +44,10 @@ final class NewTodayLooks {
 
     @ObservationIgnored private let maker: BagLookMaker
     @ObservationIgnored private let now: () -> Date
-    @ObservationIgnored private let diagnostics: BagLookDiagnostics
     /// Pictures that give no look: drawn with the stock art, not worked on again. Observable, so a Highlight card whose
     /// look turned out poor leaves the shelf as it settles (M7-T149).
     private(set) var poor: Set<String> = []
-    /// Pictures whose work could not run `BagLookDiagnostics.couldNotRunLimit` times this session (M7-T154): hidden for the
+    /// Pictures whose work could not run `BagLookMaker.couldNotRunLimit` times this session (M7-T154): hidden for the
     /// session on this phone, not reported (a failure says nothing about the package). Observable, so the Highlight
     /// drops the card.
     private(set) var gaveUp: Set<String> = []
@@ -59,10 +58,9 @@ final class NewTodayLooks {
     /// the look and its picture always in the same group (M14-T63), so a card is ready for its pop-in only with both.
     @ObservationIgnored private let madeBatch = LookBatch<String, BagMade>()
 
-    init(maker: BagLookMaker, now: @escaping () -> Date = { Date() }, diagnostics: BagLookDiagnostics = .shared) {
+    init(maker: BagLookMaker, now: @escaping () -> Date = { Date() }) {
         self.maker = maker
         self.now = now
-        self.diagnostics = diagnostics
         madeBatch.onFlush = { [weak self] changes in
             self?.applyMade(changes)
         }
@@ -196,15 +194,12 @@ final class NewTodayLooks {
             // A load cancelled while the picture was read (the row went off screen, the bag's task restarted) is not a
             // failure: the next appearance asks at once (owner, 2026-12-10).
             if !Task.isCancelled {
-                diagnostics.pictureNotRead()
-                BagLookLog.shared.addNotRead(imageID: imageID)
                 retryAt[imageID] = now().addingTimeInterval(NewTodayLooks.retryPause)
                 // A picture that did not load says nothing about the package: not reported (M7-T149).
                 settle(imageID, good: false, report: false)
             }
             return
         }
-        diagnostics.pictureRead()
         let maker = maker
         // One look at a time for the whole app, off the main actor (M14-T56).
         let made = await BagLookWorkGate.shared.run { () -> (run: BagLookRun, look: BagLook?, photo: CGImage?) in
@@ -217,16 +212,12 @@ final class NewTodayLooks {
             let photo = look?.label == nil ? BagLookMaker.decode(data, maxPixelSize: NewTodayLooks.photoPixelSize) : nil
             return (run, look, photo)
         }
-        diagnostics.made(made.run)
-        // The look log (M7-T155) is written before the report, so the report can name this look.
-        let failedTries = made.run.record == nil ? (couldNotRunCount[imageID] ?? 0) + 1 : 0
-        BagLookLog.shared.add(imageID: imageID, run: made.run, gaveUp: failedTries >= BagLookDiagnostics.couldNotRunLimit)
         guard made.run.record != nil else {
             // The work could not run (the picture does not decode, the art is missing): tried again later, and after
             // `couldNotRunLimit` tries hidden for the session, so a card never sits raw forever (M7-T154).
             let tries = (couldNotRunCount[imageID] ?? 0) + 1
             couldNotRunCount[imageID] = tries
-            if tries >= BagLookDiagnostics.couldNotRunLimit {
+            if tries >= BagLookMaker.couldNotRunLimit {
                 gaveUp.insert(imageID)
             }
             retryAt[imageID] = now().addingTimeInterval(NewTodayLooks.retryPause)

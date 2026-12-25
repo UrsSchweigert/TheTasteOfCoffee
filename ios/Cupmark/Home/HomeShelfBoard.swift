@@ -403,9 +403,7 @@ private struct HomeShelfPlank: View {
             guard onScreen else {
                 return
             }
-            await BagLookLogSource.$current.withValue("home card") {
-                await looks.load(item.imageID, read: read)
-            }
+            await looks.load(item.imageID, read: read)
         }
         .overlay(alignment: .topLeading) {
             lookMarker(choice)

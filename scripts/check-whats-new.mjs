@@ -33,15 +33,13 @@ export const BACKLOG_FILE = join(root, 'backlog', 'BACKLOG.md');
 export const DONE_FILE = join(root, 'backlog', 'DONE.md');
 export const ALLOWED_LINES = { min: 2, max: 4 };
 /**
- * App paths that do not reach a person: the UI-test stubs (Debug only), the generated contract types and the Test data
- * tool (made-up data for tests and the marketing screenshots, M7-T144; the row goes before launch, M7-T145), and the
+ * App paths that do not reach a person: the UI-test stubs (Debug only), the generated contract types and the
  * accessors of the String Catalog (L10n.swift is generated from the catalogue and L10n.accessors.json names its
  * members, M19-T51; a visible change is the catalogue's text, which is not quiet).
  */
 export const QUIET_APP_PATHS = [
   'ios/Cupmark/UITestSupport/',
   'ios/Cupmark/Generated/',
-  'ios/Cupmark/Settings/TestData/',
   'ios/Cupmark/L10n.swift',
   'ios/Cupmark/L10n.accessors.json',
 ];

@@ -144,23 +144,6 @@ func startingPointsGroupCount(_ count: String, bundle: Bundle = .main) -> String
 func statisticsBestFooter(brews: String) -> String
 func statisticsMethodsNone(brews: String) -> String
 func statisticsWeeksFooter(weeks: String) -> String
-func testDataLookAllTriedText(bundle: Bundle = .main) -> String
-func testDataLookCounts(_ offered: String, _ alreadyTested: String, _ new: String, bundle: Bundle = .main) -> String
-func testDataLookFailedText(bundle: Bundle = .main) -> String
-func testDataLookFinished(_ done: String, _ total: String, bundle: Bundle = .main) -> String
-func testDataLookNoneText(bundle: Bundle = .main) -> String
-func testDataLookProgress(_ done: String, _ total: String, bundle: Bundle = .main) -> String
-func testDataLookStopped(_ done: String, _ total: String, bundle: Bundle = .main) -> String
-func testDataLooksLast(_ stage: String, bundle: Bundle = .main) -> String
-func testDataLooksMade(_ good: String, _ fallback: String, _ poor: String, _ couldNotRun: String, bundle: Bundle = .main) -> String
-func testDataLooksPictures(_ read: String, _ notRead: String, bundle: Bundle = .main) -> String
-func testDataLooksStageArt(bundle: Bundle = .main) -> String
-func testDataLooksStageCrop(bundle: Bundle = .main) -> String
-func testDataLooksStageDecode(bundle: Bundle = .main) -> String
-func testDataLooksStageNone(bundle: Bundle = .main) -> String
-func testDataLooksStagePixels(bundle: Bundle = .main) -> String
-func testDataLooksStageVision(_ code: String, bundle: Bundle = .main) -> String
-func testDataSummary(_ bags: String, _ brews: String, bundle: Bundle = .main) -> String
 func trialBannerDays(_ value: String) -> String
 func trialBannerEndingBody(_ value: String) -> String
 func trialBannerIncluded(_ value: String) -> String
@@ -742,9 +725,6 @@ var pickListRecent: LocalizedStringKey
 var placeClose: LocalizedStringKey
 var placeOpenMaps: LocalizedStringKey
 var placeSheetTitle: LocalizedStringKey
-var previewFree: LocalizedStringKey
-var previewPaid: LocalizedStringKey
-var previewSwitch: LocalizedStringKey
 var radarInfoSubject: LocalizedStringKey
 var radarLabel: String
 var radarLegendCommunity: String
@@ -866,7 +846,6 @@ var settingsSubscriptionStateExpired: LocalizedStringKey
 var settingsSubscriptionStateFree: LocalizedStringKey
 var settingsSubscriptionStateSubscribed: LocalizedStringKey
 var settingsSubscriptionStateTrial: LocalizedStringKey
-var settingsTestDataRow: LocalizedStringKey
 var settingsTitle: LocalizedStringKey
 var settingsWelcomeRow: LocalizedStringKey
 var settingsWelcomeRowHint: LocalizedStringKey
@@ -1033,24 +1012,6 @@ var syncIssuesRejectedUpdateTitle: LocalizedStringKey
 var syncIssuesRetry: LocalizedStringKey
 var syncIssuesSaveFailed: LocalizedStringKey
 var syncIssuesTitle: LocalizedStringKey
-var testDataAdd: LocalizedStringKey
-var testDataAdded: LocalizedStringKey
-var testDataAlreadyThere: LocalizedStringKey
-var testDataFailed: LocalizedStringKey
-var testDataHint: LocalizedStringKey
-var testDataLogCopied: LocalizedStringKey
-var testDataLogCopy: LocalizedStringKey
-var testDataLookNext: LocalizedStringKey
-var testDataLookPaid: LocalizedStringKey
-var testDataLookStart: LocalizedStringKey
-var testDataLookStartOver: LocalizedStringKey
-var testDataLookStop: LocalizedStringKey
-var testDataLooksTitle: LocalizedStringKey
-var testDataRemove: LocalizedStringKey
-var testDataRemoveConfirmMessage: LocalizedStringKey
-var testDataRemoveConfirmTitle: LocalizedStringKey
-var testDataRemoved: LocalizedStringKey
-var testDataTitle: LocalizedStringKey
 var trialBannerEndingTitle: LocalizedStringKey
 var trialBannerHide: LocalizedStringKey
 var trialBannerHideHint: LocalizedStringKey

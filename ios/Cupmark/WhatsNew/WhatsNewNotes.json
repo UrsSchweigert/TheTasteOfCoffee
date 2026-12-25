@@ -564,14 +564,19 @@
     {
       "release": 90,
       "date": "2026-12-25",
-      "tasks": ["M8-T19", "M8-T20"],
-      "lines": ["whats_new.r90.line1", "whats_new.r90.line2"]
+      "tasks": ["M8-T19", "M8-T20", "M2-T176", "M7-T145"],
+      "lines": ["whats_new.r90.line1", "whats_new.r90.line2", "whats_new.r90.line3"]
     },
     {
       "release": 91,
       "date": "2026-12-25",
-      "tasks": ["M22-T38"],
-      "lines": ["whats_new.r91.line1", "whats_new.r91.line2"]
+      "tasks": [
+        "M22-T38"
+      ],
+      "lines": [
+        "whats_new.r91.line1",
+        "whats_new.r91.line2"
+      ]
     }
   ]
 }

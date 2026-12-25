@@ -430,18 +430,6 @@ final class WriteApartTests: XCTestCase {
         try assertMainContextIsTheDisk(world, "discard")
     }
 
-    func testAddingAndRemovingTestData() throws {
-        let world = try makeWorld()
-        try readEveryRelationship(world.store)
-        XCTAssertEqual(try world.store.addTestData(now: BrewPhotoFixtures.start, calendar: try StoreFixtures.calendar("Europe/Berlin")), .added(bags: TestDataPlan.bags.count, brews: TestDataPlan.bags.map(\.brewDaysAgo.count).reduce(0, +)))
-        try assertMainContextIsTheDisk(world, "test data added")
-        try readEveryRelationship(world.store)
-        let removed = try world.store.removeTestData()
-        XCTAssertEqual(removed.bags, TestDataPlan.bags.count)
-        XCTAssertFalse(try world.store.hasTestData())
-        try assertMainContextIsTheDisk(world, "test data removed")
-    }
-
     // MARK: - New models: the caller reads them from the main context
 
     func testABrewSavedByTheFormBelongsToTheMainContextAndItsBag() throws {

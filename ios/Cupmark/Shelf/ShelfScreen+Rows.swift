@@ -243,15 +243,13 @@ extension ShelfScreen {
             .frame(minHeight: 40)
             .animation(systemReduceMotion ? nil : .easeInOut(duration: 0.2), value: titleStatus)
             .marblePlate(cornerRadius: HomeColumn.cornerRadius)
-            // Takes no touches, except in a build that is not an App Store build, where a triple tap is the hidden
-            // offer preview (M2-T175, removed by M2-T176).
-            .allowsHitTesting(offerPreview?.isAvailable ?? false)
+            // Takes no touches.
+            .allowsHitTesting(false)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(L10n.appTitle))
             .accessibilityValue(titleStatus?.label ?? "")
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("shelf-title")
-            .offerPreviewSwitch()
             Spacer(minLength: 0)
             NavigationLink(value: SettingsRoute()) {
                 ThemeIcon(.art(.settings), family: .plate(.gear))

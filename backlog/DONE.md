@@ -9995,3 +9995,26 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - A refused community read shows the local-only note, never the subscription offer.
   - What's new entry; unit tests and the smoke set pass.
 - note: done 2026-12-25. Unit tests pass on the Mac (new `ConsentRefusalTests`, a label photo queue case); the smoke set is the lead's. The hold is kept in memory (no schema change): after a restart the first upload may be refused once more, nothing is lost. What's new release 91. ADR 0120 addendum.
+
+### M2-T176 iOS: remove the hidden offer preview before the public launch
+- status: done
+- owner: ios-engineer
+- depends: M2-T175
+- implements: M2-T175
+- acceptance:
+  - Delete the folder `ios/Cupmark/OfferPreview/` (`OfferPreviewGate.swift`, `OfferPreviewModel.swift`, `OfferPreviewViews.swift`), `ios/CupmarkTests/OfferPreviewTests.swift` and `ios/CupmarkUITests/OfferPreviewUITests.swift`.
+  - Remove the wiring: in `ios/Cupmark/RootView.swift` the `offerPreview` state, `.environment(\.offerPreview, ...)`, `.offerPreviewBanner(...)` and `offerPreview.provider(over:)` (back to `.environment(\.entitlementProvider, entitlementProvider)`); in `ios/Cupmark/Shelf/ShelfScreen.swift` the `offerPreview` environment value, `.offerPreviewSwitch()`, the `.allowsHitTesting(offerPreview?.isAvailable ?? false)` (back to `false`) and `.underlyingProvider` in `serverProvider()`; in `ios/Cupmark/Welcome/WelcomeModel.swift` the `PreviewEntitlementProvider` unwrap; the keys `preview.paid`, `preview.free`, `preview.switch` in `Localizable.xcstrings` and `L10n.swift`.
+  - Remove the note in docs/04 (title screen, "Offer preview") and the section in `ios/README.md`.
+  - A search for `OfferPreview`, `offerPreview` and `PreviewEntitlementProvider` finds nothing; the string, colour and accessibility audits and the `ios` job pass. Mac: the UI run (smoke set, ADR 0075).
+- note: done 2026-12-25 (the offer preview folder, its wiring, strings and tests are removed).
+
+### M7-T145 iOS: remove the Test data row before the public launch
+- status: done
+- owner: ios-engineer
+- depends: M7-T144
+- acceptance:
+  - `QUIET_APP_PATHS` in `scripts/check-whats-new.mjs` loses its `ios/Cupmark/Settings/TestData/` entry (added 2026-12-14 with the marketing bags, M7-T144 follow-up), and `MarketingBags.swift`, its hook and `MarketingBagsTests` go with the folder; the marketing screenshot script keeps working through whatever replaces them (or is retired).
+  - `Settings/TestData/`, the `testData` row of `SettingsLayout`, its strings and tests are removed before the first App Review submission in any case, and in the same change as M2-T176 (or the row is hidden behind a build flag that the App Store archive never sets, if the owner wants to keep it for later test builds). The local-only mark stays (it is harmless). ADR 0091 is updated.
+  - The "Copy log" button and its `test_data.log.*` strings, `BagLookLog`, `BagLookLogHeader`, `BagLookSource` and the look log lines in `NewTodayLooks`, `BagLookLibrary`, `HighlightLookReporter` and `HighlightBulkTest` (M7-T155) go with the screen too, and the look-log calls are removed with them.
+  - The "Bag looks" diagnostic (M7-T154) goes with the screen: the row in `TestDataScreen` (`looksSection`, `stageName`), the `test_data.looks.*` strings in the String Catalog and their `L10n` accessors, `ios/Cupmark/BagLook/BagLookDiagnostics.swift` (`BagLookDiagnostics`, `BagLookStage` and `BagLookRun` stay only if the maker still needs them without it), its calls in `NewTodayLooks`, `BagLookLibrary` and `HighlightBulkTest`, and its tests (`NewTodayLooksTests.testTheCountersFollowThePictures`, `testALookWithALabelIsGood`'s counter asserts, `BagLookTests.testAMakeThatCannotRunIsTriedAgainOnlyAfterThePauseAndStopsAfterThree`'s counter asserts). The row is listed in ADR 0091 (addendum 2026-12-11, M7-T154) and goes with it.
+- note: done 2026-12-25 (folders removed, ADR 0091 addendum; the marketing screenshot script is retired; LocalOnlyMark stays; kept bag looks are off in every build).

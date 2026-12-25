@@ -37,7 +37,7 @@ No text claim was changed. Every picture has a width, a height and an alt text i
 
 ## Follow-up
 
-App screenshots worth taking when the Mac is free (English and German, made-up data, `scripts/marketing/take-screenshots.sh`):
+App screenshots worth taking when the Mac is free (English and German, made-up data, the screenshot script, since retired: see `scripts/marketing/README.md`):
 
 1. A tutorial step card (for example V60, "Pour slowly") for "Learn" on the home page and the method guides.
 2. The "Next time" card after a rating, for "Personal features" and the dial-in guide.
