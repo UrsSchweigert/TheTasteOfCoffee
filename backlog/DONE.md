@@ -10018,3 +10018,13 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The "Copy log" button and its `test_data.log.*` strings, `BagLookLog`, `BagLookLogHeader`, `BagLookSource` and the look log lines in `NewTodayLooks`, `BagLookLibrary`, `HighlightLookReporter` and `HighlightBulkTest` (M7-T155) go with the screen too, and the look-log calls are removed with them.
   - The "Bag looks" diagnostic (M7-T154) goes with the screen: the row in `TestDataScreen` (`looksSection`, `stageName`), the `test_data.looks.*` strings in the String Catalog and their `L10n` accessors, `ios/Cupmark/BagLook/BagLookDiagnostics.swift` (`BagLookDiagnostics`, `BagLookStage` and `BagLookRun` stay only if the maker still needs them without it), its calls in `NewTodayLooks`, `BagLookLibrary` and `HighlightBulkTest`, and its tests (`NewTodayLooksTests.testTheCountersFollowThePictures`, `testALookWithALabelIsGood`'s counter asserts, `BagLookTests.testAMakeThatCannotRunIsTriedAgainOnlyAfterThePauseAndStopsAfterThree`'s counter asserts). The row is listed in ADR 0091 (addendum 2026-12-11, M7-T154) and goes with it.
 - note: done 2026-12-25 (folders removed, ADR 0091 addendum; the marketing screenshot script is retired; LocalOnlyMark stays; kept bag looks are off in every build).
+
+### M14-T92 iOS: the shelf's community numbers retry soon after a failed start-up read
+- status: done
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: none
+- implements: GitHub #919
+- acceptance:
+  - A shelf community read that fails in a way that may pass by itself is tried again after 2, 4 and 8 seconds, then at most once a minute as before; no quick retry for a refusal (unit tests).
+
