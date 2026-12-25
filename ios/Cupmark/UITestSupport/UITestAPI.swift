@@ -20,6 +20,7 @@ import Foundation
 /// - With `UITestFixtures.rankingsArgument` (M4-T25), `GET /rankings` answers the fixed page of the mode
 ///   (`UITestRankingsMode`) and `GET /beans/<catalogue bean>` and `GET /beans/<described bean>` the fixture beans.
 /// - With `UITestFixtures.labelPhotoArgument` (M2-T129), `GET /catalogue_images/<catalogueImageID>` answers a JPEG.
+/// - With `UITestFixtures.curatedEntryArgument`, `GET /catalogue_images/<curatedImageID>` answers the made-up package.
 /// - With `UITestFixtures.catalogueCoffeeArgument` (M7-T16), `GET /beans/<described bean>` answers the bean from the
 ///   made-up catalogue coffee, with its made-up roaster or without one (`UITestCatalogueMode`).
 /// - With `UITestFixtures.cataloguePickArgument` (M7-T27), the pick flow's routes answer the mode
@@ -148,6 +149,10 @@ enum UITestAPI {
                     return (200, body)
                 }
             }
+        }
+        if method == "GET", path == "/catalogue_images/\(UITestFixtures.curatedImageID)", UITestFixtures.hasCuratedEntry {
+            // The picture of the catalogue bean's curated entry: the made-up package, so the bag takes its look.
+            return (200, UITestFixtures.packageJPEG())
         }
         if method == "GET", path == "/catalogue_images/\(UITestFixtures.catalogueImageID)", UITestFixtures.hasPackagePhotos {
             // The catalogue bean's Open Food Facts picture (M2-T129): a JPEG, as the server copies it.

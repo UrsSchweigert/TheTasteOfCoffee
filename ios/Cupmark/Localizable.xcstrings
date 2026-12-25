@@ -1585,6 +1585,114 @@
         }
       }
     },
+    "curated.header" : {
+      "comment" : "Section header of a coffee's published entry in the Mokiva database, on the bean screen (ADR 0069).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vom Mokiva Team"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the Mokiva Team"
+          }
+        }
+      }
+    },
+    "curated.image.accessibility" : {
+      "comment" : "VoiceOver label of the picture of the Mokiva Team's entry.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto des Kaffees vom Mokiva Team"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo of the coffee from the Mokiva Team"
+          }
+        }
+      }
+    },
+    "curated.maker" : {
+      "comment" : "Label of the roaster or brand in the Mokiva Team's entry.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rösterei"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roaster"
+          }
+        }
+      }
+    },
+    "curated.name" : {
+      "comment" : "Label of the coffee's name in the Mokiva Team's entry.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        }
+      }
+    },
+    "curated.report" : {
+      "comment" : "Button on the bag screen of a coffee from the Mokiva database: opens the feedback screen to report a wrong entry (ADR 0069 point 9).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Problem mit diesem Eintrag melden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report a problem with this entry"
+          }
+        }
+      }
+    },
+    "curated.report.hint" : {
+      "comment" : "VoiceOver hint of the report button on the bag screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet das Feedback. Nenne den Kaffee in deiner Nachricht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the feedback form. Name the coffee in your message."
+          }
+        }
+      }
+    },
     "explore.bean.on_shelf" : {
       "comment" : "Community page of a coffee that has a current bag on the shelf, in place of Add to shelf.",
       "extractionState" : "manual",
@@ -1599,6 +1707,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Already on your shelf"
+          }
+        }
+      }
+    },
+    "feedback.entry_hint" : {
+      "comment" : "Hint on the feedback screen when it was opened to report a coffee's entry: the message must name the coffee, because no coffee id is sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenne den Kaffee und seine Rösterei in deiner Nachricht, damit das Mokiva Team den Eintrag findet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name the coffee and its roaster in your message, so the Mokiva Team can find the entry."
           }
         }
       }
@@ -22175,6 +22301,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The Highlight still leaves out a coffee whose picture gives only such a bag."
+          }
+        }
+      }
+    },
+    "whats_new.r90.line1" : {
+      "comment" : "What's new, line 1 of release 90.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffees aus der Datenbank des Mokiva Teams zeigen Namen, Rösterei und Bild in deinem Regal und folgen den Korrekturen des Teams."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffees from the Mokiva Team's database show their name, roaster and picture on your shelf, and update when the team corrects them."
+          }
+        }
+      }
+    },
+    "whats_new.r90.line2" : {
+      "comment" : "What's new, line 2 of release 90.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmt bei so einem Kaffee etwas nicht? Mit „Problem mit diesem Eintrag melden“ auf der Seite der Packung sagst du es dem Team."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Something wrong with such a coffee? Tap Report a problem with this entry on its bag screen to tell the team."
           }
         }
       }

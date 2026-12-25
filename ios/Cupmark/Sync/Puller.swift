@@ -53,7 +53,9 @@ struct PullReport: Equatable, Sendable {
 ///   id, so a repeat changes nothing.
 /// - It fetches, to the last page, `GET /shelf`, `/brews` and `/recipes`, then `GET /profile`,
 ///   then `GET /beans/{bean_id}` for every shelf bean that is not cached, for every cached
-///   one that is not verified yet. A cached bean from a catalogue coffee is never read again by
+///   one that is not verified yet, and for every cached one whose shelf entry's `curated_revision`
+///   says its published curated entry changed (there while none is kept, gone while one is kept, or
+///   higher than the kept revision; ADR 0069 point 7). A cached bean from a catalogue coffee is never read again by
 ///   the pull, verified or not; one that is not cached yet is read (it needs its name,
 ///   link and credit). The read when a screen shows it (`CatalogueRoasterReader`) refreshes the
 ///   kept name and holds the roaster for the session (ADR 0067 point 3).
@@ -355,7 +357,9 @@ actor Puller {
 
     /// The beans of the server's and the device's shelf entries that are not cached, or are
     /// cached, not from a catalogue coffee and not verified yet, in a fixed order. A cached
-    /// catalogue coffee's bean is read when shown, not here.
+    /// catalogue coffee's bean is read when shown, not here. A cached bean that is not from a
+    /// catalogue coffee is also read when a shelf entry of the answer says its published curated
+    /// entry changed (`curatedEntryChanged`).
     private func beansToFetch(shelf: [API.ShelfEntry]) throws -> [String] {
         let localBeans: [StoredBean]
         let localEntries: [StoredShelfEntry]
@@ -368,10 +372,26 @@ actor Puller {
         // A cached bean is read again only while it is not verified, and never when it is
         // from a catalogue coffee (those stay unverified).
         var settled: [String: Bool] = [:]
+        // The kept curated revision of each cached bean that is not from a catalogue coffee (nil: none kept).
+        var keptRevisions: [String: Int?] = [:]
         for bean in localBeans {
             if let id = bean.serverID {
                 let done = bean.verified || bean.isFromCatalogueCoffee
                 settled[id] = (settled[id] ?? false) || done
+                if !bean.isFromCatalogueCoffee, keptRevisions[id] == nil {
+                    keptRevisions[id] = .some(bean.curated?.revision)
+                }
+            }
+        }
+        // What the answer's shelf entries say of each bean's published entry: the highest revision, nil for none.
+        var answeredRevisions: [String: Int?] = [:]
+        for entry in shelf {
+            let beanID = entry.values.beanId
+            let answered = entry.curatedRevision
+            if let current = answeredRevisions[beanID] {
+                answeredRevisions[beanID] = .some([current, answered].compactMap { $0 }.max())
+            } else {
+                answeredRevisions[beanID] = .some(answered)
             }
         }
         var shelfBeans = Set(shelf.map { entry in entry.values.beanId })
@@ -381,8 +401,30 @@ actor Puller {
             }
         }
         return shelfBeans
-            .filter { id in settled[id] != true }
+            .filter { id in
+                if settled[id] != true {
+                    return true
+                }
+                guard let kept = keptRevisions[id], let answered = answeredRevisions[id] else {
+                    return false
+                }
+                return Puller.curatedEntryChanged(kept: kept, answered: answered)
+            }
             .sorted()
+    }
+
+    /// Whether a shelf entry's `curated_revision` (`answered`) says the cached bean's curated entry (`kept`, its revision)
+    /// is out of date (ADR 0069 point 7): one is there and the other not, or the answer's revision is higher. An equal
+    /// or lower revision changes nothing (the revision never goes down; a lower one is an older read).
+    nonisolated static func curatedEntryChanged(kept: Int?, answered: Int?) -> Bool {
+        switch (kept, answered) {
+        case (nil, nil):
+            return false
+        case (nil, .some), (.some, nil):
+            return true
+        case let (.some(kept), .some(answered)):
+            return answered > kept
+        }
     }
 
     /// Runs one request after checking that the pull's account is still signed in.

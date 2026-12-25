@@ -4962,6 +4962,36 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - Tests: `backend/test/admin/curated-pictures.test.ts` with the fakes of `backend/test/s3-fakes.ts`.
 - note (2026-12-09, backend-engineer, branch `task/m8-t11-curated-pictures`): built, waits for review. `AdminWriteRepository` takes `pictures` (read plus `putCuratedPicture`); `#entryPlan` checks the source at dry run and confirm, `#applyPlan` copies before the transaction. `jpegDimensions` in `images/jpeg.ts`. Judgement calls: (1) a photo over the 1 MB catalogue limit, not a JPEG of the accepted kind, or over the 4 MB admin read limit is 409 as well; (2) an unreferenced copy can remain if the transaction then loses a race (no delete grant in `catalogue/`); (3) no contract change (the 404 and 409 were already in `admin.openapi.yaml`); (4) the account-deletion line stays with M8-T13; (5) infra: the admin write function needs `PutObject` on `catalogue/*` (M8-T15). The old test that `picture_photo_id` is 400 was replaced.
 
+### M8-T19 iOS: types, store and sync for curated entries
+- status: done (unit tests run on the Mac)
+- owner: ios-engineer (the stronger model, as store and sync tasks are)
+- batch: alone (store and sync)
+- depends: M8-T9
+- implements: ADR 0060; ADR 0025 (addendum M8-T19); proposal, Pictures and updates ("the app re-reads shelf beans during sync"); M8-T1's ADR
+- acceptance:
+  - Generated types include `curated` and the other M8 types of the contract.
+  - The cached bean keeps the `curated` group (name, maker, picture id, revision) in a new local schema version with a migration test (`CuratedBeanStoreTests`).
+  - Note (M7-T167, 2026-12-25): this part is built. Local schema version 19 keeps the group (name, maker id, maker, picture id, revision) on `StoredBean`, `apply` and `apiBean()` carry it, and `CuratedBeanStoreTests` has the migration test; no further schema version is needed for the rest of this task.
+  - The pull re-reads a shelf bean when the shelf entry's `curated_revision` is present while the cached bean has no `curated`, absent while it has one, or higher than the cached revision (ADR 0069 point 7; today only beans not cached or not verified are re-read, docs/05 Pull); an equal or lower value changes nothing (`CuratedBeanSyncTests`).
+  - A new picture id replaces the cached picture and the bag's look is made again (ADR 0065) (test). The person's own name and maker (ADR 0058) are never touched (test).
+  - ADR 0025 addendum written. Stands alone (store and sync). Mac: the `ios` job.
+- note: done 2026-12-25. The pull reads a cached shelf bean again when its entry's `curated_revision` says the curated entry changed (`Puller.curatedEntryChanged`); the bag's picture order is own photo, curated picture, Open Food Facts picture (`BagPackagePhotoSource`), so a new curated picture id makes the look again. No schema change (version 19 of M7-T167). `FakeSyncBackend` joins `curated_revision` as the server does.
+
+### M8-T20 iOS: show curated entries by precedence
+- status: done (unit tests and the new UI test run on the Mac; the lead runs the smoke set)
+- owner: ios-engineer
+- batch: ios-1
+- depends: M8-T19
+- implements: ADR 0060; ADR 0061 addendum of 2026-12-04; proposal, Data model and precedence; M8-T1's ADR
+- acceptance:
+  - Note (M7-T167, 2026-12-25): `ShelfBeanSummary` already reads the kept curated name and maker in this order (own, CoffeeDB, curated, Open Food Facts), with tests in `CuratedBeanStoreTests`; this task keeps the picture, the properties, the report entry, the credit and the UI test.
+  - Name and maker on the shelf, the lists, the bag screen and the brew screens: the person's own (ADR 0058), then CoffeeDB, then curated, then Open Food Facts. Properties: the bag's override (ADR 0052), the CoffeeDB mapping, the operator's, the person's picks. Picture: the own label photo, then curated, then the Open Food Facts copy. Unit tests per field (`CuratedPrecedenceTests`).
+  - Curated text is shown with `Text(verbatim:)` and not translated.
+  - A curated coffee's bag screen has "Report a problem with this entry", which opens the feedback screen with the topic `problem` and a hint to name the coffee (ADR 0069 point 9) (test).
+  - The Open Food Facts credit for a bean is shown only while a field of its `open_food_facts` group is shown (test).
+  - UI test `CuratedEntryUITests.testACuratedNameMakerAndPictureShowOnTheShelfAndTheBagScreen` with a fixture launch argument. Strings en and de. Mac: the batch's UI run (smoke set, ADR 0075).
+- note: done 2026-12-25. `CuratedPrecedence` names the source of name, maker and picture; the bean screen shows the curated entry (`CuratedEntrySection`, `Text(verbatim:)`) and Open Food Facts with its header credit only for the fields nothing before it gives. The properties already followed the order (override, operator values, picks). The bag screen of a curated coffee has "Report a problem with this entry" (`curated-report`), which opens the feedback screen on `problem` with a hint to name the coffee. UI test `CuratedEntryUITests` with `-CupmarkUITestCuratedEntry`. What's new release 90.
+
 ## Later ideas (not planned, not scheduled)
 
 ### M2-T169 iOS tests: the brew water stepper test no longer flakes

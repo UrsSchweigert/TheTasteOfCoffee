@@ -59,14 +59,28 @@ final class FeedbackModel {
         ),
         reviewAsker: (any ReviewAsking)? = nil,
         reviewSetting: ReviewAskSetting = .standard,
+        reportsEntry: Bool = false,
         now: @escaping @Sendable () -> Date = { Date.now }
     ) {
         self.sender = sender
         self.appVersion = appVersion
         self.reviewAsker = reviewAsker
         self.reviewSetting = reviewSetting
+        self.reportsEntry = reportsEntry
         self.now = now
-        self.topic = FeedbackModel.defaultTopic
+        self.topic = reportsEntry ? FeedbackModel.entryReportTopic : FeedbackModel.defaultTopic
+    }
+
+    /// Opened from "Report a problem with this entry" on a curated coffee's bag screen (ADR 0069 point 9): the topic
+    /// starts on `problem` and the screen asks the person to name the coffee, since the request carries no bean id.
+    let reportsEntry: Bool
+
+    /// The topic a report of a curated entry starts on: `problem` (vocabulary v5 and later).
+    static var entryReportTopic: Vocabulary.FeedbackTopic { .problem }
+
+    /// The topic the screen starts on and goes back to after a send.
+    var startTopic: Vocabulary.FeedbackTopic {
+        reportsEntry ? FeedbackModel.entryReportTopic : FeedbackModel.defaultTopic
     }
 
     static var defaultTopic: Vocabulary.FeedbackTopic {
@@ -118,7 +132,7 @@ final class FeedbackModel {
                 let wasPositive = ReviewAskRules.isPositive(request.satisfaction, among: FeedbackModel.satisfactionValues)
                 message = ""
                 satisfaction = nil
-                topic = FeedbackModel.defaultTopic
+                topic = startTopic
                 status = .sent
                 if wasPositive {
                     askForReview()

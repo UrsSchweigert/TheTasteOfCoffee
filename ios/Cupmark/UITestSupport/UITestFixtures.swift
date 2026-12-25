@@ -90,6 +90,18 @@ enum UITestFixtures {
         ProcessInfo.processInfo.arguments.contains(labelPhotoArgument)
     }
 
+    /// Launch argument: the catalogue bean (the first bag's) has a published curated entry (ADR 0069) with a name, a
+    /// maker and a picture (`curatedImageID`, the made-up package, which the stub serves), so the shelf and the bag
+    /// screen show those before the Open Food Facts text. Off by default: the bean has no curated entry.
+    static let curatedEntryArgument = "-CupmarkUITestCuratedEntry"
+    static let curatedName = "Cupmark Curated Lot"
+    static let curatedMaker = "Cupmark Curated Roastery"
+    static let curatedImageID = "01JD00000000000000000000C9"
+
+    static var hasCuratedEntry: Bool {
+        ProcessInfo.processInfo.arguments.contains(curatedEntryArgument)
+    }
+
     /// Launch argument, used together with `labelPhotoArgument`: the first bag's own photo is a large
     /// made-up package, so the shelf bag gets a photo label and not only colours. With the pick flow's argument the
     /// picture of the first "New today" coffee is that package too (`GET /catalogue_pictures/<pickPictureID>`).
@@ -524,7 +536,10 @@ enum UITestFixtures {
                 origin: Vocabulary.Origin.allCases.last,
                 species: Vocabulary.Species.allCases.first,
                 variety: Vocabulary.Variety.allCases.first
-            )
+            ),
+            curated: hasCuratedEntry
+                ? API.BeanCurated(name: curatedName, makerId: "01JD00000000000000000000N1", maker: curatedMaker, imageId: curatedImageID, revision: 1)
+                : nil
         )
     }
 

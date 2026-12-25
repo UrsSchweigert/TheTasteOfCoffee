@@ -395,6 +395,12 @@ enum L10n {
     static var consentTurnonCancel: LocalizedStringKey { "consent.turnon.cancel" }
     static var consentTurnonConfirm: LocalizedStringKey { "consent.turnon.confirm" }
     static var consentTurnonTitle: LocalizedStringKey { "consent.turnon.title" }
+    static var curatedHeader: LocalizedStringKey { "curated.header" }
+    static var curatedImageAccessibility: LocalizedStringKey { "curated.image.accessibility" }
+    static var curatedMaker: LocalizedStringKey { "curated.maker" }
+    static var curatedName: LocalizedStringKey { "curated.name" }
+    static var curatedReport: LocalizedStringKey { "curated.report" }
+    static var curatedReportHint: LocalizedStringKey { "curated.report.hint" }
     static var dialInNextTimeLocked: LocalizedStringKey { "dial_in.next_time.locked" }
     static var dialInNextTimeNote: LocalizedStringKey { "dial_in.next_time.note" }
     static var dialInNextTimeTitle: LocalizedStringKey { "dial_in.next_time.title" }
@@ -460,6 +466,7 @@ enum L10n {
     static func feedbackCounter(_ count: String, _ limit: String) -> String { String(localized: "feedback.counter \(count) \(limit)") }
     static var feedbackCounterLabel: LocalizedStringKey { "feedback.counter.label" }
     static func feedbackCounterSpoken(_ count: String, _ limit: String) -> String { String(localized: "feedback.counter.spoken \(count) \(limit)") }
+    static var feedbackEntryHint: LocalizedStringKey { "feedback.entry_hint" }
     static var feedbackFailed: LocalizedStringKey { "feedback.failed" }
     static var feedbackKeyboardDone: LocalizedStringKey { "feedback.keyboard_done" }
     static var feedbackLimit: LocalizedStringKey { "feedback.limit" }
@@ -1533,5 +1540,7 @@ enum L10n {
     static var whatsNewR89Line2: LocalizedStringKey { "whats_new.r89.line2" }
     static var whatsNewR9Line1: LocalizedStringKey { "whats_new.r9.line1" }
     static var whatsNewR9Line2: LocalizedStringKey { "whats_new.r9.line2" }
+    static var whatsNewR90Line1: LocalizedStringKey { "whats_new.r90.line1" }
+    static var whatsNewR90Line2: LocalizedStringKey { "whats_new.r90.line2" }
     static var whatsNewTitle: LocalizedStringKey { "whats_new.title" }
 }

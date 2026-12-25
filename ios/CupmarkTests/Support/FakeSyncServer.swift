@@ -339,7 +339,7 @@ final class FakeSyncBackend: @unchecked Sendable {
                 guard Self.finishedDateHolds(values) else {
                     return StubResponse(status: 400)
                 }
-                if let repeated = try repeatOfCreate("shelf", values, request, current: { id in shelf[id].map { API.ShelfEntry(shelfEntryId: id, values: $0) } }) {
+                if let repeated = try repeatOfCreate("shelf", values, request, current: { id in shelf[id].map { joined(id, $0) } }) {
                     return repeated
                 }
                 guard beans[values.beanId] != nil else {
@@ -349,7 +349,7 @@ final class FakeSyncBackend: @unchecked Sendable {
                 shelf[id] = values
                 changed("shelf", id)
                 try keep("shelf", values, request, id: id)
-                return try reply(201, API.ShelfEntry(shelfEntryId: id, values: values))
+                return try reply(201, joined(id, values))
             case ("GET", "shelf", 1):
                 guard let change = changes("shelf", request) else {
                     return StubResponse(status: 400)
@@ -360,13 +360,13 @@ final class FakeSyncBackend: @unchecked Sendable {
                 let all = shelf.sorted { $0.key < $1.key }.filter { change.includes($0.key) }
                 let page = try FakeSyncBackend.page(all, request)
                 return try reply(200, API.ShelfEntryPage(
-                    items: page.items.map { API.ShelfEntry(shelfEntryId: $0.key, values: $0.value) },
+                    items: page.items.map { joined($0.key, $0.value) },
                     nextCursor: page.next,
                     syncCursor: change.syncCursor,
                     deletedIds: change.deletedIDs
                 ))
             case ("GET", "shelf", 2):
-                return try shelf[parts[1]].map { values in try reply(200, API.ShelfEntry(shelfEntryId: parts[1], values: values)) } ?? StubResponse(status: 404)
+                return try shelf[parts[1]].map { values in try reply(200, joined(parts[1], values)) } ?? StubResponse(status: 404)
             case ("PUT", "shelf", 2):
                 let values = try decode(API.ShelfEntryInput.self, request)
                 guard Self.finishedDateHolds(values) else {
@@ -385,7 +385,7 @@ final class FakeSyncBackend: @unchecked Sendable {
                 }
                 shelf[parts[1]] = values
                 changed("shelf", parts[1])
-                return try reply(200, API.ShelfEntry(shelfEntryId: parts[1], values: values))
+                return try reply(200, joined(parts[1], values))
             case ("DELETE", "shelf", 2):
                 guard shelf[parts[1]] != nil else {
                     return StubResponse(status: 404)
@@ -710,6 +710,12 @@ final class FakeSyncBackend: @unchecked Sendable {
     }
 
     /// Called with the lock held.
+    /// A shelf entry as the server answers it: with the revision of its bean's published curated entry joined
+    /// (`curated_revision`, ADR 0069 point 7), absent when the bean has none. Called under the lock.
+    private func joined(_ id: String, _ values: API.ShelfEntryInput) -> API.ShelfEntry {
+        API.ShelfEntry(shelfEntryId: id, values: values, curatedRevision: beans[values.beanId]?.curated?.revision)
+    }
+
     private func nextServerID() -> String {
         defer { nextID += 1 }
         return FakeSyncBackend.id(nextID)

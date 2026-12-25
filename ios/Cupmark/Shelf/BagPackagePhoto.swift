@@ -7,20 +7,25 @@ import Foundation
 enum BagPackagePhotoSource: Equatable, Hashable, Sendable {
     /// The person's own label photo of this bag, kept on the device (`BagLabelPhotoStore`). Never shown to anyone else.
     case own(URL)
-    /// The Open Food Facts picture of the bean, loaded through our API only (`GET /catalogue_images/{image_id}`,
-    /// ADR 0011), credited on the Sources page of Settings (M2-T146).
+    /// A catalogue picture of the bean, loaded through our API only (`GET /catalogue_images/{image_id}`, ADR 0011): the
+    /// picture of its published curated entry (ADR 0069), or the Open Food Facts picture, credited on the Sources page of
+    /// Settings (M2-T146). A new picture always has a new id, so another id is another source and its look is made again.
     case catalogue(ResourceID)
 
-    /// The sources to try, in this order: the own photo, then the catalogue picture. Empty: the bag has no photo.
-    /// `catalogueImageID` is only passed for a bean whose Open Food Facts data is shown (a pending hit that waits for
-    /// the user's confirmation is not, `StoredBean.showsOpenFoodFactsText`); an id that is not a contract id is
+    /// The sources to try, in this order (ADR 0069 point 2): the own photo, then the curated picture, then the Open Food
+    /// Facts picture. Empty: the bag has no photo. `catalogueImageID` is only passed for a bean whose Open Food Facts
+    /// data is shown (a pending hit that waits for the user's confirmation is not, `StoredBean.showsOpenFoodFactsText`);
+    /// `curatedImageID` is the picture of the bean's published curated entry. An id that is not a contract id is
     /// never used.
-    static func candidates(ownPhoto: URL?, catalogueImageID: String?) -> [BagPackagePhotoSource] {
+    static func candidates(ownPhoto: URL?, curatedImageID: String? = nil, catalogueImageID: String?) -> [BagPackagePhotoSource] {
         var sources: [BagPackagePhotoSource] = []
         if let ownPhoto {
             sources.append(.own(ownPhoto))
         }
-        if let catalogueImageID, let id = ResourceID(catalogueImageID) {
+        if let curatedImageID, let id = ResourceID(curatedImageID) {
+            sources.append(.catalogue(id))
+        }
+        if let catalogueImageID, let id = ResourceID(catalogueImageID), !sources.contains(.catalogue(id)) {
             sources.append(.catalogue(id))
         }
         return sources
@@ -35,6 +40,7 @@ enum BagPackagePhotoSource: Equatable, Hashable, Sendable {
         let bean = entry.bean
         return candidates(
             ownPhoto: store.bagLabelPhotoFile(ofShelfEntry: entryLocalID),
+            curatedImageID: bean?.isFromCatalogueCoffee == true ? nil : bean?.curated?.imageId,
             catalogueImageID: bean?.showsOpenFoodFactsText == true ? bean?.openFoodFactsImageID : nil
         )
     }

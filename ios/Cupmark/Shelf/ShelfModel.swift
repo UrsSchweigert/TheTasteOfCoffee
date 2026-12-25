@@ -22,6 +22,9 @@ struct ShelfBeanSummary: Equatable, Sendable {
     /// The catalogue's roaster of the bean as the server answered it in this session (M7-T16); never stored, so only a
     /// screen that read it sets it (`withCatalogueRoaster`).
     private(set) var catalogueRoaster: String?
+    /// The bean has a published curated entry (ADR 0069) that gives its name or maker: its bag screen offers "Report a
+    /// problem with this entry" (ADR 0069 point 9).
+    private(set) var isCuratedEntry = false
     /// The person's own name for the bag (M2-T128, ADR 0058), which then is the bag's title.
     /// Only a summary of a bag has one, never a summary of a bean. Typed text of this device:
     /// `Text(verbatim:)` only, never sent or logged.
@@ -53,6 +56,7 @@ struct ShelfBeanSummary: Equatable, Sendable {
             } ?? []
         )
         self.isCatalogueCoffee = isCatalogueCoffee
+        isCuratedEntry = ShelfBeanSummary.shown(curated?.name) != nil || ShelfBeanSummary.shown(curated?.maker) != nil
     }
 
     /// A bean the server answered: its catalogue coffee's name, else its curated name and maker, else its Open Food
@@ -66,6 +70,7 @@ struct ShelfBeanSummary: Equatable, Sendable {
             attributes: bean.attributeRows
         )
         isCatalogueCoffee = coffee != nil
+        isCuratedEntry = ShelfBeanSummary.shown(curated?.name) != nil || ShelfBeanSummary.shown(curated?.maker) != nil
     }
 
     /// The bag: its bean, under the person's own name and maker for it where it has them.

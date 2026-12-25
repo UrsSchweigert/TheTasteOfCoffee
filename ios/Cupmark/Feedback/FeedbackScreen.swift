@@ -7,12 +7,19 @@ import SwiftUI
 struct FeedbackDestination: View {
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
+    /// Opened from "Report a problem with this entry" (ADR 0069 point 9): the topic starts on `problem` with a hint to
+    /// name the coffee.
+    var reportsEntry = false
     @Environment(\.apiClient) private var client: APIClient?
     @Environment(\.requestReview) private var requestReview
 
     var body: some View {
         if let client {
-            FeedbackScreen(model: FeedbackModel(sender: client, reviewAsker: SystemReviewAsker(action: requestReview)), vocabulary: vocabulary, language: language)
+            FeedbackScreen(
+                model: FeedbackModel(sender: client, reviewAsker: SystemReviewAsker(action: requestReview), reportsEntry: reportsEntry),
+                vocabulary: vocabulary,
+                language: language
+            )
         } else {
             NotConfiguredView()
         }
@@ -101,6 +108,12 @@ struct FeedbackScreen: View {
                 .font(.subheadline)
                 .secondaryText()
                 .accessibilityIdentifier("feedback-operator-reads")
+            if model.reportsEntry {
+                Text(L10n.feedbackEntryHint)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityIdentifier("feedback-entry-hint")
+            }
         }
     }
 
