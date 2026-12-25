@@ -120,8 +120,8 @@ final class ShelfCommunityTests: XCTestCase {
     }
 
     func testAFailedReadShowsNoTagsAndIsRepeatedAtMostOncePerMinute() async {
-        let reader = FakeShelfReader([.failure(APIError.serviceUnavailable)])
-        let model = ShelfCommunityModel()
+        let reader = FakeShelfReader([.failure(APIError.unauthorized)])
+        let model = ShelfCommunityModel(sleep: { _ in XCTFail("a failure that will not pass by itself is not tried again soon") })
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         await model.load(beanIDs: [first], reader: reader, now: start)
         XCTAssertNil(model.tag(forBean: first), "an empty slot, no error")
@@ -131,6 +131,98 @@ final class ShelfCommunityTests: XCTestCase {
         await model.load(beanIDs: [first], reader: reader, now: start.addingTimeInterval(61))
         calls = await reader.calls
         XCTAssertEqual(calls, 2)
+    }
+
+    /// Records the pauses of the quick tries; returns at once.
+    private actor PauseLog {
+        private(set) var pauses: [Duration] = []
+        func add(_ pause: Duration) {
+            pauses.append(pause)
+        }
+    }
+
+    func testAStartUpFailureThatMayPassIsTriedAgainSoonAndTheNumbersShow() async {
+        let answer = API.ShelfCommunity(items: [item(first, .ok, overall: 4.2, raters: 23)])
+        let reader = FakeShelfReader([.failure(APIError.tooManyRequests), .failure(APIError.server(status: 500)), .success(answer)])
+        let log = PauseLog()
+        let model = ShelfCommunityModel(sleep: { pause in await log.add(pause) })
+        model.setPaid(true)
+        await model.load(beanIDs: [first], reader: reader)
+        let calls = await reader.calls
+        let pauses = await log.pauses
+        XCTAssertEqual(calls, 3, "tried again by itself, not only at the next appearance a minute later")
+        XCTAssertEqual(pauses, [.seconds(2), .seconds(4)])
+        XCTAssertNotNil(model.tag(forBean: first))
+        XCTAssertEqual(model.readCount, 3)
+    }
+
+    func testTheQuickTriesEndAfterThreeThenOnceAMinute() async {
+        let reader = FakeShelfReader([.failure(APIError.transport(.timedOut))])
+        let log = PauseLog()
+        let model = ShelfCommunityModel(sleep: { pause in await log.add(pause) })
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        await model.load(beanIDs: [first], reader: reader, now: start)
+        var calls = await reader.calls
+        let pauses = await log.pauses
+        XCTAssertEqual(calls, 4, "the first read and three quick tries")
+        XCTAssertEqual(pauses, ShelfCommunityModel.quickRetryPauses)
+        XCTAssertNil(model.tag(forBean: first), "an empty slot, no error")
+        await model.load(beanIDs: [first], reader: reader, now: start.addingTimeInterval(30))
+        calls = await reader.calls
+        XCTAssertEqual(calls, 4, "then not within a minute")
+        await model.load(beanIDs: [first], reader: reader, now: start.addingTimeInterval(61))
+        calls = await reader.calls
+        XCTAssertEqual(calls, 8, "after a minute: one read and its quick tries")
+    }
+
+    func testAConsentRefusalIsNotTriedAgainSoon() async {
+        let reader = FakeShelfReader([.failure(APIError.consentRequired)])
+        let model = ShelfCommunityModel(sleep: { _ in XCTFail("no quick try after a refusal") })
+        await model.load(beanIDs: [first], reader: reader)
+        let calls = await reader.calls
+        XCTAssertEqual(calls, 1)
+        XCTAssertTrue(model.isRefusedForConsent)
+    }
+
+    /// What a screen task does while a quick try's pause runs: it calls `load` again with what is wanted now.
+    @MainActor
+    private final class DuringPause {
+        weak var model: ShelfCommunityModel?
+        let beanIDs: [String]
+        let mode: SharingMode
+
+        init(beanIDs: [String], mode: SharingMode) {
+            self.beanIDs = beanIDs
+            self.mode = mode
+        }
+
+        func callAgain() async {
+            await model?.load(beanIDs: beanIDs, reader: nil, mode: mode)
+        }
+    }
+
+    func testLocalOnlyDuringAQuickTryPauseEndsTheTries() async {
+        let reader = FakeShelfReader([.failure(APIError.serviceUnavailable)])
+        let during = DuringPause(beanIDs: [first], mode: .localOnly)
+        let model = ShelfCommunityModel(sleep: { _ in await during.callAgain() })
+        during.model = model
+        await model.load(beanIDs: [first], reader: reader)
+        let calls = await reader.calls
+        XCTAssertEqual(calls, 1, "no request in local-only mode")
+        XCTAssertTrue(model.tags.isEmpty)
+    }
+
+    func testOtherBeansDuringAQuickTryPauseAreReadInstead() async {
+        let answer = API.ShelfCommunity(items: [item(first, .ok, overall: 4.2, raters: 23), item(second, .ok, overall: 3.9, raters: 7)])
+        let reader = FakeShelfReader([.failure(APIError.serviceUnavailable), .success(answer)])
+        let during = DuringPause(beanIDs: [first, second], mode: .community)
+        let model = ShelfCommunityModel(sleep: { _ in await during.callAgain() })
+        during.model = model
+        model.setPaid(true)
+        await model.load(beanIDs: [first], reader: reader)
+        let calls = await reader.calls
+        XCTAssertEqual(calls, 2, "the running read goes on with the beans wanted now")
+        XCTAssertNotNil(model.tag(forBean: second))
     }
 
     func testNoBeansAskNothingAndIdsThatAreNotUlidsAreLeftOut() async {
