@@ -4962,6 +4962,21 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - Tests: `backend/test/admin/curated-pictures.test.ts` with the fakes of `backend/test/s3-fakes.ts`.
 - note (2026-12-09, backend-engineer, branch `task/m8-t11-curated-pictures`): built, waits for review. `AdminWriteRepository` takes `pictures` (read plus `putCuratedPicture`); `#entryPlan` checks the source at dry run and confirm, `#applyPlan` copies before the transaction. `jpegDimensions` in `images/jpeg.ts`. Judgement calls: (1) a photo over the 1 MB catalogue limit, not a JPEG of the accepted kind, or over the 4 MB admin read limit is 409 as well; (2) an unreferenced copy can remain if the transaction then loses a race (no delete grant in `catalogue/`); (3) no contract change (the 404 and 409 were already in `admin.openapi.yaml`); (4) the account-deletion line stays with M8-T13; (5) infra: the admin write function needs `PutObject` on `catalogue/*` (M8-T15). The old test that `picture_photo_id` is 400 was replaced.
 
+### M8-T19 iOS: types, store and sync for curated entries
+- status: done (unit tests run on the Mac)
+- owner: ios-engineer (the stronger model, as store and sync tasks are)
+- batch: alone (store and sync)
+- depends: M8-T9
+- implements: ADR 0060; ADR 0025 (addendum M8-T19); proposal, Pictures and updates ("the app re-reads shelf beans during sync"); M8-T1's ADR
+- acceptance:
+  - Generated types include `curated` and the other M8 types of the contract.
+  - The cached bean keeps the `curated` group (name, maker, picture id, revision) in a new local schema version with a migration test (`CuratedBeanStoreTests`).
+  - Note (M7-T167, 2026-12-25): this part is built. Local schema version 19 keeps the group (name, maker id, maker, picture id, revision) on `StoredBean`, `apply` and `apiBean()` carry it, and `CuratedBeanStoreTests` has the migration test; no further schema version is needed for the rest of this task.
+  - The pull re-reads a shelf bean when the shelf entry's `curated_revision` is present while the cached bean has no `curated`, absent while it has one, or higher than the cached revision (ADR 0069 point 7; today only beans not cached or not verified are re-read, docs/05 Pull); an equal or lower value changes nothing (`CuratedBeanSyncTests`).
+  - A new picture id replaces the cached picture and the bag's look is made again (ADR 0065) (test). The person's own name and maker (ADR 0058) are never touched (test).
+  - ADR 0025 addendum written. Stands alone (store and sync). Mac: the `ios` job.
+- note: done 2026-12-25. The pull reads a cached shelf bean again when its entry's `curated_revision` says the curated entry changed (`Puller.curatedEntryChanged`); the bag's picture order is own photo, curated picture, Open Food Facts picture (`BagPackagePhotoSource`), so a new curated picture id makes the look again. No schema change (version 19 of M7-T167). `FakeSyncBackend` joins `curated_revision` as the server does.
+
 ## Later ideas (not planned, not scheduled)
 
 ### M2-T169 iOS tests: the brew water stepper test no longer flakes

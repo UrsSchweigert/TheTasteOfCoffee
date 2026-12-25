@@ -1509,20 +1509,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - A view that takes a user code, normalised first as ADR 0069 point 4 says (upper case, I and L to 1, O to 0, no spaces or hyphens; only the code's pattern is accepted), shows that account's role and consent state (`GET /admin/contributors/{contributor_code}`), and gives or takes back the role with dry run and confirmation; the audit record shows in the audit log view.
   - Tests: `admin/test/contributor-switch.test.ts` (pattern refused, confirm flow, rendering from fixed responses).
 
-### M8-T19 iOS: types, store and sync for curated entries
-- status: todo
-- owner: ios-engineer (the stronger model, as store and sync tasks are)
-- batch: alone (store and sync)
-- depends: M8-T9
-- implements: ADR 0060; ADR 0025; proposal, Pictures and updates ("the app re-reads shelf beans during sync"); M8-T1's ADR
-- acceptance:
-  - Generated types include `curated` and the other M8 types of the contract.
-  - The cached bean keeps the `curated` group (name, maker, picture id, revision) in a new local schema version with a migration test (`CuratedBeanStoreTests`).
-  - Note (M7-T167, 2026-12-25): this part is built. Local schema version 19 keeps the group (name, maker id, maker, picture id, revision) on `StoredBean`, `apply` and `apiBean()` carry it, and `CuratedBeanStoreTests` has the migration test; no further schema version is needed for the rest of this task.
-  - The pull re-reads a shelf bean when the shelf entry's `curated_revision` is present while the cached bean has no `curated`, absent while it has one, or higher than the cached revision (ADR 0069 point 7; today only beans not cached or not verified are re-read, docs/05 Pull); an equal or lower value changes nothing (`CuratedBeanSyncTests`).
-  - A new picture id replaces the cached picture and the bag's look is made again (ADR 0065) (test). The person's own name and maker (ADR 0058) are never touched (test).
-  - ADR 0025 addendum written. Stands alone (store and sync). Mac: the `ios` job.
-
 ### M8-T20 iOS: show curated entries by precedence
 - status: todo
 - owner: ios-engineer
