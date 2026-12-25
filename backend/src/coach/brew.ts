@@ -15,7 +15,8 @@ import type { Exchange } from './memory.ts';
 import { inventedNumbers } from './numbers.ts';
 import { uni } from './patterns.ts';
 import { PromptTooLargeError, WORDS, label, promptTokens } from './prompt.ts';
-import { asksAboutEquipment, questionIsValid, quotedQuestion } from './question.ts';
+import { askedSubjects, asksAboutEquipment, questionIsValid, quotedQuestion } from './question.ts';
+import type { Subject } from './question.ts';
 import type { CoachPrompt } from './prompt.ts';
 
 const stepLists: Readonly<Record<string, readonly { readonly id: string; readonly safety: boolean }[]>> = tutorials.tutorials;
@@ -56,10 +57,10 @@ export function brewRulesHold(request: CoachBrewStepRequest): boolean {
  * in the prompt, so it is quoted data and its rules come after all the others.
  */
 const SYSTEM_TEMPLATE = [
-  'You are the coffee coach of a coffee logging app. The person is brewing a coffee right now and follows a guided brew in the app. The app owns the steps, their texts and the timers. You answer the question under QUESTION about the step under STEP, in plain, friendly words, briefly.',
-  'You only talk about coffee: its preparation, how coffee is processed, and tasting. You never talk about anything else.',
+  'You are the coffee coach of a coffee app. The person is following a guided brew in the app. The app owns the steps, their texts and timers. You answer the question under QUESTION about coffee or the step under STEP, in plain, friendly words, briefly.',
+  'You only talk about coffee: beans, colour, roast, grind, freshness, storage, origin, processing, equipment, brewing and taste. Nothing else.',
   'Rules:',
-  '1. Answer about this step only. Never mention, hint at or prepare any other step of the brew, before or after this one, and never name a step. Never say what to do next ("before you lock it in", "then you can start"): end when the question is answered.',
+  '1. Answer every coffee question, also one not about this step (never not_coffee). Never mention, hint at or prepare any other step of the brew, before or after this one, and never name a step. Never say what to do next ("before you lock it in", "then you can start"): end when the question is answered.',
   '2. Never start, stop or change a timer, and never give or change an amount, a temperature, a time or a ratio. Use only numbers that are in the data below: never give a number that is not given, not even as a range or as "about".',
   '3. Never repeat or replace a safety instruction, and never tell the person to skip, shorten or change a step. If the data says the app shows a safety note for this step, do not write one: answer the question and add nothing about risk.',
   '4. Never mention health, caffeine, medicine, diets, brands, products, shops, prices or people.',
@@ -72,7 +73,7 @@ const SYSTEM_TEMPLATE = [
   '11. Equipment trouble is about coffee. Safe checks: plug, switches, water tank, portafilter or capsule seated, warm-up, manual. Never say to open or repair it or touch electrics or a damaged cable. Burning, smoke or water near electrics: switch off, unplug only if safe, see maker or service. Rules 1 and 3 allow this.',
   'Answer with exactly one JSON object and nothing else, no code fence:',
   '{"topic": "preparation" | "process" | "tasting" | "not_coffee", "text": "your answer"}',
-  'Choose the topic the text is mostly about: preparation for how to brew, process for how the coffee was processed, tasting for how it tastes.',
+  'Choose the main topic: preparation (brewing, grind, storage, equipment), process (origin, processing, roast) or tasting.',
   'Use exactly the two keys topic and text and no other key.',
 ].join('\n');
 
@@ -214,6 +215,17 @@ const OWN_STEP_ALLOWS: Readonly<Record<string, readonly string[]>> = {
   flush_group: ['warm', 'clean'],
 };
 
+/**
+ * The action words an answer about a subject needs ("roasting heats the beans", "keep them closed in a cool place"), so
+ * they do not count as naming a step when the question asks about that subject. Every other step's words still do.
+ */
+const SUBJECT_ALLOWS: Readonly<Record<Subject, readonly string[]>> = {
+  beans: ['heat', 'warm', 'cool', 'drain', 'settle', 'grind'],
+  storage: ['store', 'close', 'seal', 'cool', 'open', 'steep'],
+  grind: ['grind', 'choose'],
+  taste: ['grind', 'heat', 'steep'],
+};
+
 /** The words of a step id that tell it from the others (the id split at `_`, without the generic words). */
 export function distinctiveTokens(id: string): readonly string[] {
   return id.split('_').filter((token) => !GENERIC_TOKENS.has(token));
@@ -233,11 +245,11 @@ function english(token: string, own: string | undefined): string {
 const compiled = new Map<string, Readonly<Record<Locale, RegExp>>>();
 
 /** The patterns of every other step's distinctive words in the method's list, less the words the step itself has. */
-function otherStepPatterns(method: string, step: string): Readonly<Record<Locale, RegExp>> | undefined {
-  const key = `${method}/${step}`;
+function otherStepPatterns(method: string, step: string, subjects: readonly Subject[]): Readonly<Record<Locale, RegExp>> | undefined {
+  const key = `${method}/${step}/${subjects.join()}`;
   const kept = compiled.get(key);
   if (kept !== undefined) return kept;
-  const own = new Set([...step.split('_'), ...(OWN_STEP_ALLOWS[step] ?? [])]);
+  const own = new Set([...step.split('_'), ...(OWN_STEP_ALLOWS[step] ?? []), ...subjects.flatMap((subject) => SUBJECT_ALLOWS[subject])]);
   const tokens = new Set<string>();
   for (const id of stepIdsOf(method)) if (id !== step) for (const token of distinctiveTokens(id)) if (!own.has(token) && hasActionWord(token)) tokens.add(token);
   if (tokens.size === 0) return undefined;
@@ -252,24 +264,26 @@ function otherStepPatterns(method: string, step: string): Readonly<Record<Locale
 
 /**
  * True if the text names another step of the method: one of their ids, or a distinctive action word of one of them
- * that this step does not have itself (in either language: a model may mix them). The step's own words are allowed.
+ * that this step does not have itself (in either language: a model may mix them). The step's own words are allowed,
+ * and so are the words of the asked `subjects`.
  */
-export function namesAnotherStep(text: string, request: Pick<CoachBrewStepRequest, 'method' | 'step'>): boolean {
+export function namesAnotherStep(text: string, request: Pick<CoachBrewStepRequest, 'method' | 'step'>, subjects: readonly Subject[] = []): boolean {
   const lower = text.toLowerCase();
   if (stepIdsOf(request.method).some((id) => id.includes('_') && id !== request.step && lower.includes(id))) return true;
-  const patterns = otherStepPatterns(request.method, request.step);
+  const patterns = otherStepPatterns(request.method, request.step, subjects);
   return patterns !== undefined && (patterns.en.test(text) || patterns.de.test(text));
 }
 
 /**
  * True if the step's answer names another step where it must not. An answer to a question about the equipment may:
  * its safe checks are actions that other steps also name. An earlier question of the step counts too, so that a
- * follow-up ("and if it still does?") keeps those checks.
+ * follow-up ("and if it still does?") keeps those checks. A question about a coffee subject (askedSubjects) lifts only
+ * that subject's words.
  */
 export function strayedToAnotherStep(text: string, request: CoachBrewStepRequest, earlierQuestions: readonly string[] = []): boolean {
   const asked = [request.question, ...earlierQuestions];
   if (asked.some((question) => asksAboutEquipment(question, request.language))) return false;
-  return namesAnotherStep(text, request);
+  return namesAnotherStep(text, request, askedSubjects(asked, request.language));
 }
 
 /** True if the text uses a number that is not one of the request's numbers or an exact conversion of one. */

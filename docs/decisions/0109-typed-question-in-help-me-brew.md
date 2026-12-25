@@ -120,3 +120,13 @@ A person typed at a brew step that they keep pressing the button on the machine 
 - **Safety steps.** The fixed safety text of a step is the app's and is unchanged.
 - **Quality cases.** Equipment cases in English and German are in the brew case set; a refusal fails them. No live model run was made with this change, so how the model follows rule 11 is not yet measured; the next paid run of the case set and the dev check have to show it.
 - **Nothing is kept.** As before: the question is not logged or stored.
+
+## Addendum 2026-12-25: every coffee question is answered (issue #920)
+
+At a brew step the owner asked what colour the beans should be and got the not-about-coffee line: the rules said "answer about this step only", so the model filed a general coffee question under `not_coffee`. This changes the brew prompt rules of this ADR:
+
+- Every question about coffee (beans, colour, roast, grind, freshness, storage, origin, processing, equipment, preparation, taste) gets a short answer, also when it is not about the current step.
+- Unchanged: no other step is named or prepared, no amount or timer is changed, the number and safety rules, no health, brands, shops or people, and `not_coffee` for off-topic, health, personal details and orders.
+- The `other_step` check: a question that names a coffee subject (beans, storage, grind, taste; a word list per language, `askedSubjects` in `question.ts`) lifts only the action words that subject needs (`SUBJECT_ALLOWS` in `brew.ts`), for example "heat" for a roast question or "store" and "close" for a storage question. All other steps' words are still dropped. As with equipment, an earlier question of the step counts too.
+- Limit of the word lists: a coffee question they do not know keeps the full check, so an answer that uses another step's action word is dropped and retried as before.
+- No change to the contract, the input bounds, the output cap, the credits or the limits.

@@ -73,3 +73,30 @@ const EQUIPMENT: Readonly<Record<Locale, RegExp>> = {
 export function asksAboutEquipment(question: string, language: Locale): boolean {
   return EQUIPMENT[language].test(question);
 }
+
+/** The coffee subjects a question can ask about, beyond the step itself. */
+export type Subject = 'beans' | 'storage' | 'grind' | 'taste';
+
+const SUBJECTS: Readonly<Record<Subject, Readonly<Record<Locale, RegExp>>>> = {
+  beans: {
+    en: uni(/\b(?:beans?|colou?r|roast\w*|origins?|process(?:ed|ing)|washed|natural|variet\w+|arabica|robusta)\b/iu),
+    de: uni(/\b(?:\w*bohnen?|\w*farbe|\w*röst\w*|herkunft|anbau\w*|\w*aufbereit\w*|gewaschen\w*|sorten?|arabica|robusta)\b/iu),
+  },
+  storage: {
+    en: uni(/\b(?:stor(?:e|ed|ing|age)|fresh\w*|stale|keep\w* (?:\w+ ){0,3}?(?:beans?|coffee))\b/iu),
+    de: uni(/\b(?:\w*lager\w*|\w*aufbewahr\w*|bewahr\w*|\w*frisch\w*|haltbar\w*)\b/iu),
+  },
+  grind: {
+    en: uni(/\b(?:grind\w*|ground)\b/iu),
+    de: uni(/\b(?:\w*mahl\w*)\b/iu),
+  },
+  taste: {
+    en: uni(/\b(?:tast\w+|flavou?r\w*|sour|bitter\w*|aroma\w*)\b/iu),
+    de: uni(/\b(?:\w*schmeck\w*|\w*geschmack\w*|sauer|bitter\w*|\w*aroma\w*)\b/iu),
+  },
+};
+
+/** The coffee subjects the questions name, in the request's language, in a fixed order. */
+export function askedSubjects(questions: readonly string[], language: Locale): Subject[] {
+  return (Object.keys(SUBJECTS) as Subject[]).filter((subject) => questions.some((question) => SUBJECTS[subject][language].test(question)));
+}
