@@ -1,9 +1,9 @@
 // Plausibility thresholds (GET /admin/thresholds, POST /admin/thresholds with its dry run;
 // ADR 0048). One card per setting with its value and bounds. The value is changed with minus and
-// plus buttons in the setting's own step (from audit/v8/audit.json), clamped to the bounds the
+// plus buttons in the setting's own step (from audit/v9/audit.json), clamped to the bounds the
 // server sent, and a reason chosen from a short closed list. Review opens the shared confirm
 // flow. The nightly run does not read stored values yet (M4-T51), so a change has no effect on its results until then; the copy says so.
-import audit from '../../../contracts/audit/v8/audit.json';
+import audit from '../../../contracts/audit/v9/audit.json';
 import type { AdminApi, DryRun, Threshold } from '../api.ts';
 import { el } from '../dom.ts';
 import { label } from '../labels.ts';

@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.19.0
+  version: 0.20.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -41,10 +41,10 @@ info:
     (invariant 4), else the server leaves both out; its free text is the curated text and catalogue
     text already named above (plus the CoffeeDB coffee and roaster name of AdminCoffeeDbText), response
     only. Every other string is an id
-    from contracts/audit/v8/audit.json (or an API enum of contracts/openapi.yaml,
+    from contracts/audit/v9/audit.json (or an API enum of contracts/openapi.yaml,
     or a vocabulary id bound by x-vocabulary),
     a server-generated id or other value with an anchored pattern, or a
-    timestamp. Rules for this file are in contracts/README.md, "The admin API".
+    timestamp. Rules for this file are in contracts/README.md, "The admin API". 0.20.0 (M8-T41, ADR 0118 point 13): an admin uploads their own photo of the package to a curated entry (POST /admin/curated_entries/{entry_id}/photos, then .../photos/{photo_id}/complete with expected_revision only); audit/v9 adds the decision curated_picture_uploaded.
 
 security:
   - bearerAuth: []
@@ -2108,6 +2108,102 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /admin/curated_entries/{entry_id}/photos:
+    post:
+      operationId: adminCreateCuratedPhoto
+      summary: A presigned POST for the admin's own photo of the package (ADR 0118 point 13).
+      description: >-
+        Like POST /admin/tutorials/{method_id}/photos: a server-generated
+        photo_id (a new ULID for every upload) and a presigned S3 POST for one
+        JPEG, exact key uploads/operator/<photo_id>.jpg, Content-Type
+        image/jpeg, size 1 byte to 8 MiB, enforced by the POST policy
+        (multipart/form-data); the target expires after 10 minutes. The page has
+        already made the picture a JPEG with a long edge of at most 1600 pixels
+        and at most 1 MiB. Only for a coffee that has a curated entry (a saved
+        draft); a CoffeeDB coffee cannot have one. A retry of the same upload
+        sends the photo_id issued before and gets a new target for it.
+        Own-record write: no dry run (ADMIN_OWN_RECORD_WRITES); changes nothing
+        in the entry until complete.
+      parameters:
+        - $ref: '#/components/parameters/EntryIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CuratedPhotoRequest'
+      responses:
+        '201':
+          description: The photo id and the presigned POST for its upload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapturePhotoUpload'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The photo_id belongs to a photo that is already complete.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/curated_entries/{entry_id}/photos/{photo_id}/complete:
+    post:
+      operationId: adminCompleteCuratedPhoto
+      summary: Finish a package photo upload and set it as the draft's picture (ADR 0118 point 13).
+      description: >-
+        Call after the presigned POST. The server checks that the object exists
+        and is a JPEG with a long edge of at most 1600 pixels, strips all
+        metadata (EXIF, GPS, maker notes) with the existing rewriter, checks
+        that the stripped copy is at most 1 MiB, and writes only that copy under
+        catalogue/<new image id>.jpg (never the raw object). Only then the new
+        image id (not the photo_id) becomes the draft's image_id and the
+        entry's revision goes up by one. The published picture changes only on
+        publish (POST /admin/curated_publications). expected_revision must
+        equal the entry's revision. A repeat of a completion that already
+        applied changes nothing and answers 200 with the entry as it is,
+        whatever expected_revision says. Every refusal stores nothing and
+        leaves the entry as it was. 404 for an unknown entry, or a photo_id not
+        issued for this entry. Own-record write: no dry run
+        (ADMIN_OWN_RECORD_WRITES). Audit: subject kind bean, decision
+        curated_picture_uploaded.
+      parameters:
+        - $ref: '#/components/parameters/EntryIdPath'
+        - $ref: '#/components/parameters/PhotoIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CuratedPhotoCompletion'
+      responses:
+        '200':
+          description: The entry as it is now, with the new draft picture.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCuratedEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            The revision is stale, there is no uploaded object for this photo,
+            it is not a JPEG, its long edge is over 1600 pixels, or it is over
+            1 MiB after stripping. Nothing was stored or changed.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /admin/curated_entries/{entry_id}/capture_picture:
     post:
       operationId: adminChooseCapturePicture
@@ -3098,7 +3194,7 @@ components:
     ThresholdValue:
       description: >-
         A threshold value. The bounds here span every setting; each setting has
-        its own bounds in audit/v8/audit.json settings, and the server answers
+        its own bounds in audit/v9/audit.json settings, and the server answers
         400 outside them.
       type: integer
       x-audit-settings-range: true
@@ -3143,7 +3239,7 @@ components:
         - production
 
     Actor:
-      description: Closed list audit/v8/audit.json actors.
+      description: Closed list audit/v9/audit.json actors.
       type: string
       x-audit-list: actors
       enum:
@@ -3154,7 +3250,7 @@ components:
         - operator
 
     Process:
-      description: Closed list audit/v8/audit.json processes.
+      description: Closed list audit/v9/audit.json processes.
       type: string
       x-audit-list: processes
       enum:
@@ -3173,7 +3269,7 @@ components:
         - tutorials
 
     SubjectKind:
-      description: Closed list audit/v8/audit.json subject_kinds.
+      description: Closed list audit/v9/audit.json subject_kinds.
       type: string
       x-audit-list: subject_kinds
       enum:
@@ -3192,7 +3288,7 @@ components:
         - editorial_list
 
     Mode:
-      description: Closed list audit/v8/audit.json modes.
+      description: Closed list audit/v9/audit.json modes.
       type: string
       x-audit-list: modes
       enum:
@@ -3200,7 +3296,7 @@ components:
         - proposed
 
     Decision:
-      description: Closed list audit/v8/audit.json decisions.
+      description: Closed list audit/v9/audit.json decisions.
       type: string
       x-audit-list: decisions
       enum:
@@ -3251,9 +3347,10 @@ components:
         - editorial_list_saved
         - editorial_list_published
         - editorial_list_unpublished
+        - curated_picture_uploaded
 
     Reason:
-      description: Closed list audit/v8/audit.json reasons.
+      description: Closed list audit/v9/audit.json reasons.
       type: string
       x-audit-list: reasons
       enum:
@@ -3291,7 +3388,7 @@ components:
         - budget_stopped
 
     BeanState:
-      description: Closed list audit/v8/audit.json bean_states.
+      description: Closed list audit/v9/audit.json bean_states.
       type: string
       x-audit-list: bean_states
       enum:
@@ -3300,7 +3397,7 @@ components:
         - blocked
 
     PlacementKind:
-      description: Closed list audit/v8/audit.json placement_kinds.
+      description: Closed list audit/v9/audit.json placement_kinds.
       type: string
       x-audit-list: placement_kinds
       enum:
@@ -3308,7 +3405,7 @@ components:
         - affiliate
 
     FeedbackTopic:
-      description: Closed list audit/v8/audit.json feedback_topics.
+      description: Closed list audit/v9/audit.json feedback_topics.
       type: string
       x-audit-list: feedback_topics
       enum:
@@ -3318,7 +3415,7 @@ components:
         - other
 
     SettingId:
-      description: Closed list audit/v8/audit.json settings, the plausibility thresholds the operator may change.
+      description: Closed list audit/v9/audit.json settings, the plausibility thresholds the operator may change.
       type: string
       x-audit-list: settings
       enum:
@@ -3330,7 +3427,7 @@ components:
         - straight_lining_min_brews
 
     Counts:
-      description: Non-negative whole numbers by closed key (audit/v8/audit.json count_keys); every key is optional.
+      description: Non-negative whole numbers by closed key (audit/v9/audit.json count_keys); every key is optional.
       type: object
       additionalProperties: false
       x-audit-keys: count_keys
@@ -5079,7 +5176,7 @@ components:
     # ---- Shop capture (ADR 0088, M11-T3, M11-T25) ----
 
     ShopKind:
-      description: Closed list audit/v8/audit.json shop_kinds. The kind of shop; never a name, address or place.
+      description: Closed list audit/v9/audit.json shop_kinds. The kind of shop; never a name, address or place.
       type: string
       x-audit-list: shop_kinds
       enum:
@@ -5438,7 +5535,7 @@ components:
           $ref: '#/components/schemas/ConfirmationId'
 
     ChainId:
-      description: Closed list audit/v8/audit.json chains (ADR 0088 addendum 5). A chain, never a shop name or place.
+      description: Closed list audit/v9/audit.json chains (ADR 0088 addendum 5). A chain, never a shop name or place.
       type: string
       x-audit-list: chains
       enum:
@@ -5824,6 +5921,24 @@ components:
         photo_id:
           description: The photo_id the server issued earlier for this upload, to retry it; absent for a new photo.
           $ref: '#/components/schemas/Id'
+
+    CuratedPhotoRequest:
+      description: Asks for an upload target for one package photo.
+      type: object
+      additionalProperties: false
+      properties:
+        photo_id:
+          description: The photo_id the server issued earlier for this upload, to retry it; absent for a new photo.
+          $ref: '#/components/schemas/Id'
+
+    CuratedPhotoCompletion:
+      description: Finish the upload of the package photo named in the path.
+      type: object
+      additionalProperties: false
+      required: [expected_revision]
+      properties:
+        expected_revision:
+          $ref: '#/components/schemas/Revision'
 
     TutorialPublication:
       description: Publish the draft of the method named in the path.

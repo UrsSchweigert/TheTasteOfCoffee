@@ -1645,16 +1645,6 @@ Order: T30, T41 (contract), T31, T32, T42 (backend), T33, T43 (infra), T34 to T3
 - acceptance:
   - From the Contributions view a pending submission opens with its photos, picks and typed text as text only; "Accept" opens the form of M8-T36 with the picture chosen from its photos (ADR 0069 point 6); "Reject" asks for a reason; both dry run then confirm, and the audit view shows the record (`admin/test/review-queue.test.ts`).
 
-### M8-T41 Contract: upload a package photo to a curated entry
-- status: todo
-- owner: contract-keeper
-- batch: alone (contract)
-- depends: M8-T30
-- implements: ADR 0118 point 13
-- acceptance:
-  - `contracts/admin.openapi.yaml` gains `POST /admin/curated_entries/{entry_id}/photos` (presigned upload, as `adminCreateTutorialPhoto`) and `POST .../photos/{photo_id}/complete` with `expected_revision` only, answering the entry; 404 unknown entry, 409 stale revision, no upload, not a JPEG, over 1600 px or over 1 MiB.
-  - A new audit list version adds `curated_picture_uploaded`; no published version is edited. No string field other than ids (lint). Generated types updated; the operations are listed as contract-only until M8-T42 and T43.
-
 ### M8-T42 Backend: store an uploaded package photo
 - status: todo
 - owner: backend-engineer
