@@ -7,8 +7,8 @@ extension ShopBagInfo {
     init(bean: API.Bean) {
         self.init(
             attributes: ShopAttributes(bean: bean),
-            name: bean.curated?.name ?? bean.catalogueCoffee?.name ?? bean.openFoodFacts?.name,
-            maker: bean.curated?.maker ?? bean.roaster?.name ?? bean.openFoodFacts?.brand
+            name: bean.catalogueCoffee?.name ?? bean.curated?.name ?? bean.openFoodFacts?.name,
+            maker: bean.roaster?.name ?? bean.curated?.maker ?? bean.openFoodFacts?.brand
         )
     }
 

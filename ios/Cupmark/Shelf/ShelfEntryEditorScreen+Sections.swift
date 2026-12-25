@@ -90,6 +90,10 @@ extension ShelfEntryEditorScreen {
                 if let photos {
                     BagPhotosSection(model: photos)
                 }
+                // A coffee of the curated database can be reported (ADR 0069 point 9): the feedback screen on `problem`.
+                if model.bean.isCuratedEntry {
+                    curatedReportSection
+                }
             } else {
                 // The bag's own characteristics, editable with brews or without (M2-T104, ADR 0052).
                 if model.canEditAttributes {
@@ -112,5 +116,28 @@ extension ShelfEntryEditorScreen {
             }
             ShelfEntryBagSection(model: model, vocabulary: vocabulary, language: language)
         }
+    }
+
+    /// "Report a problem with this entry" of a curated coffee: opens the feedback screen with the topic `problem` and a
+    /// hint to name the coffee, as the request carries no bean id (ADR 0069 point 9).
+    var curatedReportSection: some View {
+        Section {
+            Button {
+                isReportingEntry = true
+            } label: {
+                Label {
+                    Text(L10n.curatedReport)
+                        .foregroundStyle(Theme.textPrimary)
+                } icon: {
+                    ThemeGlyph(Theme.Icon.warning)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .minimumTapTarget()
+            }
+            .accessibilityHint(Text(L10n.curatedReportHint))
+            .accessibilityIdentifier("curated-report")
+        }
+        .surfaceRow()
     }
 }

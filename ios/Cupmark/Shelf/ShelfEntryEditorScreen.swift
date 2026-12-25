@@ -50,6 +50,8 @@ struct ShelfEntryEditorScreen: View {
     @State var isMovingBrews = false
     /// The line after a move, with "Show bag"; nil once it has gone.
     @State var moved: MoveResult?
+    /// The feedback screen of "Report a problem with this entry" is open (ADR 0069 point 9).
+    @State var isReportingEntry = false
     @Environment(\.rootNavigationPath) var rootPath
     @State var swipeClock = ShelfDragClock()
     /// The own name and maker are being edited (M2-T128).
@@ -180,6 +182,10 @@ struct ShelfEntryEditorScreen: View {
                     moved = result
                 }
             }
+        }
+        // "Report a problem with this entry" of a curated coffee (ADR 0069 point 9).
+        .navigationDestination(isPresented: $isReportingEntry) {
+            FeedbackDestination(vocabulary: vocabulary, language: language, reportsEntry: true)
         }
         .moveToast($moved) { bagID in
             rootPath?.wrappedValue.append(ShelfEntryRoute(localID: bagID))

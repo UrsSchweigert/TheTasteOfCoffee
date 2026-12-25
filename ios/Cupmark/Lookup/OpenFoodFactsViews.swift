@@ -9,6 +9,8 @@ typealias CatalogueImageLoader = @MainActor (API.Id) async -> Data?
 struct CatalogueImageView: View {
     let imageID: API.Id
     let load: CatalogueImageLoader
+    /// What VoiceOver reads for the picture: by default the Open Food Facts photo.
+    var accessibilityLabel: LocalizedStringKey = L10n.openFoodFactsImageAccessibility
     @State private var image: UIImage? = nil
     @State private var failed = false
 
@@ -19,7 +21,7 @@ struct CatalogueImageView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(maxHeight: 240)
-                    .accessibilityLabel(Text(L10n.openFoodFactsImageAccessibility))
+                    .accessibilityLabel(Text(accessibilityLabel))
             } else if !failed {
                 ProgressView()
                     .accessibilityLabel(Text(L10n.openFoodFactsImageLoading))
@@ -92,6 +94,39 @@ struct OpenFoodFactsSection<Lead: View>: View {
             }
         } header: {
             ThemeBeanFormHeader(title: title, singleLine: true, titleStyle: titleStyle)
+        }
+        .surfaceRow()
+    }
+}
+
+/// The published curated entry of a bean (ADR 0069): its picture, name and maker, put together by the Mokiva Team.
+/// Name and maker are response-only text an admin published (`x-free-text-from: curated`): shown with `Text(verbatim:)`,
+/// never translated, never read as a localisation key or Markdown, never sent back or logged.
+struct CuratedEntrySection: View {
+    let curated: API.BeanCurated
+    let loadImage: CatalogueImageLoader
+
+    var body: some View {
+        Section {
+            if let imageID = curated.imageId {
+                CatalogueImageView(imageID: imageID, load: loadImage, accessibilityLabel: L10n.curatedImageAccessibility)
+            }
+            LabeledContent {
+                Text(verbatim: curated.name)
+                    .multilineTextAlignment(.trailing)
+            } label: {
+                Text(L10n.curatedName)
+            }
+            .accessibilityIdentifier("curated-name")
+            LabeledContent {
+                Text(verbatim: curated.maker)
+                    .multilineTextAlignment(.trailing)
+            } label: {
+                Text(L10n.curatedMaker)
+            }
+            .accessibilityIdentifier("curated-maker")
+        } header: {
+            ThemeBeanFormHeader(title: L10n.curatedHeader, singleLine: true)
         }
         .surfaceRow()
     }

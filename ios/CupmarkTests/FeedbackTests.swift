@@ -181,6 +181,27 @@ final class FeedbackTests: XCTestCase {
         XCTAssertEqual(model.status, .editing, "typing again leaves the result message")
     }
 
+    /// "Report a problem with this entry" on a curated coffee's bag screen (ADR 0069 point 9): the topic starts on
+    /// `problem` and goes back to it after a send; the request carries only the picks and the typed message.
+    func testAReportOfACuratedEntryStartsOnProblemAndReturnsToIt() async throws {
+        XCTAssertFalse(makeModel().reportsEntry)
+        XCTAssertNotEqual(FeedbackModel.defaultTopic, .problem, "a plain feedback does not start on problem")
+        let sender = FakeSender()
+        let model = FeedbackModel(sender: sender, appVersion: "1.2.3", reportsEntry: true)
+        XCTAssertTrue(model.reportsEntry)
+        XCTAssertEqual(model.topic, .problem)
+
+        model.message = "Test Lot by Test Roasters: the roast level is wrong"
+        await model.send()
+
+        XCTAssertEqual(model.status, .sent)
+        let request = try XCTUnwrap(sender.sent.first)
+        XCTAssertEqual(request.topic, .problem)
+        XCTAssertEqual(model.topic, .problem, "a second report starts on problem again")
+        let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: try JSONEncoder().encode(request)) as? [String: Any])
+        XCTAssertEqual(Set(body.keys), ["vocabulary_version", "topic", "app_version", "message"])
+    }
+
     func testTheDailyLimitKeepsTheTextAndReadsRetryAfter() async {
         let sender = FakeSender { .dailyLimit(retryAfterSeconds: 7_200) }
         let model = makeModel(sender)

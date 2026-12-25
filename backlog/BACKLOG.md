@@ -1509,20 +1509,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - A view that takes a user code, normalised first as ADR 0069 point 4 says (upper case, I and L to 1, O to 0, no spaces or hyphens; only the code's pattern is accepted), shows that account's role and consent state (`GET /admin/contributors/{contributor_code}`), and gives or takes back the role with dry run and confirmation; the audit record shows in the audit log view.
   - Tests: `admin/test/contributor-switch.test.ts` (pattern refused, confirm flow, rendering from fixed responses).
 
-### M8-T20 iOS: show curated entries by precedence
-- status: todo
-- owner: ios-engineer
-- batch: ios-1
-- depends: M8-T19
-- implements: ADR 0060; ADR 0061 addendum of 2026-12-04; proposal, Data model and precedence; M8-T1's ADR
-- acceptance:
-  - Note (M7-T167, 2026-12-25): `ShelfBeanSummary` already reads the kept curated name and maker in this order (own, CoffeeDB, curated, Open Food Facts), with tests in `CuratedBeanStoreTests`; this task keeps the picture, the properties, the report entry, the credit and the UI test.
-  - Name and maker on the shelf, the lists, the bag screen and the brew screens: the person's own (ADR 0058), then CoffeeDB, then curated, then Open Food Facts. Properties: the bag's override (ADR 0052), the CoffeeDB mapping, the operator's, the person's picks. Picture: the own label photo, then curated, then the Open Food Facts copy. Unit tests per field (`CuratedPrecedenceTests`).
-  - Curated text is shown with `Text(verbatim:)` and not translated.
-  - A curated coffee's bag screen has "Report a problem with this entry", which opens the feedback screen with the topic `problem` and a hint to name the coffee (ADR 0069 point 9) (test).
-  - The Open Food Facts credit for a bean is shown only while a field of its `open_food_facts` group is shown (test).
-  - UI test `CuratedEntryUITests.testACuratedNameMakerAndPictureShowOnTheShelfAndTheBagScreen` with a fixture launch argument. Strings en and de. Mac: the batch's UI run (smoke set, ADR 0075).
-
 ### M8-T21 iOS: the user code in Settings
 - status: todo
 - owner: ios-engineer

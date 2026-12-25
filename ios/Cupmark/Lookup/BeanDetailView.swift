@@ -26,7 +26,8 @@ extension BeanAttributeSource {
 
 /// F1 step 2: a catalogue bean. Its verified state, its attributes (the operator's value wins
 /// over a picked one) and, if present, its catalogue coffee and roaster from CoffeeDB with their credits (M7-T16), else
-/// its Open Food Facts name, brand and image (credited on the Sources page of Settings). Read-only.
+/// its published curated entry (ADR 0069) and the Open Food Facts name, brand and image that nothing before them gives
+/// (credited on the Sources page of Settings). Read-only.
 struct BeanDetailView: View {
     let bean: API.Bean
     let vocabulary: VocabularyStore
@@ -66,8 +67,15 @@ struct BeanDetailView: View {
             // and roaster with the credits (M7-T16) and no Open Food Facts text.
             if bean.catalogueCoffee != nil || bean.roaster != nil {
                 CatalogueRecordSection(record: CatalogueRecord(bean: bean, locale: BeanEntryScreen.locale(for: language)))
-            } else if let product = bean.openFoodFacts {
-                OpenFoodFactsSection(product: product, loadImage: loadImage)
+            } else {
+                // The published curated entry comes before Open Food Facts (ADR 0069 point 2); Open Food Facts shows only
+                // the fields nothing before it gives, with its credit, and nothing (no credit) when it gives none.
+                if CuratedPrecedence.showsCuratedEntry(bean), let curated = bean.curated {
+                    CuratedEntrySection(curated: curated, loadImage: loadImage)
+                }
+                if let product = CuratedPrecedence(bean: bean).shownOpenFoodFacts(of: bean) {
+                    OpenFoodFactsSection(product: product, loadImage: loadImage)
+                }
             }
 
             Section {
