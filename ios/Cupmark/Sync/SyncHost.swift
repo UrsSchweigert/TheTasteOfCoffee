@@ -119,7 +119,11 @@ final class SyncHost {
             makeStore: { account in
                 // The lawyer preview's build switch reaches the sync here, and only here (ADR 0112 point 8).
                 let store = try AccountStore.open(for: account, previewSwitch: .live)
-                // The kept looks of CoffeeDB pictures: on in Debug and TestFlight builds only (M14-T59).
+                // The kept looks of CoffeeDB pictures. While they are off, a folder an earlier test build filled is removed,
+                // so that no look stays past its 24 hours.
+                if !CatalogueBagLookCache.keepsLooksInTheApp {
+                    CatalogueBagLookCache.removeAll()
+                }
                 store.catalogueBagLooks = CatalogueBagLookCache.live
                 return store
             },

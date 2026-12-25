@@ -695,7 +695,6 @@ test('the writes of the screens and the store families write apart, not in the s
     'Store/AccountStore+BrewPhotos.swift': ['func addBrewPhoto(to brew', 'func addBrewPhoto(toBrewsWithLocalIDs', 'func deleteBrewPhoto(localID', 'func sweepBrewPhotos('],
     'Store/AccountStore+PendingBeans.swift': ['func addOfflineBean(', 'func editQueuedLabelPhoto(', 'func dropQueuedLabelPhoto('],
     'Store/SyncIssues.swift': ['func discard('],
-    'Settings/TestData/TestDataSeeder.swift': ['func addTestData(', 'func removeTestData('],
     'Brew/BrewFormModel.swift': ['func save() -> UUID?'],
     'Shelf/ShelfEntryEditorModel.swift': ['private func commit(', { signature: 'private func change(', update: true }],
   };
@@ -813,4 +812,62 @@ test('the sync engine and the pull are actors of their own, not on the main acto
   const sample = '@MainActor\nfinal class SyncEngine {\n}';
   const found = sample.match(declaration);
   assert.ok(found && /@MainActor/.test(sample.slice(0, sample.indexOf(found[0]) + found[0].length)));
+});
+
+// ---- A store build has no hidden test tools (ADR 0091) ----
+
+// App Review's install has a sandbox receipt, like TestFlight's, so the receipt cannot keep anything from a reviewer.
+const RECEIPT_READ = /sandboxReceipt|appStoreReceiptURL|\bAppTransaction\b/;
+const TEST_TOOL = /\bTestData(?:Gate|Screen|Model|Plan)\b|OfferPreview|\bofferPreview\b|PreviewEntitlementProvider|MarketingBags|HighlightBulkTest|BagLookLog|BagLookDiagnostics|TapGesture\s*\(\s*count:\s*3\b/;
+
+// The two build switches of the sharing screens read the receipt and are not test tools; whether they may stay in the
+// submitted binary is open (M6-T3). Nothing may be added here without that decision, and a file that stops reading the
+// receipt leaves the list.
+const RECEIPT_READERS = ['ios/Cupmark/Sharing/LawyerPreviewConsent.swift', 'ios/Cupmark/Sharing/SharingAlwaysOn.swift'];
+
+/** The lines of `source` that a Release build compiles (not inside `#if DEBUG`), without comments; strings stay. */
+function releaseLines(source) {
+  const { masked, strings } = lexSwift(source);
+  const code = source.split('');
+  for (let k = 0; k < code.length; k += 1) {
+    if (masked[k] === ' ' && code[k] !== '\n' && !strings.some(([from, to]) => from <= k && k < to)) code[k] = ' ';
+  }
+  const stack = [];
+  return code.join('').split('\n').filter((line) => {
+    const directive = /^\s*#(if|elseif|else|endif)\b\s*(.*?)\s*$/.exec(line);
+    if (!directive) return !stack.some((frame) => frame.debug && !frame.inElse);
+    const [, kind, condition] = directive;
+    if (kind === 'if') stack.push({ debug: condition === 'DEBUG', inElse: false });
+    else if (kind === 'endif') stack.pop();
+    else if (stack.length > 0) stack.at(-1).inElse = true;
+    return false;
+  });
+}
+
+const inRelease = (source, pattern) => releaseLines(source).some((line) => pattern.test(line));
+const appSwift = () => filesUnder('ios/Cupmark').filter((file) => file.endsWith('.swift'));
+const read = (file) => readFileSync(join(repoRoot, file), 'utf8');
+
+test('no code of a Release build reads the receipt to open a feature', () => {
+  assert.deepEqual(appSwift().filter((file) => inRelease(read(file), RECEIPT_READ)).sort(), RECEIPT_READERS);
+});
+
+test('a Release build has no Test data row, no offer preview and no triple-tap switch', () => {
+  assert.deepEqual(appSwift().filter((file) => inRelease(read(file), TEST_TOOL)), []);
+  const catalogue = JSON.parse(read('ios/Cupmark/Localizable.xcstrings'));
+  const keys = Object.keys(catalogue.strings).filter((key) => /^(test_data\.|preview\.|settings\.test_data)/.test(key));
+  assert.deepEqual(keys, []);
+});
+
+test('the test-tool checks catch a fixture, and let Debug code and comments through', () => {
+  const gate = 'let open = Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"';
+  assert.ok(inRelease(gate, RECEIPT_READ));
+  assert.ok(inRelease('let name = "sandboxReceipt"', RECEIPT_READ), 'the name in a string counts');
+  assert.ok(inRelease(`#if DEBUG\nlet a = 1\n#else\n${gate}\n#endif`, RECEIPT_READ), 'the #else of DEBUG is Release');
+  assert.ok(inRelease(`#if !DEBUG\n${gate}\n#endif`, RECEIPT_READ));
+  assert.ok(!inRelease(`#if DEBUG\n${gate}\n#endif`, RECEIPT_READ));
+  assert.ok(!inRelease('// sandboxReceipt\n/* appStoreReceiptURL */', RECEIPT_READ));
+  assert.ok(inRelease('title.onTapGesture(count: 3) { show() }', TEST_TOOL));
+  assert.ok(inRelease('TestDataScreen(store: store)', TEST_TOOL));
+  assert.ok(!inRelease('case testData = "test_data"', TEST_TOOL), 'the local-only tag stays');
 });

@@ -68,8 +68,6 @@ enum SettingsRow: CaseIterable, Hashable, Sendable {
     case feedback
     /// "Rate Mokiva" (M4-T58): the App Store's write-review page, for everyone; only while the app has an App Store id.
     case rateApp
-    /// "Test data" (M7-T144), only in a TestFlight, sandbox or Debug build (`TestDataGate`).
-    case testData
 }
 
 /// Which row stands in which group, in the order of the screen; pure, so a test lists the rows before and after.
@@ -88,7 +86,7 @@ enum SettingsLayout {
     /// rows are the ones the app had.
     static func rows(in group: SettingsGroup, previewSwitch: LawyerPreviewConsent) -> [SettingsRow] {
         switch group {
-        case .yourData: return [.methods, .nearby, .photoBackup, .freshnessReminders, .export, .localData, .testData]
+        case .yourData: return [.methods, .nearby, .photoBackup, .freshnessReminders, .export, .localData]
         case .privacy:
             if previewSwitch.isOn {
                 return [.consent, .coach, .notes, .signOut, .deleteAccount]

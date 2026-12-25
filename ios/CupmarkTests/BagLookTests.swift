@@ -485,7 +485,6 @@ final class BagLookPictureTests: XCTestCase {
         }
         let record = try XCTUnwrap(run.record, "a look, not nil")
         XCTAssertEqual(record.fallback, true)
-        XCTAssertEqual(BagLookDiagnostics.kind(of: record), .fallback)
         XCTAssertNotNil(record.label)
     }
 
@@ -702,30 +701,30 @@ final class BagLookLibraryTests: XCTestCase {
     func testAMakeThatCannotRunIsTriedAgainOnlyAfterThePauseAndStopsAfterThree() async throws {
         let store = try makeStore()
         let entry = try bagWithBrokenPhoto(in: store)
-        let diagnostics = BagLookDiagnostics()
         let clock = LibraryClock()
         let library = BagLookLibrary(
             store: store,
             files: looks,
             maker: .app(vision: store.packageVision),
-            now: { clock.now },
-            diagnostics: diagnostics
+            now: { clock.now }
         )
         let pause = BagLookLibrary.loadRetryPause + 1
+        // The maker's runs that could not run, of the bag's one picture.
+        func tries() -> Int { library.couldNotRunCount.values.reduce(0, +) }
 
         await refresh(library, entry.localID)
-        XCTAssertEqual(diagnostics.couldNotRun, 1)
+        XCTAssertEqual(tries(), 1)
         await refresh(library, entry.localID)
-        XCTAssertEqual(diagnostics.couldNotRun, 1, "held back by the pause")
+        XCTAssertEqual(tries(), 1, "held back by the pause")
 
         clock.now = clock.now.addingTimeInterval(pause)
         await refresh(library, entry.localID)
-        XCTAssertEqual(diagnostics.couldNotRun, 2, "tried again after the pause")
+        XCTAssertEqual(tries(), 2, "tried again after the pause")
 
         library.retryFailed()
         clock.now = clock.now.addingTimeInterval(pause)
         await refresh(library, entry.localID)
-        XCTAssertEqual(diagnostics.couldNotRun, 3, "the retry between does not reset the count")
+        XCTAssertEqual(tries(), 3, "the retry between does not reset the count")
         XCTAssertNil(library.look(of: entry.localID), "the stock bag")
 
         // Given up for the session: no further maker run, after a retry, after the pause, or without either.
@@ -733,8 +732,7 @@ final class BagLookLibraryTests: XCTestCase {
         clock.now = clock.now.addingTimeInterval(pause)
         await refresh(library, entry.localID)
         await refresh(library, entry.localID)
-        XCTAssertEqual(diagnostics.couldNotRun, 3, "given up: the maker does not run again")
-        XCTAssertEqual(diagnostics.lastStage, .decode)
+        XCTAssertEqual(tries(), 3, "given up: the maker does not run again")
         XCTAssertNil(library.look(of: entry.localID))
     }
 

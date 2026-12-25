@@ -201,7 +201,7 @@ final class RollbackPinTests: XCTestCase {
         try store.savePrivateNote("Recipe note", for: .recipe(syncedRecipe.localID), entitlement: Self.paid, at: Self.start)
         try store.savePrivateNote("Brew note", for: .brew(syncedBrew.localID), entitlement: Self.paid, at: Self.start)
         try store.setOwnTexts(name: "My bag", maker: "My roaster", for: current)
-        try store.addTestData(now: Self.start, calendar: try StoreFixtures.calendar("Europe/Berlin"))
+        try LocalOnlyFixtures.addMarkedBags(to: store)
 
         try FileManager.default.createDirectory(at: bagPhotos.directory, withIntermediateDirectories: true)
         for entry in [current, finished, refused, scannedEntry] {
@@ -691,23 +691,6 @@ final class RollbackPinTests: XCTestCase {
     func testClearSyncCursors() async throws {
         try await pin("clearSyncCursors") { world, _ in
             try world.store.clearSyncCursors()
-        }
-    }
-
-    // MARK: - TestDataSeeder (local-only marks)
-
-    func testRemoveTestData() async throws {
-        try await pin("removeTestData") { world, _ in
-            try world.store.removeTestData()
-        }
-    }
-
-    func testAddTestData() async throws {
-        let removeFirst: (RollbackWorld) throws -> Void = { world in
-            try world.store.removeTestData()
-        }
-        try await pin("addTestData", prepare: removeFirst) { world, _ in
-            try world.store.addTestData(now: Self.start, calendar: try StoreFixtures.calendar("Europe/Berlin"))
         }
     }
 

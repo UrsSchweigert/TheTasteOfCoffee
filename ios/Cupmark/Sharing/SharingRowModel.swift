@@ -8,9 +8,6 @@ import Observation
 /// - both on, the opt-out not offered (free, the trial, expired): the explanation and "View plans", no switch.
 /// If the server refuses a stored opt-out (403 `entitlement_required`), the sync clears it and says the opt-out is not
 /// offered, so the switch snaps back and the explanation shows.
-///
-/// The hidden offer preview shows the other tier on the screen only: its switch changes this model's own state and
-/// never the store, so nothing is queued, sent or cleared by a later pull.
 @MainActor
 @Observable
 final class SharingRowModel {
@@ -32,8 +29,6 @@ final class SharingRowModel {
     private(set) var storedSharing = true
     /// The last change could not be saved.
     private(set) var saveFailed = false
-    /// The switch of the preview, in memory only.
-    private var previewSharing = true
     /// The subscribed state a pull was last asked for, so a state that stays different asks once.
     @ObservationIgnored private var pullAskedFor: Bool?
 
@@ -42,21 +37,17 @@ final class SharingRowModel {
         reload()
     }
 
-    /// What the row shows. `preview` is the hidden preview's tier (`OfferPreviewModel.Mode`, nil off); it changes the
-    /// shape only while the rule is active.
-    func presentation(preview: OfferPreviewModel.Mode?) -> Presentation {
+    /// What the row shows.
+    var presentation: Presentation {
         guard isActive else {
             return .optIn
-        }
-        if let preview {
-            return preview == .paid ? .subscriberSwitch : .explanation
         }
         return isOptOutAvailable ? .subscriberSwitch : .explanation
     }
 
     /// Whether the subscriber's switch is on.
-    func isSharing(preview: OfferPreviewModel.Mode?) -> Bool {
-        preview == nil ? storedSharing : previewSharing
+    var isSharing: Bool {
+        storedSharing
     }
 
     /// Reads the sync's state and the store again.
@@ -67,13 +58,9 @@ final class SharingRowModel {
         storedSharing = !((try? store.profile())?.isSharingOptedOut ?? false)
     }
 
-    /// The subscriber's switch. The same value again writes nothing. In the preview only the screen changes.
-    func setSharing(_ on: Bool, preview: OfferPreviewModel.Mode?) {
+    /// The subscriber's switch. The same value again writes nothing.
+    func setSharing(_ on: Bool) {
         saveFailed = false
-        if preview != nil {
-            previewSharing = on
-            return
-        }
         do {
             guard let profile = try store.profile() else {
                 saveFailed = true

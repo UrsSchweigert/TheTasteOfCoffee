@@ -36,7 +36,7 @@ struct ShelfRoot: View {
 
     /// The server provider to feed; nil for a UI-test launch's fixed one and without an API client.
     private func serverProvider() -> ServerEntitlementProvider? {
-        entitlementProvider.underlyingProvider as? ServerEntitlementProvider
+        entitlementProvider as? ServerEntitlementProvider
     }
 
     private func feed(from report: PullReport?) {

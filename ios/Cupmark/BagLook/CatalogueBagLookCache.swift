@@ -40,8 +40,8 @@ struct CatalogueBagLookEntry: Codable, Equatable, Sendable {
 /// the server's copy and CoffeeDB's way-back reference), in the app's Caches folder (the system may purge it), excluded
 /// from backup, encrypted until the first unlock, never in the store, the outbox, a sync, an export or an API call.
 ///
-/// Switched by `live`: on in Debug and TestFlight builds (a sandbox receipt, as the Test data screen), off in the App Store
-/// build until the lawyer's check (`docs/design/privacy-lawyer-checklist.md`). When off, nothing is read or written.
+/// Switched by `keepsLooksInTheApp`: off in every build of the app until the lawyer's check
+/// (`docs/design/privacy-lawyer-checklist.md`). When off, nothing is read or written.
 ///
 /// Pure file work, no state: safe off the main actor.
 struct CatalogueBagLookCache: Sendable {
@@ -53,7 +53,7 @@ struct CatalogueBagLookCache: Sendable {
     static let fileExtension = "bag"
 
     let directory: URL
-    /// False: nothing is read or written (the App Store build).
+    /// False: nothing is read or written.
     let isOn: Bool
     let byteLimit: Int
     let now: @Sendable () -> Date
@@ -70,13 +70,15 @@ struct CatalogueBagLookCache: Sendable {
         self.now = now
     }
 
-    /// The cache of the running app: `Library/Caches/CatalogueBagLooks`, switched on for Debug and TestFlight builds only
-    /// (`TestDataGate`). Nil when the system has no Caches folder.
+    /// Whether the app keeps looks (the lawyer's check turns this on).
+    static let keepsLooksInTheApp = false
+
+    /// The cache of the running app: `Library/Caches/CatalogueBagLooks`. Nil when the system has no Caches folder.
     static var live: CatalogueBagLookCache? {
         guard let directory = standardDirectory else {
             return nil
         }
-        return CatalogueBagLookCache(directory: directory, isOn: TestDataGate.live.isOpen)
+        return CatalogueBagLookCache(directory: directory, isOn: keepsLooksInTheApp)
     }
 
     /// `Library/Caches/CatalogueBagLooks`, or nil without a Caches folder. Account deletion and sign-out remove it.
