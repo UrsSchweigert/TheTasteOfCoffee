@@ -3323,7 +3323,7 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
   - The lawyer's answer or comments are recorded in the issue; the owner's go for prod is a separate decision.
 
 ### M22-T39 Backend: refuse without all three answers
-- status: blocked (waits for M22-T38; its dev deploy waits for that build on the testers' phones)
+- status: blocked (the app part is built; waits until the testers run a build that has it)
 - owner: backend-engineer
 - batch: alone (backend)
 - depends: M22-T40, M22-T38
