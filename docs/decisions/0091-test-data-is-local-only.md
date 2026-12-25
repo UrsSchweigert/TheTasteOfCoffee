@@ -1,6 +1,6 @@
 # 0091 Test data in test builds is local-only
 
-- Status: accepted
+- Status: accepted; the tool itself was removed on 2026-12-25 (addendum below), the local-only mark stays
 - Date: 2026-12-10
 - Decided by: lead (under ADR 0014; owner request of 2026-12-10; no cloud cost)
 - Related: ADR 0025 (outbox), ADR 0044 and 0058 (device-only records), `docs/04-specification.md` (Settings)
@@ -45,3 +45,12 @@ The Test data screen has one more button, "Copy log" (identifier `test-data-copy
 ## Addendum 2026-12-14: proper bags in the marketing screenshots (Debug only)
 
 The marketing screenshots of the companion site (`scripts/marketing/take-screenshots.sh`, `MarketingScreenshotsUITests`) showed the test bags as stock art with the coffee's pick-list words, which looked unfinished. In a Debug build only (`#if DEBUG`, so not in a TestFlight or App Store build), the launch argument `-CupmarkMarketingBags <folder>` makes "Add test bags and brews" also give the three test bags a made-up own name and maker (`MarketingBags.texts`: "Sunrise Ridge" by Hollowpine Roasters, "Night Orchard" by Kestrelfield Coffee, "Copper Bloom" by Velmora Roastery; no real brand) and an own photo from that folder, so the app makes their looks as it does from a person's photo. The photos are `scripts/marketing/bags/bag1.jpg` to `bag3.jpg`, made by `scripts/marketing/make-bag-photos.py` from three one-colour drawings of `fal-ai/flux/schnell` and type set with the Mac's system fonts; they live outside `ios/` and are not in the app. Only the marketing UI test passes the argument. The texts are fixed in code, nothing is typed (invariant 1), and like every own name and photo they stay on the device (ADR 0058); the test bags stay local-only.
+
+## Addendum 2026-12-25: the test tools are removed
+
+Decided by the owner: remove the tools now, as folders, not behind a build flag.
+
+- Gone: the "Test data" row and screen (`Settings/TestData/`), its gate, "Test 100 coffees", "Bag looks", "Copy log" and the look log, the marketing bags and their screenshot script (retired, see `scripts/marketing/README.md`), and the hidden offer preview (`OfferPreview/`).
+- Kept: `LocalOnlyMark` and `AccountStore+LocalOnly.swift`. Phones of the owner that already hold test rows keep them local-only; they are removed by deleting the bags and brews by hand. A test bean left without a bag stays in the store, unseen.
+- The kept bag looks of CoffeeDB pictures used the Test data gate. They are now off in every build, as in the App Store build before (ADR 0072 addendum).
+- Guard: `scripts/ios-source-rules.test.mjs` fails when a Release build reads the receipt name or holds one of the tools. Two files are listed as exceptions because they are not test tools but build switches of the sharing screens (`LawyerPreviewConsent`, `SharingAlwaysOn`); whether they may stay in the submitted binary is open (backlog M6-T3).

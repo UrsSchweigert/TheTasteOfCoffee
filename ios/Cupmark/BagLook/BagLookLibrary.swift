@@ -48,10 +48,9 @@ final class BagLookLibrary {
     /// of the shelf repeats no work.
     @ObservationIgnored private var failed: Set<String> = []
     /// How many times the work could not run for each source key in this session. It survives `retryFailed()`:
-    /// after `BagLookDiagnostics.couldNotRunLimit` tries the key is given up for the session, the maker is not run for it
+    /// after `BagLookMaker.couldNotRunLimit` tries the key is given up for the session, the maker is not run for it
     /// again, and the stock bag is kept until the next start.
-    @ObservationIgnored private var couldNotRunCount: [String: Int] = [:]
-    @ObservationIgnored private let diagnostics: BagLookDiagnostics
+    @ObservationIgnored private(set) var couldNotRunCount: [String: Int] = [:]
     /// The source keys whose picture did not load, with the time from which a refresh asks again: the
     /// pictures may be switched off on the server and come on later, with the app still open. One request per key and
     /// pause at most, so nothing loops.
@@ -90,14 +89,12 @@ final class BagLookLibrary {
         files: BagLookStore?,
         maker: BagLookMaker,
         now: @escaping () -> Date = { Date() },
-        diagnostics: BagLookDiagnostics = .shared,
         catalogueCache: CatalogueBagLookCache? = nil
     ) {
         self.store = store
         self.files = files
         self.maker = maker
         self.now = now
-        self.diagnostics = diagnostics
         self.catalogueCache = catalogueCache
         // The look, its picture and the making flag are published in one group.
         madeBatch.onFlush = { [weak self] changes in
@@ -394,17 +391,14 @@ final class BagLookLibrary {
                 loadRetries[key] = nil
             } catch {
                 // Not for good: the picture may be there later. The next refresh after the pause asks again.
-                diagnostics.pictureNotRead()
                 loadRetries[key] = now().addingTimeInterval(BagLookLibrary.loadRetryPause)
                 return
             }
         }
         guard let data else {
             // The own file could not be read: nothing was asked, tried again at the next refresh.
-            diagnostics.pictureNotRead()
             return
         }
-        diagnostics.pictureRead()
         let maker = maker
         // UI tests only: the pause runs before the work gate, per picture, in parallel with other pictures' pauses.
         #if DEBUG
@@ -417,9 +411,6 @@ final class BagLookLibrary {
             }
             return (run, BagLook(record))
         }
-        diagnostics.made(made.run)
-        // The owner's own bag is not a catalogue picture: the log names no id for it.
-        BagLookLog.shared.add(imageID: nil, run: made.run, gaveUp: made.run.record == nil && (couldNotRunCount[key] ?? 0) + 1 >= BagLookDiagnostics.couldNotRunLimit)
         guard let record = made.run.record else {
             noteCouldNotRun(key)
             return
@@ -438,7 +429,7 @@ final class BagLookLibrary {
     private func noteCouldNotRun(_ key: String) {
         let tries = (couldNotRunCount[key] ?? 0) + 1
         couldNotRunCount[key] = tries
-        if tries >= BagLookDiagnostics.couldNotRunLimit {
+        if tries >= BagLookMaker.couldNotRunLimit {
             failed.insert(key)
         } else {
             loadRetries[key] = now().addingTimeInterval(BagLookLibrary.loadRetryPause)
@@ -447,7 +438,7 @@ final class BagLookLibrary {
 
     /// Whether the work for `key` could not run `couldNotRunLimit` times this session.
     private func gaveUp(_ key: String) -> Bool {
-        (couldNotRunCount[key] ?? 0) >= BagLookDiagnostics.couldNotRunLimit
+        (couldNotRunCount[key] ?? 0) >= BagLookMaker.couldNotRunLimit
     }
 
     // MARK: - A bag of a catalogue coffee
@@ -571,12 +562,10 @@ final class BagLookLibrary {
         guard let data else {
             // Cancelled while the picture was read: no failure, the next refresh asks at once.
             if !Task.isCancelled {
-                diagnostics.pictureNotRead()
                 loadRetries[key] = now().addingTimeInterval(BagLookLibrary.loadRetryPause)
             }
             return
         }
-        diagnostics.pictureRead()
         let maker = maker
         let pixels = BagLookLibrary.shelfPhotoPixelSize
         // The whole picture is kept where the bag has no front to show, or the look is a fallback or poor: the
@@ -600,8 +589,6 @@ final class BagLookLibrary {
         if let photo = made.photo {
             shelfPictures[imageID] = photo
         }
-        diagnostics.made(made.run)
-        BagLookLog.shared.add(imageID: imageID, run: made.run, gaveUp: made.run.record == nil && (couldNotRunCount[key] ?? 0) + 1 >= BagLookDiagnostics.couldNotRunLimit)
         guard made.run.record != nil else {
             noteCouldNotRun(key)
             return

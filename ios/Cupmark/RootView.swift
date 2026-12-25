@@ -18,8 +18,6 @@ struct RootView: View {
     @State private var providers = EntitlementProviderCache()
     /// The account's community loader and its session cache (M4-T23), kept across body evaluations.
     @State private var communityLoaders = CommunityLoaderCache()
-    /// The hidden offer preview (M2-T175, removed by M2-T176): only in a build that is not an App Store build.
-    @State private var offerPreview = OfferPreviewModel(gate: .live)
 
     var body: some View {
         RootStack {
@@ -31,9 +29,7 @@ struct RootView: View {
         // (Settings, a brew's rating, a recipe) gets the stack's environment, not a value set inside its root
         // view, so a provider set on the shelf did not reach them and a subscribed account read "Free" in
         // Settings. Every screen and sheet reads this one provider.
-        .environment(\.entitlementProvider, offerPreview.provider(over: entitlementProvider))
-        .environment(\.offerPreview, offerPreview.isAvailable ? offerPreview : nil)
-        .offerPreviewBanner(offerPreview)
+        .environment(\.entitlementProvider, entitlementProvider)
         // The community numbers' loader, the same way (M4-T23): above the stack, for the shelf entry and the rating.
         .environment(\.communityLoader, communityLoader)
         // Whether the app works with the community or on the phone only (ADR 0112 point 3), above the stack for the same reason.

@@ -383,7 +383,8 @@ Order: M6-T4 (contract, done), M6-T5 and M6-T6 (backend, infra), then the iOS ta
   - The unit tests, the deletion UI test and the smoke set pass; the PR carries a What's new entry.
 
 ### M6-T3 iOS: a store build has no hidden test tools
-- status: todo
+- status: blocked (2026-12-25: the guard is built and the tools are gone; needs a decision, see needs)
+- needs: decision (lead): `LawyerPreviewConsent` (dev-stage sandbox receipt) and `SharingAlwaysOn` (any sandbox receipt) also open screens by the receipt, so App Review's install would see them. They are not test tools, and TestFlight uses them; the guard lists exactly these two files as exceptions. Decide whether they get another switch before the first submission.
 - owner: ios-engineer
 - depends: M2-T176, M7-T145
 - implements: ADR 0091; guidelines 2.2 and 2.3.1 as recorded in M2-T176 and M7-T145
@@ -1727,17 +1728,6 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 ### Retailer listing and opt-in offers (direction: ADR 0059; not planned)
 - Plan in `docs/08-monetization-strategy.md`, "Retailers". Nothing is built before a chain or merchant shows interest, except a consent text that names retailers.
 
-### M2-T176 iOS: remove the hidden offer preview before the public launch
-- status: todo (owner-triggered: when the owner says the offer is decided or the public launch is near; and in every case before the first App Store or App Review submission, because App Review builds carry a sandbox receipt and would open the gate, guideline 2.3.1)
-- owner: ios-engineer
-- depends: M2-T175
-- implements: M2-T175
-- acceptance:
-  - Delete the folder `ios/Cupmark/OfferPreview/` (`OfferPreviewGate.swift`, `OfferPreviewModel.swift`, `OfferPreviewViews.swift`), `ios/CupmarkTests/OfferPreviewTests.swift` and `ios/CupmarkUITests/OfferPreviewUITests.swift`.
-  - Remove the wiring: in `ios/Cupmark/RootView.swift` the `offerPreview` state, `.environment(\.offerPreview, ...)`, `.offerPreviewBanner(...)` and `offerPreview.provider(over:)` (back to `.environment(\.entitlementProvider, entitlementProvider)`); in `ios/Cupmark/Shelf/ShelfScreen.swift` the `offerPreview` environment value, `.offerPreviewSwitch()`, the `.allowsHitTesting(offerPreview?.isAvailable ?? false)` (back to `false`) and `.underlyingProvider` in `serverProvider()`; in `ios/Cupmark/Welcome/WelcomeModel.swift` the `PreviewEntitlementProvider` unwrap; the keys `preview.paid`, `preview.free`, `preview.switch` in `Localizable.xcstrings` and `L10n.swift`.
-  - Remove the note in docs/04 (title screen, "Offer preview") and the section in `ios/README.md`.
-  - A search for `OfferPreview`, `offerPreview` and `PreviewEntitlementProvider` finds nothing; the string, colour and accessibility audits and the `ios` job pass. Mac: the UI run (smoke set, ADR 0075).
-
 ### M2-T187 Privacy text and lawyer checklist: the lower threshold of 3 raters (lawyer check, not blocking)
 - status: dropped (2026-12-24: the threshold is 5 since M21, so a text saying 3 is obsolete; the site rework is covered by M22-T19) was: todo
 - owner decision, 2026-12-08: the website pages are deferred to the website rework before launch ("defer ... we will do a rework before launch"). Until then `site/` and its test keep saying five, and M2-T185 and T186 do not wait for it. The rework must say 3 and must be done before launch.
@@ -2815,16 +2805,6 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - M14-T32a: needs-mac-verification (2026-12-14, ios-engineer: built in batch ios-polish-2; unit tests `CataloguePickSectionsTests` (letters, diacritics, umlauts, digits to `#`, empty, one item, the rail's threshold, recents order, cap, drops, the store's recent coffees), UI tests `RateAndRailUITests` (rail jump, no rail on a short list, a recent coffee); the rail shows from 20 items and two letters (`CataloguePickSections.minimumItemsForIndex`), a short list stays plain; recents show at most 3 coffees of the roaster's list, newest bag first; the roaster list has no recents, that is M14-T32b. Taps: a far roaster is Browse roasters (1), a country (2), a rail letter (3), the roaster (4; review fixes 2026-12-14: an accessibility audit test of the long roaster list (`testTheLongRoasterListPassesTheAudit`, report-only like the others, the small rail letters are listed as a known hit-region case with the reason in the test) and a gating test that the rail is drawn at the default size and absent at an accessibility size; a drag along the rail jumps to the letter under the finger; recents ignore bags waiting to be deleted and beans with no live bag. Builder remark: in a UI test that saved a bag from the pick flow and reopened it from Home, the Add a bag tile was not hittable after the save; the lead checks this on origin/main)
 - M14-T32b: todo (roaster recents: the store keeps no roaster, so it needs a new stored field; a store change stays on its own, CLAUDE.md)
 - note (2026-12-09, ios-engineer): STOPPED, nothing built, left todo: the "Recent" section for roasters needs a new local field. The store keeps a bean's `catalogueCoffeeID`, name and link, but not the roaster (`StoredValues`: "`roaster` is not stored: it is held for the session only"), and nothing records which roaster or coffee a person opened. So roaster recents cannot be built from ids already in the store; they need a new stored field or table (a schema change), which this task forbids. Suggested split for the lead: (a) the A to Z rail on the roaster list (`RoasterListScreen`) and the coffee list (`CatalogueCoffeeListScreen`), reusing `PickListSections.indexLetter` and the country list's `CataloguePickIndex`, plus coffee recents from the stored beans' `catalogueCoffeeID` (newest first, only coffees the list offers), no schema change; (b) roaster recents with the store change on its own (CLAUDE.md: a store change keeps a task on its own).
-### M7-T145 iOS: remove the Test data row before the public launch
-- status: todo (added 2026-12-10 from the review of M7-T144; the row's gate cannot tell App Review's sandbox receipt from TestFlight's, guideline 2.2 risk, ADR 0091)
-- owner: ios-engineer
-- depends: M7-T144
-- acceptance:
-  - `QUIET_APP_PATHS` in `scripts/check-whats-new.mjs` loses its `ios/Cupmark/Settings/TestData/` entry (added 2026-12-14 with the marketing bags, M7-T144 follow-up), and `MarketingBags.swift`, its hook and `MarketingBagsTests` go with the folder; the marketing screenshot script keeps working through whatever replaces them (or is retired).
-  - `Settings/TestData/`, the `testData` row of `SettingsLayout`, its strings and tests are removed before the first App Review submission in any case, and in the same change as M2-T176 (or the row is hidden behind a build flag that the App Store archive never sets, if the owner wants to keep it for later test builds). The local-only mark stays (it is harmless). ADR 0091 is updated.
-  - The "Copy log" button and its `test_data.log.*` strings, `BagLookLog`, `BagLookLogHeader`, `BagLookSource` and the look log lines in `NewTodayLooks`, `BagLookLibrary`, `HighlightLookReporter` and `HighlightBulkTest` (M7-T155) go with the screen too, and the look-log calls are removed with them.
-  - The "Bag looks" diagnostic (M7-T154) goes with the screen: the row in `TestDataScreen` (`looksSection`, `stageName`), the `test_data.looks.*` strings in the String Catalog and their `L10n` accessors, `ios/Cupmark/BagLook/BagLookDiagnostics.swift` (`BagLookDiagnostics`, `BagLookStage` and `BagLookRun` stay only if the maker still needs them without it), its calls in `NewTodayLooks`, `BagLookLibrary` and `HighlightBulkTest`, and its tests (`NewTodayLooksTests.testTheCountersFollowThePictures`, `testALookWithALabelIsGood`'s counter asserts, `BagLookTests.testAMakeThatCannotRunIsTriedAgainOnlyAfterThePauseAndStopsAfterThree`'s counter asserts). The row is listed in ADR 0091 (addendum 2026-12-11, M7-T154) and goes with it.
-
 ### M14-T47 Design: make the bag, brew and Explore screens look like one family with the title page
 - status: todo (added 2026-12-10, owner remark in the phone check of #451: "bag, brew, explore 50 and 100 and browse globe" do not look well integrated visually; the owner will send screenshots, ask for them before starting)
 - owner: planner (design review; the lead writes the ADR under ADR 0014), then ios-engineer tasks

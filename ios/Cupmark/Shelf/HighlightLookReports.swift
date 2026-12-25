@@ -10,14 +10,6 @@ final class HighlightDayLedger: @unchecked Sendable {
     private static let dayKey = "cupmark.highlight.day"
     private static let reportedKey = "cupmark.highlight.reported"
     private static let triedKey = "cupmark.highlight.tried"
-    /// The ids tried by the Test data row "Test 100 coffees" (M7-T147): kept for good, not emptied at midnight.
-    private static let bulkKey = "cupmark.highlight.bulk"
-    /// The row's limit at first (M7-T147): it tests at most this many coffees on a phone. "Next 100" (M7-T162) adds this many.
-    static let bulkLimit = 100
-    /// The most the row tests on a phone in all (M7-T162): the contract's `look_limit` maximum (API 0.32.0).
-    static let bulkMaxLimit = APIClient.lookLimitRange.upperBound
-    /// The row's limit now, kept with the ids (M7-T162); absent until "Next 100" is used. "Start over" removes it.
-    private static let bulkLimitKey = "cupmark.highlight.bulk.limit"
     /// The version of the rule that decides a look is good (M7-T154: a real photo label is needed). When the stored version
     /// is older, the tried ids are cleared once so that every coffee is tested again under the new rule (M7-T155).
     static let ruleVersion = 2
@@ -27,23 +19,15 @@ final class HighlightDayLedger: @unchecked Sendable {
     private let now: () -> Date
     private let calendar: Calendar
     private let lock = NSLock()
-    /// How much "Next 100" adds to the row's limit (M7-T162). Production: `bulkLimit`; tests use a small step.
-    let bulkStep: Int
-    /// The row's ceiling (M7-T162). Production: `bulkMaxLimit`; tests use a small ceiling.
-    let bulkCeiling: Int
 
     init(
         defaults: UserDefaults = .standard,
         now: @escaping () -> Date = { Date() },
-        calendar: Calendar = .current,
-        bulkStep: Int = HighlightDayLedger.bulkLimit,
-        bulkCeiling: Int = HighlightDayLedger.bulkMaxLimit
+        calendar: Calendar = .current
     ) {
         self.defaults = defaults
         self.now = now
         self.calendar = calendar
-        self.bulkStep = bulkStep
-        self.bulkCeiling = bulkCeiling
         migrateRuleIfNeeded()
     }
 
@@ -57,44 +41,8 @@ final class HighlightDayLedger: @unchecked Sendable {
         guard defaults.integer(forKey: HighlightDayLedger.ruleKey) < HighlightDayLedger.ruleVersion else {
             return
         }
-        defaults.removeObject(forKey: HighlightDayLedger.bulkKey)
-        defaults.removeObject(forKey: HighlightDayLedger.bulkLimitKey)
         defaults.removeObject(forKey: HighlightDayLedger.triedKey)
         defaults.set(HighlightDayLedger.ruleVersion, forKey: HighlightDayLedger.ruleKey)
-    }
-
-    /// "Start over" on the Test data row (M7-T155): forgets the coffees tried by the row and by today's idle tests, so
-    /// they can be tested again. The reports already sent stay.
-    func startOver() {
-        locked {
-            defaults.removeObject(forKey: HighlightDayLedger.bulkKey)
-            defaults.removeObject(forKey: HighlightDayLedger.bulkLimitKey)
-            defaults.removeObject(forKey: HighlightDayLedger.triedKey)
-        }
-    }
-
-    /// The row's limit now (M7-T162): `bulkLimit` at first, the most `bulkMaxLimit`.
-    var currentBulkLimit: Int {
-        locked { storedBulkLimit() }
-    }
-
-    /// "Next 100" (M7-T162): raises the row's limit by `bulkLimit`, up to `bulkMaxLimit`. Returns the limit now.
-    @discardableResult
-    func raiseBulkLimit() -> Int {
-        locked {
-            let raised = min(storedBulkLimit() + bulkStep, bulkCeiling)
-            defaults.set(raised, forKey: HighlightDayLedger.bulkLimitKey)
-            return raised
-        }
-    }
-
-    /// The stored limit, read without the lock (callers hold it).
-    private func storedBulkLimit() -> Int {
-        let stored = defaults.integer(forKey: HighlightDayLedger.bulkLimitKey)
-        guard stored != 0 else {
-            return bulkStep
-        }
-        return min(max(stored, bulkStep), bulkCeiling)
     }
 
     /// The ids reported today.
@@ -105,24 +53,6 @@ final class HighlightDayLedger: @unchecked Sendable {
     /// The ids tried from the candidate list today.
     var tried: Set<String> {
         locked { Set(defaults.stringArray(forKey: HighlightDayLedger.triedKey) ?? []) }
-    }
-
-    /// The ids the Test data row tried (M7-T147). They do not use the day's budget.
-    var bulkTried: Set<String> {
-        locked { Set(defaults.stringArray(forKey: HighlightDayLedger.bulkKey) ?? []) }
-    }
-
-    /// Marks the id tried by the row; false when it was tried by the row or by today's budget, or the row's limit is reached.
-    func markBulkTried(_ id: String) -> Bool {
-        locked {
-            var ids = Set(defaults.stringArray(forKey: HighlightDayLedger.bulkKey) ?? [])
-            let today = Set(defaults.stringArray(forKey: HighlightDayLedger.triedKey) ?? [])
-            guard ids.count < storedBulkLimit(), !today.contains(id), ids.insert(id).inserted else {
-                return false
-            }
-            defaults.set(Array(ids), forKey: HighlightDayLedger.bulkKey)
-            return true
-        }
     }
 
     var remainingBudget: Int {
@@ -188,7 +118,6 @@ final class HighlightLookReporter {
 
     func know(imageID: String, coffeeID: String) {
         coffeeByImage[imageID] = coffeeID
-        BagLookLog.shared.know(imageID: imageID, coffeeID: coffeeID)
     }
 
     /// The look of a picture settled: reported when the picture belongs to a known coffee.
@@ -204,18 +133,15 @@ final class HighlightLookReporter {
             return
         }
         guard ledger.markReported(coffeeID) else {
-            BagLookLog.shared.reported(coffeeID: coffeeID, state: "no (reported today)")
             return
         }
-        BagLookLog.shared.reported(coffeeID: coffeeID, state: "yes")
         let result: API.HighlightQuality = good ? .good : .poor
         Task.detached(priority: .utility) {
             await send(coffeeID, result)
         }
     }
 
-    /// The live sender: errors are swallowed. The look log (M7-T155) records the status class of the answer, and the
-    /// class of a failure, never the server's text.
+    /// The live sender: errors are swallowed.
     static func live(client: APIClient?) -> Send? {
         guard let client else {
             return nil
@@ -224,12 +150,7 @@ final class HighlightLookReporter {
             guard let id = ResourceID(coffeeID) else {
                 return
             }
-            do {
-                try await client.putCatalogueCoffeeLookResult(id, result: result)
-                BagLookLog.shared.serverAnswered(coffeeID: coffeeID, status: "2xx")
-            } catch {
-                BagLookLog.shared.serverAnswered(coffeeID: coffeeID, status: BagLookLog.serverClass(of: error))
-            }
+            try? await client.putCatalogueCoffeeLookResult(id, result: result)
         }
     }
 }
@@ -249,18 +170,11 @@ struct HighlightIdleTester {
     /// the ids tried to completion.
     @discardableResult
     func run(_ candidates: [API.HighlightLookCandidate], shuffled: Bool = true) async -> [String] {
-        await BagLookLogSource.$current.withValue("idle") {
-            await testCandidates(candidates, shuffled: shuffled)
-        }
-    }
-
-    /// The looks of the candidates, named "idle" in the look log (M7-T155).
-    private func testCandidates(_ candidates: [API.HighlightLookCandidate], shuffled: Bool) async -> [String] {
         guard read != nil else {
             return []
         }
         var done: [String] = []
-        let tried = ledger.tried.union(ledger.bulkTried)
+        let tried = ledger.tried
         let pool = candidates.filter { candidate in !tried.contains(candidate.catalogueCoffeeId) }
         for candidate in shuffled ? pool.shuffled() : pool {
             guard ledger.remainingBudget > 0, isIdle(), !Task.isCancelled else {

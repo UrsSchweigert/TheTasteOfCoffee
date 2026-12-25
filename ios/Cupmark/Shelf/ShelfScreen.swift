@@ -76,7 +76,6 @@ struct ShelfScreen: View {
     @Environment(\.whatsNewSetting) var whatsNewSetting
     @Environment(\.entitlementProvider) var entitlementProvider
     @Environment(\.coffeeDBProvider) var coffeeDBProvider
-    @Environment(\.offerPreview) var offerPreview
     /// The root stack's path, to push the gallery from the photo section's header (M2-T59).
     @Environment(\.rootNavigationPath) var rootPath
     @Environment(\.apiClient) var apiClient

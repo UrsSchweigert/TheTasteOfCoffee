@@ -124,13 +124,9 @@ final class CatalogueBagLookCacheTests: XCTestCase {
         XCTAssertNil(off.entry(for: "C1"))
     }
 
-    func testTheProductionGateIsOffForAnAppStoreBuildAndOnForDebugAndTestFlight() {
-        let appStore = TestDataGate(TestDataGate.Environment(isDebugBuild: false, receiptFileName: "receipt"))
-        let testFlight = TestDataGate(TestDataGate.Environment(isDebugBuild: false, receiptFileName: "sandboxReceipt"))
-        let debug = TestDataGate(TestDataGate.Environment(isDebugBuild: true, receiptFileName: nil))
-        XCTAssertFalse(appStore.isOpen, "the App Store build keeps no look until the lawyer's check")
-        XCTAssertTrue(testFlight.isOpen)
-        XCTAssertTrue(debug.isOpen)
+    func testTheAppKeepsNoLookUntilTheLawyersCheck() {
+        XCTAssertFalse(CatalogueBagLookCache.keepsLooksInTheApp)
+        XCTAssertEqual(CatalogueBagLookCache.live?.isOn, false)
     }
 
     /// Account removal and "delete my data" take the folder with them (`AccountLocalData.removeCaches`).
@@ -217,7 +213,6 @@ final class CatalogueBagLookCacheTests: XCTestCase {
             files: ownFiles,
             maker: .app(vision: store.packageVision),
             now: { clock.now },
-            diagnostics: BagLookDiagnostics(),
             catalogueCache: cache
         )
     }
@@ -288,14 +283,12 @@ final class CatalogueBagLookCacheTests: XCTestCase {
         holdPickedCoffee(in: store)
         let requests = CatalogueRequestCounter()
         let client = try pictureServer(try BagLookFixtures.jpeg(), requests: requests)
-        let diagnostics = BagLookDiagnostics()
         let clock = clock
         let library = BagLookLibrary(
             store: store,
             files: ownFiles,
             maker: .app(vision: store.packageVision),
             now: { clock.now },
-            diagnostics: diagnostics,
             catalogueCache: nil
         )
 
@@ -305,13 +298,11 @@ final class CatalogueBagLookCacheTests: XCTestCase {
         await library.waitUntilIdle()
         XCTAssertNil(library.look(of: entry.localID))
         XCTAssertEqual(requests.value, 0)
-        XCTAssertEqual(diagnostics.picturesNotRead, 0, "a cancelled read is no failure")
 
         // The return: the bag is made once.
         await refresh(library, entry.localID, client: client)
         XCTAssertNotNil(library.look(of: entry.localID))
         XCTAssertEqual(requests.value, 1)
-        XCTAssertEqual(diagnostics.picturesNotRead, 0)
 
         // Another background and return, and a refresh of the whole shelf: no picture and no look work again.
         library.pauseWork()

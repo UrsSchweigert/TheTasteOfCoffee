@@ -848,9 +848,6 @@ enum L10n {
     static var placeClose: LocalizedStringKey { "place.close" }
     static var placeOpenMaps: LocalizedStringKey { "place.open_maps" }
     static var placeSheetTitle: LocalizedStringKey { "place.sheet.title" }
-    static var previewFree: LocalizedStringKey { "preview.free" }
-    static var previewPaid: LocalizedStringKey { "preview.paid" }
-    static var previewSwitch: LocalizedStringKey { "preview.switch" }
     static var radarInfoSubject: LocalizedStringKey { "radar.info.subject" }
     static var radarLabel: String { String(localized: "radar.label") }
     static var radarLegendCommunity: String { String(localized: "radar.legend.community") }
@@ -1022,7 +1019,6 @@ enum L10n {
     static var settingsSubscriptionStateSubscribed: LocalizedStringKey { "settings.subscription.state.subscribed" }
     static var settingsSubscriptionStateTrial: LocalizedStringKey { "settings.subscription.state.trial" }
     static func settingsSubscriptionTrialEnds(_ value: String) -> String { String(localized: "settings.subscription.trial_ends \(value)") }
-    static var settingsTestDataRow: LocalizedStringKey { "settings.test_data" }
     static var settingsTitle: LocalizedStringKey { "settings.title" }
     static var settingsWelcomeRow: LocalizedStringKey { "settings.welcome.row" }
     static var settingsWelcomeRowHint: LocalizedStringKey { "settings.welcome.row.hint" }
@@ -1254,41 +1250,6 @@ enum L10n {
     static var teaserHighlight: String { String(localized: "teaser.highlight") }
     static var teaserRoasters: String { String(localized: "teaser.roasters") }
     static var teaserSimilar: String { String(localized: "teaser.similar") }
-    static var testDataAdd: LocalizedStringKey { "test_data.add" }
-    static var testDataAdded: LocalizedStringKey { "test_data.added" }
-    static var testDataAlreadyThere: LocalizedStringKey { "test_data.already_there" }
-    static var testDataFailed: LocalizedStringKey { "test_data.failed" }
-    static var testDataHint: LocalizedStringKey { "test_data.hint" }
-    static var testDataLogCopied: LocalizedStringKey { "test_data.log.copied" }
-    static var testDataLogCopy: LocalizedStringKey { "test_data.log.copy" }
-    static func testDataLookAllTriedText(bundle: Bundle = .main) -> String { String(localized: "test_data.look.all_tried", bundle: bundle) }
-    static func testDataLookCounts(_ offered: String, _ alreadyTested: String, _ new: String, bundle: Bundle = .main) -> String { String(localized: "test_data.look.counts \(offered) \(alreadyTested) \(new)", bundle: bundle) }
-    static func testDataLookFailedText(bundle: Bundle = .main) -> String { String(localized: "test_data.look.failed", bundle: bundle) }
-    static func testDataLookFinished(_ done: String, _ total: String, bundle: Bundle = .main) -> String { String(localized: "test_data.look.finished \(done) \(total)", bundle: bundle) }
-    static var testDataLookNext: LocalizedStringKey { "test_data.look.next" }
-    static func testDataLookNoneText(bundle: Bundle = .main) -> String { String(localized: "test_data.look.none", bundle: bundle) }
-    static var testDataLookPaid: LocalizedStringKey { "test_data.look.paid" }
-    static func testDataLookProgress(_ done: String, _ total: String, bundle: Bundle = .main) -> String { String(localized: "test_data.look.progress \(done) \(total)", bundle: bundle) }
-    static var testDataLookStart: LocalizedStringKey { "test_data.look.start" }
-    static var testDataLookStartOver: LocalizedStringKey { "test_data.look.start_over" }
-    static var testDataLookStop: LocalizedStringKey { "test_data.look.stop" }
-    static func testDataLookStopped(_ done: String, _ total: String, bundle: Bundle = .main) -> String { String(localized: "test_data.look.stopped \(done) \(total)", bundle: bundle) }
-    static func testDataLooksLast(_ stage: String, bundle: Bundle = .main) -> String { String(localized: "test_data.looks.last \(stage)", bundle: bundle) }
-    static func testDataLooksMade(_ good: String, _ fallback: String, _ poor: String, _ couldNotRun: String, bundle: Bundle = .main) -> String { String(localized: "test_data.looks.made \(good) \(fallback) \(poor) \(couldNotRun)", bundle: bundle) }
-    static func testDataLooksPictures(_ read: String, _ notRead: String, bundle: Bundle = .main) -> String { String(localized: "test_data.looks.pictures \(read) \(notRead)", bundle: bundle) }
-    static func testDataLooksStageArt(bundle: Bundle = .main) -> String { String(localized: "test_data.looks.stage.art", bundle: bundle) }
-    static func testDataLooksStageCrop(bundle: Bundle = .main) -> String { String(localized: "test_data.looks.stage.crop", bundle: bundle) }
-    static func testDataLooksStageDecode(bundle: Bundle = .main) -> String { String(localized: "test_data.looks.stage.decode", bundle: bundle) }
-    static func testDataLooksStageNone(bundle: Bundle = .main) -> String { String(localized: "test_data.looks.stage.none", bundle: bundle) }
-    static func testDataLooksStagePixels(bundle: Bundle = .main) -> String { String(localized: "test_data.looks.stage.pixels", bundle: bundle) }
-    static func testDataLooksStageVision(_ code: String, bundle: Bundle = .main) -> String { String(localized: "test_data.looks.stage.vision \(code)", bundle: bundle) }
-    static var testDataLooksTitle: LocalizedStringKey { "test_data.looks.title" }
-    static var testDataRemove: LocalizedStringKey { "test_data.remove" }
-    static var testDataRemoveConfirmMessage: LocalizedStringKey { "test_data.remove.confirm.message" }
-    static var testDataRemoveConfirmTitle: LocalizedStringKey { "test_data.remove.confirm.title" }
-    static var testDataRemoved: LocalizedStringKey { "test_data.removed" }
-    static func testDataSummary(_ bags: String, _ brews: String, bundle: Bundle = .main) -> String { String(localized: "test_data.summary \(bags) \(brews)", bundle: bundle) }
-    static var testDataTitle: LocalizedStringKey { "test_data.title" }
     static func trialBannerDays(_ value: String) -> String { String(localized: "trial_banner.days \(value)") }
     static func trialBannerEndingBody(_ value: String) -> String { String(localized: "trial_banner.ending.body \(value)") }
     static var trialBannerEndingTitle: LocalizedStringKey { "trial_banner.ending.title" }
@@ -1542,5 +1503,6 @@ enum L10n {
     static var whatsNewR9Line2: LocalizedStringKey { "whats_new.r9.line2" }
     static var whatsNewR90Line1: LocalizedStringKey { "whats_new.r90.line1" }
     static var whatsNewR90Line2: LocalizedStringKey { "whats_new.r90.line2" }
+    static var whatsNewR90Line3: LocalizedStringKey { "whats_new.r90.line3" }
     static var whatsNewTitle: LocalizedStringKey { "whats_new.title" }
 }

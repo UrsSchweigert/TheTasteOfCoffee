@@ -266,64 +266,50 @@ final class SharingScreensTests: XCTestCase {
 
     func testTheRowIsTheOptInWhileASwitchIsOff() throws {
         let serverOff = SharingRowModel(store: try makeStore(learned: nil))
-        XCTAssertEqual(serverOff.presentation(preview: nil), .optIn)
-        XCTAssertEqual(serverOff.presentation(preview: .paid), .optIn, "the preview does not change a row that is off")
+        XCTAssertEqual(serverOff.presentation, .optIn)
 
         let buildOff = SharingRowModel(store: try makeStore(isSwitchOn: false, learned: subscribed))
-        XCTAssertEqual(buildOff.presentation(preview: nil), .optIn)
+        XCTAssertEqual(buildOff.presentation, .optIn)
     }
 
     func testASubscriberGetsTheSwitchAndEveryoneElseTheExplanation() throws {
-        XCTAssertEqual(SharingRowModel(store: try makeStore(learned: subscribed)).presentation(preview: nil), .subscriberSwitch)
+        XCTAssertEqual(SharingRowModel(store: try makeStore(learned: subscribed)).presentation, .subscriberSwitch)
         // Free, trial and expired all have `opt_out_available` false.
-        XCTAssertEqual(SharingRowModel(store: try makeStore(learned: notAvailable)).presentation(preview: nil), .explanation)
-    }
-
-    func testThePreviewShowsTheOtherTierOnTheScreenOnly() throws {
-        let free = try makeStore(learned: notAvailable)
-        let model = SharingRowModel(store: free)
-        XCTAssertEqual(model.presentation(preview: .paid), .subscriberSwitch)
-
-        model.setSharing(false, preview: .paid)
-
-        XCTAssertFalse(model.isSharing(preview: .paid))
-        XCTAssertNil(try free.profile()?.sharingOptOut, "the preview stores nothing")
-        XCTAssertTrue(try free.outboxOperations().isEmpty, "and queues nothing")
-        XCTAssertEqual(SharingRowModel(store: try makeStore(learned: subscribed)).presentation(preview: .free), .explanation)
+        XCTAssertEqual(SharingRowModel(store: try makeStore(learned: notAvailable)).presentation, .explanation)
     }
 
     func testTheSubscribersSwitchStoresTheOptOutAndQueuesTheWrite() throws {
         let store = try makeStore(learned: subscribed)
         let model = SharingRowModel(store: store)
-        XCTAssertTrue(model.isSharing(preview: nil), "sharing is on by default")
+        XCTAssertTrue(model.isSharing, "sharing is on by default")
 
-        model.setSharing(false, preview: nil)
-        XCTAssertFalse(model.isSharing(preview: nil))
+        model.setSharing(false)
+        XCTAssertFalse(model.isSharing)
         XCTAssertEqual(try store.profile()?.sharingOptOut, true)
         let queued = try store.outboxOperations().count
         XCTAssertEqual(queued, 1)
 
-        model.setSharing(false, preview: nil)
+        model.setSharing(false)
         XCTAssertEqual(try store.outboxOperations().count, queued, "the same value again writes nothing")
 
-        model.setSharing(true, preview: nil)
-        XCTAssertTrue(model.isSharing(preview: nil), "turning it on again is one change")
+        model.setSharing(true)
+        XCTAssertTrue(model.isSharing, "turning it on again is one change")
         XCTAssertEqual(try store.profile()?.sharingOptOut, false)
     }
 
     func testARefusalSnapsTheSwitchBackAndShowsTheExplanation() throws {
         let store = try makeStore(learned: subscribed, optOut: true)
         let model = SharingRowModel(store: store)
-        XCTAssertEqual(model.presentation(preview: nil), .subscriberSwitch)
-        XCTAssertFalse(model.isSharing(preview: nil))
+        XCTAssertEqual(model.presentation, .subscriberSwitch)
+        XCTAssertFalse(model.isSharing)
 
         // What the sync does with a 403: clear the stored opt-out and learn that the opt-out is not offered.
         try store.update(try XCTUnwrap(try store.profile())) { $0.isSharingOptedOut = false }
         store.shared.sharing.learnRefusal()
         model.reload()
 
-        XCTAssertEqual(model.presentation(preview: nil), .explanation)
-        XCTAssertTrue(model.isSharing(preview: nil))
+        XCTAssertEqual(model.presentation, .explanation)
+        XCTAssertTrue(model.isSharing)
     }
 
     func testAPurchaseAsksForOnePullUntilTheServerAgrees() throws {
@@ -337,7 +323,7 @@ final class SharingScreensTests: XCTestCase {
         store.shared.sharing.learn(from: answer(subscribed, state: .subscribed))
         model.reload()
         XCTAssertFalse(model.needsPull(for: subscribedNow), "the answer caught up")
-        XCTAssertEqual(model.presentation(preview: nil), .subscriberSwitch)
+        XCTAssertEqual(model.presentation, .subscriberSwitch)
     }
 
     func testNoPullWithoutTheRule() throws {

@@ -69,8 +69,6 @@ final class APIClient: Sendable {
     /// The `limit` range of `GET /roasters` alone: pages of up to 200, one CoffeeDB source page (contract 0.24.0, ADR 0070
     /// point 3.4). Every other list keeps `limitRange`.
     static let roasterLimitRange = 1...200
-    /// The `look_limit` range of `GET /catalogue_daily` (contract 0.32.0). Only the Test data row asks.
-    static let lookLimitRange = 1...300
     /// `allPages` gives up with `invalidResponse` after this many pages, 100,000 items at
     /// `pageLimit`, so a faulty server cannot keep it paging.
     static let maxPages = 1_000
@@ -319,18 +317,10 @@ final class APIClient: Sendable {
 
     /// `GET /catalogue_daily` (ADR 0073): up to three coffees of the day. No body.
     /// `countryID` is the optional `country_id` query (since 0.29.0); the app sends none where it has no country signal.
-    /// `lookLimit` is the optional `look_limit` query (1 to 300 since contract 0.32.0): only the Test
-    /// data row asks for it (100, then up to 300 with "Next 100"); every other caller sends none and gets the default of 30.
-    func getCatalogueDaily(countryID: ResourceID? = nil, lookLimit: Int? = nil) async throws -> API.CatalogueDaily {
+    func getCatalogueDaily(countryID: ResourceID? = nil) async throws -> API.CatalogueDaily {
         var query: [URLQueryItem] = []
         if let countryID {
             query.append(URLQueryItem(name: "country_id", value: countryID.rawValue))
-        }
-        if let lookLimit {
-            guard Self.lookLimitRange.contains(lookLimit) else {
-                throw APIError.invalidRequest
-            }
-            query.append(URLQueryItem(name: "look_limit", value: String(lookLimit)))
         }
         let data = try await send(.getCatalogueDaily, query: query)
         return try decode(API.CatalogueDaily.self, from: data)
