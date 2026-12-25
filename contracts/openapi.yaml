@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.57.0
+  version: 0.58.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). Since 0.47.0 (ADR 0109, the tenth free-text
     exception) the question of CoachBrewStepRequest is the one more typed request text, marked
@@ -105,7 +105,9 @@ info:
     ADR 0114) Consent has the optional booleans contribute_roaster_talks and offers and the optional integers
     agreements_version and ai_terms_version, and Profile has the read-only agreements object (answered_at, ai_terms_at,
     the two versions); no new string field, and a client cannot write a date (400). The export has the four new
-    columns. Rules
+    columns. Since 0.58.0 (M22-F1, ADR 0120), while the sharing switch is on, the seven routes that add to or change shared
+    data and the four community reads answer 403 with a ConsentError (consent_required) to a caller without all three
+    sharing answers, and 503 when the switch cannot be read; no other operation does. Rules
     for this file, including the x-vocabulary extensions and the exceptions, are in contracts/README.md.
 
 security:
@@ -179,7 +181,8 @@ paths:
       description: >-
         Since 0.43.0 (ADR 0093 points 1 and 2) the 403 applies only when the
         body holds catalogue_coffee_id (a bean from a CoffeeDB coffee is paid);
-        a body without it is free as before and never answers 403. Order of
+        a body without it is free as before and never answers 403
+        entitlement_required (consent_required is ADR 0120). Order of
         checks for a body with catalogue_coffee_id: the token (401), then the
         body (400), then the CoffeeDB switch (its existing answer, 404 while
         lookups are off or not set up), then the entitlement (403
@@ -212,9 +215,15 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           description: >-
-            entitlement_required (ADR 0093): the body holds catalogue_coffee_id
-            and the caller's entitlement is not trial or subscribed. No body.
-            Never answered for a body without catalogue_coffee_id.
+            Two refusals. consent_required (ADR 0120): the body is a ConsentError,
+            for any BeanCreate body, checked first. entitlement_required (ADR
+            0093): no body; the body holds catalogue_coffee_id and the caller's
+            entitlement is not trial or subscribed, never answered without
+            catalogue_coffee_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentError'
         '404':
           description: >-
             No catalogue coffee has catalogue_coffee_id: the id is unknown or
@@ -303,11 +312,13 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/EntitlementRequired'
+          $ref: '#/components/responses/ConsentOrEntitlementRequired'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ConsentCheckUnavailable'
 
   /beans/{bean_id}/recipes/top:
     get:
@@ -352,11 +363,13 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/EntitlementRequired'
+          $ref: '#/components/responses/ConsentOrEntitlementRequired'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ConsentCheckUnavailable'
 
   /offers/status:
     get:
@@ -587,9 +600,11 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/EntitlementRequired'
+          $ref: '#/components/responses/ConsentOrEntitlementRequired'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ConsentCheckUnavailable'
 
   /beans/{bean_id}/label_photos:
     post:
@@ -622,6 +637,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ConsentRequired'
         '404':
           description: The bean does not exist or was rejected.
         '409':
@@ -633,6 +650,8 @@ paths:
           description: >-
             Throttled. The server may also count new uploads against a daily
             per-caller cap; over that cap it answers 429 as well.
+        '503':
+          $ref: '#/components/responses/ConsentCheckUnavailable'
 
   /roaster_countries:
     get:
@@ -1673,6 +1692,8 @@ paths:
             upload.
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ConsentRequired'
         '404':
           description: >-
             The caller has no pending upload with this photo_id (unknown,
@@ -1686,6 +1707,8 @@ paths:
             no longer pending or already has 3 photos.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ConsentCheckUnavailable'
 
   /shelf_community:
     get:
@@ -1697,7 +1720,8 @@ paths:
         shelf entries, in shelf order, at most 50, the rest left out, and a
         bean no longer in the catalogue left out. The caller is the token's
         subject, so no request can ask about another person or about a bean
-        the caller has no bag of. Never 403. Paid callers (the trial counts)
+        the caller has no bag of. Never 403 for the entitlement (403
+        consent_required since 0.58.0, ADR 0120). Paid callers (the trial counts)
         get ok. A free or expired caller gets overall_only for a bean with a
         rated, not removed brew of the caller's own (derived by the server,
         never sent) and locked for every other bean, whatever it holds; a
@@ -1724,8 +1748,12 @@ paths:
                 $ref: '#/components/schemas/ShelfCommunity'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ConsentRequired'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ConsentCheckUnavailable'
 
   /shelf:
     get:
@@ -1775,6 +1803,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ConsentRequired'
         '404':
           description: The bean does not exist or was rejected.
         '409':
@@ -1783,6 +1813,8 @@ paths:
             0101). Nothing was created. No body.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ConsentCheckUnavailable'
 
   /shelf/{shelf_entry_id}:
     get:
@@ -1835,10 +1867,15 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ConsentRequired'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ConsentCheckUnavailable'
+
     delete:
       operationId: deleteShelfEntry
       parameters:
@@ -1911,6 +1948,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ConsentRequired'
         '404':
           description: The shelf entry does not exist.
         '409':
@@ -1919,6 +1958,8 @@ paths:
             0101). Nothing was created. No body.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ConsentCheckUnavailable'
 
   /brews/{brew_id}:
     get:
@@ -1961,10 +2002,15 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ConsentRequired'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ConsentCheckUnavailable'
+
     delete:
       operationId: deleteBrew
       parameters:
@@ -2772,8 +2818,9 @@ components:
         up for the hour, or CoffeeDB answered 429 and the server pauses
         lookups for as long as it asked (ADR 0067 point 6 and addendum of
         2026-12-06). No body; nothing was written or cached; try again later.
-        Only the pick flow and a bean create from a catalogue coffee answer
-        this; every other route, the bean reads included, is unaffected.
+        Since 0.58.0 (ADR 0120) POST /beans also answers it, for any body,
+        when the sharing switch cannot be read. Otherwise only the pick flow
+        and a bean create from a catalogue coffee answer this; every other route, the bean reads included, is unaffected.
         Lookups that are off or not set up are not 503 (see each route).
     ProfileUnavailable:
       description: >-
@@ -2800,6 +2847,33 @@ components:
             type: integer
             minimum: 1
             maximum: 86400
+    ConsentRequired:
+      description: >-
+        Since 0.58.0 (ADR 0120). Answered only while the sharing switch is on:
+        the caller's stored profile does not have contribute_to_aggregates,
+        contribute_shelf_statistics and contribute_roaster_talks all true (no
+        profile is the same). Checked after the token and the rate limit and
+        before the entitlement and the route's own checks; a route's CoffeeDB
+        switch stays first. Nothing was read further, written, counted or kept
+        for the Idempotency-Key. The app keeps what it wanted to send.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ConsentError'
+    ConsentOrEntitlementRequired:
+      description: >-
+        Two refusals. consent_required (ADR 0120, as ConsentRequired): the body
+        is a ConsentError, checked first. entitlement_required (as
+        EntitlementRequired): no body.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ConsentError'
+    ConsentCheckUnavailable:
+      description: >-
+        Since 0.58.0 (ADR 0120). The server could not read the sharing switch,
+        so it cannot say whether the caller's answers are needed. No body;
+        nothing was written. The app keeps what it holds and tries again later.
     EntitlementRequired:
       description: >-
         entitlement_required (ADR 0046): the route is paid and the caller's
@@ -5981,6 +6055,23 @@ components:
           maxLength: 300
           pattern: '^[^\u0000-\u0009\u000B-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069]*$'
           x-free-text: coach_rating_reason
+
+    ConsentError:
+      description: The body of the refusal for missing sharing answers (ADR 0120).
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          $ref: '#/components/schemas/ConsentErrorCode'
+
+    ConsentErrorCode:
+      description: >-
+        consent_required: the sharing switch is on and the caller has not given
+        all three sharing answers.
+      type: string
+      enum: [consent_required]
+      x-api-enum: consent_error_code
 
     CoachErrorCode:
       description: >-

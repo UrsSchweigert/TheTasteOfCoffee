@@ -239,14 +239,14 @@ test('generate-ios-api: every user-facing route is covered, the health route is 
   const structs = api.structs.map((s) => s.name).sort();
   assert.deepEqual(structs, [
     'Agreements', 'Bean', 'BeanAttributes', 'BeanCatalogueCoffee', 'BeanCreate', 'BeanCurated', 'BeanOffers', 'Brew', 'BrewInput', 'BrewPage', 'BrewParameters', 'BrewTimeRange', 'CatalogueCoffee', 'CatalogueCoffeeDetail', 'CatalogueCoffeePage', 'CatalogueDaily', 'CatalogueDailyItem', 'CoachBrewStep', 'CoachBrewStepRequest', 'CoachCriterionReading', 'CoachError', 'CoachExplanation', 'CoachExplanationRequest', 'CoachIntensityReading', 'CoachRatingRequest', 'CoachShopCandidate', 'CoachShopExplanation', 'CoachShopRequest', 'CoachShopTaste', 'CoachStatus', 'Community',
-    'CommunityCriteria', 'CommunityIntensities', 'Consent', 'Contribution', 'ContributionInput', 'ContributionPage', 'ContributorConsent', 'ContributorStatus', 'CriterionStats',
+    'CommunityCriteria', 'CommunityIntensities', 'Consent', 'ConsentError', 'Contribution', 'ContributionInput', 'ContributionPage', 'ContributorConsent', 'ContributorStatus', 'CriterionStats',
     'CuratedCoffeePage', 'CuratedMaker', 'CuratedMakerPage', 'Deal', 'Deals', 'EditorialList', 'EditorialListCoffees', 'EditorialListPage',
     'Entitlement', 'FeedbackRequest', 'GrindRange', 'HighlightLookCandidate', 'Intensities', 'IntensityShares', 'LabelPhotoUpload', 'LabelPhotoUploadFields', 'LabelPhotoUploadForm', 'LookResultReport', 'MethodOverall', 'Offer', 'OffersStatus', 'OpenFoodFactsProduct',
     'PlacementEventItem', 'PlacementEventsRequest', 'Profile', 'ProfileInput', 'RankingItem', 'RankingPage', 'Rating', 'RatioRange', 'Recipe', 'RecipeInput', 'RecipePage', 'Roaster', 'RoasterCountry', 'RoasterCountryList', 'RoasterPage', 'RoasterSummary', 'Scores', 'Sharing', 'ShelfCommunity', 'ShelfCommunityItem', 'ShelfEntry', 'ShelfEntryInput',
     'ShelfEntryPage', 'Subscription', 'SubscriptionTransactionRequest', 'TemperatureRange', 'TopRecipes', 'TutorialMethod', 'TutorialStep', 'Tutorials',
   ]);
   // The protocol lists of the paid tier (x-api-enum), and no other enum.
-  assert.deepEqual(api.apiEnums.map((e) => e.name), ['OfferKind', 'OfferDiscount', 'OfferSource', 'ContributionState', 'RoasterLinkSource', 'PickListStatus', 'HighlightQuality', 'LooksLikeCoffee', 'EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment', 'CommunityStatus', 'TopRecipesStatus', 'RankingStatus', 'ShelfCommunityStatus', 'DialinChange', 'DialinDirection', 'CoachTopic', 'CoachSurface', 'CoachRatingValue', 'CoachErrorCode']);
+  assert.deepEqual(api.apiEnums.map((e) => e.name), ['OfferKind', 'OfferDiscount', 'OfferSource', 'ContributionState', 'RoasterLinkSource', 'PickListStatus', 'HighlightQuality', 'LooksLikeCoffee', 'EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment', 'CommunityStatus', 'TopRecipesStatus', 'RankingStatus', 'ShelfCommunityStatus', 'DialinChange', 'DialinDirection', 'CoachTopic', 'CoachSurface', 'CoachRatingValue', 'ConsentErrorCode', 'CoachErrorCode']);
   const ops = Object.fromEntries(api.operations.map((o) => [o.operationId, o]));
   assert.equal(ops.getCatalogueImage.responseContentType, 'image/jpeg');
   assert.equal(ops.exportData.responseContentType, 'text/csv');

@@ -308,6 +308,7 @@ export const API_ENUMS = {
   coach_rating: ['helpful', 'not_helpful'],
   // Why a coach request got no answer. One code each; none says which global reason applied (addendum section 5).
   coach_error_code: ['not_entitled', 'no_consent', 'busy', 'short_window_limit', 'day_limit', 'allowance_used_up', 'not_available', 'unusable_answer', 'brew_cap_reached'],
+  consent_error_code: ['consent_required'],
   // The change ids of contracts/reference/dialin.v1.json; test/coach.test.mjs pins this list to that file.
   dialin_change: ['grind_finer', 'grind_coarser', 'water_hotter', 'water_cooler', 'time_longer', 'time_shorter', 'dose_more', 'dose_less'],
   // Which way a criterion was rated off, the direction ids of dialin.v1.json (pinned the same way).

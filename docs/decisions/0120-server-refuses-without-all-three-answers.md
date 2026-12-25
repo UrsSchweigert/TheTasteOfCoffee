@@ -1,8 +1,8 @@
 # 0120 The server refuses uploads and community reads without all three sharing answers
 
-- Status: proposed. The owner decided the refusal (2026-12-25); the contract is **not** changed yet, because the apps as they are would stop sending data on this answer (see "What the app does today")
+- Status: accepted (owner, 2026-12-25); contract 0.58.0
 - Date: 2026-12-25
-- Decided by: owner (refusal, 403 `consent_required`, cost accepted); the list of operations and the client rules are the contract keeper's recommendation under ADR 0014
+- Decided by: owner (refusal, 403 `consent_required`, cost accepted, the order below and older dev builds no longer sending); the list of operations and the client rules are the contract keeper's recommendation under ADR 0014
 - Extends: ADR [0112](0112-voluntary-sharing-three-answers-local-only.md) point 4 (follow-up M22-F1)
 
 ## Context
@@ -17,7 +17,7 @@ In the preview only the app enforces local-only mode. A modified client can uplo
 6. **Refused community reads:** `GET /beans/{bean_id}/community`, `GET /beans/{bean_id}/recipes/top`, `GET /rankings`, `GET /shelf_community`.
 7. **Never refused:** every `DELETE` (taking data back must always work, `DELETE /account` included); `GET` and `PUT /profile`; `GET /export`; the person's own `GET /shelf`, `/brews`, `/recipes`; `POST` and `PUT /recipes` (no aggregate reads a recipe); catalogue and barcode reads, lists, deals, offers, tutorials; subscription; feedback; placement counters; the coach routes (their own terms, ADR 0114); the contributor routes (their own consent, ADR 0060); `PUT /catalogue_coffees/{id}/look_result` (a fact about a picture, no user data).
 
-## What the app does today
+## What the app did when this was decided
 `APIError(status: 403)` is `entitlementRequired`; the body is not read. In `SyncEngine.failure` it is not retryable and falls to `park(.unexpectedResponse)`: the operation is never sent again unless the person taps "redo" under sync issues, and brews of a parked bag are parked as `missing_reference`. Nothing is deleted from the phone and nothing is hammered, but the upload silently stops. A refused community read shows the subscription offer.
 
 Who would get the answer (prod: nobody, the switch is off):
@@ -29,7 +29,7 @@ Who would get the answer (prod: nobody, the switch is off):
 2. The app (M22-T38): a 403 `consent_required` keeps the operation, holds uploads and pulls the profile. A dev TestFlight build with it is on every tester's phone.
 3. The server (M22-T39), deployed after that build.
 
-Older builds still installed at step 3 park their uploads. The owner has to accept this for the dev testers or ask them to update first.
+The owner accepted on 2026-12-25 that dev builds older than step 2, still installed at step 3, no longer send: they keep the entries on the phone, parked, until redone under sync issues in a newer build.
 
 ## Alternatives
 - 503 instead of 403: today's apps would keep the data, but retry without end, and while they retry they never pull, so they never learn why. Against the owner's 403.

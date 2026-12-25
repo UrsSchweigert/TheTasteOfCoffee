@@ -1215,6 +1215,14 @@ export const CoachRatingRequestSchema = z.strictObject({
 });
 export type CoachRatingRequest = z.infer<typeof CoachRatingRequestSchema>;
 
+export const ConsentErrorCodeSchema = z.enum(['consent_required']);
+export type ConsentErrorCode = z.infer<typeof ConsentErrorCodeSchema>;
+
+export const ConsentErrorSchema = z.strictObject({
+  code: ConsentErrorCodeSchema,
+});
+export type ConsentError = z.infer<typeof ConsentErrorSchema>;
+
 export const CoachErrorCodeSchema = z.enum([
   'not_entitled',
   'no_consent',
@@ -1559,6 +1567,8 @@ export const componentSchemas = {
   CoachSurface: CoachSurfaceSchema,
   CoachRatingValue: CoachRatingValueSchema,
   CoachRatingRequest: CoachRatingRequestSchema,
+  ConsentError: ConsentErrorSchema,
+  ConsentErrorCode: ConsentErrorCodeSchema,
   CoachErrorCode: CoachErrorCodeSchema,
   Criterion: CriterionSchema,
   IntensityDimension: IntensityDimensionSchema,
