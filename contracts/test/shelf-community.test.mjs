@@ -23,12 +23,12 @@ test('0.37.0 or later: the whole contract lints clean, the aggregate-counter and
   assert.deepEqual(findIdentityFields(app), []);
 });
 
-test('the route: no parameters, no body, 200 / 401 / 429 only (never 403), Cache-Control private, no-store', () => {
+test('the route: no parameters, no body, 200 / 401 / 429, and since 0.58.0 the 403 and 503 of ADR 0120, Cache-Control private, no-store', () => {
   const op = app.paths['/shelf_community'].get;
   assert.equal(op.operationId, 'getShelfCommunity');
   assert.equal(op.parameters, undefined);
   assert.equal(op.requestBody, undefined);
-  assert.deepEqual(Object.keys(op.responses), ['200', '401', '429']);
+  assert.deepEqual(Object.keys(op.responses), ['200', '401', '403', '429', '503']);
   assert.equal(op.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/ShelfCommunity');
   assert.deepEqual(op.responses['200'].headers, { 'Cache-Control': { $ref: '#/components/headers/NoStore' } });
   assert.equal(app.paths['/shelf_community'].parameters, undefined);

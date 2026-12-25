@@ -752,7 +752,7 @@ final class APIClient: Sendable {
     ) async throws -> Data {
         let response = try await exchange(endpoint, path: path, query: query, body: body, tokens: tokens, headers: headers)
         guard APIClient.isSuccess(response.status, for: endpoint) else {
-            throw APIError(status: response.status)
+            throw APIError(status: response.status, body: response.data)
         }
         return response.data
     }

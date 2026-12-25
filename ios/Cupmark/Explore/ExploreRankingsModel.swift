@@ -66,6 +66,8 @@ final class ExploreRankingsModel {
         case notAvailable
         /// No paid access: the locked state with the paywall entry, without a request when the device knows it.
         case locked
+        /// 403 `consent_required` (ADR 0120): the local-only note, never the paywall entry.
+        case localOnly
         /// Offline or a failed read.
         case failed
     }
@@ -224,12 +226,14 @@ final class ExploreRankingsModel {
         await names.read(rows.map(\.beanID), with: reader)
     }
 
-    /// 403 is the locked state; anything else (offline, 5xx, a broken answer) a failed read.
+    /// 403 `entitlement_required` is the locked state, 403 `consent_required` the local-only note; anything else
+    /// (offline, 5xx, a broken answer) a failed read.
     static func state(for error: Error) -> State {
-        if let error = error as? APIError, error == .entitlementRequired {
-            return .locked
+        switch error as? APIError {
+        case .entitlementRequired?: return .locked
+        case .consentRequired?: return .localOnly
+        default: return .failed
         }
-        return .failed
     }
 }
 

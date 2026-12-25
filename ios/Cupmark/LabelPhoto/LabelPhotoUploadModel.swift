@@ -323,7 +323,8 @@ final class LabelPhotoUploadModel {
         case .signInRequired:
             keep(result.job, for: id)
             update(id) { $0.status = .signInRequired }
-        case .failed:
+        case .failed, .consentRequired:
+            // A refusal for missing sharing answers (ADR 0120) keeps the photo for "Try again" as any other failure.
             keep(result.job, for: id)
             update(id) { $0.status = .failed }
         }

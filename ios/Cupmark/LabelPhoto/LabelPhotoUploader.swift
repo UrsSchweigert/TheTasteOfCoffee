@@ -117,6 +117,9 @@ enum LabelPhotoUploadOutcome: Equatable, Sendable {
     /// 401 after the client's refresh, or the job's account is no longer the one signed in:
     /// sign in again.
     case signInRequired
+    /// 403 `consent_required` on starting or completing the upload (ADR 0120): the server wrote nothing. The job is kept
+    /// as it was and runs again once all three sharing answers are given.
+    case consentRequired
     /// Anything else (no network, 5xx, an upload URL outside the contract, ...). The job is
     /// kept and can be run again.
     case failed
@@ -266,6 +269,9 @@ struct LabelPhotoUploader: LabelPhotoUploading {
                     return LabelPhotoUploadResult(outcome: .dailyLimitReached, job: job)
                 } catch APIError.unauthorized {
                     return LabelPhotoUploadResult(outcome: .signInRequired, job: job)
+                } catch APIError.consentRequired {
+                    // Refused before anything was stored: the uploaded bytes wait in staging, the job as it was.
+                    return LabelPhotoUploadResult(outcome: .consentRequired, job: job)
                 } catch {
                     job.stage = .uploaded(photoID: photoID, completionUnconfirmed: true)
                     return LabelPhotoUploadResult(outcome: .failed, job: job)
@@ -283,6 +289,8 @@ struct LabelPhotoUploader: LabelPhotoUploading {
             return .dailyLimitReached
         case .unauthorized?:
             return .signInRequired
+        case .consentRequired?:
+            return .consentRequired
         default:
             return .failed
         }

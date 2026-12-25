@@ -170,6 +170,8 @@ struct ShelfCommunityPanel: View {
             .task(id: model.recipeReadKey) {
                 await model.loadRecipes()
             }
+        case .localOnly:
+            LocalOnlyNote(identifier: "shelf-community-local-only")
         default:
             Text(L10n.exploreFailed)
                 .font(.footnote)

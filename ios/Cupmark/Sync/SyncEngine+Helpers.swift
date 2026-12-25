@@ -72,6 +72,8 @@ extension SyncEngine {
             return .retry
         }
         switch error {
+        case .consentRequired:
+            return try await holdForConsent(sequence)
         case .unauthorized:
             // After the client's refresh and retry: sign in again. Also the answer to a
             // write with a token of a deleted account (ADR 0017, Addendum).
@@ -98,10 +100,29 @@ extension SyncEngine {
             return !SyncEngine.neverSentCodes.contains(code)
         case .server, .serviceUnavailable, .undecodable, .invalidResponse, .unexpectedStatus:
             return true
-        case .badRequest, .unauthorized, .entitlementRequired, .notFound, .conflict, .tooManyRequests, .invalidRequest:
-            // A 403 `entitlement_required` is a refusal before the route does anything (ADR 0046).
+        case .badRequest, .unauthorized, .entitlementRequired, .consentRequired, .notFound, .conflict, .tooManyRequests,
+             .invalidRequest:
+            // A 403 `entitlement_required` (ADR 0046) or `consent_required` (ADR 0120) is a refusal before the route
+            // does anything.
             return false
         }
+    }
+
+    /// A 403 `consent_required` (ADR 0120): nothing was written on the server. The operation stays queued as it was, its
+    /// attempt not counted, uploads are held and a pull is due (`AgreementsSyncState.noteConsentRefusal()`). A profile
+    /// write or a delete is never refused by the contract and goes through the hold, so one so answered backs off
+    /// instead of being sent again at once.
+    func holdForConsent(_ sequence: Int) async throws -> Outcome {
+        store.shared.agreements.noteConsentRefusal()
+        guard let operation = try store.outboxOperation(sequence: sequence) else {
+            return .next
+        }
+        if operation.resource == .profile || operation.action == .delete {
+            return .retry
+        }
+        operation.attemptCount = max(0, operation.attemptCount - 1)
+        try await store.saveFollowed()
+        return .held
     }
 
     /// Parks the operation for good and flags its item.

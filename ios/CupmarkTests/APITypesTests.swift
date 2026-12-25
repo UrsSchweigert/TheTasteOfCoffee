@@ -577,6 +577,7 @@ final class APITypesTests: XCTestCase {
         all.append(coachBrewAnswer)
         all.append(coachStatus)
         all.append(coachError)
+        all.append(API.ConsentError(code: .consentRequired))
         all.append(coffee)
         all.append(coffeePage)
         all.append(dailyItem)
@@ -684,7 +685,7 @@ final class APITypesTests: XCTestCase {
             API.CoachCriterionReading.self, API.CoachIntensityReading.self, API.CoachExplanationRequest.self,
             API.CoachExplanation.self, API.CoachShopCandidate.self, API.CoachShopTaste.self,
             API.CoachShopRequest.self, API.CoachShopExplanation.self,
-            API.CoachBrewStepRequest.self, API.CoachBrewStep.self, API.CoachStatus.self, API.CoachError.self,
+            API.CoachBrewStepRequest.self, API.CoachBrewStep.self, API.CoachStatus.self, API.CoachError.self, API.ConsentError.self,
             API.CatalogueCoffee.self, API.CatalogueCoffeePage.self, API.CatalogueCoffeeDetail.self,
             API.CatalogueDailyItem.self, API.CatalogueDaily.self, API.HighlightLookCandidate.self, API.LookResultReport.self,
             API.BeanCurated.self, API.CuratedMaker.self, API.CuratedMakerPage.self, API.CuratedCoffeePage.self,
@@ -1013,9 +1014,9 @@ final class APITypesTests: XCTestCase {
         XCTAssertNil(overallOnly.criteria)
         XCTAssertEqual(API.CommunityStatus.allCases.map(\.rawValue), ["ok", "overall_only", "not_enough_ratings", "not_available"])
         XCTAssertEqual(API.Endpoint.getBeanCommunity.responseSchema, "Community")
-        XCTAssertEqual(API.Endpoint.getBeanCommunity.documentedErrorStatuses, [400, 401, 403, 404, 429])
+        XCTAssertEqual(API.Endpoint.getBeanCommunity.documentedErrorStatuses, [400, 401, 403, 404, 429, 503])
         XCTAssertEqual(API.Endpoint.listRankings.responseSchema, "RankingPage")
-        XCTAssertEqual(API.Endpoint.listRankings.documentedErrorStatuses, [400, 401, 403, 429])
+        XCTAssertEqual(API.Endpoint.listRankings.documentedErrorStatuses, [400, 401, 403, 429, 503])
         XCTAssertEqual(API.Schemas.properties["RankingItem"], ["bean_id", "overall", "raters"])
     }
 
@@ -1042,7 +1043,7 @@ final class APITypesTests: XCTestCase {
         XCTAssertEqual(API.Endpoint.getBeanTopRecipes.method, .get)
         XCTAssertEqual(API.Endpoint.getBeanTopRecipes.path, "/beans/{bean_id}/recipes/top")
         XCTAssertEqual(API.Endpoint.getBeanTopRecipes.responseSchema, "TopRecipes")
-        XCTAssertEqual(API.Endpoint.getBeanTopRecipes.documentedErrorStatuses, [400, 401, 403, 404, 429])
+        XCTAssertEqual(API.Endpoint.getBeanTopRecipes.documentedErrorStatuses, [400, 401, 403, 404, 429, 503])
     }
 
     // MARK: - Feedback and placement events (M4-T6, ADR 0043)

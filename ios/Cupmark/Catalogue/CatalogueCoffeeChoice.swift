@@ -294,8 +294,12 @@ final class CatalogueCoffeeConfirmModel {
         return nil
     }
 
-    /// A failure that may pass: the bean is saved on the device with its queued create.
+    /// A failure that may pass: the bean is saved on the device with its queued create. So is a 403 `consent_required`
+    /// (ADR 0120), after which the store holds uploads until the sharing answers are given.
     private func failedToSend(_ error: any Error, body: API.BeanCreate) -> Bean? {
+        if case .consentRequired? = error as? APIError {
+            bag.store.noteConsentRefusal()
+        }
         if error is CancellationError || Task.isCancelled {
             state = .editing
             return nil

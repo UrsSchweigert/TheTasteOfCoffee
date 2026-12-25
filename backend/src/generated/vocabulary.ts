@@ -5032,6 +5032,14 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       "reason": {}
     }
   },
+  "ConsentError": {
+    "properties": {
+      "code": {
+        "ref": "ConsentErrorCode"
+      }
+    }
+  },
+  "ConsentErrorCode": {},
   "CoachErrorCode": {},
   "Criterion": {
     "list": "criteria"

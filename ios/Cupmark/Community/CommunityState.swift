@@ -16,7 +16,8 @@ enum CommunityState: Equatable, Sendable {
     /// The numbers the server returned, by criterion.
     case numbers(CommunityNumbers)
     /// Local-only mode (ADR 0112 point 3): no community request is made, no number shows, and the screen says so with the
-    /// short local-only note where it has a place for community numbers. Never read from a server answer.
+    /// short local-only note where it has a place for community numbers. Also the state of a read the server refused
+    /// with 403 `consent_required` (ADR 0120): never the subscription offer for that.
     case localOnly
 
     /// The community value by criterion; empty unless there are numbers.
@@ -102,13 +103,17 @@ enum CommunityState: Equatable, Sendable {
         entitlement?.canAddOrEditPaidContent() == true ? .notEnoughRatings : .locked
     }
 
-    /// The state for a failed read: 403 is the locked state, anything else (offline, 5xx, 404,
-    /// an undecodable body) shows nothing.
+    /// The state for a failed read: 403 `entitlement_required` is the locked state, 403 `consent_required` the
+    /// local-only note, anything else (offline, 5xx, 404, an undecodable body) shows nothing.
     static func state(from error: Error) -> CommunityState {
-        if let error = error as? APIError, error == .entitlementRequired {
+        switch error as? APIError {
+        case .entitlementRequired?:
             return .locked
+        case .consentRequired?:
+            return .localOnly
+        default:
+            return .hidden
         }
-        return .hidden
     }
 }
 

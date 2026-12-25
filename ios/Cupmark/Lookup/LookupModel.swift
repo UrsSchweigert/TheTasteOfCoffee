@@ -93,11 +93,20 @@ final class LookupModel {
     /// True when the sharing mode is local only (nothing leaves the phone); false where there is no account (the mode is
     /// then `community`).
     private let isLocalOnly: () -> Bool
+    /// Told when the server refused `POST /beans` for missing sharing answers (ADR 0120): the account's store holds its
+    /// uploads then (`AccountStore.noteConsentRefusal()`).
+    private let onConsentRefused: () -> Void
 
-    init(barcode: CanonicalBarcode, client: APIClient, isLocalOnly: @escaping () -> Bool = { false }) {
+    init(
+        barcode: CanonicalBarcode,
+        client: APIClient,
+        isLocalOnly: @escaping () -> Bool = { false },
+        onConsentRefused: @escaping () -> Void = {}
+    ) {
         self.barcode = barcode
         self.client = client
         self.isLocalOnly = isLocalOnly
+        self.onConsentRefused = onConsentRefused
     }
 
     /// Whether `lookUp()` would start a lookup now.
@@ -207,6 +216,12 @@ final class LookupModel {
             // The barcode already points to a bean (or the server has no hit for it any more):
             // look it up and use that bean.
             await lookUpKnownBean(path)
+        } catch APIError.consentRequired {
+            // The server refused it for missing sharing answers (ADR 0120) and wrote nothing: the barcode is kept for
+            // later as in local-only mode, and the outbox, which now holds its uploads, asks again once the answers are
+            // given.
+            onConsentRefused()
+            state = .keptForLater
         } catch {
             state = LookupModel.failureState(after: error, on: .createBean, otherwise: .openFoodFacts(product))
         }
@@ -261,8 +276,8 @@ final class LookupModel {
             return .pickList(route == .openFoodFacts ? .limitReached : .unavailable)
         case .serviceUnavailable, .server, .transport:
             return .pickList(.unavailable)
-        case .badRequest, .entitlementRequired, .notFound, .conflict, .unexpectedStatus, .undecodable, .invalidResponse,
-             .invalidRequest:
+        case .badRequest, .entitlementRequired, .consentRequired, .notFound, .conflict, .unexpectedStatus, .undecodable,
+             .invalidResponse, .invalidRequest:
             // The lookup routes are free and list no 403, so `entitlementRequired` is a broken answer here.
             return .pickList(.failed)
         }

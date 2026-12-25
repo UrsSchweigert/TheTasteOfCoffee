@@ -9971,6 +9971,31 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - A draft or changed entry has "Publish", a published one "Unpublish", each with dry run and confirmation; the dialog says unpublishing keeps the properties and that hiding is a separate action; the review column updates (tests).
 - note: done 2026-12-24 (the row's Actions). Not deployed. A changed entry offers both Publish and Unpublish.
 
+### M22-T40 Contract (follow-up M22-F1): refuse uploads and community reads without all three answers
+- status: done
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M22-T4
+- decided: owner, 2026-12-25: yes. Contract, then M22-T38 in a dev build the testers update to, then M22-T39; older builds that then stop sending are accepted for dev. The lawyer's view stays part of the prod gate (M20-T11).
+- acceptance:
+  - `openapi.yaml` 0.58.0 has a `ConsentError` schema (`code`, enum `consent_required` only, `additionalProperties: false`), and exactly the eleven operations of ADR 0120 points 5 and 6 declare a 403 with it; where an operation already has a 403, both answers are declared. A contract test lists the eleven and fails on any other operation that declares `consent_required`, `DELETE` routes, `/profile`, `/export` and `/account` included.
+  - Each of the eleven declares the 503 of point 1, and states that nothing applies while the sharing switch is off.
+  - `npm test` passes in `contracts/`; generated TypeScript and Swift types are regenerated and their checks pass.
+
+### M22-T38 iOS: keep the data on a 403 consent_required
+- status: done
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M22-T40
+- acceptance:
+  - A 403 with `consent_required` is its own `APIError`; a 403 without that body stays `entitlementRequired`.
+  - An outbox operation so answered is not parked and not counted as sent. Uploads are held except the profile write and deletes, the profile is pulled, and nothing is sent again until a server profile answer has all three true (test: one refused request, not two, over several drains).
+  - A second-phone test: answers turned off elsewhere, a queued brew is refused once, stays queued, and goes out after the answers are on again.
+  - The three direct `POST /beans` paths keep the bean on the phone with its queued create; a refused label photo is kept.
+  - A refused community read shows the local-only note, never the subscription offer.
+  - What's new entry; unit tests and the smoke set pass.
+- note: done 2026-12-25. Unit tests pass on the Mac (new `ConsentRefusalTests`, a label photo queue case); the smoke set is the lead's. The hold is kept in memory (no schema change): after a restart the first upload may be refused once more, nothing is lost. What's new release 91. ADR 0120 addendum.
+
 ### M2-T176 iOS: remove the hidden offer preview before the public launch
 - status: done
 - owner: ios-engineer

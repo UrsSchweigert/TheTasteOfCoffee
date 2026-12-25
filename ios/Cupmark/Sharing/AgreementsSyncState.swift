@@ -19,6 +19,10 @@ import Foundation
 ///   open uploads the person said no to, which cannot be undone. Only the person's own three answers open them.
 /// - Build switch on, server switch on or not known yet: the answers decide. Unknown counts as on, the private side: a
 ///   restart must not send what the person keeps on the phone before the first pull has answered.
+/// - The server refused an upload or a community read with 403 `consent_required` (ADR 0120), whatever the build switch:
+///   the mode is local-only and the outbox sends only the profile write and deletes (`OutboxGate.profileAndDeletes`),
+///   until a profile answer of the server has all three sharing answers true. The refusal is kept in memory only, like
+///   the server's switch: after a restart the first upload may be refused once more, and nothing is lost by that.
 final class AgreementsSyncState: @unchecked Sendable {
     /// What the server said about its sharing switch.
     enum ServerSwitch: Equatable, Sendable {
@@ -39,6 +43,8 @@ final class AgreementsSyncState: @unchecked Sendable {
     // Read and written with `lock` held.
     private let lock = NSLock()
     private var server: ServerSwitch = .unknown
+    private var refused = false
+    private var refusalPullDue = false
 
     init(previewSwitch: LawyerPreviewConsent) {
         self.previewSwitch = previewSwitch
@@ -49,17 +55,59 @@ final class AgreementsSyncState: @unchecked Sendable {
         lock.withLock { server }
     }
 
+    /// True after a 403 `consent_required` until a profile answer of the server has all three sharing answers true.
+    var isRefusedByServer: Bool {
+        lock.withLock { refused }
+    }
+
+    /// True while a pull is due because of a refusal: the profile is read again, so the phone learns the answers the
+    /// server has (another phone may have turned one off). `SyncHost` pulls in the engine's idle slot.
+    var wantsRefusalPull: Bool {
+        lock.withLock { refusalPullDue }
+    }
+
+    /// The server answered 403 `consent_required`: uploads are held and a pull is due. Repeating it changes nothing.
+    func noteConsentRefusal() {
+        let changed = lock.withLock { () -> Bool in
+            refusalPullDue = true
+            guard !refused else {
+                return false
+            }
+            refused = true
+            return true
+        }
+        if changed {
+            NotificationCenter.default.post(name: AgreementsSyncState.didChangeNotification, object: self)
+        }
+    }
+
+    /// The pull for a refusal has started.
+    func refusalPullStarted() {
+        lock.withLock { refusalPullDue = false }
+    }
+
     /// True when the profile write carries the answers, the offers answer and the versions, and the pull and the
     /// write's answer take them: whenever the build switch is on.
     var carriesAnswers: Bool { previewSwitch.isOn }
 
     /// Takes what a profile answer says about the server's switch. `isRead` is true for a `GET /profile` answer, the
     /// only one whose missing `agreements` means the switch is off.
+    /// A profile answer with all three sharing answers true ends a refusal (`noteConsentRefusal()`), whatever it says
+    /// about the switch.
     func learn(from profile: API.Profile, isRead: Bool) {
         let learned: ServerSwitch? = profile.agreements != nil ? .on : (isRead ? .off : nil)
+        let consent = profile.consent
+        let allThree = consent.contributeToAggregates && consent.contributeShelfStatistics == true
+            && consent.contributeRoasterTalks == true
         let changed = lock.withLock { () -> Bool in
+            var changed = false
+            if refused, allThree {
+                refused = false
+                refusalPullDue = false
+                changed = true
+            }
             guard let learned, learned != server else {
-                return false
+                return changed
             }
             server = learned
             return true
@@ -71,7 +119,10 @@ final class AgreementsSyncState: @unchecked Sendable {
 
     /// The mode of `profile` (nil: no profile, no answer given) under both switches.
     func sharingMode(of profile: StoredProfile?) -> SharingMode {
-        SharingMode(
+        guard !isRefusedByServer else {
+            return .localOnly
+        }
+        return SharingMode(
             answers: SharingAnswers(profile),
             previewSwitch: previewSwitch,
             serverSwitch: serverSwitch,
@@ -85,7 +136,8 @@ final class AgreementsSyncState: @unchecked Sendable {
             answers: SharingAnswers(profile),
             previewSwitch: previewSwitch,
             serverSwitch: serverSwitch,
-            hasAnswered: profile?.hasGivenSharingAnswer ?? false
+            hasAnswered: profile?.hasGivenSharingAnswer ?? false,
+            refusedByServer: isRefusedByServer
         )
     }
 }
@@ -103,23 +155,33 @@ enum OutboxGate: Equatable, Sendable {
     /// the look-up of a scanned coffee) stays in the outbox, in its order, and goes once the mode is community again;
     /// the label photo queue waits too.
     case profileOnly
+    /// The server refused an upload for missing sharing answers (ADR 0120) and no profile answer with all three true came
+    /// since: a waiting profile write goes first, then deletes (taking data back is never refused), in their order. Every
+    /// other operation and the label photo queue wait, in their order. A delete that would remove a bag while an earlier
+    /// operation waits stays queued too (`AccountStore.nextOutboxOperation`).
+    case profileAndDeletes
 
     /// `hasAnswered` as in `SharingMode`: once the person answered, the server's "off" does not open the outbox.
+    /// `refusedByServer` (`AgreementsSyncState.isRefusedByServer`) holds uploads whatever the switches say; it never opens
+    /// what local-only mode holds.
     init(
         answers: SharingAnswers,
         previewSwitch: LawyerPreviewConsent,
         serverSwitch: AgreementsSyncState.ServerSwitch,
-        hasAnswered: Bool = false
+        hasAnswered: Bool = false,
+        refusedByServer: Bool = false
     ) {
-        guard previewSwitch.isOn, !(serverSwitch == .off && !hasAnswered) else {
-            self = .asBefore
-            return
+        let base: OutboxGate
+        if previewSwitch.isOn, !(serverSwitch == .off && !hasAnswered) {
+            base = answers.areAllGiven ? .profileFirst : .profileOnly
+        } else {
+            base = .asBefore
         }
-        self = answers.areAllGiven ? .profileFirst : .profileOnly
+        self = refusedByServer && base != .profileOnly ? .profileAndDeletes : base
     }
 
-    /// True while nothing but the profile write may go.
-    var holdsUploads: Bool { self == .profileOnly }
+    /// True while no upload but the profile write (and, after a refusal, deletes) may go; the label photo queue waits.
+    var holdsUploads: Bool { self == .profileOnly || self == .profileAndDeletes }
 }
 
 extension StoredProfile {
@@ -147,5 +209,11 @@ extension AccountStore {
     /// so with the build switch on nothing but a profile write goes.
     func outboxGate() -> OutboxGate {
         shared.agreements.outboxGate(for: try? profile())
+    }
+
+    /// The server answered 403 `consent_required` to a request of this account (ADR 0120): its uploads are held, the
+    /// mode is local-only and the profile is read again at the next idle slot (`AgreementsSyncState`).
+    func noteConsentRefusal() {
+        shared.agreements.noteConsentRefusal()
     }
 }

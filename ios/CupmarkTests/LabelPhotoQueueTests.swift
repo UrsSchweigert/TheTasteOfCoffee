@@ -27,7 +27,7 @@ private actor QueueScriptedUploader: LabelPhotoUploading {
             if let photoID = ResourceID(LabelPhotoFixtures.photoID(1)) {
                 next.stage = .uploaded(photoID: photoID, completionUnconfirmed: true)
             }
-        case .rejected, .noMorePhotos, .signInRequired:
+        case .rejected, .noMorePhotos, .signInRequired, .consentRequired:
             break
         }
         return LabelPhotoUploadResult(outcome: outcome, job: next)
@@ -261,6 +261,26 @@ final class LabelPhotoQueueTests: XCTestCase {
         let photo = try XCTUnwrap(store.queuedLabelPhotos().first)
         XCTAssertEqual(photo.attemptCount, 0)
         XCTAssertTrue(LabelPhotoFixtures.fileExists(file))
+    }
+
+    func testAConsentRefusalKeepsThePhotoStopsTheRunAndHoldsUploads() async throws {
+        let store = try AccountStore.inMemory()
+        let uploader = QueueScriptedUploader([.consentRequired], files: queueFiles)
+        let first = try queuePhoto(for: try bean(in: store), in: store)
+        let second = try queuePhoto(for: try bean(in: store, serverID: LabelPhotoFixtures.photoID(3)), in: store)
+
+        let outcome = await makeQueue(store, uploader).run()
+
+        XCTAssertEqual(outcome, .done)
+        let runs = await uploader.runs
+        XCTAssertEqual(runs.count, 1, "the next photo waits with it")
+        let photos = try store.queuedLabelPhotos()
+        XCTAssertEqual(photos.count, 2)
+        XCTAssertEqual(photos.map(\.attemptCount), [0, 0], "the refusal is not counted")
+        XCTAssertTrue(LabelPhotoFixtures.fileExists(first))
+        XCTAssertTrue(LabelPhotoFixtures.fileExists(second))
+        XCTAssertTrue(store.shared.agreements.isRefusedByServer)
+        XCTAssertTrue(store.outboxGate().holdsUploads, "the queue does not run again until the answers are given")
     }
 
     func testAVerifiedOrMissingBeanDropsItsPhotos() async throws {

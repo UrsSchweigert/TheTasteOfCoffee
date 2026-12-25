@@ -30,6 +30,7 @@ import SwiftUI
 ///   the pull, so the beans the drain created have their server ids.
 /// - In local-only mode (ADR 0112, `OutboxGate`) the engine sends only the profile write and the label photo queue
 ///   does not run; the pull still runs, for the account's own items and its profile, whose answers may free the outbox.
+///   After a 403 `consent_required` (ADR 0120) the same holds (deletes go too), and a pull is due at once.
 /// - While an account deletion is recorded (M2-T31, `isHeld`), no store is open and no engine
 ///   runs, for any account: `holdForAccountDeletion()` closes the current one, and
 ///   `switchTo(_:)` opens none until the record is gone. A token refresh, a return to the
@@ -246,10 +247,14 @@ final class SyncHost {
             return await self.pullIfDue(engine: started)
         }
         started.nextIdleWake = { [weak self] in
-            guard let self, !self.holdsUploads else {
+            guard let self else {
                 return nil
             }
-            return self.labelPhotoQueue?.nextAttempt()
+            let refusalPull = self.refusalPullWake()
+            guard !self.holdsUploads else {
+                return refusalPull
+            }
+            return [refusalPull, self.labelPhotoQueue?.nextAttempt()].compactMap { $0 }.min()
         }
         opened.onSave = { [weak started] in
             Task { @MainActor in
@@ -277,6 +282,14 @@ final class SyncHost {
         store?.outboxGate().holdsUploads ?? false
     }
 
+    /// When the pull a refusal asked for may run (`pullIfDue`), nil when none is due.
+    private func refusalPullWake() -> Date? {
+        guard store?.shared.agreements.wantsRefusalPull == true else {
+            return nil
+        }
+        return lastPullCompletedAt.map { completed in completed.addingTimeInterval(drainPullInterval) } ?? now()
+    }
+
     /// Asks the engine to look at the outbox now (for example when the app comes back to the
     /// foreground).
     func kick() {
@@ -298,13 +311,18 @@ final class SyncHost {
     /// (sign-in, foreground, a failed pull), or when a drain finished an operation since the
     /// last pull and that pull completed at least `drainPullInterval` ago. A drain-only pull
     /// that is too soon stays due and runs at a later idle slot.
+    ///
+    /// A refusal for missing sharing answers (ADR 0120, `AgreementsSyncState.wantsRefusalPull`) asks for a pull like a
+    /// drain that finished an operation, with the same `drainPullInterval`: the profile is read again soon, and a server
+    /// that keeps refusing a phone whose answers it says are all given is asked at most once per interval.
     func pullIfDue(engine: SyncEngine) async -> SyncEngine.IdleOutcome {
         let finished = engine.finishedOperations
         guard let puller, self.engine === engine else {
             return .done
         }
+        let agreements = store?.shared.agreements
         if !pullRequested {
-            guard finished != finishedAtLastPull else {
+            guard finished != finishedAtLastPull || agreements?.wantsRefusalPull == true else {
                 return .done
             }
             if let completed = lastPullCompletedAt, now().timeIntervalSince(completed) < drainPullInterval {
@@ -313,6 +331,7 @@ final class SyncHost {
         }
         pullRequested = false
         finishedAtLastPull = finished
+        agreements?.refusalPullStarted()
         let result = await puller.pull()
         // The account may have changed during the requests; a replaced engine's pull says
         // nothing about the current account.

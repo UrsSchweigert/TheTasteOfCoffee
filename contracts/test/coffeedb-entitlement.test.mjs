@@ -31,6 +31,14 @@ const OTHER_403 = [
   'getBeanCommunity', 'getBeanTopRecipes', 'listRankings', 'putCatalogueCoffeeLookResult', 'putContributorConsent',
   'createContribution', 'createContributionPhotoUpload', 'postCoachExplanation', 'postCoachShopExplanation', 'postCoachBrewStep', 'getCoachStatus', 'putProfile',
   'getEditorialList',
+  // ADR 0120 (0.58.0): the consent refusal, see consent-refusal.test.mjs.
+  'completeLabelPhoto',
+  'createBrew',
+  'createLabelPhotoUpload',
+  'createShelfEntry',
+  'getShelfCommunity',
+  'replaceBrew',
+  'replaceShelfEntry',
 ];
 
 test('every CoffeeDB route has the 403 and no other route gains one', () => {
@@ -49,7 +57,8 @@ test('the 403 of the GET routes is the shared EntitlementRequired response, whic
   }
   assert.equal(app.components.responses.EntitlementRequired.content, undefined);
   const own = operations().find(({ op }) => op.operationId === 'createBean').op.responses['403'];
-  assert.equal(own.content, undefined);
+  // Since 0.58.0 the one body of that 403 is the consent refusal (ADR 0120); entitlement_required has none.
+  assert.equal(own.content['application/json'].schema.$ref, '#/components/schemas/ConsentError');
 });
 
 test('each CoffeeDB description states the order: token, switch, entitlement, lookup', () => {

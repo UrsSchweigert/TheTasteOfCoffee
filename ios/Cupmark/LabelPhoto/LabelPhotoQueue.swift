@@ -30,7 +30,8 @@ extension ResourceID: Codable {
 ///   The job is stored after each run, so the next one resumes where it stopped.
 /// - Outcomes: completed, rejected and "no more photos" end the photo (the file goes); the
 ///   daily cap waits `limitWait`; any other failure backs off (`SyncBackoff`); sign-in
-///   required stops the run and is passed on.
+///   required stops the run and is passed on; a 403 `consent_required` keeps the photo as it
+///   was and stops the run, and the store holds uploads (ADR 0120).
 @MainActor
 final class LabelPhotoQueue {
     /// How long a photo waits after the daily upload cap answered 429.
@@ -163,6 +164,16 @@ final class LabelPhotoQueue {
                     queued.attemptCount = max(0, queued.attemptCount - 1)
                 }
                 return .signInRequired
+            case .consentRequired:
+                // Refused for missing sharing answers (ADR 0120): the photo stays queued, not counted, and the rest
+                // waits with it. The store holds uploads now, so the queue does not run again until the answers are
+                // given.
+                _ = try? store.editQueuedLabelPhoto(localID: id) { queued in
+                    queued.jobData = jobData
+                    queued.attemptCount = max(0, queued.attemptCount - 1)
+                }
+                store.noteConsentRefusal()
+                return .done
             }
         }
         return .done

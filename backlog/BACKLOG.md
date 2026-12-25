@@ -3322,8 +3322,29 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 - acceptance:
   - The lawyer's answer or comments are recorded in the issue; the owner's go for prod is a separate decision.
 
+### M22-T41 iOS: a refusal keeps the "sent without an answer" mark
+- status: todo
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M22-T38
+- implements: ADR 0120 (review of M22-T38)
+- acceptance:
+  - A create sent without an answer and then refused with `consent_required` still counts as possibly on the server, so deleting the item sends a delete after the create and the item does not come back with the next pull (test).
+
+### M22-T39 Backend: refuse without all three answers
+- status: blocked (the app part is built; waits until the testers run a build that has it)
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: M22-T40, M22-T38
+- acceptance:
+  - Switch on: each of the eleven operations answers 403 `consent_required` for no profile, and for each of the three answers missing alone, and writes nothing (no item, no upload URL, no idempotency record, no daily count); with all three it behaves as before.
+  - Switch off: all as before and no profile read is added. Switch unread: 503, nothing written.
+  - The read is strongly consistent and uses the token's user id only.
+  - A test calls every other route with no consent and none answers `consent_required`.
+  - `npm test` passes in `backend/` and `infra/`, `cdk synth` succeeds (the API function can already read the switch).
+
 ### Not in this milestone (follow-ups, ids reserved, not queued tasks)
-- M22-F1 Server-side refusal: refuse uploads and community reads for a person without all three answers (403 `consent_required`); needs a decision (cost: one profile read per request, small) and the lawyer's view; before any prod go.
+- M22-F1 Server-side refusal of uploads and community reads without all three answers: decided by the owner 2026-12-25, tasks M22-T40, M22-T38 and M22-T39 above (ADR 0120).
 - M22-F2 Coach credits on the plans page and top-ups: needs its own ADR and the owner's cost decision.
 - M22-F3 Remove the superseded M20 parts: `sharing_opt_out`, the computed `sharing` object, the entitlement-based rule, the paid opt-out row, the lapse and tester notices, onboarding screen two, `SharingSyncState`, the `sharingAlwaysOn` switch; a contract change (major or deprecation step) and a migration; after the lawyer's answer.
 - M22-F4 The rating plus typed reason that replaces the opt-in coach session review (`consent.coach_review`): decided and planned, ADR 0117, tasks M22-T21 to M22-T37 below.

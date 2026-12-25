@@ -93,6 +93,9 @@ final class ShelfCommunityModel {
     private(set) var isPaid = false
     /// The bean whose panel is open, nil when none is.
     private(set) var openBeanID: String?
+    /// The last read was refused with 403 `consent_required` (ADR 0120): no row of tags, as in local-only mode, and
+    /// never a subscription offer. A later good read ends it.
+    private(set) var isRefusedForConsent = false
     /// Requests made, for tests.
     @ObservationIgnored private(set) var readCount = 0
 
@@ -111,7 +114,7 @@ final class ShelfCommunityModel {
     /// Whether the row of tags is drawn at all: paid access, or at least one rated current bag. No teaser row for a
     /// free person who has rated none.
     func showsRow(hasRatedBag: Bool) -> Bool {
-        isPaid || hasRatedBag
+        !isRefusedForConsent && (isPaid || hasRatedBag)
     }
 
     func setPaid(_ paid: Bool) {
@@ -190,11 +193,14 @@ final class ShelfCommunityModel {
                 tags = read
                 loadedKey = key
                 failedAt = nil
+                isRefusedForConsent = false
                 if let openBeanID, read[openBeanID]?.unfolds != true {
                     closePanel()
                 }
-            case .failure:
-                // Empty slots, no error line; the next appearance tries again after a minute.
+            case .failure(let error):
+                // Empty slots, no error line; the next appearance tries again after a minute. A refusal for missing
+                // sharing answers hides the row.
+                isRefusedForConsent = (error as? APIError) == .consentRequired
                 tags = [:]
                 loadedKey = nil
                 failedAt = (key, now)
