@@ -9971,6 +9971,17 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - A draft or changed entry has "Publish", a published one "Unpublish", each with dry run and confirmation; the dialog says unpublishing keeps the properties and that hiding is a separate action; the review column updates (tests).
 - note: done 2026-12-24 (the row's Actions). Not deployed. A changed entry offers both Publish and Unpublish.
 
+### M8-T41 Contract: upload a package photo to a curated entry
+- status: done
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M8-T30
+- implements: ADR 0118 point 13
+- acceptance:
+  - `contracts/admin.openapi.yaml` gains `POST /admin/curated_entries/{entry_id}/photos` (presigned upload, as `adminCreateTutorialPhoto`) and `POST .../photos/{photo_id}/complete` with `expected_revision` only, answering the entry; 404 unknown entry, 409 stale revision, no upload, not a JPEG, over 1600 px or over 1 MiB.
+  - A new audit list version adds `curated_picture_uploaded`; no published version is edited. No string field other than ids (lint). Generated types updated; the operations are listed as contract-only until M8-T42 and T43.
+- note: done 2026-12-25 (admin contract 0.20.0, audit/v9, additive). `adminCreateCuratedPhoto` and `adminCompleteCuratedPhoto` are in `NOT_YET_SERVED` of `backend/test/admin/route-table.test.ts` and in the later-task set of `write-structure.test.ts` until M8-T42; M8-T43 routes them. The infra tests have no list of unrouted admin operations.
+
 ### M22-T40 Contract (follow-up M22-F1): refuse uploads and community reads without all three answers
 - status: done
 - owner: contract-keeper

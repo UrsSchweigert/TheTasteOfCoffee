@@ -1,5 +1,5 @@
 // Checks of contracts/admin.openapi.yaml (the operator API, ADR 0048, task
-// M4-T34) and of contracts/audit/v8/audit.json (its closed lists). Like the
+// M4-T34) and of contracts/audit/v9/audit.json (its closed lists). Like the
 // other libs, every check is a pure function that returns a list of problem
 // strings (empty means ok), so tests can feed broken in-memory documents to
 // the same code that guards the real files.
@@ -50,7 +50,7 @@ export const ADMIN_OPENAPI_FILE = join(CONTRACTS_DIR, 'admin.openapi.yaml');
 export const ADMIN_RESPONSE_ONLY_FIELDS = { country_code: 'CountryCode', coffeedb_url: 'CoffeeDbRoasterUrl' };
 export const AUDIT_DIR = join(CONTRACTS_DIR, 'audit');
 /** The audit lists the admin contract binds. */
-export const AUDIT_VERSION = 8;
+export const AUDIT_VERSION = 9;
 
 /** The marker of the one free-text field, and where it may sit (ADR 0043, ADR 0048 point 10). */
 export const ADMIN_FREE_TEXT_KEYWORD = 'x-free-text';
@@ -79,7 +79,7 @@ export const ADMIN_CURATED_TEXT = [
   {
     schema: 'CuratedName', maxLength: 80,
     requests: ['adminSaveCuratedEntry', 'adminSaveCuratedEntryDryRun'],
-    responses: ['adminListContributions', 'adminListCuratedEntries', 'adminListCoffees'],
+    responses: ['adminListContributions', 'adminListCuratedEntries', 'adminListCoffees', 'adminCompleteCuratedPhoto'],
   },
   {
     schema: 'CuratedMakerName', maxLength: 60,
@@ -221,6 +221,9 @@ export const ADMIN_OWN_RECORD_WRITES = {
   adminDeleteCapturePhoto: { method: 'delete', route: '/admin/captures/{capture_id}/photos/{photo_id}', body: false, reason: 'deletes one photo of the operator\'s own capture; not audited separately' },
   adminSetHighlightQuality: { method: 'put', route: '/admin/highlight_pool/{coffee_id}', body: true, reason: 'sets one flag of one catalogue coffee (ADR 0095); reversible, changes no other record, not audited separately' },
   adminDeleteCapture: { method: 'delete', route: '/admin/captures/{capture_id}', body: false, reason: 'deletes the operator\'s own bag and its photos; audited as capture_deleted' },
+  // Since admin 0.20.0 (ADR 0118 point 13): the package photo of a curated entry. It reaches users only on publish, which is the dry-run pair.
+  adminCreateCuratedPhoto: { method: 'post', route: '/admin/curated_entries/{entry_id}/photos', body: true, reason: 'issues an upload target for one new photo; stores nothing until complete' },
+  adminCompleteCuratedPhoto: { method: 'post', route: '/admin/curated_entries/{entry_id}/photos/{photo_id}/complete', body: true, reason: 'sets the uploaded photo in one curated draft, guarded by expected_revision; the app reads only published state; audited as curated_picture_uploaded' },
   // Since admin 0.9.0 (M10-T12, ADR 0092): they change only the operator's draft of one method, which no app route reads until publish; publish is the dry-run pair.
   adminSaveTutorialStep: { method: 'put', route: '/admin/tutorials/{method_id}/steps/{step_id}', body: true, reason: 'writes the operator\'s own draft of one method; the app reads only published state; audited as tutorial_draft_saved' },
   adminDiscardTutorialDraft: { method: 'delete', route: '/admin/tutorials/{method_id}/draft', body: false, reason: 'drops the operator\'s own draft of one method; the published state is unchanged; audited as tutorial_draft_discarded' },

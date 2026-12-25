@@ -37,6 +37,9 @@ const TABLES: Record<string, readonly (PathRoute & { readonly operation?: string
  * served nor listed, fails the test below.
  */
 const NOT_YET_SERVED = [
+  // The package photo of a curated entry (ADR 0118 point 13): contract only, no handler or route yet.
+  'POST /admin/curated_entries/{entry_id}/photos adminCreateCuratedPhoto',
+  'POST /admin/curated_entries/{entry_id}/photos/{photo_id}/complete adminCompleteCuratedPhoto',
   'DELETE /admin/curated_entries/{entry_id}/capture_picture adminRemoveCapturePicture',
   'GET /admin/brands adminListBrands',
   'GET /admin/contributors adminListContributors',

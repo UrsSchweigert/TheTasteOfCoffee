@@ -141,6 +141,9 @@ describe('the routes are those of the admin contract, and only those this task o
       'adminStartAnalysisDryRun',
       'adminDecideCaptureProposal',
       'adminDecideCaptureProposalDryRun',
+      // The package photo of a curated entry (ADR 0118 point 13): contract only, no handler yet.
+      'adminCreateCuratedPhoto',
+      'adminCompleteCuratedPhoto',
       // The editorial list edit and publication, each with a dry run: in the contract, not served yet.
       'adminEditList',
       'adminEditListDryRun',

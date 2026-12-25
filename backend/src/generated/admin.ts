@@ -152,6 +152,7 @@ export const DecisionSchema = z.enum([
   'editorial_list_saved',
   'editorial_list_published',
   'editorial_list_unpublished',
+  'curated_picture_uploaded',
 ]);
 export type Decision = z.infer<typeof DecisionSchema>;
 
@@ -1533,6 +1534,16 @@ export const TutorialPhotoRequestSchema = z.strictObject({
 });
 export type TutorialPhotoRequest = z.infer<typeof TutorialPhotoRequestSchema>;
 
+export const CuratedPhotoRequestSchema = z.strictObject({
+  photo_id: IdSchema.optional(),
+});
+export type CuratedPhotoRequest = z.infer<typeof CuratedPhotoRequestSchema>;
+
+export const CuratedPhotoCompletionSchema = z.strictObject({
+  expected_revision: RevisionSchema,
+});
+export type CuratedPhotoCompletion = z.infer<typeof CuratedPhotoCompletionSchema>;
+
 export const TutorialPublicationSchema = z.strictObject({
   expected_revision: TutorialRevisionSchema,
 });
@@ -1818,6 +1829,8 @@ export const componentSchemas = {
   TutorialTextRefusal: TutorialTextRefusalSchema,
   TutorialStepSave: TutorialStepSaveSchema,
   TutorialPhotoRequest: TutorialPhotoRequestSchema,
+  CuratedPhotoRequest: CuratedPhotoRequestSchema,
+  CuratedPhotoCompletion: CuratedPhotoCompletionSchema,
   TutorialPublication: TutorialPublicationSchema,
   TutorialPublicationConfirmed: TutorialPublicationConfirmedSchema,
   TutorialWithdrawal: TutorialWithdrawalSchema,
