@@ -5,15 +5,20 @@ import SwiftUI
 /// answered it or for the bean the device has already.
 enum ExploreBeanShelfDestination: Hashable, Sendable {
     case server(API.Bean)
-    case stored(UUID)
+    /// A bean on the device. `answered` is the server's answer for the same coffee where the device's copy has no name
+    /// of its own (a copy kept from before the curated entry was stored, or a scan that waits for its look-up): it
+    /// names the coffee on the bag screen, so no own name is asked for a coffee the server names.
+    case stored(UUID, answered: API.Bean? = nil)
 }
 
 /// "Add to shelf" on the community page of a coffee. It adds nothing itself: it leads to the bag screen of the add
 /// flow, whose Save writes the bag through the store and the outbox. A coffee with a current bag on the shelf shows
 /// that instead; a finished bag does not count, so the coffee can be added again.
 ///
-/// A bean on the device needs no request. Otherwise the bean is read after the tap, never before; in local-only mode
-/// nothing is asked, so the button then exists only for a bean on the device.
+/// A bean on the device that has a name needs no request. Otherwise the bean is read after the tap, never before; in
+/// local-only mode nothing is asked, so the button then exists only for a bean on the device. A read that names a
+/// bean the device keeps updates the kept copy where nothing waits on it (`AccountStore.takeShownBean`), so the
+/// published curated name and maker stay on the shelf.
 @MainActor
 @Observable
 final class ExploreBeanShelfModel {
@@ -63,11 +68,13 @@ final class ExploreBeanShelfModel {
             return
         }
         problem = nil
-        if let stored = try? store.bean(serverID: beanID) {
+        let stored = try? store.bean(serverID: beanID)
+        let canRead = !isLocalOnly && read != nil && ResourceID(beanID) != nil
+        if let stored, !ShelfBeanSummary(stored).needsOwnName || !canRead {
             destination = .stored(stored.localID)
             return
         }
-        guard !isLocalOnly, let read, let id = ResourceID(beanID) else {
+        guard canRead, let read, let id = ResourceID(beanID) else {
             return
         }
         isWorking = true
@@ -79,16 +86,26 @@ final class ExploreBeanShelfModel {
             guard !Task.isCancelled else {
                 return
             }
-            // A bean of this catalogue coffee that waits on the device for its server id is the same coffee: its bag
-            // goes on it, and no second copy is made.
+            if let stored = try? store.bean(serverID: beanID) {
+                // The kept copy has no name: the answer refreshes it where nothing waits on it, and names the coffee
+                // on the bag screen either way.
+                _ = try? store.takeShownBean(bean)
+                destination = .stored(stored.localID, answered: bean)
+                return
+            }
+            // A bean of this catalogue coffee, or with this barcode, that waits on the device for its server id is
+            // the same coffee: its bag goes on it, and no second copy is made (the look-up or the create's 409 then
+            // joins it to the server's bean, ADR 0025).
             if let coffee = bean.catalogueCoffee,
                let pending = try? store.bean(catalogueCoffeeID: coffee.catalogueCoffeeId),
                pending.serverID == nil {
-                if isOnShelf(pending) {
-                    state = .onShelf
-                } else {
-                    destination = .stored(pending.localID)
-                }
+                lead(to: pending, answered: nil)
+                return
+            }
+            if let barcode = bean.barcode,
+               let pending = try? store.bean(barcode: barcode),
+               pending.serverID == nil {
+                lead(to: pending, answered: bean)
                 return
             }
             destination = .server(bean)
@@ -96,7 +113,21 @@ final class ExploreBeanShelfModel {
             guard !Task.isCancelled else {
                 return
             }
+            if let stored = try? store.bean(serverID: beanID) {
+                // The read failed, but the coffee is on the device: the bag screen asks for a name as before.
+                destination = .stored(stored.localID)
+                return
+            }
             problem = CataloguePickProblem(error)
+        }
+    }
+
+    /// The bag screen for a bean that waits for its server id, or the line that it is on the shelf already.
+    private func lead(to pending: StoredBean, answered: API.Bean?) {
+        if isOnShelf(pending) {
+            state = .onShelf
+        } else {
+            destination = .stored(pending.localID, answered: answered)
         }
     }
 

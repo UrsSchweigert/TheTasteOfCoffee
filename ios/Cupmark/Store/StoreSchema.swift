@@ -28,7 +28,8 @@ import SwiftData
 // Version 14 (`StoreSchemaV14.swift`, ADR 0102) changes `StoredProfile` only, and version 15 (`StoreSchemaV15.swift`,
 // ADR 0086) `StoredShelfEntry` only (with copies of the bean and brew that point to it), version 16
 // (`StoreSchemaV16.swift`, ADR 0086) `StoredProfile` again, version 17 (`StoreSchemaV17.swift`, ADR 0078) `StoredProfile`
-// once more, and version 18 (`StoreSchemaV18.swift`, ADR 0112 to 0114) `StoredProfile` again; this file keeps the
+// once more, version 18 (`StoreSchemaV18.swift`, ADR 0112 to 0114) `StoredProfile` again, and version 19
+// (`StoreSchemaV19.swift`, ADR 0069) `StoredBean` (with copies of the shelf entry and brew); this file keeps the
 // baseline's copies, which the migrations need.
 
 /// The baseline of the local schema (version 13, M19-T83). The models of `Store/PrivateNoteModel.swift`,
@@ -485,9 +486,9 @@ enum CupmarkSchemaV13: VersionedSchema {
 }
 
 // The current models, by their plain names.
-typealias StoredBean = CupmarkSchemaV15.StoredBean
-typealias StoredShelfEntry = CupmarkSchemaV15.StoredShelfEntry
-typealias StoredBrew = CupmarkSchemaV15.StoredBrew
+typealias StoredBean = CupmarkSchemaV19.StoredBean
+typealias StoredShelfEntry = CupmarkSchemaV19.StoredShelfEntry
+typealias StoredBrew = CupmarkSchemaV19.StoredBrew
 typealias StoredRecipe = CupmarkSchemaV13.StoredRecipe
 typealias StoredProfile = CupmarkSchemaV18.StoredProfile
 typealias OutboxOperation = CupmarkSchemaV13.OutboxOperation

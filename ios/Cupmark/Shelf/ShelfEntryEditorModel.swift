@@ -141,9 +141,14 @@ final class ShelfEntryEditorModel {
     /// editor's write apart. Tests replace it to make the write fail.
     private let addEntry: (AccountStore, StoredShelfEntry, StoredBean) throws -> Void
 
+    /// - Parameter answered: with `addStored`, the server's answer for the same coffee when the stored bean waits for
+    ///   its look-up (a scan the server has since named): a stored bean without a name of its own then shows
+    ///   the answer's name and maker, so no own name is asked for a coffee the server names. Ignored in every other
+    ///   mode and for a stored bean that has a name.
     init(
         mode: Mode,
         store: AccountStore,
+        answered: API.Bean? = nil,
         now: @escaping () -> Date = { Date() },
         calendar: Calendar = .current,
         addEntry: @escaping (AccountStore, StoredShelfEntry, StoredBean) throws -> Void = { store, entry, bean in
@@ -174,7 +179,12 @@ final class ShelfEntryEditorModel {
         case .addStored(let beanID):
             draft = ShelfEntryDraft.new(today: now(), calendar: calendar)
             if let stored = try? store.bean(localID: beanID) {
-                bean = ShelfBeanSummary(stored)
+                let summary = ShelfBeanSummary(stored)
+                if summary.needsOwnName, let answered, !ShelfBeanSummary(apiBean: answered).needsOwnName {
+                    bean = ShelfBeanSummary(apiBean: answered)
+                } else {
+                    bean = summary
+                }
                 catalogue = BeanCatalogueSource(stored: stored)
             } else {
                 bean = ShelfBeanSummary(nil)

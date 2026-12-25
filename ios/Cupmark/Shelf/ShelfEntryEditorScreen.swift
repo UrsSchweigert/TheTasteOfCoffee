@@ -86,6 +86,7 @@ struct ShelfEntryEditorScreen: View {
     init(
         store: AccountStore,
         mode: ShelfEntryEditorModel.Mode,
+        answered: API.Bean? = nil,
         vocabulary: VocabularyStore,
         language: VocabularyLanguage,
         isEmbedded: Bool = false,
@@ -93,7 +94,7 @@ struct ShelfEntryEditorScreen: View {
         onMakingPrimary: @escaping @MainActor (UUID) -> Void = { _ in },
         onFinished: @escaping @MainActor (UUID?) -> Void = { _ in }
     ) {
-        _model = State(initialValue: ShelfEntryEditorModel(mode: mode, store: store))
+        _model = State(initialValue: ShelfEntryEditorModel(mode: mode, store: store, answered: answered))
         if case .edit(let localID) = mode {
             _repeats = State(initialValue: BrewStartModel(shelfEntry: localID, store: store))
             _photos = State(initialValue: BagPhotosModel(shelfEntry: localID, store: store, vocabulary: vocabulary, language: language))

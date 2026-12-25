@@ -7,10 +7,12 @@ import XCTest
 final class AccountStoreTests: XCTestCase {
     // MARK: - Schema
 
-    /// Version 18 (ADR 0112 to 0114): the twelve models of the app, with the profile's optional `sharingOptOut` (ADR 0102),
+    /// Version 19 (ADR 0069): the twelve models of the app, with the profile's optional `sharingOptOut` (ADR 0102),
     /// `contributeShelfStatistics` (ADR 0086), `aiCoach` and `coachReview` (ADR 0078), the six answers, versions and
-    /// dates of the lawyer preview, and the shelf entry's optional `finishedDateRaw`.
-    func testTheSchemaIsVersion18() {
+    /// dates of the lawyer preview (ADR 0112 to 0114), the shelf entry's optional `finishedDateRaw` and the bean's
+    /// optional curated group (`CuratedBeanStoreTests`).
+    func testTheSchemaIsVersion19() {
+        XCTAssertEqual(CupmarkSchemaV19.versionIdentifier, Schema.Version(19, 0, 0))
         XCTAssertEqual(CupmarkSchemaV18.versionIdentifier, Schema.Version(18, 0, 0))
         XCTAssertEqual(CupmarkSchemaV17.versionIdentifier, Schema.Version(17, 0, 0))
         XCTAssertEqual(CupmarkSchemaV16.versionIdentifier, Schema.Version(16, 0, 0))
@@ -31,25 +33,25 @@ final class AccountStoreTests: XCTestCase {
             CupmarkMigrationPlan.schemas.map { schema in schema.versionIdentifier },
             [
                 Schema.Version(13, 0, 0), Schema.Version(14, 0, 0), Schema.Version(15, 0, 0), Schema.Version(16, 0, 0),
-                Schema.Version(17, 0, 0), Schema.Version(18, 0, 0),
+                Schema.Version(17, 0, 0), Schema.Version(18, 0, 0), Schema.Version(19, 0, 0),
             ]
         )
-        XCTAssertEqual(CupmarkMigrationPlan.stages.count, 5)
+        XCTAssertEqual(CupmarkMigrationPlan.stages.count, 6)
         let bag = AccountStore.schema.entities.first { entity in entity.name == "StoredShelfEntry" }
         let finishedDate = bag?.attributes.first { attribute in attribute.name == "finishedDateRaw" }
         XCTAssertTrue(finishedDate?.isOptional ?? false)
         XCTAssertEqual(
             Set(AccountStore.schema.entities.map(\.name)),
-            Set(CupmarkSchemaV18.models.map { model in String(describing: model) })
+            Set(CupmarkSchemaV19.models.map { model in String(describing: model) })
         )
         XCTAssertEqual(
-            Set(CupmarkSchemaV18.models.map { model in String(describing: model) }),
+            Set(CupmarkSchemaV19.models.map { model in String(describing: model) }),
             [
                 "StoredBean", "StoredShelfEntry", "StoredBrew", "StoredRecipe", "StoredProfile", "OutboxOperation",
                 "QueuedLabelPhoto", "StoredBrewPhoto", "PrivateNote", "OwnBagText", "LocalOnlyMark", "StoredSyncCursor",
             ]
         )
-        XCTAssertEqual(CupmarkSchemaV18.models.count, 12)
+        XCTAssertEqual(CupmarkSchemaV19.models.count, 12)
         let outbox = AccountStore.schema.entities.first { entity in entity.name == "OutboxOperation" }
         XCTAssertTrue(outbox?.attributes.contains { attribute in attribute.name == "idempotencyKey" } ?? false)
         let bean = AccountStore.schema.entities.first { entity in entity.name == "StoredBean" }
@@ -230,7 +232,7 @@ final class AccountStoreTests: XCTestCase {
     func testOnlyBeansShelfEntriesBrewsAndRecipesCanBeDeleted() {
         // `markDeleted` takes `LocalDeletable` models only, so the profile does not compile
         // as an argument. This pins the list of conforming models.
-        let deletable = CupmarkSchemaV18.models
+        let deletable = CupmarkSchemaV19.models
             .filter { model in model is any LocalDeletable.Type }
             .map { model in String(describing: model) }
         XCTAssertEqual(Set(deletable), ["StoredBean", "StoredShelfEntry", "StoredBrew", "StoredRecipe"])

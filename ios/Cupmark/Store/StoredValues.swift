@@ -208,6 +208,32 @@ extension StoredBean {
         operatorAttributeIDs = BeanAttributeIDs(bean.operatorAttributes)
         // `roaster` is not stored: it is held for the session only (`CatalogueSession`).
         catalogueCoffee = bean.catalogueCoffee
+        curated = bean.curated
+    }
+
+    /// The published curated entry of the bean (`curated`, version 19, ADR 0069), nil for a bean without one. Admin
+    /// text shown as plain text only, never sent back: no request body is built from it (`apiCreate()` leaves it out).
+    /// A stored group that misses a required part reads as nil. Setting nil clears all five columns.
+    var curated: API.BeanCurated? {
+        get {
+            guard let curatedName, let curatedMakerID, let curatedMaker, let curatedRevision else {
+                return nil
+            }
+            return API.BeanCurated(
+                name: curatedName,
+                makerId: curatedMakerID,
+                maker: curatedMaker,
+                imageId: curatedImageID,
+                revision: curatedRevision
+            )
+        }
+        set {
+            curatedName = newValue?.name
+            curatedMakerID = newValue?.makerId
+            curatedMaker = newValue?.maker
+            curatedImageID = newValue?.imageId
+            curatedRevision = newValue?.revision
+        }
     }
 
     /// The catalogue coffee the bean was created from (`catalogue_coffee`, version 10,
@@ -293,7 +319,8 @@ extension StoredBean {
                 : nil,
             pickedAttributes: try pickedAttributeIDs.apiAttributes(),
             operatorAttributes: try operatorAttributeIDs.apiAttributes(),
-            catalogueCoffee: catalogueCoffee
+            catalogueCoffee: catalogueCoffee,
+            curated: curated
         )
     }
 

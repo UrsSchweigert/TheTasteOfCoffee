@@ -22107,6 +22107,42 @@
         }
       }
     },
+    "whats_new.r89.line1" : {
+      "comment" : "What's new, line 1 of release 89.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Kaffee, den du von seiner Seite in den Ranglisten hinzufügst, behält Namen und Rösterei. Du musst ihn nicht mehr selbst benennen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A coffee you add from its page in the rankings keeps its name and roaster. You no longer have to name it yourself."
+          }
+        }
+      }
+    },
+    "whats_new.r89.line2" : {
+      "comment" : "What's new, line 2 of release 89.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hast du denselben Kaffee offline gescannt, kommt die neue Packung zu ihm, statt eine zweite Kopie anzulegen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you scanned the same coffee while offline, the new bag joins it instead of making a second copy."
+          }
+        }
+      }
+    },
     "whats_new.r9.line1" : {
       "comment" : "What's new, line 1 of release 9 (M7-T152): a bag whose package outline is not found is drawn from the whole picture, in a colour from the picture.",
       "extractionState" : "manual",
