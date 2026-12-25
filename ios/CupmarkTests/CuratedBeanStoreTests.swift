@@ -2,7 +2,7 @@ import SwiftData
 import XCTest
 @testable import Cupmark
 
-/// The published curated entry of a bean in the local store (M7-T167, ADR 0069 points 2 and 7): the schema step from
+/// The published curated entry of a bean in the local store (ADR 0069 points 2 and 7): the schema step from
 /// version 18 to 19, which adds `curatedName`, `curatedMakerID`, `curatedMaker`, `curatedImageID` and `curatedRevision`
 /// to the bean, the kept group as the server answered it, and the name and maker it gives the shelf.
 ///

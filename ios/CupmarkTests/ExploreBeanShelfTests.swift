@@ -112,7 +112,7 @@ final class ExploreBeanShelfTests: XCTestCase {
         XCTAssertNotNil(model.destination)
     }
 
-    // MARK: - The curated name (M7-T167)
+    // MARK: - The curated name
 
     private static let curatedName = "Kuratierte Bohne"
     private static let curatedMaker = "Kuratierte Rösterei"

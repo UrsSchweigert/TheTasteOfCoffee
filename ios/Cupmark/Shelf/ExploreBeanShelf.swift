@@ -7,7 +7,7 @@ enum ExploreBeanShelfDestination: Hashable, Sendable {
     case server(API.Bean)
     /// A bean on the device. `answered` is the server's answer for the same coffee where the device's copy has no name
     /// of its own (a copy kept from before the curated entry was stored, or a scan that waits for its look-up): it
-    /// names the coffee on the bag screen, so no own name is asked for a coffee the server names (M7-T167).
+    /// names the coffee on the bag screen, so no own name is asked for a coffee the server names.
     case stored(UUID, answered: API.Bean? = nil)
 }
 
@@ -18,7 +18,7 @@ enum ExploreBeanShelfDestination: Hashable, Sendable {
 /// A bean on the device that has a name needs no request. Otherwise the bean is read after the tap, never before; in
 /// local-only mode nothing is asked, so the button then exists only for a bean on the device. A read that names a
 /// bean the device keeps updates the kept copy where nothing waits on it (`AccountStore.takeShownBean`), so the
-/// published curated name and maker stay on the shelf (M7-T167).
+/// published curated name and maker stay on the shelf.
 @MainActor
 @Observable
 final class ExploreBeanShelfModel {

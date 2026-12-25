@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-// Version 19 of the local schema (M7-T167, ADR 0069 points 2 and 7): version 18's models, with one change. `StoredBean`
+// Version 19 of the local schema (ADR 0069 points 2 and 7): version 18's models, with one change. `StoredBean`
 // gains the optional `curatedName`, `curatedMakerID`, `curatedMaker`, `curatedImageID` and `curatedRevision`, the
 // published curated entry of the bean (`Bean.curated`) as the server answered it. All five are nil on every bean of an
 // older store (no backfill: the next answer of the server that names the bean brings them), so a store written by
@@ -78,7 +78,7 @@ enum CupmarkSchemaV19: VersionedSchema {
         var catalogueCoffeeName: String?
         var catalogueCoffeeURL: String?
 
-        /// `curated` (version 19, M7-T167, ADR 0069 point 2 and 7): the published curated entry of the bean as the
+        /// `curated` (version 19, ADR 0069 point 2 and 7): the published curated entry of the bean as the
         /// server last answered it, nil for every bean without one (and for every bean of an older store until the
         /// server answers it again). The name and the maker are text an admin published (`x-free-text-from: curated`,
         /// the register's `curated_published_text`): shown as plain text only, never as markup, never logged, never

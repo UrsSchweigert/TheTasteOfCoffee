@@ -8,7 +8,7 @@ final class ExploreAddToShelfUITests: XCTestCase {
     }
 
     /// From the title screen: the community bag, "Add to shelf", "Save": three taps. The bag screen keeps the curated
-    /// name and asks for no own name (M7-T167); the page of that coffee then says it is on the shelf.
+    /// name and asks for no own name; the page of that coffee then says it is on the shelf.
     @MainActor
     func testACommunityCoffeeIsAddedToTheShelfFromItsPage() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: [

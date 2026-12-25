@@ -61,7 +61,7 @@ enum UITestFixtures {
     static let moreRankedBeanIDs = ["01JD00000000000000000000BA", "01JD00000000000000000000BB", "01JD00000000000000000000BC"]
 
     /// The coffee of the `unowned` ranking that is not on the shelf. Its only name is its published curated entry (no
-    /// Open Food Facts product, no catalogue coffee), so adding it asks for no own name (M7-T167).
+    /// Open Food Facts product, no catalogue coffee), so adding it asks for no own name.
     static let unownedBeanID = "01JD00000000000000000000BD"
     static let unownedBeanName = "Cupmark Test Newcomer"
     static let unownedBeanMaker = "Cupmark Test Roastery"

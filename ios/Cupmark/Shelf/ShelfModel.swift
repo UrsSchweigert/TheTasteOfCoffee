@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// What the shelf shows for a bean: its catalogue coffee's name (CoffeeDB, M7-T16), else its published curated name and
-/// maker (ADR 0069, M7-T167), else its Open Food Facts name and brand, or else its attributes (the operator's value
+/// maker (ADR 0069), else its Open Food Facts name and brand, or else its attributes (the operator's value
 /// first, then the user's picks).
 ///
 /// The order of precedence (ADR 0061 addendum of 2026-12-04, ADR 0069 point 2): the person's own name and maker for the
@@ -120,7 +120,7 @@ struct ShelfBeanSummary: Equatable, Sendable {
 
     /// Whether a bag of this bean must get the person's own name as it is added (M2-T128): the bean has no name of
     /// the catalogue, a curated entry or Open Food Facts. A bean from a catalogue coffee never does (M7-T16), and a
-    /// curated name counts as a name (ADR 0069 point 2, M7-T167).
+    /// curated name counts as a name (ADR 0069 point 2).
     var needsOwnName: Bool {
         catalogueName == nil && !isCatalogueCoffee
     }
