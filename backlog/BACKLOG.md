@@ -1518,6 +1518,7 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 - acceptance:
   - Generated types include `curated` and the other M8 types of the contract.
   - The cached bean keeps the `curated` group (name, maker, picture id, revision) in a new local schema version with a migration test (`CuratedBeanStoreTests`).
+  - Note (M7-T167, 2026-12-25): this part is built. Local schema version 19 keeps the group (name, maker id, maker, picture id, revision) on `StoredBean`, `apply` and `apiBean()` carry it, and `CuratedBeanStoreTests` has the migration test; no further schema version is needed for the rest of this task.
   - The pull re-reads a shelf bean when the shelf entry's `curated_revision` is present while the cached bean has no `curated`, absent while it has one, or higher than the cached revision (ADR 0069 point 7; today only beans not cached or not verified are re-read, docs/05 Pull); an equal or lower value changes nothing (`CuratedBeanSyncTests`).
   - A new picture id replaces the cached picture and the bag's look is made again (ADR 0065) (test). The person's own name and maker (ADR 0058) are never touched (test).
   - ADR 0025 addendum written. Stands alone (store and sync). Mac: the `ios` job.
@@ -1529,6 +1530,7 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 - depends: M8-T19
 - implements: ADR 0060; ADR 0061 addendum of 2026-12-04; proposal, Data model and precedence; M8-T1's ADR
 - acceptance:
+  - Note (M7-T167, 2026-12-25): `ShelfBeanSummary` already reads the kept curated name and maker in this order (own, CoffeeDB, curated, Open Food Facts), with tests in `CuratedBeanStoreTests`; this task keeps the picture, the properties, the report entry, the credit and the UI test.
   - Name and maker on the shelf, the lists, the bag screen and the brew screens: the person's own (ADR 0058), then CoffeeDB, then curated, then Open Food Facts. Properties: the bag's override (ADR 0052), the CoffeeDB mapping, the operator's, the person's picks. Picture: the own label photo, then curated, then the Open Food Facts copy. Unit tests per field (`CuratedPrecedenceTests`).
   - Curated text is shown with `Text(verbatim:)` and not translated.
   - A curated coffee's bag screen has "Report a problem with this entry", which opens the feedback screen with the topic `problem` and a hint to name the coffee (ADR 0069 point 9) (test).
@@ -3437,12 +3439,3 @@ If a parity test between contract, backend and infra fails for M22-T25 alone, T2
 - acceptance:
   - The issue is ticked: rate from How to brew, Explain and shop help; Skip and Send; once in local-only mode; the entries are on the admin page without a name; no review switch anywhere.
 
-### M7-T167 iOS: keep the curated name of a coffee added from its community page
-- status: todo
-- owner: ios-engineer
-- batch: alone (store)
-- depends: M7-T166
-- implements: GitHub #885 (review follow-up)
-- acceptance:
-  - A coffee whose only name is the curated one keeps name and maker on the shelf instead of asking for an own name (needs a store schema version).
-  - "Add to shelf" also checks for a waiting bean with the same barcode; unit tests for both and for the waiting catalogue coffee.

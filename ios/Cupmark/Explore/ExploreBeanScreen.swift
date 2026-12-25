@@ -97,15 +97,18 @@ struct ExploreBeanScreen: View {
     /// The bag screen of the add flow, whose Save writes the bag.
     private func confirmBag(_ destination: ExploreBeanShelfDestination, shelf: ShelfAddContext) -> some View {
         let mode: ShelfEntryEditorModel.Mode
+        var answered: API.Bean?
         switch destination {
         case .server(let bean):
             mode = .add(bean)
-        case .stored(let localID):
+        case .stored(let localID, let bean):
             mode = .addStored(localID)
+            answered = bean
         }
         return ShelfEntryEditorScreen(
             store: shelf.store,
             mode: mode,
+            answered: answered,
             vocabulary: vocabulary,
             language: language,
             isEmbedded: true,

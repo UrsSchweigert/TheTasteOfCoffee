@@ -9518,6 +9518,17 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - A coffee with a current bag shows "Already on your shelf" instead.
   - Unit tests of the model and one UI test; What's new release 85 in English and German.
 
+### M7-T167 iOS: keep the curated name of a coffee added from its community page
+- status: done (issue #885; unit tests and the changed UI test run on the Mac)
+- owner: ios-engineer
+- batch: alone (store)
+- depends: M7-T166
+- implements: GitHub #885 (review follow-up); ADR 0069 point 2; ADR 0025 addendum M7-T167
+- acceptance:
+  - A coffee whose only name is the curated one keeps name and maker on the shelf instead of asking for an own name (needs a store schema version).
+  - "Add to shelf" also checks for a waiting bean with the same barcode; unit tests for both and for the waiting catalogue coffee.
+- result: local schema version 19 keeps the bean's `curated` group (`StoreSchemaV19.swift`, one lightweight stage from 18, `CuratedBeanStoreTests`); `ShelfBeanSummary` names a bag own, CoffeeDB, curated, Open Food Facts; "Add to shelf" reads a nameless kept copy once on the tap and leads a waiting catalogue coffee or scan with the same barcode to that bean (`ExploreBeanShelfTests`); `ExploreAddToShelfUITests` now adds a curated-only coffee; What's new release 89.
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.

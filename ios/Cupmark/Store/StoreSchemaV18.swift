@@ -140,7 +140,7 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
         [
             CupmarkSchemaV13.self, CupmarkSchemaV14.self, CupmarkSchemaV15.self, CupmarkSchemaV16.self, CupmarkSchemaV17.self,
-            CupmarkSchemaV18.self,
+            CupmarkSchemaV18.self, CupmarkSchemaV19.self,
         ]
     }
 
@@ -148,7 +148,8 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
     /// (`StoredShelfEntry.finishedDateRaw`, nil), version 15 to 16 one more (`StoredProfile.contributeShelfStatistics`,
     /// nil), version 16 to 17 two more (`StoredProfile.aiCoach` and `coachReview`, nil), and version 17 to 18 six more
     /// (`StoredProfile.contributeRoasterTalks`, `offers`, `agreementsVersion`, `aiTermsVersion`, `answeredAt` and
-    /// `aiTermsAt`, nil): all lightweight.
+    /// `aiTermsAt`, nil), and version 18 to 19 five more (`StoredBean.curatedName`, `curatedMakerID`, `curatedMaker`,
+    /// `curatedImageID` and `curatedRevision`, nil): all lightweight.
     static var stages: [MigrationStage] {
         [
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV13.self, toVersion: CupmarkSchemaV14.self),
@@ -156,6 +157,7 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV15.self, toVersion: CupmarkSchemaV16.self),
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV16.self, toVersion: CupmarkSchemaV17.self),
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV17.self, toVersion: CupmarkSchemaV18.self),
+            MigrationStage.lightweight(fromVersion: CupmarkSchemaV18.self, toVersion: CupmarkSchemaV19.self),
         ]
     }
 }

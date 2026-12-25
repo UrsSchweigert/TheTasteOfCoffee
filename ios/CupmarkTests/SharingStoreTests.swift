@@ -197,7 +197,7 @@ final class SharingStoreTests: XCTestCase {
     }
 
     func testTheMarkerIsInNoStoreModel() {
-        let names = CupmarkSchemaV18.models.map { model in String(describing: model) }
+        let names = CupmarkSchemaV19.models.map { model in String(describing: model) }
         XCTAssertFalse(names.contains { name in name.localizedCaseInsensitiveContains("notice") })
     }
 }

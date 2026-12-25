@@ -23,7 +23,7 @@ enum StoreSnapshot {
             "openFoodFactsBrand", "openFoodFactsImageID", "pickedProcessID", "pickedRoastLevelID", "pickedOriginID",
             "pickedSpeciesID", "pickedVarietyID", "operatorProcessID", "operatorRoastLevelID", "operatorOriginID",
             "operatorSpeciesID", "operatorVarietyID", "catalogueCoffeeID", "catalogueCoffeeName", "catalogueCoffeeURL",
-            "shelfEntries",
+            "curatedName", "curatedMakerID", "curatedMaker", "curatedImageID", "curatedRevision", "shelfEntries",
         ],
         "StoredShelfEntry": [
             "localID", "serverID", "vocabularyVersion", "syncStateRaw", "syncIssueRaw", "createdAt", "bean",
@@ -95,6 +95,11 @@ enum StoreSnapshot {
                 "catalogueCoffeeID": text(bean.catalogueCoffeeID),
                 "catalogueCoffeeName": text(bean.catalogueCoffeeName),
                 "catalogueCoffeeURL": text(bean.catalogueCoffeeURL),
+                "curatedName": text(bean.curatedName),
+                "curatedMakerID": text(bean.curatedMakerID),
+                "curatedMaker": text(bean.curatedMaker),
+                "curatedImageID": text(bean.curatedImageID),
+                "curatedRevision": text(bean.curatedRevision),
                 "shelfEntries": ids(bean.shelfEntries.map(\.localID)),
             ])
         }

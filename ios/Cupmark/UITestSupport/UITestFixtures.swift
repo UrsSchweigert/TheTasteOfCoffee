@@ -60,19 +60,21 @@ enum UITestFixtures {
     /// the described bean under its own id.
     static let moreRankedBeanIDs = ["01JD00000000000000000000BA", "01JD00000000000000000000BB", "01JD00000000000000000000BC"]
 
-    /// The coffee of the `unowned` ranking that is not on the shelf.
+    /// The coffee of the `unowned` ranking that is not on the shelf. Its only name is its published curated entry (no
+    /// Open Food Facts product, no catalogue coffee), so adding it asks for no own name (M7-T167).
     static let unownedBeanID = "01JD00000000000000000000BD"
     static let unownedBeanName = "Cupmark Test Newcomer"
+    static let unownedBeanMaker = "Cupmark Test Roastery"
 
     static func unownedBean() -> API.Bean {
         API.Bean(
             beanId: unownedBeanID,
             vocabularyVersion: Vocabulary.version,
             verified: true,
-            openFoodFactsMatch: true,
-            openFoodFacts: API.OpenFoodFactsProduct(name: unownedBeanName, brand: "Cupmark Test Roastery"),
+            openFoodFactsMatch: false,
             pickedAttributes: API.BeanAttributes(),
-            operatorAttributes: API.BeanAttributes()
+            operatorAttributes: API.BeanAttributes(),
+            curated: API.BeanCurated(name: unownedBeanName, makerId: "01JD0000000000000000MAKERT", maker: unownedBeanMaker, revision: 1)
         )
     }
 

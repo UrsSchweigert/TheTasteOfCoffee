@@ -1,14 +1,17 @@
 import Foundation
 import Observation
 
-/// What the shelf shows for a bean: its catalogue coffee's name (CoffeeDB, M7-T16), else its Open Food Facts name and
-/// brand, or else its attributes (the operator's value first, then the user's picks).
+/// What the shelf shows for a bean: its catalogue coffee's name (CoffeeDB, M7-T16), else its published curated name and
+/// maker (ADR 0069, M7-T167), else its Open Food Facts name and brand, or else its attributes (the operator's value
+/// first, then the user's picks).
 ///
-/// The order of precedence (ADR 0061 addendum of 2026-12-04): the person's own name and maker for the bag (ADR 0058),
-/// then CoffeeDB, then Open Food Facts. A bean from a catalogue coffee takes no Open Food Facts text.
+/// The order of precedence (ADR 0061 addendum of 2026-12-04, ADR 0069 point 2): the person's own name and maker for the
+/// bag (ADR 0058), then CoffeeDB, then curated, then Open Food Facts. A bean from a catalogue coffee takes no Open Food
+/// Facts text (and never has a curated entry).
 ///
-/// Name and brand are untrusted text from CoffeeDB or Open Food Facts (ADR 0005, ADR 0053 point 3): views show them
-/// only with `Text(verbatim:)`, never as a localisation key or Markdown, and never send or log them.
+/// Name and brand are untrusted text from CoffeeDB, a curated entry or Open Food Facts (ADR 0005, ADR 0053 point 3,
+/// ADR 0069): views show them only with `Text(verbatim:)`, never as a localisation key or Markdown, and never send or
+/// log them.
 struct ShelfBeanSummary: Equatable, Sendable {
     let name: String?
     let brand: String?
@@ -34,13 +37,17 @@ struct ShelfBeanSummary: Equatable, Sendable {
     }
 
     /// A stored bean. An Open Food Facts hit of a pending bean that waits for the user's
-    /// confirmation (M2-T25) is not its name yet (`StoredBean.showsOpenFoodFactsText`).
+    /// confirmation (M2-T25) is not its name yet (`StoredBean.showsOpenFoodFactsText`). A kept curated entry
+    /// (version 19) names the bean before Open Food Facts does.
     init(_ bean: StoredBean?) {
         let isCatalogueCoffee = bean?.isFromCatalogueCoffee == true
         let shown = !isCatalogueCoffee && bean?.showsOpenFoodFactsText == true
+        let curated = isCatalogueCoffee ? nil : bean?.curated
         self.init(
-            name: isCatalogueCoffee ? bean?.catalogueCoffeeName : (shown ? bean?.openFoodFactsName : nil),
-            brand: shown ? bean?.openFoodFactsBrand : nil,
+            name: isCatalogueCoffee
+                ? bean?.catalogueCoffeeName
+                : ShelfBeanSummary.shown(curated?.name) ?? (shown ? bean?.openFoodFactsName : nil),
+            brand: ShelfBeanSummary.shown(curated?.maker) ?? (shown ? bean?.openFoodFactsBrand : nil),
             attributes: bean.map { bean in
                 BeanAttributeRow.rows(operatorAttributes: bean.operatorAttributes, pickedAttributes: bean.pickedAttributes)
             } ?? []
@@ -48,12 +55,14 @@ struct ShelfBeanSummary: Equatable, Sendable {
         self.isCatalogueCoffee = isCatalogueCoffee
     }
 
-    /// A bean the server answered: its catalogue coffee's name, else its Open Food Facts name and brand.
+    /// A bean the server answered: its catalogue coffee's name, else its curated name and maker, else its Open Food
+    /// Facts name and brand.
     init(apiBean bean: API.Bean) {
         let coffee = bean.catalogueCoffee
+        let curated = coffee == nil ? bean.curated : nil
         self.init(
-            name: coffee?.name ?? bean.openFoodFacts?.name,
-            brand: coffee == nil ? bean.openFoodFacts?.brand : nil,
+            name: coffee?.name ?? ShelfBeanSummary.shown(curated?.name) ?? bean.openFoodFacts?.name,
+            brand: coffee == nil ? ShelfBeanSummary.shown(curated?.maker) ?? bean.openFoodFacts?.brand : nil,
             attributes: bean.attributeRows
         )
         isCatalogueCoffee = coffee != nil
@@ -86,7 +95,7 @@ struct ShelfBeanSummary: Equatable, Sendable {
         ownMaker ?? catalogueMaker
     }
 
-    /// The maker the catalogue gives: CoffeeDB's roaster, else the Open Food Facts brand.
+    /// The maker the catalogue gives: CoffeeDB's roaster, else the curated maker, else the Open Food Facts brand.
     var catalogueMaker: String? {
         catalogueRoaster ?? brand
     }
@@ -103,19 +112,21 @@ struct ShelfBeanSummary: Equatable, Sendable {
         ownName == nil && name == nil && brand != nil ? nil : maker
     }
 
-    /// The name the catalogue or Open Food Facts gives the bean (its name, else its brand), nil
+    /// The name the catalogue, a curated entry or Open Food Facts gives the bean (its name, else its brand), nil
     /// for a bean the person described.
     var catalogueName: String? {
         name ?? brand
     }
 
     /// Whether a bag of this bean must get the person's own name as it is added (M2-T128): the bean has no name of
-    /// the catalogue or Open Food Facts. A bean from a catalogue coffee never does (M7-T16).
+    /// the catalogue, a curated entry or Open Food Facts. A bean from a catalogue coffee never does (M7-T16), and a
+    /// curated name counts as a name (ADR 0069 point 2, M7-T167).
     var needsOwnName: Bool {
         catalogueName == nil && !isCatalogueCoffee
     }
 
-    /// Whether the bean has Open Food Facts text to show; otherwise its attributes are shown.
+    /// Whether the bean has a name or brand text to show (CoffeeDB, curated or Open Food Facts); otherwise its
+    /// attributes are shown.
     var hasOpenFoodFactsText: Bool {
         name != nil || brand != nil
     }
