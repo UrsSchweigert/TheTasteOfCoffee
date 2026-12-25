@@ -577,6 +577,17 @@
         "whats_new.r91.line1",
         "whats_new.r91.line2"
       ]
+    },
+    {
+      "release": 92,
+      "date": "2026-12-25",
+      "tasks": [
+        "M14-T92"
+      ],
+      "lines": [
+        "whats_new.r92.line1",
+        "whats_new.r92.line2"
+      ]
     }
   ]
 }

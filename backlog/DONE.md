@@ -10031,3 +10031,13 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - A test calls every other route with no consent and none answers `consent_required`.
   - `npm test` passes in `backend/` and `infra/`, `cdk synth` succeeds (the API function can already read the switch).
 - note: done 2026-12-25. The owner installed a build with the app part on 2026-12-25. The routes are flagged `sharingConsent` in the route table (`backend/src/api/consent.ts`); tests in `backend/test/api/consent-required.test.ts`. No infra change (the API function already reads the switch). Deploy of dev is the lead's step.
+
+### M14-T92 iOS: the shelf's community numbers retry soon after a failed start-up read
+- status: done
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: none
+- implements: GitHub #919
+- acceptance:
+  - A shelf community read that fails in a way that may pass by itself is tried again after 2, 4 and 8 seconds, then at most once a minute as before; no quick retry for a refusal (unit tests).
+
