@@ -122,6 +122,8 @@ export const PREFIX = {
   tutorialPicture: 'TUTORIAL_PICTURE#',
   /** The upload target issued for one tutorial photo. */
   tutorialUpload: 'TUTORIAL_UPLOAD#',
+  /** A package photo upload of a curated entry (ADR 0118 point 13): which entry it was issued for. */
+  curatedUpload: 'CURATED_UPLOAD#',
   /** The dry run's confirmation of a tutorial publish; apart from the other operator writes' confirmations. */
   tutorialConfirmation: 'TUTORIAL_CONFIRM#',
   /** The caller's coach state: the one-in-flight lock, the spacing, the 3-minute window, the day and the month counters (ADR 0078). */
@@ -1207,6 +1209,11 @@ export function tutorialPictureKey(photoId: string): Key {
 /** `TUTORIAL_UPLOAD#<photoId>` / `META`: the method and step an upload target was issued for, and whether it was completed. Built by the tutorial store and read by the operator's photo reader (repository/tutorial-photo-read.ts). */
 export function tutorialUploadKey(photoId: string): Key {
   return { pk: `${PREFIX.tutorialUpload}${id(photoId, 'photo id')}`, sk: 'META' };
+}
+
+/** `CURATED_UPLOAD#<photoId>` / `META`: the entry a package photo upload was issued for, and whether it was applied (ADR 0118 point 13). No user id. */
+export function curatedUploadKey(photoId: string): Key {
+  return { pk: `${PREFIX.curatedUpload}${id(photoId, 'photo id')}`, sk: 'META' };
 }
 
 /** `TUTORIAL_CONFIRM#<confirmationId>` / `META`: one publish dry run's confirmation. Single use, 10 minutes, TTL `expires_at`. */

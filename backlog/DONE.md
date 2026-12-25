@@ -9982,6 +9982,18 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - A new audit list version adds `curated_picture_uploaded`; no published version is edited. No string field other than ids (lint). Generated types updated; the operations are listed as contract-only until M8-T42 and T43.
 - note: done 2026-12-25 (admin contract 0.20.0, audit/v9, additive). `adminCreateCuratedPhoto` and `adminCompleteCuratedPhoto` are in `NOT_YET_SERVED` of `backend/test/admin/route-table.test.ts` and in the later-task set of `write-structure.test.ts` until M8-T42; M8-T43 routes them. The infra tests have no list of unrouted admin operations.
 
+### M8-T42 Backend: store an uploaded package photo
+- status: done
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: M8-T41, M8-T31
+- implements: ADR 0118 point 13; ADR 0069 point 6; ADR 0092 point 5 (the upload pattern)
+- acceptance:
+  - Completion strips the upload with `stripJpeg` (test with a JPEG that carries GPS data: none in the result), writes only the stripped copy to `catalogue/<new id>.jpg`, sets it as the draft's picture, adds one revision and writes the audit record.
+  - Each refusal of M8-T41 stores nothing (tests, with 1600/1601 px and 1 MiB/1 MiB plus one byte). The published picture changes only on publish; `remove_picture` then publish removes it (tests). A repeat of completion changes nothing.
+  - From the M8-T41 review: both routes answer 404 for a `photo_id` not issued for this entry (tests with a capture and a tutorial photo id, so no other upload can reach `catalogue/`). The applied upload record is kept long enough for a repeat (or a 404 after it expires is stated); a repeat after the picture was removed or replaced changes nothing (test).
+- note: done 2026-12-26. Served by the admin write Lambda (`src/admin/curated-photo-api.ts`), bucket variable `PACKAGE_PHOTO_BUCKET`. The applied upload record (`CURATED_UPLOAD#<photoId>`) is kept for good; an upload target never completed is forgotten after 30 days (then 404). Not routed and not deployed until M8-T43. The create route's description now names its 404 for a foreign `photo_id`.
+
 ### M22-T40 Contract (follow-up M22-F1): refuse uploads and community reads without all three answers
 - status: done
 - owner: contract-keeper

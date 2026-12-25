@@ -257,6 +257,7 @@ const INDEX_EXPORTS: readonly string[] = [
   'curatedEntryKey',
   'curatedMakerKey',
   'curatedPartitions',
+  'curatedUploadKey',
   'decodeCursor',
   'encodeCursor',
   'feedbackDailyKey',
