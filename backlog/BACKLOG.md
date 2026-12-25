@@ -1654,6 +1654,7 @@ Order: T30, T41 (contract), T31, T32, T42 (backend), T33, T43 (infra), T34 to T3
 - acceptance:
   - Both routes are behind the operator authorizer only. The function that serves them may write and read `uploads/operator/*` and write `catalogue/*`, with no delete and no `contributions/` or `labels/` grant (template test).
   - The existing 1-day lifecycle rule of `uploads/` covers the raw upload (test). No new bucket or fixed-fee resource. `npm test`, `cdk synth`. Not deployed.
+  - From M8-T42: the admin write function gets `PACKAGE_PHOTO_BUCKET` (not `PHOTO_BUCKET`) and `GetItem`, `PutItem`, `UpdateItem` on keys `CURATED_UPLOAD#*`; `PutObject` on `uploads/operator/*` is what makes the presigned upload work (template test for each; backend/README.md lists them).
 
 ### M8-T44 Admin page: upload and remove the package photo
 - status: todo
