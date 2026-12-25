@@ -1654,6 +1654,7 @@ Order: T30, T41 (contract), T31, T32, T42 (backend), T33, T43 (infra), T34 to T3
 - acceptance:
   - Completion strips the upload with `stripJpeg` (test with a JPEG that carries GPS data: none in the result), writes only the stripped copy to `catalogue/<new id>.jpg`, sets it as the draft's picture, adds one revision and writes the audit record.
   - Each refusal of M8-T41 stores nothing (tests, with 1600/1601 px and 1 MiB/1 MiB plus one byte). The published picture changes only on publish; `remove_picture` then publish removes it (tests). A repeat of completion changes nothing.
+  - From the M8-T41 review: both routes answer 404 for a `photo_id` not issued for this entry (tests with a capture and a tutorial photo id, so no other upload can reach `catalogue/`). The applied upload record is kept long enough for a repeat (or a 404 after it expires is stated); a repeat after the picture was removed or replaced changes nothing (test).
 
 ### M8-T43 Infra: routes and permissions of the photo upload
 - status: todo
