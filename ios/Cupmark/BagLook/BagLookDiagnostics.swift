@@ -298,7 +298,7 @@ final class BagLookLog: @unchecked Sendable {
             return "failed"
         }
         switch api {
-        case .badRequest, .unauthorized, .entitlementRequired, .notFound, .conflict, .tooManyRequests:
+        case .badRequest, .unauthorized, .entitlementRequired, .consentRequired, .notFound, .conflict, .tooManyRequests:
             return "4xx"
         case .serviceUnavailable, .server:
             return "5xx"

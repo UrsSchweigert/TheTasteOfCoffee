@@ -46,6 +46,10 @@ extension StoredRecipe: ServerIdentified {}
 /// - The lawyer preview (ADR 0112, `OutboxGate`): in local-only mode only the profile write goes and every other
 ///   operation stays queued, in its order, until the mode is community; in community mode a waiting profile write goes
 ///   first and holds the rest while it backs off. With either switch off the order is as above.
+/// - A 403 `consent_required` (ADR 0120), whatever the switches: the operation is neither parked nor counted as sent and
+///   stays queued as it was; uploads are held (only the profile write and deletes go) and the profile is read again,
+///   until a profile answer of the server has all three sharing answers true (`AgreementsSyncState`). So one refused
+///   request, not one per drain.
 ///
 /// It runs off the main actor, in its own actor with a sync store: its own context on the app
 /// store's container (`Store/AccountStore+SyncContext.swift`). The screens see its saves through
@@ -433,6 +437,10 @@ actor SyncEngine {
                 // A bean look-up waits (for its next attempt or for the user); the rest goes on.
                 deferred.insert(sequence)
                 continue
+            case .held:
+                // Refused for missing sharing answers: the gate now holds it with every other upload, and nothing is
+                // counted as finished.
+                continue
             case .retry:
                 guard let result = await backOff(sequence) else {
                     // The operation is gone meanwhile: go on with the next.
@@ -493,6 +501,9 @@ actor SyncEngine {
         /// The operation waits without holding the queue (a bean look-up): go on with
         /// the next one that does not depend on it.
         case deferred
+        /// The server refused it with 403 `consent_required` (ADR 0120): it stays queued as it was, uploads are held
+        /// (`OutboxGate.profileAndDeletes`) and the profile is read again; go on with what the gate still lets out.
+        case held
         case signInRequired
         case cancelled
     }

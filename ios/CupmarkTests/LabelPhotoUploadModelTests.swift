@@ -26,7 +26,7 @@ private actor ScriptedUploader: LabelPhotoUploading {
             if let photoID = ResourceID(LabelPhotoFixtures.photoID(1)) {
                 next.stage = .uploaded(photoID: photoID, completionUnconfirmed: true)
             }
-        case .rejected, .noMorePhotos, .dailyLimitReached, .signInRequired:
+        case .rejected, .noMorePhotos, .dailyLimitReached, .signInRequired, .consentRequired:
             break
         }
         return LabelPhotoUploadResult(outcome: outcome, job: next)

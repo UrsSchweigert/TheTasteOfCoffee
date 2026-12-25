@@ -73,6 +73,8 @@ final class FakeSyncBackend: @unchecked Sendable {
     private var honoursIdempotencyKey = true
     /// See `setAgreements(switchOn:)`.
     private var agreementsSwitch: Bool?
+    /// See `setRefusesWithoutConsent(_:)`.
+    private var refusesWithoutConsent = false
     private var answeredAt: API.Timestamp?
     private var aiTermsAt: API.Timestamp?
     /// The fake's clock for the two dates: one second later for every date it sets.
@@ -93,6 +95,39 @@ final class FakeSyncBackend: @unchecked Sendable {
     /// while `switchOn` is true (the server's `sharing-enabled`), none while it is false.
     func setAgreements(switchOn: Bool?) {
         lock.withLock { agreementsSwitch = switchOn }
+    }
+
+    /// Contract 0.58.0 (ADR 0120): while true and the sharing switch is on, the seven shared writes and the four
+    /// community reads answer 403 `{"code": "consent_required"}` and store nothing, unless the stored profile has all
+    /// three sharing answers true. Everything else (profile, deletes, recipes, reads of the person's own items) as before.
+    func setRefusesWithoutConsent(_ refuses: Bool) {
+        lock.withLock { refusesWithoutConsent = refuses }
+    }
+
+    /// The routes ADR 0120 refuses, as `METHOD` and path parts with `*` for an id.
+    static let consentRoutes: [(method: String, parts: [String])] = [
+        ("POST", ["beans"]), ("POST", ["beans", "*", "label_photos"]), ("POST", ["label_photos", "*", "complete"]),
+        ("POST", ["shelf"]), ("PUT", ["shelf", "*"]), ("POST", ["brews"]), ("PUT", ["brews", "*"]),
+        ("GET", ["beans", "*", "community"]), ("GET", ["beans", "*", "recipes", "top"]), ("GET", ["rankings"]),
+        ("GET", ["shelf_community"]),
+    ]
+
+    /// The refusal of ADR 0120 for this request, nil when it goes on. Called with `lock` held.
+    private func consentRefusal(_ request: RecordedRequest, _ parts: [String]) -> StubResponse? {
+        guard refusesWithoutConsent, agreementsSwitch == true else {
+            return nil
+        }
+        let refused = FakeSyncBackend.consentRoutes.contains { route in
+            route.method == request.method && route.parts.count == parts.count
+                && zip(route.parts, parts).allSatisfy { pattern, part in pattern == "*" || pattern == part }
+        }
+        let consent = profile?.consent
+        let allThree = consent?.contributeToAggregates == true && consent?.contributeShelfStatistics == true
+            && consent?.contributeRoasterTalks == true
+        guard refused, !allThree else {
+            return nil
+        }
+        return StubResponse(status: 403, body: Data(#"{"code":"consent_required"}"#.utf8))
     }
 
     /// The dates the fake set, as `agreements` states them.
@@ -245,6 +280,9 @@ final class FakeSyncBackend: @unchecked Sendable {
         }
         let parts = request.path.split(separator: "/").map(String.init)
         return try lock.withLock { () throws -> StubResponse in
+            if let refusal = consentRefusal(request, parts) {
+                return refusal
+            }
             switch (request.method, parts.first ?? "", parts.count) {
             case ("POST", "beans", 1):
                 let create = try decode(API.BeanCreate.self, request)

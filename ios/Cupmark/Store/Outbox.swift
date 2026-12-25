@@ -169,7 +169,8 @@ extension AccountStore {
     /// - `gate` (ADR 0112, `OutboxGate`): `asBefore` is all of the above. `profileFirst` returns a waiting profile write
     ///   first, also while it backs off (the caller then waits for it, so nothing overtakes it). `profileOnly` returns
     ///   only a profile write, nil when there is none: every other operation stays queued in its order. The profile
-    ///   needs no other operation first, so taking it out of order changes no reference.
+    ///   needs no other operation first, so taking it out of order changes no reference. `profileAndDeletes` (after a
+    ///   403 `consent_required`) returns a waiting profile write first, then the first delete (`firstDelete`).
     func nextOutboxOperation(at now: Date = Date(), skipping: Set<Int> = [], gate: OutboxGate = .asBefore) throws -> OutboxOperation? {
         let descriptor = FetchDescriptor<OutboxOperation>(
             predicate: #Predicate<OutboxOperation> { operation in operation.parked == false },
@@ -186,6 +187,9 @@ extension AccountStore {
             if gate == .profileOnly {
                 return nil
             }
+            if gate == .profileAndDeletes {
+                return firstDelete(in: candidates, skipping: skipping)
+            }
         }
         let queue = OutboxDependencies(operations: candidates, now: now, catalogueBeans: try catalogueBeansAwaitingCreate())
         var moveWaits = false
@@ -200,6 +204,25 @@ extension AccountStore {
                 continue
             }
             return next
+        }
+        return nil
+    }
+
+    /// The first delete in sequence order, for `OutboxGate.profileAndDeletes`: deletes are never refused (ADR 0120 point
+    /// 7) and a delete never waits for its own item. A shelf entry's delete behind any other waiting operation stays
+    /// queued: that operation may still name the bag (a brew of it, a move away from it), and the server refuses to
+    /// delete a bag that still has brews.
+    private func firstDelete(in candidates: [OutboxOperation], skipping: Set<Int>) -> OutboxOperation? {
+        var earlierWaits = false
+        for operation in candidates where !skipping.contains(operation.sequence) && operation.resource != .profile {
+            guard operation.action == .delete else {
+                earlierWaits = true
+                continue
+            }
+            if operation.resource == .shelfEntry, earlierWaits {
+                continue
+            }
+            return operation
         }
         return nil
     }

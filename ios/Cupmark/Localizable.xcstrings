@@ -22341,6 +22341,42 @@
         }
       }
     },
+    "whats_new.r91.line1" : {
+      "comment" : "What's new, line 1 of release 91.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ist eine Entscheidung zum Teilen auf einem anderen Telefon aus, wartet, was du hier einträgst, bis alle drei wieder an sind."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If a sharing choice was turned off on another phone, what you log here waits on this phone until all three are on again."
+          }
+        }
+      }
+    },
+    "whats_new.r91.line2" : {
+      "comment" : "What's new, line 2 of release 91.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dabei geht nichts verloren, und du siehst den Hinweis zu deinen Entscheidungen statt des Abo-Angebots."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is lost then, and you see the note about your choices instead of the subscription offer."
+          }
+        }
+      }
+    },
     "whats_new.title" : {
       "comment" : "Title of the screen that says what is new after an update (M7-T136).",
       "extractionState" : "manual",

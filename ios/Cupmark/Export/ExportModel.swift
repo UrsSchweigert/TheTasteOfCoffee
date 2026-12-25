@@ -180,8 +180,8 @@ final class ExportModel {
             return .signInRequired
         case .tooManyRequests:
             return .tooManyRequests
-        case .serviceUnavailable, .server, .badRequest, .entitlementRequired, .notFound, .conflict, .unexpectedStatus,
-             .undecodable, .invalidResponse, .invalidRequest:
+        case .serviceUnavailable, .server, .badRequest, .entitlementRequired, .consentRequired, .notFound, .conflict,
+             .unexpectedStatus, .undecodable, .invalidResponse, .invalidRequest:
             // The export is free (ADR 0046) and lists no 403; one is shown as unavailable.
             return .unavailable
         }

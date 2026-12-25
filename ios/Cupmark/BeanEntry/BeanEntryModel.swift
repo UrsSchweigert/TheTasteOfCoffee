@@ -183,7 +183,12 @@ final class BeanEntryModel {
 
     /// A failure that "Try again" might fix is saved on the device instead, when there is a
     /// store (M2-T25); any other failure is shown.
+    /// A 403 `consent_required` (ADR 0120) is such a failure: the bean waits on the device with its queued create, and
+    /// the store holds uploads until the sharing answers are given.
     private func didFail(after error: any Error, body: API.BeanCreate) async {
+        if case .consentRequired? = error as? APIError {
+            offlineStore?.noteConsentRefusal()
+        }
         let failed = BeanEntryModel.failureState(after: error)
         guard failed == .failed(.retryable), let offlineStore else {
             state = failed

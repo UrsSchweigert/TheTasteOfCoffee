@@ -154,6 +154,8 @@ struct ExploreBeanSections {
     var recipeRows: some View {
         if model.recipeRead == .locked {
             UpgradeEntry(text: L10n.exploreBeanOverallOnly, access: .allowed, identifier: "explore-recipes-upgrade")
+        } else if model.recipeRead == .localOnly {
+            LocalOnlyNote(identifier: "explore-recipes-local-only")
         } else if let display = model.recipeDisplay {
             if model.recipeRead == .loading {
                 ProgressView()

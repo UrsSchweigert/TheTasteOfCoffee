@@ -1,7 +1,7 @@
 import Foundation
 
-/// A failed API call. The statuses of contracts/openapi.yaml each have a case; error bodies are
-/// never read, so no case carries server text (docs/05, Security).
+/// A failed API call. The statuses of contracts/openapi.yaml each have a case. No case carries server text (docs/05,
+/// Security): the one body ever read is the closed code of a 403 (`ConsentError`, ADR 0120), and only to choose a case.
 enum APIError: Error, Equatable, Sendable {
     /// 400: a value is outside its list or range, or the item cannot be accepted. Never retried.
     case badRequest
@@ -11,6 +11,10 @@ enum APIError: Error, Equatable, Sendable {
     /// trial nor subscribed. Only the paid routes list a 403; the body is not read, the status
     /// alone means it. Never retried: the same request succeeds only after a purchase.
     case entitlementRequired
+    /// 403 with the body `{"code": "consent_required"}` (ADR 0120): the server's sharing switch is on and the caller has
+    /// not given all three sharing answers. Nothing was written. Never retried as it is: the same request succeeds only
+    /// after a profile answer with all three true. Nothing is parked or lost for it (`SyncEngine.failure`).
+    case consentRequired
     /// 404.
     case notFound
     /// 409.
@@ -35,7 +39,19 @@ enum APIError: Error, Equatable, Sendable {
     /// The client refused to build the request (a parameter out of range). A programming error.
     case invalidRequest
 
-    /// The error for an HTTP status that is not the route's success status.
+    /// The error for an HTTP status that is not the route's success status and its body: a 403 whose body is the
+    /// closed `ConsentError` is `consentRequired`, every other 403 `entitlementRequired`. No other body is read.
+    init(status: Int, body: Data) {
+        if status == 403, let refusal = try? JSONDecoder().decode(API.ConsentError.self, from: body),
+           refusal.code == .consentRequired {
+            self = .consentRequired
+            return
+        }
+        self.init(status: status)
+    }
+
+    /// The error for an HTTP status that is not the route's success status, without its body: a 403 is
+    /// `entitlementRequired`.
     init(status: Int) {
         switch status {
         case 400: self = .badRequest
@@ -59,8 +75,8 @@ enum APIError: Error, Equatable, Sendable {
             return code != .cancelled
         case .tooManyRequests, .serviceUnavailable, .server:
             return true
-        case .badRequest, .unauthorized, .entitlementRequired, .notFound, .conflict, .unexpectedStatus, .undecodable,
-             .invalidResponse, .invalidRequest:
+        case .badRequest, .unauthorized, .entitlementRequired, .consentRequired, .notFound, .conflict, .unexpectedStatus,
+             .undecodable, .invalidResponse, .invalidRequest:
             return false
         }
     }

@@ -175,6 +175,11 @@ struct ExploreBeanScreen: View {
                 UpgradeEntry(text: L10n.exploreBeanLocked, access: .allowed, identifier: "explore-bean-locked")
             }
             .cardRow()
+        case .localOnly:
+            Section {
+                LocalOnlyNote(identifier: "explore-bean-local-only")
+            }
+            .cardRow()
         case .failed:
             Section {
                 Text(L10n.exploreFailed)

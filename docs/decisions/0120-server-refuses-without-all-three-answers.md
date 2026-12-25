@@ -41,3 +41,9 @@ Stronger than ADR 0112: data of a person who did not agree does not arrive at al
 
 ## Consequences
 One strongly consistent profile read per refused-eligible request while the switch is on (paid routes read it already); accepted by the owner. No new resource, no new text field, no invariant changed. Not breaking while the switch is off; while it is on, it changes behaviour for clients, so steps 2 and 3 keep their order.
+
+## Addendum 2026-12-25: how the app handles it (step 2)
+- `APIError.consentRequired` is a 403 whose body decodes as `ConsentError`; every other 403 stays `entitlementRequired`. No other error body is read.
+- The outbox: the refused operation stays queued as it was (not parked, attempt not counted, `sentWithoutAnswer` cleared, not counted as finished). Uploads are held (`OutboxGate.profileAndDeletes`): a waiting profile write goes first, then deletes in their order; a bag's delete behind another waiting operation waits too, because that operation may still name the bag. The label photo queue waits. A pull is due at once, at most one per `drainPullInterval`, so a server that contradicts its own profile answer costs one refused request per interval, not a loop. A profile write or a delete answered with the refusal (the contract never does) backs off instead.
+- The hold ends with the first profile answer (pull or `PUT /profile`) whose three answers are all true, whatever it says about the switch. It is kept in memory, like the server's switch: after a restart the first upload may be refused once more, and nothing is lost.
+- While held the sharing mode is local-only, also with the build switch off: the three direct `POST /beans` paths keep the bean on the phone with its queued create (a refused one too), and the community screens show the local-only note. A refused community read shows the local-only note, never the subscription offer; a refused shelf community read hides the row of tags.

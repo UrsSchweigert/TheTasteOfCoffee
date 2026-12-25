@@ -3342,19 +3342,6 @@ ADRs (numbers checked at the start of each task; 0111 is reserved for M21): ADR 
 - acceptance:
   - The lawyer's answer or comments are recorded in the issue; the owner's go for prod is a separate decision.
 
-### M22-T38 iOS: keep the data on a 403 consent_required
-- status: todo
-- owner: ios-engineer
-- batch: alone (sync)
-- depends: M22-T40
-- acceptance:
-  - A 403 with `consent_required` is its own `APIError`; a 403 without that body stays `entitlementRequired`.
-  - An outbox operation so answered is not parked and not counted as sent. Uploads are held except the profile write and deletes, the profile is pulled, and nothing is sent again until a server profile answer has all three true (test: one refused request, not two, over several drains).
-  - A second-phone test: answers turned off elsewhere, a queued brew is refused once, stays queued, and goes out after the answers are on again.
-  - The three direct `POST /beans` paths keep the bean on the phone with its queued create; a refused label photo is kept.
-  - A refused community read shows the local-only note, never the subscription offer.
-  - What's new entry; unit tests and the smoke set pass.
-
 ### M22-T39 Backend: refuse without all three answers
 - status: blocked (waits for M22-T38; its dev deploy waits for that build on the testers' phones)
 - owner: backend-engineer

@@ -59,6 +59,9 @@ enum BeanPageState: Equatable, Sendable {
     case notAvailable
     /// 403: not entitled and the bean is not one the user rated.
     case locked
+    /// 403 `consent_required` (ADR 0120): the server's sharing switch is on and the person has not given all three
+    /// sharing answers. The local-only note, never the subscription offer.
+    case localOnly
     /// Offline, a failed read, or an answer that breaks the contract's limits.
     case failed
 
@@ -106,12 +109,14 @@ enum BeanPageState: Equatable, Sendable {
         ))
     }
 
-    /// The state for a failed read: 403 is locked, anything else failed.
+    /// The state for a failed read: 403 `entitlement_required` is locked, 403 `consent_required` local-only, anything
+    /// else failed.
     static func state(from error: Error) -> BeanPageState {
-        if let error = error as? APIError, error == .entitlementRequired {
-            return .locked
+        switch error as? APIError {
+        case .entitlementRequired?: return .locked
+        case .consentRequired?: return .localOnly
+        default: return .failed
         }
-        return .failed
     }
 
     private static func onScale(_ mean: Double) -> Bool {
@@ -191,16 +196,20 @@ enum TopRecipesRead: Equatable, Sendable {
     case loaded(API.TopRecipes)
     /// 403: the server does not see paid access; the section shows the paywall entry and no range.
     case locked
+    /// 403 `consent_required` (ADR 0120): the local-only note and no range, never the paywall entry.
+    case localOnly
     /// Offline or a failed read: the reference still shows with a "could not load" line and Try Again; the next pick
     /// of the method, or Try Again, reads again.
     case failed
 
-    /// The state for a failed read: 403 is locked, anything else failed.
+    /// The state for a failed read: 403 `entitlement_required` is locked, 403 `consent_required` local-only, anything
+    /// else failed.
     static func state(from error: Error) -> TopRecipesRead {
-        if let error = error as? APIError, error == .entitlementRequired {
-            return .locked
+        switch error as? APIError {
+        case .entitlementRequired?: return .locked
+        case .consentRequired?: return .localOnly
+        default: return .failed
         }
-        return .failed
     }
 }
 
@@ -304,7 +313,7 @@ final class ExploreBeanModel {
             return
         }
         switch topRecipes[method] {
-        case .loading, .loaded, .locked:
+        case .loading, .loaded, .locked, .localOnly:
             return
         case .failed, nil:
             break
@@ -359,7 +368,7 @@ final class ExploreBeanModel {
             return nil
         }
         let read = topRecipes[method]
-        if read == .locked {
+        if read == .locked || read == .localOnly {
             return nil
         }
         var top: API.TopRecipes?

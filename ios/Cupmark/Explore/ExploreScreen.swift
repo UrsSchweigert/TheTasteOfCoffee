@@ -206,6 +206,8 @@ struct ExploreScreen: View {
             .accessibilityIdentifier("explore-retry")
         case .locked:
             EmptyView()
+        case .localOnly:
+            LocalOnlyNote(identifier: "explore-local-only")
         case .loaded:
             ForEach(rankings.rows) { row in
                 rankingRow(row)
