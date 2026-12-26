@@ -7,8 +7,8 @@
 // It also serves the package photo upload of a curated entry (ADR 0118 point 13,
 // src/admin/curated-photo-api.ts), whose bucket is PACKAGE_PHOTO_BUCKET. TABLE_NAME
 // names it, OPERATOR_CLIENT_ID is the operator app client; without either, every
-// request fails closed (500 and 403). The infra wiring and the role are a follow-up
-// task (see the backend README, "Admin write Lambda").
+// request fails closed (500 and 403). The routes and the role are in
+// infra/src/admin-write.ts.
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';

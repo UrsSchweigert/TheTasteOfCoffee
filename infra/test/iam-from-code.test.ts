@@ -111,13 +111,11 @@ const NOT_CALLED: Readonly<Partial<Record<BackendHandler, Readonly<Record<string
   },
   'highlight-daily': { DeleteCommand: 'the dev wipe of the look flags (M7-T153) grants DeleteItem on the dev stage only, so prod does not have it' },
   'admin-highlight': { DeleteCommand: SHARED },
-  // The curated routes are routed without a contributor photo (M8-T33): no grant on contributions/ and no PHOTO_BUCKET, so the
-  // photo store is not built. Each grant comes with M8-T15.
+  // The curated routes are routed without a contributor photo: no grant on contributions/ and no PHOTO_BUCKET, so that
+  // photo store is not built. The object reads and writes granted to this role are the package photo upload's.
   'admin-write': {
     DeleteObjectCommand: 'only a decided submission deletes photos (M8-T15); the function has no PHOTO_BUCKET',
-    GetObjectCommand: 'only a save with a contributor photo reads one (M8-T15); the function has no PHOTO_BUCKET',
     ListObjectVersionsCommand: 'only a decided submission lists photo versions (M8-T15); the function has no PHOTO_BUCKET',
-    PutObjectCommand: 'only a save with a contributor photo copies one (M8-T15); the function has no PHOTO_BUCKET',
   },
   'admin-tutorials': { DeleteObjectCommand: SHARED, ListObjectVersionsCommand: SHARED },
   'tutorials-read': { PutCommand: SHARED, PutObjectCommand: SHARED, TransactWriteCommand: SHARED },

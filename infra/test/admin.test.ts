@@ -12,7 +12,7 @@ import {
 } from '../src/admin.ts';
 import { CAPTURE_ROUTES } from '../src/admin-capture.ts';
 import { HIGHLIGHT_ADMIN_ROUTES } from '../src/admin-highlight.ts';
-import { ADMIN_WRITE_ROUTES } from '../src/admin-write.ts';
+import { ADMIN_WRITE_PHOTO_ROUTES, ADMIN_WRITE_ROUTES } from '../src/admin-write.ts';
 import { TUTORIALS_ADMIN_ROUTES } from '../src/tutorials.ts';
 import { STAGES } from '../src/config.ts';
 import type { StageName } from '../src/config.ts';
@@ -186,14 +186,14 @@ describe.each(STAGES)('stage %s', (stage) => {
     });
 
     it('is attached to every admin route, none is open, and no admin route is on the app API', () => {
-      expect(routes).toHaveLength(ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length + ADMIN_WRITE_ROUTES.length);
+      expect(routes).toHaveLength(ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length + ADMIN_WRITE_ROUTES.length + ADMIN_WRITE_PHOTO_ROUTES.length);
       const authorizerId = authorizers[0]?.[0];
       for (const [, r] of routes) {
         expect(r.Properties.AuthorizationType, String(r.Properties.RouteKey)).toBe('JWT');
         expect((r.Properties.AuthorizerId as Json).Ref).toBe(authorizerId);
       }
       expect(routes.map(([, r]) => r.Properties.RouteKey).sort()).toEqual(
-        [...ADMIN_READ_ROUTES.map((p) => `GET ${p}`), ...CAPTURE_ROUTES.map((r) => `${r.method} ${r.path}`), ...HIGHLIGHT_ADMIN_ROUTES.map((r) => `${r.method} ${r.path}`), ...TUTORIALS_ADMIN_ROUTES.map((r) => `${r.method} ${r.path}`), ...ADMIN_WRITE_ROUTES.map((p) => `POST ${p}`)].sort(),
+        [...ADMIN_READ_ROUTES.map((p) => `GET ${p}`), ...CAPTURE_ROUTES.map((r) => `${r.method} ${r.path}`), ...HIGHLIGHT_ADMIN_ROUTES.map((r) => `${r.method} ${r.path}`), ...TUTORIALS_ADMIN_ROUTES.map((r) => `${r.method} ${r.path}`), ...[...ADMIN_WRITE_ROUTES, ...ADMIN_WRITE_PHOTO_ROUTES].map((p) => `POST ${p}`)].sort(),
       );
       const appRoutes = ofType('AWS::ApiGatewayV2::Route').filter(([, r]) => (r.Properties.ApiId as Json).Ref === appApiId);
       for (const [, r] of appRoutes) expect(String(r.Properties.RouteKey)).not.toContain('/admin/');
