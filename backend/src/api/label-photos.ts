@@ -26,8 +26,9 @@
 //    consistent read, before any S3 work; the transaction checks it again).
 //    If the tombstone lists this photo id (a cleanup that failed below), every
 //    version of its objects is deleted first; 500 if that fails again.
-// 3. The caller's pending item. None (unknown, another caller's, expired, or
-//    rejected before): 409 if the caller has a completed photo with this id,
+// 3. The caller's pending item. None: a trusted contributor's submission photo
+//    of this id is completed by contributions.ts (ADR 0069 point 6). Otherwise
+//    (unknown, another caller's, expired, or rejected before): 409 if the caller has a completed photo with this id,
 //    else 404. Another caller's id is never read, so it looks unknown.
 // 4. 409 if the bean is no longer unverified or the caller already has 3
 //    photos for it: cheap reads before any S3 work, so the common case leaves
@@ -203,6 +204,8 @@ export async function completeLabelPhoto(
   user: UserId,
   photoId: string,
   retry: Retry,
+  /** The completion of a photo that is no label upload of the caller (a submission photo); undefined: not that either. */
+  other?: () => Promise<LabelPhotoOutcome | undefined>,
 ): Promise<LabelPhotoOutcome> {
   if (config === undefined) return NOT_CONFIGURED;
   // A deleted account (ADR 0017, Addendum): refused before any S3 work, so no
@@ -214,6 +217,8 @@ export async function completeLabelPhoto(
   }
   const pending = await store.getPendingLabelPhoto(user, photoId);
   if (pending === undefined) {
+    const found = await other?.();
+    if (found !== undefined) return found;
     return (await store.hasLabelPhoto(user, photoId))
       ? { result: empty(409), error: 'LabelPhotoCompletedError' }
       : { result: empty(404), error: 'LabelPhotoNotPending' };

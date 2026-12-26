@@ -16,14 +16,11 @@
 //   DeleteObjectVersion on `contributions/*` to the admin write function. Nothing is granted here.
 // - Errors carry no bucket, key or id; the caller logs class names only.
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { IdSchema } from '../generated/contract.ts';
 import { catalogueImageKey, isOwnBucketName, MAX_CATALOGUE_IMAGE_BYTES } from './catalogue-store.ts';
-import { labelKey } from './label-photo-store.ts';
+import { CONTRIBUTION_PREFIX, contributionPhotoObjectKey, labelKey } from './label-photo-store.ts';
 import { deleteAllVersionsOf } from './photo-deletion-store.ts';
 import { tutorialPhotoKey } from './tutorial-photo-store.ts';
 
-/** Prefix of a contributor's stripped photos; equal to infra's lifecycle rule and grants. */
-export const CONTRIBUTION_PREFIX = 'contributions/';
 /** The admin page shows one photo at a time; over this the answer is refused (the proxy response limit is 6 MB as base64). */
 export const MAX_ADMIN_PHOTO_BYTES = 4 * 1024 * 1024;
 /** Deadline of reading one photo. */
@@ -36,15 +33,7 @@ export class CuratedPictureTooLargeError extends Error {
   public override readonly name = 'CuratedPictureTooLargeError';
 }
 
-export class InvalidContributionPhotoIdError extends Error {
-  public override readonly name = 'InvalidContributionPhotoIdError';
-}
-
-/** `contributions/<photoId>.jpg`; throws unless the id is a contract `Id` (a ULID). */
-export function contributionPhotoObjectKey(photoId: string): string {
-  if (!IdSchema.safeParse(photoId).success) throw new InvalidContributionPhotoIdError('invalid photo id');
-  return `${CONTRIBUTION_PREFIX}${photoId}.jpg`;
-}
+export { CONTRIBUTION_PREFIX, contributionPhotoObjectKey };
 
 export type AdminPhotoRead =
   | { readonly kind: 'found'; readonly bytes: Uint8Array }

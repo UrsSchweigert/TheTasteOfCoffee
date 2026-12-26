@@ -6,7 +6,7 @@
 // (a dotted path sets inside a map that must exist). Anything else throws, so a new expression
 // shape is noticed. A Limit that is reached always comes back with a LastEvaluatedKey, as DynamoDB's.
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
-import { BatchGetCommand, GetCommand, PutCommand, QueryCommand, ScanCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchGetCommand, BatchWriteCommand, DeleteCommand, GetCommand, PutCommand, QueryCommand, ScanCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { evaluate } from './condition-table.ts';
 import type { Doc } from './condition-table.ts';
@@ -23,8 +23,8 @@ function pathOf(token: string, names: Names): string[] {
 }
 
 export function applyCuratedUpdate(expression: string, base: Doc, names: Names = {}, values: Values = {}): Doc {
-  const found = /^(?:SET (.+?))?\s*(?:REMOVE (.+))?$/.exec(expression.trim());
-  if (found === null || (found[1] === undefined && found[2] === undefined)) return fail(`update expression ${expression}`);
+  const found = /^(?:SET (.+?))?\s*(?:REMOVE (.+?))?\s*(?:ADD (.+))?$/.exec(expression.trim());
+  if (found === null || (found[1] === undefined && found[2] === undefined && found[3] === undefined)) return fail(`update expression ${expression}`);
   const match = found;
   const next: Doc = structuredClone(base);
   const parentOf = (path: string[]): Doc => {
@@ -36,7 +36,13 @@ export function applyCuratedUpdate(expression: string, base: Doc, names: Names =
     }
     return node;
   };
-  for (const clause of (match[1] ?? '').split(/,\s*/).filter((part) => part !== '')) {
+  // Split on the commas between clauses, not the one inside if_not_exists( , ).
+  for (const clause of (match[1] ?? '').split(/,\s*(?![^()]*\))/).filter((part) => part !== '')) {
+    const kept = /^(\w+) = if_not_exists\(\1, (:\w+)\)$/.exec(clause.trim());
+    if (kept !== null) {
+      next[kept[1] ?? ''] ??= values[kept[2] ?? ''];
+      continue;
+    }
     const set = /^([#\w.]+) = (:\w+)$/.exec(clause.trim());
     if (set === null) return fail(`set clause ${clause}`);
     const path = pathOf(set[1] ?? '', names);
@@ -48,6 +54,16 @@ export function applyCuratedUpdate(expression: string, base: Doc, names: Names =
     const path = pathOf(clause.trim(), names);
     // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
     delete parentOf(path)[path.at(-1) ?? ''];
+  }
+  // ADD: a number to a number, or ids to a string set.
+  for (const clause of (match[3] ?? '').split(/,\s*/).filter((part) => part !== '')) {
+    const add = /^([#\w]+) (:\w+)$/.exec(clause.trim());
+    if (add === null) return fail(`add clause ${clause}`);
+    const target = pathOf(add[1] ?? '', names)[0] ?? '';
+    const amount = values[add[2] ?? ''];
+    if (typeof amount === 'number') next[target] = Number(next[target] ?? 0) + amount;
+    else if (amount instanceof Set) next[target] = new Set([...((next[target] as Set<unknown> | undefined) ?? []), ...(amount as Set<unknown>)]);
+    else return fail('ADD needs a number or a set');
   }
   return next;
 }
@@ -174,6 +190,19 @@ export class CuratedTable {
       if (!this.#check(command.input, existing)) throw new ConditionalCheckFailedException({ message: 'condition failed', $metadata: {} });
       this.items.set(id(key), applyCuratedUpdate(String(command.input.UpdateExpression), existing ?? { ...key }, command.input.ExpressionAttributeNames, command.input.ExpressionAttributeValues));
       return {};
+    }
+    if (command instanceof DeleteCommand) {
+      const key = command.input.Key as Doc;
+      if (!this.#check(command.input, this.items.get(id(key)))) throw new ConditionalCheckFailedException({ message: 'condition failed', $metadata: {} });
+      this.items.delete(id(key));
+      return {};
+    }
+    if (command instanceof BatchWriteCommand) {
+      for (const request of Object.values(command.input.RequestItems ?? {}).flat()) {
+        if (request.DeleteRequest === undefined) return fail('only deletes in a batch');
+        this.items.delete(id(request.DeleteRequest.Key ?? {}));
+      }
+      return { UnprocessedItems: {} };
     }
     if (command instanceof TransactWriteCommand) return this.#transact(command.input.TransactItems ?? []);
     throw new Error('curated table: unexpected command');

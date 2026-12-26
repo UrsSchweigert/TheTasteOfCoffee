@@ -605,6 +605,29 @@ export function isContributorIndexSortKey(value: string): boolean {
   return new RegExp(`^${UTC_MS}#[0-9A-HJKMNP-TV-Z]{10}$`).test(value);
 }
 
+// A submission's items in the account's partition (ADR 0069 points 4 and 8): its pointer, the uploads not yet completed and
+// the daily counters. The submission itself (`CONTRIBUTION#<id>`) holds no user id.
+
+/** `USER#<sub>` / `CONTRIBUTION#<id>`: the account's pointer to one of its submissions, with every photo id issued for it. */
+export function userContributionKey(user: UserId, contributionId: string): Key {
+  return { pk: userPk(user), sk: contributionPartition(contributionId) };
+}
+
+/** `CONTRIBUTION_UPLOAD#<photoId>`: a submission photo upload the caller started and has not completed; TTL `expires_at`. */
+export function contributionUploadKey(user: UserId, photoId: string): Key {
+  return { pk: userPk(user), sk: `CONTRIBUTION_UPLOAD#${id(photoId, 'photo id')}` };
+}
+
+/** `CONTRIBUTION_DAILY#<YYYY-MM-DD>`: the submissions the caller sent that UTC day (the day cap); TTL `expires_at`. */
+export function contributionDailyKey(user: UserId, utcDay: string): Key {
+  return { pk: userPk(user), sk: `CONTRIBUTION_DAILY#${calendarDate(utcDay, 'contribution day')}` };
+}
+
+/** `CONTRIBUTION_UPLOADS#<YYYY-MM-DD>`: the submission photo uploads the caller started that UTC day; TTL `expires_at`. */
+export function contributionUploadDailyKey(user: UserId, utcDay: string): Key {
+  return { pk: userPk(user), sk: `CONTRIBUTION_UPLOADS#${calendarDate(utcDay, 'upload day')}` };
+}
+
 /** `DELETED#<sub>` / `META` for the operator's lookup: only to learn that an account was deleted. */
 export function adminTombstoneKey(lookupId: string): Key {
   return { pk: `${PREFIX.deletedAccount}${accountPart(lookupId)}`, sk: SORT_KEY.tombstone };

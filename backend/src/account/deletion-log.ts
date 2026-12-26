@@ -1,7 +1,8 @@
 // The deletion log (task M1-T6; ADR 0017, point 4; D11). One object per
 // account deletion, `entries/<ulid>.json` in the bucket DELETION_LOG_BUCKET
 // (`cupmark-<stage>-deletion-log-<account>`), holding ids only:
-// `{ "sub", "photo_ids", "deleted_at" }`. Every restore from point-in-time
+// `{ "sub", "photo_ids", "deleted_at" }`, and `contribution_ids` when the
+// account had submissions of a trusted contributor (ADR 0069 point 8). Every restore from point-in-time
 // recovery or a weekly export re-applies these entries before the restored
 // data is used (M5 restore drill).
 //
@@ -34,6 +35,8 @@ export interface DeletionLogEntry {
   readonly sub: string;
   readonly photo_ids: readonly string[];
   readonly deleted_at: string;
+  /** The deleted submissions; left out when there were none. */
+  readonly contribution_ids?: readonly string[];
 }
 
 export interface DeletionLogStore {
@@ -55,10 +58,15 @@ export function deletionLogKey(entryId: string): string {
 
 /** The entry's JSON, after checking that it holds ids and a timestamp only. */
 export function deletionLogBody(entry: DeletionLogEntry): string {
-  if (!SUB.test(entry.sub) || !FIXED_WIDTH_UTC.test(entry.deleted_at) || !entry.photo_ids.every((id) => IdSchema.safeParse(id).success)) {
+  if (!SUB.test(entry.sub) || !FIXED_WIDTH_UTC.test(entry.deleted_at) || ![...entry.photo_ids, ...(entry.contribution_ids ?? [])].every((id) => IdSchema.safeParse(id).success)) {
     throw new InvalidDeletionLogEntryError('a deletion log entry holds ids and a timestamp only');
   }
-  return JSON.stringify({ sub: entry.sub, photo_ids: [...entry.photo_ids], deleted_at: entry.deleted_at });
+  return JSON.stringify({
+    sub: entry.sub,
+    photo_ids: [...entry.photo_ids],
+    deleted_at: entry.deleted_at,
+    ...(entry.contribution_ids === undefined ? {} : { contribution_ids: [...entry.contribution_ids] }),
+  });
 }
 
 /** The store for `bucket`, or undefined if the name is missing or not one of this project's buckets. */

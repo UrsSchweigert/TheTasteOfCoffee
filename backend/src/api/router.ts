@@ -73,7 +73,9 @@
 // GET /catalogue_daily, "New today" (catalogue-daily.ts, ADR 0073): paid, the
 // same up to three coffees for every caller on a UTC day; the caller is not read.
 //
-// The trusted contributor routes (routes/contributor.ts, ADR 0069): GET /contributor and PUT /contributor/consent.
+// The trusted contributor routes (routes/contributor.ts, ADR 0069): GET /contributor, PUT /contributor/consent and the
+// /contributions routes. Their photos complete on POST /label_photos/{photo_id}/complete; DELETE /account deletes what
+// they stored and GET /export holds it.
 //
 // The AI coach: POST /coach/explanations, POST /coach/shop_explanations and GET /coach/status (coach/api.ts, ADR 0078), paid and
 // trial, with consent; refusals carry a CoachError body. Their log line adds the outcome code, the token counts
@@ -106,6 +108,7 @@ import type { PictureService } from '../pictures/service.ts';
 import { deleteAccount } from './account.ts';
 import type { AccountDeletionConfig } from './account.ts';
 import { csvResponse, exportCsv } from './export.ts';
+import { exportContributorItems } from './contributor.ts';
 import type { CommunityReader } from './community.ts';
 import type { TopRecipesReader } from './top-recipes.ts';
 import type { RankingReader } from './rankings.ts';
@@ -139,7 +142,7 @@ import { catalogueRoutes } from './routes/catalogue.ts';
 import { coachRoutes } from './routes/coach.ts';
 import { communityRoutes, rankingRoutes, shelfCommunityRoutes } from './routes/community.ts';
 import { contributorRoutes } from './routes/contributor.ts';
-import type { ContributorDependencies } from './contributor.ts';
+import type { ContributorDependencies } from './contributions.ts';
 import type { ShelfCommunityReader } from './shelf-community.ts';
 import { BAD_REQUEST, NOT_FOUND, WRITE_ATTEMPTS, attempt, defaultNow, failed, jitteredDelay, run } from './routes/kit.ts';
 import type { Outcome, RouteDef } from './routes/kit.ts';
@@ -419,7 +422,7 @@ const accountRoutes: RouteDef[] = [
     handle: async ({ user, deps }) => {
       let outcome: Outcome;
       try {
-        outcome = { result: csvResponse(exportCsv(await deps.store.exportItems(user))) };
+        outcome = { result: csvResponse(exportCsv({ ...(await deps.store.exportItems(user)), ...(await exportContributorItems(deps.contributors, user)) })) };
       } catch (error) {
         // ExportTooLargeError: over MAX_EXPORT_BYTES, the Lambda response limit (export.ts).
         outcome = failed(500, error);
@@ -440,7 +443,7 @@ const accountRoutes: RouteDef[] = [
       try {
         // ADR 0119: a value the contract's schema refuses counts as absent, never a 400.
         const code = AppleAuthorizationCodeSchema.safeParse(header(event, 'apple-authorization-code'));
-        outcome = await deleteAccount(deps.store, deps.accountDeletion, deps.coachReview, user, cognitoUsernameFromEvent(event), code.data);
+        outcome = await deleteAccount(deps.store, deps.accountDeletion, deps.coachReview, deps.contributors, user, cognitoUsernameFromEvent(event), code.data);
       } catch (error) {
         outcome = failed(500, error);
       }

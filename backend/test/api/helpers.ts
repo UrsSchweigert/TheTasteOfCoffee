@@ -87,7 +87,29 @@ export function harness(overrides: Partial<Omit<ApiDependencies, 'store'>> & { s
   store.beans.add(BEAN);
   const signer = testSigner();
   const logs: LogEntry[] = [];
-  const contributors = contributorDeps({ now: () => store.now });
+  const contributors = contributorDeps({
+    now: () => store.now,
+    // Signs nothing real: the shape of a presigned POST is pinned by the photo tests.
+    uploads: {
+      bucket: 'cupmark-test-photos',
+      presignUpload: (photoId) =>
+        Promise.resolve({
+          url: 'https://cupmark-test-photos.s3.eu-central-1.amazonaws.com/',
+          fields: {
+            key: `uploads/${photoId}.jpg`,
+            bucket: 'cupmark-test-photos',
+            'Content-Type': 'image/jpeg',
+            Policy: 'cG9saWN5',
+            'X-Amz-Algorithm': 'AWS4-HMAC-SHA256',
+            'X-Amz-Credential': 'TESTKEYID0000000/20261125/eu-central-1/s3/aws4_request',
+            'X-Amz-Date': '20261125T000000Z',
+            'X-Amz-Signature': 'a'.repeat(64),
+          },
+        }),
+      getUpload: () => Promise.resolve({ kind: 'missing', reason: 'NoSuchKey' }),
+      putContribution: () => Promise.resolve(),
+    },
+  });
   const api = createApi({
     store,
     cursorSigner: () => Promise.resolve(signer),

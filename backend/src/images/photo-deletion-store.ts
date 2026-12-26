@@ -1,9 +1,10 @@
 // Deletes label photo objects in the photo bucket for account deletion (task
 // M1-T6; ADR 0017; D10). The only code that deletes in S3.
 //
-// - Keys come from labelKey and uploadKey (label-photo-store.ts), built from a
-//   validated ULID only: `labels/<photoId>.jpg` and `uploads/<photoId>.jpg`.
-//   No other key can be named.
+// - Keys come from labelKey, uploadKey and contributionPhotoObjectKey
+//   (label-photo-store.ts), built from a validated ULID only:
+//   `labels/<photoId>.jpg`, `uploads/<photoId>.jpg` and
+//   `contributions/<photoId>.jpg`. No other key can be named.
 // - The bucket is versioned, so a plain DeleteObject would only add a delete
 //   marker and keep the photo as a noncurrent version for 30 days. Instead
 //   every version and every delete marker of the key is deleted by its
@@ -14,12 +15,13 @@
 // - Idempotent: a key with no versions left lists nothing and deletes nothing.
 // - infra grants the API function s3:ListBucketVersions on the bucket with an
 //   `s3:prefix` condition of `labels/*` or `uploads/*`, and s3:DeleteObject and
-//   s3:DeleteObjectVersion on `labels/*` and `uploads/*`.
+//   s3:DeleteObjectVersion on `labels/*` and `uploads/*`; `contributions/*`
+//   needs the same three.
 // - Errors carry no bucket, key or id; the caller logs class names only.
 import { DeleteObjectCommand, ListObjectVersionsCommand } from '@aws-sdk/client-s3';
 import type { S3Client } from '@aws-sdk/client-s3';
 import { isOwnBucketName } from './catalogue-store.ts';
-import { labelKey, uploadKey } from './label-photo-store.ts';
+import { contributionPhotoObjectKey, labelKey, uploadKey } from './label-photo-store.ts';
 
 /** Deadline of one S3 call. */
 export const DEFAULT_DELETE_TIMEOUT_MS = 2000;
@@ -39,6 +41,8 @@ export interface PhotoDeletionStore {
   deleteLabel(photoId: string): Promise<number>;
   /** Deletes every version and delete marker of `uploads/<photoId>.jpg`. Returns how many were deleted. */
   deleteUpload(photoId: string): Promise<number>;
+  /** Deletes every version and delete marker of `contributions/<photoId>.jpg`. Returns how many were deleted. */
+  deleteContribution(photoId: string): Promise<number>;
 }
 
 export interface S3PhotoDeletionStoreOptions {
@@ -108,5 +112,6 @@ export function s3PhotoDeletionStore(
   return {
     deleteLabel: async (photoId) => deleteAll(labelKey(photoId)),
     deleteUpload: async (photoId) => deleteAll(uploadKey(photoId)),
+    deleteContribution: async (photoId) => deleteAll(contributionPhotoObjectKey(photoId)),
   };
 }

@@ -15,6 +15,7 @@ import { verifiedUserId } from '../events.ts';
 import { FakeStore } from './fake-store.ts';
 import { ALICE_SUB, BEAN, BOB_SUB, brewBody, harness, recipeBody, shelfBody } from './helpers.ts';
 import type { Harness } from './helpers.ts';
+import { accountWorld } from './contributor-account-support.ts';
 
 const ALICE = verifiedUserId(ALICE_SUB);
 const PHOTO_A = '01JDQ8Z6V3W4X5Y6Z7A8B9C0D1';
@@ -379,5 +380,47 @@ describe('flatten', () => {
     expect(() => flatten({ dose_dg: 1e21 })).toThrow(ExportShapeError);
     expect(() => flatten({ dose_dg: 1e-7 })).toThrow(ExportShapeError);
     expect(() => flatten({ dose_dg: null })).toThrow(ExportShapeError);
+  });
+});
+
+describe('GET /export of a trusted contributor (ADR 0069 point 8)', () => {
+  /** The rows of one item type as objects, by the header. Cells here hold no line break. */
+  function rows(csv: string, itemType: string): Record<string, string>[] {
+    const [header = [], ...all] = csv.trimEnd().split('\r\n').map((line) => line.slice(1, -1).split('","'));
+    return all.filter((cells) => cells[0] === itemType).map((cells) => Object.fromEntries(header.map((name, i) => [name, cells[i] ?? ''])));
+  }
+
+  it('holds the code, role, consent, every kept submission with its text and each stored photo', async () => {
+    const w = accountWorld();
+    const first = await w.contribute({ name: '=Guji "lot"', maker: '@Hill', barcode: '4006381333931', attributes: { process: 'washed', origin: 'ethiopia' } });
+    const gone = await w.contribute({ name: 'Old' });
+    const meta = w.table.get(`CONTRIBUTION#${gone.contributionId}`, 'META') as Record<string, unknown>;
+    w.table.put({ ...meta, state: 'rejected', expires_at: 1 });
+    const other = await w.contribute({ name: 'Kenya' }, '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d');
+    const csv = (await w.call('GET', '/export')).body;
+    expect(rows(csv, 'contributor')).toEqual([
+      expect.objectContaining({ contributor_code: first.code, contributor: 'true', publication_consent: 'true', role_granted_at: '2026-12-20T10:00:00.000Z', consent_given_at: '2026-12-26T10:00:00.000Z' }),
+    ]);
+    expect(rows(csv, 'contribution')).toEqual([
+      expect.objectContaining({
+        contribution_id: first.contributionId,
+        state: 'pending',
+        created_at: '2026-12-26T10:00:00.000Z',
+        vocabulary_version: '2',
+        barcode: '4006381333931',
+        // The quoting rule of the feedback message: an apostrophe before a formula start, quotes doubled.
+        name: '\'=Guji ""lot""',
+        maker: "'@Hill",
+        attributes_process: 'washed',
+        attributes_origin: 'ethiopia',
+      }),
+    ]);
+    expect(rows(csv, 'contribution_photo')).toEqual([expect.objectContaining({ photo_id: first.photoId, contribution_id: first.contributionId })]);
+    expect(csv).not.toContain(other.contributionId);
+  });
+
+  it('has no contributor row while the account has no code', async () => {
+    const w = accountWorld();
+    expect(rows((await w.call('GET', '/export')).body, 'contributor')).toEqual([]);
   });
 });

@@ -16,9 +16,8 @@
 // - a column a row does not have is `""`.
 // Every value is an id, a vocabulary id, a number, a boolean, a date or a
 // timestamp, except the `message` of a `feedback` row (the caller's own text,
-// ADR 0043) or of a `coach_rating` row (the typed reason, ADR 0117), which messageCell writes by the contract's quoting rule (and,
-// from M8-T13, the `name` and `maker` of a `contribution` row by the same rule,
-// contract 0.23.0, ADR 0069 point 8). In
+// ADR 0043) or of a `coach_rating` row (the typed reason, ADR 0117), which messageCell writes by the contract's quoting rule (and
+// the `name` and `maker` of a `contribution` row by the same rule, contract 0.23.0, ADR 0069 point 8). In
 // any other field, a value that holds a double quote, comma, CR or LF (or `;`
 // in a list), a number with an exponent, or a flattened field that is not a
 // column cannot happen with the stored schemas; if it ever did, the export fails
@@ -36,6 +35,7 @@ import type { Brew, Profile, Recipe, ShelfEntry } from '../generated/contract.ts
 import { EXPORT_CSV_COLUMNS, EXPORT_CSV_ITEM_TYPES } from '../generated/export.ts';
 import type { ExportCsvColumn, ExportCsvItemType } from '../generated/export.ts';
 import type { ExportCoachRating, ExportFeedback, ExportItems } from '../repository/index.ts';
+import type { ExportContribution, ExportContributor } from '../repository/repository-types.ts';
 import type { ApiResult } from './http.ts';
 
 /**
@@ -167,6 +167,48 @@ function coachRatingRow(entry: ExportCoachRating): Row {
   return new Map(fields);
 }
 
+function contributorRow(entry: ExportContributor): Row {
+  const fields: [ExportCsvColumn, string][] = [
+    ['item_type', 'contributor'],
+    ['contributor_code', scalar(entry.contributorCode)],
+    ['contributor', scalar(entry.contributor)],
+    ['publication_consent', scalar(entry.publicationConsent)],
+    ['role_granted_at', entry.contributor && entry.roleGrantedAt !== undefined ? scalar(entry.roleGrantedAt) : ''],
+    ['consent_given_at', entry.publicationConsent && entry.consentGivenAt !== undefined ? scalar(entry.consentGivenAt) : ''],
+  ];
+  return new Map(fields);
+}
+
+/** `name` and `maker` are the caller's typed text, written by messageCell's rule; the rest are ids and vocabulary ids. */
+function contributionRow(entry: ExportContribution): Row {
+  const optional = (value: string | undefined): string => (value === undefined ? '' : scalar(value));
+  const fields: [ExportCsvColumn, string][] = [
+    ['item_type', 'contribution'],
+    ['contribution_id', scalar(entry.contributionId)],
+    ['state', scalar(entry.state)],
+    ['created_at', scalar(entry.createdAt)],
+    ['vocabulary_version', scalar(entry.vocabularyVersion)],
+    ['bean_id', optional(entry.beanId)],
+    ['barcode', optional(entry.barcode)],
+    ['name', entry.name === undefined ? '' : messageCell(entry.name)],
+    ['maker', entry.maker === undefined ? '' : messageCell(entry.maker)],
+    ['maker_id', optional(entry.makerId)],
+    ['attributes_process', optional(entry.attributes.process)],
+    ['attributes_roast_level', optional(entry.attributes.roast_level)],
+    ['attributes_origin', optional(entry.attributes.origin)],
+    ['attributes_species', optional(entry.attributes.species)],
+    ['attributes_variety', optional(entry.attributes.variety)],
+  ];
+  return new Map(fields);
+}
+
+function contributionPhotoRows(entries: readonly ExportContribution[]): Row[] {
+  return entries
+    .flatMap((entry) => entry.photoIds.map((photoId) => ({ photoId, contributionId: entry.contributionId })))
+    .sort((a, b) => compare(a.photoId, b.photoId))
+    .map((photo) => row('contribution_photo', { photo_id: photo.photoId, contribution_id: photo.contributionId }));
+}
+
 function line(values: readonly string[]): string {
   return `${values.map((value) => `"${value}"`).join(',')}\r\n`;
 }
@@ -185,12 +227,10 @@ function rowsByType(items: ExportItems): Record<ExportCsvItemType, () => Row[]> 
     label_photo: () => items.labelPhotos.map((photo) => row('label_photo', { photo_id: photo.photoId, bean_id: photo.beanId })),
     // The caller's own feedback (contract 0.16.0, ADR 0043), in the order the store gave it (ascending creation time).
     feedback: () => items.feedback.map((entry) => feedbackRow(entry)),
-    // The contributor code, submissions and their photos (contract 0.23.0, ADR 0069 point 8).
-    // Nothing stores them yet: M8-T13 adds the store and fills these rows (name and maker by
-    // messageCell's rule) before the submission route is served.
-    contributor: () => [],
-    contribution: () => [],
-    contribution_photo: () => [],
+    // The contributor code, submissions and their photos (ADR 0069 point 8).
+    contributor: () => (items.contributor === undefined ? [] : [contributorRow(items.contributor)]),
+    contribution: () => (items.contributions ?? []).map((entry) => contributionRow(entry)),
+    contribution_photo: () => contributionPhotoRows(items.contributions ?? []),
     // By day, in the order the store gave.
     coach_rating: () => items.coachRatings.map((entry) => coachRatingRow(entry)),
   };
@@ -211,6 +251,8 @@ export function exportCsv(items: ExportItems, maxBytes = MAX_EXPORT_BYTES): stri
     // Stable: equal times stay in the order the store gave (storage order).
     feedback: [...items.feedback].sort((a, b) => compare(a.createdAt, b.createdAt)),
     coachRatings: [...items.coachRatings].sort((a, b) => compare(a.day, b.day)),
+    contributor: items.contributor,
+    contributions: [...(items.contributions ?? [])].sort((a, b) => compare(a.contributionId, b.contributionId)),
   };
   const byType = rowsByType(sorted);
   const parts = [line(EXPORT_CSV_COLUMNS)];

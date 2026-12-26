@@ -197,7 +197,7 @@ describe('account deletion', () => {
   function deletionWorld(deleteUser: () => Promise<void> = () => Promise.resolve()): World {
     return world({
       accountDeletion: {
-        photos: { deleteLabel: () => Promise.resolve(0), deleteUpload: () => Promise.resolve(0) },
+        photos: { deleteLabel: () => Promise.resolve(0), deleteUpload: () => Promise.resolve(0), deleteContribution: () => Promise.resolve(0) },
         deletionLog: { append: () => Promise.resolve() },
         users: { deleteUser },
       },

@@ -412,7 +412,7 @@ describe('the code', () => {
   };
 
   it('only the repository builds the keys of makers, entries and submissions', () => {
-    only(/\bcuratedMakerKey\b|\bcuratedEntryKey\b|\bcontributionKey\b|\bcontributionPhotoKey\b|PREFIX\.curated|PREFIX\.contribution\b|CURATED_ENTRIES|CURATED_MAKERS|\bcontributionIndexKey\b/, ['repository/admin-coffees-read.ts', 'repository/curated-store.ts', 'repository/keys.ts']);
+    only(/\bcuratedMakerKey\b|\bcuratedEntryKey\b|\bcontributionKey\b|\bcontributionPhotoKey\b|PREFIX\.curated|PREFIX\.contribution\b|CURATED_ENTRIES|CURATED_MAKERS|\bcontributionIndexKey\b/, ['repository/admin-coffees-read.ts', 'repository/contribution-store.ts', 'repository/curated-store.ts', 'repository/keys.ts']);
   });
 
   it('only the repository writes the bean\'s curated group: nothing outside src/repository names it in a write', () => {
