@@ -65,6 +65,14 @@ const TEXTS = {
     de: 'Es wurde nichts geändert: Die Liste wurde woanders geändert, oder die Bestätigung ist abgelaufen.',
   },
   saved: { en: 'Saved.', de: 'Gespeichert.' },
+  lost: {
+    en: 'The answer was lost, so the change may or may not have been made. Close this and check the lists before you try again.',
+    de: 'Die Antwort ging verloren, die Änderung ist vielleicht gespeichert, vielleicht nicht. Schließe dies und prüfe die Listen, bevor du es noch einmal versuchst.',
+  },
+  checkLists: {
+    en: 'The last answer was lost. The lists were loaded again: check whether the change arrived.',
+    de: 'Die letzte Antwort ging verloren. Die Listen wurden neu geladen: Prüfe, ob die Änderung angekommen ist.',
+  },
   changed: {
     en: 'This list was changed in the meantime. It was loaded again; check it and save.',
     de: 'Diese Liste wurde inzwischen geändert. Sie wurde neu geladen; prüfe sie und speichere.',

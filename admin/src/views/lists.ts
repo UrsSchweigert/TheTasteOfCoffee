@@ -37,18 +37,40 @@ export function showLists(api: AdminApi, into: HTMLElement, onUnauthorized: () =
 
   const goneOf = (list: AdminList): number => list.bean_ids.filter((id) => !isListable(coffees.get(id))).length;
 
+  /**
+   * Loads again after a write was sent. The old cards go first and "New list" waits for the answer,
+   * so that nothing can be made twice from a stale page when the loading fails.
+   */
+  const reloadAfterWrite = (): Promise<boolean> => {
+    cards.replaceChildren();
+    create.disabled = true;
+    return reload();
+  };
+
   const publication = async (list: AdminList, published: boolean): Promise<void> => {
     say('');
+    let sent = false;
+    let lost = false;
     const outcome = await write(dialogs, {
       title: `${tx(published ? 'publish' : 'unpublish')}: ${list.title}`,
       dryRun: () => api.dryRunListPublication(list.list_id, published),
-      apply: (id) => api.publishList(list.list_id, published, id),
+      apply: async (id) => {
+        const result = await api.publishList(list.list_id, published, id);
+        lost = result.kind === 'error';
+        return result;
+      },
+      lost: tx('lost'),
+      onApplied: () => {
+        sent = true;
+      },
       describe: (dry) => [tx(published ? 'publishEffect' : 'unpublishEffect'), `${tx('affected')}: ${String(dry.effect.items_affected)}`],
       conflict: tx('conflict'),
       invalid: tx('invalidPublish'),
       onUnauthorized,
     });
-    if (outcome.kind !== 'none') await reload();
+    if (sent) {
+      if ((await reloadAfterWrite()) && lost) say(tx('checkLists'), true);
+    } else if (outcome.kind !== 'none') await reload();
   };
 
   const card = (list: AdminList): HTMLElement => {
@@ -199,10 +221,26 @@ export function showLists(api: AdminApi, into: HTMLElement, onUnauthorized: () =
       }
       const entry: ListEntry = { ...(stored === undefined ? {} : { list_id: stored.list_id }), ...texts, bean_ids: [...ids] };
       const effect = stored === undefined ? 'createdEffect' : stored.published ? 'liveEffect' : 'savedEffect';
+      let sent = false;
+      let lost = false;
+      let refused = false;
       const outcome = await write(dialogs, {
         title: stored === undefined ? tx('newTitle') : `${tx('save')}: ${texts.title}`,
-        dryRun: () => api.dryRunListEdit(entry),
-        apply: (id) => api.saveList(entry, id),
+        dryRun: async () => {
+          const result = await api.dryRunListEdit(entry);
+          refused = result.kind === 'bad';
+          return result;
+        },
+        apply: async (id) => {
+          const result = await api.saveList(entry, id);
+          refused = result.kind === 'bad';
+          lost = result.kind === 'error';
+          return result;
+        },
+        lost: tx('lost'),
+        onApplied: () => {
+          sent = true;
+        },
         describe: (dry) => [tx(effect), `${tx('count')}: ${String(entry.bean_ids.length)}`, `${tx('affected')}: ${String(dry.effect.items_affected)}`],
         conflict: tx('conflict'),
         invalid: tx('invalidSave'),
@@ -210,10 +248,17 @@ export function showLists(api: AdminApi, into: HTMLElement, onUnauthorized: () =
       });
       if (outcome.kind === 'applied') {
         close();
-        if (await reload()) say(tx('saved'));
-      } else if (outcome.kind === 'conflict') {
+        if (await reloadAfterWrite()) say(tx('saved'));
+      } else if (lost) {
+        // The list may have been made or changed: the form goes, so a second Save cannot make it twice.
+        close();
+        if (await reloadAfterWrite()) say(tx('checkLists'), true);
+      } else if (refused) {
+        // A coffee may have been dropped since the rows were loaded: they are marked, the entries stay.
+        if (await (sent ? reloadAfterWrite() : reload())) draw();
+      } else if (sent || outcome.kind === 'conflict') {
         // Only a list that moved fills the form again; anything else keeps what was entered.
-        if (!(await reload())) return;
+        if (!(await (sent ? reloadAfterWrite() : reload()))) return;
         const now = lists.find((list) => list.list_id === stored?.list_id);
         if (stored !== undefined && now !== undefined && !same(stored, now)) {
           openForm(now);

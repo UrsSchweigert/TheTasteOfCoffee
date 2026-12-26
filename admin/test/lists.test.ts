@@ -35,10 +35,14 @@ interface Server {
   readonly posts: Post[];
   dryStatus: number;
   applyStatus: number;
+  coffees: unknown[];
+  loadStatus: number;
+  /** What the server does with a real write before it answers. */
+  onApply: () => void;
 }
 
-async function open(lists: unknown[] = [list()]): Promise<{ root: HTMLElement; server: Server; unauthorized: () => number }> {
-  const server: Server = { lists, posts: [], dryStatus: 200, applyStatus: 200 };
+async function open(lists: unknown[] = [list()], start: Partial<Server> = {}): Promise<{ root: HTMLElement; server: Server; unauthorized: () => number }> {
+  const server: Server = { lists, posts: [], dryStatus: 200, applyStatus: 200, coffees: COFFEES, loadStatus: 200, onApply: () => undefined, ...start };
   document.body.replaceChildren();
   const root = document.createElement('div');
   document.body.append(root);
@@ -46,10 +50,11 @@ async function open(lists: unknown[] = [list()]): Promise<{ root: HTMLElement; s
     if (init?.method === 'POST') {
       server.posts.push({ path: url.pathname, body: JSON.parse(String(init.body)) as unknown });
       if (url.pathname.endsWith('/dry_run')) return { status: server.dryStatus, body: { confirmation_id: id('X1'), expires_at: '2026-12-09T12:10:00Z', effect: { items_affected: 1 } } };
+      server.onApply();
       return { status: server.applyStatus, body: { audit_id: id('X2') } };
     }
-    if (url.pathname === '/admin/lists') return { status: 200, body: { items: server.lists } };
-    if (url.pathname === '/admin/coffees') return { status: 200, body: { items: COFFEES } };
+    if (url.pathname === '/admin/lists') return { status: server.loadStatus, body: { items: server.lists } };
+    if (url.pathname === '/admin/coffees') return { status: 200, body: { items: server.coffees } };
     return { status: 404 };
   });
   let count = 0;
@@ -205,5 +210,106 @@ describe('the list form', () => {
     server.dryStatus = 401;
     await press(root, 'Publish');
     expect(unauthorized()).toBe(1);
+  });
+
+  it('ends the session on 401 while loading', async () => {
+    const { root, unauthorized } = await open([list()], { loadStatus: 401 });
+    expect(unauthorized()).toBe(1);
+    expect(root.querySelector('li[data-list]')).toBeNull();
+  });
+
+  it('ends the session on 401 of the real write', async () => {
+    const { root, server, unauthorized } = await open();
+    server.applyStatus = 401;
+    await press(root, 'Publish');
+    await press(root, 'Confirm');
+    expect(unauthorized()).toBe(1);
+    await press(root, 'Edit');
+    await press(root, 'Save');
+    await press(root, 'Confirm');
+    expect(unauthorized()).toBe(2);
+    expect(root.querySelector('[role="dialog"]')).toBeNull();
+  });
+});
+
+describe('after a real write was sent', () => {
+  async function newList(root: HTMLElement): Promise<void> {
+    await press(root, 'New list');
+    input(root, 'title').value = 'Spring picks';
+    input(root, 'blurb').value = 'Short.';
+    add(root, 'A1');
+    await press(root, 'Save');
+    await press(root, 'Confirm');
+  }
+
+  it('takes the form away when the answer to a new list is lost, so it cannot be made twice', async () => {
+    const { root, server } = await open([]);
+    server.applyStatus = 500;
+    server.onApply = () => {
+      server.lists = [list({ title: 'Spring picks', bean_ids: [id('A1')] })];
+    };
+    await newList(root);
+    expect(root.querySelector('[role="dialog"]')?.textContent).toContain('may or may not have been made');
+    await press(root, 'Close');
+    expect(root.querySelector<HTMLElement>('.list-editor')?.hidden).toBe(true);
+    expect(root.querySelector('input')).toBeNull();
+    expect(root.querySelectorAll('li[data-list]')).toHaveLength(1);
+    expect(root.textContent).toContain('check whether the change arrived');
+    expect(server.posts.filter((p) => p.path === '/admin/lists')).toHaveLength(1);
+  });
+
+  it('offers no new list and shows no stale card when the loading after it fails', async () => {
+    const { root, server } = await open();
+    server.applyStatus = 500;
+    server.onApply = () => {
+      server.loadStatus = 500;
+    };
+    await newList(root);
+    await press(root, 'Close');
+    expect(root.querySelector('li[data-list]')).toBeNull();
+    expect([...root.querySelectorAll('button')].find((b) => b.textContent === 'New list')?.disabled).toBe(true);
+  });
+
+  it('loads the cards again when the answer to a publish is lost', async () => {
+    const { root, server } = await open();
+    server.applyStatus = 500;
+    server.onApply = () => {
+      server.lists = [list({ published: true, free: true })];
+    };
+    await press(root, 'Publish');
+    await press(root, 'Confirm');
+    await press(root, 'Close');
+    expect(root.querySelector('li[data-list]')?.textContent).toContain('Free list');
+  });
+
+  it('loads the cards again when a publish is refused', async () => {
+    const { root, server } = await open();
+    server.applyStatus = 400;
+    server.onApply = () => {
+      server.lists = [list({ title: 'Loaded again' })];
+    };
+    await press(root, 'Publish');
+    await press(root, 'Confirm');
+    await press(root, 'Close');
+    expect(root.querySelector('li[data-list] h3')?.textContent).toBe('Loaded again');
+  });
+
+  it.each(['dry run', 'write'])('marks a coffee dropped meanwhile after a 400 of the %s and keeps the entries', async (step) => {
+    const { root, server } = await open([]);
+    await press(root, 'New list');
+    input(root, 'title').value = 'Spring picks';
+    input(root, 'blurb').value = 'Short.';
+    add(root, 'A1');
+    add(root, 'B1');
+    if (step === 'dry run') server.dryStatus = 400;
+    else server.applyStatus = 400;
+    server.coffees = COFFEES.map((row) => (row.bean_id === id('B1') ? { ...row, state: 'blocked', state_since: '2026-12-20T10:00:00Z' } : row));
+    await press(root, 'Save');
+    if (step === 'write') await press(root, 'Confirm');
+    await press(root, 'Close');
+    expect([...root.querySelectorAll('li[data-unavailable]')].map((li) => li.getAttribute('data-bean'))).toEqual([id('B1')]);
+    expect(beans(root)).toEqual([id('A1'), id('B1')]);
+    expect(input(root, 'title').value).toBe('Spring picks');
+    expect(input(root, 'blurb').value).toBe('Short.');
   });
 });
