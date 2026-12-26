@@ -1,10 +1,11 @@
 // The deletion log (task M1-T6; ADR 0017, point 4; D11). One object per
 // account deletion, `entries/<ulid>.json` in the bucket DELETION_LOG_BUCKET
 // (`cupmark-<stage>-deletion-log-<account>`), holding ids only:
-// `{ "sub", "photo_ids", "deleted_at" }`, and `contribution_ids` when the
-// account had submissions of a trusted contributor (ADR 0069 point 8). Every restore from point-in-time
-// recovery or a weekly export re-applies these entries before the restored
-// data is used (M5 restore drill).
+// `{ "sub", "photo_ids", "deleted_at" }`, `contribution_ids` when the account
+// had submissions of a trusted contributor, and `contributor_code` when it had
+// a contributor code, with or without submissions (ADR 0069 point 8). Every
+// restore from point-in-time recovery or a weekly export re-applies these
+// entries before the restored data is used (M5 restore drill).
 //
 // - The bucket lives outside the table, so a table restore cannot lose it.
 // - The API role may only s3:PutObject on `entries/*`; it never reads the log.
@@ -13,7 +14,7 @@
 // - Errors carry no bucket, key or id; the caller logs class names only.
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import type { S3Client } from '@aws-sdk/client-s3';
-import { IdSchema } from '../generated/contract.ts';
+import { ContributorCodeSchema, IdSchema } from '../generated/contract.ts';
 import { isOwnBucketName } from '../images/catalogue-store.ts';
 import { newUlid } from '../ids/ulid.ts';
 
@@ -37,6 +38,8 @@ export interface DeletionLogEntry {
   readonly deleted_at: string;
   /** The deleted submissions; left out when there were none. */
   readonly contribution_ids?: readonly string[];
+  /** The account's contributor code; left out when it had none. */
+  readonly contributor_code?: string;
 }
 
 export interface DeletionLogStore {
@@ -58,7 +61,7 @@ export function deletionLogKey(entryId: string): string {
 
 /** The entry's JSON, after checking that it holds ids and a timestamp only. */
 export function deletionLogBody(entry: DeletionLogEntry): string {
-  if (!SUB.test(entry.sub) || !FIXED_WIDTH_UTC.test(entry.deleted_at) || ![...entry.photo_ids, ...(entry.contribution_ids ?? [])].every((id) => IdSchema.safeParse(id).success)) {
+  if (!SUB.test(entry.sub) || !FIXED_WIDTH_UTC.test(entry.deleted_at) || ![...entry.photo_ids, ...(entry.contribution_ids ?? [])].every((id) => IdSchema.safeParse(id).success) || (entry.contributor_code !== undefined && !ContributorCodeSchema.safeParse(entry.contributor_code).success)) {
     throw new InvalidDeletionLogEntryError('a deletion log entry holds ids and a timestamp only');
   }
   return JSON.stringify({
@@ -66,6 +69,7 @@ export function deletionLogBody(entry: DeletionLogEntry): string {
     photo_ids: [...entry.photo_ids],
     deleted_at: entry.deleted_at,
     ...(entry.contribution_ids === undefined ? {} : { contribution_ids: [...entry.contribution_ids] }),
+    ...(entry.contributor_code === undefined ? {} : { contributor_code: entry.contributor_code }),
   });
 }
 

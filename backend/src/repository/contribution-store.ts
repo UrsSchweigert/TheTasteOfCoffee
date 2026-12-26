@@ -16,7 +16,7 @@ import { DeleteCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { z } from 'zod';
 import type { UserId } from '../auth/user-id.ts';
-import { IdSchema } from '../generated/contract.ts';
+import { ContributorCodeSchema, IdSchema } from '../generated/contract.ts';
 import type { CuratedAttributes } from '../generated/admin.ts';
 import { newUlid } from '../ids/ulid.ts';
 import { CuratedStore, DECIDED_CONTRIBUTION_TTL_SECONDS } from './curated-store.ts';
@@ -54,6 +54,10 @@ export const CONTRIBUTION_DAILY_CAP = 30;
 export const CONTRIBUTION_UPLOAD_DAILY_CAP = 3 * CONTRIBUTION_DAILY_CAP;
 /** Completed photos of one submission (contract `photo_ids`). */
 export const CONTRIBUTION_PHOTO_CAP = 3;
+/** Uploads ever started for one submission: its photos and a few that failed. Bounds the ids on the pointer. */
+export const CONTRIBUTION_STARTED_UPLOAD_CAP = CONTRIBUTION_PHOTO_CAP + 3;
+/** Tries of one upload start while others of the same submission get in first. */
+const START_UPLOAD_ATTEMPTS = 3;
 /** A pending submission expires this long after it was made (ADR 0069 point 8). */
 export const PENDING_CONTRIBUTION_TTL_SECONDS = 180 * 24 * 60 * 60;
 /** The pointer outlives a submission decided on its last day, so deletion and export still find it. */
@@ -71,7 +75,7 @@ const PointerItem = z.object({
   withdrawn: z.boolean().optional(),
 });
 const UploadItem = z.object({ pk: z.string(), sk: z.string(), photoId: IdSchema, contributionId: IdSchema, expires_at: z.number().int() });
-const TombstoneIds = z.object({ contributionIds: z.set(IdSchema).optional(), contributionPhotoIds: z.set(IdSchema).optional() });
+const TombstoneIds = z.object({ contributionIds: z.set(IdSchema).optional(), contributionPhotoIds: z.set(IdSchema).optional(), contributorCode: ContributorCodeSchema.optional() });
 
 export interface ContributionPointer {
   readonly contributionId: string;
@@ -187,7 +191,21 @@ export class ContributionStore {
       if (failedConditions(error)?.includes(0)) return undefined;
       throw error;
     }
-    return this.read(contributionId);
+    // Built from what was written: a failed read after the commit would lose the answer and the audit record.
+    return {
+      contributionId,
+      state: 'pending',
+      createdAt,
+      contributorCode,
+      ...(input.beanId === undefined ? {} : { beanId: input.beanId }),
+      ...(input.barcode === undefined ? {} : { barcode: input.barcode }),
+      ...(input.name === undefined ? {} : { name: input.name }),
+      ...(input.maker === undefined ? {} : { maker: input.maker }),
+      ...(input.makerId === undefined ? {} : { makerId: input.makerId }),
+      vocabularyVersion: input.vocabularyVersion,
+      attributes: input.attributes,
+      photoIds: [],
+    };
   }
 
   /** The submission while it is kept: not past its expiry (the table's TTL removes it later). */
@@ -240,13 +258,14 @@ export class ContributionStore {
 
   /**
    * A new photo id for a pending submission of the caller: the pending upload and, on the pointer, the id to delete later.
-   * Undefined if the submission, the role or the consent is gone meanwhile.
+   * Undefined if the submission, the role or the consent is gone meanwhile, the submission has no upload left, or other
+   * uploads of it kept getting in first.
    */
-  public async startUpload(user: UserId, contributionId: string): Promise<string | undefined> {
+  public async startUpload(user: UserId, contributionId: string, attempt = 1): Promise<string | undefined> {
     const now = this.#ctx.now();
     const photoId = this.#ctx.newId(now);
     const pointer = await this.pointer(user, contributionId);
-    if (pointer === undefined || pointer.withdrawn) return undefined;
+    if (pointer === undefined || pointer.withdrawn || pointer.uploads >= CONTRIBUTION_STARTED_UPLOAD_CAP) return undefined;
     try {
       await transactAs(this.#ctx, user, [
         this.#mayStillSubmit(user),
@@ -271,8 +290,8 @@ export class ContributionStore {
     } catch (error) {
       const failed = failedConditions(error);
       if (failed?.includes(0) === true || failed?.includes(1) === true) return undefined;
-      // Another upload of the same submission was started at the same moment: repeated by the caller.
-      if (failed?.includes(2) === true) return this.startUpload(user, contributionId);
+      // Another upload of the same submission was started at the same moment: read again.
+      if (failed?.includes(2) === true) return attempt < START_UPLOAD_ATTEMPTS ? this.startUpload(user, contributionId, attempt + 1) : undefined;
       throw error;
     }
     return photoId;
@@ -300,7 +319,7 @@ export class ContributionStore {
 
   /**
    * Records a stripped photo on its submission, in one transaction: the pending upload is spent, the submission is still
-   * pending with the photos that were read, and the consent still stands. False, and nothing written, otherwise.
+   * pending with the photos that were read, and the role and the consent still stand. False, and nothing written, otherwise.
    */
   public async completePhoto(user: UserId, photoId: string, submission: ContributionRecord): Promise<boolean> {
     const { contributionId, photoIds } = submission;
@@ -334,7 +353,7 @@ export class ContributionStore {
             ConditionExpression: 'attribute_not_exists(pk)',
           },
         },
-        { ConditionCheck: { TableName: this.#ctx.table, Key: contributorKey(user), ConditionExpression: 'publicationConsent = :true', ExpressionAttributeValues: { ':true': true } } },
+        this.#mayStillSubmit(user),
       ]);
     } catch (error) {
       if (failedConditions(error)?.length) return false;
@@ -409,23 +428,32 @@ export class ContributionStore {
     }
   }
 
-  /** Adds the ids to the account's tombstone before anything of them is deleted, for the deletion log of a retry. */
+  /** Adds the ids and the contributor code to the account's tombstone before anything of them is deleted, for the deletion log of a retry. */
   public async recordOnTombstone(user: UserId, contributionIds: readonly string[], photoIds: readonly string[]): Promise<void> {
-    if (contributionIds.length === 0) return;
+    const item = (await getItem(this.#ctx, contributorKey(user))) as { contributorCode?: unknown } | undefined;
+    const code = typeof item?.contributorCode === 'string' ? item.contributorCode : undefined;
+    const added = [...(contributionIds.length === 0 ? [] : ['contributionIds :ids']), ...(photoIds.length === 0 ? [] : ['contributionPhotoIds :photos'])];
+    const expression = [...(code === undefined ? [] : ['SET contributorCode = :code']), ...(added.length === 0 ? [] : [`ADD ${added.join(', ')}`])].join(' ');
+    if (expression === '') return;
     await this.#ctx.client.send(
       new UpdateCommand({
         TableName: this.#ctx.table,
         Key: tombstoneKey(user),
-        UpdateExpression: photoIds.length === 0 ? 'ADD contributionIds :ids' : 'ADD contributionIds :ids, contributionPhotoIds :photos',
+        UpdateExpression: expression,
         ConditionExpression: 'attribute_exists(pk)',
-        ExpressionAttributeValues: { ':ids': new Set(contributionIds), ...(photoIds.length === 0 ? {} : { ':photos': new Set(photoIds) }) },
+        ExpressionAttributeValues: {
+          ...(code === undefined ? {} : { ':code': code }),
+          ...(contributionIds.length === 0 ? {} : { ':ids': new Set(contributionIds) }),
+          ...(photoIds.length === 0 ? {} : { ':photos': new Set(photoIds) }),
+        },
       }),
     );
   }
 
-  public async tombstoneIds(user: UserId): Promise<{ readonly contributionIds: readonly string[]; readonly photoIds: readonly string[] }> {
+  public async tombstoneIds(user: UserId): Promise<{ readonly contributionIds: readonly string[]; readonly photoIds: readonly string[]; readonly contributorCode?: string | undefined }> {
     const parsed = TombstoneIds.safeParse((await getItem(this.#ctx, tombstoneKey(user))) ?? {});
     if (!parsed.success) throw new CorruptItemError('stored account tombstone is invalid');
-    return { contributionIds: [...(parsed.data.contributionIds ?? [])].sort(), photoIds: [...(parsed.data.contributionPhotoIds ?? [])].sort() };
+    const { contributionIds, contributionPhotoIds, contributorCode } = parsed.data;
+    return { contributionIds: [...(contributionIds ?? [])].sort(), photoIds: [...(contributionPhotoIds ?? [])].sort(), contributorCode };
   }
 }

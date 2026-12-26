@@ -101,7 +101,7 @@ describe.skipIf(!db.reachable)('trusted contributors on DynamoDB Local', () => {
     expect(await contributors.submissions.read(last.contributionId)).toBeUndefined();
     const pointer = await db.documentClient.send(new GetCommand({ TableName: tableName, Key: { pk: `CONTRIBUTOR#${code}`, sk: 'META' } }));
     expect(pointer.Item).toBeUndefined();
-    expect((await contributors.submissions.tombstoneIds(user)).contributionIds).toEqual([last.contributionId]);
+    expect(await contributors.submissions.tombstoneIds(user)).toMatchObject({ contributionIds: [last.contributionId], contributorCode: code });
     expect((await submit()).status).not.toBe(201);
   });
 });

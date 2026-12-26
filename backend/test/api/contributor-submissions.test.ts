@@ -1,18 +1,19 @@
 // A trusted contributor's submissions (ADR 0069 points 4, 6 and 8): the real router, stores and admin writes on an in-memory
 // table, with a versioned bucket fake for the photos. Who may submit, what is stored, that nothing reaches another account,
 // the photos, the withdrawal, the consent withdrawal and the caps.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { auditFailureLine, createAudit } from '../../src/audit/writer.ts';
 import type { Audit, AuditRecord } from '../../src/audit/writer.ts';
 import { s3AdminPhotoStore } from '../../src/images/admin-photo-store.ts';
 import { s3LabelPhotoStore } from '../../src/images/label-photo-store.ts';
 import { s3PhotoDeletionStore } from '../../src/images/photo-deletion-store.ts';
 import { AdminWriteRepository } from '../../src/repository/admin-write-repository.ts';
-import { CONTRIBUTION_DAILY_CAP } from '../../src/repository/contribution-store.ts';
+import { CONTRIBUTION_DAILY_CAP, CONTRIBUTION_STARTED_UPLOAD_CAP, ContributionStore } from '../../src/repository/contribution-store.ts';
 import { CuratedStore } from '../../src/repository/curated-store.ts';
 import { BEAN_A, MAKER_X, beanDoc, makerDoc } from '../repository/curated-support.ts';
 import { CuratedTable } from '../repository/curated-table.ts';
 import { VersionedBucket } from '../s3-fakes.ts';
+import { verifiedUserId } from '../events.ts';
 import { contributorDeps } from './contributor-support.ts';
 import { FakeStore } from './fake-store.ts';
 import { ALICE_SUB, BOB_SUB, harness } from './helpers.ts';
@@ -243,6 +244,17 @@ describe('the audit record of a submission', () => {
     expect(records).toHaveLength(CONTRIBUTION_DAILY_CAP);
   });
 
+  it('is written, and the answer is 201, without a read of the stored submission', async () => {
+    const { w, records } = audited();
+    await contributor(w);
+    const read = vi.spyOn(ContributionStore.prototype, 'read').mockRejectedValue(new Error('no read after the write'));
+    const response = await submit(w, input({ barcode: BARCODE }));
+    read.mockRestore();
+    expect(response.status).toBe(201);
+    expect(records).toHaveLength(1);
+    expect((await w.call('GET', '/contributions')).body).toEqual({ items: [response.body] });
+  });
+
   it('that cannot be written leaves the submission stored and one failure line', async () => {
     const { w, lines } = audited(true);
     await contributor(w);
@@ -322,6 +334,51 @@ describe('photos', () => {
     const item = w.table.get(`USER#${ALICE_SUB}`, 'CONTRIBUTOR') as Record<string, unknown>;
     w.table.put({ ...item, contributor: false });
     expect((await w.call('POST', `/contributions/${contributionId}/photos`)).status).toBe(403);
+  });
+
+  it(`starts at most ${String(CONTRIBUTION_STARTED_UPLOAD_CAP)} uploads of one submission, completed or not`, async () => {
+    const w = world();
+    await contributor(w);
+    const contributionId = idOf(await submit(w));
+    const start = (): Promise<Response> => w.call('POST', `/contributions/${contributionId}/photos`);
+    for (let i = 0; i < CONTRIBUTION_STARTED_UPLOAD_CAP; i += 1) expect((await start()).status).toBe(201);
+    expect((await start()).status).toBe(409);
+    const contributors = contributorDeps({ table: w.table, now: () => w.store.now });
+    expect(await contributors.submissions.startUpload(verifiedUserId(ALICE_SUB), contributionId)).toBeUndefined();
+    expect(w.table.keys(`USER#${ALICE_SUB}`).filter((key) => key.includes('CONTRIBUTION_UPLOAD#'))).toHaveLength(CONTRIBUTION_STARTED_UPLOAD_CAP);
+  });
+
+  it('gives up after a few tries when other uploads of the submission keep getting in first', async () => {
+    const w = world();
+    await contributor(w);
+    const contributionId = idOf(await submit(w));
+    const pointer = (): Record<string, unknown> => w.table.get(`USER#${ALICE_SUB}`, `CONTRIBUTION#${contributionId}`) as Record<string, unknown>;
+    let tries = 0;
+    const race = (): void => {
+      tries += 1;
+      w.table.put({ ...pointer(), uploads: Number(pointer().uploads) === 0 ? 1 : 0 });
+      w.table.beforeTransaction = race;
+    };
+    // The daily counter may be a transaction of its own, so the store is asked directly.
+    const contributors = contributorDeps({ table: w.table, now: () => w.store.now });
+    w.table.beforeTransaction = race;
+    expect(await contributors.submissions.startUpload(verifiedUserId(ALICE_SUB), contributionId)).toBeUndefined();
+    expect(tries).toBe(3);
+  });
+
+  it('records no photo once the role is taken back during the completion, and leaves no copy', async () => {
+    const w = world();
+    await contributor(w);
+    const contributionId = idOf(await submit(w));
+    const photoId = ((await w.call('POST', `/contributions/${contributionId}/photos`)).body as { photo_id: string }).photo_id;
+    w.bucket.putBytes(`uploads/${photoId}.jpg`, JPEG);
+    w.table.beforeTransaction = () => {
+      const item = w.table.get(`USER#${ALICE_SUB}`, 'CONTRIBUTOR') as Record<string, unknown>;
+      w.table.put({ ...item, contributor: false });
+    };
+    expect((await w.call('POST', `/label_photos/${photoId}/complete`)).status).toBe(409);
+    expect(w.table.get(`CONTRIBUTION#${contributionId}`, 'META')?.photoIds).toEqual([]);
+    expect(objects(w, photoId)).toBe(0);
   });
 
   it('refuses a file that is no JPEG for good, and keeps the upload open while nothing was uploaded', async () => {
@@ -418,6 +475,25 @@ describe('withdrawal', () => {
     expect(submissionKeys(w)).toEqual([]);
     expect(objects(w, photoId)).toBe(0);
     expect((await submit(w)).status).toBe(403);
+  });
+
+  it('of the consent withdraws every submission before any photo, so a storage failure leaves none to accept', async () => {
+    const w = world();
+    await contributor(w);
+    const first = idOf(await submit(w));
+    const { photoId } = await addPhoto(w, first);
+    // Later, so the one with the photo is erased first.
+    w.store.now = new Date(w.store.now.getTime() + 1000);
+    const second = idOf(await submit(w));
+    w.bucket.failWith = (command) => (command.name === 'DeleteObject' ? new Error('s3 is down') : undefined);
+    const withdraw = (): Promise<Response> => w.call('PUT', '/contributor/consent', { json: { publication_consent: false } });
+    expect((await withdraw()).status).toBe(500);
+    expect(submissionKeys(w).filter((key) => key.endsWith('| META'))).toEqual([]);
+    for (const id of [first, second]) expect(w.table.get(`USER#${ALICE_SUB}`, `CONTRIBUTION#${id}`)?.withdrawn).toBe(true);
+    w.bucket.failWith = undefined;
+    expect((await withdraw()).status).toBe(200);
+    expect(submissionKeys(w)).toEqual([]);
+    expect(objects(w, photoId)).toBe(0);
   });
 });
 

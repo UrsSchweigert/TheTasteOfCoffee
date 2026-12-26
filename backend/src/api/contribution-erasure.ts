@@ -33,7 +33,12 @@ export async function eraseContribution(store: ContributionStore, photos: PhotoD
   return true;
 }
 
-/** Deletes every submission of the caller, in any state. */
+/**
+ * Deletes every submission of the caller, in any state. All are withdrawn before the first photo is touched, so a storage
+ * failure leaves none that an admin could still accept.
+ */
 export async function eraseAllContributions(store: ContributionStore, photos: PhotoDeletionStore | undefined, user: UserId): Promise<void> {
-  for (const { contributionId } of await store.pointers(user)) await eraseContribution(store, photos, user, contributionId, false);
+  const pointers = await store.pointers(user);
+  for (const { contributionId, withdrawn } of pointers) if (!withdrawn) await store.withdraw(user, contributionId, false);
+  for (const { contributionId } of pointers) await eraseContribution(store, photos, user, contributionId, false);
 }

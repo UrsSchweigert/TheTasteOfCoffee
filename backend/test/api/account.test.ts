@@ -889,7 +889,7 @@ describe('DELETE /account of a trusted contributor (ADR 0069 point 8)', () => {
     // Another contributor keeps everything.
     expect(w.table.keys(`CONTRIBUTION#${bob.contributionId}`)).toHaveLength(2);
     expect(photoObjects(w, bob.photoId)).toHaveLength(2);
-    expect(w.log).toEqual([expect.objectContaining({ sub: ALICE_SUB, photo_ids: [pending.photoId, decided.photoId].sort(), contribution_ids: [pending.contributionId, decided.contributionId].sort() })]);
+    expect(w.log).toEqual([expect.objectContaining({ sub: ALICE_SUB, photo_ids: [pending.photoId, decided.photoId].sort(), contribution_ids: [pending.contributionId, decided.contributionId].sort(), contributor_code: pending.code })]);
     expect((await w.call('DELETE', '/account')).status).toBe(204);
     expect(w.log).toHaveLength(1);
   });
@@ -907,6 +907,32 @@ describe('DELETE /account of a trusted contributor (ADR 0069 point 8)', () => {
     expect(w.table.keys('CONTRIBUT')).toEqual([]);
     expect(photoObjects(w, one.photoId)).toEqual([]);
     expect(photoObjects(w, two.photoId)).toEqual([]);
-    expect(w.log).toEqual([expect.objectContaining({ photo_ids: [one.photoId, two.photoId].sort(), contribution_ids: [one.contributionId, two.contributionId].sort() })]);
+    expect(w.log).toEqual([expect.objectContaining({ photo_ids: [one.photoId, two.photoId].sort(), contribution_ids: [one.contributionId, two.contributionId].sort(), contributor_code: one.code })]);
+  });
+
+  it('logs the contributor code of a contributor without submissions, and none for an account without a code', async () => {
+    const w = accountWorld();
+    const { contributor_code: code } = JSON.parse((await w.call('GET', '/contributor')).body) as { contributor_code: string };
+    expect((await w.call('DELETE', '/account')).status).toBe(204);
+    expect((await w.call('DELETE', '/account', { sub: BOB_SUB })).status).toBe(204);
+    expect(w.log[0]).toMatchObject({ sub: ALICE_SUB, contributor_code: code });
+    expect(w.log[0]).not.toHaveProperty('contribution_ids');
+    expect(w.log[1]).not.toHaveProperty('contributor_code');
+    expect(w.table.get(`CONTRIBUTOR#${code}`, 'META')).toBeUndefined();
+  });
+
+  it('keeps the code for the log when the log write failed after the partition was deleted', async () => {
+    const w = accountWorld();
+    const one = await w.contribute({ name: 'Guji' });
+    let failures = 1;
+    const append = w.log.push.bind(w.log);
+    w.log.push = (...entries) => {
+      if (failures-- > 0) throw new Error('log is down');
+      return append(...entries);
+    };
+    expect((await w.call('DELETE', '/account')).status).toBe(500);
+    expect(w.table.keys(`USER#${ALICE_SUB}`)).toEqual([]);
+    expect((await w.call('DELETE', '/account')).status).toBe(204);
+    expect([...w.log]).toEqual([expect.objectContaining({ contribution_ids: [one.contributionId], contributor_code: one.code })]);
   });
 });

@@ -15,7 +15,7 @@ import { stripJpeg } from '../images/jpeg.ts';
 import type { ContributionPhotoWriter, LabelPhotoStore, PresignedUpload } from '../images/label-photo-store.ts';
 import type { PhotoDeletionStore } from '../images/photo-deletion-store.ts';
 import type { ContributionStore } from '../repository/contribution-store.ts';
-import { CONTRIBUTION_PHOTO_CAP } from '../repository/contribution-store.ts';
+import { CONTRIBUTION_PHOTO_CAP, CONTRIBUTION_STARTED_UPLOAD_CAP } from '../repository/contribution-store.ts';
 import type { ContributorStore } from '../repository/contributor-store.ts';
 import { CuratedTextError, curatedMakerName, curatedName } from '../repository/curated-text.ts';
 import type { ContributionRecord } from '../repository/curated-store.ts';
@@ -132,7 +132,7 @@ export async function createContributionPhotoUpload(deps: ContributorDependencie
   const record = pointer === undefined || pointer.withdrawn ? undefined : await deps.submissions.read(contributionId);
   if (record === undefined) return refused(404, 'ContributionNotFound');
   if (record.state !== 'pending') return refused(409, 'ContributionDecided');
-  if (record.photoIds.length >= CONTRIBUTION_PHOTO_CAP) return refused(409, 'ContributionPhotoCapReached');
+  if (record.photoIds.length >= CONTRIBUTION_PHOTO_CAP || (pointer?.uploads ?? 0) >= CONTRIBUTION_STARTED_UPLOAD_CAP) return refused(409, 'ContributionPhotoCapReached');
   if (!(await deps.submissions.countUpload(user))) return refused(429, 'ContributionUploadCapReached');
   const photoId = await deps.submissions.startUpload(user, contributionId);
   if (photoId === undefined) return refused(409, 'ContributionChanged');

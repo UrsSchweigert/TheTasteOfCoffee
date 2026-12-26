@@ -24,8 +24,8 @@
 //    completion wrote it and then failed), and the id is recorded. Ids
 //    already on the tombstone without an item (a completion that raced the
 //    deletion and could not clean up, label-photos.ts) get the same.
-// 2b. A trusted contributor's submissions (ADR 0069 point 8): their ids and
-//    photo ids are recorded on the tombstone, then each is deleted with every
+// 2b. A trusted contributor's submissions (ADR 0069 point 8): their ids, the
+//    photo ids and the contributor code are recorded on the tombstone, then each is deleted with every
 //    version of its photos (contribution-erasure.ts), then the contributor
 //    code's pointer. Published entries and pictures copied from a photo stay;
 //    they name no account. Role and consent go with the partition.
@@ -42,8 +42,8 @@
 //    reads the table's change stream.
 // 4. The deletion log entry `{sub, photo_ids, deleted_at}` (ids only;
 //    photo_ids are the ids recorded on the tombstone, submission photos
-//    included, with `contribution_ids` when there were submissions;
-//    deleted_at is when the deletion began), unless this tombstone was logged already; then the
+//    included, with `contribution_ids` when there were submissions and
+//    `contributor_code` when the account had a code; deleted_at is when the deletion began), unless this tombstone was logged already; then the
 //    tombstone is marked as logged.
 // 4a. Sign in with Apple (ADR 0119), only when the request carried Apple's
 //    one-time code: exchanged and revoked at Apple under one deadline. It
@@ -209,6 +209,7 @@ export async function deleteAccount(
       photo_ids: photoIds,
       deleted_at: tombstone.deletedAt,
       ...(submitted.contributionIds.length === 0 ? {} : { contribution_ids: submitted.contributionIds }),
+      ...(submitted.contributorCode === undefined ? {} : { contributor_code: submitted.contributorCode }),
     });
     await store.markDeletionLogged(user);
   }
