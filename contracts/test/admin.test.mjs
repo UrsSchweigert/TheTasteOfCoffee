@@ -596,7 +596,7 @@ test('the credit link is response-only in the admin contract too, in its roaster
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 
 test('admin 0.11.0: the version is pinned (0.10.0 plus the picture withdrawal pair of M10-T26a and audit/v7)', () => {
-  assert.equal(doc.info.version, '0.21.0');  // 0.17.0: coach session list removed; 0.18.0: coach ratings (ADR 0117); 0.19.0: the coffee list (ADR 0118); 0.20.0: the package photo; 0.21.0: audit/v10
+  assert.equal(doc.info.version, '0.21.1');  // 0.17.0: coach session list removed; 0.18.0: coach ratings (ADR 0117); 0.19.0: the coffee list (ADR 0118); 0.20.0: the package photo; 0.21.0: audit/v10
 });
 
 test('curated text: two typed schemas, taken only by the maker and entry writes, returned only by the queue, maker and entry reads', () => {

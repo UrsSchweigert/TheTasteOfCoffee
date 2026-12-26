@@ -73,6 +73,9 @@ enum UITestAPI {
         if let mode = UITestCataloguePickMode.ofProcess, let answer = mode.answer(method: method, path: path, query: query) {
             return answer
         }
+        if let answer = UITestLists.answer(method: method, path: path) {
+            return answer
+        }
         if let answer = UITestCurated.answer(method: method, path: path) {
             return answer
         }

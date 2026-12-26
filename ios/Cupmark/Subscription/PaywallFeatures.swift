@@ -2,7 +2,8 @@ import Foundation
 
 /// The paid features, in the order the paywall and the trial banner name them (M12-T19, ADR 0083 point b): the personal
 /// features first (they work from the person's own brews, so they show value from the first week), the community features
-/// after (they need other raters and stay empty for many coffees at first). A model test pins the order.
+/// after (they need other raters and stay empty for many coffees at first), then what Mokiva Team picks (the editorial
+/// lists: neither the person's brews nor community numbers). A model test pins the order.
 ///
 /// A feature is named only when the app has it (`isAvailable`): the paywall never sells what is not there. The task that
 /// builds a feature (M12-T23 Beans like yours, T24 the coffee year, T26 freshness reminders) adds its text and sets it to
@@ -18,10 +19,13 @@ enum PaywallFeature: CaseIterable, Sendable {
     // Community.
     case communityAverages
     case rankings
+    // Editorial.
+    case curatedLists
 
     enum Group: Sendable {
         case personal
         case community
+        case editorial
     }
 
     var group: Group {
@@ -30,6 +34,8 @@ enum PaywallFeature: CaseIterable, Sendable {
             return .personal
         case .communityAverages, .rankings:
             return .community
+        case .curatedLists:
+            return .editorial
         }
     }
 
@@ -43,7 +49,7 @@ enum PaywallFeature: CaseIterable, Sendable {
         switch self {
         case .coach:
             return coachIsAvailable
-        case .dialIn, .coffeeYear, .freshnessReminders, .privateNotes, .communityAverages, .rankings:
+        case .dialIn, .coffeeYear, .freshnessReminders, .privateNotes, .communityAverages, .rankings, .curatedLists:
             return true
         case .beansLikeYours:
             return false
@@ -60,6 +66,7 @@ enum PaywallFeature: CaseIterable, Sendable {
         case .privateNotes: return L10n.paywallFeaturePrivateNotes
         case .communityAverages: return L10n.paywallFeatureCommunityAverages
         case .rankings: return L10n.paywallFeatureRankings
+        case .curatedLists: return L10n.paywallFeatureCuratedLists
         case .beansLikeYours: return nil
         }
     }
@@ -77,6 +84,7 @@ extension PaywallFeature {
         case .privateNotes: return L10n.paywallFeaturePrivateNotesSentence
         case .communityAverages: return L10n.paywallFeatureCommunityAveragesSentence
         case .rankings: return L10n.paywallFeatureRankingsSentence
+        case .curatedLists: return L10n.paywallFeatureCuratedListsSentence
         case .beansLikeYours: return nil
         }
     }
@@ -84,23 +92,28 @@ extension PaywallFeature {
 
 /// What the paywall and the trial banner list.
 enum PaywallFeatureList {
-    /// Every feature in the order of the lists: all personal ones, then all community ones.
+    /// Every feature in the order of the lists: all personal ones, then the community ones, then the editorial ones.
     static var order: [PaywallFeature] { PaywallFeature.allCases }
 
-    /// The features to show: the available ones, in order.
+    /// The features to show: the available ones, in order. In local-only mode the editorial lists are left out: they are
+    /// reached through Explore only, which that mode has no way into, so they are not promised there.
     static func shown(
         _ features: [PaywallFeature] = PaywallFeature.allCases,
-        coachIsAvailable: Bool = CoachAvailability.shared.isAvailable
+        coachIsAvailable: Bool = CoachAvailability.shared.isAvailable,
+        localOnly: Bool = false
     ) -> [PaywallFeature] {
-        features.filter { $0.isAvailable(coachIsAvailable: coachIsAvailable) && $0.name != nil }
+        features.filter { feature in
+            feature.isAvailable(coachIsAvailable: coachIsAvailable) && feature.name != nil && !(localOnly && feature.group == .editorial)
+        }
     }
 
     static func shown(
         in group: PaywallFeature.Group,
         of features: [PaywallFeature] = PaywallFeature.allCases,
-        coachIsAvailable: Bool = CoachAvailability.shared.isAvailable
+        coachIsAvailable: Bool = CoachAvailability.shared.isAvailable,
+        localOnly: Bool = false
     ) -> [PaywallFeature] {
-        shown(features, coachIsAvailable: coachIsAvailable).filter { $0.group == group }
+        shown(features, coachIsAvailable: coachIsAvailable, localOnly: localOnly).filter { $0.group == group }
     }
 
     /// The names of the shown features as one sentence part, in the person's list style ("a, b and c"): the trial
@@ -108,8 +121,9 @@ enum PaywallFeatureList {
     static func sentence(
         _ features: [PaywallFeature] = PaywallFeature.allCases,
         locale: Locale = .current,
-        coachIsAvailable: Bool = CoachAvailability.shared.isAvailable
+        coachIsAvailable: Bool = CoachAvailability.shared.isAvailable,
+        localOnly: Bool = false
     ) -> String {
-        shown(features, coachIsAvailable: coachIsAvailable).compactMap(\.sentenceName).formatted(.list(type: .and).locale(locale))
+        shown(features, coachIsAvailable: coachIsAvailable, localOnly: localOnly).compactMap(\.sentenceName).formatted(.list(type: .and).locale(locale))
     }
 }

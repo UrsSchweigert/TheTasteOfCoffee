@@ -857,6 +857,8 @@ enum L10n {
     static var paywallFeatureCoffeeYearSentence: String { String(localized: "paywall.feature.coffee_year.sentence") }
     static var paywallFeatureCommunityAverages: String { String(localized: "paywall.feature.community_averages") }
     static var paywallFeatureCommunityAveragesSentence: String { String(localized: "paywall.feature.community_averages.sentence") }
+    static var paywallFeatureCuratedLists: String { String(localized: "paywall.feature.curated_lists") }
+    static var paywallFeatureCuratedListsSentence: String { String(localized: "paywall.feature.curated_lists.sentence") }
     static var paywallFeatureDialIn: String { String(localized: "paywall.feature.dial_in") }
     static var paywallFeatureDialInSentence: String { String(localized: "paywall.feature.dial_in.sentence") }
     static var paywallFeatureFreshnessReminders: String { String(localized: "paywall.feature.freshness_reminders") }
@@ -866,6 +868,7 @@ enum L10n {
     static var paywallFeatureRankings: String { String(localized: "paywall.feature.rankings") }
     static var paywallFeatureRankingsSentence: String { String(localized: "paywall.feature.rankings.sentence") }
     static var paywallFeaturesCommunity: LocalizedStringKey { "paywall.features.community" }
+    static var paywallFeaturesEditorial: LocalizedStringKey { "paywall.features.editorial" }
     static var paywallFeaturesPersonal: LocalizedStringKey { "paywall.features.personal" }
     static var paywallIntroBody: LocalizedStringKey { "paywall.intro.body" }
     static var paywallIntroTitle: LocalizedStringKey { "paywall.intro.title" }
@@ -901,6 +904,12 @@ enum L10n {
     static var pendingBeansSkipHint: LocalizedStringKey { "pending_beans.skip.hint" }
     static var pendingBeansTitle: LocalizedStringKey { "pending_beans.title" }
     static var pickListRecent: LocalizedStringKey { "pick_list.recent" }
+    static var picksEditorial: LocalizedStringKey { "picks.editorial" }
+    static var picksListFailed: LocalizedStringKey { "picks.list.failed" }
+    static var picksListGone: LocalizedStringKey { "picks.list.gone" }
+    static var picksListLocked: LocalizedStringKey { "picks.list.locked" }
+    static var picksLocked: LocalizedStringKey { "picks.locked" }
+    static var picksTitle: LocalizedStringKey { "picks.title" }
     static var placeClose: LocalizedStringKey { "place.close" }
     static var placeOpenMaps: LocalizedStringKey { "place.open_maps" }
     static var placeSheetTitle: LocalizedStringKey { "place.sheet.title" }
@@ -1568,5 +1577,7 @@ enum L10n {
     static var whatsNewR93Line2: LocalizedStringKey { "whats_new.r93.line2" }
     static var whatsNewR94Line1: LocalizedStringKey { "whats_new.r94.line1" }
     static var whatsNewR94Line2: LocalizedStringKey { "whats_new.r94.line2" }
+    static var whatsNewR95Line1: LocalizedStringKey { "whats_new.r95.line1" }
+    static var whatsNewR95Line2: LocalizedStringKey { "whats_new.r95.line2" }
     static var whatsNewTitle: LocalizedStringKey { "whats_new.title" }
 }

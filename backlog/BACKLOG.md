@@ -2066,15 +2066,6 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - A widget extension showing the days since the roast of the open bag and the last brew's method and rating, from a small snapshot the app writes into the App Group container (not the store); no network, no token in the widget, no offer, no ad, no free text; paid features follow the entitlement the app writes into the snapshot (an expired person sees a plain "Open Cupmark" view). "Remove local data" and account deletion delete the snapshot. Tests: the snapshot model and its deletion; the extension's timeline provider with fixed snapshots. Mac: the `ios` job and a widget smoke run.
 
 
-### M12-T34 iOS: curated lists in Explore
-- status: todo
-- owner: ios-engineer
-- batch: lists
-- depends: M12-T31, M12-T33, M12-T19
-- implements: ADR from M12-T17 point (j)
-- acceptance:
-  - A "Picks" section in Explore: list rows with the tag "Editorial" on each; a list opens to its coffees (the normal coffee page); a locked list shows the paywall for a free person, the free list opens; no score, rater count or rank on a list row; strings en and de. Tests: model tests for the free and locked rules; UI test with a fake lists answer. Mac: the `ios` job and the touched UI tests.
-
 ### M12-T37 Human: App Store Connect products for the founders' price
 - status: blocked (owner action; actionable now: the founders' price of 19.99 EUR for the first year was decided on 2026-12-21, ADR 0110)
 - owner: human

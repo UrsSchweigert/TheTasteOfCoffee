@@ -751,3 +751,7 @@ Register: `coach_rating_reason` and `coach_rating_reason_admin_view` (exception 
 ### The audit record of a submission, admin 0.21.0, audit/v10 (M8-T13)
 
 `audit/v10/audit.json` is v9 plus the process `contribution_submission` and the decision `contribution_submitted`; a test pins the hash of v9. The record of an accepted `POST /contributions`: actor `user_request`, subject kind `contribution` with the `contribution_id`, mode `decided`, reason `none`, version `none`; no user id, no counts and never the typed text. Publication stays `curated_entry_published` (subject kind `bean`). `Process` and `Decision` of the admin contract grow by these ids. Additive, not breaking.
+
+### The free list and the empty list, app 0.58.1, admin 0.21.1 (M12-T34; descriptions only, not breaking)
+
+The descriptions of `GET /lists`, `GET /lists/{list_id}`, `GET /admin/lists`, `POST /admin/list_publications` and the admin `free` field now say what the server does (ADR 0083, addendum of 2026-12-26): the free list is the newest published list that still has a coffee to show, a list whose coffees are all gone is left out of the app index, and publishing a list with no listable coffee is 400. No field, status, schema or route changes.

@@ -8893,6 +8893,114 @@
         }
       }
     },
+    "picks.editorial" : {
+      "comment" : "Tag on an editorial list: chosen by the editors, not a community ranking.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redaktion"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editorial"
+          }
+        }
+      }
+    },
+    "picks.list.failed" : {
+      "comment" : "Editorial list, the read failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste konnte nicht geladen werden. Prüfe die Verbindung und versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not load the list. Check the connection and try again."
+          }
+        }
+      }
+    },
+    "picks.list.gone" : {
+      "comment" : "Editorial list that was taken down.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Liste gibt es nicht mehr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This list is no longer available."
+          }
+        }
+      }
+    },
+    "picks.list.locked" : {
+      "comment" : "Editorial list the server refuses without a subscription; opens the paywall.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ältere Listen gibt es mit einem Abo oder im Probemonat. Die neueste Liste ist frei."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Older lists come with a subscription or the trial. The newest list is free."
+          }
+        }
+      }
+    },
+    "picks.locked" : {
+      "comment" : "VoiceOver word for the lock glyph of an editorial list that needs a subscription.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesperrt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locked"
+          }
+        }
+      }
+    },
+    "picks.title" : {
+      "comment" : "Explore, section header of the editorial lists. At most 24 characters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswahl"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picks"
+          }
+        }
+      }
+    },
     "radar.label" : {
       "comment" : "VoiceOver label of the criteria diagram (M2-T181).",
       "extractionState" : "manual",
@@ -17742,6 +17850,24 @@
         }
       }
     },
+    "paywall.features.editorial" : {
+      "comment" : "Paywall. Heading of what the editors pick; it comes after the community features.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vom Mokiva Team"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From Mokiva Team"
+          }
+        }
+      }
+    },
     "paywall.feature.dial_in" : {
       "comment" : "Paywall and trial banner (M12-T19). Name of the dial-in feature: advice after a rated brew.",
       "extractionState" : "manual",
@@ -17814,6 +17940,24 @@
         }
       }
     },
+    "paywall.feature.curated_lists" : {
+      "comment" : "Paywall (ADR 0083 point c). The paid editorial lists; the newest one is free.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ältere Listen der Auswahl (die neueste ist für alle frei)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Older Picks lists (the newest one is free for everyone)"
+          }
+        }
+      }
+    },
     "paywall.feature.dial_in.sentence" : {
       "comment" : "Trial banner (M12-T19). Feature name inside a sentence: lower case in English.",
       "extractionState" : "manual",
@@ -17882,6 +18026,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "rankings"
+          }
+        }
+      }
+    },
+    "paywall.feature.curated_lists.sentence" : {
+      "comment" : "Trial banner. The paid editorial lists, inside a sentence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ältere Listen der Auswahl"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "older Picks lists"
           }
         }
       }
@@ -29711,6 +29873,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "If that fails at first, the app tries again after a few seconds."
+          }
+        }
+      }
+    },
+    "whats_new.r95.line1" : {
+      "comment" : "What's new, release 95.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Teilen findest du unter Entdecken jetzt die Auswahl: kurze Kaffeelisten vom Mokiva Team."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With sharing on, you now find Picks in Explore: short lists of coffees chosen by Mokiva Team."
+          }
+        }
+      }
+    },
+    "whats_new.r95.line2" : {
+      "comment" : "What's new, release 95.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die neueste Liste ist frei. Ältere Listen gibt es mit einem Abo oder im Probemonat."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The newest list is free. Older lists come with a subscription or the trial."
           }
         }
       }
