@@ -1384,6 +1384,27 @@ export class AdminApi {
     return this.send('POST', '/admin/curated_publications', { ...change, confirmation_id: confirmationId }, parseApplied);
   }
 
+  /** Every editorial list, drafts and published; the bean ids are the stored ones. */
+  public lists(): Promise<ReadResult<readonly AdminList[]>> {
+    return this.get('/admin/lists', {}, parseListPage);
+  }
+
+  public dryRunListEdit(list: ListEntry): Promise<WriteResult<DryRun>> {
+    return this.send('POST', '/admin/lists/dry_run', { list }, parseDryRun);
+  }
+
+  public saveList(list: ListEntry, confirmationId: string): Promise<WriteResult<Applied>> {
+    return this.send('POST', '/admin/lists', { list, confirmation_id: confirmationId }, parseApplied);
+  }
+
+  public dryRunListPublication(listId: string, published: boolean): Promise<WriteResult<DryRun>> {
+    return this.send('POST', '/admin/list_publications/dry_run', { list_id: listId, published }, parseDryRun);
+  }
+
+  public publishList(listId: string, published: boolean, confirmationId: string): Promise<WriteResult<Applied>> {
+    return this.send('POST', '/admin/list_publications', { list_id: listId, published, confirmation_id: confirmationId }, parseApplied);
+  }
+
   public unverifiedBeans(cursor?: string): Promise<ReadResult<Page<AdminUnverifiedBean>>> {
     return this.get('/admin/unverified_beans', cursor === undefined ? {} : { cursor }, parseUnverifiedBeanPage);
   }
@@ -1813,4 +1834,43 @@ function parseMaker(value: unknown): AdminMaker | undefined {
 
 export function parseMakerPage(value: unknown): Page<AdminMaker> | undefined {
   return parseItemsPage(value, parseMaker);
+}
+
+// ---- Editorial lists (ADR 0083 point j, ADR 0084) ----
+
+/** The contract's limits: title and blurb in Unicode code points, and the coffees of one list. */
+export const LIST_TITLE_MAX = 60;
+export const LIST_BLURB_MAX = 140;
+export const LIST_BEANS_MAX = 50;
+
+/** What a save sends; `list_id` is absent for a new list. */
+export interface ListEntry {
+  readonly list_id?: string;
+  readonly title: string;
+  readonly blurb: string;
+  readonly bean_ids: readonly string[];
+}
+
+export interface AdminList {
+  readonly list_id: string;
+  readonly title: string;
+  readonly blurb: string;
+  readonly bean_ids: readonly string[];
+  readonly published: boolean;
+  readonly free: boolean;
+}
+
+function parseAdminList(value: unknown): AdminList | undefined {
+  if (!isObj(value) || !only(value, ['list_id', 'title', 'blurb', 'bean_ids', 'published', 'free'])) return undefined;
+  const { list_id, title, blurb, bean_ids, published, free } = value;
+  const fits = (v: unknown, max: number): v is string => typeof v === 'string' && v !== '' && [...v].length <= max;
+  if (!isUlid26(list_id) || !fits(title, LIST_TITLE_MAX) || !fits(blurb, LIST_BLURB_MAX)) return undefined;
+  if (!Array.isArray(bean_ids) || bean_ids.length > LIST_BEANS_MAX || !bean_ids.every(isUlid26)) return undefined;
+  if (typeof published !== 'boolean' || typeof free !== 'boolean') return undefined;
+  return { list_id, title, blurb, bean_ids, published, free };
+}
+
+export function parseListPage(value: unknown): readonly AdminList[] | undefined {
+  if (!isObj(value) || !only(value, ['items'])) return undefined;
+  return parseList(value, 200, parseAdminList)?.items;
 }

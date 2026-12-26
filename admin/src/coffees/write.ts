@@ -17,6 +17,12 @@ export interface Write {
   readonly describe: (dry: DryRun) => readonly string[];
   /** What a 409 means for this write. */
   readonly conflict: string;
+  /** What a 400 means for this write, where the general words would mislead. */
+  readonly invalid?: string;
+  /** What a lost or unreadable answer means for this write: it may have been made. */
+  readonly lost?: string;
+  /** Called when the dialog closes after the real write was sent, whatever its answer. */
+  readonly onApplied?: () => void;
   readonly onUnauthorized: () => void;
 }
 
@@ -26,17 +32,23 @@ export async function write(dialogs: HTMLElement, request: Write): Promise<Outco
     if (result.kind === 'conflict') outcome = { kind: 'conflict' };
     return result;
   };
+  let sent = false;
   await confirmedWrite(dialogs, {
     title: request.title,
     dryRun: async () => note(await request.dryRun()),
     apply: async (id) => {
+      sent = true;
       const result = note(await request.apply(id));
       if (result.kind === 'ok') outcome = { kind: 'applied', value: result.value };
       return result;
     },
     describe: request.describe,
-    refusal: (result) => (result.kind === 'conflict' ? request.conflict : refusalText(result)),
-    onApplied: () => undefined,
+    refusal: (result) => {
+      if (result.kind === 'conflict') return request.conflict;
+      if (result.kind === 'bad' && request.invalid !== undefined) return request.invalid;
+      return sent && result.kind === 'error' && request.lost !== undefined ? request.lost : refusalText(result);
+    },
+    onApplied: request.onApplied ?? (() => undefined),
     onUnauthorized: request.onUnauthorized,
   });
   return outcome;
