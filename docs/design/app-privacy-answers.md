@@ -6,7 +6,7 @@ Apple's rules: <https://developer.apple.com/app-store/app-privacy-details/> (rea
 
 - **Collected** means the data leaves the phone and we (or a partner) can read it for longer than it takes to answer the request. Data that stays on the phone is not collected.
 - **Linked** means tied to the account or device.
-- **Tracking** means joining it with other companies' data for ads, or giving it to a data broker.
+- **Tracking** means joining it with other companies' data for targeted ads or ad measurement, or giving it to a data broker.
 
 **Before you type anything in.** These answers are for the App Store version, which talks to the **prod** server with the prod switches **off**. Today's code is not there yet: the Release build still uses the dev server (ADR 0023), and `ios/Config/Prod.xcconfig` holds placeholders. Check this table again against the build you submit. You can change the answers later without a new app version.
 
@@ -27,7 +27,8 @@ Tracking: **No** for every row.
 Notes:
 
 - Apple does not let us treat the feedback message as "optional to disclose": the app shows no name next to it.
-- Label photos of coffees that get verified stay for 90 days after account deletion, without the link to the person.
+- Label photos of coffees that were verified stay in the shared catalogue until 90 days after verification, also if the account is deleted earlier; the link to the person is removed.
+- "Linked: No" for the server log line does not mean no linked records are kept: the audit trail (export, deletion, consent withdrawal; 24 months) and the deletion log (400 days) hold the account id. User ID covers them.
 - A new bean in the shared catalogue is stored without a user id. The person's shelf entry points to it, so the row above stays "linked".
 
 ## 2. Answered "not collected"
@@ -35,7 +36,7 @@ Notes:
 | Type someone might expect | Why not |
 |---|---|
 | Name, email, phone, address | Sign in with Apple asks only for `openid`; the app asks for none of these |
-| Precise or coarse location | Used on the phone and by Apple Maps only. Our server gets at most a country id to list roasters (CoffeeDB feature), used for that one request. Apple's own map data is Apple's to declare |
+| Precise or coarse location | Used on the phone and by Apple Maps only. Our server gets at most the ids of the countries around the user, to list roasters (CoffeeDB feature), used for those requests only. Apple's own map data is Apple's to declare |
 | Contacts, browsing history | Not read |
 | Search history | Barcodes are looked up, not stored per person. We keep only a short-lived count of lookups. The roaster filter stays on the phone |
 | Device ID, advertising ID | Never read or sent |
@@ -64,6 +65,8 @@ The server switches are created as "off" by the code. I did not read their live 
 | Shop capture photos, admin page | Mokiva Team tool, not part of the app | Not app user data; no answer changes |
 | Tutorials from the server | Off (app uses its built-in texts) | No change: download only |
 
+In an App Store build the coach asks with the older single coach switch, not the AI terms box. Also in an App Store build, shelf, brews and ratings upload to the server whatever the single sharing switch says; the switch only controls whether they count in community numbers. The public page says that with no box ticked the app works only on your phone, which becomes true only when the new screens are on in the store build.
+
 ## 4. Differences found (not fixed)
 
 Privacy manifest (`ios/Cupmark/PrivacyInfo.xcprivacy`) against this draft:
@@ -89,7 +92,7 @@ Public privacy page (`site/privacy`, version of 21 December 2026) against the co
 3. Is App Functionality enough for the feedback message, or also Analytics (the privacy page says it is used to improve the app)?
 4. Could coffee consumption logs be read as "Health" data? The draft says no.
 5. Do community averages (at least 5 people) need a purpose beyond App Functionality? And the roaster talks?
-6. Location: Apple Maps gets the position, and our server a country id near the person. Is "not collected" right?
+6. Location: Apple Maps gets the position, and our server the ids of countries near the person. Is "not collected" right?
 7. Coach: is a typed question "not collected" if we do not store it? This depends on AWS keeping nothing, which the repository cannot prove. A person may type personal or health data despite the warning.
 8. Should the privacy manifest and the public page be changed to match before submission (items 1 to 9)?
 

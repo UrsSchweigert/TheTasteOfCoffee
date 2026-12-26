@@ -365,6 +365,25 @@ Privacy wording (from M3, 2026-11-26): the privacy policy, the App Privacy answe
 
 Scope: App Store listing, screenshots, privacy nutrition labels, privacy policy and terms (with the sentence above: "If you withdraw sharing, your ratings are removed from the community numbers at the next successful nightly update. Your own log is not changed."), TestFlight round with the persona interviews, production deployment, launch checklist.
 
+### M6-T12 iOS: the store build shows the screens the lawyer accepted
+- status: todo
+- owner: ios-engineer
+- batch: alone (release gates)
+- depends: M6-T3
+- implements: owner report of 2026-12-26 (the lawyer accepted sharing, AI coach, privacy policy and terms, offers, shop photos and the contributor consent); ADR 0102 and its successors
+- acceptance:
+  - An App Store build shows what `LawyerPreviewConsent` holds back today: the three sharing questions, local-only mode, the offers switch, the AI terms box and the contributor row for role holders. Server switches stay as they are. Tests cover the store-build case.
+  - Nothing is uploaded from a store build before the sharing answers allow it (test), so the public privacy page is true.
+
+### M6-T13 iOS: the plans screen shows the founders' price
+- status: todo
+- owner: ios-engineer
+- batch: alone
+- depends: none
+- implements: ADR 0110; issue #937
+- acceptance:
+  - For a person Apple reports as eligible, the yearly plan shows the introductory price and the price after it, both from Apple's strings; others see the normal price (tests). The StoreKit test configuration has the offer.
+
 ## Launch: what is left before the App Store
 
 Added 2026-12-24. These tasks do not repeat the existing launch gates, which still apply: M20-T11 (lawyer and the owner's go), M20-T13 (privacy pages, App Privacy answers, prod switch), M19-T12 (prod alarms and budget), M19-T79 and M19-T80 (prod brew items), M22-T20 (preview-only What's new lines), M22-F1 (server-side refusal of uploads without consent; a reserved follow-up that needs a decision before any prod go), M22-T19 (site and app texts in step), M4-T29 (texts and privacy manifest) and M4-T30 (App Store Connect products and answers).
