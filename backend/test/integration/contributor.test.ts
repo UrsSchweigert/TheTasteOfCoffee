@@ -4,6 +4,8 @@ import { randomBytes } from 'node:crypto';
 import { DeleteTableCommand } from '@aws-sdk/client-dynamodb';
 import { GetCommand } from '@aws-sdk/lib-dynamodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { deletionLogBody } from '../../src/account/deletion-log.ts';
+import type { DeletionLogStore } from '../../src/account/deletion-log.ts';
 import type { ContributorDependencies } from '../../src/api/contributions.ts';
 import { CursorSigner } from '../../src/api/cursor.ts';
 import { createApi } from '../../src/api/router.ts';
@@ -26,20 +28,28 @@ describe.skipIf(!db.reachable)('trusted contributors on DynamoDB Local', () => {
   let tableName = '';
   let contributors: ContributorDependencies;
   let call: (method: string, path: string, options?: RequestOptions) => Promise<{ status: number; body: string }>;
+  // The deletion log lives in S3, not in the table: kept in memory, each entry checked as the S3 store checks it.
+  const logged: unknown[] = [];
+  const deletionLog: DeletionLogStore = {
+    append: (entry) => {
+      logged.push(JSON.parse(deletionLogBody(entry)));
+      return Promise.resolve();
+    },
+  };
 
   beforeAll(async () => {
     tableName = await createTestTable(db.client);
     const client = db.documentClient;
     const nothing = (): Promise<number> => Promise.resolve(0);
     const deletion = { deleteLabel: nothing, deleteUpload: nothing, deleteContribution: nothing };
-    contributors = { store: new ContributorStore({ client, tableName }), submissions: new ContributionStore({ client, tableName }), deletion };
+    contributors = { store: new ContributorStore({ client, tableName }), submissions: new ContributionStore({ client, tableName }), deletion, deletionLog };
     const signer = new CursorSigner(randomBytes(32));
     const api = createApi({
       store: new Repository({ client, tableName }),
       contributors,
       coachReview: new FakeReviewRecords(),
       cursorSigner: () => Promise.resolve(signer),
-      accountDeletion: { photos: deletion, deletionLog: { append: () => Promise.resolve() }, users: { deleteUser: () => Promise.resolve() } },
+      accountDeletion: { photos: deletion, deletionLog, users: { deleteUser: () => Promise.resolve() } },
       log: () => undefined,
     });
     call = async (method, path, options = {}) => {
@@ -88,9 +98,11 @@ describe.skipIf(!db.reachable)('trusted contributors on DynamoDB Local', () => {
     expect((await call('GET', '/contributions')).body).toContain(first.photoId);
     expect((await call('GET', '/export')).body).toContain(first.photoId);
     expect((await call('DELETE', `/contributions/${first.contributionId}`)).status).toBe(204);
+    expect(logged).toMatchObject([{ kind: 'contribution_withdrawal', sub: SUB, contribution_ids: [first.contributionId] }]);
 
-    await withPhoto();
+    const second = await withPhoto();
     expect((await call('PUT', '/contributor/consent', { json: { publication_consent: false } })).status).toBe(200);
+    expect(logged[1]).toMatchObject({ kind: 'contribution_withdrawal', contribution_ids: [second.contributionId], consent_withdrawn: true, contributor_code: code });
     expect(JSON.parse((await call('GET', '/contributions')).body)).toEqual({ items: [] });
 
     await call('PUT', '/contributor/consent', { json: { publication_consent: true } });
