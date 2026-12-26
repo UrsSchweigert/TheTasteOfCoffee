@@ -4,7 +4,7 @@
 // text, ADR 0060). Properties are pick lists of the vocabulary. The form is filled from the entry,
 // else from the bean's operator values and users' picks; never from Open Food Facts.
 import bean from '../../../contracts/vocabulary/v8/bean.json';
-import type { AdminApi, AdminCoffee, AdminCoffeeEntry, AdminMaker, CoffeeEntryEdit } from '../api.ts';
+import type { AdminApi, AdminCoffee, AdminCoffeeEntry, AdminContribution, AdminMaker, CoffeeEntryEdit } from '../api.ts';
 import { write } from '../coffees/write.ts';
 import { el } from '../dom.ts';
 import { label } from '../labels.ts';
@@ -31,12 +31,20 @@ export function typedText(value: string, max: number): string | undefined {
   return length >= 1 && length <= max && !NOT_ONE_LINE.test(text) ? text : undefined;
 }
 
+/** A contributor's submission the save takes over (ADR 0069 point 6): it fills the form and offers one of its photos. */
+export interface Submission {
+  readonly contribution: AdminContribution;
+  /** The submission's photo to keep as the picture, if one was chosen. */
+  readonly picture: () => string | undefined;
+}
+
 export interface CoffeeForm {
   readonly api: AdminApi;
   readonly dialogs: HTMLElement;
   /** The row being edited; absent for a new coffee. */
   readonly coffee?: AdminCoffee;
   readonly makers: readonly AdminMaker[];
+  readonly submission?: Submission;
   /** A line shown above the fields (why the form was filled again). */
   readonly message?: string;
   readonly onCancel: () => void;
@@ -60,24 +68,33 @@ function field(title: string, control: HTMLElement): HTMLLabelElement {
 }
 
 export function coffeeForm(options: CoffeeForm): OpenForm {
-  const { api, coffee, dialogs, onUnauthorized } = options;
+  const { api, coffee, dialogs, onUnauthorized, submission } = options;
+  const sent = submission?.contribution;
+  const beanId = coffee?.bean_id ?? sent?.bean_id;
   let entry = coffee?.curated;
   const makers = [...options.makers];
 
   const barcode = el('input', { type: 'text', name: 'barcode', inputmode: 'numeric', maxlength: '13', autocomplete: 'off' });
-  barcode.value = coffee?.barcode ?? entry?.barcode ?? '';
+  barcode.value = coffee?.barcode ?? sent?.barcode ?? entry?.barcode ?? '';
   // A bean that has a barcode keeps it.
   barcode.readOnly = coffee?.barcode !== undefined;
   const name = el('input', { type: 'text', name: 'name', maxlength: String(NAME_MAX), autocomplete: 'off' });
-  name.value = entry?.name ?? '';
+  name.value = sent?.name ?? entry?.name ?? '';
 
   const maker = el('select', { name: 'maker' }, el('option', { value: '' }, 'Choose a maker'), el('option', { value: NEW_MAKER }, 'New maker'));
   const addMaker = (m: AdminMaker): void => {
     maker.append(el('option', { value: m.maker_id }, m.name));
   };
   makers.forEach(addMaker);
-  maker.value = entry?.maker_id ?? '';
   const newMaker = el('input', { type: 'text', name: 'new_maker', maxlength: String(MAKER_MAX), autocomplete: 'off' });
+  // A submission's maker: its id, else the maker of the same name, else its text as a new maker.
+  const sentName = sent?.maker === undefined ? undefined : sent.maker.normalize('NFC').trim().toLowerCase();
+  const sentMaker = makers.find((m) => m.maker_id === sent?.maker_id) ?? makers.find((m) => m.name.toLowerCase() === sentName);
+  if (sentMaker !== undefined) maker.value = sentMaker.maker_id;
+  else if (sent?.maker !== undefined) {
+    maker.value = NEW_MAKER;
+    newMaker.value = sent.maker;
+  } else maker.value = entry?.maker_id ?? '';
   const newMakerField = field('New maker’s name', newMaker);
   const showNewMaker = (): void => {
     newMakerField.hidden = maker.value !== NEW_MAKER;
@@ -85,7 +102,7 @@ export function coffeeForm(options: CoffeeForm): OpenForm {
   maker.addEventListener('change', showNewMaker);
   showNewMaker();
 
-  const known = entry?.attributes ?? { ...coffee?.picked_attributes, ...coffee?.operator_attributes };
+  const known = { ...(entry?.attributes ?? { ...coffee?.picked_attributes, ...coffee?.operator_attributes }), ...sent?.attributes };
   const picks = ATTRIBUTES.map(([key, title, list]) => {
     const node = el('select', { name: key }, el('option', { value: '' }, 'Not set'));
     for (const item of list) node.append(el('option', { value: item.id }, label(item.id)));
@@ -149,21 +166,30 @@ export function coffeeForm(options: CoffeeForm): OpenForm {
       makerId = await createMaker(makerName);
       if (makerId === undefined) return;
     }
+    const picture = submission?.picture();
     const edit: CoffeeEntryEdit = {
-      ...(coffee === undefined ? {} : { bean_id: coffee.bean_id }),
+      ...(beanId === undefined ? {} : { bean_id: beanId }),
       ...(code === '' || coffee?.barcode !== undefined ? {} : { barcode: code }),
       maker_id: makerId,
       name: coffeeName,
       vocabulary_version: bean.version,
       attributes: Object.fromEntries(picks.filter((p) => p.node.value !== '').map((p) => [p.key, p.node.value])),
       ...(entry === undefined ? {} : { expected_revision: entry.revision }),
+      ...(sent === undefined ? {} : { contribution_id: sent.contribution_id }),
+      ...(picture === undefined ? {} : { picture_photo_id: picture }),
     };
     const outcome = await write(dialogs, {
-      title: `Save ${coffeeName}`,
+      title: sent === undefined ? `Save ${coffeeName}` : `Accept ${coffeeName}`,
       dryRun: () => api.dryRunCoffeeEntry(edit),
       apply: (id) => api.saveCoffeeEntry(edit, id),
       describe: (dry) => [
-        coffee === undefined ? 'A new coffee, saved as a draft.' : 'Saved as a draft.',
+        beanId === undefined ? 'A new coffee, saved as a draft.' : 'Saved as a draft.',
+        ...(sent === undefined
+          ? []
+          : [
+              'The submission becomes accepted and its photos are deleted.',
+              picture === undefined ? 'No photo of the submission is kept as the picture.' : 'The chosen photo is kept as the picture.',
+            ]),
         ...(dry.effect.to_revision === undefined ? [] : [`Revision: ${String(dry.effect.to_revision)}`]),
         'Users see nothing of it until it is published.',
       ],
@@ -180,7 +206,7 @@ export function coffeeForm(options: CoffeeForm): OpenForm {
   const form = el(
     'form',
     { class: 'card coffee-form', 'aria-label': 'Coffee', novalidate: '' },
-    el('h3', {}, coffee === undefined ? 'Add coffee' : 'Edit coffee'),
+    el('h3', {}, sent !== undefined ? 'Accept submission' : coffee === undefined ? 'Add coffee' : 'Edit coffee'),
     field('Barcode', barcode),
     field('Coffee name', name),
     field('Maker', maker),

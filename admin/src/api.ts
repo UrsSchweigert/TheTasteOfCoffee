@@ -960,6 +960,10 @@ export interface AdminContribution {
   readonly attributes: CuratedAttributes;
   readonly photo_ids: readonly string[];
 }
+export interface ContributionRejection {
+  readonly contribution_id: string;
+  readonly reason_id: string;
+}
 export interface AdminUnverifiedBean {
   readonly bean_id: string;
   readonly created_at: string;
@@ -1337,6 +1341,14 @@ export class AdminApi {
     if (state !== undefined) query.state = state;
     if (cursor !== undefined) query.cursor = cursor;
     return this.get('/admin/contributions', query, parseContributionPage);
+  }
+
+  public dryRunContributionRejection(rejection: ContributionRejection): Promise<WriteResult<DryRun>> {
+    return this.send('POST', '/admin/contribution_rejections/dry_run', rejection, parseDryRun);
+  }
+
+  public rejectContribution(rejection: ContributionRejection, confirmationId: string): Promise<WriteResult<Applied>> {
+    return this.send('POST', '/admin/contribution_rejections', { ...rejection, confirmation_id: confirmationId }, parseApplied);
   }
 
   /** All coffees, newest first (ADR 0118); a page may be short or empty and still have a next one. */
@@ -1779,6 +1791,10 @@ export interface CoffeeEntryEdit {
   readonly expected_revision?: number;
   /** Takes the picture out of the draft. */
   readonly remove_picture?: true;
+  /** The pending submission this save takes over; it becomes accepted. */
+  readonly contribution_id?: string;
+  /** A photo of that submission to keep as the picture. */
+  readonly picture_photo_id?: string;
 }
 
 /** Publish (true) or unpublish (false) the entry of a bean, at the revision the admin saw. */
