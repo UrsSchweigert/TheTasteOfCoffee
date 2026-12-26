@@ -10172,3 +10172,13 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - From M8-T14: add `GET /curated_makers` and `GET /curated_makers/{maker_id}/coffees` (app authorizer, main function, no new grant) and drop them from `CONTRACT_ONLY`.
 - note: done 2026-12-26, not deployed. Added the admin reads and writes the merged handlers need (contributions, unverified beans, contributors, contribution rejections; the unverified view stays by ADR 0118). Orphan copy, decided: the backend deletes it when the commit is refused (`s3:DeleteObject` on `catalogue/*`, no version delete); a crash or unknown commit outcome can still leave one. The API function now has one invoke permission for all its routes (20 KB resource policy limit). Before the dev deploy the owner applies the permissions boundary (`scripts/aws/apply-guardrails.sh --apply`): without it the deletes under `contributions/` are refused.
 - also done with it: withdrawals are logged as ids-only entries and replayed by the restore drill; the two contract descriptions; the curated list is cached for a minute and pages by published names.
+
+### M8-T40 Admin page: review contributor submissions
+- status: done
+- owner: backend-engineer
+- batch: admin-1
+- depends: M8-T13, M8-T15, M8-T36
+- implements: ADR 0060; ADR 0069 point 5 (the rest of the superseded M8-T16)
+- acceptance:
+  - From the Contributions view a pending submission opens with its photos, picks and typed text as text only; "Accept" opens the form of M8-T36 with the picture chosen from its photos (ADR 0069 point 6); "Reject" asks for a reason; both dry run then confirm, and the audit view shows the record (`admin/test/review-queue.test.ts`).
+- note: done 2026-12-26. A pending card on "Contributions" has "Open" (`admin/src/views/contributions.ts`): photos, picks and typed text as text only; "Accept" fills the coffee form and saves a draft with `contribution_id` and at most one of its photos (publishing stays on the Coffees screen); "Reject" asks for one of six reasons. German and English; the coffee form and the confirm dialog's own words stay English. No server route or grant was missing.

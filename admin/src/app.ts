@@ -12,6 +12,9 @@ import { showProposals } from './views/proposals.ts';
 import { showDecisions } from './views/decisions.ts';
 import { showPeople } from './views/people.ts';
 import { showContributors } from './views/contributors.ts';
+import { showContributions } from './views/contributions.ts';
+import type { ContributionsView } from './views/contributions.ts';
+import { contributionText } from './contributions/strings.ts';
 import { contributorText } from './contributors/strings.ts';
 import { showCoffees } from './views/coffees.ts';
 import type { CoffeesView } from './views/coffees.ts';
@@ -19,7 +22,7 @@ import { showBeanStates } from './views/bean-states.ts';
 import { showThresholds } from './views/thresholds.ts';
 import { showFeedback } from './views/feedback.ts';
 import { showCoachRatings } from './views/coach-ratings.ts';
-import { showBrands, showContributions, showRoasters, showUnverifiedBeans } from './views/catalogue.ts';
+import { showBrands, showRoasters, showUnverifiedBeans } from './views/catalogue.ts';
 import { showHealth } from './views/health.ts';
 import { probeShelfStats, showShelfStats } from './views/shelf-stats.ts';
 import type { ShelfStatsPage } from './api.ts';
@@ -92,7 +95,7 @@ const VIEWS: readonly ViewEntry[] = [
   { name: 'people', title: () => 'People', where: 'more' },
   { name: 'brands', title: () => 'Brands', where: 'more' },
   { name: 'roasters', title: () => 'Roasters', where: 'more' },
-  { name: 'contributions', title: () => 'Contributions', where: 'more' },
+  { name: 'contributions', title: () => contributionText('menu'), where: 'more' },
   { name: 'contributors', title: () => contributorText('menu'), where: 'more' },
   { name: 'unverified', title: () => 'Unverified beans', where: 'more' },
   { name: 'feedback', title: () => 'Feedback', where: 'more' },
@@ -215,6 +218,15 @@ export async function startApp(deps: AppDeps): Promise<void> {
       encode: env?.encode ?? (() => Promise.resolve(undefined)),
     });
   };
+  let contributionsView: ContributionsView | undefined;
+  const openContributions = (into: HTMLElement): void => {
+    contributionsView = showContributions(api, into, expired, {
+      objectUrl: deps.capture?.objectUrl ?? (() => undefined),
+      revokeUrl: (url) => {
+        URL.revokeObjectURL?.(url);
+      },
+    });
+  };
   const open = (name: ViewName): void => {
     if (!isOperatorAccessToken(token, config, deps.now()) || secondsLeft(token, deps.now()) === 0) {
       expired();
@@ -231,6 +243,8 @@ export async function startApp(deps: AppDeps): Promise<void> {
     tutorialsView = undefined;
     coffeesView?.dispose();
     coffeesView = undefined;
+    contributionsView?.dispose();
+    contributionsView = undefined;
     if (name === 'health') void showHealth(api, content).then((outcome) => outcome === 'unauthorized' && expired());
     else if (name === 'capture') openCapture(content);
     else if (name === 'tutorials') openTutorials(content);
@@ -247,7 +261,7 @@ export async function startApp(deps: AppDeps): Promise<void> {
     else if (name === 'people') showPeople(api, content, expired);
     else if (name === 'brands') showBrands(api, content, expired);
     else if (name === 'roasters') showRoasters(api, content, expired);
-    else if (name === 'contributions') showContributions(api, content, expired);
+    else if (name === 'contributions') openContributions(content);
     else if (name === 'contributors') showContributors(api, content, expired);
     else if (name === 'unverified') showUnverifiedBeans(api, content, expired);
     else if (name === 'feedback') showFeedback(api, content, expired);

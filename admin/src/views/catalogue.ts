@@ -1,13 +1,12 @@
-// The read-only catalogue review views of M4-T40d: the brand register, the imported roasters, the
-// contribution queue and the unverified beans. Brand, roaster, maker, name and Open Food Facts texts
+// The read-only catalogue review views: the brand register, the imported roasters and the
+// unverified beans. Brand, roaster, maker, name and Open Food Facts texts
 // are untrusted: every one is set with textContent and none becomes a link or markup. The one link
 // is the CoffeeDB credit, whose address the parser checked against the contract's pattern. No view
 // shows an aggregate; nothing here can be typed.
-import type { AdminApi, AdminBrand, AdminContribution, AdminRoaster, AdminRoasterCountry, AdminUnverifiedBean, CuratedAttributes } from '../api.ts';
-import { CONTRIBUTION_STATES } from '../api.ts';
+import type { AdminApi, AdminBrand, AdminRoaster, AdminRoasterCountry, AdminUnverifiedBean, CuratedAttributes } from '../api.ts';
 import { el } from '../dom.ts';
 import { formatTime, label, language } from '../labels.ts';
-import { closedSelect, fact, showPaged } from './paged.ts';
+import { fact, showPaged } from './paged.ts';
 
 const ATTRIBUTE_NAMES: Readonly<Record<string, string>> = {
   process: 'Process',
@@ -116,41 +115,6 @@ export function showRoasters(api: AdminApi, into: HTMLElement, onUnauthorized: (
     }
     if (countries === 'error') return;
     for (const entry of countries) select.append(el('option', { value: entry.country_id }, `${regionName(entry.country_code)} (${String(entry.roaster_count)})`));
-  });
-}
-
-function contributionCard(item: AdminContribution): HTMLElement {
-  const title = el('h3', {});
-  title.textContent = item.name ?? 'No name';
-  const facts = el('dl', { class: 'facts' });
-  if (item.maker !== undefined) {
-    const maker = fact('Maker', '');
-    const dd = maker.querySelector('dd');
-    if (dd !== null) dd.textContent = item.maker;
-    facts.append(maker);
-  }
-  facts.append(fact('State', label(item.state)), fact('Contributor code', item.contributor_code));
-  if (item.barcode !== undefined) facts.append(fact('Barcode', item.barcode));
-  if (item.bean_id !== undefined) facts.append(fact('Bean', item.bean_id));
-  if (item.maker_id !== undefined) facts.append(fact('Maker id', item.maker_id));
-  facts.append(...attributeFacts(item.attributes), fact('Vocabulary version', String(item.vocabulary_version)), fact('Photos', String(item.photo_ids.length)));
-  return el('li', { 'data-contribution': item.contribution_id }, el('article', { class: 'card' }, title, el('p', { class: 'when' }, formatTime(item.created_at)), facts));
-}
-
-export function showContributions(api: AdminApi, into: HTMLElement, onUnauthorized: () => void): void {
-  let state = '';
-  const select = closedSelect('State', 'State: pending', CONTRIBUTION_STATES, (value) => {
-    state = value;
-    paged.reload();
-  });
-  const paged = showPaged(into, {
-    title: 'Contributions',
-    note: 'Submissions of trusted contributors, oldest first, pending unless another state is chosen. Name and maker were typed by the contributor and are shown as plain text. The contributor is shown by code only.',
-    empty: 'No submissions in this state.',
-    controls: [select],
-    fetch: (cursor) => api.contributions(state === '' ? undefined : state, cursor),
-    card: contributionCard,
-    onUnauthorized,
   });
 }
 

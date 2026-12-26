@@ -336,7 +336,7 @@ describe('contributions', () => {
     expect(card?.textContent).toContain('OriginEthiopia');
     expect(card?.textContent).toContain('Photos1');
     expect(card?.textContent).toContain('2026-12-08 08:00 UTC');
-    expect(card?.querySelector('a, button, img')).toBeNull();
+    expect(card?.querySelector('a, img')).toBeNull();
     const select = root.querySelector<HTMLSelectElement>('#view select');
     expect([...(select?.options ?? [])].map((o) => o.value)).toEqual(['', 'pending', 'accepted', 'rejected']);
     if (select !== null) {
