@@ -4,7 +4,7 @@
 // text, ADR 0060). Properties are pick lists of the vocabulary. The form is filled from the entry,
 // else from the bean's operator values and users' picks; never from Open Food Facts.
 import bean from '../../../contracts/vocabulary/v8/bean.json';
-import type { AdminApi, AdminCoffee, AdminMaker, CoffeeEntryEdit } from '../api.ts';
+import type { AdminApi, AdminCoffee, AdminCoffeeEntry, AdminMaker, CoffeeEntryEdit } from '../api.ts';
 import { write } from '../coffees/write.ts';
 import { el } from '../dom.ts';
 import { label } from '../labels.ts';
@@ -42,13 +42,17 @@ export interface CoffeeForm {
   readonly onCancel: () => void;
   readonly onSaved: () => void;
   /** A save was refused with 409: the view reloads and decides what to say. */
-  readonly onConflict: () => void;
+  readonly onConflict: (sentRevision: number | undefined) => void;
   readonly onUnauthorized: () => void;
 }
 
 export interface OpenForm {
   readonly node: HTMLElement;
   readonly say: (text: string) => void;
+  /** The entry moved on (a new picture): the next save names its revision; typed values stay. */
+  readonly setEntry: (entry: AdminCoffeeEntry) => void;
+  /** While a photo is being sent or removed, the form can be neither saved nor closed. */
+  readonly setBusy: (busy: boolean) => void;
 }
 
 function field(title: string, control: HTMLElement): HTMLLabelElement {
@@ -57,7 +61,7 @@ function field(title: string, control: HTMLElement): HTMLLabelElement {
 
 export function coffeeForm(options: CoffeeForm): OpenForm {
   const { api, coffee, dialogs, onUnauthorized } = options;
-  const entry = coffee?.curated;
+  let entry = coffee?.curated;
   const makers = [...options.makers];
 
   const barcode = el('input', { type: 'text', name: 'barcode', inputmode: 'numeric', maxlength: '13', autocomplete: 'off' });
@@ -167,11 +171,12 @@ export function coffeeForm(options: CoffeeForm): OpenForm {
       onUnauthorized,
     });
     if (outcome.kind === 'applied') options.onSaved();
-    else if (outcome.kind === 'conflict') options.onConflict();
+    else if (outcome.kind === 'conflict') options.onConflict(edit.expected_revision);
   };
 
   const cancel = el('button', { type: 'button', class: 'button' }, 'Cancel');
   cancel.addEventListener('click', options.onCancel);
+  const submit = el('button', { type: 'submit', class: 'button primary' }, 'Save');
   const form = el(
     'form',
     { class: 'card coffee-form', 'aria-label': 'Coffee', novalidate: '' },
@@ -182,17 +187,24 @@ export function coffeeForm(options: CoffeeForm): OpenForm {
     newMakerField,
     ...picks.map((p) => field(p.title, p.node)),
     status,
-    el('button', { type: 'submit', class: 'button primary' }, 'Save'),
+    submit,
     cancel,
   );
   let saving = false;
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || submit.disabled) return;
     saving = true;
     void save().finally(() => {
       saving = false;
     });
   });
-  return { node: form, say };
+  const setEntry = (next: AdminCoffeeEntry): void => {
+    entry = next;
+  };
+  const setBusy = (busy: boolean): void => {
+    submit.disabled = busy;
+    cancel.disabled = busy;
+  };
+  return { node: form, say, setEntry, setBusy };
 }

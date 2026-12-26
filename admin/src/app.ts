@@ -209,6 +209,7 @@ export async function startApp(deps: AppDeps): Promise<void> {
       revokeUrl: (url) => {
         URL.revokeObjectURL?.(url);
       },
+      encode: env?.encode ?? (() => Promise.resolve(undefined)),
     });
   };
   const open = (name: ViewName): void => {

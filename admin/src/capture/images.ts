@@ -40,7 +40,8 @@ export async function prepare(source: Blob, encode: Encoder): Promise<Prepared |
 /** The browser's encoder: decode, draw on a canvas of the fitted size, write a JPEG. */
 export const canvasEncoder: Encoder = async (source, maxEdge, quality) => {
   try {
-    const bitmap = await createImageBitmap(source);
+    // A phone camera photo carries its turn as metadata; the pixels are turned before drawing.
+    const bitmap = await createImageBitmap(source, { imageOrientation: 'from-image' });
     const { width, height } = fitSize(bitmap.width, bitmap.height, maxEdge);
     const canvas = document.createElement('canvas');
     canvas.width = width;
