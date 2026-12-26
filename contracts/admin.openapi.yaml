@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.20.0
+  version: 0.21.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -41,10 +41,10 @@ info:
     (invariant 4), else the server leaves both out; its free text is the curated text and catalogue
     text already named above (plus the CoffeeDB coffee and roaster name of AdminCoffeeDbText), response
     only. Every other string is an id
-    from contracts/audit/v9/audit.json (or an API enum of contracts/openapi.yaml,
+    from contracts/audit/v10/audit.json (or an API enum of contracts/openapi.yaml,
     or a vocabulary id bound by x-vocabulary),
     a server-generated id or other value with an anchored pattern, or a
-    timestamp. Rules for this file are in contracts/README.md, "The admin API". 0.20.0 (M8-T41, ADR 0118 point 13): an admin uploads their own photo of the package to a curated entry (POST /admin/curated_entries/{entry_id}/photos, then .../photos/{photo_id}/complete with expected_revision only); audit/v9 adds the decision curated_picture_uploaded.
+    timestamp. Rules for this file are in contracts/README.md, "The admin API". 0.20.0 (M8-T41, ADR 0118 point 13): an admin uploads their own photo of the package to a curated entry (POST /admin/curated_entries/{entry_id}/photos, then .../photos/{photo_id}/complete with expected_revision only); audit/v9 adds the decision curated_picture_uploaded. 0.21.0 (M8-T13): audit/v10 adds the process contribution_submission and the decision contribution_submitted.
 
 security:
   - bearerAuth: []
@@ -3195,7 +3195,7 @@ components:
     ThresholdValue:
       description: >-
         A threshold value. The bounds here span every setting; each setting has
-        its own bounds in audit/v9/audit.json settings, and the server answers
+        its own bounds in audit/v10/audit.json settings, and the server answers
         400 outside them.
       type: integer
       x-audit-settings-range: true
@@ -3240,7 +3240,7 @@ components:
         - production
 
     Actor:
-      description: Closed list audit/v9/audit.json actors.
+      description: Closed list audit/v10/audit.json actors.
       type: string
       x-audit-list: actors
       enum:
@@ -3251,7 +3251,7 @@ components:
         - operator
 
     Process:
-      description: Closed list audit/v9/audit.json processes.
+      description: Closed list audit/v10/audit.json processes.
       type: string
       x-audit-list: processes
       enum:
@@ -3268,9 +3268,10 @@ components:
         - capture
         - capture_analysis
         - tutorials
+        - contribution_submission
 
     SubjectKind:
-      description: Closed list audit/v9/audit.json subject_kinds.
+      description: Closed list audit/v10/audit.json subject_kinds.
       type: string
       x-audit-list: subject_kinds
       enum:
@@ -3289,7 +3290,7 @@ components:
         - editorial_list
 
     Mode:
-      description: Closed list audit/v9/audit.json modes.
+      description: Closed list audit/v10/audit.json modes.
       type: string
       x-audit-list: modes
       enum:
@@ -3297,7 +3298,7 @@ components:
         - proposed
 
     Decision:
-      description: Closed list audit/v9/audit.json decisions.
+      description: Closed list audit/v10/audit.json decisions.
       type: string
       x-audit-list: decisions
       enum:
@@ -3349,9 +3350,10 @@ components:
         - editorial_list_published
         - editorial_list_unpublished
         - curated_picture_uploaded
+        - contribution_submitted
 
     Reason:
-      description: Closed list audit/v9/audit.json reasons.
+      description: Closed list audit/v10/audit.json reasons.
       type: string
       x-audit-list: reasons
       enum:
@@ -3389,7 +3391,7 @@ components:
         - budget_stopped
 
     BeanState:
-      description: Closed list audit/v9/audit.json bean_states.
+      description: Closed list audit/v10/audit.json bean_states.
       type: string
       x-audit-list: bean_states
       enum:
@@ -3398,7 +3400,7 @@ components:
         - blocked
 
     PlacementKind:
-      description: Closed list audit/v9/audit.json placement_kinds.
+      description: Closed list audit/v10/audit.json placement_kinds.
       type: string
       x-audit-list: placement_kinds
       enum:
@@ -3406,7 +3408,7 @@ components:
         - affiliate
 
     FeedbackTopic:
-      description: Closed list audit/v9/audit.json feedback_topics.
+      description: Closed list audit/v10/audit.json feedback_topics.
       type: string
       x-audit-list: feedback_topics
       enum:
@@ -3416,7 +3418,7 @@ components:
         - other
 
     SettingId:
-      description: Closed list audit/v9/audit.json settings, the plausibility thresholds the operator may change.
+      description: Closed list audit/v10/audit.json settings, the plausibility thresholds the operator may change.
       type: string
       x-audit-list: settings
       enum:
@@ -3428,7 +3430,7 @@ components:
         - straight_lining_min_brews
 
     Counts:
-      description: Non-negative whole numbers by closed key (audit/v9/audit.json count_keys); every key is optional.
+      description: Non-negative whole numbers by closed key (audit/v10/audit.json count_keys); every key is optional.
       type: object
       additionalProperties: false
       x-audit-keys: count_keys
@@ -5177,7 +5179,7 @@ components:
     # ---- Shop capture (ADR 0088, M11-T3, M11-T25) ----
 
     ShopKind:
-      description: Closed list audit/v9/audit.json shop_kinds. The kind of shop; never a name, address or place.
+      description: Closed list audit/v10/audit.json shop_kinds. The kind of shop; never a name, address or place.
       type: string
       x-audit-list: shop_kinds
       enum:
@@ -5536,7 +5538,7 @@ components:
           $ref: '#/components/schemas/ConfirmationId'
 
     ChainId:
-      description: Closed list audit/v9/audit.json chains (ADR 0088 addendum 5). A chain, never a shop name or place.
+      description: Closed list audit/v10/audit.json chains (ADR 0088 addendum 5). A chain, never a shop name or place.
       type: string
       x-audit-list: chains
       enum:

@@ -8,11 +8,11 @@ import { METHOD_TEXTS, textFor, textKeys, tt } from '../src/tutorials/strings.ts
 
 const root = join(ADMIN_DIR, '..');
 const v5 = JSON.parse(readFileSync(join(root, 'contracts', 'audit', 'v5', 'audit.json'), 'utf8')) as { lists: Record<string, { id: string }[]> };
-const v8 = JSON.parse(readFileSync(join(root, 'contracts', 'audit', 'v9', 'audit.json'), 'utf8')) as { lists: Record<string, { id: string }[]> };
+const v8 = JSON.parse(readFileSync(join(root, 'contracts', 'audit', 'v10', 'audit.json'), 'utf8')) as { lists: Record<string, { id: string }[]> };
 
 describe('audit v8 (v7 plus the editorial lists, v7 the picture withdrawal)', () => {
   it('is the audit list the page bundles (labels.ts no longer imports v5 or v6)', () => {
-    expect(readFileSync(join(ADMIN_DIR, 'src', 'labels.ts'), 'utf8')).toContain('contracts/audit/v9/audit.json');
+    expect(readFileSync(join(ADMIN_DIR, 'src', 'labels.ts'), 'utf8')).toContain('contracts/audit/v10/audit.json');
     expect(readFileSync(join(ADMIN_DIR, 'src', 'labels.ts'), 'utf8')).not.toContain("audit/v5/audit.json'");
     expect(readFileSync(join(ADMIN_DIR, 'src', 'labels.ts'), 'utf8')).not.toContain("audit/v6/audit.json'");
     expect(idsOf('decisions')).toContain('tutorial_picture_withdrawn');

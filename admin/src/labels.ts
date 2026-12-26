@@ -1,7 +1,7 @@
-// Labels for ids of the closed audit lists (contracts/audit/v9/audit.json). The lists are
+// Labels for ids of the closed audit lists (contracts/audit/v10/audit.json). The lists are
 // not repeated here: the vocabulary file is bundled and is the only definition. A label is
 // the id with spaces for underscores; an id that is not in its list is not shown as an id.
-import audit from '../../contracts/audit/v9/audit.json';
+import audit from '../../contracts/audit/v10/audit.json';
 import contractIds from './contract-ids.json';
 
 export type AuditList = 'actors' | 'processes' | 'subject_kinds' | 'modes' | 'decisions' | 'reasons' | 'count_keys' | 'shop_kinds' | 'chains' | 'settings' | 'placement_kinds' | 'bean_states' | 'feedback_topics';
@@ -134,6 +134,8 @@ export const AUDIT_LABELS: Readonly<Record<string, Texts>> = {
   editorial_list_published: { en: 'Editorial list published', de: 'Redaktionelle Liste veröffentlicht' },
   editorial_list_unpublished: { en: 'Editorial list unpublished', de: 'Redaktionelle Liste zurückgezogen' },
   curated_picture_uploaded: { en: 'Package photo uploaded', de: 'Foto der Packung hochgeladen' },
+  contribution_submission: { en: 'Coffee submission', de: 'Kaffee-Einreichung' },
+  contribution_submitted: { en: 'Coffee submitted', de: 'Kaffee eingereicht' },
 };
 
 /** The label of an audit id: the table above in the page's language, else the plain label. */

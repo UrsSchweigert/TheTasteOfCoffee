@@ -1,5 +1,5 @@
 // The trusted contributor routes (ADR 0060, ADR 0069 point 4). Their own consent gates them, not the three sharing
-// answers (ADR 0120 point 7).
+// answers (ADR 0120 point 7); completing a submission photo does need them (ADR 0120, clarification of 2026-12-26).
 import { ContributionInputSchema, ContributorConsentSchema, IdSchema } from '../../generated/contract.ts';
 import { getContributor, putContributorConsent } from '../contributor.ts';
 import {
