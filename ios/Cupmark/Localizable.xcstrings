@@ -23356,13 +23356,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In den Einstellungen unter „Über die App“ kannst du Mokiva jetzt im App Store bewerten."
+            "value" : "In den Einstellungen unter „Über die App“ gibt es eine Zeile zum Bewerten. Sie funktioniert, sobald Mokiva im App Store ist."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In Settings, under About, you can now rate Mokiva in the App Store."
+            "value" : "Settings, under About, has a row to rate Mokiva. It works once Mokiva is in the App Store."
           }
         }
       }
