@@ -174,7 +174,7 @@ describe('what the built page loads', () => {
     expect(hosting).toContain('img-src \'self\' data: blob:');
   });
 
-  it('has no typed-text control in the page except the tutorial step texts (ADR 0092) and the coffee form (ADR 0118 point 9)', () => {
+  it('has no typed-text control in the page except the tutorial step texts (ADR 0092) and the coffee form (ADR 0118 point 9) and the contributor code (ADR 0069 point 4)', () => {
     expect(html).not.toMatch(/<(input|textarea)\b|contenteditable/i);
     expect(js).not.toMatch(/createElement\(["'](?:input|textarea)/);
     // The <textarea> of the Tutorials view is named in that one source file only.
@@ -182,12 +182,14 @@ describe('what the built page loads', () => {
       readdirSync(join(ADMIN_DIR, d)).filter((f) => f.endsWith('.ts')).map((f) => `${d}/${f}`),
     );
     expect(sources.filter((f) => /['"]textarea['"]/.test(readFileSync(join(ADMIN_DIR, f), 'utf8')))).toEqual(['src/views/tutorials.ts']);
-    expect(sources.filter((f) => /type: ?['"](?:text|search|number|email|tel|url|password)['"]/.test(readFileSync(join(ADMIN_DIR, f), 'utf8')))).toEqual(['src/views/coffee-form.ts']);
+    expect(sources.filter((f) => /type: ?['"](?:text|search|number|email|tel|url|password)['"]/.test(readFileSync(join(ADMIN_DIR, f), 'utf8')))).toEqual(['src/views/coffee-form.ts', 'src/views/contributors.ts']);
     // Its three typed inputs: the barcode, the coffee name and a new maker's name.
     expect([...readFileSync(join(ADMIN_DIR, 'src/views/coffee-form.ts'), 'utf8').matchAll(/el\('input', \{[^}]*name: '(\w+)'/g)].map((m) => m[1])).toEqual(['barcode', 'name', 'new_maker']);
+    // And the contributor code of the Contributors view, an id of a fixed pattern.
+    expect([...readFileSync(join(ADMIN_DIR, 'src/views/contributors.ts'), 'utf8').matchAll(/el\('input', \{[^}]*name: '(\w+)'/g)].map((m) => m[1])).toEqual(['contributor_code']);
     // The other input is the camera: a file input (ADR 0088 point 3), made with a fixed type.
     expect(js).toMatch(/\{type:"file",accept:"image\/\*",capture:"environment"/);
-    expect(js.match(/type:"text"/g)).toHaveLength(3);
+    expect(js.match(/type:"text"/g)).toHaveLength(4);
     expect(js).not.toMatch(/type:"(?:search|number|email|tel|url|password)"/);
     expect(js).not.toMatch(/\.\.\.\{type:/);
   });

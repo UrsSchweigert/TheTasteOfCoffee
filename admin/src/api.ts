@@ -975,7 +975,8 @@ export const FEEDBACK_MAX = 1000;
 const APP_VERSION = /^[0-9]{1,3}(\.[0-9]{1,3}){0,2}$/;
 const COUNTRY_CODE = /^[a-z]{2}$/;
 const COFFEEDB_ROASTER_URL = /^https:\/\/coffeedb\.pro\/roasters\/[a-z0-9-]{1,120}$/;
-const CONTRIBUTOR_CODE = /^[0-9A-HJKMNP-TV-Z]{10}$/;
+/** The contract's ContributorCode pattern. */
+export const CONTRIBUTOR_CODE = /^[0-9A-HJKMNP-TV-Z]{10}$/;
 const BARCODE = /^[0-9]{12,13}$/;
 /** The closed list of the contract's ContributionState, in the order the contract has it. */
 export const CONTRIBUTION_STATES: readonly string[] = ['pending', 'accepted', 'rejected'];
@@ -1191,6 +1192,54 @@ export function parseUnverifiedBeanPage(value: unknown): Page<AdminUnverifiedBea
   return parseItemsPage(value, parseUnverifiedBean);
 }
 
+// ---- Trusted contributors (ADR 0069 point 4): named by their code, never by account ----
+
+export interface AdminContributor {
+  readonly contributor_code: string;
+  readonly since: string;
+  readonly publication_consent: boolean;
+  readonly pending: number;
+}
+
+export interface AdminContributorState {
+  readonly contributor_code: string;
+  readonly contributor: boolean;
+  readonly since?: string;
+  readonly publication_consent: boolean;
+  readonly pending: number;
+}
+
+export interface ContributorChange {
+  readonly contributor_code: string;
+  readonly grant: boolean;
+  readonly reason_id: string;
+}
+
+const isCode = (v: unknown): v is string => typeof v === 'string' && CONTRIBUTOR_CODE.test(v);
+
+function parseContributor(value: unknown): AdminContributor | undefined {
+  if (!isObj(value) || !only(value, ['contributor_code', 'since', 'publication_consent', 'pending'])) return undefined;
+  if (!isCode(value.contributor_code) || !isTime(value.since) || typeof value.publication_consent !== 'boolean' || !isCount(value.pending)) return undefined;
+  return { contributor_code: value.contributor_code, since: value.since, publication_consent: value.publication_consent, pending: value.pending };
+}
+
+export function parseContributorPage(value: unknown): Page<AdminContributor> | undefined {
+  return parseItemsPage(value, parseContributor);
+}
+
+export function parseContributorState(value: unknown): AdminContributorState | undefined {
+  if (!isObj(value) || !only(value, ['contributor_code', 'contributor', 'since', 'publication_consent', 'pending'])) return undefined;
+  if (!isCode(value.contributor_code) || typeof value.contributor !== 'boolean' || typeof value.publication_consent !== 'boolean' || !isCount(value.pending)) return undefined;
+  if (value.since !== undefined && !isTime(value.since)) return undefined;
+  return {
+    contributor_code: value.contributor_code,
+    contributor: value.contributor,
+    publication_consent: value.publication_consent,
+    pending: value.pending,
+    ...(typeof value.since === 'string' ? { since: value.since } : {}),
+  };
+}
+
 export class AdminApi {
   private readonly fetchFn: typeof fetch;
   private readonly token: string;
@@ -1325,6 +1374,30 @@ export class AdminApi {
 
   public unverifiedBeans(cursor?: string): Promise<ReadResult<Page<AdminUnverifiedBean>>> {
     return this.get('/admin/unverified_beans', cursor === undefined ? {} : { cursor }, parseUnverifiedBeanPage);
+  }
+
+  /** The accounts with the contributor role, by code. 404 means the route is not on this server. */
+  public contributors(cursor?: string): Promise<ReadResult<Page<AdminContributor>>> {
+    return this.get('/admin/contributors', cursor === undefined ? {} : { cursor }, parseContributorPage, true);
+  }
+
+  /** One code's role and consent. The code is checked against the contract's pattern first. */
+  public contributor(code: string): Promise<ReadResult<AdminContributorState>> {
+    if (!CONTRIBUTOR_CODE.test(code)) return Promise.resolve({ kind: 'error' });
+    return this.get(`/admin/contributors/${code}`, {}, parseContributorState, true);
+  }
+
+  public dryRunContributor(change: ContributorChange): Promise<WriteResult<DryRun>> {
+    return this.send('POST', '/admin/contributors/dry_run', { contributor_code: change.contributor_code, grant: change.grant, reason_id: change.reason_id }, parseDryRun);
+  }
+
+  public setContributor(change: ContributorChange, confirmationId: string): Promise<WriteResult<Applied>> {
+    return this.send(
+      'POST',
+      '/admin/contributors',
+      { contributor_code: change.contributor_code, grant: change.grant, reason_id: change.reason_id, confirmation_id: confirmationId },
+      parseApplied,
+    );
   }
 
   public shelfStats(cursor?: string): Promise<ReadResult<ShelfStatsPage>> {
