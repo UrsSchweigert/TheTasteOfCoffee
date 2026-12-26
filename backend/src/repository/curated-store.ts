@@ -293,7 +293,8 @@ function textOf(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-function byName<T extends { readonly name: string }>(idOf: (item: T) => string): (a: T, b: T) => number {
+/** A to Z by the locale-independent normalised name, then by id: the order of the admin lists and of the app's browse lists. */
+export function byName<T extends { readonly name: string }>(idOf: (item: T) => string): (a: T, b: T) => number {
   const key = (name: string): string => name.normalize('NFC').toLocaleLowerCase('en');
   return (a, b) => {
     const left = key(a.name);

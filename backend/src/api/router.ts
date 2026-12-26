@@ -15,10 +15,10 @@
 // route without a token, PUBLIC_ROUTES: matched before the caller is read, the authorizer is never used;
 // Apple's signature is the check).
 //
-// The routes themselves are in routes/, one module per group (user-resources, beans, catalogue, photos,
+// The routes themselves are in routes/, one module per group (user-resources, beans, catalogue, curated, photos,
 // community, placement, subscription, coach, contributor; the feedback route is in feedback.ts); this file holds the
 // dependencies, the account group (profile, export, account deletion: the one place that knows the coach review
-// port) and the assembly of the table. Order of the table: shelf, brews, recipes, beans, catalogue, photos, account,
+// port) and the assembly of the table. Order of the table: shelf, brews, recipes, beans, catalogue, curated, photos, account,
 // community, feedback, placement, subscription, coach, contributor.
 //
 // The route shape, the one matcher and the input guards (`guard: 'bare' | 'no_query'`) are in
@@ -70,6 +70,9 @@
 // never fails because of CoffeeDB. Their answers are
 // `Cache-Control: private, no-store`.
 //
+// GET /curated_makers and GET /curated_makers/{maker_id}/coffees (routes/curated.ts, curated-find.ts, ADR 0069 point 3):
+// free, no sharing answers needed (a catalogue read, ADR 0120 point 7), the same for every caller.
+//
 // GET /catalogue_daily, "New today" (catalogue-daily.ts, ADR 0073): paid, the
 // same up to three coffees for every caller on a UTC day; the caller is not read.
 //
@@ -119,6 +122,7 @@ import type { FeedbackConfig } from './feedback.ts';
 import type { PlacementConfig, PlacementStore } from './placement-events.ts';
 import type { SubscriptionConfig, SubscriptionStore } from './subscription.ts';
 import type { CoffeeDbDependencies } from './catalogue-coffees.ts';
+import type { CuratedBrowse } from './curated-find.ts';
 import { fingerprintFields } from '../log/fingerprint.ts';
 import { ENTITLEMENT_REQUIRED, requirePaid } from './paid.ts';
 import { CONSENT_REQUIRED, requireSharingConsent } from './consent.ts';
@@ -140,6 +144,7 @@ import type { ApiStore } from './resources.ts';
 import { beanRoutes } from './routes/beans.ts';
 import { catalogueRoutes } from './routes/catalogue.ts';
 import { coachRoutes } from './routes/coach.ts';
+import { curatedRoutes } from './routes/curated.ts';
 import { communityRoutes, rankingRoutes, shelfCommunityRoutes } from './routes/community.ts';
 import { contributorRoutes } from './routes/contributor.ts';
 import type { ContributorDependencies } from './contributions.ts';
@@ -200,6 +205,8 @@ export interface ApiDependencies {
   readonly catalogueImages?: CatalogueImageStore;
   /** The picture service of CoffeeDB coffees: the switch, the way back, the bucket and the fetch. Absent: pictures are off (the route is 404). */
   readonly pictures?: PictureService;
+  /** The published curated coffees, for the browse lists without a barcode (ADR 0069 point 3). Absent: both routes answer 500. */
+  readonly curated?: CuratedBrowse;
   /** The published tutorials and their switch (ADR 0092). Absent: GET /tutorials answers `available: false`. */
   readonly tutorials?: TutorialsDependencies;
   /**
@@ -474,6 +481,7 @@ export const ROUTES: readonly Route[] = ([
   ...routesOf(recipeResource),
   ...beanRoutes(),
   ...catalogueRoutes(),
+  ...curatedRoutes(),
   ...photoRoutes(),
   ...accountRoutes,
   ...communityRoutes(),

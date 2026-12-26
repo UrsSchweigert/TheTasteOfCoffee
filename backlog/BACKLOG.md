@@ -1422,18 +1422,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 - acceptance:
   - The owner approves the deploy and creates the operator login (human; a `human` issue is opened when it is actionable). Prod is not touched.
 
-### M8-T14 Backend: find a curated coffee without a barcode
-- status: todo
-- owner: backend-engineer
-- batch: server-2
-- depends: M8-T9
-- implements: M8-T1's ADR (the gap of `docs/design/m7-review-2026-12-04.md`); ADR 0013 (signed cursor); CLAUDE.md invariant 1
-- acceptance:
-  - The app route that M8-T1 defines answers published curated entries only, picked from lists with no typed search, paged with the signed cursor, in the order M8-T1 states (test).
-  - A picked entry's bean id goes on a bag through the existing shelf route (test).
-  - If M8-T1's contract has no such route, this task stops and a contract task (contract-keeper, stands alone) comes first.
-  - Tests: `backend/test/api/curated-find.test.ts`.
-
 ### M8-T15 Infra: routes and permissions of the own database
 - status: todo
 - owner: infra-engineer

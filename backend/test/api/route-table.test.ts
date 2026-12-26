@@ -91,10 +91,9 @@ for (const [path, item] of Object.entries(contract.paths)) {
   for (const [verb, operation] of Object.entries(item)) if (VERBS.has(verb)) declared.set(`${verb.toUpperCase()} ${path}`, operation);
 }
 
-/** Routes served by other Lambdas or not built yet (their own routers and tests): the health check and the M8 routes. */
+/** Routes served by other Lambdas or not built yet (their own routers and tests): the health check and the offers, deals and lists routes. */
 const NOT_SERVED_HERE = (path: string): boolean =>
   path === '/health' ||
-  path.startsWith('/curated_makers') ||
   // The offers routes are in the contract (0.48.0) but not served yet; the tasks that serve them drop these three lines.
   path === '/offers/status' ||
   path === '/deals' ||
