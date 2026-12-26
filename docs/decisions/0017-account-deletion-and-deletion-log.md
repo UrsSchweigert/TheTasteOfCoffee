@@ -70,3 +70,12 @@ An access token stays valid for up to 60 minutes after `AdminDeleteUser`, and th
 - Cost: a write that used to be a single put or update is now a transaction (double the write units) plus the `ConditionCheck` read. Pay-per-use, and negligible at the expected volume (docs/06).
 - A completion of a label photo that races the deletion and loses deletes the `labels/` and `uploads/` copies it wrote, and answers 500 if it cannot, so nothing of the user survives (found in the M1-T6 review).
 - The app's side (M2-T31) is ADR 0031: it never signs out or discards tokens before the 204, retries until it gets one, stops sending anything else once the deletion started, and when the token cannot be refreshed asks for a new sign-in; the same account goes on, and a different account (a new, empty one if Cognito had already deleted the user, or another Apple ID) is deleted only after the user's explicit tap. A tombstone 401 seen by sync signs out with the note "this account was deleted or its sign-in ended".
+
+## Addendum of 2026-12-26: withdrawals of contributor submissions are logged too
+
+Decided by the lead (ADR 0014). A table restore would also bring back what a trusted contributor who kept the account had withdrawn (one submission, or the publication consent with all of them).
+
+- The same bucket and prefix take a second kind of entry, ids only: `{ "kind": "contribution_withdrawal", "sub", "contribution_ids", "deleted_at" }`, and for the consent also `"consent_withdrawn": true` and `contributor_code`. An account deletion entry keeps its shape and has no `kind`. A replay must never delete the account for a withdrawal (`docs/design/restore-drill.md`, section d).
+- Every accepted consent withdrawal is logged, also one with no submission: a repeat after a failed write cannot tell that the consent had been given.
+- A failed write is treated as for account deletion: 500, the app repeats, and the ids stay findable until the entry is written. The entry is written after the submissions with their typed text are deleted and before the photos and pointers go. Without a usable log bucket the route is 500 before anything changes.
+- No new resource or grant: the API role already has `s3:PutObject` on `entries/*`. Entries expire after 400 days like the others.

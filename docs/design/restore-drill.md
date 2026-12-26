@@ -198,9 +198,15 @@ Expected: counts equal; the test user's items present; c4 returns 0 on the impor
 
 ### d) Deletion-log replay (ADR 0017)
 
-The deletion log is `s3://$DELLOG/entries/<ulid>.json`, `{ "sub", "photo_ids", "deleted_at" }`, plus `contribution_ids` (the
-account had submissions as a trusted contributor) and `contributor_code` (it had a contributor code), outside the table so a restore
-does not lose it. After a restore, every account deleted after the restore point must be deleted again before the table is used.
+The deletion log is `s3://$DELLOG/entries/<ulid>.json`, outside the table so a restore does not lose it. It has two kinds of entry:
+
+- **account deletion** (no `kind`): `{ "sub", "photo_ids", "deleted_at" }`, plus `contribution_ids` (the account had submissions
+  as a trusted contributor) and `contributor_code` (it had a contributor code);
+- **withdrawal** by an account that stays (`"kind": "contribution_withdrawal"`): `{ "kind", "sub", "contribution_ids",
+  "deleted_at" }`, and for a withdrawal of the publication consent also `"consent_withdrawn": true` and `contributor_code`.
+
+After a restore, every account deletion and withdrawal made after the restore point must be applied again before the table is
+used. **Read `kind` first: never delete the account of a withdrawal entry.**
 
 Proof that it works. This needs one account that was deleted AFTER the restore point:
 
@@ -215,12 +221,13 @@ aws s3api list-objects-v2 --bucket "$DELLOG" --prefix entries/ \
   --query "Contents[?LastModified>'<restore time, ISO>'].Key" --output text
 ```
 
-3. For each key: read `sub`, query the RESTORED table for `USER#<sub>`, and expect a non-zero count (the deleted user came
+3. For each key: print the entry and look at `kind`. A withdrawal entry goes to step 3a. For an account deletion (no `kind`):
+   read `sub`, query the RESTORED table for `USER#<sub>`, and expect a non-zero count (the deleted user came
    back with the restore). Delete that partition, in the restored table only (`guard "$T" &&` on the same line), with `batch-write-item`
    in pages of 25 keys, as `DELETE /account` does (ADR 0017 point 3.3), then query again:
 
 ```bash
-aws s3 cp s3://$DELLOG/entries/<ulid>.json - | cat       # sub, deleted_at
+aws s3 cp s3://$DELLOG/entries/<ulid>.json - | cat       # kind (withdrawal only), sub, deleted_at
 aws dynamodb query --table-name "$T" --key-condition-expression 'pk = :p' \
   --expression-attribute-values '{":p":{"S":"USER#<sub>"}}' --projection-expression 'pk, sk' --output json > "$SCRATCH/keys.json"   # SCRATCH: a session scratch folder outside the repo
 echo "about to delete items of $T"      # print the table name first
@@ -245,8 +252,8 @@ aws dynamodb query --table-name "$T" --key-condition-expression 'pk = :p' \
 guard "$T" && aws dynamodb delete-item --table-name "$T" --key '{"pk":{"S":"CONTRIBUTOR#<code>"},"sk":{"S":"META"}}'
 ```
 
-   - submissions the person had already withdrawn before deleting the account are not in the entry, but a restore to an earlier
-     point brings them back. Find them by the code, expect none after deleting what is listed:
+   - submissions withdrawn before the account was deleted have withdrawal entries of their own (step 3a). As a check, scan
+     by the code and expect none after deleting what is listed:
 
 ```bash
 aws dynamodb scan --table-name "$T" --filter-expression 'begins_with(pk, :c) AND contributorCode = :code' \
@@ -254,9 +261,34 @@ aws dynamodb scan --table-name "$T" --filter-expression 'begins_with(pk, :c) AND
 ```
 
      The scan finds the `META` items; delete every item of each `pk` it prints.
-   - not covered: submissions withdrawn, and publication consent withdrawn, by a person who kept the account come back with a
-     restore to an earlier point, because only account deletions are logged.
-4. Pass criteria: before the replay the count for `USER#<sub>` is above 0, after it is exactly 0, and the entry is still in the log bucket.
+
+3a. A withdrawal entry (`"kind": "contribution_withdrawal"`). The account stays. In the restored table only:
+
+   - for each id in `contribution_ids`, delete every item of `CONTRIBUTION#<id>` (`META` and `PHOTO#`; query by `pk`), and the
+     account's pointer:
+
+```bash
+aws dynamodb query --table-name "$T" --key-condition-expression 'pk = :p' \
+  --expression-attribute-values '{":p":{"S":"CONTRIBUTION#<id>"}}' --projection-expression 'pk, sk' --output json
+guard "$T" && aws dynamodb delete-item --table-name "$T" --key '{"pk":{"S":"CONTRIBUTION#<id>"},"sk":{"S":"<sk from the query>"}}'
+guard "$T" && aws dynamodb delete-item --table-name "$T" --key '{"pk":{"S":"USER#<sub>"},"sk":{"S":"CONTRIBUTION#<id>"}}'
+```
+
+   - with `consent_withdrawn`, set the publication consent back to false. A `ConditionalCheckFailedException` means the account
+     has no such item in the copy (also after its account deletion was replayed) and needs nothing:
+
+```bash
+guard "$T" && aws dynamodb update-item --table-name "$T" --key '{"pk":{"S":"USER#<sub>"},"sk":{"S":"CONTRIBUTOR"}}' \
+  --update-expression 'SET publicationConsent = :false REMOVE consentGivenAt' --condition-expression 'attribute_exists(pk)' \
+  --expression-attribute-values '{":false":{"BOOL":false}}'
+```
+
+   A consent the person gave again after the withdrawal is set to false too; the app asks for it again. The photos are not in
+   the table and were deleted from the bucket, which a table restore does not bring back.
+
+4. Pass criteria: for an account deletion, the count for `USER#<sub>` is above 0 before the replay and exactly 0 after it; for a
+   withdrawal, no item of the listed `CONTRIBUTION#<id>` and no pointer to it is left, the account's other items are unchanged,
+   and `publicationConsent` is false where the entry says so. The entry is still in the log bucket.
    No replay tool exists yet. If the drill shows the manual steps are too slow or error-prone, the lead opens a task for a
    `scripts/ops/replay-deletion-log.mjs` (dry run first, restored-table names only); it is out of scope here.
 5. After a restore, the community aggregates are rebuilt by the next nightly run (ADR 0035); the drill does not run it on the restored table.

@@ -37,6 +37,16 @@ describe('deletion log', () => {
     expect(() => deletionLogBody({ ...entry, contributor_code: 'a name' })).toThrow(InvalidDeletionLogEntryError);
   });
 
+  it('holds a withdrawal as its own kind, with the flag and the code of a consent withdrawal', () => {
+    const single = { kind: 'contribution_withdrawal' as const, sub: SUB, contribution_ids: [ENTRY], deleted_at: '2026-11-25T12:00:00.000Z' };
+    expect(JSON.parse(deletionLogBody(single))).toEqual(single);
+    const consent = { ...single, contribution_ids: [], consent_withdrawn: true as const, contributor_code: '0123456789' };
+    expect(JSON.parse(deletionLogBody(consent))).toEqual(consent);
+    expect(() => deletionLogBody({ ...single, contribution_ids: ['a name'] })).toThrow(InvalidDeletionLogEntryError);
+    expect(() => deletionLogBody({ ...consent, contributor_code: 'a name' })).toThrow(InvalidDeletionLogEntryError);
+    expect(() => deletionLogBody({ ...single, sub: 'someone' })).toThrow(InvalidDeletionLogEntryError);
+  });
+
   it('a fresh ULID per entry, never derived from the user', async () => {
     const bucket = new VersionedBucket(LOG_BUCKET);
     const log = s3DeletionLogStore(bucket.client, LOG_BUCKET);

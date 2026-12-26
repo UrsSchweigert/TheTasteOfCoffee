@@ -5,7 +5,8 @@
 // Both lists are cut from the published curated groups on the beans (CuratedBrowseStore.listPublishedBeans), so a draft is
 // never listed. They are A to Z by the normalised name, then by id. The signed cursor holds only the id of the last
 // item of a page, never a name (curated text must not come back in a request). If that item has left the list since
-// (unpublished or blocked), the next page starts after the place its stored name gives it.
+// (unpublished or blocked), the next page starts after the place its published name gives it; an unpublished coffee has
+// none left, so its entry's name is taken.
 import { byName } from '../repository/curated-store.ts';
 import type { CuratedBrowseStore } from '../repository/curated-browse.ts';
 import type { UserId } from '../auth/user-id.ts';
@@ -15,7 +16,7 @@ import { InvalidCursorError } from '../repository/index.ts';
 import type { CursorList, CursorSigner } from './cursor.ts';
 
 /** The part of the curated store the browse lists read. */
-export type CuratedBrowse = Pick<CuratedBrowseStore, 'listPublishedBeans' | 'getMaker' | 'getEntry'>;
+export type CuratedBrowse = Pick<CuratedBrowseStore, 'listPublishedBeans' | 'getMaker' | 'getEntry' | 'publishedName'>;
 
 export const CURATED_LIST_QUERY = ['cursor', 'limit'] as const;
 
@@ -81,6 +82,6 @@ export async function listCuratedMakerCoffees(store: CuratedBrowse, makerId: str
     if (bean.curated?.maker_id === makerId) rows.push({ id: bean.bean_id, name: bean.curated.name, bean });
   }
   if (rows.length === 0) return undefined;
-  const page = await pageOf(list, request, last, rows, async (id) => (await store.getEntry(id))?.name);
+  const page = await pageOf(list, request, last, rows, async (id) => (await store.publishedName(id)) ?? (await store.getEntry(id))?.name);
   return { items: page.rows.map((row) => row.bean), ...(page.next_cursor === undefined ? {} : { next_cursor: page.next_cursor }) };
 }

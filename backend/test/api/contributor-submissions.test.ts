@@ -2,6 +2,7 @@
 // table, with a versioned bucket fake for the photos. Who may submit, what is stored, that nothing reaches another account,
 // the photos, the withdrawal, the consent withdrawal and the caps.
 import { describe, expect, it, vi } from 'vitest';
+import type { DeletionLogEntry } from '../../src/account/deletion-log.ts';
 import { auditFailureLine, createAudit } from '../../src/audit/writer.ts';
 import type { Audit, AuditRecord } from '../../src/audit/writer.ts';
 import { s3AdminPhotoStore } from '../../src/images/admin-photo-store.ts';
@@ -32,6 +33,9 @@ const JPEG = Uint8Array.from([
 interface World extends Harness {
   readonly table: CuratedTable;
   readonly bucket: VersionedBucket;
+  readonly logged: DeletionLogEntry[];
+  /** While set, every write of the deletion log fails. */
+  readonly logFails: { now: boolean };
 }
 
 function world(overrides: { readonly audit?: Audit } = {}): World {
@@ -59,10 +63,19 @@ function world(overrides: { readonly audit?: Audit } = {}): World {
     putContribution: (photoId: string, jpeg: Uint8Array) => real.putContribution(photoId, jpeg),
   };
   const store = new FakeStore();
-  const contributors = contributorDeps({ table, uploads, deletion: s3PhotoDeletionStore(bucket.client, BUCKET), now: () => store.now });
+  const logged: DeletionLogEntry[] = [];
+  const logFails = { now: false };
+  const deletionLog = {
+    append: (entry: DeletionLogEntry) => {
+      if (logFails.now) return Promise.reject(new Error('the log is down'));
+      logged.push(entry);
+      return Promise.resolve();
+    },
+  };
+  const contributors = contributorDeps({ table, uploads, deletion: s3PhotoDeletionStore(bucket.client, BUCKET), deletionLog, now: () => store.now });
   const h = harness({ store, contributors, labelPhotos: { store: real }, ...overrides });
   table.put(beanDoc(BEAN_A)).put(makerDoc(MAKER_X, 'Roast Works'));
-  return { ...h, table, bucket };
+  return { ...h, table, bucket, logged, logFails };
 }
 
 /** The caller with the role (as an admin's write leaves it) and the consent. */
@@ -494,6 +507,95 @@ describe('withdrawal', () => {
     expect((await withdraw()).status).toBe(200);
     expect(submissionKeys(w)).toEqual([]);
     expect(objects(w, photoId)).toBe(0);
+  });
+});
+
+describe('the deletion log of a withdrawal', () => {
+  const consent = (w: World, value: boolean): Promise<Response> => w.call('PUT', '/contributor/consent', { json: { publication_consent: value } });
+
+  it('of one submission holds the account, the id and the time only', async () => {
+    const w = world();
+    await contributor(w);
+    const contributionId = idOf(await submit(w));
+    await addPhoto(w, contributionId);
+    expect((await w.call('DELETE', `/contributions/${contributionId}`)).status).toBe(204);
+    expect(w.logged).toEqual([{ kind: 'contribution_withdrawal', sub: ALICE_SUB, contribution_ids: [contributionId], deleted_at: expect.any(String) as unknown }]);
+  });
+
+  it('is not written for a refused withdrawal', async () => {
+    const w = world();
+    await contributor(w);
+    const contributionId = idOf(await submit(w));
+    expect((await w.call('DELETE', `/contributions/${contributionId}`, { sub: BOB_SUB })).status).toBe(404);
+    await reject(w, contributionId);
+    expect((await w.call('DELETE', `/contributions/${contributionId}`)).status).toBe(409);
+    expect((await consent(w, true)).status).toBe(200);
+    expect(w.logged).toEqual([]);
+  });
+
+  it('that cannot be written is 500 with the text gone, and the repeat finishes and logs', async () => {
+    const w = world();
+    await contributor(w);
+    const contributionId = idOf(await submit(w));
+    const { photoId } = await addPhoto(w, contributionId);
+    w.logFails.now = true;
+    expect((await w.call('DELETE', `/contributions/${contributionId}`)).status).toBe(500);
+    expect(submissionKeys(w).filter((key) => key.endsWith('| META'))).toEqual([]);
+    expect(w.table.get(`USER#${ALICE_SUB}`, `CONTRIBUTION#${contributionId}`)?.withdrawn).toBe(true);
+    w.logFails.now = false;
+    expect((await w.call('DELETE', `/contributions/${contributionId}`)).status).toBe(204);
+    expect(objects(w, photoId)).toBe(0);
+    expect(w.logged.map((entry) => entry.contribution_ids)).toEqual([[contributionId]]);
+  });
+
+  it('of the consent holds every submission, the code and the flag', async () => {
+    const w = world();
+    const code = await contributor(w);
+    const first = idOf(await submit(w));
+    await reject(w, first);
+    w.store.now = new Date(w.store.now.getTime() + 1000);
+    const second = idOf(await submit(w));
+    expect((await consent(w, false)).status).toBe(200);
+    expect(w.logged).toEqual([
+      { kind: 'contribution_withdrawal', sub: ALICE_SUB, contribution_ids: [first, second], deleted_at: expect.any(String) as unknown, consent_withdrawn: true, contributor_code: code },
+    ]);
+  });
+
+  it('of the consent without any submission is written too, also after a failed write', async () => {
+    const w = world();
+    const code = await contributor(w);
+    w.logFails.now = true;
+    expect((await consent(w, false)).status).toBe(500);
+    // The withdrawal itself holds: nothing new is accepted.
+    expect((await submit(w)).status).toBe(403);
+    w.logFails.now = false;
+    expect((await consent(w, false)).status).toBe(200);
+    expect(w.logged).toEqual([expect.objectContaining({ contribution_ids: [], consent_withdrawn: true, contributor_code: code })]);
+  });
+
+  it('that cannot be written keeps every pointer of a consent withdrawal for the repeat', async () => {
+    const w = world();
+    await contributor(w);
+    const contributionId = idOf(await submit(w));
+    const { photoId } = await addPhoto(w, contributionId);
+    w.logFails.now = true;
+    expect((await consent(w, false)).status).toBe(500);
+    w.logFails.now = false;
+    expect((await consent(w, false)).status).toBe(200);
+    expect(objects(w, photoId)).toBe(0);
+    expect(w.logged.map((entry) => entry.contribution_ids)).toEqual([[contributionId]]);
+  });
+
+  it('without a deletion log bucket, a withdrawal is 500 and changes nothing', async () => {
+    const w = world();
+    await contributor(w);
+    const contributionId = idOf(await submit(w));
+    const before = w.table.keys('');
+    const bare = harness({ store: w.store, contributors: { ...contributorDeps({ table: w.table, uploads: undefined, deletion: undefined }), deletionLog: undefined } });
+    expect((await bare.call('DELETE', `/contributions/${contributionId}`)).status).toBe(500);
+    expect((await bare.call('PUT', '/contributor/consent', { json: { publication_consent: false } })).status).toBe(500);
+    expect(w.table.keys('')).toEqual(before);
+    expect(w.table.get(`USER#${ALICE_SUB}`, 'CONTRIBUTOR')?.publicationConsent).toBe(true);
   });
 });
 
