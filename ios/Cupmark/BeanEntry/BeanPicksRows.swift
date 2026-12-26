@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The picks that describe a coffee (origin, species, process, variety, roast level), all optional and all from the
-/// vocabulary: the rows of the describe screen (M2-T22), used by a contributor's entry too. Goes inside a `Section`.
+/// vocabulary: the rows of the describe screen, used by a contributor's entry too. Goes inside a `Section`.
 struct BeanPicksRows: View {
     @Binding var picks: API.BeanAttributes
     let vocabulary: VocabularyStore
