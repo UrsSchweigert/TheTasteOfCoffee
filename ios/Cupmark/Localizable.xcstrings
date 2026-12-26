@@ -2575,6 +2575,96 @@
         }
       }
     },
+    "curated.pick.entry" : {
+      "comment" : "Button of the add flow for a bag without a barcode when only the Mokiva database has coffees.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Barcode? Kaffee finden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No barcode? Find the coffee"
+          }
+        }
+      }
+    },
+    "curated.pick.entry.hint" : {
+      "comment" : "VoiceOver hint of that button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wählt Rösterei und Kaffee aus der Mokiva-Datenbank."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picks the roaster and the coffee from the Mokiva database."
+          }
+        }
+      }
+    },
+    "curated.pick.no_coffees" : {
+      "comment" : "A roaster of the Mokiva database has no coffee to show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diese Rösterei sind keine Kaffees gelistet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No coffees are listed for this roaster."
+          }
+        }
+      }
+    },
+    "curated.pick.section" : {
+      "comment" : "Heading of the roasters of the Mokiva database above the countries.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffees in unserer Datenbank"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffees in our database"
+          }
+        }
+      }
+    },
+    "curated.pick.title" : {
+      "comment" : "Title of the list of roasters when only the Mokiva database has coffees.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffee finden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find the Coffee"
+          }
+        }
+      }
+    },
     "curated.report" : {
       "comment" : "Button on the bag screen of a coffee from the Mokiva database: opens the feedback screen to report a wrong entry (ADR 0069 point 9).",
       "extractionState" : "manual",

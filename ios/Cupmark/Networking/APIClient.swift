@@ -539,6 +539,14 @@ final class APIClient: Sendable {
         return try decode(API.CuratedMakerPage.self, from: data)
     }
 
+    /// `GET /curated_makers/{maker_id}/coffees`, one page of the maker's published coffees, A to Z. `notFound` for a
+    /// maker without one.
+    func listCuratedMakerCoffees(_ makerID: ResourceID, cursor: API.Cursor? = nil) async throws -> API.CuratedCoffeePage {
+        let query = try pageQuery(cursor: cursor, limit: nil)
+        let data = try await send(.listCuratedMakerCoffees, path: ["maker_id": makerID], query: query)
+        return try decode(API.CuratedCoffeePage.self, from: data)
+    }
+
     // MARK: - Coach
 
     /// `GET /coach/status` (ADR 0078 addendum section 1). A person without paid access gets `entitlementRequired`. The

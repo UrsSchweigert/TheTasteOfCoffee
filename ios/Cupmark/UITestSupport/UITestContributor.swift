@@ -2,6 +2,36 @@
 import Foundation
 import os
 
+/// `-CupmarkUITestCurated`: the stub lists one made-up curated maker with one coffee, so the add flow offers the pick
+/// without a barcode. Without it the routes answer 503, as every unknown request.
+enum UITestCurated {
+    static let argument = "-CupmarkUITestCurated"
+    static let makerID = "01JD00000000000000000000M7"
+
+    static func answer(method: String, path: String) -> (status: Int, body: Data)? {
+        guard method == "GET", ProcessInfo.processInfo.arguments.contains(argument) else {
+            return nil
+        }
+        if path == "/curated_makers" {
+            return encoded(API.CuratedMakerPage(items: [API.CuratedMaker(makerId: makerID, name: "Cupmark Curated Roastery")]))
+        }
+        if path == "/curated_makers/\(makerID)/coffees" {
+            var bean = UITestFixtures.catalogueBean()
+            bean.openFoodFacts = nil
+            bean.curated = API.BeanCurated(name: "Cupmark Curated Lot", makerId: makerID, maker: "Cupmark Curated Roastery", revision: 1)
+            return encoded(API.CuratedCoffeePage(items: [bean]))
+        }
+        return nil
+    }
+
+    private static func encoded<Value: Encodable>(_ value: Value) -> (status: Int, body: Data) {
+        guard let body = try? JSONEncoder().encode(value) else {
+            return (500, Data())
+        }
+        return (200, body)
+    }
+}
+
 /// `-CupmarkUITestContributor code|role|ready`: the stub answers the contributor routes. `code` has no role, `role` has
 /// the role and no consent yet, `ready` has both. Without the argument the routes answer 503, as every unknown request.
 /// Nothing is sent anywhere.

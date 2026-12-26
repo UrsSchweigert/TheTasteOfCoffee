@@ -1464,17 +1464,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - A refused stale revision says so and reloads the entry (test).
   - Tests: `admin/test/coffee-entry.test.ts`, including that the form has exactly the two text inputs and that their limits hold.
 
-### M8-T25 iOS: pick a curated coffee without a barcode
-- status: todo
-- owner: ios-engineer
-- batch: ios-1
-- depends: M8-T14, M8-T20
-- implements: M8-T1's ADR (the gap of `docs/design/m7-review-2026-12-04.md`); CLAUDE.md invariant 1
-- acceptance:
-  - One "no barcode" entry in the add flow, not a second one (ADR 0069 point 3): the existing "No barcode? Pick the roaster" entry beside "Describe the coffee instead" gets, on its first screen, a section of curated makers above the CoffeeDB roaster countries when `GET /curated_makers` has any; the entry shows when either source has something and reads "No barcode? Find the coffee" when only curated makers exist. The curated lists come from the routes of M8-T14: picks only, no search field (`.searchable` is refused by the check). The picked coffee goes on a bag through the existing shelf flow.
-  - Lists read the next page as the last row shows; a failure says so with "Try Again"; offline hides the entry (tests).
-  - Tests: `CuratedPickTests`; UI test `CuratedPickUITests.testACoffeeWithoutBarcodeIsPickedAndPutOnABag`. Strings en and de.
-
 ### M8-T26 Dev: deploy the own database server
 - status: todo
 - owner: infra-engineer (run by the Mac lead under ADR 0054)

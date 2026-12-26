@@ -450,6 +450,11 @@ enum L10n {
     static var curatedMaker: LocalizedStringKey { "curated.maker" }
     static var curatedName: LocalizedStringKey { "curated.name" }
     static var curatedNoMakers: LocalizedStringKey { "curated.no_makers" }
+    static var curatedPickEntry: LocalizedStringKey { "curated.pick.entry" }
+    static var curatedPickEntryHint: LocalizedStringKey { "curated.pick.entry.hint" }
+    static var curatedPickNoCoffees: LocalizedStringKey { "curated.pick.no_coffees" }
+    static var curatedPickSection: LocalizedStringKey { "curated.pick.section" }
+    static var curatedPickTitle: LocalizedStringKey { "curated.pick.title" }
     static var curatedReport: LocalizedStringKey { "curated.report" }
     static var curatedReportHint: LocalizedStringKey { "curated.report.hint" }
     static var dialInNextTimeLocked: LocalizedStringKey { "dial_in.next_time.locked" }

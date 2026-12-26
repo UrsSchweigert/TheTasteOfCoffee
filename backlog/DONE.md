@@ -10202,3 +10202,15 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - 403 hides the contributor screens; 400 marks the field; 429 says to try tomorrow; offline says so and keeps what was entered on screen (tests).
   - Tests: `ContributorSubmissionTests` (the body has no string field but the two marked ones and ids); UI test `ContributorUITests.testAContributorSendsAnEntry` with a stubbed API. Strings en and de.
 - note: done 2026-12-26. Entry from the contributor screen: "Scan the Barcode" or "Pick a Bag From Your Shelf" (the only two ways in; no other screen asks for the role). Sent online only; no store, outbox or sync change. No list of own submissions and no withdrawal of a single one in the app.
+
+### M8-T25 iOS: pick a curated coffee without a barcode
+- status: done
+- owner: ios-engineer
+- batch: ios-1
+- depends: M8-T14, M8-T20
+- implements: M8-T1's ADR (the gap of `docs/design/m7-review-2026-12-04.md`); CLAUDE.md invariant 1
+- acceptance:
+  - One "no barcode" entry in the add flow, not a second one (ADR 0069 point 3): the existing "No barcode? Pick the roaster" entry beside "Describe the coffee instead" gets, on its first screen, a section of curated makers above the CoffeeDB roaster countries when `GET /curated_makers` has any; the entry shows when either source has something and reads "No barcode? Find the coffee" when only curated makers exist. The curated lists come from the routes of M8-T14: picks only, no search field (`.searchable` is refused by the check). The picked coffee goes on a bag through the existing shelf flow.
+  - Lists read the next page as the last row shows; a failure says so with "Try Again"; offline hides the entry (tests).
+  - Tests: `CuratedPickTests`; UI test `CuratedPickUITests.testACoffeeWithoutBarcodeIsPickedAndPutOnABag`. Strings en and de.
+- note: done 2026-12-26. The one "no barcode" entry lists curated makers above the CoffeeDB countries (`Catalogue/CuratedCoffeeListScreen.swift`, `Catalogue/CuratedRows.swift`); curated makers alone offer it, also without paid access, as "No barcode? Find the coffee". The picked coffee opens the confirm screen of the add flow. Not behind the lawyer gate.
