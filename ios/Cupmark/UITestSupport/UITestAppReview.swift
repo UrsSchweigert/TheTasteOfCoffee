@@ -1,8 +1,8 @@
 #if DEBUG
 import SwiftUI
 
-/// The "Rate Mokiva" row of Settings (M4-T58) in UI-test launches. Without `-CupmarkUITestAppStoreID` the app has no
-/// App Store id, as in the build settings today, and the row is not shown. With it, a stand-in id gives the row, and
+/// The "Rate Mokiva" row of Settings (M4-T58) in UI-test launches. Without `-CupmarkUITestAppStoreID` the Settings
+/// launch has no App Store id, whatever the build settings say, and the row is not shown. With it, a stand-in id gives the row, and
 /// `UITestOpenedURL` takes the place of the system opener: nothing leaves the app, and the address that would have been
 /// opened shows as a line of text a test can read.
 enum UITestAppReview {

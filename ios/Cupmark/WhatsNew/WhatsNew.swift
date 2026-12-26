@@ -21,7 +21,7 @@ struct WhatsNewRelease: Decodable, Equatable, Sendable {
 
 /// The lines "What's new" shows (M7-T136, M14-T55). They come from one file the build includes,
 /// `WhatsNew/WhatsNewNotes.json`, a list of releases, newest last; the screen shows the newest release in the installed
-/// build. The app's short version stays 0.1.0 while TestFlight builds come and go, so a lookup by version (as before
+/// build. The app's short version stays the same while TestFlight builds come and go, so a lookup by version (as before
 /// M14-T55) showed the first lines at every build. `scripts/check-whats-new.mjs` keeps the file current: on a pull
 /// request that changes the app it fails unless the file changes too (a new line, a new release, or at least the
 /// task's id in the newest release), and it checks the keys, the 2 to 4 lines and both languages. Plain words only (no

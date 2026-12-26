@@ -67,8 +67,8 @@ struct ReviewAskSetting: @unchecked Sendable {
 }
 
 /// The page where a person writes a review in the App Store (M4-T58): `CUPMARK_APP_STORE_ID` of `Config/*.xcconfig`,
-/// through `CupmarkAppStoreID` of `Config/Info.plist`. Only digits count. Empty until the app has an App Store id; the
-/// "Rate" row in Settings is then not shown, so it never points to a page that does not exist.
+/// through `CupmarkAppStoreID` of `Config/Info.plist`. Only digits count. Without an id the
+/// "Rate" row in Settings is not shown, so it never points to a page without an app.
 enum AppStoreReviewLink {
     static let key = "CupmarkAppStoreID"
 
@@ -89,7 +89,7 @@ private struct AppStoreReviewURLKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// The App Store's write-review page; nil while the app has no App Store id. A UI-test launch sets one.
+    /// The App Store's write-review page; nil while the build has no App Store id. A UI-test launch sets its own.
     var appStoreReviewURL: URL? {
         get { self[AppStoreReviewURLKey.self] }
         set { self[AppStoreReviewURLKey.self] = newValue }

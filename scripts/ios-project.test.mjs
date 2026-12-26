@@ -30,6 +30,12 @@ test('check-xcode-project: the committed project and scheme are consistent', () 
   assert.deepEqual(xcodeProject.checkXcodeProject(projectText(), schemeText()), []);
 });
 
+test('every MARKETING_VERSION of the project is the store version', () => {
+  const versions = [...projectText().matchAll(/MARKETING_VERSION = ([^;]+);/g)].map((match) => match[1]);
+  assert.ok(versions.length > 0, 'the project sets a version');
+  assert.deepEqual([...new Set(versions)], ['1.0'], 'all targets and configurations have one version');
+});
+
 // M12-T21: the dial-in rules are a bundled resource, like the reference recipes, and the CI path list names the file.
 test('the app bundles the dial-in rules, the phrases cover every change id of the file, and CI watches the file', () => {
   const project = xcodeProject.parsePbxproj(projectText());

@@ -396,7 +396,7 @@ struct SettingsScreen: View {
     }
 
     /// "Rate Mokiva" (M4-T58): for everyone, so the store does not only hear from happy people. Opens the App Store's
-    /// write-review page; nothing is sent to our API. Left out while the app has no App Store id.
+    /// write-review page; nothing is sent to our API. Left out while the build has no App Store id.
     @ViewBuilder
     private var rateAppRows: some View {
         if let appStoreReviewURL {

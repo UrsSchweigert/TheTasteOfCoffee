@@ -422,24 +422,6 @@ Order: M6-T4 (contract, done), M6-T5 and M6-T6 (backend, infra), then the iOS ta
   - A built app's `CupmarkPrivacyURL` is the site's privacy page and `CupmarkTermsURL` its terms page, both https and different from each other; a test on the built Info.plist values (or the build script) shows it, and neither names the old page.
   - A missing or non-https value in a Release archive fails the build (test of the script), so a store build never ships rows without a link.
 
-### M6-T8 iOS: the version number of the first store release
-- status: todo
-- owner: ios-engineer
-- depends: none
-- needs: human (owner): name the version (the project says 0.1.0; 1.0 is the usual first release).
-- implements: M6 scope (App Store listing)
-- acceptance:
-  - Every `MARKETING_VERSION` of the project is the chosen value and a script test fails if they differ; What's new and `scripts/check-whats-new.mjs` still pass.
-
-### M6-T9 iOS: the App Store id
-- status: blocked (owner action, see needs)
-- owner: ios-engineer
-- depends: none
-- needs: human (owner): the app's numeric Apple ID from App Store Connect (not a secret).
-- implements: M4-T58
-- acceptance:
-  - `CUPMARK_APP_STORE_ID` in the configuration that the store build uses holds the digits; a test shows that `AppReview` builds the review address from the built value and the "Rate" row is shown.
-
 ### M6-T10 iOS: the privacy manifest matches the submitted build
 - status: todo
 - owner: ios-engineer

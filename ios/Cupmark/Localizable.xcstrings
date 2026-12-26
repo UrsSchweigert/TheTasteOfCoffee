@@ -23349,6 +23349,42 @@
         }
       }
     },
+    "whats_new.r94.line1" : {
+      "comment" : "What's new, release 94.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den Einstellungen unter „Über die App“ kannst du Mokiva jetzt im App Store bewerten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Settings, under About, you can now rate Mokiva in the App Store."
+          }
+        }
+      }
+    },
+    "whats_new.r94.line2" : {
+      "comment" : "What's new, release 94.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App hat jetzt die Versionsnummer 1.0."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app now has the version number 1.0."
+          }
+        }
+      }
+    },
     "whats_new.title" : {
       "comment" : "Title of the screen that says what is new after an update (M7-T136).",
       "extractionState" : "manual",
