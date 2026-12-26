@@ -1645,16 +1645,6 @@ Order: T30, T41 (contract), T31, T32, T42 (backend), T33, T43 (infra), T34 to T3
 - acceptance:
   - From the Contributions view a pending submission opens with its photos, picks and typed text as text only; "Accept" opens the form of M8-T36 with the picture chosen from its photos (ADR 0069 point 6); "Reject" asks for a reason; both dry run then confirm, and the audit view shows the record (`admin/test/review-queue.test.ts`).
 
-### M8-T43 Infra: routes and permissions of the photo upload
-- status: todo
-- owner: infra-engineer
-- batch: alone (infra)
-- depends: M8-T42, M8-T33
-- implements: ADR 0118 point 13; CLAUDE.md invariants 5, 6 and 9
-- acceptance:
-  - Both routes are behind the operator authorizer only. The function that serves them may write and read `uploads/operator/*` and write `catalogue/*`, with no delete and no `contributions/` or `labels/` grant (template test).
-  - The existing 1-day lifecycle rule of `uploads/` covers the raw upload (test). No new bucket or fixed-fee resource. `npm test`, `cdk synth`. Not deployed.
-  - From M8-T42: the admin write function gets `PACKAGE_PHOTO_BUCKET` (not `PHOTO_BUCKET`) and `GetItem`, `PutItem`, `UpdateItem` on keys `CURATED_UPLOAD#*`; `PutObject` on `uploads/operator/*` is what makes the presigned upload work (template test for each; backend/README.md lists them).
 
 ## Later ideas (not planned, not scheduled)
 

@@ -209,15 +209,18 @@ describe.each(STAGES)('stage %s', (stage) => {
   });
 
   describe('the app', () => {
-    it('has no permission on operator-captures/ in any role but the capture role, and no role at all can read or write uploads/operator/ but the capture role', () => {
+    it('has no permission on operator-captures/ in any role but the capture role, and only the roles that take operator photos can read or write uploads/operator/', () => {
       for (const [, r] of ofType('AWS::IAM::Role')) {
         // The worker's own grants are pinned in admin-capture-analysis.test.ts.
         if (r.Properties.RoleName === name || r.Properties.RoleName === `${name}-worker`) continue;
         // The tutorials function stages operator photos the same way; its grants are pinned in tutorials.test.ts.
         if (r.Properties.RoleName === `cupmark-${stage}-admin-tutorials`) continue;
+        // The package photo upload of the admin write function; its grants are pinned in admin-write.test.ts.
+        const takesPackagePhotos = r.Properties.RoleName === `cupmark-${stage}-admin-write`;
         for (const s of statements(r)) {
           const text = JSON.stringify(s.Resource);
           expect(text, String(r.Properties.RoleName)).not.toContain('operator-captures');
+          if (takesPackagePhotos) continue;
           if (text.includes('uploads/operator')) expect(s.Effect, String(r.Properties.RoleName)).toBe('Deny');
         }
       }

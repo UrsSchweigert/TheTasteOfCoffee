@@ -1,4 +1,4 @@
-// The admin write function and its sixteen POST routes: contract match, own role with exact actions and keys,
+// The admin write function and its eighteen POST routes: contract match, own role with exact actions and keys,
 // the operator authorizer on every route, CORS for the page's origin, no fixed-fee resource.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { ADMIN_LIMITS } from '../src/admin.ts';
-import { ADMIN_WRITE_BEAN_KEYS, ADMIN_WRITE_CHECK_KEYS, ADMIN_WRITE_OWN_KEYS, ADMIN_WRITE_ROUTES } from '../src/admin-write.ts';
+import { ADMIN_WRITE_BEAN_KEYS, ADMIN_WRITE_CHECK_KEYS, ADMIN_WRITE_OWN_KEYS, ADMIN_WRITE_PHOTO_ROUTES, ADMIN_WRITE_ROUTES, ADMIN_WRITE_UPLOAD_KEYS } from '../src/admin-write.ts';
 import { STAGES } from '../src/config.ts';
 import type { StageName } from '../src/config.ts';
 import { checkApp, formatViolations } from '../src/guards.ts';
@@ -44,6 +44,16 @@ describe('the admin write routes and the contract', () => {
     const source = readFileSync(fileURLToPath(new URL('../../backend/src/admin/write-api.ts', import.meta.url)), 'utf8');
     for (const path of ADMIN_WRITE_ROUTES) expect(source, path).toContain(`'${path.replace(/\/dry_run$/, '')}'`);
   });
+
+  it('adds the two package photo routes, without dry runs, as the photo handler names them', () => {
+    const source = readFileSync(fileURLToPath(new URL('../../backend/src/admin/curated-photo-api.ts', import.meta.url)), 'utf8');
+    expect(ADMIN_WRITE_PHOTO_ROUTES).toEqual(['/admin/curated_entries/{entry_id}/photos', '/admin/curated_entries/{entry_id}/photos/{photo_id}/complete']);
+    for (const path of ADMIN_WRITE_PHOTO_ROUTES) {
+      expect(contract.paths[path]?.post, `POST ${path}`).toBeDefined();
+      expect(contract.paths[`${path}/dry_run`], path).toBeUndefined();
+      expect(source, path).toContain(`path: '${path}'`);
+    }
+  });
 });
 
 describe.each(STAGES)('stage %s', (stage: StageName) => {
@@ -70,7 +80,11 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
   const actionsOf = (s: Statement): string[] => (Array.isArray(s.Action) ? s.Action : [s.Action]);
   const keysOf = (s: Statement | undefined): string[] =>
     ((s?.Condition?.['ForAllValues:StringLike'] as Json | undefined)?.['dynamodb:LeadingKeys'] as string[] | undefined) ?? [];
-  const own = statementsOf(role).filter((s) => s.Sid !== 'Logs');
+  const granted = statementsOf(role).filter((s) => s.Sid !== 'Logs');
+  const isS3 = (s: Statement): boolean => actionsOf(s).some((a) => a.startsWith('s3:'));
+  const own = granted.filter((s) => !isS3(s));
+  const bucketObjects = granted.filter(isS3);
+  const photoBucketId = ofType('AWS::S3::Bucket').find(([, r]) => JSON.stringify(r.Properties.BucketName).includes(`"cupmark-${stage}-photos-`))?.[0];
 
   it('passes the guards (names, tags, region, no fixed-fee resource)', () => {
     expect(formatViolations(checkApp(app))).toBe('');
@@ -84,9 +98,37 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
     expect(JSON.stringify(t.Resources)).not.toContain('ProvisionedConcurrencyConfig');
   });
 
-  it('has TABLE_NAME and OPERATOR_CLIENT_ID in its environment, no bucket, no parameter, nothing else', () => {
+  it('has TABLE_NAME, OPERATOR_CLIENT_ID and PACKAGE_PHOTO_BUCKET in its environment: no PHOTO_BUCKET, no parameter, nothing else', () => {
     const env = (fn.Properties.Environment as { Variables: Json }).Variables;
-    expect(Object.keys(env).sort()).toEqual(['NODE_OPTIONS', 'OPERATOR_CLIENT_ID', 'TABLE_NAME']);
+    expect(Object.keys(env).sort()).toEqual(['NODE_OPTIONS', 'OPERATOR_CLIENT_ID', 'PACKAGE_PHOTO_BUCKET', 'TABLE_NAME']);
+    expect(photoBucketId).toBeDefined();
+    expect(env.PACKAGE_PHOTO_BUCKET).toEqual({ Ref: photoBucketId });
+  });
+
+  it('reads and writes uploads/operator/ and only writes catalogue/: no delete, list or other prefix', () => {
+    const objects = (prefix: string) => ({ 'Fn::Join': ['', [{ 'Fn::GetAtt': [photoBucketId, 'Arn'] }, `/${prefix}*`]] });
+    expect(bucketObjects).toEqual([
+      { Sid: 'OperatorRawUploads', Effect: 'Allow', Action: ['s3:GetObject', 's3:PutObject'], Resource: objects('uploads/operator/') },
+      { Sid: 'CataloguePictures', Effect: 'Allow', Action: 's3:PutObject', Resource: objects('catalogue/') },
+    ]);
+    expect(JSON.stringify(granted)).not.toMatch(/contributions\/|labels\/|s3:Delete|s3:List|s3:\*/);
+  });
+
+  it('gets, puts and updates the upload records on their own keys only', () => {
+    const statement = own.find((s) => s.Sid === 'CuratedUploads');
+    expect(statement && actionsOf(statement)).toEqual(['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem']);
+    expect(keysOf(statement)).toEqual(['CURATED_UPLOAD#*']);
+    expect([...ADMIN_WRITE_UPLOAD_KEYS]).toEqual(keysOf(statement));
+  });
+
+  it('can expire the raw upload after a day by the bucket rule of uploads/, and the page may POST it from its own origin', () => {
+    const bucket = t.Resources[String(photoBucketId)];
+    const rules = (bucket?.Properties.LifecycleConfiguration as { Rules: Json[] }).Rules;
+    expect(rules).toContainEqual(expect.objectContaining({ Prefix: 'uploads/', Status: 'Enabled', ExpirationInDays: 1, NoncurrentVersionExpiration: { NoncurrentDays: 1 } }));
+    const cors = (bucket?.Properties.CorsConfiguration as { CorsRules: Json[] }).CorsRules;
+    expect(cors.map((rule) => rule.AllowedMethods)).toEqual([['POST']]);
+    const [, api] = named('AWS::ApiGatewayV2::Api', 'Name', `cupmark-${stage}-admin-api`);
+    expect(cors[0]?.AllowedOrigins).toEqual((api.Properties.CorsConfiguration as Json).AllowOrigins);
   });
 
   it('has a log group with 14-day retention, as the read function, and no access log on the API', () => {
@@ -112,6 +154,7 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
       ['CuratedPut', ['dynamodb:PutItem']],
       ['CuratedUpdate', ['dynamodb:UpdateItem']],
       ['TableCheck', ['dynamodb:ConditionCheckItem']],
+      ['CuratedUploads', ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem']],
     ]);
     for (const s of own) {
       expect(s.Effect).toBe('Allow');
@@ -135,7 +178,7 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
     expect([...ADMIN_WRITE_CHECK_KEYS]).toEqual(keysOf(by('TableCheck')));
   });
 
-  it('never gives the write role Scan, a batch action, an index, S3, SSM, Cognito or anything else', () => {
+  it('never gives the write role Scan, a batch action, an index, SSM, Cognito or anything else besides the two bucket statements', () => {
     const actions = own.flatMap(actionsOf);
     for (const bad of ['dynamodb:Scan', 'dynamodb:BatchWriteItem', 'dynamodb:BatchGetItem', 'dynamodb:TransactWriteItems']) {
       expect(actions).not.toContain(bad);
@@ -152,13 +195,13 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
     for (const bad of ['dynamodb:PutItem', 'dynamodb:DeleteItem', 'dynamodb:ConditionCheckItem', 'dynamodb:UpdateItem']) expect(actions).not.toContain(bad);
   });
 
-  it('puts every write route behind the operator authorizer, and exactly the sixteen POST routes on the admin API', () => {
+  it('puts every write route behind the operator authorizer, and exactly the eighteen POST routes of this function on the admin API', () => {
     const authorizers = ofType('AWS::ApiGatewayV2::Authorizer').filter(([, a]) => (a.Properties.ApiId as Json).Ref === apiId);
     expect(authorizers).toHaveLength(1);
     const posts = ofType('AWS::ApiGatewayV2::Route').filter(([, r]) => (r.Properties.ApiId as Json).Ref === apiId && String(r.Properties.RouteKey).startsWith('POST '));
-    // The capture, tutorial and other routes are not these: only the sixteen paths of the write routes are claimed here.
-    const mine = posts.filter(([, r]) => ADMIN_WRITE_ROUTES.includes(String(r.Properties.RouteKey).slice(5)));
-    expect(mine.map(([, r]) => r.Properties.RouteKey).sort()).toEqual(ADMIN_WRITE_ROUTES.map((p) => `POST ${p}`).sort());
+    // The capture, tutorial and other routes are not these: the routes that reach this function's integration are.
+    const mine = posts.filter(([, r]) => JSON.stringify(r.Properties.Target).includes(String(ofType('AWS::ApiGatewayV2::Integration').find(([, i]) => JSON.stringify(i.Properties.IntegrationUri).includes(fnId))?.[0])));
+    expect(mine.map(([, r]) => r.Properties.RouteKey).sort()).toEqual([...ADMIN_WRITE_ROUTES, ...ADMIN_WRITE_PHOTO_ROUTES].map((p) => `POST ${p}`).sort());
     for (const [, r] of mine) {
       expect(r.Properties.AuthorizationType, String(r.Properties.RouteKey)).toBe('JWT');
       expect((r.Properties.AuthorizerId as Json).Ref).toBe(authorizers[0]?.[0]);

@@ -10064,6 +10064,18 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - acceptance:
   - A shelf community read that fails in a way that may pass by itself is tried again after 2, 4 and 8 seconds, then at most once a minute as before; no quick retry for a refusal (unit tests).
 
+### M8-T43 Infra: routes and permissions of the photo upload
+- status: done
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M8-T42, M8-T33
+- implements: ADR 0118 point 13; CLAUDE.md invariants 5, 6 and 9
+- acceptance:
+  - Both routes are behind the operator authorizer only. The function that serves them may write and read `uploads/operator/*` and write `catalogue/*`, with no delete and no `contributions/` or `labels/` grant (template test).
+  - The existing 1-day lifecycle rule of `uploads/` covers the raw upload (test). No new bucket or fixed-fee resource. `npm test`, `cdk synth`. Not deployed.
+  - From M8-T42: the admin write function gets `PACKAGE_PHOTO_BUCKET` (not `PHOTO_BUCKET`) and `GetItem`, `PutItem`, `UpdateItem` on keys `CURATED_UPLOAD#*`; `PutObject` on `uploads/operator/*` is what makes the presigned upload work (template test for each; backend/README.md lists them).
+- note: done 2026-12-26, not deployed. `infra/src/admin-write.ts`; template tests in `infra/test/admin-write.test.ts`. A dev diff of this task adds two routes and their invoke permissions and changes the admin write role and environment only.
+
 ### M8-T44 Admin page: upload and remove the package photo
 - status: done
 - owner: backend-engineer
