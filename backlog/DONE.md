@@ -10130,3 +10130,14 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - acceptance:
   - `cdk diff` of dev shows only `cupmark-` changes; after the deploy the new routes refuse a call without an operator token; after one nightly run the directory is filled. Date and commit written here. Prod is not touched.
 - note: done 2026-12-26 at 9f2cfdc6. The dev deploys ran in CI (lead approval; no separate `cdk diff` was read), the admin page files were uploaded by the lead, the list and photo routes answer 401 without a token, the directory holds 51 coffees. Prod is not touched.
+
+### M8-T18 Admin page: contributor switch
+- status: done
+- owner: backend-engineer (plain HTML and TypeScript, as M4-T40)
+- batch: admin-1
+- depends: M4-T40, M8-T12
+- implements: ADR 0060 (the operator gives and takes back the role)
+- acceptance:
+  - A view that takes a user code, normalised first as ADR 0069 point 4 says (upper case, I and L to 1, O to 0, no spaces or hyphens; only the code's pattern is accepted), shows that account's role and consent state (`GET /admin/contributors/{contributor_code}`), and gives or takes back the role with dry run and confirmation; the audit record shows in the audit log view.
+  - Tests: `admin/test/contributor-switch.test.ts` (pattern refused, confirm flow, rendering from fixed responses).
+- note: done 2026-12-26. "Contributors" behind More (`admin/src/views/contributors.ts`): code lookup, give or take back with dry run and confirmation, and the list of contributors. German and English; the reason names and the confirm dialog's own words stay English. The routes are not deployed yet: until then the view says so.
