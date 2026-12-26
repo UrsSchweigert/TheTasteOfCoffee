@@ -110,6 +110,8 @@ export const PREFIX = {
   /** The curated makers and the curated entry drafts, one partition each (ADR 0069). Our ids and the admins' typed text only. */
   curatedMakers: 'CURATED_MAKERS',
   curatedEntries: 'CURATED_ENTRIES',
+  /** The operator's editorial lists, drafts and published, one partition (ADR 0083 point j). Operator text and bean ids; no user. */
+  editorialLists: 'EDITORIAL_LISTS',
   /** The directory of all coffees for the admin list (ADR 0118 point 5). */
   adminCoffees: 'ADMIN_COFFEES',
   /** One trusted contributor's submission and its photo records (ADR 0069 point 5). */
@@ -457,6 +459,11 @@ export function idempotencyKey(user: UserId, route: IdempotentRoute, key: string
   const lower = typeof key === 'string' ? key.toLowerCase() : '';
   if (found === undefined || !IDEMPOTENCY_KEY.test(lower)) throw new InvalidKeyError('invalid idempotency key');
   return { pk: userPk(user), sk: `${PREFIX.idempotency}${found}#${lower}` };
+}
+
+/** `EDITORIAL_LISTS` / `<listId>`: one editorial list, a draft or published (ADR 0083 point j). */
+export function editorialListKey(listId: string): Key {
+  return { pk: PREFIX.editorialLists, sk: id(listId, 'list id') };
 }
 
 /** `CONFIG#PLACEMENTS` / `META`: the one configuration item with the registered placement ids (the admin page edits it). */

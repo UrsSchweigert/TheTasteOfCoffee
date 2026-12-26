@@ -15,10 +15,13 @@
 // route without a token, PUBLIC_ROUTES: matched before the caller is read, the authorizer is never used;
 // Apple's signature is the check).
 //
+// GET /lists and GET /lists/{list_id} (routes/lists.ts, ADR 0083 point j): the operator's editorial lists; one list is paid
+// except the free one, after the 404.
+//
 // The routes themselves are in routes/, one module per group (user-resources, beans, catalogue, curated, photos,
-// community, placement, subscription, coach, contributor; the feedback route is in feedback.ts); this file holds the
+// community, lists, placement, subscription, coach, contributor; the feedback route is in feedback.ts); this file holds the
 // dependencies, the account group (profile, export, account deletion: the one place that knows the coach review
-// port) and the assembly of the table. Order of the table: shelf, brews, recipes, beans, catalogue, curated, photos, account,
+// port) and the assembly of the table. Order of the table: shelf, brews, recipes, beans, catalogue, curated, lists, photos, account,
 // community, feedback, placement, subscription, coach, contributor.
 //
 // The route shape, the one matcher and the input guards (`guard: 'bare' | 'no_query'`) are in
@@ -123,6 +126,7 @@ import type { PlacementConfig, PlacementStore } from './placement-events.ts';
 import type { SubscriptionConfig, SubscriptionStore } from './subscription.ts';
 import type { CoffeeDbDependencies } from './catalogue-coffees.ts';
 import type { CuratedBrowse } from './curated-find.ts';
+import type { EditorialListReader } from './lists.ts';
 import { fingerprintFields } from '../log/fingerprint.ts';
 import { ENTITLEMENT_REQUIRED, requirePaid } from './paid.ts';
 import { CONSENT_REQUIRED, requireSharingConsent } from './consent.ts';
@@ -145,6 +149,7 @@ import { beanRoutes } from './routes/beans.ts';
 import { catalogueRoutes } from './routes/catalogue.ts';
 import { coachRoutes } from './routes/coach.ts';
 import { curatedRoutes } from './routes/curated.ts';
+import { listRoutes } from './routes/lists.ts';
 import { communityRoutes, rankingRoutes, shelfCommunityRoutes } from './routes/community.ts';
 import { contributorRoutes } from './routes/contributor.ts';
 import type { ContributorDependencies } from './contributions.ts';
@@ -207,6 +212,8 @@ export interface ApiDependencies {
   readonly pictures?: PictureService;
   /** The published curated coffees, for the browse lists without a barcode (ADR 0069 point 3). Absent: both routes answer 500. */
   readonly curated?: CuratedBrowse;
+  /** The published editorial lists (ADR 0083 point j). Absent: both routes answer 500. */
+  readonly lists?: EditorialListReader;
   /** The published tutorials and their switch (ADR 0092). Absent: GET /tutorials answers `available: false`. */
   readonly tutorials?: TutorialsDependencies;
   /**
@@ -482,6 +489,7 @@ export const ROUTES: readonly Route[] = ([
   ...beanRoutes(),
   ...catalogueRoutes(),
   ...curatedRoutes(),
+  ...listRoutes(),
   ...photoRoutes(),
   ...accountRoutes,
   ...communityRoutes(),

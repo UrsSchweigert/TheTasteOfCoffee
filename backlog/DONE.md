@@ -6263,6 +6263,16 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - acceptance:
   - The tutorial of the one free method opens for everyone; the others open for subscribers and trial users and open the paywall for a free person; the "How to brew" button stays visible everywhere and the repeat-brew path keeps its tap count. A model test pins which methods are free; existing tutorial tests pass.
 
+### M12-T31 Backend: curated lists
+- status: done
+- done (2026-12-26): built on `task/M12-T31-lists-backend`, reviewer approved. Readings of the acceptance in ADR 0083, addendum of 2026-12-26. The routes are not wired until M12-T32.
+- owner: backend-engineer
+- batch: alone (backend; new store items and an admin write path)
+- depends: M12-T30, M4-T37, M8-T10
+- implements: ADR from M12-T17 point (j)
+- acceptance:
+  - The app routes read published lists only; the admin routes write with dry run, confirm and an audit record; a list may only hold published catalogue coffees and a coffee that is later unpublished drops out of the read with no error; no aggregate or ranking code reads lists (repository grep test); the newest published list has `free: true`, the others `false` (ADR); the user id comes from the token and is not stored. Tests: `backend/test/lists/`.
+
 ## M13 Roaster outreach research
 
 ### M7-T108 iOS: a bag with a coffee picture looks like that bag everywhere, "New today" included

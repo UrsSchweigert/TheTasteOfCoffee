@@ -18,6 +18,7 @@ const NOT_READ: Readonly<Record<string, string>> = {
   'src/repository/aggregate-read.ts': 'reached through repository/admin-coffees-read.ts for the counts of the coffee list, which reads BEAN#<id> items only (BEAN#* is in the list); its ranking and community reads are the API function\'s',
   'src/repository/repository-core.ts': 'the guarded transaction and read helpers that repository/contributor-store.ts imports; the admin reads take only its consistent read of a key their own module built (the tombstone key it can build is DELETED#<id>, which is in the list)',
   'src/repository/batch-get.ts': 'sends the keys its caller built and builds none (it imports the Key type only)',
+  'src/repository/moderation-read.ts': 'reached through repository/editorial-list-store.ts, which checks that a coffee is not hidden or blocked (the list writes, and the free flag of the admin read); MODERATED_BEANS* is in the list',
   'src/repository/admin-write-repository.ts': 'reached through the repository/index.ts barrel; the write repository is built by no read route (M4-T37 routes get their own function)',
   'src/repository/audit-repository.ts': 'reached through the repository/index.ts barrel; the admin read store has its own audit queries',
   'src/repository/coach-repository.ts': 'reached through the repository/index.ts barrel; the coach is not served by this function',
@@ -63,6 +64,7 @@ describe('the admin read role and the key prefixes of its code', () => {
       'src/repository/admin-repository.ts',
       'src/repository/contributor-store.ts',
       'src/repository/curated-store.ts',
+      'src/repository/editorial-list-store.ts',
       'src/repository/tutorial-photo-read.ts',
       'src/repository/unverified-beans-read.ts',
       // Reads each listed coffee's catalogue name from its BEAN#<id> / META item (BEAN#* is already a prefix of the list).

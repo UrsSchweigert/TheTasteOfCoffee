@@ -42,6 +42,9 @@
 // The trusted contributor role (ADR 0069 point 4) is a plan of repository/contributor-store.ts, applied the same way; its
 // audit record names the admin and the account (also under `AUDIT_SUBJECT#`).
 //
+// The editorial lists (ADR 0083 point j) are plans of repository/editorial-list-store.ts, applied the same way; their
+// audit record names the list id and the admin, never the title, the blurb or a bean id.
+//
 // Not written here: brand links of the same contract (M7).
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import { GetCommand, PutCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
@@ -52,7 +55,7 @@ import { NO_RULE_VERSION } from '../audit/writer.ts';
 import { AuditRecordSchema as NewAuditRecordSchema } from '../audit/writer.ts';
 import type { AuditRecord as NewAuditRecord } from '../audit/writer.ts';
 import { AuditRecordSchema, BeanStateSchema, IdSchema, PlacementIdSchema, PlacementKindSchema, PlacementSchema, RegionIdSchema, SettingIdSchema, ThresholdValueSchema } from '../generated/admin.ts';
-import type { BeanStateChange, ContributionRejection, ContributorChange, CuratedEntryEdit, CuratedMakerEdit, CuratedPublication, Effect, OverrideConfirmed, Placement, PlacementEdit, ThresholdChange } from '../generated/admin.ts';
+import type { BeanStateChange, ContributionRejection, ContributorChange, CuratedEntryEdit, CuratedMakerEdit, CuratedPublication, EditorialListEdit, EditorialListPublication, Effect, OverrideConfirmed, Placement, PlacementEdit, ThresholdChange } from '../generated/admin.ts';
 import { AUDIT_REASONS } from '../generated/audit.ts';
 import type { AuditDecision, AuditReason, AuditSetting } from '../generated/audit.ts';
 import { newUlid, ulidTime } from '../ids/ulid.ts';
@@ -62,6 +65,7 @@ import { MAX_CATALOGUE_IMAGE_BYTES } from '../images/limits.ts';
 import { auditItemsOf } from './audit-repository.ts';
 import { ContributorStore } from './contributor-store.ts';
 import { CuratedStore } from './curated-store.ts';
+import { EditorialListStore } from './editorial-list-store.ts';
 import type { Plan } from './curated-store.ts';
 import { CorruptItemError, InvalidValuesError } from './errors.ts';
 import { adminClosedKey, adminConfirmationKey, auditLogKey, beanMetaKey, moderatedBeanKey, placementRegistryKey, thresholdKey } from './keys.ts';
@@ -77,7 +81,7 @@ type Item = Record<string, unknown>;
 type BeanState = z.infer<typeof BeanStateSchema>;
 
 /** The actions a confirmation can be bound to; one per write route. */
-export type AdminAction = 'bean_state' | 'threshold' | 'placement' | 'proposal' | 'override' | 'curated_maker' | 'curated_entry' | 'curated_publication' | 'contribution_rejection' | 'contributor';
+export type AdminAction = 'bean_state' | 'threshold' | 'placement' | 'proposal' | 'override' | 'curated_maker' | 'curated_entry' | 'curated_publication' | 'contribution_rejection' | 'contributor' | 'editorial_list' | 'editorial_list_publication';
 
 /** What a confirmation is bound to besides the operator: the action and a hash of the body without the confirmation id. */
 export interface Binding {
@@ -133,6 +137,10 @@ export interface AdminWriteStore {
   applyContributionRejection(operator: string, rejection: ContributionRejection, confirmationId: string, binding: Binding): Promise<ApplyResult>;
   dryRunContributor(operator: string, change: ContributorChange, binding: Binding): Promise<DryRunResult>;
   applyContributor(operator: string, change: ContributorChange, confirmationId: string, binding: Binding): Promise<ApplyResult>;
+  dryRunEditorialList(operator: string, edit: EditorialListEdit, binding: Binding): Promise<DryRunResult>;
+  applyEditorialList(operator: string, edit: EditorialListEdit, confirmationId: string, binding: Binding): Promise<ApplyResult>;
+  dryRunListPublication(operator: string, change: EditorialListPublication, binding: Binding): Promise<DryRunResult>;
+  applyListPublication(operator: string, change: EditorialListPublication, confirmationId: string, binding: Binding): Promise<ApplyResult>;
 }
 
 export interface AdminWriteRepositoryOptions {
@@ -215,6 +223,7 @@ export class AdminWriteRepository implements AdminWriteStore {
   readonly #now: () => Date;
   readonly #curated: CuratedStore;
   readonly #contributors: ContributorStore;
+  readonly #lists: EditorialListStore;
   readonly #photos: ContributionPhotoDeleter | undefined;
   readonly #pictures: (AdminPhotoReader & CuratedPictureWriter & CuratedPictureDiscarder) | undefined;
 
@@ -225,6 +234,7 @@ export class AdminWriteRepository implements AdminWriteStore {
     this.#now = options.now ?? ((): Date => new Date());
     this.#curated = new CuratedStore({ client: options.client, tableName: options.tableName, now: this.#now });
     this.#contributors = new ContributorStore({ client: options.client, tableName: options.tableName, now: this.#now });
+    this.#lists = new EditorialListStore({ client: options.client, tableName: options.tableName, now: this.#now });
     this.#photos = options.photos;
     this.#pictures = options.pictures;
   }
@@ -805,5 +815,26 @@ export class AdminWriteRepository implements AdminWriteStore {
 
   public async applyContributor(operator: string, change: ContributorChange, confirmationId: string, binding: Binding): Promise<ApplyResult> {
     return this.#applyPlan(operator, binding, confirmationId, await this.#contributorPlan(change), change.reason_id);
+  }
+
+  // ---- editorial lists (ADR 0083 point j) ----
+
+  public async dryRunEditorialList(operator: string, edit: EditorialListEdit, binding: Binding): Promise<DryRunResult> {
+    return this.#dryPlan(operator, binding, await this.#lists.planSave(edit.list));
+  }
+
+  /** The confirmation is checked before the plan: a replayed save would otherwise read as "changes nothing" (400, not 409). */
+  public async applyEditorialList(operator: string, edit: EditorialListEdit, confirmationId: string, binding: Binding): Promise<ApplyResult> {
+    if ((await this.#guardOf(operator, binding, confirmationId)) === undefined) return { kind: 'refused' };
+    return this.#applyPlan(operator, binding, confirmationId, await this.#lists.planSave(edit.list), 'owner_decision');
+  }
+
+  public async dryRunListPublication(operator: string, change: EditorialListPublication, binding: Binding): Promise<DryRunResult> {
+    return this.#dryPlan(operator, binding, await this.#lists.planPublication(change));
+  }
+
+  public async applyListPublication(operator: string, change: EditorialListPublication, confirmationId: string, binding: Binding): Promise<ApplyResult> {
+    if ((await this.#guardOf(operator, binding, confirmationId)) === undefined) return { kind: 'refused' };
+    return this.#applyPlan(operator, binding, confirmationId, await this.#lists.planPublication(change), 'owner_decision');
   }
 }

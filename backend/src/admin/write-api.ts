@@ -9,6 +9,7 @@
 // The curated routes (M8-T10; ADR 0069), each with a `/dry_run` twin: /admin/curated_makers,
 // /admin/curated_entries, /admin/curated_publications, /admin/contribution_rejections.
 // The trusted contributor role (ADR 0069 point 4): /admin/contributors, with its `/dry_run` twin.
+// The editorial lists (ADR 0083 point j): /admin/lists, /admin/list_publications, each with a `/dry_run` twin.
 //
 // Order of checks for every request:
 // 1. Route: method and `rawPath`. No match is 404, no body.
@@ -50,6 +51,10 @@ import {
   CuratedPublicationConfirmedSchema,
   CuratedPublicationSchema,
   DryRunSchema,
+  EditorialListEditConfirmedSchema,
+  EditorialListEditSchema,
+  EditorialListPublicationConfirmedSchema,
+  EditorialListPublicationSchema,
   OverrideConfirmedSchema,
   OverrideSchema,
   PlacementEditConfirmedSchema,
@@ -196,6 +201,21 @@ export const WRITE_ROUTES: readonly Route[] = [
     'contributor',
     { dry: ContributorChangeSchema, confirmed: ContributorChangeConfirmedSchema },
     { dry: (store, operator, body, binding) => store.dryRunContributor(operator, body, binding), apply: (store, operator, body, id, binding) => store.applyContributor(operator, body, id, binding) },
+  ),
+  // ADR 0083 point j: the editorial lists, saved and published.
+  ...route(
+    'adminEditList',
+    '/admin/lists',
+    'editorial_list',
+    { dry: EditorialListEditSchema, confirmed: EditorialListEditConfirmedSchema },
+    { dry: (store, operator, body, binding) => store.dryRunEditorialList(operator, body, binding), apply: (store, operator, body, id, binding) => store.applyEditorialList(operator, body, id, binding) },
+  ),
+  ...route(
+    'adminPublishList',
+    '/admin/list_publications',
+    'editorial_list_publication',
+    { dry: EditorialListPublicationSchema, confirmed: EditorialListPublicationConfirmedSchema },
+    { dry: (store, operator, body, binding) => store.dryRunListPublication(operator, body, binding), apply: (store, operator, body, id, binding) => store.applyListPublication(operator, body, id, binding) },
   ),
 ];
 

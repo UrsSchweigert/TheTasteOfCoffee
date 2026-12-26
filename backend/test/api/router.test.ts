@@ -38,8 +38,6 @@ const CONTRACT_ONLY_PATHS: string[] = [
   // The offers routes are in the contract (0.48.0) but not served yet; the tasks that serve them drop these lines.
   '/offers/status',
   '/deals',
-  '/lists',
-  '/lists/{list_id}',
   '/beans/{bean_id}/offers',
   '/go/{placement_id}',
 ];
@@ -94,13 +92,15 @@ describe('routes', () => {
       '/coach/ratings',
       '/curated_makers',
       '/curated_makers/{maker_id}/coffees',
+      '/lists',
+      '/lists/{list_id}',
     ]) {
       for (const [method, operation] of Object.entries(contract.paths[path] ?? {})) {
         expected.push(`${method.toUpperCase()} ${path} ${operation.operationId}`);
       }
     }
     expect(served).toEqual(expected.sort());
-    expect(served).toHaveLength(56);
+    expect(served).toHaveLength(58);
     for (const path of CONTRACT_ONLY_PATHS) expect(contract.paths).toHaveProperty([path]);
     expect(Object.keys(contract.paths).filter((path) => path !== '/health' && !CONTRACT_ONLY_PATHS.includes(path)).sort()).toEqual(
       [...new Set([...ROUTES, ...PUBLIC_ROUTES].map((route) => route.segments.join('/')))].sort(),

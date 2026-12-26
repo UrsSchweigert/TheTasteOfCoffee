@@ -76,6 +76,7 @@ export const ADMIN_READ_LEADING_KEYS: readonly string[] = [
   'CURATED_ENTRIES*',
   'CURATED_MAKERS*',
   'DELETED#*',
+  'EDITORIAL_LISTS*',
   'MODERATED_BEANS*',
   'PLACEMENT#*',
   'TUTORIAL_UPLOAD#*',

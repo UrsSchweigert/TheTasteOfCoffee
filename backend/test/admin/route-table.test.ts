@@ -41,11 +41,6 @@ const TABLES: Record<string, readonly (PathRoute & { readonly operation?: string
 const NOT_YET_SERVED = [
   'DELETE /admin/curated_entries/{entry_id}/capture_picture adminRemoveCapturePicture',
   'GET /admin/brands adminListBrands',
-  'GET /admin/lists adminListLists',
-  'POST /admin/list_publications adminPublishList',
-  'POST /admin/list_publications/dry_run adminPublishListDryRun',
-  'POST /admin/lists adminEditList',
-  'POST /admin/lists/dry_run adminEditListDryRun',
   'GET /admin/roaster_countries adminListRoasterCountries',
   'GET /admin/roasters adminListRoasters',
   'POST /admin/brands/{brand_id}/roaster_link adminSetBrandRoasterLink',
