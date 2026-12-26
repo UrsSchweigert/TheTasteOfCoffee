@@ -1,4 +1,4 @@
-// The admin write function and its eighteen POST routes: contract match, own role with exact actions and keys,
+// The admin write function and its twenty-two POST routes: contract match, own role with exact actions and keys,
 // the operator authorizer on every route, CORS for the page's origin, no fixed-fee resource.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { ADMIN_LIMITS } from '../src/admin.ts';
-import { ADMIN_WRITE_BEAN_KEYS, ADMIN_WRITE_CHECK_KEYS, ADMIN_WRITE_OWN_KEYS, ADMIN_WRITE_PHOTO_ROUTES, ADMIN_WRITE_ROUTES, ADMIN_WRITE_UPLOAD_KEYS } from '../src/admin-write.ts';
+import { ADMIN_WRITE_BEAN_KEYS, ADMIN_WRITE_CHECK_KEYS, ADMIN_WRITE_CONTRIBUTION_KEYS, ADMIN_WRITE_CONTRIBUTOR_GET_KEYS, ADMIN_WRITE_CONTRIBUTOR_UPDATE_KEYS, ADMIN_WRITE_OWN_KEYS, ADMIN_WRITE_PHOTO_ROUTES, ADMIN_WRITE_ROUTES, ADMIN_WRITE_UPLOAD_KEYS } from '../src/admin-write.ts';
 import { STAGES } from '../src/config.ts';
 import type { StageName } from '../src/config.ts';
 import { checkApp, formatViolations } from '../src/guards.ts';
@@ -34,9 +34,10 @@ const contract = yaml.parse(readFileSync(fileURLToPath(new URL('../../contracts/
 const FIXED_FEE_TYPES = /WAF|NatGateway|VPCEndpoint|RDS|OpenSearch|Elasticsearch|ElastiCache|KMS::Key|SecretsManager|ProvisionedConcurrency/i;
 
 describe('the admin write routes and the contract', () => {
-  it('are the eight actions with their dry runs, sixteen POST routes, each in contracts/admin.openapi.yaml', () => {
-    expect(ADMIN_WRITE_ROUTES).toHaveLength(16);
-    expect(new Set(ADMIN_WRITE_ROUTES).size).toBe(16);
+  it('are the ten actions with their dry runs, twenty POST routes, each in contracts/admin.openapi.yaml', () => {
+    expect(ADMIN_WRITE_ROUTES).toHaveLength(20);
+    expect(new Set(ADMIN_WRITE_ROUTES).size).toBe(20);
+    for (const path of ['/admin/contributors', '/admin/contribution_rejections']) expect(ADMIN_WRITE_ROUTES).toEqual(expect.arrayContaining([path, `${path}/dry_run`]));
     for (const path of ADMIN_WRITE_ROUTES) expect(contract.paths[path]?.post, `POST ${path}`).toBeDefined();
   });
 
@@ -98,20 +99,59 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
     expect(JSON.stringify(t.Resources)).not.toContain('ProvisionedConcurrencyConfig');
   });
 
-  it('has TABLE_NAME, OPERATOR_CLIENT_ID and PACKAGE_PHOTO_BUCKET in its environment: no PHOTO_BUCKET, no parameter, nothing else', () => {
+  it('has TABLE_NAME, OPERATOR_CLIENT_ID and the photo bucket under its two names in its environment: no parameter, nothing else', () => {
     const env = (fn.Properties.Environment as { Variables: Json }).Variables;
-    expect(Object.keys(env).sort()).toEqual(['NODE_OPTIONS', 'OPERATOR_CLIENT_ID', 'PACKAGE_PHOTO_BUCKET', 'TABLE_NAME']);
+    expect(Object.keys(env).sort()).toEqual(['NODE_OPTIONS', 'OPERATOR_CLIENT_ID', 'PACKAGE_PHOTO_BUCKET', 'PHOTO_BUCKET', 'TABLE_NAME']);
     expect(photoBucketId).toBeDefined();
     expect(env.PACKAGE_PHOTO_BUCKET).toEqual({ Ref: photoBucketId });
+    expect(env.PHOTO_BUCKET).toEqual({ Ref: photoBucketId });
   });
 
-  it('reads and writes uploads/operator/ and only writes catalogue/: no delete, list or other prefix', () => {
-    const objects = (prefix: string) => ({ 'Fn::Join': ['', [{ 'Fn::GetAtt': [photoBucketId, 'Arn'] }, `/${prefix}*`]] });
-    expect(bucketObjects).toEqual([
-      { Sid: 'OperatorRawUploads', Effect: 'Allow', Action: ['s3:GetObject', 's3:PutObject'], Resource: objects('uploads/operator/') },
-      { Sid: 'CataloguePictures', Effect: 'Allow', Action: 's3:PutObject', Resource: objects('catalogue/') },
-    ]);
-    expect(JSON.stringify(granted)).not.toMatch(/contributions\/|labels\/|s3:Delete|s3:List|s3:\*/);
+  const bucketArn = { 'Fn::GetAtt': [photoBucketId, 'Arn'] };
+  const objects = (prefix: string) => ({ 'Fn::Join': ['', [bucketArn, `/${prefix}*`]] });
+  const bySid = (sid: string): Statement | undefined => bucketObjects.find((s) => s.Sid === sid);
+
+  it('has exactly these five bucket statements', () => {
+    expect(bucketObjects.map((s) => s.Sid)).toEqual(['OperatorRawUploads', 'CataloguePictures', 'RefusedPictureCopy', 'ContributionPhotos', 'ContributionPhotoVersions']);
+    expect(JSON.stringify(granted)).not.toMatch(/labels\/|s3:\*/);
+  });
+
+  it('reads and writes uploads/operator/ and writes catalogue/', () => {
+    expect(bySid('OperatorRawUploads')).toEqual({ Sid: 'OperatorRawUploads', Effect: 'Allow', Action: ['s3:GetObject', 's3:PutObject'], Resource: objects('uploads/operator/') });
+    expect(bySid('CataloguePictures')).toEqual({ Sid: 'CataloguePictures', Effect: 'Allow', Action: 's3:PutObject', Resource: objects('catalogue/') });
+  });
+
+  it('may only place a delete marker in catalogue/, never delete a version: the copy of a refused save', () => {
+    expect(bySid('RefusedPictureCopy')).toEqual({ Sid: 'RefusedPictureCopy', Effect: 'Allow', Action: 's3:DeleteObject', Resource: objects('catalogue/') });
+    for (const s of bucketObjects.filter((x) => actionsOf(x).includes('s3:DeleteObjectVersion'))) expect(JSON.stringify(s.Resource)).not.toContain('catalogue/');
+  });
+
+  it('reads a submission photo and deletes every version of it, under contributions/ only (ADR 0069 point 8)', () => {
+    expect(bySid('ContributionPhotos')).toEqual({ Sid: 'ContributionPhotos', Effect: 'Allow', Action: ['s3:DeleteObject', 's3:DeleteObjectVersion', 's3:GetObject'], Resource: objects('contributions/') });
+  });
+
+  it('lists versions of the photo bucket under the contributions/ prefix only', () => {
+    expect(bySid('ContributionPhotoVersions')).toEqual({ Sid: 'ContributionPhotoVersions', Effect: 'Allow', Action: 's3:ListBucketVersions', Resource: bucketArn, Condition: { StringLike: { 's3:prefix': ['contributions/*'] } } });
+  });
+
+  it('reads contributor accounts, updates their items, and reads, decides and empties submissions, each on its own keys', () => {
+    const by = (sid: string): Statement | undefined => own.find((s) => s.Sid === sid);
+    expect(by('ContributorGet')?.Action).toBe('dynamodb:GetItem');
+    expect(keysOf(by('ContributorGet'))).toEqual(['CONTRIBUTOR#*', 'USER#*']);
+    expect([...ADMIN_WRITE_CONTRIBUTOR_GET_KEYS]).toEqual(keysOf(by('ContributorGet')));
+    expect(by('ContributorUpdate')?.Action).toBe('dynamodb:UpdateItem');
+    expect(keysOf(by('ContributorUpdate'))).toEqual(['USER#*']);
+    expect([...ADMIN_WRITE_CONTRIBUTOR_UPDATE_KEYS]).toEqual(['USER#*']);
+    expect([by('Contributions')].flatMap((s) => (s === undefined ? [] : actionsOf(s)))).toEqual(['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem']);
+    expect(keysOf(by('Contributions'))).toEqual(['CONTRIBUTION#*']);
+    expect([...ADMIN_WRITE_CONTRIBUTION_KEYS]).toEqual(['CONTRIBUTION#*']);
+    expect(keysOf(by('TableWrite'))).toEqual(expect.arrayContaining(['AUDIT#*', 'AUDIT_SUBJECT#*']));
+  });
+
+  it('queries the review queue index and no other', () => {
+    const statement = own.find((s) => s.Sid === 'ReviewQueueIndex');
+    expect(statement?.Action).toBe('dynamodb:Query');
+    expect(JSON.stringify(statement?.Resource)).toMatch(/\/index\/gsi1"/);
   });
 
   it('gets, puts and updates the upload records on their own keys only', () => {
@@ -155,11 +195,16 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
       ['CuratedUpdate', ['dynamodb:UpdateItem']],
       ['TableCheck', ['dynamodb:ConditionCheckItem']],
       ['CuratedUploads', ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem']],
+      ['ContributorGet', ['dynamodb:GetItem']],
+      ['ContributorUpdate', ['dynamodb:UpdateItem']],
+      ['Contributions', ['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem']],
+      ['ReviewQueueIndex', ['dynamodb:Query']],
     ]);
     for (const s of own) {
       expect(s.Effect).toBe('Allow');
-      expect(s.Resource, s.Sid).toEqual(own[0]?.Resource);
       expect(JSON.stringify(s.Resource), s.Sid).toContain('GetAtt');
+      if (s.Sid === 'ReviewQueueIndex') continue;
+      expect(s.Resource, s.Sid).toEqual(own[0]?.Resource);
       expect(JSON.stringify(s.Resource), s.Sid).not.toContain('/index/');
     }
     const by = (sid: string): Statement | undefined => own.find((s) => s.Sid === sid);
@@ -172,13 +217,11 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
     expect(keysOf(by('CuratedQuery'))).toEqual(['CURATED_ENTRIES']);
     expect(keysOf(by('CuratedPut'))).toEqual(['CURATED_MAKERS', 'CURATED_ENTRIES', 'BARCODE#*']);
     expect(keysOf(by('CuratedUpdate'))).toEqual(['CURATED_MAKERS', 'CURATED_ENTRIES', 'BEAN#*']);
-    // Nothing of a submission: accepting one, and its photos, stay with M8-T15.
-    expect(JSON.stringify(own)).not.toMatch(/CONTRIBUTION|contributions\/|labels\//);
     expect([...ADMIN_WRITE_OWN_KEYS, ...ADMIN_WRITE_BEAN_KEYS]).toEqual(keysOf(by('TableGet')));
     expect([...ADMIN_WRITE_CHECK_KEYS]).toEqual(keysOf(by('TableCheck')));
   });
 
-  it('never gives the write role Scan, a batch action, an index, SSM, Cognito or anything else besides the two bucket statements', () => {
+  it('never gives the write role Scan, a batch action, SSM, Cognito or anything else besides the bucket statements', () => {
     const actions = own.flatMap(actionsOf);
     for (const bad of ['dynamodb:Scan', 'dynamodb:BatchWriteItem', 'dynamodb:BatchGetItem', 'dynamodb:TransactWriteItems']) {
       expect(actions).not.toContain(bad);
@@ -195,7 +238,7 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
     for (const bad of ['dynamodb:PutItem', 'dynamodb:DeleteItem', 'dynamodb:ConditionCheckItem', 'dynamodb:UpdateItem']) expect(actions).not.toContain(bad);
   });
 
-  it('puts every write route behind the operator authorizer, and exactly the eighteen POST routes of this function on the admin API', () => {
+  it('puts every write route behind the operator authorizer, and exactly the twenty-two POST routes of this function on the admin API', () => {
     const authorizers = ofType('AWS::ApiGatewayV2::Authorizer').filter(([, a]) => (a.Properties.ApiId as Json).Ref === apiId);
     expect(authorizers).toHaveLength(1);
     const posts = ofType('AWS::ApiGatewayV2::Route').filter(([, r]) => (r.Properties.ApiId as Json).Ref === apiId && String(r.Properties.RouteKey).startsWith('POST '));

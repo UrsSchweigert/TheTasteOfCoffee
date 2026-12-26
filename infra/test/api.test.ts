@@ -21,7 +21,7 @@ import { COACH_LIMITS } from '../src/coach.ts';
 import { ADMIN_WRITE_PHOTO_ROUTES, ADMIN_WRITE_ROUTES } from '../src/admin-write.ts';
 import { TUTORIALS_ADMIN_ROUTES } from '../src/tutorials.ts';
 import { CAPTURE_ROUTES } from '../src/admin-capture.ts';
-import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, UPLOAD_PHOTO_PREFIX } from '../src/data.ts';
+import { CONTRIBUTION_PHOTO_PREFIX, DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, UPLOAD_PHOTO_PREFIX } from '../src/data.ts';
 import { backendBundle } from '../src/functions.ts';
 import { STAGES, STAGE_SETTINGS, WRITE_RATE_LIMIT } from '../src/config.ts';
 import type { StageName } from '../src/config.ts';
@@ -43,18 +43,8 @@ interface ContractOperation {
 /**
  * Contract-first operations that no handler serves yet (CLAUDE.md). Empty since M4-T17: every operation of the contract has a route. A new contract-only operation is listed here until its backend and infra tasks are done.
  */
-// Empty again since M7-T25 wired the pick-flow reads of M7-T20. The curated and contributor
-// operations of contract 0.23.0 (M8-T1, ADR 0069) wait for M8-T15, which wires them and empties
-// this list again.
+// The curated and contributor operations are routed; what is still listed here waits for its handler.
 const CONTRACT_ONLY: string[] = [
-  'GET /curated_makers',
-  'GET /curated_makers/{maker_id}/coffees',
-  'GET /contributor',
-  'PUT /contributor/consent',
-  'GET /contributions',
-  'POST /contributions',
-  'DELETE /contributions/{contribution_id}',
-  'POST /contributions/{contribution_id}/photos',
   // The offers operations of contract 0.48.0 wait for M12-T10 (offers and the redirect), the deals operation of
   // contract 0.49.0 for M12-T59 and the lists operations of contract 0.50.0 for M12-T32, which wire them and remove
   // these lines.
@@ -177,14 +167,14 @@ describe.each(STAGES)('stage %s', (stage) => {
       Sid: 'AccountDeletionPhotos',
       Effect: 'Allow',
       Action: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
-      Resource: [photoObjects('labels/'), photoObjects('uploads/')],
+      Resource: [photoObjects('contributions/'), photoObjects('labels/'), photoObjects('uploads/')],
     },
     {
       Sid: 'AccountDeletionPhotoVersions',
       Effect: 'Allow',
       Action: 's3:ListBucketVersions',
       Resource: { 'Fn::GetAtt': [photoBucketId, 'Arn'] },
-      Condition: { StringLike: { 's3:prefix': ['labels/*', 'uploads/*'] } },
+      Condition: { StringLike: { 's3:prefix': ['labels/*', 'uploads/*', 'contributions/*'] } },
     },
     { Sid: 'DeletionLog', Effect: 'Allow', Action: 's3:PutObject', Resource: logObjects('entries/') },
     {
@@ -303,7 +293,12 @@ describe.each(STAGES)('stage %s', (stage) => {
 
     it('lets API Gateway invoke each function only from this API', () => {
       const permissions = resources(template, 'AWS::Lambda::Permission');
-      expect(permissions).toHaveLength(API_ROUTES.length);
+      // The API function has one permission for all its routes (its resource policy holds 20 KB at most); the others one per route.
+      const perRoute = API_ROUTES.filter((r) => r.target !== 'api').length;
+      expect(permissions).toHaveLength(perRoute + 1);
+      const onApiFn = permissions.filter(([, p]) => JSON.stringify(p.Properties.FunctionName).includes(`"${apiFnId}"`));
+      expect(onApiFn).toHaveLength(1);
+      expect(JSON.stringify(onApiFn[0]?.[1].Properties.SourceArn)).toMatch(/\/\*\/\*"\]\]\}$/);
       for (const [, p] of permissions) {
         expect(p.Properties.Principal).toBe('apigateway.amazonaws.com');
         expect(p.Properties.Action).toBe('lambda:InvokeFunction');
@@ -370,7 +365,7 @@ describe.each(STAGES)('stage %s', (stage) => {
   const [, apiRole] = byName(template, 'AWS::IAM::Role', 'RoleName', `cupmark-${stage}-api`);
   const allowsOf = (r: Resource): Stmt[] => statementsOf(r).filter((st) => st.Effect !== 'Deny');
 
-  it('lets the API role touch the photo bucket only under catalogue/, uploads/ and labels/ (ADR 0016, ADR 0017)', () => {
+  it('lets the API role touch the photo bucket only under catalogue/, uploads/, labels/ and contributions/ (ADR 0016, ADR 0017, ADR 0069)', () => {
     const s3 = allowsOf(apiRole)
       .filter((st) => actionsOf(st).some((a) => a.startsWith('s3:')))
       .map((st) => ({ actions: st.Action, resource: st.Resource, condition: st.Condition }));
@@ -380,20 +375,23 @@ describe.each(STAGES)('stage %s', (stage) => {
       { actions: ['s3:GetObject', 's3:PutObject'], resource: photoObjects(CATALOGUE_IMAGE_PREFIX), condition: undefined },
       { actions: ['s3:GetObject', 's3:PutObject'], resource: photoObjects(UPLOAD_PHOTO_PREFIX), condition: undefined },
       { actions: 's3:PutObject', resource: photoObjects(LABEL_PHOTO_PREFIX), condition: undefined },
+      // ADR 0069: the stripped photo of a contributor's submission, write only.
+      { actions: 's3:PutObject', resource: photoObjects(CONTRIBUTION_PHOTO_PREFIX), condition: undefined },
       {
         actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
-        resource: [photoObjects(LABEL_PHOTO_PREFIX), photoObjects(UPLOAD_PHOTO_PREFIX)],
+        resource: [photoObjects(CONTRIBUTION_PHOTO_PREFIX), photoObjects(LABEL_PHOTO_PREFIX), photoObjects(UPLOAD_PHOTO_PREFIX)],
         condition: undefined,
       },
       {
         actions: 's3:ListBucketVersions',
         resource: { 'Fn::GetAtt': [photoBucketId, 'Arn'] },
-        condition: { StringLike: { 's3:prefix': ['labels/*', 'uploads/*'] } },
+        condition: { StringLike: { 's3:prefix': ['labels/*', 'uploads/*', 'contributions/*'] } },
       },
       { actions: 's3:PutObject', resource: logObjects(DELETION_LOG_PREFIX), condition: undefined },
     ]);
     expect([CATALOGUE_IMAGE_PREFIX, UPLOAD_PHOTO_PREFIX, LABEL_PHOTO_PREFIX]).toEqual(['catalogue/', 'uploads/', 'labels/']);
-    expect([...ACCOUNT_DELETION_PHOTO_PREFIXES]).toEqual(['labels/', 'uploads/']);
+    expect([...ACCOUNT_DELETION_PHOTO_PREFIXES]).toEqual(['labels/', 'uploads/', 'contributions/']);
+    expect(CONTRIBUTION_PHOTO_PREFIX).toBe('contributions/');
     expect(DELETION_LOG_PREFIX).toBe('entries/');
   });
 
@@ -415,8 +413,8 @@ describe.each(STAGES)('stage %s', (stage) => {
     expect([...API_COGNITO_ACTIONS]).toEqual(['cognito-idp:AdminDeleteUser']);
   });
 
-  it('allows S3 deletes and version listing only under labels/ and uploads/ of the photo bucket', () => {
-    const allowed = [photoObjects('labels/'), photoObjects('uploads/')].map((r) => JSON.stringify(r));
+  it('allows S3 deletes and version listing only under labels/, uploads/ and contributions/ of the photo bucket', () => {
+    const allowed = [photoObjects('labels/'), photoObjects('uploads/'), photoObjects('contributions/')].map((r) => JSON.stringify(r));
     for (const [, r] of resources(template, 'AWS::IAM::Role')) {
       for (const st of allowsOf(r)) {
         if (String(r.Properties.RoleName) === `cupmark-${stage}-admin-capture`) continue; // test/admin-capture.test.ts
@@ -429,7 +427,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         if (lists.length > 0) {
           expect(lists).toEqual(['s3:ListBucketVersions']);
           expect(st.Resource).toEqual({ 'Fn::GetAtt': [photoBucketId, 'Arn'] });
-          expect(st.Condition).toEqual({ StringLike: { 's3:prefix': ['labels/*', 'uploads/*'] } });
+          expect(st.Condition).toEqual({ StringLike: { 's3:prefix': ['labels/*', 'uploads/*', 'contributions/*'] } });
         }
       }
     }
@@ -752,7 +750,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         // The pick-flow routes use the existing API integration; the capture function adds one (M11-T10).
         'AWS::ApiGatewayV2::Integration': 10,
         'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length + ADMIN_WRITE_ROUTES.length + ADMIN_WRITE_PHOTO_ROUTES.length,
-        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length + ADMIN_WRITE_ROUTES.length + ADMIN_WRITE_PHOTO_ROUTES.length,
+        'AWS::Lambda::Permission': API_ROUTES.filter((r) => r.target !== 'api').length + 1 + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length + ADMIN_WRITE_ROUTES.length + ADMIN_WRITE_PHOTO_ROUTES.length,
         'AWS::Scheduler::ScheduleGroup': 1,
         'AWS::Scheduler::Schedule': 3,
         'AWS::Lambda::EventInvokeConfig': 2,
@@ -761,7 +759,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::SQS::QueuePolicy': 2,
         'AWS::Lambda::EventSourceMapping': 1,
       });
-      expect(API_ROUTES).toHaveLength(49);
+      expect(API_ROUTES).toHaveLength(57);
     });
 
     it('runs the lookup outside any VPC (no NAT gateway; the outbound host is documented only)', () => {

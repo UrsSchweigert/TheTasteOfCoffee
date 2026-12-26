@@ -610,3 +610,8 @@ Adding a new resource type means adding it, with its name rule, to `ALLOWED_RESO
 ## Telemetry
 
 `cdk.json` turns off CDK library version reporting (no `AWS::CDK::Metadata` resource) and CLI telemetry, and disables context lookups.
+
+## Contributor photos
+
+**Owner, before the deploy that routes the submissions:** the boundary `scripts/aws/cupmark-boundary-policy.json` allows object and version deletes under `contributions/*` of the photo buckets. Run `scripts/aws/apply-guardrails.sh` (dry run), then `scripts/aws/apply-guardrails.sh --apply` with an admin or SSO identity, not the operator user and not root. Agents never run it. Without it, withdrawal, account deletion and admin decisions on submissions with photos fail with AccessDenied.
+

@@ -80,6 +80,8 @@ function world(options: { pictures?: boolean } = {}) {
       if (bytes !== undefined) bucket.putBytes(`contributions/${photoId}.jpg`, bytes);
     },
     catalogueKeys: (): string[] => bucket.keys().filter((key) => key.startsWith('catalogue/')),
+    /** The catalogue objects a GET still answers: not those under a delete marker. */
+    liveCatalogueKeys: (): string[] => bucket.keys().filter((key) => key.startsWith('catalogue/') && bucket.objects.get(key)?.[0]?.deleteMarker === false),
   };
 }
 
@@ -244,6 +246,9 @@ describe('promoting a contributor photo (POST /admin/curated_entries)', () => {
     expect(result.statusCode).toBe(409);
     expect(await w.entries()).toEqual([]);
     expect(w.audit()).toEqual([]);
+    // The copy made before the refused commit is removed again.
+    expect(w.catalogueKeys()).toHaveLength(1);
+    expect(w.liveCatalogueKeys()).toEqual([]);
   });
 
   it('the photo withdrawn from the submission inside the window fails the transaction too', async () => {
@@ -257,6 +262,26 @@ describe('promoting a contributor photo (POST /admin/curated_entries)', () => {
     expect((await w.post('/admin/curated_entries', { ...body, confirmation_id: w.json(dry).confirmation_id })).statusCode).toBe(409);
     expect(await w.entries()).toEqual([]);
     expect(w.audit()).toEqual([]);
+    // The copy made before the refused commit is removed again.
+    expect(w.catalogueKeys()).toHaveLength(1);
+    expect(w.liveCatalogueKeys()).toEqual([]);
+  });
+
+  it('a commit of unknown outcome keeps the copy (the entry may name it); a failed removal still answers 409', async () => {
+    for (const [failure, status, kept] of [['commit', 500, 1], ['removal', 409, 1]] as const) {
+      const w = world();
+      w.seed(PHOTO_1, jpegOf(100, 100));
+      const body = { ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 };
+      const dry = await w.post('/admin/curated_entries/dry_run', body);
+      w.table.beforeTransaction = () => {
+        if (failure === 'commit') throw new Error('timeout');
+        for (const item of w.table.items.values()) if (item.type === 'CONTRIBUTION') Object.assign(item, { photoIds: [] });
+      };
+      if (failure === 'removal') w.bucket.failWith = (command) => (command.name === 'DeleteObject' ? new Error('s3 down') : undefined);
+      const result = await w.post('/admin/curated_entries', { ...body, confirmation_id: w.json(dry).confirmation_id });
+      expect(result.statusCode, failure).toBe(status);
+      expect(w.liveCatalogueKeys(), failure).toHaveLength(kept);
+    }
   });
 
   it('a photo listed on the submission but missing from the bucket is 404', async () => {

@@ -42,6 +42,15 @@ export const API_ROUTES: readonly ApiRoute[] = [
   api('POST', '/beans/{bean_id}/label_photos'),
   api('POST', '/label_photos/{photo_id}/complete'),
   api('GET', '/catalogue_images/{image_id}'),
+  // ADR 0069: the published curated list, and a trusted contributor's own role, consent and submissions.
+  api('GET', '/curated_makers'),
+  api('GET', '/curated_makers/{maker_id}/coffees'),
+  api('GET', '/contributor'),
+  api('PUT', '/contributor/consent'),
+  api('GET', '/contributions'),
+  api('POST', '/contributions'),
+  api('DELETE', '/contributions/{contribution_id}'),
+  api('POST', '/contributions/{contribution_id}/photos'),
   // ADR 0072 addendum (M7-T104): the server copy of a CoffeeDB picture.
   { method: 'GET', path: '/catalogue_pictures/{image_id}', target: 'pictures', auth: 'jwt' },
   // ADR 0073 (M7-T101): the daily coffees.
