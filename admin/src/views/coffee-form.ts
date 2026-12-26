@@ -51,6 +51,8 @@ export interface OpenForm {
   readonly say: (text: string) => void;
   /** The entry moved on (a new picture): the next save names its revision; typed values stay. */
   readonly setEntry: (entry: AdminCoffeeEntry) => void;
+  /** While a photo is being sent or removed, the form can be neither saved nor closed. */
+  readonly setBusy: (busy: boolean) => void;
 }
 
 function field(title: string, control: HTMLElement): HTMLLabelElement {
@@ -174,6 +176,7 @@ export function coffeeForm(options: CoffeeForm): OpenForm {
 
   const cancel = el('button', { type: 'button', class: 'button' }, 'Cancel');
   cancel.addEventListener('click', options.onCancel);
+  const submit = el('button', { type: 'submit', class: 'button primary' }, 'Save');
   const form = el(
     'form',
     { class: 'card coffee-form', 'aria-label': 'Coffee', novalidate: '' },
@@ -184,13 +187,13 @@ export function coffeeForm(options: CoffeeForm): OpenForm {
     newMakerField,
     ...picks.map((p) => field(p.title, p.node)),
     status,
-    el('button', { type: 'submit', class: 'button primary' }, 'Save'),
+    submit,
     cancel,
   );
   let saving = false;
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || submit.disabled) return;
     saving = true;
     void save().finally(() => {
       saving = false;
@@ -199,5 +202,9 @@ export function coffeeForm(options: CoffeeForm): OpenForm {
   const setEntry = (next: AdminCoffeeEntry): void => {
     entry = next;
   };
-  return { node: form, say, setEntry };
+  const setBusy = (busy: boolean): void => {
+    submit.disabled = busy;
+    cancel.disabled = busy;
+  };
+  return { node: form, say, setEntry, setBusy };
 }

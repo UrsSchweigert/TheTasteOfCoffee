@@ -23,6 +23,8 @@ const TEXTS = {
   refused: { en: 'The picture was not accepted. Choose another one.', de: 'Das Bild wurde nicht angenommen. Wähle ein anderes.' },
   unchecked: { en: 'The coffee could not be loaded again. Try again.', de: 'Der Kaffee konnte nicht neu geladen werden. Versuche es noch einmal.' },
   changed: { en: 'This coffee was changed in the meantime. It was loaded again; check it and try again.', de: 'Dieser Kaffee wurde inzwischen geändert. Er wurde neu geladen. Prüfe ihn und versuche es noch einmal.' },
+  alsoChanged: { en: 'This coffee was also changed in the meantime. It was loaded again; check it.', de: 'Dieser Kaffee wurde inzwischen auch geändert. Er wurde neu geladen. Prüfe ihn.' },
+  reopen: { en: 'The coffee could not be loaded again. Close it and open it again.', de: 'Der Kaffee konnte nicht neu geladen werden. Schließe ihn und öffne ihn erneut.' },
   notFound: { en: 'This coffee was not found.', de: 'Dieser Kaffee wurde nicht gefunden.' },
   removeTitle: { en: 'Remove picture', de: 'Bild entfernen' },
   removeEffect: { en: 'The photo is taken out of the draft.', de: 'Das Foto wird aus dem Entwurf genommen.' },

@@ -10,7 +10,6 @@ import type { Filters, Sourced } from '../coffees/rows.ts';
 import { createThumbs } from '../coffees/thumbs.ts';
 import type { ThumbEnv } from '../coffees/thumbs.ts';
 import type { Encoder } from '../capture/images.ts';
-import { photoText } from '../coffees/photo-strings.ts';
 import { coffeePhoto } from './coffee-photo.ts';
 import type { CoffeePhoto } from './coffee-photo.ts';
 import { coffeeForm } from './coffee-form.ts';
@@ -232,7 +231,8 @@ export function showCoffees(api: AdminApi, into: HTMLElement, onUnauthorized: ()
         return loaded ? { row: rows.find((r) => r.bean_id === coffee?.bean_id) } : undefined;
       },
       onEntry: form.setEntry,
-      onChanged: (row) => void openForm(row, photoText('changed')),
+      onChanged: (row, message) => void openForm(row, message),
+      onBusy: form.setBusy,
       onUnauthorized,
     });
     editor.replaceChildren(form.node, photo.node);

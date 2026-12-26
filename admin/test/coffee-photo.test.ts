@@ -269,6 +269,61 @@ describe('the package photo on the coffee form', () => {
     expect(message(root)).toContain('removed');
   });
 
+  it('keeps Save and Cancel off while the photo is being sent', async () => {
+    const photos = photoServer();
+    let finish: (blob: Blob) => void = () => undefined;
+    const { root } = await openEdit(photos, () => new Promise<Blob>((resolve) => (finish = resolve)));
+    const formButtons = (): HTMLButtonElement[] => [...root.querySelectorAll<HTMLButtonElement>('form.coffee-form button')];
+    await chooseFile(root);
+    expect(formButtons().map((b) => [b.textContent, b.disabled])).toEqual([['Save', true], ['Cancel', true]]);
+    root.querySelector('form.coffee-form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle();
+    expect(photos.server.posts).toEqual([]);
+    finish(jpeg());
+    await settle();
+    await settle();
+    expect(formButtons().map((b) => b.disabled)).toEqual([false, false]);
+    expect(message(root)).toContain('in the draft');
+  });
+
+  const formLine = (root: ParentNode): string => root.querySelector('form.coffee-form [role="alert"]')?.textContent ?? '';
+  const typedName = (root: ParentNode): string | undefined => root.querySelector<HTMLInputElement>('form.coffee-form [name="name"]')?.value;
+
+  it.each([
+    ['en', 'The photo is in the draft. This coffee was also changed in the meantime. It was loaded again; check it.'],
+    ['de', 'Das Foto ist im Entwurf. Dieser Kaffee wurde inzwischen auch geändert. Er wurde neu geladen. Prüfe ihn.'],
+  ])('says in %s that the photo was added when the answer also holds another change', async (lang, line) => {
+    setLanguage(lang);
+    const photos = photoServer();
+    const inner = photos.server.handler;
+    photos.server.handler = (url, init) => {
+      if (!url.pathname.endsWith('/complete')) return inner(url, init);
+      const next = stored({ revision: 6, image_id: IMAGE, name: 'Renamed' });
+      photos.server.coffees = [coffee('B1', { curated: next, maker_name: 'Kaffeehaus' })];
+      return { status: 200, body: next };
+    };
+    const { root } = await openEdit(photos);
+    await chooseFile(root);
+    expect(formLine(root)).toBe(line);
+    expect(typedName(root)).toBe('Renamed');
+  });
+
+  it('fills the form again after a removal when someone else changed the coffee too', async () => {
+    const photos = photoServer(row({ image_id: IMAGE }));
+    photos.server.onApply = () => {
+      photos.server.coffees = [row({ revision: 4, name: 'Renamed' })];
+    };
+    const { root } = await openEdit(photos);
+    await press(root, 'Remove picture');
+    await press(root.querySelector('[role="dialog"]') as HTMLElement, 'Confirm');
+    await press(root.querySelector('[role="dialog"]') as HTMLElement, 'Close');
+    await settle();
+    expect(formLine(root)).toContain('removed from the draft. This coffee was also changed');
+    expect(typedName(root)).toBe('Renamed');
+    await press(root, 'Save');
+    expect(photos.server.posts.at(-1)?.body).toMatchObject({ name: 'Renamed', expected_revision: 4 });
+  });
+
   it('speaks German with du', async () => {
     setLanguage('de-DE');
     const { root } = await openEdit(photoServer(row({ image_id: IMAGE })));

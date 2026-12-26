@@ -19,8 +19,10 @@ export interface CoffeePhotoOptions {
   readonly reload: () => Promise<{ readonly row: AdminCoffee | undefined } | undefined>;
   /** The entry has a new revision. */
   readonly onEntry: (entry: AdminCoffeeEntry) => void;
-  /** Someone else changed the entry: the form is opened again. */
-  readonly onChanged: (row: AdminCoffee) => void;
+  /** Someone else changed the entry: the form is opened again, with this line. */
+  readonly onChanged: (row: AdminCoffee, message: string) => void;
+  /** A photo is being sent or removed, or no longer is. */
+  readonly onBusy: (busy: boolean) => void;
   readonly onUnauthorized: () => void;
 }
 
@@ -113,7 +115,7 @@ export function coffeePhoto(options: CoffeePhotoOptions): CoffeePhoto {
     if (disposed) return;
     if (loaded === undefined) say(photoText('unchecked'));
     else if (loaded.row === undefined) say(photoText('notFound'));
-    else if (loaded.row.curated?.revision !== sent) options.onChanged(loaded.row);
+    else if (loaded.row.curated?.revision !== sent) options.onChanged(loaded.row, photoText('changed'));
     else say(otherwise);
   };
 
@@ -125,6 +127,30 @@ export function coffeePhoto(options: CoffeePhotoOptions): CoffeePhoto {
       say(photoText('notFound'));
     } else return false;
     return true;
+  };
+
+  /**
+   * The photo was added or removed. A revision one higher is only this change. Anything else holds
+   * what someone else changed too: the form is filled again, so a save does not overwrite it. When
+   * that load fails the form keeps its old revision, which the server refuses.
+   */
+  const finish = async (sent: number, known: AdminCoffeeEntry | undefined, said: 'added' | 'removed'): Promise<void> => {
+    const alone = known?.revision === sent + 1;
+    if (alone) {
+      take(known);
+      say(photoText(said));
+    }
+    const loaded = await options.reload();
+    if (disposed) return;
+    const row = loaded?.row;
+    const next = row?.curated;
+    if (alone) return;
+    if (row === undefined || next === undefined) say(`${photoText(said)} ${photoText('reopen')}`);
+    else if (next.revision !== sent + 1) options.onChanged(row, `${photoText(said)} ${photoText('alsoChanged')}`);
+    else {
+      take(next);
+      say(photoText(said));
+    }
   };
 
   async function send(): Promise<void> {
@@ -153,12 +179,7 @@ export function coffeePhoto(options: CoffeePhotoOptions): CoffeePhoto {
     if (disposed) return;
     if (done.kind === 'ok') {
       pending = undefined;
-      const moved = done.value.revision !== current.revision + 1;
-      take(done.value);
-      say(photoText('added'));
-      const loaded = await options.reload();
-      // A repeated completion answers the entry as it is, with what others changed since.
-      if (!disposed && moved && loaded?.row !== undefined) options.onChanged(loaded.row);
+      await finish(current.revision, done.value, 'added');
     } else if (done.kind === 'conflict') {
       pending = undefined;
       await afterConflict(current.revision, photoText('refused'));
@@ -192,25 +213,20 @@ export function coffeePhoto(options: CoffeePhotoOptions): CoffeePhoto {
     if (outcome.kind === 'conflict') await afterConflict(current.revision, photoText('removeConflict'));
     if (outcome.kind !== 'applied') return;
     pending = undefined;
-    const loaded = await options.reload();
-    if (disposed) return;
-    const next = loaded?.row?.curated;
-    if (next === undefined) {
-      say(photoText('unchecked'));
-      return;
-    }
-    take(next);
-    say(photoText('removed'));
+    // The save answers no entry: the loaded list tells the revision.
+    await finish(current.revision, undefined, 'removed');
   }
 
   async function run(step: () => Promise<void>): Promise<void> {
     if (busy) return;
     busy = true;
+    options.onBusy(true);
     sync();
     try {
       await step();
     } finally {
       busy = false;
+      options.onBusy(false);
       sync();
     }
   }
