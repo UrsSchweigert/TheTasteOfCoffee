@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Cupmark
 
@@ -155,6 +156,14 @@ final class AppReviewTests: XCTestCase {
         for bad: Any? in [nil, "", "$(CUPMARK_APP_STORE_ID)", "12 34", "id123", "12a", 123] {
             XCTAssertNil(AppStoreReviewLink.url(appStoreID: bad), "\(String(describing: bad))")
         }
+    }
+
+    /// The id of the built app (`Config/*.xcconfig` through Info.plist) gives the address, and the environment value
+    /// that shows the "Rate" row in Settings holds it.
+    func testTheBuiltAppHasItsReviewPageAndShowsTheRateRow() {
+        let expected = "https://apps.apple.com/app/id6839166156?action=write-review"
+        XCTAssertEqual(AppStoreReviewLink.load()?.absoluteString, expected)
+        XCTAssertEqual(EnvironmentValues().appStoreReviewURL?.absoluteString, expected)
     }
 
     private final class Clock: @unchecked Sendable {
