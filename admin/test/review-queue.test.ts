@@ -204,7 +204,7 @@ describe('reject', () => {
     setLanguage('de-DE');
     const { root } = await open();
     await press(root, 'Öffnen');
-    expect(root.textContent).toContain('Behalten wird nur das Foto, das du hier auswählst.');
+    expect(root.textContent).toContain('Beim Annehmen bleibt nur das Foto, das du hier auswählst.');
     await press(root, 'Ablehnen');
     expect(root.textContent).toContain('Wähle zuerst einen Grund.');
   });
