@@ -3,10 +3,16 @@ import SwiftUI
 /// The destination of the Settings row "Help build the coffee database". It reads the API client from the environment, so
 /// no settings file touches it.
 struct ContributorDestination: View {
+    let account: AccountID
+    let store: AccountStore
+    let vocabulary: VocabularyStore
+    let language: VocabularyLanguage
     @Environment(\.apiClient) private var client
 
     var body: some View {
-        ContributorScreen(client: client)
+        ContributorScreen(context: client.map { client in
+            ContributionContext(client: client, account: account, store: store, vocabulary: vocabulary, language: language)
+        })
     }
 }
 
@@ -15,11 +21,13 @@ struct ContributorDestination: View {
 /// withdrawn at any time. Nothing is typed on this screen (invariant 1). Opening it is the only thing in the app that asks
 /// for the code.
 struct ContributorScreen: View {
+    let context: ContributionContext?
     @State private var model: ContributorModel
     @State private var isConfirmingWithdrawal = false
 
-    init(client: APIClient?) {
-        _model = State(initialValue: ContributorModel(api: client))
+    init(context: ContributionContext?) {
+        self.context = context
+        _model = State(initialValue: ContributorModel(api: context?.client))
     }
 
     var body: some View {
@@ -101,12 +109,29 @@ struct ContributorScreen: View {
         .surfaceRow()
     }
 
+    @ViewBuilder
     private var sendSection: some View {
-        Section {
-            Text(L10n.contributorReady)
-                .accessibilityIdentifier("contributor-ready")
+        if let context {
+            Section {
+                Text(L10n.contributorReady)
+                    .accessibilityIdentifier("contributor-ready")
+                NavigationLink {
+                    ContributionScanScreen(context: context)
+                } label: {
+                    Text(L10n.contributorStartScan)
+                        .minimumTapTarget()
+                }
+                .accessibilityIdentifier("contributor-start-scan")
+                NavigationLink {
+                    ContributionBagScreen(context: context)
+                } label: {
+                    Text(L10n.contributorStartBag)
+                        .minimumTapTarget()
+                }
+                .accessibilityIdentifier("contributor-start-bag")
+            }
+            .surfaceRow()
         }
-        .surfaceRow()
     }
 
     private var withdrawSection: some View {

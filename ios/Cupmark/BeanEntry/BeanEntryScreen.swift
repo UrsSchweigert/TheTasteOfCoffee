@@ -120,47 +120,7 @@ struct BeanEntryScreen: View {
                 .disabled(!model.isEditable)
 
             Section {
-                IndexedPickListRow(
-                    title: BeanAttributeField.origin.title,
-                    selection: $model.picks.origin,
-                    vocabulary: vocabulary,
-                    language: language,
-                    sections: { [vocabulary, language] in
-                        PickListSections.origins(locale: BeanEntryScreen.locale(for: language)) { origin in
-                            VocabularyLabels.label(for: origin, in: vocabulary, language: language)
-                        }
-                    }
-                )
-                .accessibilityIdentifier("bean-entry-origin")
-                OptionalVocabularyPicker(
-                    title: BeanAttributeField.species.title,
-                    selection: $model.picks.species,
-                    vocabulary: vocabulary,
-                    language: language
-                )
-                .pickerStyle(.navigationLink)
-                .accessibilityIdentifier("bean-entry-species")
-                OptionalVocabularyPicker(
-                    title: BeanAttributeField.process.title,
-                    selection: $model.picks.process,
-                    vocabulary: vocabulary,
-                    language: language
-                )
-                .pickerStyle(.navigationLink)
-                .accessibilityIdentifier("bean-entry-process")
-                IndexedPickListRow(
-                    title: BeanAttributeField.variety.title,
-                    selection: $model.picks.variety,
-                    vocabulary: vocabulary,
-                    language: language,
-                    sections: { [vocabulary, language] in
-                        PickListSections.alphabetical(Vocabulary.Variety.self, locale: BeanEntryScreen.locale(for: language)) { variety in
-                            VocabularyLabels.label(for: variety, in: vocabulary, language: language)
-                        }
-                    }
-                )
-                .accessibilityIdentifier("bean-entry-variety")
-                RoastLevelPicker(selection: $model.picks.roastLevel, vocabulary: vocabulary, language: language)
+                BeanPicksRows(picks: $model.picks, vocabulary: vocabulary, language: language)
             }
             .disabled(!model.isEditable)
             .surfaceRow()

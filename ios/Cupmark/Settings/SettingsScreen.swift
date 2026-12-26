@@ -649,9 +649,9 @@ struct SettingsScreen: View {
     /// account's code. Left out of builds without the lawyer preview until the consent text is checked.
     @ViewBuilder
     private var contributorRows: some View {
-        if store.previewSwitch.isOn, account != nil {
+        if store.previewSwitch.isOn, let account, let vocabulary {
             NavigationLink {
-                ContributorDestination()
+                ContributorDestination(account: account, store: store, vocabulary: vocabulary, language: language)
             } label: {
                 Label {
                     Text(L10n.contributorTitle)

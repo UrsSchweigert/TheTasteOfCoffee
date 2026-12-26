@@ -518,6 +518,27 @@ final class APIClient: Sendable {
         return try decode(API.ContributorStatus.self, from: data)
     }
 
+    /// `POST /contributions`: one submission. Not idempotent, so the app never repeats it on its own.
+    func createContribution(_ submission: API.ContributionInput) async throws -> API.Contribution {
+        let data = try await send(.createContribution, body: encode(submission))
+        return try decode(API.Contribution.self, from: data)
+    }
+
+    /// `POST /contributions/{contribution_id}/photos`: a photo id and the presigned S3 POST for it. Completed by
+    /// `completeLabelPhoto`.
+    func createContributionPhotoUpload(contributionID: ResourceID) async throws -> API.LabelPhotoUpload {
+        let data = try await send(.createContributionPhotoUpload, path: ["contribution_id": contributionID])
+        return try decode(API.LabelPhotoUpload.self, from: data)
+    }
+
+    // MARK: - Curated catalogue (ADR 0069 point 3)
+
+    /// `GET /curated_makers`, one page, A to Z.
+    func listCuratedMakers(cursor: API.Cursor? = nil) async throws -> API.CuratedMakerPage {
+        let data = try await send(.listCuratedMakers, query: pageQuery(cursor: cursor, limit: nil))
+        return try decode(API.CuratedMakerPage.self, from: data)
+    }
+
     // MARK: - Coach
 
     /// `GET /coach/status` (ADR 0078 addendum section 1). A person without paid access gets `entitlementRequired`. The

@@ -1464,17 +1464,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - A refused stale revision says so and reloads the entry (test).
   - Tests: `admin/test/coffee-entry.test.ts`, including that the form has exactly the two text inputs and that their limits hold.
 
-### M8-T24 iOS: contributor entry screen
-- status: todo
-- owner: ios-engineer
-- batch: ios-1
-- depends: M8-T13, M8-T22, M8-T23
-- implements: ADR 0060 (contributors may enter everything the app offers for a coffee); M8-T1's ADR
-- acceptance:
-  - From a scanned barcode (the known bean's id, or the new barcode) or from a bag on the shelf (its bean id), as ADR 0069 point 4 settles, a contributor picks the properties from the vocabulary as the describe screen does, adds photos through the contribution photo upload, scaled to a long edge of at most 1600 px first (ADR 0069 point 6), types name and maker (M8-T23) or picks a curated maker, and sends the submission. Submissions are sent online only and never enter the outbox (ADR 0069 point 4).
-  - 403 hides the contributor screens; 400 marks the field; 429 says to try tomorrow; offline says so and keeps what was entered on screen (tests).
-  - Tests: `ContributorSubmissionTests` (the body has no string field but the two marked ones and ids); UI test `ContributorUITests.testAContributorSendsAnEntry` with a stubbed API. Strings en and de.
-
 ### M8-T25 iOS: pick a curated coffee without a barcode
 - status: todo
 - owner: ios-engineer

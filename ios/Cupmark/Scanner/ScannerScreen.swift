@@ -17,17 +17,21 @@ struct ScannerScreen: View {
     @State private var source: DataScannerBarcodeSource?
     @Environment(\.openURL) private var openURL
     private let onPickListEntry: @MainActor () -> Void
+    /// False where only a barcode will do (a contributor's entry): no way in without a scan is offered.
+    private let offersEntries: Bool
     private let onPickRoaster: (@MainActor () -> Void)?
 
     init(
         environment: any ScannerEnvironment = LiveScannerEnvironment(),
         onScanned: @escaping @MainActor (CanonicalBarcode) -> Void,
         onPickListEntry: @escaping @MainActor () -> Void,
-        onPickRoaster: (@MainActor () -> Void)? = nil
+        onPickRoaster: (@MainActor () -> Void)? = nil,
+        offersEntries: Bool = true
     ) {
         _model = State(initialValue: ScannerViewModel(environment: environment, onScanned: onScanned))
         self.onPickListEntry = onPickListEntry
         self.onPickRoaster = onPickRoaster
+        self.offersEntries = offersEntries
     }
 
     var body: some View {
@@ -106,7 +110,7 @@ struct ScannerScreen: View {
     /// The ways in without a scan, in the order and look of `ScannerEntries` (M14-T9).
     @ViewBuilder
     private func entryPills(overCamera: Bool) -> some View {
-        ForEach(ScannerEntries.pills(offersPickRoaster: onPickRoaster != nil, overCamera: overCamera)) { pill in
+        ForEach(offersEntries ? ScannerEntries.pills(offersPickRoaster: onPickRoaster != nil, overCamera: overCamera) : []) { pill in
             switch pill.entry {
             case .pickRoaster:
                 pickRoasterButton(kind: pill.kind)

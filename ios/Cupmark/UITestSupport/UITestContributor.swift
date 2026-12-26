@@ -28,6 +28,8 @@ enum UITestContributorMode: String, Sendable {
         switch (method, path) {
         case ("GET", "/contributor"):
             return status()
+        case ("POST", "/contributions"):
+            return submission()
         case ("PUT", "/contributor/consent"):
             // The app sends the other answer than the one held, so the stub does not read the body.
             Self.consent.withLock { $0 = !($0 ?? (self == .ready)) }
@@ -35,6 +37,22 @@ enum UITestContributorMode: String, Sendable {
         default:
             return nil
         }
+    }
+
+    private func submission() -> (status: Int, body: Data) {
+        guard let createdAt = API.Timestamp(millisecondsSince1970: 0) else {
+            return (500, Data())
+        }
+        let created = API.Contribution(
+            contributionId: "01JD00000000000000000000N1",
+            state: .pending,
+            createdAt: createdAt,
+            photoIds: []
+        )
+        guard let body = try? JSONEncoder().encode(created) else {
+            return (500, Data())
+        }
+        return (201, body)
     }
 
     private func status() -> (status: Int, body: Data) {

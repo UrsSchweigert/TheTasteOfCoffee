@@ -58,6 +58,15 @@ enum LabelPhotoEncoder {
         /// The largest upload the server takes (ADR 0016); its presigned post says so in `max_bytes`.
         static let serverMaxBytes = 8 * 1024 * 1024
 
+        /// A contribution's photo: the long edge at most 1600 px, or it cannot become a curated picture (ADR 0069
+        /// point 6).
+        static let contribution = Limits(
+            maxPixelSize: 1600,
+            maxBytes: 1024 * 1024,
+            qualities: [0.85, 0.75, 0.65, 0.55, 0.45, 0.35],
+            shrinksToFit: true
+        )
+
         static let upload = Limits(
             maxPixelSize: 2048,
             maxBytes: 1024 * 1024,
