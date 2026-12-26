@@ -6273,6 +6273,17 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - acceptance:
   - The app routes read published lists only; the admin routes write with dry run, confirm and an audit record; a list may only hold published catalogue coffees and a coffee that is later unpublished drops out of the read with no error; no aggregate or ranking code reads lists (repository grep test); the newest published list has `free: true`, the others `false` (ADR); the user id comes from the token and is not stored. Tests: `backend/test/lists/`.
 
+### M12-T33 Admin page: the lists view
+- status: done
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40)
+- batch: lists
+- depends: M12-T31, M4-T40, M8-T36
+- implements: ADR from M12-T17 point (j); ADR 0048
+- note (from M12-T31): `GET /admin/lists` answers the stored coffee ids, also of coffees the catalogue no longer shows, and a save with one of them answers 400 (so does a publish of a list with none left to show). The view must mark the stored coffees that are no longer listable, so the operator can remove them.
+- acceptance:
+  - A phone-first "Lists" view: create, reorder and publish a list; the title and blurb are the only typed inputs of the view, in one named file allowed in the check script by the owner's answer of M12-T3 (otherwise the task keeps them out); the coffee picker is the existing catalogue search; the dry run and confirmation dialog as in the other views. Vitest with jsdom; the page loads no external script. Not deployed.
+- note: done 2026-12-26, not deployed. "Lists" behind More (`admin/src/views/lists.ts`, `admin/test/lists.test.ts`). The two typed inputs are in `admin/src/views/list-fields.ts`; the register already held the admin entry (`editorial_list_text_admin_write`; its `files` name Swift files only), and `admin/test/built-page.test.ts` now allows that file and reads every folder of `admin/src`. The picker is a maker select and a coffee select over `GET /admin/coffees` (the page has no typed search). Coffees that are no longer listable are worked out on the page from that answer with the server's rule; no contract change. "Reorder" is the coffees within a list: lists are ordered by publish time and no route changes that.
+
 ## M13 Roaster outreach research
 
 ### M7-T108 iOS: a bag with a coffee picture looks like that bag everywhere, "New today" included

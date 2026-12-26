@@ -268,3 +268,11 @@ figure { margin: 0 0 0.5rem; }
 .submission-photo img { display: block; max-width: 100%; max-height: 32rem; border-radius: 0.5rem; }
 .submission-choice { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
 .submission[hidden] { display: none; }
+
+/* Editorial lists: the coffees of one list in their order; a coffee the app can no longer show is marked. */
+.list-coffees { list-style: none; margin: 0; padding: 0; }
+.list-coffees li { min-width: 0; }
+.list-coffees li[data-unavailable] { border-color: var(--warn); }
+.list-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.list-buttons .button { flex: 1 1 0; margin-top: 0; }
+.list-warning { color: var(--warn); }

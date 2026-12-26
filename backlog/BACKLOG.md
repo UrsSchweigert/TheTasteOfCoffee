@@ -2075,16 +2075,6 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - acceptance:
   - The app routes on the app authorizer, the admin routes on the operator authorizer only (template tests); no new fixed-fee resource; `cdk synth` and `npm test` pass; docs/05 updated. Not deployed.
 
-### M12-T33 Admin page: the lists view
-- status: todo
-- owner: backend-engineer (plain HTML and TypeScript as M4-T40)
-- batch: lists
-- depends: M12-T31, M4-T40, M8-T36
-- implements: ADR from M12-T17 point (j); ADR 0048
-- note (from M12-T31): `GET /admin/lists` answers the stored coffee ids, also of coffees the catalogue no longer shows, and a save with one of them answers 400 (so does a publish of a list with none left to show). The view must mark the stored coffees that are no longer listable, so the operator can remove them.
-- acceptance:
-  - A phone-first "Lists" view: create, reorder and publish a list; the title and blurb are the only typed inputs of the view, in one named file allowed in the check script by the owner's answer of M12-T3 (otherwise the task keeps them out); the coffee picker is the existing catalogue search; the dry run and confirmation dialog as in the other views. Vitest with jsdom; the page loads no external script. Not deployed.
-
 ### M12-T34 iOS: curated lists in Explore
 - status: todo
 - owner: ios-engineer

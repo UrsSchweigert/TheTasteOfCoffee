@@ -16,6 +16,8 @@ import { showContributions } from './views/contributions.ts';
 import type { ContributionsView } from './views/contributions.ts';
 import { contributionText } from './contributions/strings.ts';
 import { contributorText } from './contributors/strings.ts';
+import { listText } from './lists/strings.ts';
+import { showLists } from './views/lists.ts';
 import { showCoffees } from './views/coffees.ts';
 import type { CoffeesView } from './views/coffees.ts';
 import { showBeanStates } from './views/bean-states.ts';
@@ -67,7 +69,7 @@ export interface AppDeps {
   readonly clearSearch: () => void;
 }
 
-type ViewName = 'coffees' | 'health' | 'audit' | 'highlight' | 'capture' | 'tutorials' | 'shelf' | 'placements' | 'thresholds' | 'proposals' | 'decisions' | 'beanstates' | 'people' | 'brands' | 'roasters' | 'contributions' | 'contributors' | 'unverified' | 'feedback' | 'coachratings';
+type ViewName = 'coffees' | 'health' | 'audit' | 'highlight' | 'lists' | 'capture' | 'tutorials' | 'shelf' | 'placements' | 'thresholds' | 'proposals' | 'decisions' | 'beanstates' | 'people' | 'brands' | 'roasters' | 'contributions' | 'contributors' | 'unverified' | 'feedback' | 'coachratings';
 /**
  * The one list of views. `bar` entries sit in the fixed bottom row (at most MAX_BAR, the More button
  * included); every other entry is a large row in the sheet behind More. A later view adds one line
@@ -86,6 +88,7 @@ const VIEWS: readonly ViewEntry[] = [
   { name: 'capture', title: () => t('menu'), where: 'bar' },
   { name: 'coffees', title: () => 'Coffees', where: 'more' },
   { name: 'highlight', title: () => 'Highlight pool', where: 'more' },
+  { name: 'lists', title: () => listText('menu'), where: 'more' },
   { name: 'tutorials', title: () => tt('menu'), where: 'more' },
   { name: 'placements', title: () => 'Placements', where: 'more' },
   { name: 'thresholds', title: () => 'Thresholds', where: 'more' },
@@ -266,6 +269,7 @@ export async function startApp(deps: AppDeps): Promise<void> {
     else if (name === 'unverified') showUnverifiedBeans(api, content, expired);
     else if (name === 'feedback') showFeedback(api, content, expired);
     else if (name === 'coachratings') showCoachRatings(api, content, expired);
+    else if (name === 'lists') showLists(api, content, expired);
     else if (name === 'highlight') showHighlight(api, content, expired);
     else showAudit(api, content, expired);
   };

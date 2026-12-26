@@ -17,6 +17,8 @@ export interface Write {
   readonly describe: (dry: DryRun) => readonly string[];
   /** What a 409 means for this write. */
   readonly conflict: string;
+  /** What a 400 means for this write, where the general words would mislead. */
+  readonly invalid?: string;
   readonly onUnauthorized: () => void;
 }
 
@@ -35,7 +37,10 @@ export async function write(dialogs: HTMLElement, request: Write): Promise<Outco
       return result;
     },
     describe: request.describe,
-    refusal: (result) => (result.kind === 'conflict' ? request.conflict : refusalText(result)),
+    refusal: (result) => {
+      if (result.kind === 'conflict') return request.conflict;
+      return result.kind === 'bad' && request.invalid !== undefined ? request.invalid : refusalText(result);
+    },
     onApplied: () => undefined,
     onUnauthorized: request.onUnauthorized,
   });
