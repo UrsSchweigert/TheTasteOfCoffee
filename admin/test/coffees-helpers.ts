@@ -1,4 +1,5 @@
 import { AdminApi } from '../src/api.ts';
+import type { Encoder } from '../src/capture/images.ts';
 import { showCoffees } from '../src/views/coffees.ts';
 import type { CoffeesView } from '../src/views/coffees.ts';
 import { CONFIG, fakeFetch, makeToken, settle } from './helpers.ts';
@@ -53,7 +54,7 @@ export interface Opened {
 }
 
 /** The view on its own, with the real API client over a fake fetch. */
-export async function openCoffees(handler: Handler): Promise<Opened> {
+export async function openCoffees(handler: Handler, encode: Encoder = () => Promise.resolve(undefined)): Promise<Opened> {
   globalThis.IntersectionObserver = FakeObserver as unknown as typeof IntersectionObserver;
   document.body.replaceChildren();
   const root = document.createElement('div');
@@ -65,6 +66,7 @@ export async function openCoffees(handler: Handler): Promise<Opened> {
   const view = showCoffees(new AdminApi(fetchFn, makeToken(), CONFIG.apiUrl), root, () => count++, {
     objectUrl: () => `blob:picture-${String(++urls)}`,
     revokeUrl: (url) => revoked.push(url),
+    encode,
   });
   await settle();
   return { root, calls, view, unauthorized: () => count, revoked };

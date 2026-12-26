@@ -9,6 +9,10 @@ import { makerOf, nameOf, noFilters, pictureOf, REVIEW_LABELS, reviewOf, REVIEWS
 import type { Filters, Sourced } from '../coffees/rows.ts';
 import { createThumbs } from '../coffees/thumbs.ts';
 import type { ThumbEnv } from '../coffees/thumbs.ts';
+import type { Encoder } from '../capture/images.ts';
+import { photoText } from '../coffees/photo-strings.ts';
+import { coffeePhoto } from './coffee-photo.ts';
+import type { CoffeePhoto } from './coffee-photo.ts';
 import { coffeeForm } from './coffee-form.ts';
 import { problemText } from './health.ts';
 import { beanStateButtons, reasonSelect } from './moderation.ts';
@@ -16,6 +20,11 @@ import type { Hooks } from './moderation.ts';
 
 /** A stop for a server that never ends its list; far above the number of coffees. */
 const MAX_PAGES = 500;
+
+/** What the view needs from the browser: picture URLs, and the encoder of a chosen photo. */
+export interface CoffeesEnv extends ThumbEnv {
+  readonly encode: Encoder;
+}
 
 export interface CoffeesView {
   /** Stops loading and gives the picture URLs back; called when another view opens. */
@@ -45,7 +54,7 @@ function cell(name: string, content: Node | string): HTMLElement {
   return el('td', { 'data-label': name }, typeof content === 'string' ? el('span', {}, content) : content);
 }
 
-export function showCoffees(api: AdminApi, into: HTMLElement, onUnauthorized: () => void, env: ThumbEnv): CoffeesView {
+export function showCoffees(api: AdminApi, into: HTMLElement, onUnauthorized: () => void, env: CoffeesEnv): CoffeesView {
   let rows: readonly AdminCoffee[] = [];
   const filters: Filters = noFilters();
   let load = 0;
@@ -146,33 +155,38 @@ export function showCoffees(api: AdminApi, into: HTMLElement, onUnauthorized: ()
     maker.value = filters.maker;
   };
 
-  async function reload(): Promise<void> {
+  /** True when this load's rows are on screen. */
+  async function reload(): Promise<boolean> {
     const mine = ++load;
     const stillWanted = (): boolean => mine === load && !disposed;
     status.setAttribute('role', 'status');
     status.textContent = 'Loading';
     const result = await loadAll((cursor) => api.coffees(cursor), stillWanted);
-    if (!stillWanted()) return;
+    if (!stillWanted()) return false;
     if (result.kind === 'unauthorized') {
       onUnauthorized();
-      return;
+      return false;
     }
     if (result.kind !== 'ok') {
       status.setAttribute('role', 'alert');
       status.textContent = problemText(result);
-      return;
+      return false;
     }
     rows = result.value;
     makerOptions();
     draw();
+    return true;
   }
 
   const list = el('div', {});
   const editor = el('div', { class: 'coffee-editor', hidden: '' });
   let opening = 0;
+  let photo: CoffeePhoto | undefined;
 
   const closeForm = (): void => {
     opening++;
+    photo?.dispose();
+    photo = undefined;
     editor.replaceChildren();
     editor.hidden = true;
     list.hidden = false;
@@ -204,19 +218,33 @@ export function showCoffees(api: AdminApi, into: HTMLElement, onUnauthorized: ()
         closeForm();
         void reload();
       },
-      onConflict: () => void afterConflict(coffee, form.say),
+      onConflict: (sentRevision) => void afterConflict(coffee, sentRevision, form.say),
       onUnauthorized,
     });
-    editor.replaceChildren(form.node);
+    photo?.dispose();
+    photo = coffeePhoto({
+      api,
+      env,
+      dialogs,
+      ...(coffee === undefined ? {} : { coffee }),
+      reload: async () => {
+        const loaded = await reload();
+        return loaded ? { row: rows.find((r) => r.bean_id === coffee?.bean_id) } : undefined;
+      },
+      onEntry: form.setEntry,
+      onChanged: (row) => void openForm(row, photoText('changed')),
+      onUnauthorized,
+    });
+    editor.replaceChildren(form.node, photo.node);
     editor.hidden = false;
     list.hidden = true;
   }
 
   /** After a refused save: a changed entry fills the form again, anything else keeps what was entered. */
-  async function afterConflict(coffee: AdminCoffee | undefined, say: (text: string) => void): Promise<void> {
+  async function afterConflict(coffee: AdminCoffee | undefined, sentRevision: number | undefined, say: (text: string) => void): Promise<void> {
     await reload();
     const now = rows.find((r) => r.bean_id === coffee?.bean_id);
-    if (now !== undefined && now.curated?.revision !== coffee?.curated?.revision) {
+    if (now !== undefined && now.curated?.revision !== sentRevision) {
       await openForm(now, 'This entry was changed in the meantime. It was loaded again; check it and save.');
     } else say('Not saved. The barcode may belong to another coffee, or this coffee comes from CoffeeDB.');
   }
@@ -251,6 +279,7 @@ export function showCoffees(api: AdminApi, into: HTMLElement, onUnauthorized: ()
   return {
     dispose: () => {
       disposed = true;
+      photo?.dispose();
       thumbs.dispose();
     },
   };

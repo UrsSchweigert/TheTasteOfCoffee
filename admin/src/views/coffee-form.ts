@@ -4,7 +4,7 @@
 // text, ADR 0060). Properties are pick lists of the vocabulary. The form is filled from the entry,
 // else from the bean's operator values and users' picks; never from Open Food Facts.
 import bean from '../../../contracts/vocabulary/v8/bean.json';
-import type { AdminApi, AdminCoffee, AdminMaker, CoffeeEntryEdit } from '../api.ts';
+import type { AdminApi, AdminCoffee, AdminCoffeeEntry, AdminMaker, CoffeeEntryEdit } from '../api.ts';
 import { write } from '../coffees/write.ts';
 import { el } from '../dom.ts';
 import { label } from '../labels.ts';
@@ -42,13 +42,15 @@ export interface CoffeeForm {
   readonly onCancel: () => void;
   readonly onSaved: () => void;
   /** A save was refused with 409: the view reloads and decides what to say. */
-  readonly onConflict: () => void;
+  readonly onConflict: (sentRevision: number | undefined) => void;
   readonly onUnauthorized: () => void;
 }
 
 export interface OpenForm {
   readonly node: HTMLElement;
   readonly say: (text: string) => void;
+  /** The entry moved on (a new picture): the next save names its revision; typed values stay. */
+  readonly setEntry: (entry: AdminCoffeeEntry) => void;
 }
 
 function field(title: string, control: HTMLElement): HTMLLabelElement {
@@ -57,7 +59,7 @@ function field(title: string, control: HTMLElement): HTMLLabelElement {
 
 export function coffeeForm(options: CoffeeForm): OpenForm {
   const { api, coffee, dialogs, onUnauthorized } = options;
-  const entry = coffee?.curated;
+  let entry = coffee?.curated;
   const makers = [...options.makers];
 
   const barcode = el('input', { type: 'text', name: 'barcode', inputmode: 'numeric', maxlength: '13', autocomplete: 'off' });
@@ -167,7 +169,7 @@ export function coffeeForm(options: CoffeeForm): OpenForm {
       onUnauthorized,
     });
     if (outcome.kind === 'applied') options.onSaved();
-    else if (outcome.kind === 'conflict') options.onConflict();
+    else if (outcome.kind === 'conflict') options.onConflict(edit.expected_revision);
   };
 
   const cancel = el('button', { type: 'button', class: 'button' }, 'Cancel');
@@ -194,5 +196,8 @@ export function coffeeForm(options: CoffeeForm): OpenForm {
       saving = false;
     });
   });
-  return { node: form, say };
+  const setEntry = (next: AdminCoffeeEntry): void => {
+    entry = next;
+  };
+  return { node: form, say, setEntry };
 }

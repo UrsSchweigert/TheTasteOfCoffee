@@ -1461,6 +1461,16 @@ export class AdminApi {
     return this.send('POST', `/admin/captures/${captureId}/photos`, body, parseUploadTarget);
   }
 
+  /** The upload target for the admin's own package photo of an entry; `photoId` retries an upload issued before. */
+  public createCoffeePhotoTarget(beanId: string, photoId: string | undefined): Promise<WriteResult<UploadTarget>> {
+    return this.send('POST', `/admin/curated_entries/${beanId}/photos`, photoId === undefined ? {} : { photo_id: photoId }, parseUploadTarget);
+  }
+
+  /** Sets the uploaded photo as the draft's picture; the answer is the entry with its new image id and revision. */
+  public completeCoffeePhoto(beanId: string, photoId: string, expectedRevision: number): Promise<WriteResult<AdminCoffeeEntry>> {
+    return this.send('POST', `/admin/curated_entries/${beanId}/photos/${photoId}/complete`, { expected_revision: expectedRevision }, (v) => parseCoffeeEntry(v, beanId));
+  }
+
   public completePhoto(captureId: string, photoId: string): Promise<WriteResult<true>> {
     return this.send('POST', `/admin/captures/${captureId}/photos/${photoId}/complete`, undefined, (v) => (isObj(v) ? true : undefined));
   }
@@ -1694,6 +1704,8 @@ export interface CoffeeEntryEdit {
   readonly vocabulary_version: number;
   readonly attributes: CuratedAttributes;
   readonly expected_revision?: number;
+  /** Takes the picture out of the draft. */
+  readonly remove_picture?: true;
 }
 
 /** Publish (true) or unpublish (false) the entry of a bean, at the revision the admin saw. */

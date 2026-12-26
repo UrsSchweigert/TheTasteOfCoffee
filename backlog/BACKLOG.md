@@ -1656,17 +1656,6 @@ Order: T30, T41 (contract), T31, T32, T42 (backend), T33, T43 (infra), T34 to T3
   - The existing 1-day lifecycle rule of `uploads/` covers the raw upload (test). No new bucket or fixed-fee resource. `npm test`, `cdk synth`. Not deployed.
   - From M8-T42: the admin write function gets `PACKAGE_PHOTO_BUCKET` (not `PHOTO_BUCKET`) and `GetItem`, `PutItem`, `UpdateItem` on keys `CURATED_UPLOAD#*`; `PutObject` on `uploads/operator/*` is what makes the presigned upload work (template test for each; backend/README.md lists them).
 
-### M8-T44 Admin page: upload and remove the package photo
-- status: todo
-- owner: backend-engineer
-- batch: admin-coffees
-- depends: M8-T42, M8-T36, M8-T37
-- implements: ADR 0118 point 13
-- acceptance:
-  - The edit form of a coffee with a draft offers "Upload photo" (camera or file) and "Remove picture", with the line "Only your own photo of the package, with no people in it"; a coffee without a draft says to save first.
-  - The page sends a JPEG of at most 1600 px and 1 MiB, lowering quality or size until it fits (test); a refusal is said in plain words.
-  - The preview shows the draft picture and says that users see the change after "Publish" (test). No external script.
-
 ## Later ideas (not planned, not scheduled)
 
 Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned with `/plan-milestone` when its turn comes. The notes list what a plan has to settle first, so nothing here is decided yet.

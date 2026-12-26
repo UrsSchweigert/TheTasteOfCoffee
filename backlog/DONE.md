@@ -10064,3 +10064,14 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - acceptance:
   - A shelf community read that fails in a way that may pass by itself is tried again after 2, 4 and 8 seconds, then at most once a minute as before; no quick retry for a refusal (unit tests).
 
+### M8-T44 Admin page: upload and remove the package photo
+- status: done
+- owner: backend-engineer
+- batch: admin-coffees
+- depends: M8-T42, M8-T36, M8-T37
+- implements: ADR 0118 point 13
+- acceptance:
+  - The edit form of a coffee with a draft offers "Upload photo" (camera or file) and "Remove picture", with the line "Only your own photo of the package, with no people in it"; a coffee without a draft says to save first.
+  - The page sends a JPEG of at most 1600 px and 1 MiB, lowering quality or size until it fits (test); a refusal is said in plain words.
+  - The preview shows the draft picture and says that users see the change after "Publish" (test). No external script.
+- note: done 2026-12-26. "Upload photo" and "Remove picture" below the edit form (`admin/src/views/coffee-photo.ts`), English and German. The confirm dialog's own buttons and the rest of the Coffees screen stay English. Works in dev only once M8-T43 is deployed; the check on the phone is M8-T39.

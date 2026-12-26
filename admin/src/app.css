@@ -259,3 +259,6 @@ figure { margin: 0 0 0.5rem; }
 .coffee-field input, .coffee-field select { display: block; width: 100%; min-height: 44px; font: inherit; font-size: 1rem; font-weight: 400; }
 .coffee-field input { color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 0.625rem; padding: 0.5rem 0.75rem; }
 .coffee-field input:read-only { color: var(--muted); }
+.coffee-photo .button { display: block; width: 100%; margin-top: 0.5rem; }
+.coffee-photo .button[hidden] { display: none; }
+.coffee-preview img { display: block; max-width: 100%; max-height: 20rem; border-radius: 0.5rem; }
