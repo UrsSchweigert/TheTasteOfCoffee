@@ -1,10 +1,11 @@
 // The admin write routes (ADR 0048 point 2): one Lambda `cupmark-<stage>-admin-write` with its own role,
 // behind the operator authorizer and nowhere else. The read function's role is never widened for it.
 // The role holds only the item actions the write repository sends, each limited to the partitions it
-// touches with `dynamodb:LeadingKeys`: no Scan, batch action, index or parameter; Query and UpdateItem
-// for the curated routes only. In the photo bucket it reaches the package photo upload only (ADR 0118 point 13):
-// read and write of `uploads/operator/*`, write of `catalogue/*`, no delete and no list. A save that accepts a
-// submission or promotes its photo gets no grant yet.
+// touches with `dynamodb:LeadingKeys`: no Scan, batch action or parameter; Query on the table only for the curated
+// entries and a submission, and on the review-queue index. In the photo bucket: the package photo upload (ADR 0118
+// point 13; read and write of `uploads/operator/*`, write of `catalogue/*`), a submission's photos (ADR 0069: read, and
+// every version deleted once it is decided) and a plain delete in `catalogue/`, which only places a delete marker, for the
+// promoted copy of a save that was refused.
 
 import { Duration } from 'aws-cdk-lib';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
@@ -15,7 +16,7 @@ import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 import type { StageName } from './config.ts';
 import { CATALOGUE_IMAGE_PREFIX } from './api.ts';
-import { OPERATOR_UPLOAD_PREFIX } from './data.ts';
+import { CONTRIBUTION_PHOTO_PREFIX, OPERATOR_UPLOAD_PREFIX, REVIEW_QUEUE_INDEX } from './data.ts';
 import type { CupmarkData } from './data.ts';
 import { cupmarkFunction } from './functions.ts';
 
@@ -47,11 +48,20 @@ export const ADMIN_WRITE_CURATED_UPDATE_KEYS: readonly string[] = ['CURATED_MAKE
 /** The package photo upload records (ADR 0118 point 13): issued, read and completed. */
 export const ADMIN_WRITE_UPLOAD_KEYS: readonly string[] = ['CURATED_UPLOAD#*'];
 
+/**
+ * The contributor role (ADR 0069 point 4): an account is found by its code and its `CONTRIBUTOR` item read and updated. IAM
+ * cannot limit by sort key, so the update reaches `USER#*`.
+ */
+export const ADMIN_WRITE_CONTRIBUTOR_GET_KEYS: readonly string[] = ['CONTRIBUTOR#*', 'USER#*'];
+export const ADMIN_WRITE_CONTRIBUTOR_UPDATE_KEYS: readonly string[] = ['USER#*'];
+/** A submission being accepted or rejected: read, listed for its photo records, marked decided, the photo records deleted. */
+export const ADMIN_WRITE_CONTRIBUTION_KEYS: readonly string[] = ['CONTRIBUTION#*'];
+
 const onKeys = (keys: readonly string[]): Record<string, Record<string, string[]>> => ({
   'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...keys] },
 });
 
-/** The eight routed actions of the admin contract, each with its `/dry_run` twin (test/admin-write.test.ts checks them against the contract). */
+/** The ten routed actions of the admin contract, each with its `/dry_run` twin (test/admin-write.test.ts checks them against the contract). */
 export const ADMIN_WRITE_ROUTES: readonly string[] = [
   '/admin/bean_states',
   '/admin/thresholds',
@@ -62,6 +72,9 @@ export const ADMIN_WRITE_ROUTES: readonly string[] = [
   '/admin/curated_makers',
   '/admin/curated_entries',
   '/admin/curated_publications',
+  // ADR 0069 points 4 and 5: the contributor role, and the rejection of a submission (acceptance is a curated entry).
+  '/admin/contributors',
+  '/admin/contribution_rejections',
 ].flatMap((path) => [path, `${path}/dry_run`]);
 
 /** The package photo upload of a curated entry (ADR 0118 point 13): own-record writes, so no `/dry_run` twin. */
@@ -96,7 +109,8 @@ export class CupmarkAdminWrite extends Construct {
       environment: {
         TABLE_NAME: props.data.table.tableName,
         OPERATOR_CLIENT_ID: props.operatorClientId,
-        // Not PHOTO_BUCKET: that one also switches on the submission photo reads and deletes, which have no grant.
+        // The same bucket twice: PHOTO_BUCKET for a submission's photos, PACKAGE_PHOTO_BUCKET for the package photo upload.
+        PHOTO_BUCKET: props.data.photoBucket.bucketName,
         PACKAGE_PHOTO_BUCKET: props.data.photoBucket.bucketName,
       },
       statements: [
@@ -160,6 +174,30 @@ export class CupmarkAdminWrite extends Construct {
           resources: [tableArn],
           conditions: onKeys(ADMIN_WRITE_UPLOAD_KEYS),
         }),
+        new iam.PolicyStatement({
+          sid: 'ContributorGet',
+          actions: ['dynamodb:GetItem'],
+          resources: [tableArn],
+          conditions: onKeys(ADMIN_WRITE_CONTRIBUTOR_GET_KEYS),
+        }),
+        new iam.PolicyStatement({
+          sid: 'ContributorUpdate',
+          actions: ['dynamodb:UpdateItem'],
+          resources: [tableArn],
+          conditions: onKeys(ADMIN_WRITE_CONTRIBUTOR_UPDATE_KEYS),
+        }),
+        new iam.PolicyStatement({
+          sid: 'Contributions',
+          actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem'],
+          resources: [tableArn],
+          conditions: onKeys(ADMIN_WRITE_CONTRIBUTION_KEYS),
+        }),
+        // The pending count of a contributor and the lookup of a photo id.
+        new iam.PolicyStatement({
+          sid: 'ReviewQueueIndex',
+          actions: ['dynamodb:Query'],
+          resources: [`${tableArn}/index/${REVIEW_QUEUE_INDEX.indexName}`],
+        }),
         // The presigned POST is signed with this role (PutObject), and completion reads the raw upload. The 1-day
         // lifecycle rule of `uploads/` removes it; a missing object answers AccessDenied without a list grant.
         new iam.PolicyStatement({
@@ -172,6 +210,24 @@ export class CupmarkAdminWrite extends Construct {
           sid: 'CataloguePictures',
           actions: ['s3:PutObject'],
           resources: [props.data.photoBucket.arnForObjects(`${CATALOGUE_IMAGE_PREFIX}*`)],
+        }),
+        // Without the version action the copy stays recoverable as a noncurrent version until the bucket's rule removes it.
+        new iam.PolicyStatement({
+          sid: 'RefusedPictureCopy',
+          actions: ['s3:DeleteObject'],
+          resources: [props.data.photoBucket.arnForObjects(`${CATALOGUE_IMAGE_PREFIX}*`)],
+        }),
+        // A submission's photo: read to promote it (a missing grant would look like a missing photo), deleted once decided.
+        new iam.PolicyStatement({
+          sid: 'ContributionPhotos',
+          actions: ['s3:GetObject', 's3:DeleteObject', 's3:DeleteObjectVersion'],
+          resources: [props.data.photoBucket.arnForObjects(`${CONTRIBUTION_PHOTO_PREFIX}*`)],
+        }),
+        new iam.PolicyStatement({
+          sid: 'ContributionPhotoVersions',
+          actions: ['s3:ListBucketVersions'],
+          resources: [props.data.photoBucket.bucketArn],
+          conditions: { StringLike: { 's3:prefix': [`${CONTRIBUTION_PHOTO_PREFIX}*`] } },
         }),
       ],
     });

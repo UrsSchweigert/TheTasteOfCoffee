@@ -98,7 +98,7 @@ describe('the Cupmark app', () => {
         'AWS::ApiGatewayV2::Integration': 10,
         'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length + ADMIN_WRITE_ROUTES.length + ADMIN_WRITE_PHOTO_ROUTES.length,
         // One invoke permission per route, scoped to that route's path.
-        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length + ADMIN_WRITE_ROUTES.length + ADMIN_WRITE_PHOTO_ROUTES.length,
+        'AWS::Lambda::Permission': API_ROUTES.filter((r) => r.target !== 'api').length + 1 + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length + ADMIN_WRITE_ROUTES.length + ADMIN_WRITE_PHOTO_ROUTES.length,
         // api, health, the nightly aggregates (M3-T9), the deploy-time apple-idp (ADR 0015) and the admin read (M4-T38).
         // ... and the operator shop capture (M11-T10).
         'AWS::Lambda::Function': 14,

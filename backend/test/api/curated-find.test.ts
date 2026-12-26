@@ -7,7 +7,7 @@ import { createApi } from '../../src/api/router.ts';
 import type { LogEntry } from '../../src/api/router.ts';
 import { BeanSchema, CuratedCoffeePageSchema, CuratedMakerPageSchema } from '../../src/generated/contract.ts';
 import type { Bean } from '../../src/generated/contract.ts';
-import { CuratedBrowseStore } from '../../src/repository/curated-browse.ts';
+import { CuratedBrowseStore, PUBLISHED_LIST_TTL_MS } from '../../src/repository/curated-browse.ts';
 import { Repository } from '../../src/repository/index.ts';
 import { FakeReviewRecords } from '../coach/fake-review.ts';
 import { BEAN_A, BEAN_B, MAKER_X, MAKER_Y, TABLE, beanDoc, makerDoc, ok, save, setup } from '../repository/curated-support.ts';
@@ -19,13 +19,19 @@ const BEAN_C = '01JEA00000000000000000000C';
 const BEAN_D = '01JEA00000000000000000000D';
 const MAKER_Z = '01JEM00000000000000000000Z';
 
-function world() {
+/** Without a clock of its own, every request finds the kept list expired. */
+function steppingClock(): () => number {
+  let at = 0;
+  return () => (at += PUBLISHED_LIST_TTL_MS);
+}
+
+function world(now: () => number = steppingClock()) {
   const { table, store } = setup();
   table.put(makerDoc(MAKER_X, 'zebra Roasters')).put(makerDoc(MAKER_Y, 'Alpha Coffee')).put(makerDoc(MAKER_Z, 'Draft Only'));
   const logs: LogEntry[] = [];
   const api = createApi({
     store: new Repository({ client: table.client, tableName: TABLE }),
-    curated: new CuratedBrowseStore({ client: table.client, tableName: TABLE }),
+    curated: new CuratedBrowseStore({ client: table.client, tableName: TABLE, now }),
     cursorSigner: ((signer) => () => Promise.resolve(signer))(testSigner()),
     coachReview: new FakeReviewRecords(),
     contributors: contributorDeps({ now: () => new Date() }),
@@ -218,5 +224,34 @@ describe('a picked coffee goes on a bag', () => {
     expect(created.status).toBe(201);
     expect(created.body).toMatchObject({ values: { bean_id: BEAN_A }, curated_revision: bean?.curated?.revision });
     expect(w.table.keys('BEAN#')).toHaveLength(beans);
+  });
+});
+
+describe('the published list is kept for a minute', () => {
+  it('answers from the kept list until then, so a block and an unpublish show within 60 s', async () => {
+    const clock = { now: 1_000_000 };
+    const w = world(() => clock.now);
+    await w.published(BEAN_A, MAKER_X, 'Blocked later');
+    await w.published(BEAN_B, MAKER_X, 'Unpublished later');
+    await w.published(BEAN_C, MAKER_X, 'Stays');
+    expect(names(await w.coffees(MAKER_X))).toEqual(['Blocked later', 'Stays', 'Unpublished later']);
+    w.table.put({ pk: 'MODERATED_BEANS', sk: BEAN_A, state: 'blocked' });
+    await w.publication(BEAN_B, false);
+    clock.now += 59_999;
+    expect(names(await w.coffees(MAKER_X))).toEqual(['Blocked later', 'Stays', 'Unpublished later']);
+    clock.now += 1;
+    expect(names(await w.coffees(MAKER_X))).toEqual(['Stays']);
+  });
+
+  it('pages past a blocked coffee by its published name, not the draft\'s', async () => {
+    const w = world();
+    await w.published(BEAN_A, MAKER_X, 'Bravo');
+    await w.published(BEAN_B, MAKER_X, 'Charlie');
+    await w.published(BEAN_C, MAKER_X, 'Delta');
+    const first = await w.coffees(MAKER_X, 'limit=1');
+    expect(names(first)).toEqual(['Bravo']);
+    await w.draft(BEAN_A, MAKER_X, 'Zulu', (await w.store.getEntry(BEAN_A))?.revision);
+    w.table.put({ pk: 'MODERATED_BEANS', sk: BEAN_A, state: 'blocked' });
+    expect(names(await w.coffees(MAKER_X, `limit=10&cursor=${first.next_cursor ?? ''}`))).toEqual(['Charlie', 'Delta']);
   });
 });

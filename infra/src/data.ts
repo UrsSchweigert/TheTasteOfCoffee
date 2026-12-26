@@ -71,6 +71,14 @@ export const OPERATOR_CAPTURE_NONCURRENT_DAYS = 1;
 export const LABEL_PHOTO_PREFIX = 'labels/';
 
 /**
+ * A trusted contributor's stripped submission photos (ADR 0069 points 6 and 8). The server deletes them when the submission is
+ * decided or withdrawn and with the account; the lifecycle rule is the backstop for a submission that only expires.
+ */
+export const CONTRIBUTION_PHOTO_PREFIX = 'contributions/';
+export const CONTRIBUTION_EXPIRE_AFTER_DAYS = 180;
+export const CONTRIBUTION_NONCURRENT_DAYS = 1;
+
+/**
  * ADR 0017: the deletion log. One object per deleted account, `entries/<ulid>.json`,
  * holding ids only. Entries expire after 400 days, which outlives the 365-day exports
  * and the 35-day point-in-time recovery window, so the restore procedure (M5) can
@@ -160,6 +168,8 @@ export class CupmarkData extends Construct {
     // - `labels/`: stripped label photos of unverified beans (docs/04 F1, ADR 0016),
     //   read only by the operator's review tooling, never shown to other users. Never
     //   expire by lifecycle while the bean is in review.
+    // - `contributions/`: a contributor's submission photos (ADR 0069); expire 180 days after the upload, their noncurrent
+    //   version 1 day after that.
     // - `verified/`: photos of verified beans, expired 90 days after the copy.
     // - `catalogue/`: the catalogue's copies of Open Food Facts images (ADR 0011), which
     //   never expire.
@@ -193,6 +203,12 @@ export class CupmarkData extends Construct {
           prefix: UPLOAD_PHOTO_PREFIX,
           expiration: Duration.days(UPLOAD_EXPIRE_AFTER_DAYS),
           noncurrentVersionExpiration: Duration.days(UPLOAD_NONCURRENT_DAYS),
+        },
+        {
+          id: 'expire-contribution-photos',
+          prefix: CONTRIBUTION_PHOTO_PREFIX,
+          expiration: Duration.days(CONTRIBUTION_EXPIRE_AFTER_DAYS),
+          noncurrentVersionExpiration: Duration.days(CONTRIBUTION_NONCURRENT_DAYS),
         },
       ],
     });

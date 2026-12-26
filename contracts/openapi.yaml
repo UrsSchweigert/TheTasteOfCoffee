@@ -1190,7 +1190,10 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: The submission is not pending, or already has 3 photos.
+          description: >-
+            The submission is not pending, already has 3 photos, or has had
+            as many uploads started as one submission allows (6, completed
+            or not).
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -2735,8 +2738,8 @@ paths:
            the catalogue without a link to the caller. The aggregator (M3)
            subtracts each deleted brew, as it does for any deleted brew (D2).
         3. An entry is written to the deletion log. It holds ids only: the
-           caller's user id and the ids of the deleted photos and
-           submissions. Every restore from a backup re-applies the log before
+           caller's user id, the ids of the deleted photos and submissions,
+           and the caller's contributor code if the account has one. Every restore from a backup re-applies the log before
            the restored data is used (D11).
         4. The caller's sign-in account is deleted last. After that, no new
            token can be issued for it.

@@ -8,6 +8,8 @@
 //
 // ContributionInput.name and .maker are the only typed text (CLAUDE.md invariant 1). No JSON answer holds them, and
 // nothing here logs: the router logs operation, status, request id and a fixed code.
+import { WITHDRAWAL_KIND } from '../account/deletion-log.ts';
+import type { DeletionLogStore } from '../account/deletion-log.ts';
 import type { UserId } from '../auth/user-id.ts';
 import { ContributionPageSchema, ContributionSchema } from '../generated/contract.ts';
 import type { Contribution, ContributionInput } from '../generated/contract.ts';
@@ -22,7 +24,7 @@ import type { ContributionRecord } from '../repository/curated-store.ts';
 import { canonicalBarcode } from '../repository/keys.ts';
 import { AccountDeletedError, InvalidKeyError } from '../repository/errors.ts';
 import { conformsToVocabulary } from '../vocabulary/check.ts';
-import { eraseContribution } from './contribution-erasure.ts';
+import { DeletionLogMissingError, eraseContribution } from './contribution-erasure.ts';
 import type { ApiResult } from './http.ts';
 import { empty, json } from './http.ts';
 import { toLabelPhotoUpload } from './label-photos.ts';
@@ -35,6 +37,8 @@ export interface ContributorDependencies {
   readonly uploads?: (Pick<LabelPhotoStore, 'bucket' | 'presignUpload' | 'getUpload'> & ContributionPhotoWriter) | undefined;
   /** Deletes photo objects; absent without a usable PHOTO_BUCKET (a deletion that has photos is 500, nothing touched). */
   readonly deletion?: PhotoDeletionStore | undefined;
+  /** The deletion log, for withdrawals; absent without a usable DELETION_LOG_BUCKET (a withdrawal is 500, nothing touched). */
+  readonly deletionLog?: DeletionLogStore | undefined;
 }
 
 export interface ContributionOutcome {
@@ -111,7 +115,7 @@ export function contributionPageBody(items: readonly Contribution[], nextCursor:
   return ContributionPageSchema.parse({ items, ...(nextCursor === undefined ? {} : { next_cursor: nextCursor }) });
 }
 
-export async function deleteContribution(deps: ContributorDependencies, user: UserId, contributionId: string): Promise<ContributionOutcome> {
+export async function deleteContribution(deps: ContributorDependencies, user: UserId, contributionId: string, now: Date): Promise<ContributionOutcome> {
   if (await deps.submissions.accountDeleted(user)) return refused(401, 'AccountDeletedError');
   const pointer = await deps.submissions.pointer(user, contributionId);
   if (pointer === undefined) return refused(404, 'ContributionNotFound');
@@ -120,7 +124,11 @@ export async function deleteContribution(deps: ContributorDependencies, user: Us
     if (record === undefined) return refused(404, 'ContributionNotFound');
     if (record.state !== 'pending') return refused(409, 'ContributionDecided');
   }
-  const done = await eraseContribution(deps.submissions, deps.deletion, user, contributionId, true);
+  const { deletionLog } = deps;
+  if (deletionLog === undefined) throw new DeletionLogMissingError('no deletion log');
+  const done = await eraseContribution(deps.submissions, deps.deletion, user, contributionId, true, (ids) =>
+    deletionLog.append({ kind: WITHDRAWAL_KIND, sub: user.value, contribution_ids: ids, deleted_at: now.toISOString() }),
+  );
   return done ? { result: empty(204) } : refused(409, 'ContributionDecided');
 }
 
