@@ -1550,7 +1550,7 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 
 ## M8 addition: the "Coffees" screen on the admin page (ADR 0118; owner 2026-12-24)
 
-Order: T30, T41 (contract), T31, T32, T42 (backend), T33, T43 (infra), T34 to T37 and T44 (page), T38 (dev), T39 (human). T40 waits for the contributor work.
+Order: T30, T41 (contract), T31, T32, T42 (backend), T33, T43 (infra), T34 to T37 and T44 (page), T38 (dev), T39 (human). T40 (contributor submissions) is done and in DONE.md.
 
 ### M8-T39 Human: check the Coffees screen in dev
 - status: blocked (owner action, issue #929)
@@ -1561,16 +1561,6 @@ Order: T30, T41 (contract), T31, T32, T42 (backend), T33, T43 (infra), T34 to T3
 - implements: ADR 0118
 - acceptance:
   - The owner reports each as pass or a fix task exists: the table and pictures load; "fewer than 5" on small coffees; add, edit, publish, hide, show again; upload an own package photo from the phone, publish, remove, publish.
-
-### M8-T40 Admin page: review contributor submissions
-- status: todo
-- owner: backend-engineer
-- batch: admin-1
-- depends: M8-T13, M8-T15, M8-T36
-- implements: ADR 0060; ADR 0069 point 5 (the rest of the superseded M8-T16)
-- acceptance:
-  - From the Contributions view a pending submission opens with its photos, picks and typed text as text only; "Accept" opens the form of M8-T36 with the picture chosen from its photos (ADR 0069 point 6); "Reject" asks for a reason; both dry run then confirm, and the audit view shows the record (`admin/test/review-queue.test.ts`).
-
 
 ## Later ideas (not planned, not scheduled)
 

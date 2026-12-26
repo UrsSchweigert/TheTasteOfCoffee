@@ -30,7 +30,7 @@ export interface CoffeesView {
   readonly dispose: () => void;
 }
 
-async function loadAll<T>(fetch: (cursor: string | undefined) => Promise<ReadResult<Page<T>>>, stillWanted: () => boolean): Promise<ReadResult<readonly T[]>> {
+export async function loadAll<T>(fetch: (cursor: string | undefined) => Promise<ReadResult<Page<T>>>, stillWanted: () => boolean): Promise<ReadResult<readonly T[]>> {
   const rows: T[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < MAX_PAGES && stillWanted(); page++) {

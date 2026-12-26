@@ -262,3 +262,9 @@ figure { margin: 0 0 0.5rem; }
 .coffee-photo .button { display: block; width: 100%; margin-top: 0.5rem; }
 .coffee-photo .button[hidden] { display: none; }
 .coffee-preview img { display: block; max-width: 100%; max-height: 20rem; border-radius: 0.5rem; }
+
+/* A contributor's submission: the photos large enough to read the pack, and one choice of picture. */
+.submission-photos { min-width: 0; }
+.submission-photo img { display: block; max-width: 100%; max-height: 32rem; border-radius: 0.5rem; }
+.submission-choice { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+.submission[hidden] { display: none; }
