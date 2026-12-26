@@ -36,8 +36,8 @@ const TEXTS = {
   usePhoto: { en: 'Use as the coffee’s picture', de: 'Als Bild des Kaffees verwenden' },
   noPicture: { en: 'No picture from this submission', de: 'Kein Bild aus dieser Einreichung' },
   pictureNote: {
-    en: 'Accepting or rejecting deletes the submitted photos. Only the photo chosen here is kept.',
-    de: 'Beim Annehmen oder Ablehnen werden die eingereichten Fotos gelöscht. Behalten wird nur das Foto, das du hier auswählst.',
+    en: 'When you accept, only the photo chosen here is kept. Rejecting deletes all photos.',
+    de: 'Beim Annehmen bleibt nur das Foto, das du hier auswählst. Beim Ablehnen werden alle Fotos gelöscht.',
   },
   accept: { en: 'Accept', de: 'Annehmen' },
   reject: { en: 'Reject', de: 'Ablehnen' },
