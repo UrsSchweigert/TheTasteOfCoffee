@@ -73,6 +73,9 @@ enum UITestAPI {
         if let mode = UITestCataloguePickMode.ofProcess, let answer = mode.answer(method: method, path: path, query: query) {
             return answer
         }
+        if let mode = UITestContributorMode.ofProcess, let answer = mode.answer(method: method, path: path) {
+            return answer
+        }
         if method == "GET", ProcessInfo.processInfo.arguments.contains(UITestFixtures.openFoodFactsHitArgument) {
             if path == "/barcodes/\(UITestFixtures.barcode)" {
                 return (404, Data())

@@ -10153,3 +10153,15 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - A view that takes a user code, normalised first as ADR 0069 point 4 says (upper case, I and L to 1, O to 0, no spaces or hyphens; only the code's pattern is accepted), shows that account's role and consent state (`GET /admin/contributors/{contributor_code}`), and gives or takes back the role with dry run and confirmation; the audit record shows in the audit log view.
   - Tests: `admin/test/contributor-switch.test.ts` (pattern refused, confirm flow, rendering from fixed responses).
 - note: done 2026-12-26. "Contributors" behind More (`admin/src/views/contributors.ts`): code lookup, give or take back with dry run and confirmation, and the list of contributors. German and English; the reason names and the confirm dialog's own words stay English. The routes are not deployed yet: until then the view says so.
+
+### M8-T21 iOS: the user code in Settings
+- status: done
+- owner: ios-engineer
+- batch: ios-1
+- depends: M8-T12
+- implements: ADR 0060 (a code the app shows); M8-T1's ADR
+- acceptance:
+  - The Settings entry "Help build the coffee database" is the only place that calls `GET /contributor` (ADR 0069 point 4: the code is made on that first call, so an account that never opens it has no code); no other screen, launch step or sync calls it (test).
+  - Settings shows the account's code from the route of M8-T12, read-only, with one sentence of what it is for; held in memory for the session, not stored (test); offline or a failure says so in one sentence with "Try Again".
+  - Tests: `ContributorCodeTests`; UI test `ContributorUITests.testSettingsShowsTheCode`. Strings en and de.
+- note: done 2026-12-26. Settings, "Help build the coffee database" (German "Die Kaffee-Datenbank mit aufbauen", the admin page note says the same now) pushes `ios/Cupmark/Contributor/ContributorScreen.swift`, the only caller of `GET /contributor`. The row shows only while the lawyer preview is on (ADR 0069, addendum of 2026-12-26).

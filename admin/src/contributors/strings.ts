@@ -6,7 +6,7 @@ const TEXTS = {
   menu: { en: 'Contributors', de: 'Mitwirkende' },
   note: {
     en: 'A trusted contributor can send in coffees. The person finds their code in the app under Settings, “Help build the coffee database”.',
-    de: 'Wer als mitwirkende Person freigeschaltet ist, kann Kaffees einreichen. Den Code findet die Person in der App in den Einstellungen unter „Help build the coffee database“.',
+    de: 'Wer als mitwirkende Person freigeschaltet ist, kann Kaffees einreichen. Den Code findet die Person in der App in den Einstellungen unter „Die Kaffee-Datenbank mit aufbauen“.',
   },
   code: { en: 'Contributor code', de: 'Mitwirkenden-Code' },
   show: { en: 'Show', de: 'Anzeigen' },

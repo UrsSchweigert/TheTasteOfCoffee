@@ -1585,6 +1585,132 @@
         }
       }
     },
+    "contributor.code.label" : {
+      "comment" : "Label above the account's contributor code.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Code"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your code"
+          }
+        }
+      }
+    },
+    "contributor.code.purpose" : {
+      "comment" : "One sentence under the code: what it is for.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du Kaffees einreichen möchtest, gib diesen Code dem Mokiva Team. Er verrät nichts über dich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To send in coffees, give this code to the Mokiva Team. It says nothing about you."
+          }
+        }
+      }
+    },
+    "contributor.loading" : {
+      "comment" : "Shown while the contributor code is read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird geladen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading…"
+          }
+        }
+      }
+    },
+    "contributor.problem.failed" : {
+      "comment" : "The request failed, for example without a connection.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das hat nicht geklappt. Prüf deine Verbindung und versuch es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This didn’t work. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "contributor.problem.not_available" : {
+      "comment" : "The server does not offer contributors yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist noch nicht verfügbar. Versuch es später noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is not available yet. Try again later."
+          }
+        }
+      }
+    },
+    "contributor.problem.too_many" : {
+      "comment" : "The server throttled the request.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu viele Anfragen. Versuch es später noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many requests. Try again later."
+          }
+        }
+      }
+    },
+    "contributor.title" : {
+      "comment" : "Row in Settings and title of the screen for helping to build the coffee database.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kaffee-Datenbank mit aufbauen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help build the coffee database"
+          }
+        }
+      }
+    },
     "curated.header" : {
       "comment" : "Section header of a coffee's published entry in the Mokiva database, on the bean screen (ADR 0069).",
       "extractionState" : "manual",

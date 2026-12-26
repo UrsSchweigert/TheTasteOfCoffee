@@ -395,6 +395,13 @@ enum L10n {
     static var consentTurnonCancel: LocalizedStringKey { "consent.turnon.cancel" }
     static var consentTurnonConfirm: LocalizedStringKey { "consent.turnon.confirm" }
     static var consentTurnonTitle: LocalizedStringKey { "consent.turnon.title" }
+    static var contributorCodeLabel: LocalizedStringKey { "contributor.code.label" }
+    static var contributorCodePurpose: LocalizedStringKey { "contributor.code.purpose" }
+    static var contributorLoading: LocalizedStringKey { "contributor.loading" }
+    static var contributorProblemFailed: LocalizedStringKey { "contributor.problem.failed" }
+    static var contributorProblemNotAvailable: LocalizedStringKey { "contributor.problem.not_available" }
+    static var contributorProblemTooMany: LocalizedStringKey { "contributor.problem.too_many" }
+    static var contributorTitle: LocalizedStringKey { "contributor.title" }
     static var curatedHeader: LocalizedStringKey { "curated.header" }
     static var curatedImageAccessibility: LocalizedStringKey { "curated.image.accessibility" }
     static var curatedMaker: LocalizedStringKey { "curated.maker" }

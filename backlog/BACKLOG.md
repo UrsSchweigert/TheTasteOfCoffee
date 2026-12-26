@@ -1464,17 +1464,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - A refused stale revision says so and reloads the entry (test).
   - Tests: `admin/test/coffee-entry.test.ts`, including that the form has exactly the two text inputs and that their limits hold.
 
-### M8-T21 iOS: the user code in Settings
-- status: todo
-- owner: ios-engineer
-- batch: ios-1
-- depends: M8-T12
-- implements: ADR 0060 (a code the app shows); M8-T1's ADR
-- acceptance:
-  - The Settings entry "Help build the coffee database" is the only place that calls `GET /contributor` (ADR 0069 point 4: the code is made on that first call, so an account that never opens it has no code); no other screen, launch step or sync calls it (test).
-  - Settings shows the account's code from the route of M8-T12, read-only, with one sentence of what it is for; held in memory for the session, not stored (test); offline or a failure says so in one sentence with "Try Again".
-  - Tests: `ContributorCodeTests`; UI test `ContributorUITests.testSettingsShowsTheCode`. Strings en and de.
-
 ### M8-T22 iOS: contributor consent
 - status: todo
 - owner: ios-engineer

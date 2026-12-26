@@ -1,0 +1,45 @@
+#if DEBUG
+import Foundation
+import os
+
+/// `-CupmarkUITestContributor code|role|ready`: the stub answers the contributor routes. `code` has no role, `role` has
+/// the role and no consent yet, `ready` has both. Without the argument the routes answer 503, as every unknown request.
+/// Nothing is sent anywhere.
+enum UITestContributorMode: String, Sendable {
+    case code
+    case role
+    case ready
+
+    static let argument = "-CupmarkUITestContributor"
+    static let sampleCode = "7KQ2M9XC4D"
+
+    static var ofProcess: UITestContributorMode? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: argument), index + 1 < arguments.endIndex else {
+            return nil
+        }
+        return UITestContributorMode(rawValue: arguments[index + 1])
+    }
+
+    /// The consent given or withdrawn during this launch; nil until a `PUT`.
+    private static let consent = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+
+    func answer(method: String, path: String) -> (status: Int, body: Data)? {
+        switch (method, path) {
+        case ("GET", "/contributor"):
+            return status()
+        default:
+            return nil
+        }
+    }
+
+    private func status() -> (status: Int, body: Data) {
+        let given = Self.consent.withLock { $0 } ?? (self == .ready)
+        let status = API.ContributorStatus(contributorCode: Self.sampleCode, contributor: self != .code, publicationConsent: given)
+        guard let body = try? JSONEncoder().encode(status) else {
+            return (500, Data())
+        }
+        return (200, body)
+    }
+}
+#endif

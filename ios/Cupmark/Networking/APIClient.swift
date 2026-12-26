@@ -503,6 +503,14 @@ final class APIClient: Sendable {
         _ = try await send(.postPlacementEvents, body: encode(request))
     }
 
+    // MARK: - Trusted contributors (ADR 0060, ADR 0069 point 4)
+
+    /// `GET /contributor`: the caller's code, role and consent. The server makes the code on the first call.
+    func getContributor() async throws -> API.ContributorStatus {
+        let data = try await send(.getContributor)
+        return try decode(API.ContributorStatus.self, from: data)
+    }
+
     // MARK: - Coach
 
     /// `GET /coach/status` (ADR 0078 addendum section 1). A person without paid access gets `entitlementRequired`. The

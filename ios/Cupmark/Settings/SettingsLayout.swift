@@ -44,6 +44,9 @@ enum SettingsRow: CaseIterable, Hashable, Sendable {
     case export
     /// Removal of other accounts' data on this device (M2-T30).
     case localData
+    /// "Help build the coffee database" (ADR 0060): the contributor code and, with the role, sending in coffees. Only
+    /// while the lawyer preview is on, since its consent text is not checked yet.
+    case contributor
     /// The consent switch (M2-T29).
     case consent
     /// The shelf statistics switch (ADR 0086 point 4).
@@ -86,7 +89,7 @@ enum SettingsLayout {
     /// rows are the ones the app had.
     static func rows(in group: SettingsGroup, previewSwitch: LawyerPreviewConsent) -> [SettingsRow] {
         switch group {
-        case .yourData: return [.methods, .nearby, .photoBackup, .freshnessReminders, .export, .localData]
+        case .yourData: return [.methods, .nearby, .photoBackup, .freshnessReminders, .export, .localData, .contributor]
         case .privacy:
             if previewSwitch.isOn {
                 return [.consent, .coach, .notes, .signOut, .deleteAccount]
