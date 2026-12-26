@@ -2,6 +2,8 @@
 // table, with a versioned bucket fake for the photos. Who may submit, what is stored, that nothing reaches another account,
 // the photos, the withdrawal, the consent withdrawal and the caps.
 import { describe, expect, it } from 'vitest';
+import { auditFailureLine, createAudit } from '../../src/audit/writer.ts';
+import type { Audit, AuditRecord } from '../../src/audit/writer.ts';
 import { s3AdminPhotoStore } from '../../src/images/admin-photo-store.ts';
 import { s3LabelPhotoStore } from '../../src/images/label-photo-store.ts';
 import { s3PhotoDeletionStore } from '../../src/images/photo-deletion-store.ts';
@@ -31,7 +33,7 @@ interface World extends Harness {
   readonly bucket: VersionedBucket;
 }
 
-function world(): World {
+function world(overrides: { readonly audit?: Audit } = {}): World {
   const table = new CuratedTable();
   const bucket = new VersionedBucket(BUCKET);
   const real = s3LabelPhotoStore(bucket.client, BUCKET);
@@ -57,7 +59,7 @@ function world(): World {
   };
   const store = new FakeStore();
   const contributors = contributorDeps({ table, uploads, deletion: s3PhotoDeletionStore(bucket.client, BUCKET), now: () => store.now });
-  const h = harness({ store, contributors, labelPhotos: { store: real } });
+  const h = harness({ store, contributors, labelPhotos: { store: real }, ...overrides });
   table.put(beanDoc(BEAN_A)).put(makerDoc(MAKER_X, 'Roast Works'));
   return { ...h, table, bucket };
 }
@@ -185,6 +187,68 @@ describe('POST /contributions', () => {
     expect((await submit(w)).status).toBe(429);
     w.store.now = new Date(w.store.now.getTime() + 24 * 60 * 60 * 1000);
     expect((await submit(w)).status).toBe(201);
+  });
+});
+
+describe('the audit record of a submission', () => {
+  function audited(fail = false): { w: World; records: AuditRecord[]; lines: string[] } {
+    const records: AuditRecord[] = [];
+    const lines: string[] = [];
+    const audit = createAudit({
+      store: {
+        append: (record) => {
+          if (fail) return Promise.reject(new Error('down'));
+          records.push(record);
+          return Promise.resolve();
+        },
+      },
+      log: (line) => lines.push(line),
+    });
+    return { w: world({ audit }), records, lines };
+  }
+
+  it('is written for each stored submission, with its id and no user id or text', async () => {
+    const { w, records } = audited();
+    await contributor(w);
+    const contributionId = idOf(await submit(w, input({ barcode: BARCODE })));
+    expect(records).toEqual([
+      {
+        audit_id: expect.stringMatching(ID) as unknown,
+        at: new Date(w.store.now.getTime() + 15 * 24 * 60 * 60 * 1000).toISOString(),
+        actor: 'user_request',
+        process_id: 'contribution_submission',
+        subject_kind: 'contribution',
+        subject_id: contributionId,
+        mode: 'decided',
+        decision_id: 'contribution_submitted',
+        reason_id: 'none',
+        version: expect.any(String) as unknown,
+      },
+    ]);
+    expect(JSON.stringify(records)).not.toMatch(new RegExp(`${ALICE_SUB}|Guji|Hill|${BARCODE}`));
+  });
+
+  it('is not written for a refused request, also not for a repeat that stores nothing', async () => {
+    const { w, records } = audited();
+    expect((await submit(w)).status).toBe(403);
+    await contributor(w);
+    expect((await submit(w, input({ note: 'x' }))).status).toBe(400);
+    expect((await submit(w, input({ bean_id: '01JEZ00000000000000000000Z' }))).status).toBe(404);
+    w.table.put({ pk: `BARCODE#${BARCODE}`, sk: 'BEAN', beanId: BEAN_A });
+    expect((await submit(w, input({ barcode: BARCODE }))).status).toBe(409);
+    expect(records).toEqual([]);
+    for (let i = 0; i < CONTRIBUTION_DAILY_CAP; i += 1) await submit(w);
+    expect(records).toHaveLength(CONTRIBUTION_DAILY_CAP);
+    expect((await submit(w)).status).toBe(429);
+    expect(records).toHaveLength(CONTRIBUTION_DAILY_CAP);
+  });
+
+  it('that cannot be written leaves the submission stored and one failure line', async () => {
+    const { w, lines } = audited(true);
+    await contributor(w);
+    expect((await submit(w)).status).toBe(201);
+    expect(submissionKeys(w)).toHaveLength(1);
+    expect(lines).toEqual([auditFailureLine('contribution_submission', new Error('down'))]);
   });
 });
 

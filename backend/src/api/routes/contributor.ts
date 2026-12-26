@@ -74,7 +74,22 @@ const contributorRoutesTable: RouteDef[] = [
     handle: async ({ event, user, deps }) => {
       const input = parseJsonBody(event, ContributionInputSchema);
       if (input === undefined) return BAD_REQUEST;
-      return guarded(() => createContribution(deps.contributors, user, input));
+      return guarded(async () => {
+        const outcome = await createContribution(deps.contributors, user, input);
+        // An audit record for a submission that was stored, with its id only (ADR 0048). The writer never throws: a failed
+        // write is its own log line, which has an alarm.
+        if (outcome.contributionId !== undefined) {
+          await deps.audit?.({
+            actor: 'user_request',
+            process: 'contribution_submission',
+            subject: { kind: 'contribution', id: outcome.contributionId },
+            decision: 'contribution_submitted',
+            reason: 'none',
+            at: (deps.now ?? defaultNow)(),
+          });
+        }
+        return outcome;
+      });
     },
   },
   {

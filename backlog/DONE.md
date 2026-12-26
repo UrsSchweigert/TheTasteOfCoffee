@@ -4976,6 +4976,25 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - Tests: `backend/test/api/contributor.test.ts`, `backend/test/admin/contributor-role.test.ts`. docs/05 Data model updated.
 - note (2026-12-26, backend-engineer, branch `task/M8-T12-contributors`): built, waits for review. `repository/contributor-store.ts`, `api/contributor.ts`, `api/routes/contributor.ts`; admin routes in `admin/read-api.ts` and `admin/write-api.ts`. `PUT /contributor/consent` also makes the code if there is none (the answer must hold one). Deleting submissions on withdrawal, the export rows and the account deletion are M8-T13; infra is M8-T15.
 
+### M8-T13 Backend: contributor submissions and account deletion
+- status: done
+- owner: backend-engineer
+- batch: backend-1
+- depends: M8-T10, M8-T12
+- implements: ADR 0060 (nothing shown before review; account deletion); ADR 0017; CLAUDE.md invariants 1 and 3; M8-T1's ADR
+- acceptance:
+  - The submission route of `contracts/openapi.yaml` (M8-T1) accepts a submission only from an account with the role and given consent (403 otherwise); the user id comes from the token only; typed text only in the two marked fields within their limits, every other field a vocabulary id or a server id (400 otherwise); the day cap is 30 (ADR 0069 point 4). Photos use the contribution photo upload of the contract (the presigned upload and completion of ADR 0016), stored under `contributions/`.
+  - A submission is in the admin review queue (M8-T10) and in no app answer to another account until an admin publishes it (test with a second account).
+  - `DELETE /account` deletes the code, role and consent, every submission of the account (pending or decided) and every version of their photos, and keeps published entries and promoted pictures without a link, as ADR 0069 point 8 and the contract's `deleteAccount` say; withdrawing a submission deletes it with its photos; withdrawing consent deletes the pending and rejected submissions with their typed text and photos and the records of accepted ones (ADR 0069 points 4 and 8); a retry repeats every step safely (tests in `backend/test/api/account.test.ts`). `GET /export` fills the `contributor`, `contribution` and `contribution_photo` rows of the contract, `name` and `maker` by `messageCell`'s rule (test in `backend/test/api/export.test.ts`).
+  - The submission route is not enabled in prod until the export rows and the deletion steps above pass (ADR 0069 point 8).
+  - A submission and its publication are audit records with ids only.
+  - Tests: `backend/test/api/contributor-submissions.test.ts`. docs/05 Security (account deletion, export) updated.
+- note (2026-12-09, backend-engineer, M8-T11 review): a picture is promoted only in the save that accepts its own submission (`picture_photo_id` needs `contribution_id` of the same submission, else 400; the write's condition requires the submission pending with the photo). The orphan copy problem (an unreferenced copy of a contributor photo in `catalogue/` after a failed commit, no expiry) must be covered by the account-deletion test and by the fix chosen in M8-T15; the copy carries no user id, so deletion cannot find it by owner.
+- note (2026-12-26, backend-engineer, branch `task/M8-T12-contributors`): everything is built and tested except the audit record of a submission: `contracts/audit/v9` has no process or decision id for it (publication is audited already, `curated_entry_published`). Needed: the contract-keeper adds the ids (for example decision `contribution_submitted` under a user request process), then one `audit` call in `POST /contributions`. Also for review: ADR 0120 keeps `POST /label_photos/{photo_id}/complete` behind the three sharing answers, so a contributor without them can start a submission photo upload but not complete it (ADR 0120 point 7 says the contributor routes are never refused). Infra is M8-T15; the routes must not be enabled before it is deployed.
+- note (2026-12-26, contract-keeper): the ids exist (audit/v10, admin 0.21.0): process `contribution_submission`, decision `contribution_submitted`; the `audit` call in `POST /contributions` is still open (backend-engineer). The completion refusal stays (lead, ADR 0120 clarification of 2026-12-26).
+- note (2026-12-26, backend-engineer): done. `POST /contributions` writes the audit record of a stored submission (submission id only; test in `contributor-submissions.test.ts`). A failed audit write does not fail the request: it is the writer's log line, as for other user requests. The API role's table-wide `PutItem` already covers it; no infra change.
+
+
 ### M8-T19 iOS: types, store and sync for curated entries
 - status: done (unit tests run on the Mac)
 - owner: ios-engineer (the stronger model, as store and sync tasks are)

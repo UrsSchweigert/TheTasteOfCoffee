@@ -41,6 +41,8 @@ export interface ContributionOutcome {
   readonly result: ApiResult;
   /** A fixed code. */
   readonly error?: string;
+  /** The id of a submission this request stored. */
+  readonly contributionId?: string;
 }
 
 const refused = (status: number, error: string): ContributionOutcome => ({ result: empty(status), error });
@@ -93,7 +95,7 @@ export async function createContribution(deps: ContributorDependencies, user: Us
     attributes: input.attributes,
     ...fields,
   });
-  return record === undefined ? refused(403, 'NotContributor') : { result: json(201, contributionOf(record)) };
+  return record === undefined ? refused(403, 'NotContributor') : { result: json(201, contributionOf(record)), contributionId: record.contributionId };
 }
 
 export async function listContributions(
