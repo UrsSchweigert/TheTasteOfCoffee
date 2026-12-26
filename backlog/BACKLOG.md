@@ -112,7 +112,7 @@ Planning notes (planned 2026-11-25):
   - Needed: yes, a contract change and a store and sync change. Options for the lead: (a) a per-user override of the five attributes on the shelf entry (new optional field group on `ShelfEntryInput`, new stored fields, replaced by the existing `PUT /shelf/{id}`; no effect on other users; the aggregator would have to decide whether it reads the bean's or the override, ADR 0012 and M3); (b) a `PUT /beans/{id}/picked_attributes` that changes the shared bean (every user of the barcode sees the change; needs an abuse rule, a conflict rule between users and the operator's values, and a re-aggregation story). Option (a) fits the "my bag" wording and the aggregates; it still needs an ADR. The layout part (characteristics below the bean picker) needs no contract change and can be done first.
 
 ### M2-T199 Account deletion waits until the store is closed before it removes it
-- status: in-review
+- status: done
 - owner: ios-engineer
 - batch: alone (account deletion and sync)
 - depends: M2-T31
