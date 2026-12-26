@@ -103,6 +103,8 @@ export const ADMIN_READ_ROUTES: readonly string[] = [
   '/admin/audit',
   '/admin/proposals',
   '/admin/moderated_beans',
+  // ADR 0083 point j: every editorial list, drafts included.
+  '/admin/lists',
   '/admin/thresholds',
   // The draft picture preview of the Tutorials page (ADR 0092 point 5, M10-T20): the function reads `tutorial/*` only.
   '/admin/photos/{photo_id}',

@@ -34,9 +34,9 @@ const contract = yaml.parse(readFileSync(fileURLToPath(new URL('../../contracts/
 const FIXED_FEE_TYPES = /WAF|NatGateway|VPCEndpoint|RDS|OpenSearch|Elasticsearch|ElastiCache|KMS::Key|SecretsManager|ProvisionedConcurrency/i;
 
 describe('the admin write routes and the contract', () => {
-  it('are the ten actions with their dry runs, twenty POST routes, each in contracts/admin.openapi.yaml', () => {
-    expect(ADMIN_WRITE_ROUTES).toHaveLength(20);
-    expect(new Set(ADMIN_WRITE_ROUTES).size).toBe(20);
+  it('are the twelve actions with their dry runs, 24 POST routes, each in contracts/admin.openapi.yaml', () => {
+    expect(ADMIN_WRITE_ROUTES).toHaveLength(24);
+    expect(new Set(ADMIN_WRITE_ROUTES).size).toBe(24);
     for (const path of ['/admin/contributors', '/admin/contribution_rejections']) expect(ADMIN_WRITE_ROUTES).toEqual(expect.arrayContaining([path, `${path}/dry_run`]));
     for (const path of ADMIN_WRITE_ROUTES) expect(contract.paths[path]?.post, `POST ${path}`).toBeDefined();
   });
@@ -198,6 +198,7 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
       ['ContributorGet', ['dynamodb:GetItem']],
       ['ContributorUpdate', ['dynamodb:UpdateItem']],
       ['Contributions', ['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem']],
+      ['EditorialLists', ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query']],
       ['ReviewQueueIndex', ['dynamodb:Query']],
     ]);
     for (const s of own) {
@@ -217,6 +218,7 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
     expect(keysOf(by('CuratedQuery'))).toEqual(['CURATED_ENTRIES']);
     expect(keysOf(by('CuratedPut'))).toEqual(['CURATED_MAKERS', 'CURATED_ENTRIES', 'BARCODE#*']);
     expect(keysOf(by('CuratedUpdate'))).toEqual(['CURATED_MAKERS', 'CURATED_ENTRIES', 'BEAN#*']);
+    expect(keysOf(by('EditorialLists'))).toEqual(['EDITORIAL_LISTS']);
     expect([...ADMIN_WRITE_OWN_KEYS, ...ADMIN_WRITE_BEAN_KEYS]).toEqual(keysOf(by('TableGet')));
     expect([...ADMIN_WRITE_CHECK_KEYS]).toEqual(keysOf(by('TableCheck')));
   });
@@ -238,7 +240,7 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
     for (const bad of ['dynamodb:PutItem', 'dynamodb:DeleteItem', 'dynamodb:ConditionCheckItem', 'dynamodb:UpdateItem']) expect(actions).not.toContain(bad);
   });
 
-  it('puts every write route behind the operator authorizer, and exactly the twenty-two POST routes of this function on the admin API', () => {
+  it('puts every write route behind the operator authorizer, and exactly the twenty-six POST routes of this function on the admin API', () => {
     const authorizers = ofType('AWS::ApiGatewayV2::Authorizer').filter(([, a]) => (a.Properties.ApiId as Json).Ref === apiId);
     expect(authorizers).toHaveLength(1);
     const posts = ofType('AWS::ApiGatewayV2::Route').filter(([, r]) => (r.Properties.ApiId as Json).Ref === apiId && String(r.Properties.RouteKey).startsWith('POST '));

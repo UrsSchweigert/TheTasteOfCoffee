@@ -2,7 +2,7 @@
 // behind the operator authorizer and nowhere else. The read function's role is never widened for it.
 // The role holds only the item actions the write repository sends, each limited to the partitions it
 // touches with `dynamodb:LeadingKeys`: no Scan, batch action or parameter; Query on the table only for the curated
-// entries and a submission, and on the review-queue index. In the photo bucket: the package photo upload (ADR 0118
+// entries, a submission and the editorial lists, and on the review-queue index. In the photo bucket: the package photo upload (ADR 0118
 // point 13; read and write of `uploads/operator/*`, write of `catalogue/*`), a submission's photos (ADR 0069: read, and
 // every version deleted once it is decided) and a plain delete in `catalogue/`, which only places a delete marker, for the
 // promoted copy of a save that was refused.
@@ -57,11 +57,14 @@ export const ADMIN_WRITE_CONTRIBUTOR_UPDATE_KEYS: readonly string[] = ['USER#*']
 /** A submission being accepted or rejected: read, listed for its photo records, marked decided, the photo records deleted. */
 export const ADMIN_WRITE_CONTRIBUTION_KEYS: readonly string[] = ['CONTRIBUTION#*'];
 
+/** The editorial lists (ADR 0083 point j): one list read, the lists counted, one list saved or published. No delete. */
+export const ADMIN_WRITE_LIST_KEYS: readonly string[] = ['EDITORIAL_LISTS'];
+
 const onKeys = (keys: readonly string[]): Record<string, Record<string, string[]>> => ({
   'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...keys] },
 });
 
-/** The ten routed actions of the admin contract, each with its `/dry_run` twin (test/admin-write.test.ts checks them against the contract). */
+/** The twelve routed actions of the admin contract, each with its `/dry_run` twin (test/admin-write.test.ts checks them against the contract). */
 export const ADMIN_WRITE_ROUTES: readonly string[] = [
   '/admin/bean_states',
   '/admin/thresholds',
@@ -75,6 +78,9 @@ export const ADMIN_WRITE_ROUTES: readonly string[] = [
   // ADR 0069 points 4 and 5: the contributor role, and the rejection of a submission (acceptance is a curated entry).
   '/admin/contributors',
   '/admin/contribution_rejections',
+  // ADR 0083 point j: an editorial list saved, and published or unpublished.
+  '/admin/lists',
+  '/admin/list_publications',
 ].flatMap((path) => [path, `${path}/dry_run`]);
 
 /** The package photo upload of a curated entry (ADR 0118 point 13): own-record writes, so no `/dry_run` twin. */
@@ -191,6 +197,12 @@ export class CupmarkAdminWrite extends Construct {
           actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem'],
           resources: [tableArn],
           conditions: onKeys(ADMIN_WRITE_CONTRIBUTION_KEYS),
+        }),
+        new iam.PolicyStatement({
+          sid: 'EditorialLists',
+          actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem'],
+          resources: [tableArn],
+          conditions: onKeys(ADMIN_WRITE_LIST_KEYS),
         }),
         // The pending count of a contributor and the lookup of a photo id.
         new iam.PolicyStatement({

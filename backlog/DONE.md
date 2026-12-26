@@ -6273,6 +6273,17 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - acceptance:
   - The app routes read published lists only; the admin routes write with dry run, confirm and an audit record; a list may only hold published catalogue coffees and a coffee that is later unpublished drops out of the read with no error; no aggregate or ranking code reads lists (repository grep test); the newest published list has `free: true`, the others `false` (ADR); the user id comes from the token and is not stored. Tests: `backend/test/lists/`.
 
+### M12-T32 Infra: curated lists routes
+- status: done
+- done (2026-12-26): built on `task/M12-T32-lists-routes`; the reviewer checks before merge. Template tests in `infra/test/lists.test.ts`; no change to `scripts/aws/`. Not deployed.
+- owner: infra-engineer
+- batch: lists
+- depends: M12-T31
+- implements: ADR from M12-T17 point (j); CLAUDE.md invariants 5, 6, 9
+- note (from M12-T31): the app routes go to the API function (its role already has Query and BatchGetItem) and need the cursor key; `GET /admin/lists` goes to admin-read (`EDITORIAL_LISTS*` is already in its leading keys), the four POSTs to admin-write, whose role needs GetItem, Query and PutItem on `EDITORIAL_LISTS` (GetItem on `BEAN#*` and `MODERATED_BEANS` to be checked). Remove the `/lists` lines from `CONTRACT_ONLY` in `infra/test/api.test.ts`.
+- acceptance:
+  - The app routes on the app authorizer, the admin routes on the operator authorizer only (template tests); no new fixed-fee resource; `cdk synth` and `npm test` pass; docs/05 updated. Not deployed.
+
 ### M12-T33 Admin page: the lists view
 - status: done
 - owner: backend-engineer (plain HTML and TypeScript as M4-T40)
