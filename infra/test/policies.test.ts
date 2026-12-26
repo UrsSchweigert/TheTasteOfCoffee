@@ -318,12 +318,14 @@ describe('the boundary stays narrow', () => {
     expect(allows(boundary, 'cognito-idp:AdminDeleteUser', pool.replace(REGION, 'eu-west-1'))).toBe(false);
   });
 
-  it('allows object and version deletes only under labels/, uploads/, operator-captures/ and catalogue/ of Cupmark photo buckets (ADR 0017, ADR 0088)', () => {
+  it('allows object and version deletes only under labels/, uploads/, contributions/, operator-captures/ and catalogue/ of Cupmark photo buckets (ADR 0017, ADR 0069, ADR 0088)', () => {
     for (const stage of STAGES) {
       const photos = `arn:aws:s3:::cupmark-${stage}-photos-${FAKE_ACCOUNT}`;
       for (const action of ['s3:DeleteObject', 's3:DeleteObjectVersion']) {
         expect(allows(boundary, action, `${photos}/labels/x.jpg`), `${action} ${stage} labels`).toBe(true);
         expect(allows(boundary, action, `${photos}/uploads/x.jpg`), `${action} ${stage} uploads`).toBe(true);
+        // ADR 0069 point 8: a contributor's submission photos.
+        expect(allows(boundary, action, `${photos}/contributions/x.jpg`), `${action} ${stage} contributions`).toBe(true);
         // ADR 0088 Open item 2 and addendum 2 Open (c): the operator's captures and the fallback picture copies.
         expect(allows(boundary, action, `${photos}/operator-captures/v/c/p.jpg`), `${action} ${stage} operator-captures`).toBe(true);
         expect(allows(boundary, action, `${photos}/catalogue/x.jpg`), `${action} ${stage} catalogue`).toBe(true);
