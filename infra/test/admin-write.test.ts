@@ -34,7 +34,7 @@ const contract = yaml.parse(readFileSync(fileURLToPath(new URL('../../contracts/
 const FIXED_FEE_TYPES = /WAF|NatGateway|VPCEndpoint|RDS|OpenSearch|Elasticsearch|ElastiCache|KMS::Key|SecretsManager|ProvisionedConcurrency/i;
 
 describe('the admin write routes and the contract', () => {
-  it('are the ten actions with their dry runs, twenty POST routes, each in contracts/admin.openapi.yaml', () => {
+  it('are the twelve actions with their dry runs, 24 POST routes, each in contracts/admin.openapi.yaml', () => {
     expect(ADMIN_WRITE_ROUTES).toHaveLength(24);
     expect(new Set(ADMIN_WRITE_ROUTES).size).toBe(24);
     for (const path of ['/admin/contributors', '/admin/contribution_rejections']) expect(ADMIN_WRITE_ROUTES).toEqual(expect.arrayContaining([path, `${path}/dry_run`]));
