@@ -77,7 +77,8 @@
       ],
       "Resource": [
         "arn:aws:s3:::cupmark-*-photos-*/labels/*",
-        "arn:aws:s3:::cupmark-*-photos-*/uploads/*"
+        "arn:aws:s3:::cupmark-*-photos-*/uploads/*",
+        "arn:aws:s3:::cupmark-*-photos-*/contributions/*"
       ]
     },
     {

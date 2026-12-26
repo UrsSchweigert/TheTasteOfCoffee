@@ -93,6 +93,7 @@ Withdrawing consent runs steps 1 and 2 for the caller's pending and rejected sub
 
 - the server deletes every version of a submission's photos when an admin decides it (after any promoted copy is made), when it is withdrawn or its consent withdrawn, and with the account (M8-T10 for decisions, M8-T13 for withdrawal and account deletion);
 - as a backstop for pending submissions that expire by TTL, contribution photos are stored under their own prefix `contributions/` in the existing photo bucket, with an S3 lifecycle rule that expires them 180 days after the upload and their noncurrent versions 1 day later (M8-T15; lifecycle rules are free, pay-per-use storage only).
+- the permissions boundary allows `s3:DeleteObject` and `s3:DeleteObjectVersion` on `cupmark-*-photos-*/contributions/*` (`scripts/aws/cupmark-boundary-policy.json`); without it the deletions above are refused. The owner applies it with `scripts/aws/apply-guardrails.sh --apply` before the deploy that routes the submissions (M8-T15).
 
 So a pending submission and its photos are kept at most 180 days and a decided record 90 days, plus the few days DynamoDB TTL and S3 lifecycle may take. A table backup restored later re-applies the deletion log (D11), and items past their TTL are removed again by TTL.
 
