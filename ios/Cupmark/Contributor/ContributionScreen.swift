@@ -61,6 +61,8 @@ struct ContributionScreen: View {
     let context: ContributionContext
     @State private var isCapturing = false
     @State private var isPickingMaker = false
+    /// The last capture could not be turned into a photo.
+    @State private var captureFailed = false
     @State private var cameraAvailability: LabelPhotoCameraAvailability = .unavailable
     @Environment(\.dismiss) private var dismiss
 
@@ -70,6 +72,11 @@ struct ContributionScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 cameraAvailability = LiveLabelPhotoCameraEnvironment().availability()
+            }
+            .onDisappear {
+                if model.state == .sent {
+                    model.releaseFiles()
+                }
             }
             .navigationDestination(isPresented: $isPickingMaker) {
                 ContributionMakerScreen(client: context.client) { maker in
@@ -81,9 +88,12 @@ struct ContributionScreen: View {
                     instruction: String(localized: "contributor.photo.instruction"),
                     onCapture: { capture in
                         isCapturing = false
+                        captureFailed = false
                         Task {
-                            if let prepared = try? await PreparedLabelPhoto.prepare(capture, limits: .contribution) {
-                                model.add(prepared)
+                            do {
+                                model.add(try await PreparedLabelPhoto.prepare(capture, limits: .contribution))
+                            } catch {
+                                captureFailed = true
                             }
                         }
                     },
@@ -220,6 +230,11 @@ struct ContributionScreen: View {
                 case .unavailable:
                     EmptyView()
                 }
+            }
+            if captureFailed {
+                Text(L10n.labelPhotoFailedMessage)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.errorText)
             }
             Text(L10n.contributorPhotoFooter)
                 .font(.footnote)

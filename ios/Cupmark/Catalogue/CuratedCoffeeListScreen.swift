@@ -32,8 +32,7 @@ struct CuratedCoffeeListScreen: View {
             .marbleScreen()
             .cataloguePickRail(sections: sections, itemCount: list.items.count, proxy: proxy)
         }
-        // The maker's curated name: verbatim.
-        .navigationTitle(Text(verbatim: maker.name))
+        .navigationTitle(screenTitle)
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await list.loadFirst()
@@ -53,5 +52,10 @@ struct CuratedCoffeeListScreen: View {
             )
         }
         .cataloguePickDescribe(flow: flow, entry: $describing)
+    }
+
+    /// The maker's curated name, verbatim.
+    private var screenTitle: Text {
+        Text(verbatim: maker.name)
     }
 }

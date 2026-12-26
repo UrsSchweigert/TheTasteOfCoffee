@@ -61,7 +61,8 @@ final class ThemeBlocksTests: XCTestCase {
             "Lookup/LookupScreen.swift": ["lookup-keep-for-later", "lookup-pick-list", "lookup-retry", "lookup-pending"],
             "Lookup/OpenFoodFactsViews.swift": ["lookup-confirm", "lookup-reject"],
             "Lookup/BeanDetailView.swift": ["bean-detail", "bean-verified-state"],
-            "BeanEntry/BeanEntryScreen.swift": ["bean-entry-origin", "bean-entry-species", "bean-entry-process", "bean-entry-variety", "bean-entry-error", "bean-entry-save", "bean-entry-saved-offline"],
+            "BeanEntry/BeanEntryScreen.swift": ["bean-entry-error", "bean-entry-save", "bean-entry-saved-offline"],
+            "BeanEntry/BeanPicksRows.swift": ["bean-entry-origin", "bean-entry-species", "bean-entry-process", "bean-entry-variety"],
             "LabelPhoto/LabelPhotoSection.swift": ["label-photo-take", "label-photo-retake", "label-photo-remove", "label-photo-preview", "label-photo-preparing", "label-photo-error", "label-photo-settings"],
             "LabelPhoto/LabelPhotoUploadSection.swift": ["label-photo-uploads", "label-photo-add", "label-photo-status", "label-photo-retry", "label-photo-retake", "label-photo-remove", "label-photo-no-more", "label-photo-daily-limit", "label-photo-settings"]
         ]

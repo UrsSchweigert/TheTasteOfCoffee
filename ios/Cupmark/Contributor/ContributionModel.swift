@@ -284,6 +284,17 @@ final class ContributionModel {
         }
     }
 
+    /// The screen is left after sending: a photo that was not stored keeps no file. A running upload keeps its own.
+    func releaseFiles() {
+        guard !photos.contains(where: { $0.status == .uploading }) else {
+            return
+        }
+        for job in jobs.values {
+            files.delete(job.file)
+        }
+        jobs = [:]
+    }
+
     private func setStatus(_ status: PhotoStatus, of id: UUID) {
         if let index = photos.firstIndex(where: { $0.id == id }) {
             photos[index].status = status
