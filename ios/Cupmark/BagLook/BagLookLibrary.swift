@@ -272,9 +272,15 @@ final class BagLookLibrary {
     }
 
     /// The store was closed (sign-out, account deletion): nothing more is made or written.
-    func stop() {
+    ///
+    /// Returns the work round in progress, nil when none runs. It is cancelled but may still be in a file read, a
+    /// picture's making or the kept catalogue look's write (detached tasks it waits for), and it holds the store while it
+    /// runs: account deletion waits for it before it removes the files (`SyncHost.waitUntilClosedStoresEnded`, ADR 0031).
+    @discardableResult
+    func stop() -> Task<Void, Never>? {
         isStopped = true
         queue = []
+        let round = worker
         worker?.cancel()
         madeBatch.cancel()
         looks = [:]
@@ -284,6 +290,7 @@ final class BagLookLibrary {
         making = []
         popKeys = [:]
         BagPopInLedger.shared.clear()
+        return round
     }
 
     private func work(_ round: Int) async {

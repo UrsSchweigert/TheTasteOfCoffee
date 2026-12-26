@@ -49,7 +49,8 @@ struct AccountDeletionRequests: Sendable {
 ///    Account" moves the record to it; "Sign Out" signs that session out and keeps the record.
 ///    The prompt is derived from the saved sign-in and the record, so a restart shows it again.
 ///    A record that cannot be decoded asks the same before the signed-in account is deleted.
-/// 4. After the 204 the record becomes `serverDeleted`; then the local data of every account in
+/// 4. After the 204 the record becomes `serverDeleted`; then, once nothing holds the closed store's
+///    files open (`waitUntilStoresClosed`, ADR 0031), the local data of every account in
 ///    the record goes (`AccountLocalData`: the store with the outbox, the label photo folder
 ///    with its queued photos, the brew photo folder (M2-T42), the cached images, export files),
 ///    then the sign-out (the Keychain
@@ -115,6 +116,9 @@ final class AccountDeletionModel {
     @ObservationIgnored private let backoff: SyncBackoff
     @ObservationIgnored private let jitter: @Sendable () -> Double
     @ObservationIgnored private let sleep: @Sendable (TimeInterval) async throws -> Void
+    /// How long the cleanup after the 204 waits for the closed store to let go of its files (its work ending, then Core
+    /// Data closing them) before it gives up for this run (`cleanupFailed`, ADR 0031).
+    @ObservationIgnored private let storeCloseTimeout: TimeInterval
     @ObservationIgnored private var loaded = false
     /// Set at the start of every run: the token is refreshed before its first `DELETE /account`.
     @ObservationIgnored private var tokenRefreshed = false
@@ -139,7 +143,8 @@ final class AccountDeletionModel {
         localData: AccountLocalData = AccountLocalData(),
         backoff: SyncBackoff = SyncBackoff(),
         jitter: @escaping @Sendable () -> Double = { Double.random(in: 0...1) },
-        sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { seconds in try await Task.sleep(for: .seconds(seconds)) }
+        sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { seconds in try await Task.sleep(for: .seconds(seconds)) },
+        storeCloseTimeout: TimeInterval = 10
     ) {
         self.records = records
         self.requests = requests
@@ -149,6 +154,7 @@ final class AccountDeletionModel {
         self.backoff = backoff
         self.jitter = jitter
         self.sleep = sleep
+        self.storeCloseTimeout = storeCloseTimeout
     }
 
     /// Reads the record once. A Keychain that cannot be read yet (before the first unlock) is
@@ -441,10 +447,39 @@ final class AccountDeletionModel {
         self.nap = nil
     }
 
+    /// Waits until nothing holds the stores of `accounts` open (ADR 0031): first the work of the closed store (the
+    /// stopped engine's loop with its step, pull and label photo queue, a bag look round; `SyncHost` remembers it until
+    /// it ended), then Core Data's closing of the files, which follows the last reference a little later.
+    ///
+    /// False when that takes longer than `storeCloseTimeout` (a step that does not end) or the run was stopped: nothing
+    /// is removed then. The state becomes `cleanupFailed`, whose "Try Now" waits again, and a new start of the app always
+    /// finishes it, since no store is opened and no engine runs while the record exists (ADR 0031 point 5).
+    private func waitUntilStoresClosed(of accounts: [AccountID]) async -> Bool {
+        let deadline = Date().addingTimeInterval(storeCloseTimeout)
+        if let sync, await !sync.waitUntilClosedStoresEnded(timeout: storeCloseTimeout) {
+            return false
+        }
+        while !localData.openStoreFiles(of: accounts).isEmpty {
+            guard !Task.isCancelled, Date() < deadline else {
+                return false
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return true
+    }
+
     /// After the 204: the local data, the sign-out, then the record. Safe to repeat.
     private func finish(_ current: AccountDeletionRecord) async {
         state = .deleting
         sync?.holdForAccountDeletion()
+        // SQLite must not have the store's files open when they are removed (ADR 0031). Also on a run after a failed
+        // cleanup, when the engine is long gone.
+        guard await waitUntilStoresClosed(of: current.localAccounts) else {
+            if !Task.isCancelled {
+                state = .cleanupFailed
+            }
+            return
+        }
         do {
             for account in current.localAccounts {
                 try localData.remove(account)

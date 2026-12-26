@@ -111,8 +111,6 @@ Planning notes (planned 2026-11-25):
   - What blocks it with brews: the attributes do not. D14 (ADR 0012) locks only the `bean_id` change and the delete while `brewCount` > 0 (`ShelfEntryEditorModel.lockReason`, 409 from the server). Attributes are simply not editable at any time today, with or without brews.
   - Needed: yes, a contract change and a store and sync change. Options for the lead: (a) a per-user override of the five attributes on the shelf entry (new optional field group on `ShelfEntryInput`, new stored fields, replaced by the existing `PUT /shelf/{id}`; no effect on other users; the aggregator would have to decide whether it reads the bean's or the override, ADR 0012 and M3); (b) a `PUT /beans/{id}/picked_attributes` that changes the shared bean (every user of the barcode sees the change; needs an abuse rule, a conflict rule between users and the operator's values, and a re-aggregation story). Option (a) fits the "my bag" wording and the aggregates; it still needs an ADR. The layout part (characteristics below the bean picker) needs no contract change and can be done first.
 
----
-
 ## M3 Aggregation
 
 Goal: community aggregates per bean and per method, and the rankings, are rebuilt every night from the source of truth, so they converge on create, edit, delete, consent change and account deletion with no incremental bookkeeping. A failed run changes nothing.
@@ -3185,4 +3183,3 @@ If a parity test between contract, backend and infra fails for M22-T25 alone, T2
 - needs: human (owner): create the dev build when the lead says so (newest full UI run green), with the coach switch on in dev; one `human` issue with the checklist.
 - acceptance:
   - The issue is ticked: rate from How to brew, Explain and shop help; Skip and Send; once in local-only mode; the entries are on the admin page without a name; no review switch anywhere.
-

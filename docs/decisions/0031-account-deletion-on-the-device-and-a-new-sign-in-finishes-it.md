@@ -51,3 +51,9 @@ The task leaves open what happens when the token cannot be refreshed before a 20
 ## Addendum (M2-T42, lead, ADR 0014; no cloud cost)
 
 - Point 6 also deletes the brew photo folder `BrewPhotos/<account>/` of each listed account, after its label photo folder and before the sign-out (`AccountLocalData.remove`), and is safe to repeat like the other steps. Brew photos are on the device only (ADR 0033); while the record exists no store is opened, so no sweep deletes any before the 204.
+
+## Addendum (M2-T199, issue #948, lead, ADR 0014; no cloud cost)
+
+- Point 6 removes a store's files only once nothing holds them open. Stopping the engine and the bag look work only cancels them; a step on its way (a request, the pull, the label photo queue, a picture being made) still has the store, and Core Data closes the SQLite files a little after the last reference is gone. Removing them earlier made SQLite report "vnode unlinked while in use", and the files could be written again after the removal. So after the 204 the cleanup first waits for the work of the closed store to end (`SyncHost` remembers it until it ended, also when the cleanup runs again after a failure and the engine is long gone), then until the app holds none of the store's files open (`OpenFiles`, the app's own file descriptors; nothing is opened or sent).
+- The wait is at most 10 seconds. Longer (a step that does not end) removes nothing: the state is `cleanupFailed`, whose "Try Now" waits again, and the text says to close and reopen the app; a new start always finishes, since point 5 opens no store and starts no engine while the record exists. Point 2 is unchanged: nothing local is deleted before the 204. Sign-out does not wait.
+- A stopped engine never begins its rest after the stop: before, a stop between the idle work and the rest kept the loop, and with it the store, for up to an hour.

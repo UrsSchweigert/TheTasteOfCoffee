@@ -222,13 +222,21 @@ actor SyncEngine {
 
     /// Stops for good: the request on its way is cancelled and nothing more is sent. The
     /// operations stay in the store. Sign-out calls this (`SyncHost`).
-    nonisolated func stop() {
+    ///
+    /// Returns the run loop, which may still be in a step (a cancelled request, a check that
+    /// does not end at once) and keeps the store's files open until it ends: account deletion
+    /// waits for it before it removes them (`SyncHost.waitUntilClosedStoresEnded`, ADR 0031).
+    /// Nil when no loop ran or it was already handed out.
+    @discardableResult
+    nonisolated func stop() -> Task<Void, Never>? {
         control.withLock { state in
+            let loop = state.loop
             state.isStopped = true
             state.loop?.cancel()
             state.loop = nil
             state.nap?.cancel()
             state.nap = nil
+            return loop
         }
     }
 
@@ -324,9 +332,10 @@ actor SyncEngine {
             _ = try? await sleep(seconds)
         }
         // A kick before the nap is stored would find no nap to cancel: the check and the store
-        // are one step.
+        // are one step. The same for a stop: a nap stored after `stop()` would hold the stopped
+        // loop, and with it the store's files, for up to `idleWait` (ADR 0031).
         let started = control.withLock { state -> Bool in
-            if state.kicked {
+            if state.kicked || state.isStopped {
                 state.kicked = false
                 return false
             }

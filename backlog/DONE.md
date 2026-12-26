@@ -10136,6 +10136,20 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - A search for `OfferPreview`, `offerPreview` and `PreviewEntitlementProvider` finds nothing; the string, colour and accessibility audits and the `ios` job pass. Mac: the UI run (smoke set, ADR 0075).
 - note: done 2026-12-25 (the offer preview folder, its wiring, strings and tests are removed).
 
+### M2-T199 Account deletion waits until the store is closed before it removes it
+- status: done
+- owner: ios-engineer
+- batch: alone (account deletion and sync)
+- depends: M2-T31
+- implements: GitHub issue #948; ADR 0031 (addendum of 2026-12-26)
+- acceptance:
+  - After the 204, the deletion removes no store file while SQLite still has one open: it first waits for the work of the closed store to end (the stopped engine's loop with its step, pull and label photo queue, and a bag look round with its detached file tasks; `SyncHost` remembers that work until it ended, also when the deletion runs again after a failed cleanup and the engine is long gone), then for Core Data to close the files (checked with the app's own open file descriptors, `OpenFiles`).
+  - A stopped engine never starts its rest after the stop (before, a stop between the idle work and the rest kept the loop and the store open for up to an hour).
+  - A wait longer than 10 seconds removes nothing and shows "could not be removed yet" (`cleanupFailed`) with "Try Now", which waits again; the text now also says to close and reopen the app, and a new start always finishes, since no store opens while the record exists. Nothing local is deleted before the 204 (ADR 0031 point 2). Sign-out does not wait and is unchanged.
+  - Tests: `AccountDeletionTests` (an engine step held for a second after the stop: the files are removed after it with none open; a step that does not end in time: `cleanupFailed`, then the next run waits and finishes; a store held open elsewhere is not removed until it is let go; every deletion test now checks that no store file was open at removal; tearDown closes each launch and waits for its files), `BagLookLibraryTests` (stop hands over the round; the host waits for it), `SyncEngineTests` (a stop before the rest ends the loop at once).
+
+---
+
 ### M7-T145 iOS: remove the Test data row before the public launch
 - status: done
 - owner: ios-engineer
