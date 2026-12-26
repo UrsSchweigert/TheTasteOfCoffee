@@ -29,9 +29,9 @@
 #   (checkCoachRating), and read back only in GET /admin/coach_ratings. Its input file,
 #   ios/Cupmark/Coach/CoachRatingReasonField.swift (TextEditor), is listed in the register (M22-T30).
 # - The app's typed curated fields (ADR 0060, ADR 0069) are allowed in the
-#   contract since 0.23.0; their one input directory in ios/
-#   (ios/Cupmark/ContributorText/, one file, TextField only) is added here with
-#   M8-T23.
+#   contract since 0.23.0; their one input file,
+#   ios/Cupmark/ContributorText/ContributorTextFields.swift (TextField only), is
+#   listed in the register.
 # Run from anywhere; exits 1 on any finding.
 set -euo pipefail
 

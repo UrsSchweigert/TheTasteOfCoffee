@@ -1729,6 +1729,78 @@
         }
       }
     },
+    "contributor.field.forbidden" : {
+      "comment" : "Under a text field that holds a line break or an invisible character.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das enthält ein Zeichen, das nicht gesendet werden kann. Tipp es neu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This holds a character that cannot be sent. Type it again."
+          }
+        }
+      }
+    },
+    "contributor.field.maker" : {
+      "comment" : "Label of the field for the roaster or brand in a contributor's entry.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rösterei"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roaster"
+          }
+        }
+      }
+    },
+    "contributor.field.name" : {
+      "comment" : "Label of the field for a coffee's product name in a contributor's entry.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name des Kaffees"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name of the coffee"
+          }
+        }
+      }
+    },
+    "contributor.field.too_long" : {
+      "comment" : "Under a text field whose text is over the limit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist zu lang."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is too long."
+          }
+        }
+      }
+    },
     "contributor.loading" : {
       "comment" : "Shown while the contributor code is read.",
       "extractionState" : "manual",

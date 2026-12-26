@@ -10177,3 +10177,16 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - A role taken back hides the contributor screens at the next read (test).
   - Tests: `ContributorConsentTests`; UI test `ContributorUITests.testConsentComesBeforeTheEntryScreen`. Strings en and de.
 - note: done 2026-12-26. With the role the contributor screen asks once for the consent (`PUT /contributor/consent`); nothing can be sent before it, and "Withdraw My Consent" sends false (repeated once on a server error, then "Try Again"). The wording is on the lawyer checklist; the screen is in lawyer-preview builds only.
+
+### M8-T23 iOS: typed name and maker for contributors
+- status: done
+- owner: ios-engineer
+- batch: ios-1
+- depends: M8-T13
+- implements: ADR 0060 (the narrow exception to invariant 1, owner-decided 2026-12-04); CLAUDE.md invariant 1
+- acceptance:
+  - Two single-line fields, name and maker, with the contract's limits counted in code points, in one new file of `ios/Cupmark/ContributorText/` (ADR 0069 point 4); the text goes only into the submission's two marked fields: never into the store, the outbox, a log or any file the app writes; it comes back only in the person's own server export (test that neither field reaches another API field or the outbox).
+  - `CLAUDE.md` invariant 1 names this exception as ADR 0060 decided, and `scripts/check-no-free-text.sh` allows exactly that file (`TextField` only), with its test.
+  - The fields are reachable only with the role and consent; general users get no new field (test).
+  - Tests: `ContributorTextFieldTests` (limits, trimming). Strings en and de.
+- note: done 2026-12-26. The two fields are in `ios/Cupmark/ContributorText/ContributorTextFields.swift`, listed in the register and allowed by the check (TextField only); the rule is `Contributor/ContributorTextRules.swift`. `CLAUDE.md` invariant 1 already named the exception. The fields come on screen with the entry screen of M8-T24.

@@ -403,6 +403,10 @@ enum L10n {
     static var contributorConsentOwn: LocalizedStringKey { "contributor.consent.own" }
     static var contributorConsentPublished: LocalizedStringKey { "contributor.consent.published" }
     static var contributorConsentTitle: LocalizedStringKey { "contributor.consent.title" }
+    static var contributorFieldForbidden: LocalizedStringKey { "contributor.field.forbidden" }
+    static var contributorFieldMaker: LocalizedStringKey { "contributor.field.maker" }
+    static var contributorFieldName: LocalizedStringKey { "contributor.field.name" }
+    static var contributorFieldTooLong: LocalizedStringKey { "contributor.field.too_long" }
     static var contributorLoading: LocalizedStringKey { "contributor.loading" }
     static var contributorProblemFailed: LocalizedStringKey { "contributor.problem.failed" }
     static var contributorProblemNotAvailable: LocalizedStringKey { "contributor.problem.not_available" }

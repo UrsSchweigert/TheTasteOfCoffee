@@ -174,6 +174,28 @@ test('the reason field is used only by the rating sheet (ADR 0117)', () => {
   assert.deepEqual(users, ['Coach/CoachRatingViews.swift']);
 });
 
+const CURATED = 'ios/Cupmark/ContributorText/ContributorTextFields.swift';
+
+test('a TextField in the contributor file passes, anything else typed there or elsewhere fails (ADR 0060)', (t) => {
+  const r = run(t, { [CURATED]: field });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /curated_name/);
+  for (const body of [editor, 'SecureField("p", text: $p)\n', 'List {}.searchable(text: $q)\n', 'let f = UITextField()\n']) {
+    assert.equal(run(t, { [CURATED]: `${field}${body}` }).status, 1, body);
+  }
+  for (const rel of ['ios/Cupmark/Contributor/ContributionScreen.swift', 'ios/Cupmark/ContributorText/Other.swift']) {
+    assert.equal(run(t, { [CURATED]: field, [rel]: field }).status, 1, rel);
+  }
+});
+
+test('the contributor fields are used only by the contributor entry screen (ADR 0069)', () => {
+  const root = new URL('../ios/Cupmark/', import.meta.url);
+  const users = readdirSync(root, { recursive: true })
+    .map((rel) => rel.split('\\').join('/'))
+    .filter((rel) => rel.endsWith('.swift') && /\bContributorTextFields\s*\(/.test(readFileSync(new URL(rel, root), 'utf8')));
+  for (const user of users) assert.equal(user, 'Contributor/ContributionScreen.swift');
+});
+
 test('the bag-name input is used only by its own views, and those only by the two bag screens (ADR 0058)', () => {
   const root = new URL('../ios/Cupmark/', import.meta.url);
   const users = (pattern) => readdirSync(root, { recursive: true })
