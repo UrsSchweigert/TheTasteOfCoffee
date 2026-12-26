@@ -18,7 +18,7 @@ import {
 import { ADMIN_READ_ROUTES } from '../src/admin.ts';
 import { HIGHLIGHT_ADMIN_ROUTES } from '../src/admin-highlight.ts';
 import { COACH_LIMITS } from '../src/coach.ts';
-import { ADMIN_WRITE_ROUTES } from '../src/admin-write.ts';
+import { ADMIN_WRITE_PHOTO_ROUTES, ADMIN_WRITE_ROUTES } from '../src/admin-write.ts';
 import { TUTORIALS_ADMIN_ROUTES } from '../src/tutorials.ts';
 import { CAPTURE_ROUTES } from '../src/admin-capture.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, UPLOAD_PHOTO_PREFIX } from '../src/data.ts';
@@ -751,8 +751,8 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::ApiGatewayV2::Stage': 2,
         // The pick-flow routes use the existing API integration; the capture function adds one (M11-T10).
         'AWS::ApiGatewayV2::Integration': 10,
-        'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length + ADMIN_WRITE_ROUTES.length,
-        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length + ADMIN_WRITE_ROUTES.length,
+        'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length + ADMIN_WRITE_ROUTES.length + ADMIN_WRITE_PHOTO_ROUTES.length,
+        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length + ADMIN_WRITE_ROUTES.length + ADMIN_WRITE_PHOTO_ROUTES.length,
         'AWS::Scheduler::ScheduleGroup': 1,
         'AWS::Scheduler::Schedule': 3,
         'AWS::Lambda::EventInvokeConfig': 2,

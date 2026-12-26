@@ -1,8 +1,10 @@
 // The admin write routes (ADR 0048 point 2): one Lambda `cupmark-<stage>-admin-write` with its own role,
 // behind the operator authorizer and nowhere else. The read function's role is never widened for it.
 // The role holds only the item actions the write repository sends, each limited to the partitions it
-// touches with `dynamodb:LeadingKeys`: no Scan, batch action, index, bucket or parameter; Query and UpdateItem
-// for the curated routes only. A save that accepts a submission or promotes its photo gets no grant yet (M8-T15).
+// touches with `dynamodb:LeadingKeys`: no Scan, batch action, index or parameter; Query and UpdateItem
+// for the curated routes only. In the photo bucket it reaches the package photo upload only (ADR 0118 point 13):
+// read and write of `uploads/operator/*`, write of `catalogue/*`, no delete and no list. A save that accepts a
+// submission or promotes its photo gets no grant yet.
 
 import { Duration } from 'aws-cdk-lib';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
@@ -12,6 +14,8 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 import type { StageName } from './config.ts';
+import { CATALOGUE_IMAGE_PREFIX } from './api.ts';
+import { OPERATOR_UPLOAD_PREFIX } from './data.ts';
 import type { CupmarkData } from './data.ts';
 import { cupmarkFunction } from './functions.ts';
 
@@ -40,6 +44,8 @@ export const ADMIN_WRITE_CURATED_GET_KEYS: readonly string[] = ['CURATED_MAKERS'
 export const ADMIN_WRITE_CURATED_QUERY_KEYS: readonly string[] = ['CURATED_ENTRIES'];
 export const ADMIN_WRITE_CURATED_PUT_KEYS: readonly string[] = ['CURATED_MAKERS', 'CURATED_ENTRIES', 'BARCODE#*'];
 export const ADMIN_WRITE_CURATED_UPDATE_KEYS: readonly string[] = ['CURATED_MAKERS', 'CURATED_ENTRIES', 'BEAN#*'];
+/** The package photo upload records (ADR 0118 point 13): issued, read and completed. */
+export const ADMIN_WRITE_UPLOAD_KEYS: readonly string[] = ['CURATED_UPLOAD#*'];
 
 const onKeys = (keys: readonly string[]): Record<string, Record<string, string[]>> => ({
   'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...keys] },
@@ -57,6 +63,12 @@ export const ADMIN_WRITE_ROUTES: readonly string[] = [
   '/admin/curated_entries',
   '/admin/curated_publications',
 ].flatMap((path) => [path, `${path}/dry_run`]);
+
+/** The package photo upload of a curated entry (ADR 0118 point 13): own-record writes, so no `/dry_run` twin. */
+export const ADMIN_WRITE_PHOTO_ROUTES: readonly string[] = [
+  '/admin/curated_entries/{entry_id}/photos',
+  '/admin/curated_entries/{entry_id}/photos/{photo_id}/complete',
+];
 
 export interface CupmarkAdminWriteProps {
   readonly stage: StageName;
@@ -84,6 +96,8 @@ export class CupmarkAdminWrite extends Construct {
       environment: {
         TABLE_NAME: props.data.table.tableName,
         OPERATOR_CLIENT_ID: props.operatorClientId,
+        // Not PHOTO_BUCKET: that one also switches on the submission photo reads and deletes, which have no grant.
+        PACKAGE_PHOTO_BUCKET: props.data.photoBucket.bucketName,
       },
       statements: [
         new iam.PolicyStatement({
@@ -140,12 +154,31 @@ export class CupmarkAdminWrite extends Construct {
           resources: [tableArn],
           conditions: onKeys(ADMIN_WRITE_CHECK_KEYS),
         }),
+        new iam.PolicyStatement({
+          sid: 'CuratedUploads',
+          actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
+          resources: [tableArn],
+          conditions: onKeys(ADMIN_WRITE_UPLOAD_KEYS),
+        }),
+        // The presigned POST is signed with this role (PutObject), and completion reads the raw upload. The 1-day
+        // lifecycle rule of `uploads/` removes it; a missing object answers AccessDenied without a list grant.
+        new iam.PolicyStatement({
+          sid: 'OperatorRawUploads',
+          actions: ['s3:GetObject', 's3:PutObject'],
+          resources: [props.data.photoBucket.arnForObjects(`${OPERATOR_UPLOAD_PREFIX}*`)],
+        }),
+        // Only the stripped copy is written here.
+        new iam.PolicyStatement({
+          sid: 'CataloguePictures',
+          actions: ['s3:PutObject'],
+          resources: [props.data.photoBucket.arnForObjects(`${CATALOGUE_IMAGE_PREFIX}*`)],
+        }),
       ],
     });
     const integration = new HttpLambdaIntegration('AdminWriteIntegration', this.writeFunction, {
       payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,
     });
-    for (const path of ADMIN_WRITE_ROUTES) {
+    for (const path of [...ADMIN_WRITE_ROUTES, ...ADMIN_WRITE_PHOTO_ROUTES]) {
       new apigwv2.HttpRoute(this, `Route POST ${path}`, {
         httpApi: props.httpApi,
         routeKey: apigwv2.HttpRouteKey.with(path, apigwv2.HttpMethod.POST),
