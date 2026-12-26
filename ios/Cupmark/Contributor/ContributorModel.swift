@@ -5,6 +5,8 @@ import Observation
 protocol ContributorAPI: Sendable {
     /// `GET /contributor`. The first call makes the account's code, so only the screen of the Settings row calls it.
     func getContributor() async throws -> API.ContributorStatus
+    /// `PUT /contributor/consent`. `false` deletes every submission of the account (ADR 0069 point 4).
+    func putContributorConsent(_ given: Bool) async throws -> API.ContributorStatus
 }
 
 extension APIClient: ContributorAPI {}
@@ -43,6 +45,11 @@ final class ContributorModel {
     }
 
     private(set) var state: State = .loading
+    /// A consent is being sent.
+    private(set) var isSendingConsent = false
+    /// The consent that could not be sent; "Try Again" sends the same again.
+    private(set) var failedConsent: Bool?
+    private(set) var consentProblem: ContributorProblem?
     private let api: (any ContributorAPI)?
 
     init(api: (any ContributorAPI)?) {
@@ -55,6 +62,47 @@ final class ContributorModel {
             return status
         }
         return nil
+    }
+
+    /// Whether the role is on and the consent is still to be asked: nothing can be sent before it.
+    var asksForConsent: Bool {
+        status.map { $0.contributor && !$0.publicationConsent } ?? false
+    }
+
+    /// Whether coffees can be sent in: the role and the consent.
+    var maySend: Bool {
+        status.map { $0.contributor && $0.publicationConsent } ?? false
+    }
+
+    /// Gives or withdraws the consent to publication. A withdrawal deletes on the server in steps, so a server error is
+    /// asked again once at once, and "Try Again" repeats it after that. A refused yes (the role was taken back) reads the
+    /// state again.
+    func setConsent(_ given: Bool) async {
+        guard let api, !isSendingConsent else {
+            return
+        }
+        isSendingConsent = true
+        defer {
+            isSendingConsent = false
+        }
+        failedConsent = nil
+        consentProblem = nil
+        do {
+            do {
+                state = .loaded(try await api.putContributorConsent(given))
+            } catch APIError.server {
+                state = .loaded(try await api.putContributorConsent(given))
+            }
+        } catch APIError.entitlementRequired {
+            // The route's 403 without a body: the role is gone.
+            await load()
+        } catch {
+            guard !Task.isCancelled else {
+                return
+            }
+            failedConsent = given
+            consentProblem = ContributorProblem(error)
+        }
     }
 
     /// Reads the state. A held answer stays on screen while it is read again.

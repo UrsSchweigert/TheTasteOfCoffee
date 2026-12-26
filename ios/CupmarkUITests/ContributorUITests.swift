@@ -28,4 +28,19 @@ final class ContributorUITests: XCTestCase {
         XCTAssertEqual(code.label.filter { $0.isUppercase || $0.isNumber }, "7KQ2M9XC4D", "read letter by letter")
         XCTAssertFalse(app.textFields.firstMatch.exists, "the code is read-only")
     }
+
+    /// With the role and no consent the text comes first; nothing to send in shows until it is agreed to.
+    @MainActor
+    func testConsentComesBeforeTheEntryScreen() throws {
+        let app = openContributor(mode: "role")
+        let agree = app.buttons["contributor-consent-agree"]
+        XCTAssertTrue(UITestKit.element("contributor-code", in: app).waitForExistence(timeout: 15))
+        XCTAssertTrue(UITestKit.scrollUntilHittable(agree, in: app, attempts: 25), "no consent to agree to")
+        XCTAssertFalse(UITestKit.element("contributor-ready", in: app).exists, "nothing to send in before the consent")
+        agree.tap()
+        let ready = UITestKit.element("contributor-ready", in: app)
+        XCTAssertTrue(ready.waitForExistence(timeout: 15), "after the consent coffees can be sent")
+        XCTAssertFalse(agree.exists, "the consent is asked once")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["contributor-withdraw"], in: app, attempts: 25), "no way to withdraw")
+    }
 }

@@ -1464,17 +1464,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - A refused stale revision says so and reloads the entry (test).
   - Tests: `admin/test/coffee-entry.test.ts`, including that the form has exactly the two text inputs and that their limits hold.
 
-### M8-T22 iOS: contributor consent
-- status: todo
-- owner: ios-engineer
-- batch: ios-1
-- depends: M8-T12, M8-T21
-- implements: ADR 0060 (consent to publication; ratings and private notes are never shared); M8-T1's ADR
-- acceptance:
-  - Only an account with the role sees the contributor entry point. Before first use it shows the consent text M8-T1 settles and sends the consent; without consent no contributor screen opens; withdrawing works as M8-T1 settles (tests).
-  - A role taken back hides the contributor screens at the next read (test).
-  - Tests: `ContributorConsentTests`; UI test `ContributorUITests.testConsentComesBeforeTheEntryScreen`. Strings en and de.
-
 ### M8-T23 iOS: typed name and maker for contributors
 - status: todo
 - owner: ios-engineer

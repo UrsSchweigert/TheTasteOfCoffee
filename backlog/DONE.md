@@ -10165,3 +10165,15 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - Settings shows the account's code from the route of M8-T12, read-only, with one sentence of what it is for; held in memory for the session, not stored (test); offline or a failure says so in one sentence with "Try Again".
   - Tests: `ContributorCodeTests`; UI test `ContributorUITests.testSettingsShowsTheCode`. Strings en and de.
 - note: done 2026-12-26. Settings, "Help build the coffee database" (German "Die Kaffee-Datenbank mit aufbauen", the admin page note says the same now) pushes `ios/Cupmark/Contributor/ContributorScreen.swift`, the only caller of `GET /contributor`. The row shows only while the lawyer preview is on (ADR 0069, addendum of 2026-12-26).
+
+### M8-T22 iOS: contributor consent
+- status: done
+- owner: ios-engineer
+- batch: ios-1
+- depends: M8-T12, M8-T21
+- implements: ADR 0060 (consent to publication; ratings and private notes are never shared); M8-T1's ADR
+- acceptance:
+  - Only an account with the role sees the contributor entry point. Before first use it shows the consent text M8-T1 settles and sends the consent; without consent no contributor screen opens; withdrawing works as M8-T1 settles (tests).
+  - A role taken back hides the contributor screens at the next read (test).
+  - Tests: `ContributorConsentTests`; UI test `ContributorUITests.testConsentComesBeforeTheEntryScreen`. Strings en and de.
+- note: done 2026-12-26. With the role the contributor screen asks once for the consent (`PUT /contributor/consent`); nothing can be sent before it, and "Withdraw My Consent" sends false (repeated once on a server error, then "Try Again"). The wording is on the lawyer checklist; the screen is in lawyer-preview builds only.

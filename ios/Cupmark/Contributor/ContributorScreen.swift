@@ -11,9 +11,12 @@ struct ContributorDestination: View {
 }
 
 /// "Help build the coffee database" (ADR 0060, ADR 0069 point 4): the account's contributor code, read-only, with what it
-/// is for. Nothing is typed here (invariant 1). Opening it is the only thing in the app that asks for the code.
+/// is for. With the role it asks once for the consent to publication; only after it can coffees be sent, and it can be
+/// withdrawn at any time. Nothing is typed on this screen (invariant 1). Opening it is the only thing in the app that asks
+/// for the code.
 struct ContributorScreen: View {
     @State private var model: ContributorModel
+    @State private var isConfirmingWithdrawal = false
 
     init(client: APIClient?) {
         _model = State(initialValue: ContributorModel(api: client))
@@ -55,6 +58,106 @@ struct ContributorScreen: View {
             }
         case .loaded(let status):
             codeSection(status)
+            if model.asksForConsent {
+                consentSection
+            }
+            if model.maySend {
+                sendSection
+            }
+            if status.publicationConsent {
+                withdrawSection
+            }
+        }
+    }
+
+    /// The text to agree to before anything can be sent (ADR 0069 point 4).
+    private var consentSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L10n.contributorConsentTitle)
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Text(L10n.contributorConsentPublished)
+                Text(L10n.contributorConsentKept)
+                Text(L10n.contributorConsentNever)
+                Text(L10n.contributorConsentOwn)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .foregroundStyle(Theme.textPrimary)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("contributor-consent-text")
+            consentProblemRows(for: true)
+            Button {
+                Task {
+                    await model.setConsent(true)
+                }
+            } label: {
+                ThemePillLabel(kind: .amber, title: L10n.contributorConsentAgree, showsProgress: model.isSendingConsent)
+            }
+            .buttonStyle(.titlePill(.amber))
+            .disabled(model.isSendingConsent)
+            .accessibilityIdentifier("contributor-consent-agree")
+        }
+        .surfaceRow()
+    }
+
+    private var sendSection: some View {
+        Section {
+            Text(L10n.contributorReady)
+                .accessibilityIdentifier("contributor-ready")
+        }
+        .surfaceRow()
+    }
+
+    private var withdrawSection: some View {
+        Section {
+            consentProblemRows(for: false)
+            Button(role: .destructive) {
+                isConfirmingWithdrawal = true
+            } label: {
+                Text(L10n.contributorWithdraw)
+                    .foregroundStyle(Color.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .minimumTapTarget()
+            }
+            .disabled(model.isSendingConsent)
+            .accessibilityIdentifier("contributor-withdraw")
+            .alert(L10n.contributorWithdrawTitle, isPresented: $isConfirmingWithdrawal) {
+                Button(L10n.commonCancel, role: .cancel) {}
+                Button(role: .destructive) {
+                    Task {
+                        await model.setConsent(false)
+                    }
+                } label: {
+                    Text(L10n.contributorWithdrawConfirm)
+                }
+            } message: {
+                Text(L10n.contributorWithdrawMessage)
+            }
+        }
+        .surfaceRow()
+    }
+
+    /// What went wrong with sending `given`, with "Try Again" (the same is sent again).
+    @ViewBuilder
+    private func consentProblemRows(for given: Bool) -> some View {
+        if model.failedConsent == given, let problem = model.consentProblem {
+            Text(ContributorTexts.message(for: problem))
+                .foregroundStyle(Theme.errorText)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("contributor-consent-problem")
+            Button {
+                Task {
+                    await model.setConsent(given)
+                }
+            } label: {
+                Text(L10n.lookupRetry)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .minimumTapTarget()
+            }
+            .buttonStyle(.borderless)
+            .tint(Theme.accent)
+            .accessibilityIdentifier("contributor-consent-retry")
         }
     }
 

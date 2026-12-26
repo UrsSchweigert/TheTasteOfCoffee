@@ -28,6 +28,10 @@ enum UITestContributorMode: String, Sendable {
         switch (method, path) {
         case ("GET", "/contributor"):
             return status()
+        case ("PUT", "/contributor/consent"):
+            // The app sends the other answer than the one held, so the stub does not read the body.
+            Self.consent.withLock { $0 = !($0 ?? (self == .ready)) }
+            return status()
         default:
             return nil
         }

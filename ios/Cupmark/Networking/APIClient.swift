@@ -511,6 +511,13 @@ final class APIClient: Sendable {
         return try decode(API.ContributorStatus.self, from: data)
     }
 
+    /// `PUT /contributor/consent`: the consent to publication, given or withdrawn.
+    func putContributorConsent(_ given: Bool) async throws -> API.ContributorStatus {
+        let body = API.ContributorConsent(publicationConsent: given)
+        let data = try await send(.putContributorConsent, body: encode(body))
+        return try decode(API.ContributorStatus.self, from: data)
+    }
+
     // MARK: - Coach
 
     /// `GET /coach/status` (ADR 0078 addendum section 1). A person without paid access gets `entitlementRequired`. The

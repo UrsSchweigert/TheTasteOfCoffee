@@ -1621,6 +1621,114 @@
         }
       }
     },
+    "contributor.consent.agree" : {
+      "comment" : "Button that gives the contributor consent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich stimme zu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I agree"
+          }
+        }
+      }
+    },
+    "contributor.consent.kept" : {
+      "comment" : "Contributor consent, paragraph 2: withdrawal and account deletion.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst das jederzeit widerrufen. Was schon veröffentlicht ist, bleibt ohne Bezug zu dir bestehen, auch wenn du dein Konto löschst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can withdraw this at any time. What is already published stays, with no link to you, also if you delete your account."
+          }
+        }
+      }
+    },
+    "contributor.consent.never" : {
+      "comment" : "Contributor consent, paragraph 3: what is never shared this way.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Bewertungen, Brühungen, privaten Notizen und eigenen Tütennamen werden auf diesem Weg nie geteilt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your ratings, brews, private notes and your own bag names are never shared this way."
+          }
+        }
+      }
+    },
+    "contributor.consent.own" : {
+      "comment" : "Contributor consent, paragraph 4: only own text and photos.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übernimm Angaben nur von der Verpackung in deiner Hand, nie von Open Food Facts, coffeeDB oder der Website eines Shops, und sende nur selbst aufgenommene Fotos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take what you enter from the package in your hand, never from Open Food Facts, coffeeDB or a shop’s website, and send only photos you took yourself."
+          }
+        }
+      }
+    },
+    "contributor.consent.published" : {
+      "comment" : "Contributor consent, paragraph 1: what is published.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was du einreichst (Name, Rösterei, Eigenschaften und Fotos der Verpackung), kann allen Menschen gezeigt werden, die Mokiva nutzen, nachdem das Mokiva Team es geprüft hat, ohne deinen Namen oder Code. Das Team darf es ändern oder ablehnen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you send (a name, a roaster, what the coffee is like and photos of the package) may be shown to everyone who uses Mokiva, after the Mokiva Team has checked it, without your name or code. The team may change or reject it."
+          }
+        }
+      }
+    },
+    "contributor.consent.title" : {
+      "comment" : "Heading of the consent a trusted contributor agrees to before sending in coffees.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bevor du Kaffees einreichst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before you send in coffees"
+          }
+        }
+      }
+    },
     "contributor.loading" : {
       "comment" : "Shown while the contributor code is read.",
       "extractionState" : "manual",
@@ -1693,6 +1801,24 @@
         }
       }
     },
+    "contributor.ready" : {
+      "comment" : "Shown to a contributor who agreed: coffees can be sent in.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst Kaffees einreichen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can send in coffees."
+          }
+        }
+      }
+    },
     "contributor.title" : {
       "comment" : "Row in Settings and title of the screen for helping to build the coffee database.",
       "extractionState" : "manual",
@@ -1707,6 +1833,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Help build the coffee database"
+          }
+        }
+      }
+    },
+    "contributor.withdraw" : {
+      "comment" : "Button that withdraws the contributor consent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zustimmung widerrufen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdraw My Consent"
+          }
+        }
+      }
+    },
+    "contributor.withdraw.confirm" : {
+      "comment" : "Confirming button of the withdrawal.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widerrufen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdraw"
+          }
+        }
+      }
+    },
+    "contributor.withdraw.message" : {
+      "comment" : "Message of the question before the consent is withdrawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingereichte Kaffees, die noch warten oder abgelehnt wurden, werden samt Fotos gelöscht. Was schon veröffentlicht ist, bleibt ohne Bezug zu dir bestehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffees you sent that are waiting or were rejected are deleted with their photos. What is already published stays, with no link to you."
+          }
+        }
+      }
+    },
+    "contributor.withdraw.title" : {
+      "comment" : "Title of the question before the consent is withdrawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zustimmung widerrufen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdraw your consent?"
           }
         }
       }
