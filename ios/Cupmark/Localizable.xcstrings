@@ -29884,13 +29884,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn du Entdecken öffnen kannst, findest du dort jetzt die Auswahl: kurze Kaffeelisten vom Mokiva Team."
+            "value" : "Mit Teilen findest du unter Entdecken jetzt die Auswahl: kurze Kaffeelisten vom Mokiva Team."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "If you can open Explore, you now find Picks there: short lists of coffees chosen by Mokiva Team."
+            "value" : "With sharing on, you now find Picks in Explore: short lists of coffees chosen by Mokiva Team."
           }
         }
       }
