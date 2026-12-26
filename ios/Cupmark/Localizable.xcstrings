@@ -17857,7 +17857,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Von Mokiva Team"
+            "value" : "Vom Mokiva Team"
           }
         },
         "en" : {
@@ -29884,13 +29884,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unter Entdecken gibt es jetzt die Auswahl: kurze Kaffeelisten von Mokiva Team."
+            "value" : "Wenn du Entdecken öffnen kannst, findest du dort jetzt die Auswahl: kurze Kaffeelisten vom Mokiva Team."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Explore has a new section, Picks: short lists of coffees chosen by Mokiva Team."
+            "value" : "If you can open Explore, you now find Picks there: short lists of coffees chosen by Mokiva Team."
           }
         }
       }

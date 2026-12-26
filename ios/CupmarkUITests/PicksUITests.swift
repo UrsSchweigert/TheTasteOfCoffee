@@ -18,6 +18,7 @@ final class PicksUITests: XCTestCase {
         XCTAssertTrue(free.label.contains("Editorial"), free.label)
         let locked = app.buttons["picks-row-locked"]
         XCTAssertTrue(UITestKit.scrollUntilHittable(locked, in: app), "no locked list")
+        XCTAssertEqual(locked.value as? String, "Locked", "VoiceOver says the list is locked")
         locked.tap()
         let notNow = app.buttons["paywall-not-now"]
         XCTAssertTrue(notNow.waitForExistence(timeout: 15), "the plans did not open")

@@ -30,6 +30,7 @@ struct TrialBannerSection: View {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.sharingMode) private var sharingMode
     /// Owned by the title screen, which loads it: a modifier on this view never runs while the banner is
     /// empty, which is the state before the entitlement is read (found in M4-T44).
     let model: TrialBannerModel
@@ -98,7 +99,7 @@ struct TrialBannerSection: View {
                 .foregroundStyle(Theme.textPrimary)
             }
             // The personal features first, the community ones after (M12-T19).
-            Text(verbatim: L10n.trialBannerIncluded(PaywallFeatureList.sentence(locale: locale)))
+            Text(verbatim: L10n.trialBannerIncluded(PaywallFeatureList.sentence(locale: locale, localOnly: sharingMode.isLocalOnly)))
                 .font(.footnote)
                 .secondaryText()
                 .fixedSize(horizontal: false, vertical: true)

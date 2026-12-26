@@ -14,6 +14,9 @@ struct ExploreScreen: View {
     let similarSource: SimilarCoffeesSource?
     /// The editorial lists ("Picks"); no reader, no section.
     @State private var picks = EditorialListsModel()
+    /// The plans, opened by a locked list. Held here so the sheet stays while its row changes under it.
+    @State private var isShowingPaywall = false
+    @Environment(\.subscriptionStore) private var subscriptionStore
     let listReader: (any EditorialListReading)?
     /// The pictures of the cards (curated, else the stored Open Food Facts one); nil draws the stock bag.
     let pictures: CataloguePictureLoader?
@@ -50,9 +53,15 @@ struct ExploreScreen: View {
                     rankingsSection
                 }
                 notesSection
+                // The editorial lists, after the rankings (ADR 0108 point 3). A local-only person has no way into
+                // Explore, so does not reach them.
+                PicksSection(model: picks) {
+                    isShowingPaywall = true
+                }
             }
-            // Editorial, not community numbers: shown in local-only mode too, after the rankings (ADR 0108 point 3).
-            PicksSection(model: picks)
+        }
+        .sheet(isPresented: $isShowingPaywall) {
+            PaywallSheet(store: subscriptionStore)
         }
         .listSectionSpacing(.compact)
         .marbleScreen()
@@ -65,7 +74,7 @@ struct ExploreScreen: View {
         .task(id: reloads) {
             await loadSimilar()
         }
-        .task(id: reloads) {
+        .task(id: "\(reloads)#\(sharingMode)") {
             await loadPicks()
         }
         .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification)) { _ in
@@ -87,6 +96,9 @@ struct ExploreScreen: View {
     }
 
     private func loadPicks() async {
+        guard !sharingMode.isLocalOnly else {
+            return
+        }
         let known = await entitlementProvider?.current()
         guard !Task.isCancelled else {
             return

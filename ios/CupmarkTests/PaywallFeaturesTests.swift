@@ -67,6 +67,15 @@ final class PaywallFeaturesTests: XCTestCase {
         )
     }
 
+    func testLocalOnlyModeDoesNotPromiseTheEditorialLists() throws {
+        XCTAssertEqual(PaywallFeatureList.shown(in: .editorial, localOnly: true), [])
+        XCTAssertEqual(PaywallFeatureList.shown(localOnly: true), PaywallFeatureList.shown().filter { $0 != .curatedLists }, "nothing else changes")
+        let name = try XCTUnwrap(PaywallFeature.curatedLists.sentenceName)
+        let locale = Locale(identifier: "en")
+        XCTAssertFalse(PaywallFeatureList.sentence(locale: locale, localOnly: true).contains(name))
+        XCTAssertTrue(PaywallFeatureList.sentence(locale: locale).contains(name))
+    }
+
     func testEveryFeatureNameHasEnglishAndGermanText() throws {
         for language in ["en", "de"] {
             let path = try XCTUnwrap(Bundle(for: AppBundleToken.self).path(forResource: language, ofType: "lproj"))

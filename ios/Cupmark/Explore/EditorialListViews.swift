@@ -5,12 +5,13 @@ import SwiftUI
 /// server's operator text, plain text only. Identifiers: `picks-section`, `picks-row`, `picks-row-locked`.
 struct PicksSection: View {
     let model: EditorialListsModel
+    let onLocked: () -> Void
 
     var body: some View {
         if !model.lists.isEmpty {
             Section {
                 ForEach(model.lists, id: \.listId) { list in
-                    PicksRow(list: list, isLocked: model.isLocked(list))
+                    PicksRow(list: list, isLocked: model.isLocked(list), onLocked: onLocked)
                 }
             } header: {
                 ThemeBeanFormHeader(title: L10n.picksTitle, icon: Theme.Icon.star)
@@ -24,29 +25,22 @@ struct PicksSection: View {
 private struct PicksRow: View {
     let list: API.EditorialList
     let isLocked: Bool
-    @Environment(\.subscriptionStore) private var store
-    @State private var isShowingPaywall = false
+    let onLocked: () -> Void
 
     var body: some View {
-        Group {
-            if isLocked {
-                Button {
-                    isShowingPaywall = true
-                } label: {
-                    label
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(Text(L10n.upgradeEntryHint))
-                .accessibilityIdentifier("picks-row-locked")
-            } else {
-                NavigationLink(value: EditorialListRoute(list: list)) {
-                    label
-                }
-                .accessibilityIdentifier("picks-row")
+        if isLocked {
+            Button(action: onLocked) {
+                label
             }
-        }
-        .sheet(isPresented: $isShowingPaywall) {
-            PaywallSheet(store: store)
+            .buttonStyle(.plain)
+            .accessibilityValue(Text(L10n.picksLocked))
+            .accessibilityHint(Text(L10n.upgradeEntryHint))
+            .accessibilityIdentifier("picks-row-locked")
+        } else {
+            NavigationLink(value: EditorialListRoute(list: list)) {
+                label
+            }
+            .accessibilityIdentifier("picks-row")
         }
     }
 
@@ -56,7 +50,7 @@ private struct PicksRow: View {
             if isLocked {
                 ThemeGlyph(Theme.Icon.lock)
                     .foregroundStyle(Theme.accent)
-                    .accessibilityLabel(Text(L10n.picksLocked))
+                    .accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

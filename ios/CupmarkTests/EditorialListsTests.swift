@@ -69,6 +69,25 @@ final class EditorialListsTests: XCTestCase {
         XCTAssertEqual(model.state, .loaded(["b", "a"]))
     }
 
+    func testAPassingErrorOnAReReadKeepsTheCoffees() async {
+        let model = EditorialListModel(listID: listID)
+        await model.load(reader: Reader(coffees: ["a"]))
+        for error in [APIError.transport(.notConnectedToInternet), .server(status: 500), .tooManyRequests] {
+            await model.load(reader: Reader(listError: error))
+            XCTAssertEqual(model.state, .loaded(["a"]))
+        }
+    }
+
+    func testARefusalOrARemovedListDropsTheCoffeesAlreadyShown() async {
+        let cases: [(APIError, EditorialListModel.State)] = [(.entitlementRequired, .locked), (.notFound, .gone)]
+        for (error, state) in cases {
+            let model = EditorialListModel(listID: listID)
+            await model.load(reader: Reader(coffees: ["a"]))
+            await model.load(reader: Reader(listError: error))
+            XCTAssertEqual(model.state, state)
+        }
+    }
+
     func testOneListFollowsTheServersRefusal() async {
         let cases: [(APIError, EditorialListModel.State)] = [
             (.entitlementRequired, .locked),

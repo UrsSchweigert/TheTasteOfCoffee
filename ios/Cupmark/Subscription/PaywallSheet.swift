@@ -26,6 +26,7 @@ struct PaywallSheet: View {
     @Environment(\.locale) private var locale
     @Environment(\.apiClient) private var apiClient
     @Environment(\.coachService) private var coachService
+    @Environment(\.sharingMode) private var sharingMode
     /// Whether the coach is named: only while its status says available (a paid person's phone reads it; a free person
     /// has none to read, so the coach is named only when an earlier read of this run said available).
     @State private var coachIsAvailable = CoachAvailability.shared.isAvailable
@@ -125,7 +126,7 @@ struct PaywallSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             featureGroup(title: L10n.paywallFeaturesPersonal, features: PaywallFeatureList.shown(in: .personal, coachIsAvailable: coachIsAvailable), identifier: "paywall-features-personal")
             featureGroup(title: L10n.paywallFeaturesCommunity, features: PaywallFeatureList.shown(in: .community, coachIsAvailable: coachIsAvailable), identifier: "paywall-features-community")
-            featureGroup(title: L10n.paywallFeaturesEditorial, features: PaywallFeatureList.shown(in: .editorial, coachIsAvailable: coachIsAvailable), identifier: "paywall-features-editorial")
+            featureGroup(title: L10n.paywallFeaturesEditorial, features: PaywallFeatureList.shown(in: .editorial, coachIsAvailable: coachIsAvailable, localOnly: sharingMode.isLocalOnly), identifier: "paywall-features-editorial")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .themeCardPanel()

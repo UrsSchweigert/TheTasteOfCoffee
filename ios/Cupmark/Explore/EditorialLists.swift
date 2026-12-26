@@ -79,8 +79,12 @@ final class EditorialListModel {
             state = .failed
             return
         }
-        // Coffees already shown stay while they are read again.
-        if case .loaded = state {} else {
+        // Coffees already shown stay while they are read again, and when that read fails for a passing reason.
+        let isShowingCoffees: Bool
+        if case .loaded = state {
+            isShowingCoffees = true
+        } else {
+            isShowingCoffees = false
             state = .loading
         }
         do {
@@ -96,7 +100,10 @@ final class EditorialListModel {
             switch error as? APIError {
             case .entitlementRequired?: state = .locked
             case .notFound?: state = .gone
-            default: state = .failed
+            default:
+                if !isShowingCoffees {
+                    state = .failed
+                }
             }
         }
     }

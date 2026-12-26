@@ -95,20 +95,25 @@ enum PaywallFeatureList {
     /// Every feature in the order of the lists: all personal ones, then the community ones, then the editorial ones.
     static var order: [PaywallFeature] { PaywallFeature.allCases }
 
-    /// The features to show: the available ones, in order.
+    /// The features to show: the available ones, in order. In local-only mode the editorial lists are left out: they are
+    /// reached through Explore only, which that mode has no way into, so they are not promised there.
     static func shown(
         _ features: [PaywallFeature] = PaywallFeature.allCases,
-        coachIsAvailable: Bool = CoachAvailability.shared.isAvailable
+        coachIsAvailable: Bool = CoachAvailability.shared.isAvailable,
+        localOnly: Bool = false
     ) -> [PaywallFeature] {
-        features.filter { $0.isAvailable(coachIsAvailable: coachIsAvailable) && $0.name != nil }
+        features.filter { feature in
+            feature.isAvailable(coachIsAvailable: coachIsAvailable) && feature.name != nil && !(localOnly && feature.group == .editorial)
+        }
     }
 
     static func shown(
         in group: PaywallFeature.Group,
         of features: [PaywallFeature] = PaywallFeature.allCases,
-        coachIsAvailable: Bool = CoachAvailability.shared.isAvailable
+        coachIsAvailable: Bool = CoachAvailability.shared.isAvailable,
+        localOnly: Bool = false
     ) -> [PaywallFeature] {
-        shown(features, coachIsAvailable: coachIsAvailable).filter { $0.group == group }
+        shown(features, coachIsAvailable: coachIsAvailable, localOnly: localOnly).filter { $0.group == group }
     }
 
     /// The names of the shown features as one sentence part, in the person's list style ("a, b and c"): the trial
@@ -116,8 +121,9 @@ enum PaywallFeatureList {
     static func sentence(
         _ features: [PaywallFeature] = PaywallFeature.allCases,
         locale: Locale = .current,
-        coachIsAvailable: Bool = CoachAvailability.shared.isAvailable
+        coachIsAvailable: Bool = CoachAvailability.shared.isAvailable,
+        localOnly: Bool = false
     ) -> String {
-        shown(features, coachIsAvailable: coachIsAvailable).compactMap(\.sentenceName).formatted(.list(type: .and).locale(locale))
+        shown(features, coachIsAvailable: coachIsAvailable, localOnly: localOnly).compactMap(\.sentenceName).formatted(.list(type: .and).locale(locale))
     }
 }
