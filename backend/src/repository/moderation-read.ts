@@ -29,3 +29,10 @@ export async function moderatedAmong(options: Omit<BatchGetOptions, 'consistent'
   }
   return moderated;
 }
+
+/** Of at most 100 distinct beans, the blocked ones only: a hidden bean still takes a new shelf entry, a blocked one does not. */
+export async function blockedAmong(options: Omit<BatchGetOptions, 'consistent'>, beanIds: readonly string[]): Promise<ReadonlySet<string>> {
+  if (beanIds.length === 0) return new Set();
+  const items = await batchGetItems({ ...options, consistent: true }, beanIds.map((beanId) => moderatedBeanKey(beanId)));
+  return new Set(items.flatMap((item) => (item.state === 'blocked' && typeof item.sk === 'string' ? [item.sk] : [])));
+}

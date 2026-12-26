@@ -62,6 +62,7 @@ import { CoffeeDbStore } from '../repository/coffeedb-store.ts';
 import type { ContributorDependencies } from '../api/contributions.ts';
 import { ContributionStore } from '../repository/contribution-store.ts';
 import { ContributorStore } from '../repository/contributor-store.ts';
+import { CuratedBrowseStore } from '../repository/curated-browse.ts';
 import { AggregateRepository, AuditRepository, Repository, SubscriptionRepository } from '../repository/index.ts';
 
 type Api = (event: APIGatewayProxyEventV2WithJWTAuthorizer) => Promise<APIGatewayProxyStructuredResultV2>;
@@ -201,6 +202,8 @@ function build(overrides: PictureOverrides): Api | undefined {
     accountDeletion: accountDeletion(s3, ssm),
     // The coach's session records: deleted on a review flag turned off and on account deletion (M15-T19).
     coachReview: new CoachReviewRepository({ client, tableName }),
+    // The browse lists of published curated coffees (ADR 0069 point 3): read only.
+    curated: new CuratedBrowseStore({ client, tableName }),
     // Trusted contributors (ADR 0069): the code, role, consent and submissions.
     contributors: contributorDependencies(s3, client, tableName),
     // The sharing switch (ADR 0102): on only for exactly `on`; a failed read is told apart from off and answers 503.

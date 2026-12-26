@@ -4994,6 +4994,18 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - note (2026-12-26, contract-keeper): the ids exist (audit/v10, admin 0.21.0): process `contribution_submission`, decision `contribution_submitted`; the `audit` call in `POST /contributions` is still open (backend-engineer). The completion refusal stays (lead, ADR 0120 clarification of 2026-12-26).
 - note (2026-12-26, backend-engineer): done. `POST /contributions` writes the audit record of a stored submission (submission id only; test in `contributor-submissions.test.ts`). A failed audit write does not fail the request: it is the writer's log line, as for other user requests. The API role's table-wide `PutItem` already covers it; no infra change.
 
+### M8-T14 Backend: find a curated coffee without a barcode
+- status: done
+- owner: backend-engineer
+- batch: server-2
+- depends: M8-T9
+- implements: M8-T1's ADR (the gap of `docs/design/m7-review-2026-12-04.md`); ADR 0013 (signed cursor); CLAUDE.md invariant 1
+- acceptance:
+  - The app route that M8-T1 defines answers published curated entries only, picked from lists with no typed search, paged with the signed cursor, in the order M8-T1 states (test).
+  - A picked entry's bean id goes on a bag through the existing shelf route (test).
+  - If M8-T1's contract has no such route, this task stops and a contract task (contract-keeper, stands alone) comes first.
+  - Tests: `backend/test/api/curated-find.test.ts`.
+- note (2026-12-26): built in `api/curated-find.ts` and `api/routes/curated.ts`. Free, no sharing answers (ADR 0120 point 7). A blocked bean is left out (it takes no new shelf entry), a hidden one stays. No infra yet: M8-T15 adds the two routes to the API function; it needs no new grant.
 
 ### M8-T19 iOS: types, store and sync for curated entries
 - status: done (unit tests run on the Mac)

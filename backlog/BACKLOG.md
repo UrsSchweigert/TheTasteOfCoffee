@@ -1422,18 +1422,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 - acceptance:
   - The owner approves the deploy and creates the operator login (human; a `human` issue is opened when it is actionable). Prod is not touched.
 
-### M8-T14 Backend: find a curated coffee without a barcode
-- status: todo
-- owner: backend-engineer
-- batch: server-2
-- depends: M8-T9
-- implements: M8-T1's ADR (the gap of `docs/design/m7-review-2026-12-04.md`); ADR 0013 (signed cursor); CLAUDE.md invariant 1
-- acceptance:
-  - The app route that M8-T1 defines answers published curated entries only, picked from lists with no typed search, paged with the signed cursor, in the order M8-T1 states (test).
-  - A picked entry's bean id goes on a bag through the existing shelf route (test).
-  - If M8-T1's contract has no such route, this task stops and a contract task (contract-keeper, stands alone) comes first.
-  - Tests: `backend/test/api/curated-find.test.ts`.
-
 ### M8-T15 Infra: routes and permissions of the own database
 - status: todo
 - owner: infra-engineer
@@ -1451,6 +1439,7 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 - note (2026-12-09, backend-engineer, M8-T11 review): acceptance addition. The admin write function gets `s3:GetObject` on `contributions/*` (the plan reads the promoted photo) and `s3:PutObject` on `catalogue/*` (the copy). A missing grant answers AccessDenied, which the photo reader maps to a silent 404 ('not found'), so a missing GetObject looks like a missing photo; the infra test asserts both grants. Orphan copy: a refused or crashed commit after the copy leaves an unreferenced copy of a contributor photo in `catalogue/` with no expiry. Proposal: tag the copy (`pending=1`, `s3:PutObjectTagging`) and clear it after the commit, with a lifecycle rule expiring tagged objects after 1 day, or a delete grant limited to the orphan path; decide here.
   - Before the submission routes are enabled (backend): log each withdrawal (one submission, or all with the consent) as an ids-only entry in the deletion log, and add the replay step to the restore drill, so a table restore does not bring withdrawn submissions or the consent back.
   - contract-keeper: the `DELETE /account` description names the contributor code as part of the log entry, and the 409 text of the contribution photo route covers the started-uploads cap.
+  - From M8-T14: add `GET /curated_makers` and `GET /curated_makers/{maker_id}/coffees` (app authorizer, main function, no new grant) and drop them from `CONTRACT_ONLY`. Backend with it: cache the published list for about a minute in the warm function (each page reads every entry), and take the paging position of a vanished blocked coffee from its published name, not the draft's.
 
 ### M8-T16 Admin page: review queue
 - status: superseded (2026-12-24, ADR 0118: unverified beans go to M8-T34 to T37, submissions to M8-T40)
