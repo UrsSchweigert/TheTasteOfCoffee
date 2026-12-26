@@ -857,6 +857,8 @@ enum L10n {
     static var paywallFeatureCoffeeYearSentence: String { String(localized: "paywall.feature.coffee_year.sentence") }
     static var paywallFeatureCommunityAverages: String { String(localized: "paywall.feature.community_averages") }
     static var paywallFeatureCommunityAveragesSentence: String { String(localized: "paywall.feature.community_averages.sentence") }
+    static var paywallFeatureCuratedLists: String { String(localized: "paywall.feature.curated_lists") }
+    static var paywallFeatureCuratedListsSentence: String { String(localized: "paywall.feature.curated_lists.sentence") }
     static var paywallFeatureDialIn: String { String(localized: "paywall.feature.dial_in") }
     static var paywallFeatureDialInSentence: String { String(localized: "paywall.feature.dial_in.sentence") }
     static var paywallFeatureFreshnessReminders: String { String(localized: "paywall.feature.freshness_reminders") }
@@ -866,6 +868,7 @@ enum L10n {
     static var paywallFeatureRankings: String { String(localized: "paywall.feature.rankings") }
     static var paywallFeatureRankingsSentence: String { String(localized: "paywall.feature.rankings.sentence") }
     static var paywallFeaturesCommunity: LocalizedStringKey { "paywall.features.community" }
+    static var paywallFeaturesEditorial: LocalizedStringKey { "paywall.features.editorial" }
     static var paywallFeaturesPersonal: LocalizedStringKey { "paywall.features.personal" }
     static var paywallIntroBody: LocalizedStringKey { "paywall.intro.body" }
     static var paywallIntroTitle: LocalizedStringKey { "paywall.intro.title" }

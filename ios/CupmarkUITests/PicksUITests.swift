@@ -21,6 +21,9 @@ final class PicksUITests: XCTestCase {
         locked.tap()
         let notNow = app.buttons["paywall-not-now"]
         XCTAssertTrue(notNow.waitForExistence(timeout: 15), "the plans did not open")
+        let editorial = UITestKit.element("paywall-features-editorial", in: app)
+        XCTAssertTrue(editorial.waitForExistence(timeout: 10), "the plans do not name the lists")
+        XCTAssertTrue(editorial.label.contains("Older Picks lists"), editorial.label)
         notNow.tap()
 
         XCTAssertTrue(UITestKit.scrollUntilHittable(free, in: app), "back on Explore")

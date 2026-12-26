@@ -179,6 +179,8 @@
   {"key":"paywall.feature.coffee_year.sentence","name":"paywallFeatureCoffeeYearSentence","kind":"string"},
   {"key":"paywall.feature.community_averages","name":"paywallFeatureCommunityAverages","kind":"string"},
   {"key":"paywall.feature.community_averages.sentence","name":"paywallFeatureCommunityAveragesSentence","kind":"string"},
+  {"key":"paywall.feature.curated_lists","name":"paywallFeatureCuratedLists","kind":"string"},
+  {"key":"paywall.feature.curated_lists.sentence","name":"paywallFeatureCuratedListsSentence","kind":"string"},
   {"key":"paywall.feature.dial_in","name":"paywallFeatureDialIn","kind":"string"},
   {"key":"paywall.feature.dial_in.sentence","name":"paywallFeatureDialInSentence","kind":"string"},
   {"key":"paywall.feature.coach","name":"paywallFeatureCoach","kind":"string"},

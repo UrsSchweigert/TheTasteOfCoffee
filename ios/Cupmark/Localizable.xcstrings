@@ -17850,6 +17850,24 @@
         }
       }
     },
+    "paywall.features.editorial" : {
+      "comment" : "Paywall. Heading of what the editors pick; it comes after the community features.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von Mokiva Team"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From Mokiva Team"
+          }
+        }
+      }
+    },
     "paywall.feature.dial_in" : {
       "comment" : "Paywall and trial banner (M12-T19). Name of the dial-in feature: advice after a rated brew.",
       "extractionState" : "manual",
@@ -17922,6 +17940,24 @@
         }
       }
     },
+    "paywall.feature.curated_lists" : {
+      "comment" : "Paywall (ADR 0083 point c). The paid editorial lists; the newest one is free.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ältere Listen der Auswahl (die neueste ist für alle frei)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Older Picks lists (the newest one is free for everyone)"
+          }
+        }
+      }
+    },
     "paywall.feature.dial_in.sentence" : {
       "comment" : "Trial banner (M12-T19). Feature name inside a sentence: lower case in English.",
       "extractionState" : "manual",
@@ -17990,6 +18026,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "rankings"
+          }
+        }
+      }
+    },
+    "paywall.feature.curated_lists.sentence" : {
+      "comment" : "Trial banner. The paid editorial lists, inside a sentence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ältere Listen der Auswahl"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "older Picks lists"
           }
         }
       }

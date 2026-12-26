@@ -118,13 +118,14 @@ struct PaywallSheet: View {
         .themeCardPanel()
     }
 
-    /// The features the subscription includes: the personal ones first, the community ones after (M12-T19, ADR 0083 point b).
+    /// The features the subscription includes: the personal ones first, the community ones after, then the editorial ones (ADR 0083 point b).
     /// No identifier on the card itself: one on a container replaces the identifiers of the groups inside it, and the
     /// UI test finds the two groups by theirs.
     private var featuresCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             featureGroup(title: L10n.paywallFeaturesPersonal, features: PaywallFeatureList.shown(in: .personal, coachIsAvailable: coachIsAvailable), identifier: "paywall-features-personal")
             featureGroup(title: L10n.paywallFeaturesCommunity, features: PaywallFeatureList.shown(in: .community, coachIsAvailable: coachIsAvailable), identifier: "paywall-features-community")
+            featureGroup(title: L10n.paywallFeaturesEditorial, features: PaywallFeatureList.shown(in: .editorial, coachIsAvailable: coachIsAvailable), identifier: "paywall-features-editorial")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .themeCardPanel()

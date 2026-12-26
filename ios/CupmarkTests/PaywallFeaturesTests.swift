@@ -6,7 +6,7 @@ final class PaywallFeaturesTests: XCTestCase {
     func testTheOrderIsFixedWithThePersonalFeaturesFirst() {
         XCTAssertEqual(
             PaywallFeatureList.order,
-            [.dialIn, .coach, .beansLikeYours, .coffeeYear, .freshnessReminders, .privateNotes, .communityAverages, .rankings]
+            [.dialIn, .coach, .beansLikeYours, .coffeeYear, .freshnessReminders, .privateNotes, .communityAverages, .rankings, .curatedLists]
         )
     }
 
@@ -60,14 +60,18 @@ final class PaywallFeaturesTests: XCTestCase {
     func testTheGroupsAreListedSeparately() {
         XCTAssertTrue(PaywallFeatureList.shown(in: .personal).allSatisfy { $0.group == .personal })
         XCTAssertTrue(PaywallFeatureList.shown(in: .community).allSatisfy { $0.group == .community })
-        XCTAssertEqual(PaywallFeatureList.shown(in: .personal) + PaywallFeatureList.shown(in: .community), PaywallFeatureList.shown())
+        XCTAssertEqual(PaywallFeatureList.shown(in: .editorial), [.curatedLists], "the older lists are named (ADR 0083 point c)")
+        XCTAssertEqual(
+            PaywallFeatureList.shown(in: .personal) + PaywallFeatureList.shown(in: .community) + PaywallFeatureList.shown(in: .editorial),
+            PaywallFeatureList.shown()
+        )
     }
 
     func testEveryFeatureNameHasEnglishAndGermanText() throws {
         for language in ["en", "de"] {
             let path = try XCTUnwrap(Bundle(for: AppBundleToken.self).path(forResource: language, ofType: "lproj"))
             let bundle = try XCTUnwrap(Bundle(path: path))
-            for key in ["paywall.feature.dial_in", "paywall.feature.private_notes", "paywall.feature.community_averages", "paywall.feature.rankings", "paywall.features.personal", "paywall.features.community", "trial_banner.included %@"] {
+            for key in ["paywall.feature.dial_in", "paywall.feature.private_notes", "paywall.feature.community_averages", "paywall.feature.rankings", "paywall.features.personal", "paywall.features.community", "paywall.features.editorial", "paywall.feature.curated_lists", "paywall.feature.curated_lists.sentence", "trial_banner.included %@"] {
                 XCTAssertNotEqual(bundle.localizedString(forKey: key, value: key, table: nil), key, "\(key) has no \(language) text")
             }
         }
