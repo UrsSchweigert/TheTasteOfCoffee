@@ -252,6 +252,10 @@ guard "$T" && aws dynamodb delete-item --table-name "$T" --key '{"pk":{"S":"CONT
 aws dynamodb scan --table-name "$T" --filter-expression 'begins_with(pk, :c) AND contributorCode = :code' \
   --expression-attribute-values '{":c":{"S":"CONTRIBUTION#"},":code":{"S":"<code>"}}' --projection-expression 'pk' --output text
 ```
+
+     The scan finds the `META` items; delete every item of each `pk` it prints.
+   - not covered: submissions withdrawn, and publication consent withdrawn, by a person who kept the account come back with a
+     restore to an earlier point, because only account deletions are logged.
 4. Pass criteria: before the replay the count for `USER#<sub>` is above 0, after it is exactly 0, and the entry is still in the log bucket.
    No replay tool exists yet. If the drill shows the manual steps are too slow or error-prone, the lead opens a task for a
    `scripts/ops/replay-deletion-log.mjs` (dry run first, restored-table names only); it is out of scope here.
