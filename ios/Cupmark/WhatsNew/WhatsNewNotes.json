@@ -606,6 +606,12 @@
       "date": "2026-12-26",
       "tasks": ["M12-T34"],
       "lines": ["whats_new.r95.line1", "whats_new.r95.line2"]
+    },
+    {
+      "release": 96,
+      "date": "2026-12-26",
+      "tasks": ["M2-T199"],
+      "lines": ["whats_new.r96.line1", "whats_new.r96.line2"]
     }
   ]
 }

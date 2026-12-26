@@ -41,6 +41,9 @@ struct AccountLocalData: Sendable {
     /// Removes the freshness reminders and forgets their setting (M12-T26); the system centre in the app, a recorder in
     /// tests.
     let forgetFreshnessReminders: @Sendable () -> Void
+    /// Called with the store files of an account right before they are removed: does nothing in the app; tests check
+    /// there that no file of them is open (ADR 0031).
+    let willRemoveStoreFiles: @Sendable ([URL]) -> Void
 
     init(
         storesDirectory: URL = StoreLocation.defaultDirectory,
@@ -53,8 +56,10 @@ struct AccountLocalData: Sendable {
         welcome: WelcomeSetting = .standard,
         forgetPlacementEvents: @escaping @Sendable () -> Void = { PlacementEventBatcher.forget() },
         forgetSharingNotice: @escaping @Sendable () -> Void = { SharingNoticeMarker.forget() },
-        forgetFreshnessReminders: @escaping @Sendable () -> Void = { FreshnessReminderService.forgetAll() }
+        forgetFreshnessReminders: @escaping @Sendable () -> Void = { FreshnessReminderService.forgetAll() },
+        willRemoveStoreFiles: @escaping @Sendable ([URL]) -> Void = { _ in }
     ) {
+        self.willRemoveStoreFiles = willRemoveStoreFiles
         self.storesDirectory = storesDirectory
         self.labelPhotos = labelPhotos
         self.brewPhotos = brewPhotos
@@ -79,6 +84,13 @@ struct AccountLocalData: Sendable {
         }
     }
 
+    /// The store files of `accounts` that the app holds open now (`OpenFiles`, ADR 0031). A name that cannot be made
+    /// has no file to hold.
+    func openStoreFiles(of accounts: [AccountID]) -> [String] {
+        let files = accounts.flatMap { account in (try? storeFiles(of: account)) ?? [] }
+        return files.isEmpty ? [] : OpenFiles.open(among: files)
+    }
+
     /// Deletes the store files, the label photo folder and the brew photo folder of `account`, and forgets its welcome
     /// choice.
     /// Every file is tried; the first failure is thrown at the end. Nothing else is touched:
@@ -86,7 +98,9 @@ struct AccountLocalData: Sendable {
     func remove(_ account: AccountID) throws {
         var firstError: (any Error)?
         welcome.setSeen(false, for: account)
-        for url in try storeFiles(of: account) {
+        let files = try storeFiles(of: account)
+        willRemoveStoreFiles(files)
+        for url in files {
             do {
                 try AccountLocalData.removeIfPresent(url)
             } catch {

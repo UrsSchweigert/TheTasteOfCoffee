@@ -18,9 +18,29 @@ final class AccountDeletionTests: XCTestCase {
     private let bystander = AccountID(subject: "another-account-on-this-device")
     private let root = FileManager.default.temporaryDirectory.appending(path: "AccountDeletionTests-\(UUID().uuidString)", directoryHint: .isDirectory)
 
-    override func tearDown() {
+    /// Every launch of the test, closed in `tearDown`.
+    private var launches: [Launch] = []
+
+    override func tearDown() async throws {
+        // Each launch's store is closed and its stopped work has ended before the folder goes: otherwise SQLite would
+        // still have the files open when they are removed, and an engine of this test could still run during the next
+        // (ADR 0031).
+        for app in launches {
+            app.deletion.stop()
+            app.host.switchTo(nil)
+            let ended = await app.host.waitUntilClosedStoresEnded(timeout: 10)
+            XCTAssertTrue(ended, "the test's sync work ended")
+        }
+        launches = []
+        // Stores the test opened itself close a little after they are gone: the folder goes once SQLite let go of them.
+        let folder = root.lastPathComponent
+        let deadline = Date().addingTimeInterval(5)
+        while OpenFiles.paths().contains(where: { path in path.contains(folder) }), Date() < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         try? FileManager.default.removeItem(at: root)
-        super.tearDown()
+        // No super call: XCTest's own async tearDown only reports success (it does nothing else), and calling it from
+        // the main actor would send `self` off it, which Swift 6.1 rejects.
     }
 
     private var stores: URL { root.appending(path: "Accounts", directoryHint: .isDirectory) }
@@ -30,15 +50,32 @@ final class AccountDeletionTests: XCTestCase {
     private var brewPhotos: BrewPhotoFolders { BrewPhotoFolders(root: root.appending(path: "BrewPhotos", directoryHint: .isDirectory)) }
     /// How often the cached entitlement was forgotten, by the cleanup or a sign-out (M4-T19).
     private let entitlementForgets = DeletionCounter()
+    /// Every removal of a store's files (ADR 0031): the files of them that were open at that moment, and whether the
+    /// engine step that `holdEngineStep` holds had ended.
+    private let removals = Locked<[StoreRemoval]>([])
+    /// True while an engine step of a test that holds one (`launch(engineCheck:)`) has not returned.
+    private let engineStepRuns = Locked(false)
+
+    private struct StoreRemoval: Sendable, Equatable {
+        let openFiles: [String]
+        let engineStepRan: Bool
+    }
+
     private var localData: AccountLocalData {
         let forgets = entitlementForgets
+        let removals = removals
+        let engineStepRuns = engineStepRuns
         return AccountLocalData(
             storesDirectory: stores,
             labelPhotos: photos,
             brewPhotos: brewPhotos,
             catalogueImages: images,
             exports: exports,
-            forgetEntitlement: { forgets.increment() }
+            forgetEntitlement: { forgets.increment() },
+            willRemoveStoreFiles: { files in
+                let removal = StoreRemoval(openFiles: OpenFiles.open(among: files), engineStepRan: engineStepRuns.value)
+                removals.change { list in list.append(removal) }
+            }
         )
     }
 
@@ -62,7 +99,9 @@ final class AccountDeletionTests: XCTestCase {
         respond: @escaping (URL) throws -> URL = FakeWebAuthenticator.returningCode("code-2"),
         authenticator: (any WebAuthenticator)? = nil,
         makeRequests: ((APIClient, AuthSession) -> AccountDeletionRequests)? = nil,
-        sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { _ in }
+        sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { _ in },
+        engineCheck: (@Sendable () async -> Void)? = nil,
+        storeCloseTimeout: TimeInterval = 10
     ) async throws -> Launch {
         let session = AuthSession(endpoint: endpoint, store: credentials, isSendingHeld: { records.holdsSending })
         let forgets = entitlementForgets
@@ -83,7 +122,9 @@ final class AccountDeletionTests: XCTestCase {
             },
             makeEngine: { account, store in
                 SyncEngine(store: store, client: client, isCurrentAccount: {
-                    await session.maySend(as: account)
+                    // A test may hold the engine's step here, before its request (ADR 0031).
+                    await engineCheck?()
+                    return await session.maySend(as: account)
                 })
             },
             labelPhotos: photos,
@@ -96,12 +137,15 @@ final class AccountDeletionTests: XCTestCase {
             sync: host,
             localData: localData,
             jitter: { 0 },
-            sleep: sleep
+            sleep: sleep,
+            storeCloseTimeout: storeCloseTimeout
         )
         deletion.load()
         await auth.start()
         host.switchTo(auth.accountID)
-        return Launch(auth: auth, session: session, endpoint: endpoint, host: host, deletion: deletion, opened: opened)
+        let launched = Launch(auth: auth, session: session, endpoint: endpoint, host: host, deletion: deletion, opened: opened)
+        launches.append(launched)
+        return launched
     }
 
     private func signedIn(_ account: AccountID, refreshToken: String = "refresh-1") -> FakeCredentialStore {
@@ -145,6 +189,12 @@ final class AccountDeletionTests: XCTestCase {
         XCTAssertFalse(leftNames.contains(account.rawValue), "nothing of BrewPhotos is left for the account", file: file, line: line)
         XCTAssertFalse(exists(images), "the cached images are gone", file: file, line: line)
         XCTAssertFalse(exists(exports.root), "the export files are gone", file: file, line: line)
+        // SQLite had none of the store's files open when they were removed.
+        XCTAssertFalse(removals.value.isEmpty, "the store files were removed", file: file, line: line)
+        for removal in removals.value {
+            XCTAssertEqual(removal.openFiles, [], "no store file is open when it is removed", file: file, line: line)
+            XCTAssertFalse(removal.engineStepRan, "no engine step runs when the store is removed", file: file, line: line)
+        }
     }
 
     private func revokes(_ endpoint: FakeTokenEndpoint) async -> [FakeTokenEndpoint.Call] {
@@ -527,6 +577,145 @@ final class AccountDeletionTests: XCTestCase {
                 XCTAssertFalse(body.contains(text), "\(request.method) \(request.path) carries a note")
             }
         }
+    }
+
+    // MARK: - The closed store's work ends first (ADR 0031)
+
+    /// Holds the engine's step at its account check: it signals `entered`, then waits until `release` (or 10 s) and
+    /// ignores cancellation, as a step whose request does not end at once would. `engineStepRuns` is true meanwhile.
+    private func holdEngineStep(entered: Locked<Bool>, release: DispatchSemaphore) -> @Sendable () async -> Void {
+        let engineStepRuns = engineStepRuns
+        return {
+            // Only the first step is held: a later one (there is none while the deletion holds sync) passes.
+            guard !entered.change({ value -> Bool in
+                defer { value = true }
+                return value
+            }) else {
+                return
+            }
+            engineStepRuns.value = true
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                DispatchQueue.global().async {
+                    _ = release.wait(timeout: .now() + 10)
+                    continuation.resume()
+                }
+            }
+            engineStepRuns.value = false
+        }
+    }
+
+    /// The engine is in a step when the deletion starts, and the step goes on for a second after the
+    /// engine was stopped. The store's files are removed only after it ended, with none of them open, and the deletion
+    /// finishes as usual.
+    func testTheDeletionRemovesTheStoreOnlyAfterTheStoppedEngineStepEndedWithNoFileOpen() async throws {
+        let script = DeleteScript([204])
+        let server = try StubServer { request in try script.respond(to: request) }
+        let credentials = signedIn(account)
+        let records = FakeAccountDeletionStore()
+        try seedLocalData(of: account)
+        let entered = Locked(false)
+        let release = DispatchSemaphore(value: 0)
+        let app = try await launch(server: server, credentials: credentials, records: records, engineCheck: holdEngineStep(entered: entered, release: release))
+        try await waitUntil("the engine's step runs") { entered.value }
+        let opened = OpenFiles.open(among: try localData.storeFiles(of: account))
+        XCTAssertFalse(opened.isEmpty, "the check sees the open store")
+
+        app.deletion.start()
+        XCTAssertNil(app.host.engine, "the engine stopped")
+        XCTAssertTrue(app.host.closedStoreWorkRuns, "its step still runs")
+        DispatchQueue.global().asyncAfter(deadline: .now() + 1) {
+            release.signal()
+        }
+        await app.deletion.running?.value
+        await settle()
+
+        XCTAssertEqual(server.requests.map { "\($0.method) \($0.path)" }, ["DELETE /account"], "the held step sent nothing")
+        XCTAssertEqual(removals.value, [StoreRemoval(openFiles: [], engineStepRan: false)], "removed once, after the step, with no file open")
+        XCTAssertFalse(app.host.closedStoreWorkRuns)
+        XCTAssertNil(records.record)
+        XCTAssertEqual(app.deletion.state, .idle)
+        XCTAssertEqual(app.auth.failure, .accountDeleted)
+        try assertLocalDataGone(of: account)
+    }
+
+    /// A step that does not end in time leaves everything in place (`cleanupFailed`, the record says the
+    /// server deleted the account); the next run, when the engine is long gone, waits for the same step and then finishes
+    /// without another request.
+    func testAStepThatDoesNotEndInTimeLeavesTheCleanupForTheNextRunWhichWaitsForIt() async throws {
+        let script = DeleteScript([204])
+        let server = try StubServer { request in try script.respond(to: request) }
+        let credentials = signedIn(account)
+        let records = FakeAccountDeletionStore()
+        try seedLocalData(of: account)
+        let entered = Locked(false)
+        let release = DispatchSemaphore(value: 0)
+        let app = try await launch(
+            server: server,
+            credentials: credentials,
+            records: records,
+            engineCheck: holdEngineStep(entered: entered, release: release),
+            storeCloseTimeout: 1
+        )
+        try await waitUntil("the engine's step runs") { entered.value }
+
+        app.deletion.start()
+        await app.deletion.running?.value
+        await settle()
+
+        XCTAssertEqual(app.deletion.state, .cleanupFailed, "the step did not end in time")
+        XCTAssertEqual(records.record?.phase, .serverDeleted, "the server deleted the account")
+        XCTAssertTrue(removals.value.isEmpty, "nothing was removed while the step ran")
+        XCTAssertTrue(try localData.storeFiles(of: account).prefix(1).allSatisfy(exists), "the store stays")
+        XCTAssertEqual(app.auth.phase, .signedIn(account), "no sign-out before the cleanup")
+        XCTAssertNil(app.host.engine, "the next run has no engine to stop")
+
+        // "Try Now" while the step still runs waits for it, then finishes.
+        app.deletion.resume()
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.1) {
+            release.signal()
+        }
+        await app.deletion.running?.value
+        await settle()
+
+        XCTAssertEqual(server.requests.map { "\($0.method) \($0.path)" }, ["DELETE /account"], "no second request")
+        XCTAssertEqual(removals.value, [StoreRemoval(openFiles: [], engineStepRan: false)])
+        XCTAssertNil(records.record)
+        XCTAssertEqual(app.deletion.state, .idle)
+        try assertLocalDataGone(of: account)
+    }
+
+    /// A store that something still holds open after the 204 (no engine, nothing the host knows of) is not
+    /// removed: `cleanupFailed`, everything stays. Once it is let go, the next run removes it with no file open.
+    func testAStoreStillHeldOpenIsNotRemovedUntilItIsLetGo() async throws {
+        let script = DeleteScript([500])
+        let server = try StubServer { request in try script.respond(to: request) }
+        let records = FakeAccountDeletionStore(AccountDeletionRecord(phase: .serverDeleted, account: account, localAccounts: [account]))
+        try seedLocalData(of: account)
+        let app = try await launch(server: server, credentials: signedIn(account), records: records, storeCloseTimeout: 0.5)
+        XCTAssertNil(app.host.store, "the host opens none while the record exists")
+        var holder: AccountStore? = try AccountStore.open(for: account, in: stores, brewPhotos: brewPhotos)
+        XCTAssertFalse(OpenFiles.open(among: try localData.storeFiles(of: account)).isEmpty, "the holder has the files open")
+
+        app.deletion.resume()
+        await app.deletion.running?.value
+
+        XCTAssertEqual(app.deletion.state, .cleanupFailed)
+        XCTAssertTrue(removals.value.isEmpty, "nothing was removed while the store was open")
+        XCTAssertTrue(try localData.storeFiles(of: account).prefix(1).allSatisfy(exists), "the store stays")
+        XCTAssertEqual(records.record?.phase, .serverDeleted)
+        XCTAssertEqual(app.auth.phase, .signedIn(account), "no sign-out before the cleanup")
+
+        XCTAssertNotNil(holder)
+        holder = nil
+        app.deletion.resume()
+        await app.deletion.running?.value
+        await settle()
+
+        XCTAssertTrue(server.requests.isEmpty, "the server already answered 204")
+        XCTAssertEqual(removals.value, [StoreRemoval(openFiles: [], engineStepRan: false)])
+        XCTAssertEqual(app.deletion.state, .idle)
+        XCTAssertNil(records.record)
+        try assertLocalDataGone(of: account)
     }
 
     /// A sign-out keeps the notes (they are local, like the rest of the store) and forgets the
@@ -1064,7 +1253,7 @@ final class AccountDeletionTests: XCTestCase {
 
     // MARK: - Parts
 
-    func testLocalDataRemovesTheAccountsStoreAndPhotosOnlyAndCanRunTwice() throws {
+    func testLocalDataRemovesTheAccountsStoreAndPhotosOnlyAndCanRunTwice() async throws {
         try seedLocalData(of: account)
         let otherQueued = try photos.queue(for: bystander).write(LabelPhotoFixtures.jpeg)
         let otherBrewPhoto = try brewPhotos.files(for: bystander).write(try BrewPhotoFixtures.photo())
@@ -1072,6 +1261,9 @@ final class AccountDeletionTests: XCTestCase {
             let other = try AccountStore.open(for: bystander, in: stores)
             try other.addRecipe { StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())) }
         }
+        // As the deletion does before it removes anything (ADR 0031): Core Data closes the seeded store's files a
+        // little after the store is gone.
+        try await waitUntil("the seeded store's files are closed") { localData.openStoreFiles(of: [account]).isEmpty }
 
         try localData.remove(account)
         try localData.remove(account)

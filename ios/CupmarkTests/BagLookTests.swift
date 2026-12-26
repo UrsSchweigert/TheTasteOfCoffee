@@ -1384,6 +1384,48 @@ final class BagLookLibraryTests: XCTestCase {
         XCTAssertFalse(isKept(id))
     }
 
+    /// Closing the store while a look is made hands the round to the sync host, which counts it as the
+    /// closed store's work until it ended, so account deletion removes no file while it runs.
+    func testClosingTheStoreWhileALookIsMadeLetsTheHostWaitForTheRound() async throws {
+        let store = try makeStore()
+        let entry = try bagWithOwnPhoto(in: store)
+        let server = try FakeSyncServer()
+        let host = SyncHost(
+            makeStore: { _ in store },
+            makeEngine: { _, store in SyncEngine(store: store, client: server.client(), sleep: { _ in }) },
+            labelPhotos: folders,
+            brewPhotos: nil
+        )
+        host.switchTo(LabelPhotoFixtures.account)
+        var round: Bool?
+
+        try await whileMaking(entry.localID, in: store) {
+            host.switchTo(nil)
+            XCTAssertTrue(host.closedStoreWorkRuns, "the round still runs")
+            round = await host.waitUntilClosedStoresEnded(timeout: 0.2)
+        }
+
+        XCTAssertEqual(round, false, "not ended while the picture work is held")
+        let ended = await host.waitUntilClosedStoresEnded(timeout: 10)
+        XCTAssertTrue(ended)
+        XCTAssertFalse(host.closedStoreWorkRuns)
+        XCTAssertFalse(isKept(entry.localID), "the closed store keeps nothing")
+    }
+
+    func testStoppingTheLibraryReturnsTheRoundInProgressAndNoneWhenIdle() async throws {
+        let store = try makeStore()
+        let entry = try bagWithOwnPhoto(in: store)
+        var running: Task<Void, Never>?
+
+        try await whileMaking(entry.localID, in: store) {
+            running = store.bagLookLibrary.stop()
+        }
+
+        let round = try XCTUnwrap(running, "the round in progress")
+        await round.value
+        XCTAssertNil(store.bagLookLibrary.stop(), "no round once it ended")
+    }
+
     func testPuttingTheBagOnAnotherCoffeeDropsItsLook() async throws {
         let store = try makeStore()
         let entry = try bagWithOwnPhoto(in: store)

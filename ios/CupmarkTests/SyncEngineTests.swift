@@ -1047,6 +1047,49 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertNil(host.store)
     }
 
+    /// An engine stopped while its loop is between the idle work and its rest does not start the rest
+    /// (an hour here) after the stop: its loop ends at once, so the store's files are not held.
+    func testAnEngineStoppedBeforeItsRestEndsItsLoopAtOnce() async throws {
+        let server = try FakeSyncServer()
+        let store = try AccountStore.inMemory()
+        let engine = SyncEngine(
+            store: store,
+            client: server.client(),
+            sleep: { seconds in try await Task.sleep(for: .seconds(seconds)) },
+            idleWait: 3600
+        )
+        let loop = Locked<Task<Void, Never>?>(nil)
+        let stopped = Locked(false)
+        // The stop lands in the idle slot, before the rest is stored: as a sign-out or a deletion can.
+        engine.onIdle = { [weak engine] in
+            loop.value = engine?.stop()
+            stopped.value = true
+            return .done
+        }
+        engine.start()
+        try await waitUntil("the engine stopped itself in its idle slot") { stopped.value }
+        let running = try XCTUnwrap(loop.value, "stop() hands out the loop")
+
+        let ended = Locked(false)
+        Task {
+            await running.value
+            ended.value = true
+        }
+        try await waitUntil("the stopped loop ended", timeout: 5) { ended.value }
+    }
+
+    /// Waits on the main actor until `condition` holds, at most `timeout` seconds.
+    private func waitUntil(_ message: String, timeout: TimeInterval = 10, _ condition: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            guard Date() < deadline else {
+                XCTFail("timed out: \(message)")
+                return
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
     // MARK: - Backoff
 
     func testTheBackoffDoublesUpToItsMaximumAndJitterHalvesAtMost() {

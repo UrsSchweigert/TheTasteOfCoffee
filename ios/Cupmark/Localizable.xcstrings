@@ -62,13 +62,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Konto wurde auf dem Server gelöscht, aber einige Daten auf diesem iPhone konnten noch nicht entfernt werden."
+            "value" : "Das Konto wurde auf dem Server gelöscht, aber einige Daten auf diesem iPhone konnten noch nicht entfernt werden. Versuche es jetzt erneut, oder schließe Mokiva und öffne die App wieder."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The account was deleted on the server, but some data on this iPhone could not be removed yet."
+            "value" : "The account was deleted on the server, but some data on this iPhone could not be removed yet. Try again now, or close Mokiva and open it again."
           }
         }
       }
@@ -29909,6 +29909,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The newest list is free. Older lists come with a subscription or the trial."
+          }
+        }
+      }
+    },
+    "whats_new.r96.line1" : {
+      "comment" : "What's new, release 96.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du dein Konto löschst, entfernt Mokiva die Daten auf dem iPhone erst, wenn nichts sie mehr benutzt. So bleibt nichts davon zurück."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you delete your account, Mokiva removes the data on this iPhone only once nothing uses it any more, so none of it is left behind."
+          }
+        }
+      }
+    },
+    "whats_new.r96.line2" : {
+      "comment" : "What's new, release 96.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klappt das einmal nicht, versuche es erneut oder schließe Mokiva und öffne die App wieder."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If that does not work at once, try again, or close Mokiva and open it again."
           }
         }
       }

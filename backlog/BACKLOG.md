@@ -111,6 +111,18 @@ Planning notes (planned 2026-11-25):
   - What blocks it with brews: the attributes do not. D14 (ADR 0012) locks only the `bean_id` change and the delete while `brewCount` > 0 (`ShelfEntryEditorModel.lockReason`, 409 from the server). Attributes are simply not editable at any time today, with or without brews.
   - Needed: yes, a contract change and a store and sync change. Options for the lead: (a) a per-user override of the five attributes on the shelf entry (new optional field group on `ShelfEntryInput`, new stored fields, replaced by the existing `PUT /shelf/{id}`; no effect on other users; the aggregator would have to decide whether it reads the bean's or the override, ADR 0012 and M3); (b) a `PUT /beans/{id}/picked_attributes` that changes the shared bean (every user of the barcode sees the change; needs an abuse rule, a conflict rule between users and the operator's values, and a re-aggregation story). Option (a) fits the "my bag" wording and the aggregates; it still needs an ADR. The layout part (characteristics below the bean picker) needs no contract change and can be done first.
 
+### M2-T199 Account deletion waits until the store is closed before it removes it
+- status: in-review
+- owner: ios-engineer
+- batch: alone (account deletion and sync)
+- depends: M2-T31
+- implements: GitHub issue #948; ADR 0031 (addendum of 2026-12-26)
+- acceptance:
+  - After the 204, the deletion removes no store file while SQLite still has one open: it first waits for the work of the closed store to end (the stopped engine's loop with its step, pull and label photo queue, and a bag look round with its detached file tasks; `SyncHost` remembers that work until it ended, also when the deletion runs again after a failed cleanup and the engine is long gone), then for Core Data to close the files (checked with the app's own open file descriptors, `OpenFiles`).
+  - A stopped engine never starts its rest after the stop (before, a stop between the idle work and the rest kept the loop and the store open for up to an hour).
+  - A wait longer than 10 seconds removes nothing and shows "could not be removed yet" (`cleanupFailed`) with "Try Now", which waits again; the text now also says to close and reopen the app, and a new start always finishes, since no store opens while the record exists. Nothing local is deleted before the 204 (ADR 0031 point 2). Sign-out does not wait and is unchanged.
+  - Tests: `AccountDeletionTests` (an engine step held for a second after the stop: the files are removed after it with none open; a step that does not end in time: `cleanupFailed`, then the next run waits and finishes; a store held open elsewhere is not removed until it is let go; every deletion test now checks that no store file was open at removal; tearDown closes each launch and waits for its files), `BagLookLibraryTests` (stop hands over the round; the host waits for it), `SyncEngineTests` (a stop before the rest ends the loop at once).
+
 ---
 
 ## M3 Aggregation

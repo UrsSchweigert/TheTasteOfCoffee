@@ -35,6 +35,9 @@ import SwiftUI
 ///   runs, for any account: `holdForAccountDeletion()` closes the current one, and
 ///   `switchTo(_:)` opens none until the record is gone. A token refresh, a return to the
 ///   foreground or a restart cannot start one, so nothing more is sent.
+/// - A stopped engine's loop and a stopped bag look round may still be in a step that holds the store's files open.
+///   The host remembers them until they ended, and account deletion waits for that before it removes the files
+///   (`waitUntilClosedStoresEnded`, ADR 0031). Sign-out does not wait.
 @MainActor
 @Observable
 final class SyncHost {
@@ -88,6 +91,9 @@ final class SyncHost {
     @ObservationIgnored private let brewPhotos: BrewPhotoFolders?
     /// True while an account deletion is recorded (M2-T31): no store is opened then.
     @ObservationIgnored private let isHeld: @MainActor @Sendable () -> Bool
+    /// The work of closed stores that has not ended yet (a stopped engine's loop, a bag look round), by a token
+    /// (`waitUntilClosedStoresEnded`).
+    @ObservationIgnored private var closing: Set<UUID> = []
 
     /// Nonisolated, so `CupmarkApp.init` can build it whatever its isolation.
     nonisolated init(
@@ -173,7 +179,8 @@ final class SyncHost {
             let queued = try? store?.queuedLabelPhotoFileNames()
             labelPhotos.close(previous, keepingQueued: queued)
         }
-        engine?.stop()
+        // The stopped loop may still be in a step that holds the store's files open; account deletion waits for it.
+        track(engine?.stop())
         engine?.onIdle = nil
         engine?.nextIdleWake = nil
         store?.onSave = nil
@@ -184,8 +191,9 @@ final class SyncHost {
             try? store?.clearSyncCursors()
         }
         engine = nil
-        // No picture of a bag is made or kept once the store is closed (M2-T156).
-        store?.lookLibrary?.stop()
+        // No picture of a bag is made or kept once the store is closed (M2-T156). A round on its way is waited for by
+        // account deletion, like the engine's loop.
+        track(store?.lookLibrary?.stop())
         store = nil
         puller = nil
         labelPhotoQueue = nil
@@ -270,10 +278,48 @@ final class SyncHost {
 
     /// An account deletion started or resumed (M2-T31): stops the engine, so the request on its
     /// way is cancelled and nothing more is sent, and closes the store, whose files the deletion
-    /// removes after its 204. No label photo is deleted here. The record of the deletion is saved before this is called, so
+    /// removes after its 204, once the stopped work ended (`waitUntilClosedStoresEnded`). No label photo is deleted here.
+    /// The record of the deletion is saved before this is called, so
     /// `switchTo(_:)` opens no store until the deletion is done.
     func holdForAccountDeletion() {
         switchTo(nil)
+    }
+
+    /// Waits until the work of every store this host closed has ended (ADR 0031): the loop of each stopped engine
+    /// (its step, the pull and the label photo queue in its idle slot) and each bag look round. `SyncEngine.stop()`
+    /// and `BagLookLibrary.stop()` only cancel; until that work ends it keeps the store, and with it the SQLite files,
+    /// open. Account deletion calls this after the 204 and before it removes the files, also on a later run when the
+    /// engine is long gone (the work is remembered until it ended, not with the engine).
+    ///
+    /// True once nothing runs. False when `timeout` seconds pass first, or when the waiting task is cancelled: the
+    /// caller then removes nothing. Sign-out does not wait: its store's files stay.
+    func waitUntilClosedStoresEnded(timeout: TimeInterval) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !closing.isEmpty {
+            guard !Task.isCancelled, Date() < deadline else {
+                return false
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return true
+    }
+
+    /// True while the work of a closed store still runs (`waitUntilClosedStoresEnded`).
+    var closedStoreWorkRuns: Bool {
+        !closing.isEmpty
+    }
+
+    /// Remembers `work` of a store being closed until it ended.
+    private func track(_ work: Task<Void, Never>?) {
+        guard let work else {
+            return
+        }
+        let id = UUID()
+        closing.insert(id)
+        Task { [weak self] in
+            await work.value
+            self?.closing.remove(id)
+        }
     }
 
     /// True while the account's outbox sends nothing but its profile write (local-only mode, ADR 0112; `OutboxGate`).
