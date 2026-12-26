@@ -233,3 +233,14 @@ Questions, all open:
 5. Access and export: is the CSV export with the reason right and complete?
 6. App Privacy answers: user content, linked to the account, for improving the app; are the privacy pages en and de enough?
 7. Is a new AI terms version needed?
+
+## Trusted contributors: the consent text in the app (M8-T22, ADR 0060, ADR 0069; for the one letter, #37, and M8-T29)
+
+Added 2026-12-26. The row "Help build the coffee database" in Settings, and with it the contributor code, the consent and the entry screen, is built only into the lawyer preview (dev builds), not into App Store builds, until these are answered. The wording is in the String Catalog (`contributor.consent.*`, `contributor.withdraw.*`).
+
+The text shown once before the first submission (English): "What you send (a name, a roaster, what the coffee is like and photos of the package) may be shown to everyone who uses Mokiva, after the Mokiva Team has checked it, without your name or code. The team may change or reject it. You can withdraw this at any time. What is already published stays, with no link to you, also if you delete your account. Your ratings, brews, private notes and your own bag names are never shared this way. Take what you enter from the package in your hand, never from Open Food Facts, coffeeDB or a shop’s website, and send only photos you took yourself."
+
+1. Is this an informed consent (Art. 6(1)(a) GDPR), and is consent the right basis when published content stays after withdrawal (ADR 0069 points 4 and 8)?
+2. Is a licence to publish the text and the photos needed in words (terms), in addition to the consent?
+3. Must the text link the privacy page, name AWS, Frankfurt and the retention times (30 to 180 days, ADR 0069 point 10)?
+4. Photos of a brand's package design shown to all users: acceptable, and what must the contributor confirm?

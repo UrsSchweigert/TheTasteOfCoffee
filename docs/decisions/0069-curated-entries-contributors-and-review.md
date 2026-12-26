@@ -152,3 +152,7 @@ No new resource type, no fixed fee (invariant 5). Everything runs in the existin
 
 - An optional `bean_id` on feedback for "Report a problem" (point 9), if reports are hard to match.
 - A direct picture upload on the admin page (point 6), if submitting through the app is too slow for admins.
+
+## Addendum 2026-12-26: the app keeps the contributor parts out of App Store builds (lead, ADR 0014)
+
+The consent text of point 4 is not checked by the lawyer yet (`docs/design/privacy-lawyer-checklist.md`). As other unchecked texts, it is kept from prod users by the build switch of ADR 0112 point 8 (`LawyerPreviewConsent`): the Settings row "Help build the coffee database" shows only in Debug builds and dev TestFlight builds, so an App Store build never asks for a code, never shows the consent and has no typed field. Removing the gate after the lawyer's answer is a one-line change in `ios/Cupmark/Settings/SettingsScreen.swift`. The pick of a published curated coffee without a barcode (point 3) is not gated: it only shows what an admin published.

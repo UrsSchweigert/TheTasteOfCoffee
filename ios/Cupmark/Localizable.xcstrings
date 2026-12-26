@@ -1585,6 +1585,906 @@
         }
       }
     },
+    "contributor.code.label" : {
+      "comment" : "Label above the account's contributor code.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Code"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your code"
+          }
+        }
+      }
+    },
+    "contributor.code.purpose" : {
+      "comment" : "One sentence under the code: what it is for.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du Kaffees einreichen möchtest, gib diesen Code dem Mokiva Team. Er verrät nichts über dich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To send in coffees, give this code to the Mokiva Team. It says nothing about you."
+          }
+        }
+      }
+    },
+    "contributor.consent.agree" : {
+      "comment" : "Button that gives the contributor consent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich stimme zu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I agree"
+          }
+        }
+      }
+    },
+    "contributor.consent.kept" : {
+      "comment" : "Contributor consent, paragraph 2: withdrawal and account deletion.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst das jederzeit widerrufen. Was schon veröffentlicht ist, bleibt ohne Bezug zu dir bestehen, auch wenn du dein Konto löschst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can withdraw this at any time. What is already published stays, with no link to you, also if you delete your account."
+          }
+        }
+      }
+    },
+    "contributor.consent.never" : {
+      "comment" : "Contributor consent, paragraph 3: what is never shared this way.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Bewertungen, Brühungen, privaten Notizen und eigenen Tütennamen werden auf diesem Weg nie geteilt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your ratings, brews, private notes and your own bag names are never shared this way."
+          }
+        }
+      }
+    },
+    "contributor.consent.own" : {
+      "comment" : "Contributor consent, paragraph 4: only own text and photos.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übernimm Angaben nur von der Verpackung in deiner Hand, nie von Open Food Facts, coffeeDB oder der Website eines Shops, und sende nur selbst aufgenommene Fotos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take what you enter from the package in your hand, never from Open Food Facts, coffeeDB or a shop’s website, and send only photos you took yourself."
+          }
+        }
+      }
+    },
+    "contributor.consent.published" : {
+      "comment" : "Contributor consent, paragraph 1: what is published.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was du einreichst (Name, Rösterei, Eigenschaften und Fotos der Verpackung), kann allen Menschen gezeigt werden, die Mokiva nutzen, nachdem das Mokiva Team es geprüft hat, ohne deinen Namen oder Code. Das Team darf es ändern oder ablehnen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you send (a name, a roaster, what the coffee is like and photos of the package) may be shown to everyone who uses Mokiva, after the Mokiva Team has checked it, without your name or code. The team may change or reject it."
+          }
+        }
+      }
+    },
+    "contributor.consent.title" : {
+      "comment" : "Heading of the consent a trusted contributor agrees to before sending in coffees.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bevor du Kaffees einreichst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before you send in coffees"
+          }
+        }
+      }
+    },
+    "contributor.done" : {
+      "comment" : "Button that closes the screen after an entry.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "contributor.entry.title" : {
+      "comment" : "Title of the contributor's entry screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffee einreichen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send In a Coffee"
+          }
+        }
+      }
+    },
+    "contributor.field.forbidden" : {
+      "comment" : "Under a text field that holds a line break or an invisible character.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das enthält ein Zeichen, das nicht gesendet werden kann. Tipp es neu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This holds a character that cannot be sent. Type it again."
+          }
+        }
+      }
+    },
+    "contributor.field.maker" : {
+      "comment" : "Label of the field for the roaster or brand in a contributor's entry.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rösterei"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roaster"
+          }
+        }
+      }
+    },
+    "contributor.field.name" : {
+      "comment" : "Label of the field for a coffee's product name in a contributor's entry.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name des Kaffees"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name of the coffee"
+          }
+        }
+      }
+    },
+    "contributor.field.too_long" : {
+      "comment" : "Under a text field whose text is over the limit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist zu lang."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is too long."
+          }
+        }
+      }
+    },
+    "contributor.loading" : {
+      "comment" : "Shown while the contributor code is read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird geladen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading…"
+          }
+        }
+      }
+    },
+    "contributor.maker.pick" : {
+      "comment" : "Button that opens the list of roasters to pick one instead of typing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rösterei aus der Liste wählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a Roaster From the List"
+          }
+        }
+      }
+    },
+    "contributor.maker.type" : {
+      "comment" : "Button that goes back to typing the roaster.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rösterei stattdessen eintippen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type the Roaster Instead"
+          }
+        }
+      }
+    },
+    "contributor.no_bags" : {
+      "comment" : "Shown when no bag on the shelf can be sent in.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Tüte in deinem Regal kann eingereicht werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No bag on your shelf can be sent in yet."
+          }
+        }
+      }
+    },
+    "contributor.photo.add" : {
+      "comment" : "Button that takes a photo of the package.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verpackung fotografieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photograph the Package"
+          }
+        }
+      }
+    },
+    "contributor.photo.footer" : {
+      "comment" : "Under the photo section of a contributor's entry.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis zu 3 eigene Fotos der Verpackung. Ohne Personen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to 3 photos of the package, only your own. Avoid people."
+          }
+        }
+      }
+    },
+    "contributor.photo.instruction" : {
+      "comment" : "Instruction over the camera for a contributor's photo.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotografiere die Vorderseite der Verpackung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photograph the front of the package."
+          }
+        }
+      }
+    },
+    "contributor.photo.number %@" : {
+      "comment" : "VoiceOver name of a taken photo; %@ is its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo %@"
+          }
+        }
+      }
+    },
+    "contributor.photo.status.failed" : {
+      "comment" : "After sending: a photo upload failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Foto konnte nicht gesendet werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A photo could not be sent."
+          }
+        }
+      }
+    },
+    "contributor.photo.status.refused" : {
+      "comment" : "After sending: a photo was not accepted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Foto wurde nicht angenommen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A photo was not accepted."
+          }
+        }
+      }
+    },
+    "contributor.photo.status.sharing" : {
+      "comment" : "After sending: photos need the sharing answers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Eintrag ist ohne Fotos angekommen. Fotos kannst du nur senden, wenn in den Einstellungen alle drei Angaben zum Teilen eingeschaltet sind."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your entry arrived without its photos. They can only be sent when all three sharing choices are on in Settings."
+          }
+        }
+      }
+    },
+    "contributor.photo.status.sign_in" : {
+      "comment" : "After sending: sign in again for the photos.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melde dich neu an, um deine Fotos zu senden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in again to send your photos."
+          }
+        }
+      }
+    },
+    "contributor.photo.status.tomorrow" : {
+      "comment" : "After sending: daily photo limit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Limit für Fotos ist für heute erreicht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The limit for photos is reached for today."
+          }
+        }
+      }
+    },
+    "contributor.photo.status.uploading" : {
+      "comment" : "After sending: photos are uploading.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Fotos werden gesendet …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending your photos…"
+          }
+        }
+      }
+    },
+    "contributor.problem.failed" : {
+      "comment" : "The request failed, for example without a connection.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das hat nicht geklappt. Prüf deine Verbindung und versuch es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This didn’t work. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "contributor.problem.not_available" : {
+      "comment" : "The server does not offer contributors yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist noch nicht verfügbar. Versuch es später noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is not available yet. Try again later."
+          }
+        }
+      }
+    },
+    "contributor.problem.too_many" : {
+      "comment" : "The server throttled the request.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu viele Anfragen. Versuch es später noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many requests. Try again later."
+          }
+        }
+      }
+    },
+    "contributor.ready" : {
+      "comment" : "Shown to a contributor who agreed: coffees can be sent in.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst Kaffees einreichen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can send in coffees."
+          }
+        }
+      }
+    },
+    "contributor.role_gone.message" : {
+      "comment" : "Message when the role or consent is gone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst keine Kaffees mehr einreichen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can no longer send in coffees."
+          }
+        }
+      }
+    },
+    "contributor.role_gone.title" : {
+      "comment" : "Title when the role was taken back.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht mehr verfügbar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available any more"
+          }
+        }
+      }
+    },
+    "contributor.send" : {
+      "comment" : "Button that sends the contributor's entry.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An das Mokiva Team senden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send to Mokiva Team"
+          }
+        }
+      }
+    },
+    "contributor.send.conflict" : {
+      "comment" : "The coffee takes no entry.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Kaffee kann nicht eingereicht werden: Er stammt aus coffeeDB oder wurde inzwischen angelegt. Scanne ihn neu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This coffee cannot be sent in: it comes from coffeeDB, or it was added in the meantime. Scan it again."
+          }
+        }
+      }
+    },
+    "contributor.send.needs" : {
+      "comment" : "Above the disabled send button: what is needed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib zuerst einen Namen, eine Rösterei oder eine Auswahl an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a name, a roaster or a pick first."
+          }
+        }
+      }
+    },
+    "contributor.send.not_found" : {
+      "comment" : "The coffee or roaster of the entry is gone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Kaffee oder diese Rösterei gibt es nicht mehr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This coffee or roaster is not there any more."
+          }
+        }
+      }
+    },
+    "contributor.send.offline" : {
+      "comment" : "Sending did not complete.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Verbindung. Dein Eintrag ist noch da. Wenn die Verbindung beim Senden abgebrochen ist, ist er vielleicht schon angekommen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connection. Your entry is still here. If the connection dropped while sending, it may have arrived already."
+          }
+        }
+      }
+    },
+    "contributor.send.rejected" : {
+      "comment" : "The server refused the entry.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Eintrag wurde nicht angenommen. Prüf Name und Rösterei."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The entry was not accepted. Check the name and the roaster."
+          }
+        }
+      }
+    },
+    "contributor.send.tomorrow" : {
+      "comment" : "The daily limit of entries.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für heute reicht es. Versuch es morgen wieder."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That is enough for today. Try again tomorrow."
+          }
+        }
+      }
+    },
+    "contributor.sent.message" : {
+      "comment" : "Message after an entry was sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Mokiva Team prüft den Eintrag, bevor ihn jemand anderes sieht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mokiva Team checks it before anyone else sees it."
+          }
+        }
+      }
+    },
+    "contributor.sent.title" : {
+      "comment" : "Title after an entry was sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesendet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent"
+          }
+        }
+      }
+    },
+    "contributor.start.bag" : {
+      "comment" : "Contributor: button and screen title for choosing a bag from the shelf to send in.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüte aus deinem Regal wählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a Bag From Your Shelf"
+          }
+        }
+      }
+    },
+    "contributor.start.scan" : {
+      "comment" : "Contributor: button that opens the barcode scanner to send in a coffee.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barcode scannen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan the Barcode"
+          }
+        }
+      }
+    },
+    "contributor.title" : {
+      "comment" : "Row in Settings and title of the screen for helping to build the coffee database.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kaffee-Datenbank mit aufbauen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help build the coffee database"
+          }
+        }
+      }
+    },
+    "contributor.withdraw" : {
+      "comment" : "Button that withdraws the contributor consent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zustimmung widerrufen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdraw Your Consent"
+          }
+        }
+      }
+    },
+    "contributor.withdraw.confirm" : {
+      "comment" : "Confirming button of the withdrawal.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widerrufen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdraw"
+          }
+        }
+      }
+    },
+    "contributor.withdraw.message" : {
+      "comment" : "Message of the question before the consent is withdrawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingereichte Kaffees, die noch warten oder abgelehnt wurden, werden samt Fotos gelöscht. Was schon veröffentlicht ist, bleibt ohne Bezug zu dir bestehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffees you sent that are waiting or were rejected are deleted with their photos. What is already published stays, with no link to you."
+          }
+        }
+      }
+    },
+    "contributor.withdraw.title" : {
+      "comment" : "Title of the question before the consent is withdrawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zustimmung widerrufen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdraw your consent?"
+          }
+        }
+      }
+    },
     "curated.header" : {
       "comment" : "Section header of a coffee's published entry in the Mokiva database, on the bean screen (ADR 0069).",
       "extractionState" : "manual",
@@ -1653,6 +2553,114 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Name"
+          }
+        }
+      }
+    },
+    "curated.no_makers" : {
+      "comment" : "The list of roasters of the Mokiva database is empty.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch sind keine Röstereien gelistet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No roasters are listed yet."
+          }
+        }
+      }
+    },
+    "curated.pick.entry" : {
+      "comment" : "Button of the add flow for a bag without a barcode when only the Mokiva database has coffees.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Barcode? Kaffee finden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No barcode? Find the coffee"
+          }
+        }
+      }
+    },
+    "curated.pick.entry.hint" : {
+      "comment" : "VoiceOver hint of that button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wählt Rösterei und Kaffee aus der Mokiva-Datenbank."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picks the roaster and the coffee from the Mokiva database."
+          }
+        }
+      }
+    },
+    "curated.pick.no_coffees" : {
+      "comment" : "A roaster of the Mokiva database has no coffee to show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diese Rösterei sind keine Kaffees gelistet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No coffees are listed for this roaster."
+          }
+        }
+      }
+    },
+    "curated.pick.section" : {
+      "comment" : "Heading of the roasters of the Mokiva database above the countries.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffees in unserer Datenbank"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffees in our database"
+          }
+        }
+      }
+    },
+    "curated.pick.title" : {
+      "comment" : "Title of the list of roasters when only the Mokiva database has coffees.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffee finden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find the Coffee"
           }
         }
       }
@@ -22301,6 +23309,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Some hidden testing tools are gone."
+          }
+        }
+      }
+    },
+    "whats_new.r93.line1" : {
+      "comment" : "What's new, release 93.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Tüte ohne Barcode? Wenn unsere Kaffee-Datenbank sie kennt, kannst du jetzt Rösterei und Kaffee auswählen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A bag without a barcode? When our own coffee database has it, you can now pick the roaster and the coffee."
+          }
+        }
+      }
+    },
+    "whats_new.r93.line2" : {
+      "comment" : "What's new, release 93.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einen Kaffee aus unserer Datenbank auszuwählen ist für alle kostenlos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picking a coffee from our database is free for everyone."
           }
         }
       }

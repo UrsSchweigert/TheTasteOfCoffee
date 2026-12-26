@@ -10,6 +10,9 @@ struct CataloguePickFlow {
     let language: VocabularyLanguage
     /// The describe screen's model, started with these picks ("Describe the coffee instead", which loses nothing).
     let makeEntry: @MainActor (API.BeanAttributes) -> BeanEntryModel
+    /// Which sources the first screen lists (`CataloguePickEntry`).
+    var offersCountries = true
+    var offersCurated = false
 
     var store: AccountStore { shelf.store }
     var session: CatalogueSession { shelf.store.catalogueSession }
@@ -93,6 +96,9 @@ struct RoasterCountryListScreen: View {
     @State private var describing: BeanEntryModel?
     /// The world map above the list, once its outline has been read; without it the list stands alone.
     @State private var map: CountryMapShapes?
+    /// The curated makers above the countries, in the pick flow only.
+    @State private var curated: CataloguePageList<API.CuratedMaker>
+    @State private var maker: API.CuratedMaker?
     /// The ids of the country rows on the screen now; the map colours those countries brightly.
     @State private var visibleCountryIDs: Set<String> = []
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -114,12 +120,28 @@ struct RoasterCountryListScreen: View {
             session: context.session,
             locale: context.locale
         ))
+        _curated = State(initialValue: CataloguePageList(fetch: CuratedReads.makers(client: client)))
+    }
+
+    private var showsCountries: Bool {
+        context.pick?.offersCountries ?? true
+    }
+
+    private var showsCurated: Bool {
+        context.pick?.offersCurated ?? false
     }
 
     var body: some View {
         ScrollViewReader { proxy in
             List {
-                content
+                if showsCurated {
+                    CuratedMakerRows(list: curated, isAlone: !showsCountries, locale: context.locale) { picked in
+                        maker = picked
+                    }
+                }
+                if showsCountries {
+                    content
+                }
                 if let flow = context.pick {
                     CataloguePickDescribeSection {
                         describing = flow.makeEntry(API.BeanAttributes())
@@ -130,7 +152,7 @@ struct RoasterCountryListScreen: View {
             .marbleScreen()
             .safeAreaInset(edge: .trailing, spacing: 0) {
                 // At accessibility text sizes the letters would not fit; the letter rows remain.
-                if !dynamicTypeSize.isAccessibilitySize, case .loaded(let sections) = model.phase {
+                if showsCountries, !dynamicTypeSize.isAccessibilitySize, case .loaded(let sections) = model.phase {
                     CataloguePickIndex(letters: sections.map(\.letter)) { letter in
                         guard sections.contains(where: { section in section.letter == letter }) else {
                             return
@@ -142,13 +164,27 @@ struct RoasterCountryListScreen: View {
                 }
             }
         }
-        .navigationTitle(Text(context.isBrowsing ? L10n.homeExploreBrowse : L10n.cataloguePickCountriesTitle))
+        .navigationTitle(Text(context.isBrowsing ? L10n.homeExploreBrowse : showsCountries ? L10n.cataloguePickCountriesTitle : L10n.curatedPickTitle))
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            await model.load()
+            if showsCountries {
+                await model.load()
+            }
         }
         .task {
-            map = await CountryMapStore.shapes()
+            if showsCurated {
+                await curated.loadFirst()
+            }
+        }
+        .task {
+            if showsCountries {
+                map = await CountryMapStore.shapes()
+            }
+        }
+        .navigationDestination(item: $maker) { picked in
+            if let flow = context.pick {
+                CuratedCoffeeListScreen(flow: flow, maker: picked)
+            }
         }
         .navigationDestination(item: $country) { row in
             RoasterListScreen(context: context, country: row)
@@ -719,7 +755,7 @@ struct CataloguePickProblemSection: View {
 }
 
 /// "Describe the coffee instead", at the end of every list of the flow.
-private struct CataloguePickDescribeSection: View {
+struct CataloguePickDescribeSection: View {
     let onDescribe: @MainActor () -> Void
 
     var body: some View {

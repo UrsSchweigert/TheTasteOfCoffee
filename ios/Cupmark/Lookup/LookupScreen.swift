@@ -328,9 +328,12 @@ struct ScanFlowView: View {
         guard let shelf else {
             return nil
         }
-        return CataloguePickFlow(client: client, shelf: shelf, vocabulary: vocabulary, language: language) { picks in
+        var flow = CataloguePickFlow(client: client, shelf: shelf, vocabulary: vocabulary, language: language) { picks in
             makeEntry(barcode: nil, picks: picks)
         }
+        flow.offersCountries = pickEntry.offersCountries
+        flow.offersCurated = pickEntry.offersCurated
+        return flow
     }
 
     private func checkPickEntry() async {
@@ -345,7 +348,11 @@ struct ScanFlowView: View {
         // "No barcode? Pick the roaster" reads CoffeeDB, so it is for paid access only: without it the entry is hidden, with
         // no teaser and no request (ADR 0093 point 4; docs/08: no paid door in the logging flow).
         let isOpen = CoffeeDBAccess.level(of: await coffeeDBProvider?.current()) == .open
-        await pickEntry.checkOnce(read: read, session: shelf.store.catalogueSession, isOpen: isOpen)
+        // The curated makers are free (ADR 0069 point 3), so they are asked for everyone.
+        let curated: CataloguePickEntry.ReadCurated = {
+            try await client.listCuratedMakers()
+        }
+        await pickEntry.checkOnce(read: read, session: shelf.store.catalogueSession, isOpen: isOpen, curated: curated)
     }
 
     /// The pick flow's entry beside "Describe the coffee instead", once the server offers it.
@@ -377,7 +384,9 @@ struct ScanFlowView: View {
                 onPickListEntry: {
                     openEntry(barcode: nil)
                 },
-                onPickRoaster: pickRoaster
+                onPickRoaster: pickRoaster,
+                pickRoasterTitle: pickEntry.offersCountries ? L10n.cataloguePickEntry : L10n.curatedPickEntry,
+                pickRoasterHint: pickEntry.offersCountries ? L10n.cataloguePickEntryHint : L10n.curatedPickEntryHint
             )
         }
     }

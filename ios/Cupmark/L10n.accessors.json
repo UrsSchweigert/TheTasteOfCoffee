@@ -49,6 +49,7 @@
   {"key":"community.own_rating %@","name":"communityOwnRating","kind":"function","params":"_ value: String","args":["value"]},
   {"key":"community.own_rating_spoken %@","name":"communityOwnRatingSpoken","kind":"function","params":"_ value: String, bundle: Bundle = .main","args":["value"]},
   {"key":"community.rows_caption %@","name":"communityRowsCaption","kind":"function","params":"_ raters: String","args":["raters"]},
+  {"key":"contributor.photo.number %@","name":"contributorPhotoNumber","kind":"function","params":"_ number: String","args":["number"]},
   {"key":"explore.coffee_fallback","name":"exploreCoffeeFallback","kind":"string"},
   {"key":"explore.level_share %@ %@","name":"exploreLevelShare","kind":"function","params":"_ level: String, _ share: String, bundle: Bundle = .main","args":["level","share"]},
   {"key":"explore.mean_spread %@ %@","name":"exploreMeanSpread","kind":"function","params":"_ mean: String, _ spread: String, bundle: Bundle = .main","args":["mean","spread"]},

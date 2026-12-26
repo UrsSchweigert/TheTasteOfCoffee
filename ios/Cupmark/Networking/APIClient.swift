@@ -503,6 +503,50 @@ final class APIClient: Sendable {
         _ = try await send(.postPlacementEvents, body: encode(request))
     }
 
+    // MARK: - Trusted contributors (ADR 0060, ADR 0069 point 4)
+
+    /// `GET /contributor`: the caller's code, role and consent. The server makes the code on the first call.
+    func getContributor() async throws -> API.ContributorStatus {
+        let data = try await send(.getContributor)
+        return try decode(API.ContributorStatus.self, from: data)
+    }
+
+    /// `PUT /contributor/consent`: the consent to publication, given or withdrawn.
+    func putContributorConsent(_ given: Bool) async throws -> API.ContributorStatus {
+        let body = API.ContributorConsent(publicationConsent: given)
+        let data = try await send(.putContributorConsent, body: encode(body))
+        return try decode(API.ContributorStatus.self, from: data)
+    }
+
+    /// `POST /contributions`: one submission. Not idempotent, so the app never repeats it on its own.
+    func createContribution(_ submission: API.ContributionInput) async throws -> API.Contribution {
+        let data = try await send(.createContribution, body: encode(submission))
+        return try decode(API.Contribution.self, from: data)
+    }
+
+    /// `POST /contributions/{contribution_id}/photos`: a photo id and the presigned S3 POST for it. Completed by
+    /// `completeLabelPhoto`.
+    func createContributionPhotoUpload(contributionID: ResourceID) async throws -> API.LabelPhotoUpload {
+        let data = try await send(.createContributionPhotoUpload, path: ["contribution_id": contributionID])
+        return try decode(API.LabelPhotoUpload.self, from: data)
+    }
+
+    // MARK: - Curated catalogue (ADR 0069 point 3)
+
+    /// `GET /curated_makers`, one page, A to Z.
+    func listCuratedMakers(cursor: API.Cursor? = nil) async throws -> API.CuratedMakerPage {
+        let data = try await send(.listCuratedMakers, query: pageQuery(cursor: cursor, limit: nil))
+        return try decode(API.CuratedMakerPage.self, from: data)
+    }
+
+    /// `GET /curated_makers/{maker_id}/coffees`, one page of the maker's published coffees, A to Z. `notFound` for a
+    /// maker without one.
+    func listCuratedMakerCoffees(_ makerID: ResourceID, cursor: API.Cursor? = nil) async throws -> API.CuratedCoffeePage {
+        let query = try pageQuery(cursor: cursor, limit: nil)
+        let data = try await send(.listCuratedMakerCoffees, path: ["maker_id": makerID], query: query)
+        return try decode(API.CuratedCoffeePage.self, from: data)
+    }
+
     // MARK: - Coach
 
     /// `GET /coach/status` (ADR 0078 addendum section 1). A person without paid access gets `entitlementRequired`. The

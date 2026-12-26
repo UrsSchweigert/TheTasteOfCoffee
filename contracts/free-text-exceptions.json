@@ -473,7 +473,7 @@
       "exception_number": null,
       "direction": "request",
       "status": "in_contract",
-      "subject": "The product name a trusted contributor types, accepted from the app in POST /contributions since contract 0.23.0 (the typed name field in the app is M8-T23, still todo); the admin contract types the same text on the curated entry",
+      "subject": "The product name a trusted contributor types, accepted from the app in POST /contributions since contract 0.23.0; the app types it, and the maker of curated_maker_name, on the contributor's entry screen only; the admin contract types the same text on the curated entry",
       "limit": {
         "max_characters": 80,
         "note": "x-free-text: curated, one line, trimmed, NFC."
@@ -490,7 +490,7 @@
           "max_length": 80
         }
       ],
-      "files": [],
+      "files": ["ios/Cupmark/ContributorText/ContributorTextFields.swift"],
       "visible_to": "The contributor in their own CSV export (GET /export, x-csv-curated-text-columns name and maker); the operator on the review pages; once an admin publishes it, see curated_published_text"
     },
     {
@@ -502,7 +502,7 @@
       "exception_number": null,
       "direction": "request",
       "status": "in_contract",
-      "subject": "The maker (roaster) name a trusted contributor types, accepted from the app in POST /contributions since contract 0.23.0; the admin contract types the same text on the curated maker",
+      "subject": "The maker (roaster) name a trusted contributor types, accepted from the app in POST /contributions since contract 0.23.0, in the file listed by curated_name; the admin contract types the same text on the curated maker",
       "limit": {
         "max_characters": 60,
         "note": "x-free-text: curated, one line, trimmed, NFC."

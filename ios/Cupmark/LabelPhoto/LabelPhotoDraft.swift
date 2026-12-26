@@ -29,9 +29,9 @@ struct PreparedLabelPhoto: @unchecked Sendable, Equatable {
 
     /// Encodes `capture` for upload (ADR 0016) and makes its preview, on a background task so
     /// the main actor stays free while a 12-megapixel capture is redrawn and compressed.
-    static func prepare(_ capture: LabelPhotoCapture) async throws -> PreparedLabelPhoto {
+    static func prepare(_ capture: LabelPhotoCapture, limits: LabelPhotoEncoder.Limits = .upload) async throws -> PreparedLabelPhoto {
         try await Task.detached(priority: .userInitiated) {
-            let photo = try LabelPhotoEncoder.encode(capture.image, orientation: capture.orientation)
+            let photo = try LabelPhotoEncoder.encode(capture.image, orientation: capture.orientation, limits: limits)
             return PreparedLabelPhoto(photo: photo, preview: PreparedLabelPhoto.makePreview(of: photo.data))
         }.value
     }

@@ -395,10 +395,66 @@ enum L10n {
     static var consentTurnonCancel: LocalizedStringKey { "consent.turnon.cancel" }
     static var consentTurnonConfirm: LocalizedStringKey { "consent.turnon.confirm" }
     static var consentTurnonTitle: LocalizedStringKey { "consent.turnon.title" }
+    static var contributorCodeLabel: LocalizedStringKey { "contributor.code.label" }
+    static var contributorCodePurpose: LocalizedStringKey { "contributor.code.purpose" }
+    static var contributorConsentAgree: LocalizedStringKey { "contributor.consent.agree" }
+    static var contributorConsentKept: LocalizedStringKey { "contributor.consent.kept" }
+    static var contributorConsentNever: LocalizedStringKey { "contributor.consent.never" }
+    static var contributorConsentOwn: LocalizedStringKey { "contributor.consent.own" }
+    static var contributorConsentPublished: LocalizedStringKey { "contributor.consent.published" }
+    static var contributorConsentTitle: LocalizedStringKey { "contributor.consent.title" }
+    static var contributorDone: LocalizedStringKey { "contributor.done" }
+    static var contributorEntryTitle: LocalizedStringKey { "contributor.entry.title" }
+    static var contributorFieldForbidden: LocalizedStringKey { "contributor.field.forbidden" }
+    static var contributorFieldMaker: LocalizedStringKey { "contributor.field.maker" }
+    static var contributorFieldName: LocalizedStringKey { "contributor.field.name" }
+    static var contributorFieldTooLong: LocalizedStringKey { "contributor.field.too_long" }
+    static var contributorLoading: LocalizedStringKey { "contributor.loading" }
+    static var contributorMakerPick: LocalizedStringKey { "contributor.maker.pick" }
+    static var contributorMakerType: LocalizedStringKey { "contributor.maker.type" }
+    static var contributorNoBags: LocalizedStringKey { "contributor.no_bags" }
+    static var contributorPhotoAdd: LocalizedStringKey { "contributor.photo.add" }
+    static var contributorPhotoFooter: LocalizedStringKey { "contributor.photo.footer" }
+    static var contributorPhotoInstruction: LocalizedStringKey { "contributor.photo.instruction" }
+    static func contributorPhotoNumber(_ number: String) -> String { String(localized: "contributor.photo.number \(number)") }
+    static var contributorPhotoStatusFailed: LocalizedStringKey { "contributor.photo.status.failed" }
+    static var contributorPhotoStatusRefused: LocalizedStringKey { "contributor.photo.status.refused" }
+    static var contributorPhotoStatusSharing: LocalizedStringKey { "contributor.photo.status.sharing" }
+    static var contributorPhotoStatusSignIn: LocalizedStringKey { "contributor.photo.status.sign_in" }
+    static var contributorPhotoStatusTomorrow: LocalizedStringKey { "contributor.photo.status.tomorrow" }
+    static var contributorPhotoStatusUploading: LocalizedStringKey { "contributor.photo.status.uploading" }
+    static var contributorProblemFailed: LocalizedStringKey { "contributor.problem.failed" }
+    static var contributorProblemNotAvailable: LocalizedStringKey { "contributor.problem.not_available" }
+    static var contributorProblemTooMany: LocalizedStringKey { "contributor.problem.too_many" }
+    static var contributorReady: LocalizedStringKey { "contributor.ready" }
+    static var contributorRoleGoneMessage: LocalizedStringKey { "contributor.role_gone.message" }
+    static var contributorRoleGoneTitle: LocalizedStringKey { "contributor.role_gone.title" }
+    static var contributorSend: LocalizedStringKey { "contributor.send" }
+    static var contributorSendConflict: LocalizedStringKey { "contributor.send.conflict" }
+    static var contributorSendNeeds: LocalizedStringKey { "contributor.send.needs" }
+    static var contributorSendNotFound: LocalizedStringKey { "contributor.send.not_found" }
+    static var contributorSendOffline: LocalizedStringKey { "contributor.send.offline" }
+    static var contributorSendRejected: LocalizedStringKey { "contributor.send.rejected" }
+    static var contributorSendTomorrow: LocalizedStringKey { "contributor.send.tomorrow" }
+    static var contributorSentMessage: LocalizedStringKey { "contributor.sent.message" }
+    static var contributorSentTitle: LocalizedStringKey { "contributor.sent.title" }
+    static var contributorStartBag: LocalizedStringKey { "contributor.start.bag" }
+    static var contributorStartScan: LocalizedStringKey { "contributor.start.scan" }
+    static var contributorTitle: LocalizedStringKey { "contributor.title" }
+    static var contributorWithdraw: LocalizedStringKey { "contributor.withdraw" }
+    static var contributorWithdrawConfirm: LocalizedStringKey { "contributor.withdraw.confirm" }
+    static var contributorWithdrawMessage: LocalizedStringKey { "contributor.withdraw.message" }
+    static var contributorWithdrawTitle: LocalizedStringKey { "contributor.withdraw.title" }
     static var curatedHeader: LocalizedStringKey { "curated.header" }
     static var curatedImageAccessibility: LocalizedStringKey { "curated.image.accessibility" }
     static var curatedMaker: LocalizedStringKey { "curated.maker" }
     static var curatedName: LocalizedStringKey { "curated.name" }
+    static var curatedNoMakers: LocalizedStringKey { "curated.no_makers" }
+    static var curatedPickEntry: LocalizedStringKey { "curated.pick.entry" }
+    static var curatedPickEntryHint: LocalizedStringKey { "curated.pick.entry.hint" }
+    static var curatedPickNoCoffees: LocalizedStringKey { "curated.pick.no_coffees" }
+    static var curatedPickSection: LocalizedStringKey { "curated.pick.section" }
+    static var curatedPickTitle: LocalizedStringKey { "curated.pick.title" }
     static var curatedReport: LocalizedStringKey { "curated.report" }
     static var curatedReportHint: LocalizedStringKey { "curated.report.hint" }
     static var dialInNextTimeLocked: LocalizedStringKey { "dial_in.next_time.locked" }
@@ -1508,5 +1564,7 @@ enum L10n {
     static var whatsNewR91Line2: LocalizedStringKey { "whats_new.r91.line2" }
     static var whatsNewR92Line1: LocalizedStringKey { "whats_new.r92.line1" }
     static var whatsNewR92Line2: LocalizedStringKey { "whats_new.r92.line2" }
+    static var whatsNewR93Line1: LocalizedStringKey { "whats_new.r93.line1" }
+    static var whatsNewR93Line2: LocalizedStringKey { "whats_new.r93.line2" }
     static var whatsNewTitle: LocalizedStringKey { "whats_new.title" }
 }

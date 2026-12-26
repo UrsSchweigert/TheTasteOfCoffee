@@ -160,6 +160,7 @@ struct SettingsScreen: View {
         case .freshnessReminders: FreshnessReminderRows()
         case .export: exportRows
         case .localData: localDataRows
+        case .contributor: contributorRows
         case .consent: consentRows
         case .shelfStatistics: shelfStatisticsRows
         case .coach: CoachSettingsRows(model: coach)
@@ -641,6 +642,26 @@ struct SettingsScreen: View {
                 .minimumTapTarget()
             }
             .accessibilityIdentifier("settings-delete-account")
+        }
+    }
+
+    /// "Help build the coffee database" (ADR 0060): one row that pushes the contributor screen, which alone asks for the
+    /// account's code. Left out of builds without the lawyer preview until the consent text is checked.
+    @ViewBuilder
+    private var contributorRows: some View {
+        if store.previewSwitch.isOn, let account, let vocabulary {
+            NavigationLink {
+                ContributorDestination(account: account, store: store, vocabulary: vocabulary, language: language)
+            } label: {
+                Label {
+                    Text(L10n.contributorTitle)
+                } icon: {
+                    ThemeIcon(.art(.bean), family: .row)
+                }
+                .foregroundStyle(Theme.textPrimary)
+            }
+            .minimumTapTarget()
+            .accessibilityIdentifier("settings-contributor")
         }
     }
 

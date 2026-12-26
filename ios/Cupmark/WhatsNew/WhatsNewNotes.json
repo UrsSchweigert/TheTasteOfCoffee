@@ -588,6 +588,12 @@
         "whats_new.r92.line1",
         "whats_new.r92.line2"
       ]
+    },
+    {
+      "release": 93,
+      "date": "2026-12-26",
+      "tasks": ["M8-T21", "M8-T22", "M8-T23", "M8-T24", "M8-T25"],
+      "lines": ["whats_new.r93.line1", "whats_new.r93.line2"]
     }
   ]
 }
