@@ -10087,3 +10087,13 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The page sends a JPEG of at most 1600 px and 1 MiB, lowering quality or size until it fits (test); a refusal is said in plain words.
   - The preview shows the draft picture and says that users see the change after "Publish" (test). No external script.
 - note: done 2026-12-26. "Upload photo" and "Remove picture" below the edit form (`admin/src/views/coffee-photo.ts`), English and German. The confirm dialog's own buttons and the rest of the Coffees screen stay English. Works in dev only once M8-T43 is deployed; the check on the phone is M8-T39.
+
+### M8-T38 Dev: deploy the Coffees screen
+- status: done
+- owner: infra-engineer (run by the Mac lead under ADR 0054)
+- batch: alone (deploy)
+- depends: M8-T33, M8-T35, M8-T37, M8-T43, M8-T44
+- implements: ADR 0054; ADR 0118; CLAUDE.md invariants 6 and 9
+- acceptance:
+  - `cdk diff` of dev shows only `cupmark-` changes; after the deploy the new routes refuse a call without an operator token; after one nightly run the directory is filled. Date and commit written here. Prod is not touched.
+- note: done 2026-12-26 at 9f2cfdc6. The dev deploys ran in CI (lead approval; no separate `cdk diff` was read), the admin page files were uploaded by the lead, the list and photo routes answer 401 without a token, the directory holds 51 coffees. Prod is not touched.

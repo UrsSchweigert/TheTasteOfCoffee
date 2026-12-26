@@ -1617,17 +1617,8 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 
 Order: T30, T41 (contract), T31, T32, T42 (backend), T33, T43 (infra), T34 to T37 and T44 (page), T38 (dev), T39 (human). T40 waits for the contributor work.
 
-### M8-T38 Dev: deploy the Coffees screen
-- status: todo
-- owner: infra-engineer (run by the Mac lead under ADR 0054)
-- batch: alone (deploy)
-- depends: M8-T33, M8-T35, M8-T37, M8-T43, M8-T44
-- implements: ADR 0054; ADR 0118; CLAUDE.md invariants 6 and 9
-- acceptance:
-  - `cdk diff` of dev shows only `cupmark-` changes; after the deploy the new routes refuse a call without an operator token; after one nightly run the directory is filled. Date and commit written here. Prod is not touched.
-
 ### M8-T39 Human: check the Coffees screen in dev
-- status: blocked (owner action; waits for M8-T38)
+- status: blocked (owner action, issue #929)
 - owner: human
 - batch: alone (human)
 - needs: human (owner): sign in to the dev admin page on the phone and walk the checklist of one `human` issue.
