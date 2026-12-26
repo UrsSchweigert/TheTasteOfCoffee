@@ -88,6 +88,9 @@ export const API_ROUTES: readonly ApiRoute[] = [
   api('GET', '/beans/{bean_id}/recipes/top'),
   api('GET', '/rankings'),
   api('GET', '/shelf_community'),
+  // ADR 0083 point j: the published editorial lists, read only.
+  api('GET', '/lists'),
+  api('GET', '/lists/{list_id}'),
   api('POST', '/feedback'),
   // ADR 0117: the coach rating calls no model, so the API function serves it.
   api('POST', '/coach/ratings'),
