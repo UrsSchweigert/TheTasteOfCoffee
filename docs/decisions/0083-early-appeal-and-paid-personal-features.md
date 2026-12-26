@@ -53,3 +53,10 @@ The paywall copy and order change (M12-T19); the tasks M12-T18 to T34 follow thi
 
 ## Addendum (2026-12-21): ADR 0111
 The number is 5 since ADR 0111 (owner, 2026-12-21).
+
+## Addendum (2026-12-26): how point (j) is built (lead, M12-T31)
+- "The newest list" is the one published last. Publishing an unpublished list again makes it the newest and free; changing a published list does not.
+- A "published catalogue coffee" is one the catalogue shows to everyone and can name: not rejected, not a draft, not hidden or blocked, and with a published curated entry, a catalogue coffee or an Open Food Facts name. An unverified bean with such a name counts. A curated-only coffee drops out when its entry is unpublished.
+- Both app reads answer from a copy that is at most one minute old.
+- A list whose coffees are all gone is left out of the index; if it was the newest, no list shown is free until another is published or the list is changed.
+- At most 200 lists, and no delete route: an old list is unpublished or changed.

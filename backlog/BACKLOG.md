@@ -2084,7 +2084,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - A widget extension showing the days since the roast of the open bag and the last brew's method and rating, from a small snapshot the app writes into the App Group container (not the store); no network, no token in the widget, no offer, no ad, no free text; paid features follow the entitlement the app writes into the snapshot (an expired person sees a plain "Open Cupmark" view). "Remove local data" and account deletion delete the snapshot. Tests: the snapshot model and its deletion; the extension's timeline provider with fixed snapshots. Mac: the `ios` job and a widget smoke run.
 
 ### M12-T31 Backend: curated lists
-- status: todo
+- status: in-review (built 2026-12-26 on `task/M12-T31-lists-backend`; readings of the acceptance in ADR 0083, addendum of 2026-12-26; not wired until M12-T32)
 - owner: backend-engineer
 - batch: alone (backend; new store items and an admin write path)
 - depends: M12-T30, M4-T37, M8-T10
@@ -2098,6 +2098,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - batch: lists
 - depends: M12-T31
 - implements: ADR from M12-T17 point (j); CLAUDE.md invariants 5, 6, 9
+- note (from M12-T31): the app routes go to the API function (its role already has Query and BatchGetItem) and need the cursor key; `GET /admin/lists` goes to admin-read (`EDITORIAL_LISTS*` is already in its leading keys), the four POSTs to admin-write, whose role needs GetItem, Query and PutItem on `EDITORIAL_LISTS` (GetItem on `BEAN#*` and `MODERATED_BEANS` to be checked). Remove the `/lists` lines from `CONTRACT_ONLY` in `infra/test/api.test.ts`.
 - acceptance:
   - The app routes on the app authorizer, the admin routes on the operator authorizer only (template tests); no new fixed-fee resource; `cdk synth` and `npm test` pass; docs/05 updated. Not deployed.
 

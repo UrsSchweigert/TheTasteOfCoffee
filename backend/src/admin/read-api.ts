@@ -7,7 +7,7 @@
 //   /admin/placements, /admin/placement_counters, /admin/feedback, /admin/coach_ratings,
 //   /admin/subscriptions/{lookup_id}, /admin/data_requests/{lookup_id},
 //   /admin/rebuild_status, /admin/audit, /admin/proposals,
-//   /admin/moderated_beans, /admin/thresholds,
+//   /admin/moderated_beans, /admin/thresholds, /admin/lists (ADR 0083 point j),
 //   /admin/contributions, /admin/unverified_beans, /admin/photos/{photo_id},
 //   /admin/curated_makers, /admin/curated_entries (ADR 0069 point 5),
 //   /admin/contributors, /admin/contributors/{contributor_code} (ADR 0069 point 4: by code, never by account id),
@@ -55,6 +55,7 @@ import {
   IdSchema,
   DaySchema,
   DecisionSchema,
+  EditorialListAdminPageSchema,
   FeedbackPageSchema,
   ModeratedBeanPageSchema,
   OpaqueIdSchema,
@@ -72,6 +73,7 @@ import { InvalidCursorError, MAX_COUNTER_DAYS, MAX_COUNTER_ITEMS } from '../repo
 import type { AdminReadStore, AuditFilter } from '../repository/index.ts';
 import type { ContributorStore } from '../repository/contributor-store.ts';
 import type { CuratedPage, CuratedStore } from '../repository/curated-store.ts';
+import type { EditorialListStore } from '../repository/editorial-list-store.ts';
 import type { AdminPhotoReader } from '../images/admin-photo-store.ts';
 import type { AdminCoffeeListPage } from '../repository/admin-coffees-read.ts';
 import type { UnverifiedBeanPage } from '../repository/unverified-beans-read.ts';
@@ -98,6 +100,8 @@ export interface AdminReadDependencies {
   readonly contributors?: Pick<ContributorStore, 'adminList' | 'adminState'> | undefined;
   /** The list of all coffees (ADR 0118). Absent: the route is 404. */
   readonly coffees?: { readonly readPage: (options: { readonly cursor?: string | undefined }) => Promise<AdminCoffeeListPage> } | undefined;
+  /** The editorial lists (ADR 0083 point j). Absent: the route is 404. */
+  readonly lists?: Pick<EditorialListStore, 'adminList'> | undefined;
   /** The photo bucket, for `GET /admin/photos/{photo_id}`. */
   readonly photos?: AdminPhotoReader | undefined;
   /** Whether a tutorial photo exists, so `GET /admin/photos/{photo_id}` also reads `tutorial/` (ADR 0092 point 5). Absent: tutorial photos are not served. */
@@ -387,6 +391,13 @@ async function getContributorState(context: RouteContext): Promise<Outcome> {
   return state === undefined ? { result: empty(404) } : ok(AdminContributorStateSchema, state);
 }
 
+async function listEditorialLists(context: RouteContext): Promise<Outcome> {
+  const lists = context.deps.lists;
+  if (lists === undefined) return { result: empty(404) };
+  if (parseQuery(context.event, []) === undefined) return bad();
+  return ok(EditorialListAdminPageSchema, { items: await lists.adminList() });
+}
+
 /** The cursor is the only parameter: no search, filter, sort or page size (ADR 0118 point 8). */
 async function listCoffees(context: RouteContext): Promise<Outcome> {
   const coffees = context.deps.coffees;
@@ -456,6 +467,7 @@ export interface Route extends PathRoute {
 /** GET routes only. A path with a parameter passes it as the one value; it is validated by its handler. */
 export const READ_ROUTES: readonly Route[] = [
   { operation: 'adminListPlacements', method: 'GET', path: '/admin/placements', handle: listPlacements },
+  { operation: 'adminListLists', method: 'GET', path: '/admin/lists', handle: listEditorialLists },
   { operation: 'adminListPlacementCounters', method: 'GET', path: '/admin/placement_counters', handle: listCounters },
   { operation: 'adminListFeedback', method: 'GET', path: '/admin/feedback', handle: listFeedback },
   { operation: 'adminListCoachRatings', method: 'GET', path: '/admin/coach_ratings', handle: listCoachRatings },

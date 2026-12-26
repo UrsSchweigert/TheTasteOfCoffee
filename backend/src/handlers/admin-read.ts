@@ -20,6 +20,7 @@ import { AdminCoffeesReader } from '../repository/admin-coffees-read.ts';
 import { AdminRepository } from '../repository/admin-repository.ts';
 import { ContributorStore } from '../repository/contributor-store.ts';
 import { CuratedStore } from '../repository/curated-store.ts';
+import { EditorialListStore } from '../repository/editorial-list-store.ts';
 import { hasUploadedTutorialPhoto } from '../repository/tutorial-photo-read.ts';
 import { listUnverifiedBeans } from '../repository/unverified-beans-read.ts';
 import { ShelfStatsReader } from '../shelf-stats/read.ts';
@@ -52,6 +53,7 @@ function build(): typeof api {
       listUnverifiedBeans: (options) => listUnverifiedBeans(client, tableName, options),
     },
     contributors: new ContributorStore({ client, tableName }),
+    lists: new EditorialListStore({ client, tableName }),
     coffees: new AdminCoffeesReader({ client, tableName }),
     photos: adminPhotoStoreFromEnvironment(process.env.PHOTO_BUCKET),
     // Tutorial photos of the operator, draft or published (M10-T16): a read of the upload item only.

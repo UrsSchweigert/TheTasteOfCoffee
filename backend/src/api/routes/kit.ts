@@ -100,9 +100,9 @@ export interface RouteDef extends PathRoute {
   /**
    * Runs before the paid check, after the path parameters. The contract answers 404 for an unknown or
    * rejected bean before the entitlement (bean existence is public), so these routes look the bean up here
-   * once and hand it to the handler. `refuse` is the answer to return as is.
+   * once and hand it to the handler. `refuse` is the answer to return as is (the editorial list route only needs the 404).
    */
-  readonly beforePaid?: (call: Omit<Call, 'entitled' | 'bean'>) => Promise<{ readonly refuse: Outcome } | { readonly bean: Bean }>;
+  readonly beforePaid?: (call: Omit<Call, 'entitled' | 'bean'>) => Promise<{ readonly refuse: Outcome } | { readonly bean?: Bean }>;
   /**
    * The stage switch that comes before the entitlement (ADR 0093 point 2; coffeedb-gate.ts). Only with `paid`:
    * `createApi` reads the switch first; while it is off the entitlement is not read and the handler runs with the

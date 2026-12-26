@@ -37,16 +37,14 @@ describe('the route table and the contract agree on the paid tier', () => {
 
   it('every operation the contract marks paid is served by a flagged route (the other direction)', () => {
     const flagged = new Set(ROUTES.filter((route) => route.paid === true).map((route) => route.operation));
-    // In the contract but not served yet: the editorial list detail waits for the lists backend.
-    const notServedYet = new Set(['getEditorialList']);
     for (const [operation, marker] of marked) {
-      if (marker === 'paid' && !notServedYet.has(operation)) expect(flagged.has(operation)).toBe(true);
+      if (marker === 'paid') expect(flagged.has(operation)).toBe(true);
     }
   });
 
-  it('only the coach routes decide in their handler, and only the community route has a paidUnless', () => {
+  it('only the coach routes decide in their handler, and only the community route and the editorial list have a paidUnless', () => {
     expect(ROUTES.filter((route) => route.paidInHandler === true).map((route) => route.operation).sort()).toEqual(['getCoachStatus', 'postCoachBrewStep', 'postCoachExplanation', 'postCoachShopExplanation']);
-    expect(ROUTES.filter((route) => route.paidUnless !== undefined).map((route) => route.operation)).toEqual(['getBeanCommunity']);
+    expect(ROUTES.filter((route) => route.paidUnless !== undefined).map((route) => route.operation).sort()).toEqual(['getBeanCommunity', 'getEditorialList']);
     for (const route of ROUTES) if (route.paidUnless !== undefined || route.paidInHandler === true) expect(route.paid).toBe(true);
   });
 });
@@ -71,8 +69,8 @@ const REQUESTS: Record<string, { method: string; path: string; json?: unknown }>
 };
 
 describe('the central check', () => {
-  it('every centrally checked route but the community one has a request here (the table of this test is complete)', () => {
-    expect(CENTRAL.map((route) => route.operation).sort()).toEqual([...Object.keys(REQUESTS), 'getBeanCommunity'].sort());
+  it('every centrally checked route but the community one and the editorial list (test/lists/) has a request here (the table of this test is complete)', () => {
+    expect(CENTRAL.map((route) => route.operation).sort()).toEqual([...Object.keys(REQUESTS), 'getBeanCommunity', 'getEditorialList'].sort());
   });
 
   it.each(Object.entries(REQUESTS))('%s: a free caller gets 403 with no body before any aggregate read, and a body or query changes nothing', async (_operation, request) => {
