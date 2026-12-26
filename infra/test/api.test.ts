@@ -46,14 +46,11 @@ interface ContractOperation {
 // The curated and contributor operations are routed; what is still listed here waits for its handler.
 const CONTRACT_ONLY: string[] = [
   // The offers operations of contract 0.48.0 wait for M12-T10 (offers and the redirect), the deals operation of
-  // contract 0.49.0 for M12-T59 and the lists operations of contract 0.50.0 for M12-T32, which wire them and remove
-  // these lines.
+  // contract 0.49.0 for M12-T59, which wire them and remove these lines.
   'GET /offers/status',
   'GET /beans/{bean_id}/offers',
   'GET /go/{placement_id}',
   'GET /deals',
-  'GET /lists',
-  'GET /lists/{list_id}',
 ];
 
 function contractOperations(): ContractOperation[] {
@@ -759,7 +756,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::SQS::QueuePolicy': 2,
         'AWS::Lambda::EventSourceMapping': 1,
       });
-      expect(API_ROUTES).toHaveLength(57);
+      expect(API_ROUTES).toHaveLength(59);
     });
 
     it('runs the lookup outside any VPC (no NAT gateway; the outbound host is documented only)', () => {
