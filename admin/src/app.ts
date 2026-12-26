@@ -11,6 +11,8 @@ import { showPlacements } from './views/placements.ts';
 import { showProposals } from './views/proposals.ts';
 import { showDecisions } from './views/decisions.ts';
 import { showPeople } from './views/people.ts';
+import { showContributors } from './views/contributors.ts';
+import { contributorText } from './contributors/strings.ts';
 import { showCoffees } from './views/coffees.ts';
 import type { CoffeesView } from './views/coffees.ts';
 import { showBeanStates } from './views/bean-states.ts';
@@ -62,7 +64,7 @@ export interface AppDeps {
   readonly clearSearch: () => void;
 }
 
-type ViewName = 'coffees' | 'health' | 'audit' | 'highlight' | 'capture' | 'tutorials' | 'shelf' | 'placements' | 'thresholds' | 'proposals' | 'decisions' | 'beanstates' | 'people' | 'brands' | 'roasters' | 'contributions' | 'unverified' | 'feedback' | 'coachratings';
+type ViewName = 'coffees' | 'health' | 'audit' | 'highlight' | 'capture' | 'tutorials' | 'shelf' | 'placements' | 'thresholds' | 'proposals' | 'decisions' | 'beanstates' | 'people' | 'brands' | 'roasters' | 'contributions' | 'contributors' | 'unverified' | 'feedback' | 'coachratings';
 /**
  * The one list of views. `bar` entries sit in the fixed bottom row (at most MAX_BAR, the More button
  * included); every other entry is a large row in the sheet behind More. A later view adds one line
@@ -91,6 +93,7 @@ const VIEWS: readonly ViewEntry[] = [
   { name: 'brands', title: () => 'Brands', where: 'more' },
   { name: 'roasters', title: () => 'Roasters', where: 'more' },
   { name: 'contributions', title: () => 'Contributions', where: 'more' },
+  { name: 'contributors', title: () => contributorText('menu'), where: 'more' },
   { name: 'unverified', title: () => 'Unverified beans', where: 'more' },
   { name: 'feedback', title: () => 'Feedback', where: 'more' },
   { name: 'coachratings', title: () => 'Coach ratings', where: 'more' },
@@ -245,6 +248,7 @@ export async function startApp(deps: AppDeps): Promise<void> {
     else if (name === 'brands') showBrands(api, content, expired);
     else if (name === 'roasters') showRoasters(api, content, expired);
     else if (name === 'contributions') showContributions(api, content, expired);
+    else if (name === 'contributors') showContributors(api, content, expired);
     else if (name === 'unverified') showUnverifiedBeans(api, content, expired);
     else if (name === 'feedback') showFeedback(api, content, expired);
     else if (name === 'coachratings') showCoachRatings(api, content, expired);

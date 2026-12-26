@@ -1463,16 +1463,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - A refused stale revision says so and reloads the entry (test).
   - Tests: `admin/test/coffee-entry.test.ts`, including that the form has exactly the two text inputs and that their limits hold.
 
-### M8-T18 Admin page: contributor switch
-- status: todo
-- owner: backend-engineer (plain HTML and TypeScript, as M4-T40)
-- batch: admin-1
-- depends: M4-T40, M8-T12
-- implements: ADR 0060 (the operator gives and takes back the role)
-- acceptance:
-  - A view that takes a user code, normalised first as ADR 0069 point 4 says (upper case, I and L to 1, O to 0, no spaces or hyphens; only the code's pattern is accepted), shows that account's role and consent state (`GET /admin/contributors/{contributor_code}`), and gives or takes back the role with dry run and confirmation; the audit record shows in the audit log view.
-  - Tests: `admin/test/contributor-switch.test.ts` (pattern refused, confirm flow, rendering from fixed responses).
-
 ### M8-T21 iOS: the user code in Settings
 - status: todo
 - owner: ios-engineer
