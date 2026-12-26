@@ -123,6 +123,32 @@ describe('publish and unpublish', () => {
   });
 });
 
+describe('publishing a list with no coffee to show', () => {
+  it('is refused at the dry run and at the confirm, and writes nothing', async () => {
+    const w = world();
+    const [a, b] = [w.bean(1), w.bean(2)];
+    const id = await w.create([a, b]);
+    const change = { list_id: id, published: true };
+    const dry = DryRunSchema.parse(JSON.parse((await w.post('/admin/list_publications/dry_run', change)).body ?? '{}'));
+    w.moderate(a, 'hidden');
+    w.moderate(b, 'blocked');
+    expect((await w.post('/admin/list_publications', { ...change, confirmation_id: dry.confirmation_id })).statusCode).toBe(400);
+    expect((await w.publish(id)).statusCode).toBe(400);
+    expect(w.listItems()[0]).not.toHaveProperty('publishedAt');
+    expect(w.audits()).toHaveLength(1);
+  });
+
+  it('one coffee to show is enough, and unpublishing needs none', async () => {
+    const w = world();
+    const [a, b] = [w.bean(1), w.bean(2)];
+    const id = await w.create([a, b]);
+    w.moderate(a, 'blocked');
+    expect((await w.publish(id)).statusCode).toBe(200);
+    w.moderate(b, 'blocked');
+    expect((await w.publish(id, false)).statusCode).toBe(200);
+  });
+});
+
 describe('the operator read', () => {
   it('shows drafts and published lists, the newest published one as free, with the stored ids', async () => {
     const w = world();
@@ -132,7 +158,6 @@ describe('the operator read', () => {
     const draft = await w.create([a], 'Draft');
     await w.publish(second);
     await w.publish(first);
-    w.moderate(a, 'blocked');
     const result = await w.adminLists();
     expect(result.statusCode).toBe(200);
     const { items } = EditorialListAdminPageSchema.parse(JSON.parse(result.body ?? '{}'));
@@ -142,6 +167,20 @@ describe('the operator read', () => {
       [first, true, true],
     ]);
     expect(items[0]?.bean_ids).toEqual([a]);
+  });
+
+  it('marks as free the newest published list with a coffee to show, keeping the stored ids of the others', async () => {
+    const w = world();
+    const [a, b] = [w.bean(1), w.bean(2)];
+    const older = await w.create([a], 'Older');
+    const newer = await w.create([b], 'Newer');
+    await w.publish(older);
+    await w.publish(newer);
+    w.moderate(b, 'blocked');
+    const read = async (): Promise<unknown[]> => EditorialListAdminPageSchema.parse(JSON.parse((await w.adminLists()).body ?? '{}')).items.map((item) => [item.list_id, item.free, item.bean_ids]);
+    expect(await read()).toEqual([[newer, false, [b]], [older, true, [a]]]);
+    w.moderate(a, 'blocked');
+    expect(await read()).toEqual([[newer, false, [b]], [older, false, [a]]]);
   });
 
   it('is refused without an operator token, and so is every write', async () => {

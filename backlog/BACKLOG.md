@@ -2083,15 +2083,6 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - acceptance:
   - A widget extension showing the days since the roast of the open bag and the last brew's method and rating, from a small snapshot the app writes into the App Group container (not the store); no network, no token in the widget, no offer, no ad, no free text; paid features follow the entitlement the app writes into the snapshot (an expired person sees a plain "Open Cupmark" view). "Remove local data" and account deletion delete the snapshot. Tests: the snapshot model and its deletion; the extension's timeline provider with fixed snapshots. Mac: the `ios` job and a widget smoke run.
 
-### M12-T31 Backend: curated lists
-- status: in-review (built 2026-12-26 on `task/M12-T31-lists-backend`; readings of the acceptance in ADR 0083, addendum of 2026-12-26; not wired until M12-T32)
-- owner: backend-engineer
-- batch: alone (backend; new store items and an admin write path)
-- depends: M12-T30, M4-T37, M8-T10
-- implements: ADR from M12-T17 point (j)
-- acceptance:
-  - The app routes read published lists only; the admin routes write with dry run, confirm and an audit record; a list may only hold published catalogue coffees and a coffee that is later unpublished drops out of the read with no error; no aggregate or ranking code reads lists (repository grep test); the newest published list has `free: true`, the others `false` (ADR); the user id comes from the token and is not stored. Tests: `backend/test/lists/`.
-
 ### M12-T32 Infra: curated lists routes
 - status: todo
 - owner: infra-engineer
@@ -2108,6 +2099,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - batch: lists
 - depends: M12-T31, M4-T40, M8-T36
 - implements: ADR from M12-T17 point (j); ADR 0048
+- note (from M12-T31): `GET /admin/lists` answers the stored coffee ids, also of coffees the catalogue no longer shows, and a save with one of them answers 400 (so does a publish of a list with none left to show). The view must mark the stored coffees that are no longer listable, so the operator can remove them.
 - acceptance:
   - A phone-first "Lists" view: create, reorder and publish a list; the title and blurb are the only typed inputs of the view, in one named file allowed in the check script by the owner's answer of M12-T3 (otherwise the task keeps them out); the coffee picker is the existing catalogue search; the dry run and confirmation dialog as in the other views. Vitest with jsdom; the page loads no external script. Not deployed.
 

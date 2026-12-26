@@ -1,7 +1,9 @@
 // The app's two reads: published lists only, one free list, the paid check, coffees that drop out, and nothing of the caller.
 import { describe, expect, it } from 'vitest';
+import { EditorialListAdminPageSchema } from '../../src/generated/admin.ts';
 import { EditorialListCoffeesSchema, EditorialListPageSchema } from '../../src/generated/contract.ts';
 import { EDITORIAL_LISTS_TTL_MS } from '../../src/repository/editorial-list-read.ts';
+import { harness } from '../api/helpers.ts';
 import { ALICE_SUB, BOB_SUB, beanId, beanItem, world } from './world.ts';
 import type { World } from './world.ts';
 
@@ -123,13 +125,17 @@ describe('a coffee the catalogue no longer shows', () => {
     expect(await coffees(w, id)).toEqual([stays]);
   });
 
-  it('a list with none left is not in the index and answers an empty list, with no error', async () => {
+  it('a list with none left is not in the index, answers an empty list with no error, and the next list becomes the free one', async () => {
     const { w, older, newer, beans } = await twoPublished();
     w.moderate(beans[0] ?? '', 'blocked');
     w.moderate(beans[1] ?? '', 'blocked');
     w.advance();
-    expect((await index(w)).items.map((item) => [item.list_id, item.free])).toEqual([[older, false]]);
-    expect(await coffees(w, newer, BOB_SUB)).toEqual([]);
+    expect((await index(w)).items.map((item) => [item.list_id, item.free])).toEqual([[older, true]]);
+    expect(await coffees(w, older, BOB_SUB)).toEqual([beans[2]]);
+    expect((await w.app.call('GET', `/lists/${newer}`, { sub: BOB_SUB })).status).toBe(403);
+    expect(await coffees(w, newer)).toEqual([]);
+    const admin = EditorialListAdminPageSchema.parse(JSON.parse((await w.adminLists()).body ?? '{}'));
+    expect(admin.items.filter((item) => item.free).map((item) => item.list_id)).toEqual([older]);
   });
 
   it('is kept for at most the cache time', async () => {
@@ -140,6 +146,29 @@ describe('a coffee the catalogue no longer shows', () => {
     expect(await coffees(w, newer, BOB_SUB)).toHaveLength(2);
     w.advance(1);
     expect(await coffees(w, newer, BOB_SUB)).toHaveLength(1);
+  });
+});
+
+describe('one request, one snapshot', () => {
+  it('takes the 404, the free check and the answer from one read, even when the next read would differ', async () => {
+    const listId = beanId(500);
+    const list = { listId, title: 't', blurb: 'b', publishedAt: '2026-12-07T12:00:00.000Z', beanIds: [beanId(1)] };
+    let reads = 0;
+    // Free on the first read; on any later one no longer free and with other coffees.
+    const lists = {
+      published: () => {
+        reads += 1;
+        return Promise.resolve([reads === 1 ? { ...list, free: true } : { ...list, free: false, beanIds: [beanId(2)] }]);
+      },
+    };
+    const h = harness({ lists });
+    const answer = await h.call('GET', `/lists/${listId}`, { sub: BOB_SUB });
+    expect(answer.status).toBe(200);
+    expect(EditorialListCoffeesSchema.parse(answer.body).bean_ids).toEqual([beanId(1)]);
+    expect(reads).toBe(1);
+    // The next request reads again.
+    expect((await h.call('GET', `/lists/${listId}`, { sub: BOB_SUB })).status).toBe(403);
+    expect(reads).toBe(2);
   });
 });
 

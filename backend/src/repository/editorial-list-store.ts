@@ -32,7 +32,7 @@ const ListItem = z.object({
   revision: z.number().int().min(1),
   createdAt: z.string(),
   updatedAt: z.string(),
-  /** Set while the list is published: the time of the publish. The newest of these is the free list. */
+  /** Set while the list is published: the time of the publish. It orders the published lists. */
   publishedAt: z.string().optional(),
 });
 export type EditorialListRecord = z.infer<typeof ListItem>;
@@ -48,7 +48,7 @@ export function isListable(record: BeanRecord, moderated: boolean): boolean {
   return record.bean.curated !== undefined || record.catalogueCoffee !== undefined || record.bean.open_food_facts?.name !== undefined;
 }
 
-/** The published lists, newest publish first; two published in the same millisecond order by id. The first is the free one. */
+/** The published lists, newest publish first; two published in the same millisecond order by id. The free one is the first that has a coffee to show. */
 export function publishedNewestFirst(lists: readonly EditorialListRecord[]): PublishedListRecord[] {
   return lists
     .filter((list): list is PublishedListRecord => list.publishedAt !== undefined)
@@ -95,11 +95,22 @@ export class EditorialListStore {
   /** Every list as the operator reads it, the newest created first. The bean ids are the stored ones, dropped coffees included. */
   public async adminList(): Promise<EditorialListAdmin[]> {
     const lists = await readEditorialLists(this.#client, this.#table);
-    const free = publishedNewestFirst(lists)[0]?.listId;
+    const free = await this.#freeListId(lists);
     return lists
       .sort((a, b) => (a.listId < b.listId ? 1 : -1))
       .slice(0, MAX_EDITORIAL_LISTS)
       .map((list) => ({ list_id: list.listId, title: list.title, blurb: list.blurb, bean_ids: list.beanIds, published: list.publishedAt !== undefined, free: list.listId === free }));
+  }
+
+  async #hasListable(beanIds: readonly string[]): Promise<boolean> {
+    for (const beanId of beanIds) if (await this.#listable(beanId)) return true;
+    return false;
+  }
+
+  /** The free list by the app's rule (editorial-list-read.ts). Reads coffees only until one can be shown. */
+  async #freeListId(lists: readonly EditorialListRecord[]): Promise<string | undefined> {
+    for (const list of publishedNewestFirst(lists)) if (await this.#hasListable(list.beanIds)) return list.listId;
+    return undefined;
   }
 
   async #get(listId: string): Promise<EditorialListRecord | undefined> {
@@ -167,10 +178,11 @@ export class EditorialListStore {
     };
   }
 
-  /** Publish or unpublish. A list already in that state, or an unknown one, is `invalid`. A publish makes it the newest. */
+  /** Publish or unpublish. A list already in that state, an unknown one, or a publish with no coffee to show is `invalid`. A publish makes it the newest. */
   public async planPublication(change: EditorialListPublication): Promise<Plan> {
     const before = await this.#get(change.list_id);
     if (before === undefined || (before.publishedAt !== undefined) === change.published) return { kind: 'invalid' };
+    if (change.published && !(await this.#hasListable(before.beanIds))) return { kind: 'invalid' };
     const at = this.#now().toISOString();
     const item: EditorialListRecord = { ...before, revision: before.revision + 1, updatedAt: at };
     if (change.published) item.publishedAt = at;

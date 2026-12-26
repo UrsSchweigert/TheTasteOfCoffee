@@ -45,10 +45,6 @@ export async function listEditorialLists(reader: EditorialListReader, signer: Cu
   return json(200, body);
 }
 
-export async function findPublishedList(reader: EditorialListReader, listId: string): Promise<PublishedList | undefined> {
-  return (await reader.published()).find((list) => list.listId === listId);
-}
-
 export function editorialListCoffees(list: PublishedList): ApiResult {
   const body: EditorialListCoffees = { list_id: list.listId, bean_ids: [...list.beanIds] };
   return json(200, body);

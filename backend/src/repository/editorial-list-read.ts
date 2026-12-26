@@ -1,6 +1,7 @@
 // The app's read of the published editorial lists (ADR 0083 point j). Read only. Apart from editorial-list-store.ts because
 // only the app's API has the batch reads this needs. A coffee the catalogue no longer shows is left out without an error
-// (isListable); the free list is the newest published one, decided here and never by the app.
+// (isListable); the free list is the newest published one that has a
+// coffee to show, decided here and never by the app.
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { BATCH_GET_KEYS, batchGetItems } from './batch-get.ts';
 import { isListable, publishedNewestFirst, readEditorialLists } from './editorial-list-store.ts';
@@ -46,13 +47,15 @@ export class EditorialListBrowse {
   async #read(): Promise<PublishedList[]> {
     const lists = publishedNewestFirst(await readEditorialLists(this.#client, this.#table));
     const listable = await this.#listable([...new Set(lists.flatMap((list) => list.beanIds))]);
-    return lists.map((list, index) => ({
+    const shown = lists.map((list) => ({ list, beanIds: list.beanIds.filter((beanId) => listable.has(beanId)) }));
+    const free = shown.find((entry) => entry.beanIds.length > 0)?.list.listId;
+    return shown.map(({ list, beanIds }) => ({
       listId: list.listId,
       title: list.title,
       blurb: list.blurb,
       publishedAt: list.publishedAt,
-      beanIds: list.beanIds.filter((beanId) => listable.has(beanId)),
-      free: index === 0,
+      beanIds,
+      free: list.listId === free,
     }));
   }
 
