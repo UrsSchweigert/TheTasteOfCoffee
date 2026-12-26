@@ -24,6 +24,11 @@
 //    completion wrote it and then failed), and the id is recorded. Ids
 //    already on the tombstone without an item (a completion that raced the
 //    deletion and could not clean up, label-photos.ts) get the same.
+// 2b. A trusted contributor's submissions (ADR 0069 point 8): their ids, the
+//    photo ids and the contributor code are recorded on the tombstone, then each is deleted with every
+//    version of its photos (contribution-erasure.ts), then the contributor
+//    code's pointer. Published entries and pictures copied from a photo stay;
+//    they name no account. Role and consent go with the partition.
 // 3a. The coach's session records (M15-T19; ADR 0078 addendum section 7): every
 //    record under the review key on the profile, and the key is replaced. Before
 //    the partition, which holds the profile and so the only way to the records;
@@ -36,8 +41,9 @@
 //    without them, so they leave the numbers at the next rebuild (D2). Nothing
 //    reads the table's change stream.
 // 4. The deletion log entry `{sub, photo_ids, deleted_at}` (ids only;
-//    photo_ids are the ids recorded on the tombstone, deleted_at is when the
-//    deletion began), unless this tombstone was logged already; then the
+//    photo_ids are the ids recorded on the tombstone, submission photos
+//    included, with `contribution_ids` when there were submissions and
+//    `contributor_code` when the account had a code; deleted_at is when the deletion began), unless this tombstone was logged already; then the
 //    tombstone is marked as logged.
 // 4a. Sign in with Apple (ADR 0119), only when the request carried Apple's
 //    one-time code: exchanged and revoked at Apple under one deadline. It
@@ -58,6 +64,8 @@ import type { CoachReviewRecords } from '../coach/review.ts';
 import type { AppleAuthorizationCode } from '../generated/contract.ts';
 import type { UserDirectory } from '../account/user-pool.ts';
 import type { PhotoDeletionStore } from '../images/photo-deletion-store.ts';
+import { eraseAllContributions } from './contribution-erasure.ts';
+import type { ContributorDependencies } from './contributions.ts';
 import type { BeanStatus, LabelPhoto, Repository } from '../repository/index.ts';
 import type { ApiResult } from './http.ts';
 import { empty } from './http.ts';
@@ -126,6 +134,7 @@ export async function deleteAccount(
   store: AccountDeletionRepository,
   config: AccountDeletionConfig | undefined,
   coachReview: CoachReviewRecords,
+  contributors: ContributorDependencies,
   user: UserId,
   username: CognitoUsername | undefined,
   appleCode?: AppleAuthorizationCode,
@@ -179,6 +188,12 @@ export async function deleteAccount(
     await photos.deleteUpload(photoId);
   });
 
+  // 2b. Submissions, then the code's pointer.
+  const pointers = await contributors.submissions.pointers(user);
+  await contributors.submissions.recordOnTombstone(user, pointers.map((pointer) => pointer.contributionId), pointers.flatMap((pointer) => pointer.photoIds));
+  await eraseAllContributions(contributors.submissions, photos, user);
+  await contributors.submissions.forgetCode(user);
+
   // 3a. The coach's session records, while the profile still names their review key.
   await coachReview.deleteAllOf(user);
 
@@ -187,8 +202,15 @@ export async function deleteAccount(
 
   // 4. The deletion log.
   if (!tombstone.logged) {
-    const photoIds = [...new Set([...recorded, ...newlyRecorded])].sort();
-    await deletionLog.append({ sub: user.value, photo_ids: photoIds, deleted_at: tombstone.deletedAt });
+    const submitted = await contributors.submissions.tombstoneIds(user);
+    const photoIds = [...new Set([...recorded, ...newlyRecorded, ...submitted.photoIds])].sort();
+    await deletionLog.append({
+      sub: user.value,
+      photo_ids: photoIds,
+      deleted_at: tombstone.deletedAt,
+      ...(submitted.contributionIds.length === 0 ? {} : { contribution_ids: submitted.contributionIds }),
+      ...(submitted.contributorCode === undefined ? {} : { contributor_code: submitted.contributorCode }),
+    });
     await store.markDeletionLogged(user);
   }
 

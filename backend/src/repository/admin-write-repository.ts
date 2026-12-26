@@ -39,7 +39,10 @@
 // attributes stay as they are, as Repository.verifyBean leaves them when it is given none; the bean
 // leaves the review queue.
 //
-// Not written here: brand links and contributors of the same contract (M7).
+// The trusted contributor role (ADR 0069 point 4) is a plan of repository/contributor-store.ts, applied the same way; its
+// audit record names the admin and the account (also under `AUDIT_SUBJECT#`).
+//
+// Not written here: brand links of the same contract (M7).
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import { GetCommand, PutCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
@@ -49,7 +52,7 @@ import { NO_RULE_VERSION } from '../audit/writer.ts';
 import { AuditRecordSchema as NewAuditRecordSchema } from '../audit/writer.ts';
 import type { AuditRecord as NewAuditRecord } from '../audit/writer.ts';
 import { AuditRecordSchema, BeanStateSchema, IdSchema, PlacementIdSchema, PlacementKindSchema, PlacementSchema, RegionIdSchema, SettingIdSchema, ThresholdValueSchema } from '../generated/admin.ts';
-import type { BeanStateChange, ContributionRejection, CuratedEntryEdit, CuratedMakerEdit, CuratedPublication, Effect, OverrideConfirmed, Placement, PlacementEdit, ThresholdChange } from '../generated/admin.ts';
+import type { BeanStateChange, ContributionRejection, ContributorChange, CuratedEntryEdit, CuratedMakerEdit, CuratedPublication, Effect, OverrideConfirmed, Placement, PlacementEdit, ThresholdChange } from '../generated/admin.ts';
 import { AUDIT_REASONS } from '../generated/audit.ts';
 import type { AuditDecision, AuditReason, AuditSetting } from '../generated/audit.ts';
 import { newUlid, ulidTime } from '../ids/ulid.ts';
@@ -57,6 +60,7 @@ import type { AdminPhotoReader, ContributionPhotoDeleter, CuratedPictureWriter }
 import { jpegDimensions, stripJpeg } from '../images/jpeg.ts';
 import { MAX_CATALOGUE_IMAGE_BYTES } from '../images/limits.ts';
 import { auditItemsOf } from './audit-repository.ts';
+import { ContributorStore } from './contributor-store.ts';
 import { CuratedStore } from './curated-store.ts';
 import type { Plan } from './curated-store.ts';
 import { CorruptItemError, InvalidValuesError } from './errors.ts';
@@ -73,7 +77,7 @@ type Item = Record<string, unknown>;
 type BeanState = z.infer<typeof BeanStateSchema>;
 
 /** The actions a confirmation can be bound to; one per write route. */
-export type AdminAction = 'bean_state' | 'threshold' | 'placement' | 'proposal' | 'override' | 'curated_maker' | 'curated_entry' | 'curated_publication' | 'contribution_rejection';
+export type AdminAction = 'bean_state' | 'threshold' | 'placement' | 'proposal' | 'override' | 'curated_maker' | 'curated_entry' | 'curated_publication' | 'contribution_rejection' | 'contributor';
 
 /** What a confirmation is bound to besides the operator: the action and a hash of the body without the confirmation id. */
 export interface Binding {
@@ -127,6 +131,8 @@ export interface AdminWriteStore {
   applyCuratedPublication(operator: string, change: CuratedPublication, confirmationId: string, binding: Binding): Promise<ApplyResult>;
   dryRunContributionRejection(operator: string, rejection: ContributionRejection, binding: Binding): Promise<DryRunResult>;
   applyContributionRejection(operator: string, rejection: ContributionRejection, confirmationId: string, binding: Binding): Promise<ApplyResult>;
+  dryRunContributor(operator: string, change: ContributorChange, binding: Binding): Promise<DryRunResult>;
+  applyContributor(operator: string, change: ContributorChange, confirmationId: string, binding: Binding): Promise<ApplyResult>;
 }
 
 export interface AdminWriteRepositoryOptions {
@@ -208,6 +214,7 @@ export class AdminWriteRepository implements AdminWriteStore {
   readonly #table: string;
   readonly #now: () => Date;
   readonly #curated: CuratedStore;
+  readonly #contributors: ContributorStore;
   readonly #photos: ContributionPhotoDeleter | undefined;
   readonly #pictures: (AdminPhotoReader & CuratedPictureWriter) | undefined;
 
@@ -217,6 +224,7 @@ export class AdminWriteRepository implements AdminWriteStore {
     this.#table = options.tableName;
     this.#now = options.now ?? ((): Date => new Date());
     this.#curated = new CuratedStore({ client: options.client, tableName: options.tableName, now: this.#now });
+    this.#contributors = new ContributorStore({ client: options.client, tableName: options.tableName, now: this.#now });
     this.#photos = options.photos;
     this.#pictures = options.pictures;
   }
@@ -777,5 +785,20 @@ export class AdminWriteRepository implements AdminWriteStore {
 
   public async applyContributionRejection(operator: string, rejection: ContributionRejection, confirmationId: string, binding: Binding): Promise<ApplyResult> {
     return this.#applyPlan(operator, binding, confirmationId, await this.#rejectionPlan(rejection), rejection.reason_id);
+  }
+
+  // ---- the trusted contributor role (ADR 0069 point 4) ----
+
+  async #contributorPlan(change: ContributorChange): Promise<Plan> {
+    if (!isKnownReason(change.reason_id)) return { kind: 'invalid' };
+    return this.#contributors.planRole(change.contributor_code, change.grant);
+  }
+
+  public async dryRunContributor(operator: string, change: ContributorChange, binding: Binding): Promise<DryRunResult> {
+    return this.#dryPlan(operator, binding, await this.#contributorPlan(change));
+  }
+
+  public async applyContributor(operator: string, change: ContributorChange, confirmationId: string, binding: Binding): Promise<ApplyResult> {
+    return this.#applyPlan(operator, binding, confirmationId, await this.#contributorPlan(change), change.reason_id);
   }
 }

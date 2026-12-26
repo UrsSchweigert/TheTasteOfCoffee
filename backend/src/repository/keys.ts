@@ -114,6 +114,8 @@ export const PREFIX = {
   adminCoffees: 'ADMIN_COFFEES',
   /** One trusted contributor's submission and its photo records (ADR 0069 point 5). */
   contribution: 'CONTRIBUTION#',
+  /** `CONTRIBUTOR#<code>`: whose contributor code this is (ADR 0069 point 4), for the admins' exact lookup. */
+  contributorCode: 'CONTRIBUTOR#',
   /** One method's tutorial: its published item, its draft and a copy of every published revision (ADR 0092 point 2). */
   tutorial: 'TUTORIAL#',
   /** The one global revision counter of the published tutorials. */
@@ -567,6 +569,63 @@ export function auditOnceKey(at: Date, process: string, decision: string, reason
  */
 export function adminAccountPk(lookupId: string): string {
   return `${PREFIX.user}${accountPart(lookupId)}`;
+}
+
+// ---- trusted contributors (ADR 0069 point 4) ----
+
+/** `USER#<sub>` / `CONTRIBUTOR`: the caller's contributor code, role and consent. */
+export function contributorKey(user: UserId): Key {
+  return { pk: userPk(user), sk: 'CONTRIBUTOR' };
+}
+
+/** The same item for the operator's routes, from the account id the code pointer holds. */
+export function adminContributorKey(lookupId: string): Key {
+  return { pk: adminAccountPk(lookupId), sk: 'CONTRIBUTOR' };
+}
+
+/** `CONTRIBUTOR#<code>` / `META`: the pointer from a code to its account. It goes with the account. */
+export function contributorCodeKey(code: string): Key {
+  if (!CONTRIBUTOR_CODE.test(code)) throw new InvalidKeyError('invalid contributor code');
+  return { pk: `${PREFIX.contributorCode}${code}`, sk: 'META' };
+}
+
+const CONTRIBUTOR_CODE = /^[0-9A-HJKMNP-TV-Z]{10}$/;
+
+/** The partition of `gsi1` that lists the accounts with the role. */
+export const CONTRIBUTORS_INDEX_PK = 'CONTRIBUTORS';
+
+/** `gsi1pk` and `gsi1sk` (`<role given UTC>#<code>`) of an account with the role; removed when the role is taken back. */
+export function contributorIndexKey(grantedAt: string, code: string): ReviewQueueKey {
+  contributorCodeKey(code);
+  return { gsi1pk: CONTRIBUTORS_INDEX_PK, gsi1sk: `${fixedWidthUtc(grantedAt, 'role time')}#${code}` };
+}
+
+/** True for a `gsi1sk` of the contributor list; the operator's paging cursor is one. */
+export function isContributorIndexSortKey(value: string): boolean {
+  return new RegExp(`^${UTC_MS}#[0-9A-HJKMNP-TV-Z]{10}$`).test(value);
+}
+
+// A submission's items in the account's partition (ADR 0069 points 4 and 8): its pointer, the uploads not yet completed and
+// the daily counters. The submission itself (`CONTRIBUTION#<id>`) holds no user id.
+
+/** `USER#<sub>` / `CONTRIBUTION#<id>`: the account's pointer to one of its submissions, with every photo id issued for it. */
+export function userContributionKey(user: UserId, contributionId: string): Key {
+  return { pk: userPk(user), sk: contributionPartition(contributionId) };
+}
+
+/** `CONTRIBUTION_UPLOAD#<photoId>`: a submission photo upload the caller started and has not completed; TTL `expires_at`. */
+export function contributionUploadKey(user: UserId, photoId: string): Key {
+  return { pk: userPk(user), sk: `CONTRIBUTION_UPLOAD#${id(photoId, 'photo id')}` };
+}
+
+/** `CONTRIBUTION_DAILY#<YYYY-MM-DD>`: the submissions the caller sent that UTC day (the day cap); TTL `expires_at`. */
+export function contributionDailyKey(user: UserId, utcDay: string): Key {
+  return { pk: userPk(user), sk: `CONTRIBUTION_DAILY#${calendarDate(utcDay, 'contribution day')}` };
+}
+
+/** `CONTRIBUTION_UPLOADS#<YYYY-MM-DD>`: the submission photo uploads the caller started that UTC day; TTL `expires_at`. */
+export function contributionUploadDailyKey(user: UserId, utcDay: string): Key {
+  return { pk: userPk(user), sk: `CONTRIBUTION_UPLOADS#${calendarDate(utcDay, 'upload day')}` };
 }
 
 /** `DELETED#<sub>` / `META` for the operator's lookup: only to learn that an account was deleted. */

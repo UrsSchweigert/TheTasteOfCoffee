@@ -198,7 +198,8 @@ Expected: counts equal; the test user's items present; c4 returns 0 on the impor
 
 ### d) Deletion-log replay (ADR 0017)
 
-The deletion log is `s3://$DELLOG/entries/<ulid>.json`, `{ "sub", "photo_ids", "deleted_at" }`, outside the table so a restore
+The deletion log is `s3://$DELLOG/entries/<ulid>.json`, `{ "sub", "photo_ids", "deleted_at" }`, plus `contribution_ids` (the
+account had submissions as a trusted contributor) and `contributor_code` (it had a contributor code), outside the table so a restore
 does not lose it. After a restore, every account deleted after the restore point must be deleted again before the table is used.
 
 Proof that it works. This needs one account that was deleted AFTER the restore point:
@@ -232,6 +233,29 @@ aws dynamodb query --table-name "$T" --key-condition-expression 'pk = :p' \
 ```
 
    (Keep the key file in the scratch folder of the session, not in the repo.)
+
+   A trusted contributor's data lies outside `USER#<sub>` too. When the entry has `contribution_ids` or `contributor_code`,
+   delete these from the restored table as well:
+
+   - for each id in `contribution_ids`, every item of `CONTRIBUTION#<id>` (`META` and `PHOTO#`; query it by `pk` and delete the
+     keys as above);
+   - `CONTRIBUTOR#<code>` / `META`, which holds the deleted `sub`:
+
+```bash
+guard "$T" && aws dynamodb delete-item --table-name "$T" --key '{"pk":{"S":"CONTRIBUTOR#<code>"},"sk":{"S":"META"}}'
+```
+
+   - submissions the person had already withdrawn before deleting the account are not in the entry, but a restore to an earlier
+     point brings them back. Find them by the code, expect none after deleting what is listed:
+
+```bash
+aws dynamodb scan --table-name "$T" --filter-expression 'begins_with(pk, :c) AND contributorCode = :code' \
+  --expression-attribute-values '{":c":{"S":"CONTRIBUTION#"},":code":{"S":"<code>"}}' --projection-expression 'pk' --output text
+```
+
+     The scan finds the `META` items; delete every item of each `pk` it prints.
+   - not covered: submissions withdrawn, and publication consent withdrawn, by a person who kept the account come back with a
+     restore to an earlier point, because only account deletions are logged.
 4. Pass criteria: before the replay the count for `USER#<sub>` is above 0, after it is exactly 0, and the entry is still in the log bucket.
    No replay tool exists yet. If the drill shows the manual steps are too slow or error-prone, the lead opens a task for a
    `scripts/ops/replay-deletion-log.mjs` (dry run first, restored-table names only); it is out of scope here.

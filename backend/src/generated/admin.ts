@@ -81,6 +81,7 @@ export const ProcessSchema = z.enum([
   'capture',
   'capture_analysis',
   'tutorials',
+  'contribution_submission',
 ]);
 export type Process = z.infer<typeof ProcessSchema>;
 
@@ -153,6 +154,7 @@ export const DecisionSchema = z.enum([
   'editorial_list_published',
   'editorial_list_unpublished',
   'curated_picture_uploaded',
+  'contribution_submitted',
 ]);
 export type Decision = z.infer<typeof DecisionSchema>;
 

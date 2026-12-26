@@ -59,6 +59,9 @@ import type { PictureServiceOptions } from '../pictures/service.ts';
 import { s3PictureStorage } from '../pictures/store.ts';
 import { CoachReviewRepository } from '../repository/coach-review-repository.ts';
 import { CoffeeDbStore } from '../repository/coffeedb-store.ts';
+import type { ContributorDependencies } from '../api/contributions.ts';
+import { ContributionStore } from '../repository/contribution-store.ts';
+import { ContributorStore } from '../repository/contributor-store.ts';
 import { AggregateRepository, AuditRepository, Repository, SubscriptionRepository } from '../repository/index.ts';
 
 type Api = (event: APIGatewayProxyEventV2WithJWTAuthorizer) => Promise<APIGatewayProxyStructuredResultV2>;
@@ -71,6 +74,17 @@ function optionalImages(s3: S3Client): Pick<ApiDependencies, 'catalogueImages' |
   return {
     ...(catalogueImages === undefined ? {} : { catalogueImages }),
     ...(labelPhotos === undefined ? {} : { labelPhotos: { store: labelPhotos, ...(cleanup === undefined ? {} : { cleanup }) } }),
+  };
+}
+
+/** The contributor code, role, consent and submissions, with the photo bucket's two sides (ADR 0069). */
+function contributorDependencies(s3: S3Client, client: DynamoDBDocumentClient, tableName: string): ContributorDependencies {
+  const bucket = process.env[ENV.photoBucket];
+  return {
+    store: new ContributorStore({ client, tableName }),
+    submissions: new ContributionStore({ client, tableName }),
+    uploads: s3LabelPhotoStore(s3, bucket),
+    deletion: s3PhotoDeletionStore(s3, bucket),
   };
 }
 
@@ -187,6 +201,8 @@ function build(overrides: PictureOverrides): Api | undefined {
     accountDeletion: accountDeletion(s3, ssm),
     // The coach's session records: deleted on a review flag turned off and on account deletion (M15-T19).
     coachReview: new CoachReviewRepository({ client, tableName }),
+    // Trusted contributors (ADR 0069): the code, role, consent and submissions.
+    contributors: contributorDependencies(s3, client, tableName),
     // The sharing switch (ADR 0102): on only for exactly `on`; a failed read is told apart from off and answers 503.
     sharingState: sharingSwitchCachedReading({ parameterName: process.env[SHARING_SWITCH_PARAMETER_ENV], client: ssm }),
   });

@@ -7,6 +7,9 @@
 //   No user id in any key (S3 keys show up in logs and tooling).
 // - infra grants the API function s3:PutObject on `uploads/*` (needed to sign
 //   the POST), s3:GetObject on `uploads/*` and s3:PutObject on `labels/*`.
+// - A trusted contributor's submission photo uses the same upload and goes to
+//   `contributions/<photoId>.jpg` (ADR 0069 point 6); infra needs s3:PutObject
+//   on `contributions/*` for it.
 //   Nothing here deletes: a lifecycle rule expires `uploads/` after 1 day, and
 //   account deletion (M1-T6) deletes through photo-deletion-store.ts.
 // - The presigned POST (@aws-sdk/s3-presigned-post) has the exact key, the
@@ -28,6 +31,8 @@ export { MAX_LABEL_PHOTO_BYTES };
 export const UPLOAD_PREFIX = 'uploads/';
 /** Prefix of stripped label photos. */
 export const LABEL_PREFIX = 'labels/';
+/** Prefix of a contributor's stripped submission photos; equal to infra's lifecycle rule and grants. */
+export const CONTRIBUTION_PREFIX = 'contributions/';
 /** How long a presigned POST works: 10 minutes (ADR 0016; the contract's `expires_at`). */
 export const UPLOAD_EXPIRES_SECONDS = 600;
 /** The only content type a label photo upload may have. */
@@ -57,6 +62,11 @@ export function labelKey(photoId: string): string {
   return `${LABEL_PREFIX}${validPhotoId(photoId)}.jpg`;
 }
 
+/** `contributions/<photoId>.jpg`; throws InvalidPhotoIdError unless the id is a contract `Id` (a ULID). */
+export function contributionPhotoObjectKey(photoId: string): string {
+  return `${CONTRIBUTION_PREFIX}${validPhotoId(photoId)}.jpg`;
+}
+
 export type UploadRead =
   | { readonly kind: 'found'; readonly bytes: Uint8Array }
   /** No such object. S3 answers AccessDenied instead of NoSuchKey to a role without s3:ListBucket. */
@@ -76,6 +86,12 @@ export interface LabelPhotoStore {
   getUpload(photoId: string): Promise<UploadRead>;
   /** Writes the stripped bytes to `labels/<photoId>.jpg`. Throws on any failure. */
   putLabel(photoId: string, jpeg: Uint8Array): Promise<void>;
+}
+
+/** Writes the stripped photo of a submission (ADR 0069 point 6). */
+export interface ContributionPhotoWriter {
+  /** Writes the stripped bytes to `contributions/<photoId>.jpg`. Throws on any failure. */
+  putContribution(photoId: string, jpeg: Uint8Array): Promise<void>;
 }
 
 export type Presigner = (client: S3Client, options: PresignedPostOptions) => Promise<PresignedPost>;
@@ -121,7 +137,7 @@ export function s3LabelPhotoStore(
   client: S3Client,
   bucket: string | undefined,
   options: S3LabelPhotoStoreOptions = {},
-): LabelPhotoStore | undefined {
+): (LabelPhotoStore & ContributionPhotoWriter) | undefined {
   if (!isOwnBucketName(bucket)) return undefined;
   const presign = options.presign ?? createPresignedPost;
   const readTimeoutMs = options.readTimeoutMs ?? DEFAULT_UPLOAD_READ_TIMEOUT_MS;
@@ -155,6 +171,14 @@ export function s3LabelPhotoStore(
       const bytes = await response.Body.transformToByteArray();
       if (bytes.byteLength > maxBytes) return { kind: 'too_large' };
       return { kind: 'found', bytes };
+    },
+
+    async putContribution(photoId, jpeg) {
+      const key = contributionPhotoObjectKey(photoId);
+      await client.send(
+        new PutObjectCommand({ Bucket: bucket, Key: key, Body: jpeg, ContentType: LABEL_PHOTO_CONTENT_TYPE, ContentLength: jpeg.byteLength }),
+        { abortSignal: AbortSignal.timeout(writeTimeoutMs) },
+      );
     },
 
     async putLabel(photoId, jpeg) {

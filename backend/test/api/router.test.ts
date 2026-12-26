@@ -34,16 +34,10 @@ async function newShelf(h: Harness, sub = ALICE_SUB): Promise<string> {
  * Each leaves this list in the task that implements it. Empty since M4-T10.
  */
 // Empty again since M7-T22 served the pick-flow reads; the curated and contributor routes of
-// M8-T1 (ADR 0069) wait for their tasks: /contributor and /contributor/consent for M8-T12, the
-// /contributions routes for M8-T13, the /curated_makers browse routes for M8-T14.
+// M8-T1 (ADR 0069) wait for their tasks: the /curated_makers browse routes for M8-T14.
 const CONTRACT_ONLY_PATHS: string[] = [
   '/curated_makers',
   '/curated_makers/{maker_id}/coffees',
-  '/contributor',
-  '/contributor/consent',
-  '/contributions',
-  '/contributions/{contribution_id}',
-  '/contributions/{contribution_id}/photos',
   // The offers routes are in the contract (0.48.0) but not served yet; the tasks that serve them drop these lines.
   '/offers/status',
   '/deals',
@@ -58,6 +52,11 @@ describe('routes', () => {
     const served = [...ROUTES, ...PUBLIC_ROUTES].map((route) => `${route.method} ${route.segments.join('/')} ${route.operation}`).sort();
     const expected: string[] = [];
     for (const path of [
+      '/contributor',
+      '/contributor/consent',
+      '/contributions',
+      '/contributions/{contribution_id}',
+      '/contributions/{contribution_id}/photos',
       '/shelf',
       '/shelf/{shelf_entry_id}',
       '/brews',
@@ -102,7 +101,7 @@ describe('routes', () => {
       }
     }
     expect(served).toEqual(expected.sort());
-    expect(served).toHaveLength(48);
+    expect(served).toHaveLength(54);
     for (const path of CONTRACT_ONLY_PATHS) expect(contract.paths).toHaveProperty([path]);
     expect(Object.keys(contract.paths).filter((path) => path !== '/health' && !CONTRACT_ONLY_PATHS.includes(path)).sort()).toEqual(
       [...new Set([...ROUTES, ...PUBLIC_ROUTES].map((route) => route.segments.join('/')))].sort(),

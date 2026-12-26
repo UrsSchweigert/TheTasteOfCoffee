@@ -3,11 +3,12 @@
 // the read Lambda stays read-only. The routes here, all POST:
 //   /admin/bean_states, /admin/thresholds, /admin/placements,
 //   /admin/proposal_decisions, /admin/overrides
-// each with a `/dry_run` twin. The brand link and contributor writes of the same
-// contract belong to M7 and M8-T12; an unrouted path is 404.
+// each with a `/dry_run` twin. The brand link write of the same contract belongs
+// to M7; an unrouted path is 404.
 //
 // The curated routes (M8-T10; ADR 0069), each with a `/dry_run` twin: /admin/curated_makers,
 // /admin/curated_entries, /admin/curated_publications, /admin/contribution_rejections.
+// The trusted contributor role (ADR 0069 point 4): /admin/contributors, with its `/dry_run` twin.
 //
 // Order of checks for every request:
 // 1. Route: method and `rawPath`. No match is 404, no body.
@@ -40,6 +41,8 @@ import {
   BeanStateChangeSchema,
   ContributionRejectionConfirmedSchema,
   ContributionRejectionSchema,
+  ContributorChangeConfirmedSchema,
+  ContributorChangeSchema,
   CuratedEntryEditConfirmedSchema,
   CuratedEntryEditSchema,
   CuratedMakerEditConfirmedSchema,
@@ -185,6 +188,14 @@ export const WRITE_ROUTES: readonly Route[] = [
     'contribution_rejection',
     { dry: ContributionRejectionSchema, confirmed: ContributionRejectionConfirmedSchema },
     { dry: (store, operator, body, binding) => store.dryRunContributionRejection(operator, body, binding), apply: (store, operator, body, id, binding) => store.applyContributionRejection(operator, body, id, binding) },
+  ),
+  // ADR 0069 point 4: give or take back the trusted contributor role, by contributor code.
+  ...route(
+    'adminSetContributor',
+    '/admin/contributors',
+    'contributor',
+    { dry: ContributorChangeSchema, confirmed: ContributorChangeConfirmedSchema },
+    { dry: (store, operator, body, binding) => store.dryRunContributor(operator, body, binding), apply: (store, operator, body, id, binding) => store.applyContributor(operator, body, id, binding) },
   ),
 ];
 

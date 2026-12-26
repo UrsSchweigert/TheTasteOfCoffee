@@ -159,7 +159,7 @@ export interface CuratedPage<T> {
 /** What the write that applies a plan records in the audit log: ids only. */
 export interface AuditPlan {
   readonly decision: AuditDecision;
-  readonly subject: { readonly kind: 'bean' | 'curated_maker' | 'contribution'; readonly id: string };
+  readonly subject: { readonly kind: 'bean' | 'curated_maker' | 'contribution' | 'user'; readonly id: string };
 }
 
 export type Plan =

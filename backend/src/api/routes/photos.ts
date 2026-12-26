@@ -5,6 +5,7 @@ import { WriteConflictError } from '../../repository/index.ts';
 import { getCatalogueImage } from '../catalogue-images.ts';
 import { getCataloguePicture } from '../catalogue-pictures.ts';
 import { picturesGate } from '../coffeedb-gate.ts';
+import { completeContributionPhoto } from '../contributions.ts';
 import { empty } from '../http.ts';
 import { completeLabelPhoto, createLabelPhotoUpload } from '../label-photos.ts';
 import type { LabelPhotoOutcome } from '../label-photos.ts';
@@ -92,7 +93,8 @@ const photoRoutesTable: RouteDef[] = [
     rateLimited: true,
     handle: async ({ user, params, deps }) => {
       const retry = <T>(call: () => Promise<T>): Promise<T> => attempt(call, deps.retryDelayMs ?? jitteredDelay);
-      return labelPhotoOutcome(() => completeLabelPhoto(deps.store, deps.labelPhotos, user, params.photo_id ?? '', retry));
+      const photoId = params.photo_id ?? '';
+      return labelPhotoOutcome(() => completeLabelPhoto(deps.store, deps.labelPhotos, user, photoId, retry, () => completeContributionPhoto(deps.contributors, user, photoId)));
     },
   },
 ];

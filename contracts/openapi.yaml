@@ -1677,7 +1677,10 @@ paths:
         contribution photo (since 0.23.0) is never shown to other users
         either, unless an admin promotes it: then a new catalogue image is
         made from it and published with the curated entry (ADR 0069 point
-        6). No request body.
+        6). No request body. While the sharing switch is on, this route needs
+        all three sharing answers for a contribution photo too (403
+        consent_required), although the /contributor and /contributions routes
+        do not (ADR 0120, clarification of 2026-12-26).
       parameters:
         - $ref: '#/components/parameters/PhotoIdPath'
       responses:

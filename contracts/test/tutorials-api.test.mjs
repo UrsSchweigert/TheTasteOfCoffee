@@ -142,9 +142,9 @@ const ADMIN_ROUTES = {
 const opAt = (key) => { const [method, route] = key.split(' '); return admin.paths[route]?.[method.toLowerCase()]; };
 
 test('admin 0.11.0: the lint passes as a whole; audit v7 is the bound list', () => {
-  assert.equal(admin.info.version, '0.20.0');
+  assert.equal(admin.info.version, '0.21.0');
   assert.deepEqual(checkAdminOpenApi(admin, loadAudit(), ['de', 'en'], context), []);
-  assert.equal(loadAudit().version, 9);
+  assert.equal(loadAudit().version, 10);
 });
 
 test('admin 0.10.0: the 409 of the publish pair names its reasons (M10-T27)', () => {

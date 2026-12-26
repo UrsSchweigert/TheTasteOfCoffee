@@ -210,6 +210,30 @@ export interface AccountPhotos {
   readonly pendingPhotoIds: readonly string[];
 }
 
+/** The caller's contributor state as the export needs it (ADR 0069 point 8). */
+export interface ExportContributor {
+  readonly contributorCode: string;
+  readonly contributor: boolean;
+  readonly publicationConsent: boolean;
+  readonly roleGrantedAt?: string | undefined;
+  readonly consentGivenAt?: string | undefined;
+}
+
+/** One kept submission of the caller: what they sent, and the photos still stored. */
+export interface ExportContribution {
+  readonly contributionId: string;
+  readonly state: string;
+  readonly createdAt: string;
+  readonly vocabularyVersion: number;
+  readonly beanId?: string | undefined;
+  readonly barcode?: string | undefined;
+  readonly name?: string | undefined;
+  readonly maker?: string | undefined;
+  readonly makerId?: string | undefined;
+  readonly attributes: Readonly<Record<string, string | undefined>>;
+  readonly photoIds: readonly string[];
+}
+
 /** One of the caller's own feedback messages as the export needs it (the app version is not exported). */
 export interface ExportFeedback {
   readonly createdAt: string;
@@ -237,6 +261,8 @@ export interface ExportItems {
   readonly labelPhotos: readonly LabelPhoto[];
   readonly feedback: readonly ExportFeedback[];
   readonly coachRatings: readonly ExportCoachRating[];
+  readonly contributor?: ExportContributor | undefined;
+  readonly contributions?: readonly ExportContribution[] | undefined;
 }
 
 /** Completed label photos per user and bean (docs/04 F1 step 4; ADR 0016). */

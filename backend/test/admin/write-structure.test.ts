@@ -84,11 +84,11 @@ describe('the admin write code', () => {
   it('every applied write spends its confirmation and writes its audit record in the same transaction: each apply method has both', () => {
     const text = code(join(SRC, WRITE_REPOSITORY));
     const applies = [...text.matchAll(/public async apply[A-Za-z]+\(/g)].length;
-    expect(applies).toBe(9);
-    // The five first writes spend and audit in their own method; the four curated ones (M8-T10) all go through #applyPlan, which does it once.
-    expect(text.match(/this\.#applyPlan\(/g)?.length).toBe(4);
-    expect(text.match(/this\.#spend\(/g)?.length).toBe(applies - 4 + 1);
-    expect(text.match(/\.\.\.this\.#auditPuts\(/g)?.length).toBe(applies - 4 + 1);
+    expect(applies).toBe(10);
+    // The five first writes spend and audit in their own method; the four curated ones and the contributor role all go through #applyPlan, which does it once.
+    expect(text.match(/this\.#applyPlan\(/g)?.length).toBe(5);
+    expect(text.match(/this\.#spend\(/g)?.length).toBe(applies - 5 + 1);
+    expect(text.match(/\.\.\.this\.#auditPuts\(/g)?.length).toBe(applies - 5 + 1);
     // One transaction per write; nothing else sends a write command.
     expect(text.match(/new TransactWriteCommand\(/g)?.length).toBe(1);
     expect(text.match(/new PutCommand\(/g)?.length).toBe(1);
@@ -116,7 +116,7 @@ describe('the routes are those of the admin contract, and only those this task o
   const posts = Object.entries(contract.paths).flatMap(([path, item]) => (item.post === undefined ? [] : [{ path, id: item.post.operationId }]));
 
   it('each route of the module is a POST operation of the contract, under that operationId', () => {
-    expect(WRITE_OPERATIONS).toHaveLength(18);
+    expect(WRITE_OPERATIONS).toHaveLength(20);
     for (const operation of WRITE_OPERATIONS) {
       const found = posts.find((post) => post.id === operation);
       expect(found, operation).toBeDefined();
@@ -128,8 +128,6 @@ describe('the routes are those of the admin contract, and only those this task o
     const later = new Set([
       'adminSetBrandRoasterLink',
       'adminSetBrandRoasterLinkDryRun',
-      'adminSetContributor',
-      'adminSetContributorDryRun',
       // M11 (ADR 0088): the capture routes (M11-T5) and the capture picture (M11-T22).
       'adminStartVisit',
       'adminCreateCapture',

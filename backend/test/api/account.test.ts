@@ -20,6 +20,7 @@ import { minimalJpeg } from '../images/jpeg-fixtures.ts';
 import { FakeUserPool, VersionedBucket, awsError } from '../s3-fakes.ts';
 import { FakeStore } from './fake-store.ts';
 import { ALICE_SUB, BEAN, BOB_SUB, beanBody, brewBody, harness, recipeBody, shelfBody } from './helpers.ts';
+import { accountWorld } from './contributor-account-support.ts';
 import type { Harness, RequestOptions } from './helpers.ts';
 
 const ALICE = verifiedUserId(ALICE_SUB);
@@ -328,6 +329,15 @@ interface Ids {
   readonly pending: string;
 }
 
+const SEEDED_CONTRIBUTION = '01JDQ8Z6V3W4X5Y6Z7A8B9C0DG';
+
+/** Alice as a contributor with one pending submission, in the table of the contributor stores. */
+function seedContributor(table: Harness['contributorTable']): void {
+  table.put({ pk: `USER#${ALICE_SUB}`, sk: 'CONTRIBUTOR', contributorCode: 'AAAAAAAAAA', contributor: true, publicationConsent: true });
+  table.put({ pk: `USER#${ALICE_SUB}`, sk: `CONTRIBUTION#${SEEDED_CONTRIBUTION}`, contributionId: SEEDED_CONTRIBUTION, createdAt: '2026-11-25T10:00:00.000Z', photoIds: [], uploads: 0 });
+  table.put({ pk: `CONTRIBUTION#${SEEDED_CONTRIBUTION}`, sk: 'META', contributionId: SEEDED_CONTRIBUTION, state: 'pending', createdAt: '2026-11-25T10:00:00.000Z', contributorCode: 'AAAAAAAAAA', vocabularyVersion: 1, attributes: {}, photoIds: [], expires_at: 4_000_000_000 });
+}
+
 const WRITE_CASES: readonly WriteCase[] = [
   { operation: 'createShelfEntry', method: 'POST', path: () => '/shelf', json: () => shelfBody() },
   { operation: 'replaceShelfEntry', method: 'PUT', path: (ids) => `/shelf/${ids.shelf}`, json: () => shelfBody({ bag_size: 'g_1000' }) },
@@ -338,6 +348,10 @@ const WRITE_CASES: readonly WriteCase[] = [
   { operation: 'createRecipe', method: 'POST', path: () => '/recipes', json: () => recipeBody() },
   { operation: 'replaceRecipe', method: 'PUT', path: (ids) => `/recipes/${ids.recipe}`, json: () => recipeBody({ dose_dg: 180 }) },
   { operation: 'deleteRecipe', method: 'DELETE', path: (ids) => `/recipes/${ids.recipe}` },
+  { operation: 'createContribution', method: 'POST', path: () => '/contributions', json: () => ({ vocabulary_version: 1, name: 'Guji', attributes: {} }) },
+  { operation: 'deleteContribution', method: 'DELETE', path: () => `/contributions/${SEEDED_CONTRIBUTION}` },
+  { operation: 'createContributionPhotoUpload', method: 'POST', path: () => `/contributions/${SEEDED_CONTRIBUTION}/photos` },
+  { operation: 'putContributorConsent', method: 'PUT', path: () => '/contributor/consent', json: () => ({ publication_consent: false }) },
   { operation: 'putProfile', method: 'PUT', path: () => '/profile', json: () => PROFILE },
   { operation: 'createBean', method: 'POST', path: () => '/beans', json: () => beanBody({ barcode: EAN13 }) },
   { operation: 'createLabelPhotoUpload', method: 'POST', path: () => `/beans/${BEAN}/label_photos` },
@@ -425,20 +439,25 @@ describe('the tombstone guard: every write of a deleted account is 401, and noth
     // Without a tombstone the request succeeds (so the 401 below is the guard, not something else).
     {
       const { h } = guardWorld();
+      seedContributor(h.contributorTable);
       const ids = await seed(h);
       const ok = await h.call(write.method, write.path(ids), write.json === undefined ? {} : { json: write.json(ids) });
       expect(ok.status, 'succeeds without a tombstone').toBeLessThan(300);
       expect(ok.status).toBeGreaterThanOrEqual(200);
     }
     const { h, labels, fetched } = guardWorld();
+    seedContributor(h.contributorTable);
     const ids = await seed(h);
     fetched.length = 0;
     h.store.tombstones.set(userPk(ALICE), { deletedAt: h.store.now.toISOString(), expiresAt: Math.floor(h.store.now.getTime() / 1000) + 60, photoIds: new Set(), logged: true });
+    h.contributorTable.put({ pk: `DELETED#${ALICE_SUB}`, sk: 'META', expires_at: Math.floor(h.store.now.getTime() / 1000) + 60 });
     const before = state(h.store);
+    const contributorBefore = [...h.contributorTable.items.values()];
     const response = await h.call(write.method, write.path(ids), write.json === undefined ? {} : { json: write.json(ids) });
     expect(response.status).toBe(401);
     expect(response.result.body).toBeUndefined();
     expect(state(h.store)).toBe(before);
+    expect([...h.contributorTable.items.values()]).toEqual(contributorBefore);
     expect(labels.written).toEqual([]);
     expect(fetched).toEqual([]);
     expect(h.logs.at(-1)).toEqual({ operation: write.operation, status: 401, request_id: 'request-1', error: 'AccountDeletedError' });
@@ -839,5 +858,81 @@ describe('a label photo completion that races DELETE /account (M1-T6 review)', (
     expect(response.status).toBe(401);
     expect(w.photos.sent).toEqual([]);
     expect(w.photos.keys()).toEqual([`labels/${PHOTO_BOB}.jpg`]);
+  });
+});
+
+describe('DELETE /account of a trusted contributor (ADR 0069 point 8)', () => {
+  const photoObjects = (w: ReturnType<typeof accountWorld>, photoId: string): string[] => w.bucket.keys().filter((key) => key.includes(photoId));
+
+  it('deletes the code, role, consent, every submission and every version of their photos, and logs the ids', async () => {
+    const w = accountWorld();
+    const pending = await w.contribute({ name: 'Guji' });
+    const decided = await w.contribute({ name: 'Huila' });
+    // Decided, its photo deletion failed: the submission names no photo any more, the account's pointer still does.
+    const meta = w.table.get(`CONTRIBUTION#${decided.contributionId}`, 'META') as Record<string, unknown>;
+    w.table.put({ ...meta, state: 'accepted', photoIds: [], gsi1pk: 'REVIEW#CONTRIBUTION#accepted' });
+    // What stays: the published entry and the picture copied from a photo; neither names the account.
+    w.table.put({ pk: 'CURATED_ENTRIES', sk: '01JDQ8Z6V3W4X5Y6Z7A8B9C0DF', name: 'Guji' });
+    w.bucket.put('catalogue/01JDQ8Z6V3W4X5Y6Z7A8B9C0DF.jpg');
+    const bob = await w.contribute({ name: 'Kenya' }, BOB_SUB);
+
+    expect((await w.call('DELETE', '/account')).status).toBe(204);
+
+    for (const item of [pending, decided]) {
+      expect(w.table.keys(`CONTRIBUTION#${item.contributionId}`)).toEqual([]);
+      expect(photoObjects(w, item.photoId)).toEqual([]);
+    }
+    expect(w.table.keys(`USER#${ALICE_SUB}`)).toEqual([]);
+    expect(w.table.get(`CONTRIBUTOR#${pending.code}`, 'META')).toBeUndefined();
+    expect(w.table.keys('CURATED_ENTRIES')).toHaveLength(1);
+    expect(w.bucket.keys()).toContain('catalogue/01JDQ8Z6V3W4X5Y6Z7A8B9C0DF.jpg');
+    // Another contributor keeps everything.
+    expect(w.table.keys(`CONTRIBUTION#${bob.contributionId}`)).toHaveLength(2);
+    expect(photoObjects(w, bob.photoId)).toHaveLength(2);
+    expect(w.log).toEqual([expect.objectContaining({ sub: ALICE_SUB, photo_ids: [pending.photoId, decided.photoId].sort(), contribution_ids: [pending.contributionId, decided.contributionId].sort(), contributor_code: pending.code })]);
+    expect((await w.call('DELETE', '/account')).status).toBe(204);
+    expect(w.log).toHaveLength(1);
+  });
+
+  it('finishes on the repeat after a failure at the photos, and still logs every id', async () => {
+    const w = accountWorld();
+    const one = await w.contribute({ name: 'Guji' });
+    const two = await w.contribute({ name: 'Huila' });
+    let deletes = 0;
+    w.bucket.failWith = (command) => (command.name === 'DeleteObject' && ++deletes === 5 ? new Error('s3 is down') : undefined);
+    expect((await w.call('DELETE', '/account')).status).toBe(500);
+    expect(w.log).toEqual([]);
+    w.bucket.failWith = undefined;
+    expect((await w.call('DELETE', '/account')).status).toBe(204);
+    expect(w.table.keys('CONTRIBUT')).toEqual([]);
+    expect(photoObjects(w, one.photoId)).toEqual([]);
+    expect(photoObjects(w, two.photoId)).toEqual([]);
+    expect(w.log).toEqual([expect.objectContaining({ photo_ids: [one.photoId, two.photoId].sort(), contribution_ids: [one.contributionId, two.contributionId].sort(), contributor_code: one.code })]);
+  });
+
+  it('logs the contributor code of a contributor without submissions, and none for an account without a code', async () => {
+    const w = accountWorld();
+    const { contributor_code: code } = JSON.parse((await w.call('GET', '/contributor')).body) as { contributor_code: string };
+    expect((await w.call('DELETE', '/account')).status).toBe(204);
+    expect((await w.call('DELETE', '/account', { sub: BOB_SUB })).status).toBe(204);
+    expect(w.log[0]).toMatchObject({ sub: ALICE_SUB, contributor_code: code });
+    expect(w.log[0]).not.toHaveProperty('contribution_ids');
+    expect(w.log[1]).not.toHaveProperty('contributor_code');
+    expect(w.table.get(`CONTRIBUTOR#${code}`, 'META')).toBeUndefined();
+  });
+
+  it('keeps the code for the log when the log write failed after the partition was deleted', async () => {
+    const w = accountWorld();
+    const one = await w.contribute({ name: 'Guji' });
+    let failures = 1;
+    const append = w.log.push.bind(w.log);
+    w.log.push = (...entries) => {
+      if (failures-- > 0) throw new Error('log is down');
+      return append(...entries);
+    };
+    expect((await w.call('DELETE', '/account')).status).toBe(500);
+    expect(w.table.keys(`USER#${ALICE_SUB}`)).toEqual([]);
+    expect((await w.call('DELETE', '/account')).status).toBe(204);
+    expect([...w.log]).toEqual([expect.objectContaining({ contribution_ids: [one.contributionId], contributor_code: one.code })]);
   });
 });

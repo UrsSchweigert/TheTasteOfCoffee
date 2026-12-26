@@ -16,10 +16,10 @@
 // Apple's signature is the check).
 //
 // The routes themselves are in routes/, one module per group (user-resources, beans, catalogue, photos,
-// community, placement, subscription, coach; the feedback route is in feedback.ts); this file holds the
+// community, placement, subscription, coach, contributor; the feedback route is in feedback.ts); this file holds the
 // dependencies, the account group (profile, export, account deletion: the one place that knows the coach review
 // port) and the assembly of the table. Order of the table: shelf, brews, recipes, beans, catalogue, photos, account,
-// community, feedback, placement, subscription, coach.
+// community, feedback, placement, subscription, coach, contributor.
 //
 // The route shape, the one matcher and the input guards (`guard: 'bare' | 'no_query'`) are in
 // route-table.ts, shared with the admin routers; a route's `path` is its contract template.
@@ -73,6 +73,10 @@
 // GET /catalogue_daily, "New today" (catalogue-daily.ts, ADR 0073): paid, the
 // same up to three coffees for every caller on a UTC day; the caller is not read.
 //
+// The trusted contributor routes (routes/contributor.ts, ADR 0069): GET /contributor, PUT /contributor/consent and the
+// /contributions routes. Their photos complete on POST /label_photos/{photo_id}/complete; DELETE /account deletes what
+// they stored and GET /export holds it.
+//
 // The AI coach: POST /coach/explanations, POST /coach/shop_explanations and GET /coach/status (coach/api.ts, ADR 0078), paid and
 // trial, with consent; refusals carry a CoachError body. Their log line adds the outcome code, the token counts
 // and the duration, never a prompt or an answer. A PUT /profile that sets `consent.coach_review` to false
@@ -104,6 +108,7 @@ import type { PictureService } from '../pictures/service.ts';
 import { deleteAccount } from './account.ts';
 import type { AccountDeletionConfig } from './account.ts';
 import { csvResponse, exportCsv } from './export.ts';
+import { exportContributorItems } from './contributor.ts';
 import type { CommunityReader } from './community.ts';
 import type { TopRecipesReader } from './top-recipes.ts';
 import type { RankingReader } from './rankings.ts';
@@ -136,6 +141,8 @@ import { beanRoutes } from './routes/beans.ts';
 import { catalogueRoutes } from './routes/catalogue.ts';
 import { coachRoutes } from './routes/coach.ts';
 import { communityRoutes, rankingRoutes, shelfCommunityRoutes } from './routes/community.ts';
+import { contributorRoutes } from './routes/contributor.ts';
+import type { ContributorDependencies } from './contributions.ts';
 import type { ShelfCommunityReader } from './shelf-community.ts';
 import { BAD_REQUEST, NOT_FOUND, WRITE_ATTEMPTS, attempt, defaultNow, failed, jitteredDelay, run } from './routes/kit.ts';
 import type { Outcome, RouteDef } from './routes/kit.ts';
@@ -206,6 +213,11 @@ export interface ApiDependencies {
    * `consent.coach_review` to false and on DELETE /account. Required: an unwired store would silently skip a deletion.
    */
   readonly coachReview: CoachReviewRecords;
+  /**
+   * The trusted contributor state and submissions (ADR 0060, ADR 0069). Required: DELETE /account and GET /export
+   * reach it, and an unwired store would silently skip a deletion.
+   */
+  readonly contributors: ContributorDependencies;
   /**
    * The sharing switch (ADR 0102 point 8): true while the new sharing rule applies. Absent, or false: PUT and GET
    * /profile behave as before, with no `sharing` object and no refusal of an opt-out. The reader fails closed (a
@@ -410,7 +422,7 @@ const accountRoutes: RouteDef[] = [
     handle: async ({ user, deps }) => {
       let outcome: Outcome;
       try {
-        outcome = { result: csvResponse(exportCsv(await deps.store.exportItems(user))) };
+        outcome = { result: csvResponse(exportCsv({ ...(await deps.store.exportItems(user)), ...(await exportContributorItems(deps.contributors, user)) })) };
       } catch (error) {
         // ExportTooLargeError: over MAX_EXPORT_BYTES, the Lambda response limit (export.ts).
         outcome = failed(500, error);
@@ -431,7 +443,7 @@ const accountRoutes: RouteDef[] = [
       try {
         // ADR 0119: a value the contract's schema refuses counts as absent, never a 400.
         const code = AppleAuthorizationCodeSchema.safeParse(header(event, 'apple-authorization-code'));
-        outcome = await deleteAccount(deps.store, deps.accountDeletion, deps.coachReview, user, cognitoUsernameFromEvent(event), code.data);
+        outcome = await deleteAccount(deps.store, deps.accountDeletion, deps.coachReview, deps.contributors, user, cognitoUsernameFromEvent(event), code.data);
       } catch (error) {
         outcome = failed(500, error);
       }
@@ -472,6 +484,7 @@ export const ROUTES: readonly Route[] = ([
   ...placementRoutes(),
   ...subscriptionRoutes(),
   ...coachRoutes(),
+  ...contributorRoutes(),
 ] satisfies RouteDef[]).map(withSegments);
 
 const matchRoute = routeMatcher(ROUTES, APP_PART);

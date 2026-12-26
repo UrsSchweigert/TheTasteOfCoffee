@@ -95,8 +95,6 @@ for (const [path, item] of Object.entries(contract.paths)) {
 const NOT_SERVED_HERE = (path: string): boolean =>
   path === '/health' ||
   path.startsWith('/curated_makers') ||
-  path.startsWith('/contributor') ||
-  path.startsWith('/contributions') ||
   // The offers routes are in the contract (0.48.0) but not served yet; the tasks that serve them drop these three lines.
   path === '/offers/status' ||
   path === '/deals' ||

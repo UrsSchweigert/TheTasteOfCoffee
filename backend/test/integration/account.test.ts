@@ -22,6 +22,7 @@ import { minimalJpeg } from '../images/jpeg-fixtures.ts';
 import { FakeUserPool, VersionedBucket } from '../s3-fakes.ts';
 import { connectDynamoDbLocal, createTestTable, deleteTestTable } from './dynamodb-local.ts';
 import { CoachReviewRepository } from '../../src/repository/coach-review-repository.ts';
+import { contributorDeps } from '../api/contributor-support.ts';
 
 const local = await connectDynamoDbLocal();
 
@@ -166,7 +167,7 @@ describe.skipIf(!local.reachable)('account deletion on DynamoDB Local', () => {
     if (photoStore === undefined || logStore === undefined || users === undefined) throw new Error('configuration');
     api = createApi({
       store: repository,
-      coachReview: new CoachReviewRepository({ client: documentClient, tableName }),
+      coachReview: new CoachReviewRepository({ client: documentClient, tableName }), contributors: contributorDeps(),
       cursorSigner: () => Promise.resolve(signer),
       labelPhotos: { store: labelPhotos },
       openFoodFacts: {
@@ -354,7 +355,7 @@ describe.skipIf(!local.reachable)('account deletion on DynamoDB Local', () => {
     const raceLogs: LogEntry[] = [];
     const racingApi = createApi({
       store: repository,
-      coachReview: new CoachReviewRepository({ client: documentClient, tableName }),
+      coachReview: new CoachReviewRepository({ client: documentClient, tableName }), contributors: contributorDeps(),
       cursorSigner: () => Promise.resolve(testSigner()),
       labelPhotos: { store: racingLabels, cleanup: photoStore },
       accountDeletion: { photos: photoStore, deletionLog: logStore, users },

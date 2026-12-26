@@ -10,9 +10,10 @@
 //   /admin/moderated_beans, /admin/thresholds,
 //   /admin/contributions, /admin/unverified_beans, /admin/photos/{photo_id},
 //   /admin/curated_makers, /admin/curated_entries (ADR 0069 point 5),
+//   /admin/contributors, /admin/contributors/{contributor_code} (ADR 0069 point 4: by code, never by account id),
 //   /admin/shelf_stats (ADR 0086: exact per-coffee numbers, operator only, off by a stage switch),
 //   /admin/coffees (ADR 0118: all coffees, counts only from the rater minimum).
-// The brand, roaster and contributor reads of the same contract are not served here; an unrouted path is 404, and so are the curated routes when the
+// The brand and roaster reads of the same contract are not served here; an unrouted path is 404, and so are the curated and contributor routes when the
 // store behind them is not configured. The two review reads show typed text (a
 // contributor's name and maker) and the cached Open Food Facts text apart, as data;
 // the photo route answers the stored JPEG with `private, no-store`.
@@ -41,6 +42,9 @@ import {
   AuditPageSchema,
   CoachRatingPageSchema,
   AdminContributionPageSchema,
+  AdminContributorPageSchema,
+  AdminContributorStateSchema,
+  ContributorCodeSchema,
   AdminCuratedEntryPageSchema,
   AdminCuratedMakerPageSchema,
   AdminShelfStatsPageSchema,
@@ -66,6 +70,7 @@ import {
 import type { AuditRecord, RebuildRun } from '../generated/admin.ts';
 import { InvalidCursorError, MAX_COUNTER_DAYS, MAX_COUNTER_ITEMS } from '../repository/index.ts';
 import type { AdminReadStore, AuditFilter } from '../repository/index.ts';
+import type { ContributorStore } from '../repository/contributor-store.ts';
 import type { CuratedPage, CuratedStore } from '../repository/curated-store.ts';
 import type { AdminPhotoReader } from '../images/admin-photo-store.ts';
 import type { AdminCoffeeListPage } from '../repository/admin-coffees-read.ts';
@@ -89,6 +94,8 @@ export interface AdminReadDependencies {
   readonly store: AdminReadStore;
   /** The curated makers, entries, submissions and the unverified-bean queue. */
   readonly curated?: CuratedReadStore | undefined;
+  /** The trusted contributors (ADR 0069 point 4). Absent: the routes are 404. */
+  readonly contributors?: Pick<ContributorStore, 'adminList' | 'adminState'> | undefined;
   /** The list of all coffees (ADR 0118). Absent: the route is 404. */
   readonly coffees?: { readonly readPage: (options: { readonly cursor?: string | undefined }) => Promise<AdminCoffeeListPage> } | undefined;
   /** The photo bucket, for `GET /admin/photos/{photo_id}`. */
@@ -362,6 +369,24 @@ async function listCuratedEntries(context: RouteContext): Promise<Outcome> {
   return ok(AdminCuratedEntryPageSchema, pageBody(await curated.listEntries({ ...paging, makerId })));
 }
 
+async function listContributors(context: RouteContext): Promise<Outcome> {
+  const contributors = context.deps.contributors;
+  if (contributors === undefined) return { result: empty(404) };
+  const query = parseQuery(context.event, ['cursor', 'limit']);
+  const paging = query === undefined ? undefined : parseLimitAndCursor(query);
+  if (paging === undefined) return bad();
+  return ok(AdminContributorPageSchema, pageBody(await contributors.adminList(paging)));
+}
+
+async function getContributorState(context: RouteContext): Promise<Outcome> {
+  const contributors = context.deps.contributors;
+  if (contributors === undefined) return { result: empty(404) };
+  const code = parseParam(ContributorCodeSchema, context.param);
+  if (code === undefined || parseQuery(context.event, []) === undefined) return bad();
+  const state = await contributors.adminState(code);
+  return state === undefined ? { result: empty(404) } : ok(AdminContributorStateSchema, state);
+}
+
 /** The cursor is the only parameter: no search, filter, sort or page size (ADR 0118 point 8). */
 async function listCoffees(context: RouteContext): Promise<Outcome> {
   const coffees = context.deps.coffees;
@@ -446,6 +471,8 @@ export const READ_ROUTES: readonly Route[] = [
   { operation: 'adminGetPhoto', method: 'GET', path: '/admin/photos/{photo_id}', handle: getPhoto },
   { operation: 'adminListCuratedMakers', method: 'GET', path: '/admin/curated_makers', handle: listCuratedMakers },
   { operation: 'adminListCuratedEntries', method: 'GET', path: '/admin/curated_entries', handle: listCuratedEntries },
+  { operation: 'adminListContributors', method: 'GET', path: '/admin/contributors', handle: listContributors },
+  { operation: 'adminGetContributor', method: 'GET', path: '/admin/contributors/{contributor_code}', handle: getContributorState },
   { operation: 'adminListShelfStats', method: 'GET', path: '/admin/shelf_stats', handle: listShelfStats },
   { operation: 'adminListCoffees', method: 'GET', path: '/admin/coffees', handle: listCoffees },
 ];

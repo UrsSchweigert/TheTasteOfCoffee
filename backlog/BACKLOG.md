@@ -1422,34 +1422,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 - acceptance:
   - The owner approves the deploy and creates the operator login (human; a `human` issue is opened when it is actionable). Prod is not touched.
 
-### M8-T12 Backend: trusted contributor code and role
-- status: todo
-- owner: backend-engineer
-- batch: backend-1
-- depends: M8-T1, M4-T37
-- implements: ADR 0060 (to settle: how a user is named to the operator, consent); CLAUDE.md invariant 3; M8-T1's ADR
-- acceptance:
-  - Each account gets a code on its first `GET /contributor` (ADR 0069 point 4; never the user id, an email or a name). The route returns the caller's own code, role and consent state; the user id comes from the token only (test: ids in the body, path or query are ignored).
-  - `GET /admin/contributors/{contributor_code}` answers one code's role and consent state (404 for an unknown code). Admin routes give and take back the role by code, dry run then confirm, with an audit record naming the admin and the account (`AUDIT_SUBJECT#`) (test). No app route can change the role (test over every app route).
-  - The contributor's consent to publication is stored and withdrawn as M8-T1 settles; it never covers ratings or private notes (ADR 0060).
-  - Taking back the role stops new submissions at once (test with M8-T13's route once it exists; until then a repository test).
-  - Tests: `backend/test/api/contributor.test.ts`, `backend/test/admin/contributor-role.test.ts`. docs/05 Data model updated.
-
-### M8-T13 Backend: contributor submissions and account deletion
-- status: todo
-- owner: backend-engineer
-- batch: backend-1
-- depends: M8-T10, M8-T12
-- implements: ADR 0060 (nothing shown before review; account deletion); ADR 0017; CLAUDE.md invariants 1 and 3; M8-T1's ADR
-- acceptance:
-  - The submission route of `contracts/openapi.yaml` (M8-T1) accepts a submission only from an account with the role and given consent (403 otherwise); the user id comes from the token only; typed text only in the two marked fields within their limits, every other field a vocabulary id or a server id (400 otherwise); the day cap is 30 (ADR 0069 point 4). Photos use the contribution photo upload of the contract (the presigned upload and completion of ADR 0016), stored under `contributions/`.
-  - A submission is in the admin review queue (M8-T10) and in no app answer to another account until an admin publishes it (test with a second account).
-  - `DELETE /account` deletes the code, role and consent, every submission of the account (pending or decided) and every version of their photos, and keeps published entries and promoted pictures without a link, as ADR 0069 point 8 and the contract's `deleteAccount` say; withdrawing a submission deletes it with its photos; withdrawing consent deletes the pending and rejected submissions with their typed text and photos and the records of accepted ones (ADR 0069 points 4 and 8); a retry repeats every step safely (tests in `backend/test/api/account.test.ts`). `GET /export` fills the `contributor`, `contribution` and `contribution_photo` rows of the contract, `name` and `maker` by `messageCell`'s rule (test in `backend/test/api/export.test.ts`).
-  - The submission route is not enabled in prod until the export rows and the deletion steps above pass (ADR 0069 point 8).
-  - A submission and its publication are audit records with ids only.
-  - Tests: `backend/test/api/contributor-submissions.test.ts`. docs/05 Security (account deletion, export) updated.
-- note (2026-12-09, backend-engineer, M8-T11 review): a picture is promoted only in the save that accepts its own submission (`picture_photo_id` needs `contribution_id` of the same submission, else 400; the write's condition requires the submission pending with the photo). The orphan copy problem (an unreferenced copy of a contributor photo in `catalogue/` after a failed commit, no expiry) must be covered by the account-deletion test and by the fix chosen in M8-T15; the copy carries no user id, so deletion cannot find it by owner.
-
 ### M8-T14 Backend: find a curated coffee without a barcode
 - status: todo
 - owner: backend-engineer
@@ -1475,7 +1447,10 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - M8-T13 (submissions) must not be enabled in a deployed stage before this task is deployed, so a submission's photos can always be deleted; the admin page (M8-T16) must not use pictures before M8-T11.
   - docs/05 (components, security) and docs/06 (cents a month for about 1,000 pictures, proposal) updated. `cdk synth` passes. Not deployed.
 - note (2026-12-24, ADR 0118): the admin maker, entry and publication routes come earlier through M8-T33; this task keeps the app routes and the admin grants for contributor photos.
+- note (2026-12-26, M8-T13 review): acceptance addition. The API function (submission photos, withdrawal, account deletion) needs `s3:PutObject`, `s3:DeleteObject` and `s3:DeleteObjectVersion` on `contributions/*`, and `s3:ListBucketVersions` with the `contributions/*` prefix condition (template test).
 - note (2026-12-09, backend-engineer, M8-T11 review): acceptance addition. The admin write function gets `s3:GetObject` on `contributions/*` (the plan reads the promoted photo) and `s3:PutObject` on `catalogue/*` (the copy). A missing grant answers AccessDenied, which the photo reader maps to a silent 404 ('not found'), so a missing GetObject looks like a missing photo; the infra test asserts both grants. Orphan copy: a refused or crashed commit after the copy leaves an unreferenced copy of a contributor photo in `catalogue/` with no expiry. Proposal: tag the copy (`pending=1`, `s3:PutObjectTagging`) and clear it after the commit, with a lifecycle rule expiring tagged objects after 1 day, or a delete grant limited to the orphan path; decide here.
+  - Before the submission routes are enabled (backend): log each withdrawal (one submission, or all with the consent) as an ids-only entry in the deletion log, and add the replay step to the restore drill, so a table restore does not bring withdrawn submissions or the consent back.
+  - contract-keeper: the `DELETE /account` description names the contributor code as part of the log entry, and the 409 text of the contribution photo route covers the started-uploads cap.
 
 ### M8-T16 Admin page: review queue
 - status: superseded (2026-12-24, ADR 0118: unverified beans go to M8-T34 to T37, submissions to M8-T40)

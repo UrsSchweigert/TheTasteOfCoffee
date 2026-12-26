@@ -31,6 +31,12 @@ describe('deletion log', () => {
     expect(Object.keys(put ?? {}).sort()).toEqual(['Body', 'Bucket', 'ContentType', 'Key']);
   });
 
+  it('holds the submission ids and the contributor code of a trusted contributor', () => {
+    const entry = { sub: SUB, photo_ids: [PHOTO], deleted_at: '2026-11-25T12:00:00.000Z', contribution_ids: [ENTRY], contributor_code: '0123456789' };
+    expect(JSON.parse(deletionLogBody(entry))).toEqual(entry);
+    expect(() => deletionLogBody({ ...entry, contributor_code: 'a name' })).toThrow(InvalidDeletionLogEntryError);
+  });
+
   it('a fresh ULID per entry, never derived from the user', async () => {
     const bucket = new VersionedBucket(LOG_BUCKET);
     const log = s3DeletionLogStore(bucket.client, LOG_BUCKET);

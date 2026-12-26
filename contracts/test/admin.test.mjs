@@ -356,7 +356,7 @@ test('the marked message is the only string the generic lint lets through withou
 
 test('bindings fail: an enum that differs from its list, without a binding, or from an unknown list', () => {
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.push('delete_user'); }), audit), 'not in the list delete_user');
-  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.pop(); }), audit), 'missing curated_picture_uploaded');
+  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.pop(); }), audit), 'missing contribution_submitted');
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Mode.enum.reverse(); }), audit), 'order differs');
   assertProblem(checkAdminBindings(broken((d) => { delete schemas(d).Actor['x-audit-list']; }), audit), 'enum without x-audit-list');
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Actor['x-audit-list'] = 'users'; }), audit), 'is not a list of audit.json');
@@ -474,12 +474,12 @@ test('audit/v3 is untouched: v2 plus exactly the ids of M8-T1 (ADR 0069)', () =>
 });
 
 test('succession fails: an id removed, renamed or reordered, or a skipped version', () => {
-  const v8 = loadAudit(8);
-  assertProblem(checkAuditSuccession(v8, brokenAudit((a) => { a.lists.processes.shift(); })), 'processes: version 9 does not start');
-  assertProblem(checkAuditSuccession(v8, brokenAudit((a) => { a.lists.decisions[0].id = 'renamed'; })), 'decisions: version 9');
-  assertProblem(checkAuditSuccession(v8, brokenAudit((a) => { a.lists.actors.reverse(); })), 'actors: version 9');
-  assertProblem(checkAuditSuccession(v8, brokenAudit((a) => { delete a.lists.modes; })), 'modes: version 9');
-  assertProblem(checkAuditSuccession(v8, brokenAudit((a) => { a.version = 10; })), 'does not follow');
+  const v9 = loadAudit(9);
+  assertProblem(checkAuditSuccession(v9, brokenAudit((a) => { a.lists.processes.shift(); })), 'processes: version 10 does not start');
+  assertProblem(checkAuditSuccession(v9, brokenAudit((a) => { a.lists.decisions[0].id = 'renamed'; })), 'decisions: version 10');
+  assertProblem(checkAuditSuccession(v9, brokenAudit((a) => { a.lists.actors.reverse(); })), 'actors: version 10');
+  assertProblem(checkAuditSuccession(v9, brokenAudit((a) => { delete a.lists.modes; })), 'modes: version 10');
+  assertProblem(checkAuditSuccession(v9, brokenAudit((a) => { a.version = 11; })), 'does not follow');
 });
 
 test('brand and roaster schemas: ids, catalogue text and bounded values only', () => {
@@ -596,7 +596,7 @@ test('the credit link is response-only in the admin contract too, in its roaster
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 
 test('admin 0.11.0: the version is pinned (0.10.0 plus the picture withdrawal pair of M10-T26a and audit/v7)', () => {
-  assert.equal(doc.info.version, '0.20.0');  // 0.17.0: coach session list removed; 0.18.0: coach ratings (ADR 0117); 0.19.0: the coffee list (ADR 0118); 0.20.0: the package photo
+  assert.equal(doc.info.version, '0.21.0');  // 0.17.0: coach session list removed; 0.18.0: coach ratings (ADR 0117); 0.19.0: the coffee list (ADR 0118); 0.20.0: the package photo; 0.21.0: audit/v10
 });
 
 test('curated text: two typed schemas, taken only by the maker and entry writes, returned only by the queue, maker and entry reads', () => {
@@ -1058,8 +1058,8 @@ test('the entry read shows capture_image_id, response only; the app contract has
 const CHAINS = ['aldi', 'lidl', 'rewe', 'edeka', 'kaufland', 'penny', 'netto', 'dm', 'rossmann', 'tegut', 'denns', 'alnatura', 'globus', 'real', 'marktkauf', 'nahkauf', 'budni', 'mueller', 'other'];
 
 test('audit/v5 is v4 plus exactly the ids of M11-T4 and the chains of M11-T32, v4 unchanged (v7 is the bound version since admin 0.11.0)', () => {
-  assert.equal(AUDIT_VERSION, 9);
-  assert.equal(audit.version, 9);
+  assert.equal(AUDIT_VERSION, 10);
+  assert.equal(audit.version, 10);
   const v4 = loadAudit(4);
   const audit5 = loadAudit(5);
   assert.deepEqual(validateAudit(audit5, auditSchema), []);
@@ -1482,4 +1482,17 @@ test('package photo: an upload target and a completion with expected_revision on
     assert.ok(validate('CuratedPhotoCompletion', wrong).length > 0, JSON.stringify(wrong));
   }
   assert.ok(validate('CuratedPhotoRequest', { photo_id: 'front of the bag' }).length > 0);
+});
+
+// ---- The audit record of a submission (M8-T13; admin 0.21.0, audit/v10) ----
+
+test('audit/v10 is v9 plus exactly the submission process and decision, v9 unchanged', () => {
+  const bytes = readFileSync(join(CONTRACTS_DIR, 'audit', 'v9', 'audit.json'));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), 'ab2408bf0839537309c05048457675b5573a18969021470a7bc80d0ce79a5120');
+  const v9 = loadAudit(9);
+  const v10 = loadAudit(10);
+  assert.deepEqual(validateAudit(v10, auditSchema), []);
+  assert.deepEqual(checkAuditSuccession(v9, v10), []);
+  assert.deepEqual(checkAuditLists(v10), []);
+  assert.deepEqual(addedIds(v9, v10), { processes: ['contribution_submission'], decisions: ['contribution_submitted'] });
 });

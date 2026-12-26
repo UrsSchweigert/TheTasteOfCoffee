@@ -27,6 +27,9 @@ export interface RepoContext {
   readonly brewKeyLayout: BrewKeyLayout;
 }
 
+/** The part of the context that the reads and the guarded transaction below need. */
+export type TableContext = Pick<RepoContext, 'client' | 'table' | 'now'>;
+
 export type TransactItems = NonNullable<TransactWriteCommandInput['TransactItems']>;
 
 export function byId<T>(id: (item: T) => string): (a: T, b: T) => number {
@@ -96,7 +99,7 @@ export function limitOf(options: ListOptions): number {
   return limit;
 }
 
-export async function getItem(ctx: RepoContext, key: Key): Promise<unknown> {
+export async function getItem(ctx: TableContext, key: Key): Promise<unknown> {
   const result = await ctx.client.send(new GetCommand({ TableName: ctx.table, Key: key, ConsistentRead: true }));
   return result.Item;
 }
@@ -106,7 +109,7 @@ export async function getItem(ctx: RepoContext, key: Key): Promise<unknown> {
  * tombstone that TTL has not removed yet no longer blocks (ADR 0017,
  * Addendum): it outlived every token issued before the deletion.
  */
-export function notDeleted(ctx: RepoContext, user: UserId): NonNullable<TransactItems[number]['ConditionCheck']> {
+export function notDeleted(ctx: TableContext, user: UserId): NonNullable<TransactItems[number]['ConditionCheck']> {
   return {
     TableName: ctx.table,
     Key: tombstoneKey(user),
@@ -121,7 +124,7 @@ export function notDeleted(ctx: RepoContext, user: UserId): NonNullable<Transact
  * failed tombstone check is AccountDeletedError; any other error is thrown
  * as it came.
  */
-export async function transactAs(ctx: RepoContext, user: UserId, items: TransactItems): Promise<void> {
+export async function transactAs(ctx: TableContext, user: UserId, items: TransactItems): Promise<void> {
   const guard = items.length;
   try {
     await ctx.client.send(new TransactWriteCommand({ TransactItems: [...items, { ConditionCheck: notDeleted(ctx, user) }] }));
@@ -134,7 +137,7 @@ export async function transactAs(ctx: RepoContext, user: UserId, items: Transact
 }
 
 /** Every item of `pk` (with `prefix` on the sort key, if given), all pages, strongly consistent. */
-export async function queryAll(ctx: RepoContext, pk: string, prefix: string | undefined, projection?: string): Promise<Record<string, unknown>[]> {
+export async function queryAll(ctx: TableContext, pk: string, prefix: string | undefined, projection?: string): Promise<Record<string, unknown>[]> {
   const items: Record<string, unknown>[] = [];
   let start: Record<string, unknown> | undefined;
   do {
@@ -184,7 +187,7 @@ export async function transactOnExisting(ctx: RepoContext, user: UserId, transac
  * or the range ends, and the next cursor is the last key READ, kept or skipped. A page of only skipped items still has a cursor.
  */
 export async function listUserItems<T>(
-  ctx: RepoContext,
+  ctx: TableContext & Partial<RepoContext>,
   pk: string,
   prefix: string,
   options: ListOptions,
