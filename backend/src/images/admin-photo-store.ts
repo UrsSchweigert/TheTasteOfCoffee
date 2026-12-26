@@ -5,17 +5,17 @@
 //   `contributions/<photoId>.jpg` (a trusted contributor's stripped photo; the lifecycle rule of M8-T15
 //   expires it after 180 days as a backstop), `labels/<photoId>.jpg` (a label photo, ADR 0016) and
 //   `catalogue/<imageId>.jpg` (a curated picture, ADR 0011) and `tutorial/<photoId>.jpg` (a tutorial photo, ADR 0092; read only).
-// - Writing is one thing only: a promoted photo's stripped bytes under a new image id in `catalogue/` (M8-T11). infra's
-//   admin write function needs PutObject on `catalogue/*` for it (M8-T15).
+// - Writing is one thing only: a promoted photo's stripped bytes under a new image id in `catalogue/`, and removing that
+//   copy again when the save is refused. The admin write role has PutObject and DeleteObject on `catalogue/*` for it.
 // - Reading is by kind, which the caller found out from the table: a label photo is read only when its
 //   bean is still in the review queue, so this module never decides who may see what.
 // - Deleting removes every version and delete marker of exactly one key (the bucket is versioned, D10),
-//   through photo-deletion-store.ts. Only `contributions/` keys are deleted here.
-// - infra grants (M8-T15, M4-T50): GetObject on the three prefixes to the admin read function;
-//   ListBucketVersions with the `contributions/*` prefix condition and DeleteObject and
-//   DeleteObjectVersion on `contributions/*` to the admin write function. Nothing is granted here.
+//   through photo-deletion-store.ts. Only `contributions/` keys lose their versions here.
+// - infra grants: GetObject on the prefixes to the admin read function; to the admin write function also
+//   ListBucketVersions with the `contributions/*` prefix condition and DeleteObject and DeleteObjectVersion on
+//   `contributions/*`. Nothing is granted here.
 // - Errors carry no bucket, key or id; the caller logs class names only.
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { catalogueImageKey, isOwnBucketName, MAX_CATALOGUE_IMAGE_BYTES } from './catalogue-store.ts';
 import { CONTRIBUTION_PREFIX, contributionPhotoObjectKey, labelKey } from './label-photo-store.ts';
 import { deleteAllVersionsOf } from './photo-deletion-store.ts';
@@ -57,7 +57,16 @@ export interface CuratedPictureWriter {
   putCuratedPicture(imageId: string, jpeg: Uint8Array): Promise<void>;
 }
 
-export type AdminPhotoStore = AdminPhotoReader & ContributionPhotoDeleter & CuratedPictureWriter;
+/** Takes a promoted copy back when its save is refused. */
+export interface CuratedPictureDiscarder {
+  /**
+   * Removes a copy that no entry came to name. A plain delete (no version id): a delete marker, and the bucket's rule removes
+   * the noncurrent version later.
+   */
+  discardCuratedPicture(imageId: string): Promise<void>;
+}
+
+export type AdminPhotoStore = AdminPhotoReader & ContributionPhotoDeleter & CuratedPictureWriter & CuratedPictureDiscarder;
 
 function keyOf(kind: PhotoKind, photoId: string): string {
   switch (kind) {
@@ -104,6 +113,9 @@ export function s3AdminPhotoStore(client: Pick<S3Client, 'send'>, bucket: string
       await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: jpeg, ContentType: 'image/jpeg', ContentLength: jpeg.byteLength }), {
         abortSignal: AbortSignal.timeout(timeoutMs),
       });
+    },
+    async discardCuratedPicture(imageId) {
+      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: catalogueImageKey(imageId) }), { abortSignal: AbortSignal.timeout(timeoutMs) });
     },
     deleteContributionPhoto: (photoId) => deleteAllVersionsOf(client, bucket, contributionPhotoObjectKey(photoId)),
   };

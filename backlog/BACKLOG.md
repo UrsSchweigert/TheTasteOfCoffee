@@ -1422,25 +1422,6 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 - acceptance:
   - The owner approves the deploy and creates the operator login (human; a `human` issue is opened when it is actionable). Prod is not touched.
 
-### M8-T15 Infra: routes and permissions of the own database
-- status: todo
-- owner: infra-engineer
-- batch: server-2
-- depends: M8-T10, M8-T11, M8-T12, M8-T13, M8-T14, M4-T38
-- implements: ADR 0060; ADR 0048; CLAUDE.md invariants 5, 6, 8 and 9
-- acceptance:
-  - The new app routes use the app authorizer and the new admin routes the operator authorizer only (template test: no admin route on the app authorizer and the reverse); `CONTRACT_ONLY` in `infra/test/api.test.ts` (the eight curated and contributor operations of contract 0.23.0) is emptied again, as `CONTRACT_ONLY_PATHS` in `backend/test/api/router.test.ts` is by M8-T12 to T14.
-  - The function that writes curated pictures may write only under `catalogue/` and read only what M8-T11 needs in the existing photo bucket (template test). The admin function may read `labels/` and `contributions/` (`GET /admin/photos/{photo_id}`) and may `DeleteObject` and `DeleteObjectVersion` on `contributions/*` (deletion on decision, withdrawal and account deletion, ADR 0069 point 8); the account deletion function gets the same delete rights on `contributions/*` (template test). Contribution photos go under `contributions/`, with a lifecycle rule that expires them 180 days after the upload and their noncurrent versions 1 day later (ADR 0069 point 8; template test). No new bucket, table or fixed-fee resource; `cupmark-` names and `project=cupmark` tags (template test).
-  - S3 grants of the admin functions as M8-T10 built them (`images/admin-photo-store.ts`; template test): the admin read function gets GetObject on `contributions/`, `labels/` and `catalogue/`; the admin write function gets `s3:ListBucketVersions` (with the `contributions/*` prefix condition), DeleteObject and DeleteObjectVersion on `contributions/*` only. Both set `PHOTO_BUCKET`.
-  - M8-T13 (submissions) must not be enabled in a deployed stage before this task is deployed, so a submission's photos can always be deleted; the admin page (M8-T16) must not use pictures before M8-T11.
-  - docs/05 (components, security) and docs/06 (cents a month for about 1,000 pictures, proposal) updated. `cdk synth` passes. Not deployed.
-- note (2026-12-24, ADR 0118): the admin maker, entry and publication routes come earlier through M8-T33; this task keeps the app routes and the admin grants for contributor photos.
-- note (2026-12-26, M8-T13 review): acceptance addition. The API function (submission photos, withdrawal, account deletion) needs `s3:PutObject`, `s3:DeleteObject` and `s3:DeleteObjectVersion` on `contributions/*`, and `s3:ListBucketVersions` with the `contributions/*` prefix condition (template test).
-- note (2026-12-09, backend-engineer, M8-T11 review): acceptance addition. The admin write function gets `s3:GetObject` on `contributions/*` (the plan reads the promoted photo) and `s3:PutObject` on `catalogue/*` (the copy). A missing grant answers AccessDenied, which the photo reader maps to a silent 404 ('not found'), so a missing GetObject looks like a missing photo; the infra test asserts both grants. Orphan copy: a refused or crashed commit after the copy leaves an unreferenced copy of a contributor photo in `catalogue/` with no expiry. Proposal: tag the copy (`pending=1`, `s3:PutObjectTagging`) and clear it after the commit, with a lifecycle rule expiring tagged objects after 1 day, or a delete grant limited to the orphan path; decide here.
-  - Before the submission routes are enabled (backend): log each withdrawal (one submission, or all with the consent) as an ids-only entry in the deletion log, and add the replay step to the restore drill, so a table restore does not bring withdrawn submissions or the consent back.
-  - contract-keeper: the `DELETE /account` description names the contributor code as part of the log entry, and the 409 text of the contribution photo route covers the started-uploads cap.
-  - From M8-T14: add `GET /curated_makers` and `GET /curated_makers/{maker_id}/coffees` (app authorizer, main function, no new grant) and drop them from `CONTRACT_ONLY`. Backend with it: cache the published list for about a minute in the warm function (each page reads every entry), and take the paging position of a vanished blocked coffee from its published name, not the draft's.
-
 ### M8-T16 Admin page: review queue
 - status: superseded (2026-12-24, ADR 0118: unverified beans go to M8-T34 to T37, submissions to M8-T40)
 - owner: backend-engineer (plain HTML and TypeScript, as M4-T40)

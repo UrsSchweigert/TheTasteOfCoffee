@@ -101,7 +101,7 @@ export class VersionedBucket {
         const key = String(input.Key);
         const versionId = input.VersionId;
         if (typeof versionId !== 'string') {
-          // A plain delete on a versioned bucket only adds a marker; the deletion code must never do this.
+          // A plain delete on a versioned bucket only adds a marker: a refused picture copy's removal, never an erasure.
           this.put(key, '', true);
           return Promise.resolve({ DeleteMarker: true });
         }

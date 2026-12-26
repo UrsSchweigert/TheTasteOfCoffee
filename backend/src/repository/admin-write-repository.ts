@@ -56,7 +56,7 @@ import type { BeanStateChange, ContributionRejection, ContributorChange, Curated
 import { AUDIT_REASONS } from '../generated/audit.ts';
 import type { AuditDecision, AuditReason, AuditSetting } from '../generated/audit.ts';
 import { newUlid, ulidTime } from '../ids/ulid.ts';
-import type { AdminPhotoReader, ContributionPhotoDeleter, CuratedPictureWriter } from '../images/admin-photo-store.ts';
+import type { AdminPhotoReader, ContributionPhotoDeleter, CuratedPictureWriter, CuratedPictureDiscarder } from '../images/admin-photo-store.ts';
 import { jpegDimensions, stripJpeg } from '../images/jpeg.ts';
 import { MAX_CATALOGUE_IMAGE_BYTES } from '../images/limits.ts';
 import { auditItemsOf } from './audit-repository.ts';
@@ -143,7 +143,7 @@ export interface AdminWriteRepositoryOptions {
   /** Deletes a decided submission's photos in S3. Absent: a write that has photos to delete is not made. */
   readonly photos?: ContributionPhotoDeleter | undefined;
   /** Reads a contributor's photo and writes the promoted copy under `catalogue/`. Absent: a save that sets a picture is not made (500). */
-  readonly pictures?: (AdminPhotoReader & CuratedPictureWriter) | undefined;
+  readonly pictures?: (AdminPhotoReader & CuratedPictureWriter & CuratedPictureDiscarder) | undefined;
 }
 
 /** The longest edge of a curated picture, in pixels: one stored size (ADR 0069 point 6; no resizer, so a larger photo is refused). */
@@ -216,7 +216,7 @@ export class AdminWriteRepository implements AdminWriteStore {
   readonly #curated: CuratedStore;
   readonly #contributors: ContributorStore;
   readonly #photos: ContributionPhotoDeleter | undefined;
-  readonly #pictures: (AdminPhotoReader & CuratedPictureWriter) | undefined;
+  readonly #pictures: (AdminPhotoReader & CuratedPictureWriter & CuratedPictureDiscarder) | undefined;
 
   public constructor(options: AdminWriteRepositoryOptions) {
     if (options.tableName === '') throw new InvalidValuesError('a table name is required');
@@ -680,15 +680,20 @@ export class AdminWriteRepository implements AdminWriteStore {
     // Fail closed: a write that must delete photos is not made when nothing could delete them.
     const photos = this.#photos;
     if (plan.deletePhotoIds.length > 0 && photos === undefined) throw new PhotoStoreUnavailableError('no photo store to delete the decided photos with');
-    // The picture is copied before the entry names it; a failed copy writes nothing. A copy whose write then loses a race stays
-    // unreferenced under its own new id (the API role cannot delete in `catalogue/`; it is never served as anyone's picture).
+    // The picture is copied before the entry names it; a failed copy writes nothing. A copy whose write is then refused is
+    // removed. One case remains: a crash or a commit of unknown outcome leaves the copy, stripped, under its own new id that
+    // nothing names. It is not removed then, because the entry may name it.
     if (plan.pictureCopy !== undefined) {
       const pictures = this.#pictures;
       if (pictures === undefined) throw new PhotoStoreUnavailableError('no photo store to copy the picture with');
       await pictures.putCuratedPicture(plan.pictureCopy.imageId, plan.pictureCopy.jpeg);
     }
     const done = await this.#commit([this.#spend(operator, binding, confirmationId), ...plan.items, ...this.#auditPuts(record)]);
-    if (!done) return { kind: 'refused' };
+    if (!done) {
+      // The transaction wrote nothing, so nothing names the copy. A failed removal leaves the refusal as the answer.
+      if (plan.pictureCopy !== undefined) await this.#pictures?.discardCuratedPicture(plan.pictureCopy.imageId).catch(() => undefined);
+      return { kind: 'refused' };
+    }
     let left = 0;
     for (const photoId of plan.deletePhotoIds) {
       try {

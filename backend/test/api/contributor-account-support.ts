@@ -34,8 +34,14 @@ export function accountWorld(): AccountWorld {
   const now = (): Date => clock.now;
   const deletion = s3PhotoDeletionStore(bucket.client, BUCKET);
   if (deletion === undefined) throw new Error('no deletion store');
-  const contributors = contributorDeps({ table, now, deletion });
   const log: DeletionLogEntry[] = [];
+  const deletionLog = {
+    append: (entry: DeletionLogEntry) => {
+      log.push(entry);
+      return Promise.resolve();
+    },
+  };
+  const contributors = contributorDeps({ table, now, deletion, deletionLog });
   const signer = new CursorSigner(randomBytes(32));
   const api = createApi({
     store: new Repository({ client: table.client, tableName: 'cupmark-test-main', now, sleep: () => Promise.resolve() }),
@@ -44,12 +50,7 @@ export function accountWorld(): AccountWorld {
     cursorSigner: () => Promise.resolve(signer),
     accountDeletion: {
       photos: deletion,
-      deletionLog: {
-        append: (entry) => {
-          log.push(entry);
-          return Promise.resolve();
-        },
-      },
+      deletionLog,
       users: { deleteUser: () => Promise.resolve() },
     },
     now,

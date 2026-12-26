@@ -7,7 +7,8 @@
 // GET /catalogue_images is 404) and label photo uploads (both routes 500).
 // DELETE /account needs PHOTO_BUCKET, DELETION_LOG_BUCKET and USER_POOL_ID;
 // without any of them it answers 500 before it changes anything, and every
-// other route keeps working. Its Sign in with Apple revocation (ADR 0119) needs
+// other route keeps working, except that a contributor's withdrawal (of a
+// submission or of the publication consent) needs DELETION_LOG_BUCKET the same way. Its Sign in with Apple revocation (ADR 0119) needs
 // APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_CLIENT_ID and APPLE_KEY_PARAMETER; without
 // them the deletion still runs. The CoffeeDB lookup (M7-T22, M7-T23, M7-T13) is
 // off unless COFFEEDB_SWITCH_PARAMETER names a parameter whose value is
@@ -86,6 +87,7 @@ function contributorDependencies(s3: S3Client, client: DynamoDBDocumentClient, t
     submissions: new ContributionStore({ client, tableName }),
     uploads: s3LabelPhotoStore(s3, bucket),
     deletion: s3PhotoDeletionStore(s3, bucket),
+    deletionLog: s3DeletionLogStore(s3, process.env[ENV.deletionLogBucket]),
   };
 }
 

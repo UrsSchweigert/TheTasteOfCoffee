@@ -20,7 +20,7 @@ import { Construct } from 'constructs';
 import { NAME_PREFIX, STAGE_SETTINGS, WRITE_RATE_LIMIT } from './config.ts';
 import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
-import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, OPERATOR_UPLOAD_PREFIX, REVIEW_QUEUE_INDEX, UPLOAD_PHOTO_PREFIX } from './data.ts';
+import { CONTRIBUTION_PHOTO_PREFIX, DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, OPERATOR_UPLOAD_PREFIX, REVIEW_QUEUE_INDEX, UPLOAD_PHOTO_PREFIX } from './data.ts';
 import { COACH_LIMITS, COACH_SWITCH_ENV, coachFunction, coachSwitchParameter, createCoachSwitch } from './coach.ts';
 import { cupmarkFunction } from './functions.ts';
 import { APPLE_SIGN_IN, APP_BUNDLE_ID, applePrivateKeyParameter } from './identity.ts';
@@ -125,11 +125,11 @@ export const PICTURES_READ_LEADING_KEYS = ['USER#*', 'CDB#PICTURE#*'] as const;
 export const API_INDEX_ACTIONS = ['dynamodb:Query'] as const;
 
 /**
- * ADR 0017: account deletion removes every version of the user's label photos under
- * `labels/` and `uploads/`, and nowhere else. These are the only photo prefixes the
- * API may list versions of or delete in.
+ * Account deletion (ADR 0017) and a contributor's withdrawal (ADR 0069 point 8) remove every version of the user's photos
+ * under `labels/`, `uploads/` and `contributions/`, and nowhere else. These are the only photo prefixes the API may list
+ * versions of or delete in.
  */
-export const ACCOUNT_DELETION_PHOTO_PREFIXES = [LABEL_PHOTO_PREFIX, UPLOAD_PHOTO_PREFIX] as const;
+export const ACCOUNT_DELETION_PHOTO_PREFIXES = [LABEL_PHOTO_PREFIX, UPLOAD_PHOTO_PREFIX, CONTRIBUTION_PHOTO_PREFIX] as const;
 /** The only Cognito action the API may call, on the stage pool only (ADR 0017). */
 export const API_COGNITO_ACTIONS = ['cognito-idp:AdminDeleteUser'] as const;
 
@@ -387,8 +387,14 @@ export class CupmarkApi extends Construct {
           actions: ['s3:PutObject'],
           resources: [data.photoBucket.arnForObjects(`${LABEL_PHOTO_PREFIX}*`)],
         }),
+        // The stripped photo of a contributor's submission (ADR 0069 point 6). Write only, as for label photos.
+        new iam.PolicyStatement({
+          sid: 'ContributionPhotos',
+          actions: ['s3:PutObject'],
+          resources: [data.photoBucket.arnForObjects(`${CONTRIBUTION_PHOTO_PREFIX}*`)],
+        }),
         // Account deletion (ADR 0017). Every version and delete marker of the user's
-        // photos goes, so only these two prefixes; catalogue/ and verified/ are not the
+        // photos goes, so only these prefixes; catalogue/ and verified/ are not the
         // user's data.
         new iam.PolicyStatement({
           sid: 'AccountDeletionPhotos',
@@ -525,8 +531,11 @@ export class CupmarkApi extends Construct {
     };
 
     const integrations: Record<RouteTarget, HttpLambdaIntegration> = {
+      // One invoke permission for the whole API, not one per route: a function's resource policy holds at most 20 KB,
+      // which about 50 route statements fill. The source is still this API and nothing else.
       api: new HttpLambdaIntegration('ApiIntegration', this.apiFunction, {
         payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,
+        scopePermissionToRoute: false,
       }),
       pictures: new HttpLambdaIntegration('PicturesIntegration', this.picturesFunction, {
         payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,

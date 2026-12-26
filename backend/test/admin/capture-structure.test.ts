@@ -85,8 +85,9 @@ describe('what only the capture code may use', () => {
     }
   });
 
-  it('only the photo stores delete in S3, and only through the version deleter', () => {
-    only(/DeleteObjectCommand/, ['images/photo-deletion-store.ts']);
+  it('only the photo stores delete in S3, and only through the version deleter or for a refused picture copy', () => {
+    // admin-photo-store.ts: the plain delete of a promoted copy whose save was refused.
+    only(/DeleteObjectCommand/, ['images/admin-photo-store.ts', 'images/photo-deletion-store.ts']);
     only(/deleteAllVersionsOf/, ['images/admin-photo-store.ts', 'images/capture-photo-store.ts', 'images/photo-deletion-store.ts']);
   });
 });

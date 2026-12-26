@@ -272,6 +272,14 @@ describe.each(STAGES)('stage %s', (stage) => {
           ExpirationInDays: 1,
           NoncurrentVersionExpiration: { NoncurrentDays: 1 },
         },
+        // ADR 0069 point 8: a contributor's submission photos, the backstop behind the server's own deletions.
+        {
+          Id: 'expire-contribution-photos',
+          Status: 'Enabled',
+          Prefix: 'contributions/',
+          ExpirationInDays: 180,
+          NoncurrentVersionExpiration: { NoncurrentDays: 1 },
+        },
       ],
     });
     // Unverified photos (the review queue) never expire by lifecycle.
@@ -295,7 +303,7 @@ describe.each(STAGES)('stage %s', (stage) => {
     // Only uploads/ and verified/ expire; stripped photos under labels/ and catalogue
     // images never do (the whole-bucket rule only removes noncurrent versions).
     expect(LABEL_PHOTO_PREFIX).toBe('labels/');
-    expect(rules.filter((r) => r.ExpirationInDays !== undefined).map((r) => r.Prefix).sort()).toEqual(['operator-captures/', 'uploads/', 'verified/']);
+    expect(rules.filter((r) => r.ExpirationInDays !== undefined).map((r) => r.Prefix).sort()).toEqual(['contributions/', 'operator-captures/', 'uploads/', 'verified/']);
     // The whole-bucket noncurrent rule (30 days) also matches uploads/; S3 applies the
     // shorter of two matching expirations, so the upload rule's 1 day wins there.
     expect(rules.filter((r) => r.Prefix === undefined && r.NoncurrentVersionExpiration !== undefined)).toHaveLength(1);

@@ -27,6 +27,8 @@
 //   `^eu-central-1_[A-Za-z0-9]{1,55}$` (src/account/user-pool.ts). If either
 //   (or PHOTO_BUCKET) is missing or invalid, DELETE /account answers 500 with
 //   a fixed code before it changes anything; every other route keeps working.
+//   Without the deletion log bucket a contributor's withdrawal (DELETE
+//   /contributions/{id}, consent false) is 500 the same way.
 //
 // - PICTURES_BUCKET: the pictures bucket (`cupmark-catalogue-pictures-<stage>`,
 //   M7-T104; ADR 0072 option A2), holding the small copies of CoffeeDB

@@ -9,16 +9,24 @@ import { CorruptItemError } from './errors.ts';
 import { beanMetaKey } from './keys.ts';
 import { blockedAmong } from './moderation-read.ts';
 import { BeanItem, beanOf } from './repository-schemas.ts';
+import { getItem } from './repository-core.ts';
+
+/** How long a warm function answers from the list it read: an unpublish or a block shows within this time. */
+export const PUBLISHED_LIST_TTL_MS = 60_000;
 
 export class CuratedBrowseStore {
   readonly #client: DynamoDBDocumentClient;
   readonly #table: string;
   readonly #curated: CuratedStore;
 
-  public constructor(options: { readonly client: DynamoDBDocumentClient; readonly tableName: string }) {
+  readonly #now: () => number;
+  #cached: { readonly beans: readonly Bean[]; readonly readAt: number } | undefined;
+
+  public constructor(options: { readonly client: DynamoDBDocumentClient; readonly tableName: string; readonly now?: () => number }) {
+    this.#now = options.now ?? Date.now;
     this.#client = options.client;
     this.#table = options.tableName;
-    this.#curated = new CuratedStore(options);
+    this.#curated = new CuratedStore({ client: options.client, tableName: options.tableName });
   }
 
   public getMaker(makerId: string): Promise<MakerRecord | undefined> {
@@ -29,13 +37,32 @@ export class CuratedBrowseStore {
     return this.#curated.getEntry(beanId);
   }
 
+  /** The name of the bean's published group, also of a blocked bean; undefined without one. Not cached. */
+  public async publishedName(beanId: string): Promise<string | undefined> {
+    const key = beanMetaKey(beanId);
+    const item = await getItem({ client: this.#client, table: this.#table, now: () => new Date(this.#now()) }, key);
+    if (item === undefined) return undefined;
+    const parsed = BeanItem.safeParse(item);
+    if (!parsed.success || parsed.data.pk !== key.pk) throw new CorruptItemError('stored bean is invalid');
+    return beanOf(parsed.data).bean.curated?.name;
+  }
+
   /**
    * Every bean with a published curated entry that a person can put on a bag. The entry partition only says which beans to
    * read: what is listed is the published group on the bean, never the draft, which may have been saved with another name or
    * maker since the publish. Left out: a rejected or draft bean, a bean of a catalogue coffee (no curated group there,
    * ADR 0061) and a blocked bean, which takes no new shelf entry. A hidden bean stays.
+   * Kept in memory for PUBLISHED_LIST_TTL_MS; a failed read is not kept.
    */
-  public async listPublishedBeans(): Promise<Bean[]> {
+  public async listPublishedBeans(): Promise<readonly Bean[]> {
+    const readAt = this.#now();
+    if (this.#cached === undefined || readAt - this.#cached.readAt >= PUBLISHED_LIST_TTL_MS) {
+      this.#cached = { beans: await this.#readPublishedBeans(), readAt };
+    }
+    return this.#cached.beans;
+  }
+
+  async #readPublishedBeans(): Promise<Bean[]> {
     const ids = (await this.#curated.listAllEntries()).filter((entry) => entry.publishedRevision !== undefined).map((entry) => entry.beanId);
     const options = { client: this.#client, table: this.#table, sleep: (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms)) };
     const beans: Bean[] = [];

@@ -25,7 +25,7 @@ import { Construct } from 'constructs';
 import { NAME_PREFIX, REGION } from './config.ts';
 import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
-import { REVIEW_QUEUE_INDEX } from './data.ts';
+import { CONTRIBUTION_PHOTO_PREFIX, LABEL_PHOTO_PREFIX, REVIEW_QUEUE_INDEX } from './data.ts';
 import { cupmarkFunction } from './functions.ts';
 import { CupmarkAdminCapture } from './admin-capture.ts';
 import { CATALOGUE_IMAGE_PREFIX } from './api.ts';
@@ -81,7 +81,7 @@ export const ADMIN_READ_LEADING_KEYS: readonly string[] = [
   'TUTORIAL_UPLOAD#*',
   'USER#*',
 ];
-/** The one S3 action of the admin read role (ADR 0092 point 5, ADR 0118 point 11; docs/05): a read of one object, on `tutorial/*` and `catalogue/*` only. */
+/** The one S3 action of the admin read role (docs/05): a read of one object, on `tutorial/*`, `catalogue/*`, `contributions/*` and `labels/*` only. */
 export const ADMIN_READ_PHOTO_ACTIONS = ['s3:GetObject'] as const;
 
 /**
@@ -111,6 +111,11 @@ export const ADMIN_READ_ROUTES: readonly string[] = [
   '/admin/coffees',
   '/admin/curated_makers',
   '/admin/curated_entries',
+  // ADR 0069: the contributors' submissions, the label photos' review queue and the accounts with the contributor role.
+  '/admin/contributions',
+  '/admin/unverified_beans',
+  '/admin/contributors',
+  '/admin/contributors/{contributor_code}',
 ];
 
 export interface AdminLimits {
@@ -253,8 +258,14 @@ export class CupmarkAdmin extends Construct {
           actions: [...ADMIN_READ_PHOTO_ACTIONS],
           resources: [data.photoBucket.arnForObjects(`${TUTORIAL_PHOTO_PREFIX}*`)],
         }),
+        // The photos an admin reviews (GET /admin/photos/{photo_id}): a submission's and an unverified bean's label photos.
+        new iam.PolicyStatement({
+          sid: 'ReviewPhotos',
+          actions: [...ADMIN_READ_PHOTO_ACTIONS],
+          resources: [CONTRIBUTION_PHOTO_PREFIX, LABEL_PHOTO_PREFIX].map((p) => data.photoBucket.arnForObjects(`${p}*`)),
+        }),
         // The pictures of the coffee list (ADR 0118 point 11): curated pictures, Open Food Facts copies and the capture fallback,
-        // all of which every user of the app may fetch. No grant on `contributions/` or `labels/` (M8-T15).
+        // all of which every user of the app may fetch.
         new iam.PolicyStatement({
           sid: 'CataloguePictures',
           actions: [...ADMIN_READ_PHOTO_ACTIONS],

@@ -40,7 +40,7 @@ const contributorRoutesTable: RouteDef[] = [
     handle: async ({ event, user, deps }) => {
       const input = parseJsonBody(event, ContributorConsentSchema);
       if (input === undefined) return BAD_REQUEST;
-      return run(() => attempt(() => putContributorConsent(deps.contributors, user, input), deps.retryDelayMs ?? jitteredDelay));
+      return run(() => attempt(() => putContributorConsent(deps.contributors, user, input, (deps.now ?? defaultNow)()), deps.retryDelayMs ?? jitteredDelay));
     },
   },
   {
@@ -99,7 +99,7 @@ const contributorRoutesTable: RouteDef[] = [
     operation: 'deleteContribution',
     guard: 'bare',
     rateLimited: true,
-    handle: async ({ user, params, deps }) => guarded(() => deleteContribution(deps.contributors, user, params.contribution_id ?? '')),
+    handle: async ({ user, params, deps }) => guarded(() => deleteContribution(deps.contributors, user, params.contribution_id ?? '', (deps.now ?? defaultNow)())),
   },
   {
     method: 'POST',

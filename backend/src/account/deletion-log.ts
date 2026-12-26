@@ -1,10 +1,15 @@
-// The deletion log (task M1-T6; ADR 0017, point 4; D11). One object per
-// account deletion, `entries/<ulid>.json` in the bucket DELETION_LOG_BUCKET
-// (`cupmark-<stage>-deletion-log-<account>`), holding ids only:
-// `{ "sub", "photo_ids", "deleted_at" }`, `contribution_ids` when the account
-// had submissions of a trusted contributor, and `contributor_code` when it had
-// a contributor code, with or without submissions (ADR 0069 point 8). Every
-// restore from point-in-time recovery or a weekly export re-applies these
+// The deletion log (task M1-T6; ADR 0017, point 4 and Addendum; D11). One object
+// per deletion, `entries/<ulid>.json` in the bucket DELETION_LOG_BUCKET
+// (`cupmark-<stage>-deletion-log-<account>`), holding ids only. Two kinds:
+// - an account deletion: `{ "sub", "photo_ids", "deleted_at" }`,
+//   `contribution_ids` when the account had submissions of a trusted
+//   contributor, and `contributor_code` when it had a contributor code, with or
+//   without submissions (ADR 0069 point 8);
+// - a withdrawal by an account that stays: `{ "kind": "contribution_withdrawal",
+//   "sub", "contribution_ids", "deleted_at" }`, and for a withdrawal of the
+//   publication consent also `consent_withdrawn: true` and `contributor_code`.
+//   A replay must never delete the account for such an entry.
+// Every restore from point-in-time recovery or a weekly export re-applies these
 // entries before the restored data is used (M5 restore drill).
 //
 // - The bucket lives outside the table, so a table restore cannot lose it.
@@ -31,8 +36,24 @@ export class InvalidDeletionLogEntryError extends Error {
   public override readonly name = 'InvalidDeletionLogEntryError';
 }
 
-/** One entry, exactly as stored. */
-export interface DeletionLogEntry {
+export const WITHDRAWAL_KIND = 'contribution_withdrawal';
+
+/** One entry, exactly as stored. Only a withdrawal has a `kind`. */
+export type DeletionLogEntry = AccountDeletionEntry | WithdrawalEntry;
+
+export interface WithdrawalEntry {
+  readonly kind: typeof WITHDRAWAL_KIND;
+  readonly sub: string;
+  /** The withdrawn submissions; empty when the consent was withdrawn and there were none. */
+  readonly contribution_ids: readonly string[];
+  readonly deleted_at: string;
+  /** Set, with the code, when the publication consent was withdrawn. */
+  readonly consent_withdrawn?: true;
+  readonly contributor_code?: string;
+}
+
+export interface AccountDeletionEntry {
+  readonly kind?: never;
   readonly sub: string;
   readonly photo_ids: readonly string[];
   readonly deleted_at: string;
@@ -61,15 +82,27 @@ export function deletionLogKey(entryId: string): string {
 
 /** The entry's JSON, after checking that it holds ids and a timestamp only. */
 export function deletionLogBody(entry: DeletionLogEntry): string {
-  if (!SUB.test(entry.sub) || !FIXED_WIDTH_UTC.test(entry.deleted_at) || ![...entry.photo_ids, ...(entry.contribution_ids ?? [])].every((id) => IdSchema.safeParse(id).success) || (entry.contributor_code !== undefined && !ContributorCodeSchema.safeParse(entry.contributor_code).success)) {
+  const ids = [...(entry.kind === undefined ? entry.photo_ids : []), ...(entry.contribution_ids ?? [])];
+  if (!SUB.test(entry.sub) || !FIXED_WIDTH_UTC.test(entry.deleted_at) || !ids.every((id) => IdSchema.safeParse(id).success) || (entry.contributor_code !== undefined && !ContributorCodeSchema.safeParse(entry.contributor_code).success)) {
     throw new InvalidDeletionLogEntryError('a deletion log entry holds ids and a timestamp only');
+  }
+  const code = entry.contributor_code === undefined ? {} : { contributor_code: entry.contributor_code };
+  if (entry.kind !== undefined) {
+    return JSON.stringify({
+      kind: WITHDRAWAL_KIND,
+      sub: entry.sub,
+      contribution_ids: [...entry.contribution_ids],
+      deleted_at: entry.deleted_at,
+      ...(entry.consent_withdrawn === true ? { consent_withdrawn: true } : {}),
+      ...code,
+    });
   }
   return JSON.stringify({
     sub: entry.sub,
     photo_ids: [...entry.photo_ids],
     deleted_at: entry.deleted_at,
     ...(entry.contribution_ids === undefined ? {} : { contribution_ids: [...entry.contribution_ids] }),
-    ...(entry.contributor_code === undefined ? {} : { contributor_code: entry.contributor_code }),
+    ...code,
   });
 }
 
