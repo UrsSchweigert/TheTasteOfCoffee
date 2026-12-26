@@ -23313,6 +23313,42 @@
         }
       }
     },
+    "whats_new.r93.line1" : {
+      "comment" : "What's new, release 93.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Tüte ohne Barcode? Wenn unsere Kaffee-Datenbank sie kennt, kannst du jetzt Rösterei und Kaffee auswählen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A bag without a barcode? When our own coffee database has it, you can now pick the roaster and the coffee."
+          }
+        }
+      }
+    },
+    "whats_new.r93.line2" : {
+      "comment" : "What's new, release 93.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einen Kaffee aus unserer Datenbank auszuwählen ist für alle kostenlos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picking a coffee from our database is free for everyone."
+          }
+        }
+      }
+    },
     "whats_new.title" : {
       "comment" : "Title of the screen that says what is new after an update (M7-T136).",
       "extractionState" : "manual",
