@@ -7,7 +7,7 @@ import { CorruptItemError, InvalidValuesError, WriteConflictError } from './erro
 import { lookupCounterKey, openFoodFactsCacheKey, utcOf } from './keys.ts';
 import type { Key } from './keys.ts';
 import { epochSeconds, failedConditions, getItem, isConditionFailure, rethrowConflict, storedItem, transactAs, validValues } from './repository-core.ts';
-import type { RepoContext } from './repository-core.ts';
+import type { RepoContext, TableContext } from './repository-core.ts';
 import { OpenFoodFactsCacheItem } from './repository-schemas.ts';
 import { ITEM_TYPE, LOOKUP_COUNTER_TTL_SECONDS, OPEN_FOOD_FACTS_MISS_TTL_SECONDS } from './repository-types.ts';
 import type { OpenFoodFactsCacheEntry } from './repository-types.ts';
@@ -94,7 +94,7 @@ export async function countLookup(ctx: RepoContext, user: UserId, cap: number): 
  * up (nothing is written then). `expires_at` is the start of the day plus
  * LOOKUP_COUNTER_TTL_SECONDS.
  */
-export async function countDaily(ctx: RepoContext, user: UserId, key: Key, day: string, attribute: string, type: string, cap: number): Promise<boolean> {
+export async function countDaily(ctx: TableContext, user: UserId, key: Key, day: string, attribute: string, type: string, cap: number): Promise<boolean> {
   if (cap === 0) return false;
   const expiresAt = epochSeconds(new Date(`${day}T00:00:00.000Z`)) + LOOKUP_COUNTER_TTL_SECONDS;
   try {

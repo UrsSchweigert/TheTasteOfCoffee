@@ -66,7 +66,7 @@ describe('the admin read code', () => {
     expect(text).toMatch(/method === 'GET'/);
     const contract = readFileSync(join(SRC, '..', '..', 'contracts', 'admin.openapi.yaml'), 'utf8');
     const ids = [...text.matchAll(/operation: '(admin[A-Za-z]+)'/g)].map((match) => match[1]);
-    expect(ids.length).toBe(18);
+    expect(ids.length).toBe(20);
     // The session list is gone with the review (ADR 0117).
     expect(text).not.toMatch(/coach_sessions|CoachSession/i);
     for (const id of ids) {

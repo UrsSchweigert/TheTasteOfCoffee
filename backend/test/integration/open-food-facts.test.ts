@@ -31,6 +31,7 @@ import type { RequestOptions } from '../api/helpers.ts';
 import { jpegWithMetadata } from '../images/jpeg-fixtures.ts';
 import { connectDynamoDbLocal, createTestTable, deleteTestTable } from './dynamodb-local.ts';
 import { FakeReviewRecords } from '../coach/fake-review.ts';
+import { contributorDeps } from '../api/contributor-support.ts';
 
 const local = await connectDynamoDbLocal();
 
@@ -233,7 +234,7 @@ describe.skipIf(!local.reachable)('Open Food Facts cache and lookup cap on Dynam
       const signer = testSigner();
       const api = createApi({
         store: new Repository({ client: documentClient, tableName }),
-        coachReview: new FakeReviewRecords(),
+        coachReview: new FakeReviewRecords(), contributors: contributorDeps(),
         cursorSigner: () => Promise.resolve(signer),
         openFoodFacts: { client: createOpenFoodFactsClient({ contact: 'operator@example.org', fetch }), dailyCap: 5 },
         catalogueImages,
@@ -382,7 +383,7 @@ describe.skipIf(!local.reachable)('Open Food Facts cache and lookup cap on Dynam
       const signer = testSigner();
       api = createApi({
         store: new Repository({ client: documentClient, tableName }),
-        coachReview: new FakeReviewRecords(),
+        coachReview: new FakeReviewRecords(), contributors: contributorDeps(),
         cursorSigner: () => Promise.resolve(signer),
         openFoodFacts: { client: createOpenFoodFactsClient({ contact: 'operator@example.org', fetch }), dailyCap: 5 },
         log: (entry) => logs.push(entry),

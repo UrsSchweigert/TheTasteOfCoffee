@@ -12,13 +12,14 @@ import { apiEvent } from '../api/helpers.ts';
 import type { RequestOptions } from '../api/helpers.ts';
 import { FakeReviewRecords } from '../coach/fake-review.ts';
 import { ALICE, BOB, BEAN, LAYOUTS, OTHER_BEAN, brewCount, brewOf, harness, itemsOf, putBrew, setBrewCount, shelfEntry } from './brew-layouts-support.ts';
+import { contributorDeps } from '../api/contributor-support.ts';
 
 const AT_OLD = '2026-11-25T07:00:00.000Z';
 const AT_NEW = '2026-11-28T09:30:00.000Z';
 
 function setup(layout: (typeof LAYOUTS)[number]) {
   const h = harness(layout);
-  const api = createApi({ store: h.repo, coachReview: new FakeReviewRecords(), cursorSigner: () => Promise.resolve(new CursorSigner(Buffer.alloc(32, 7))), log: () => undefined });
+  const api = createApi({ store: h.repo, coachReview: new FakeReviewRecords(), contributors: contributorDeps(), cursorSigner: () => Promise.resolve(new CursorSigner(Buffer.alloc(32, 7))), log: () => undefined });
   const call = async (method: string, path: string, options: RequestOptions = {}): Promise<{ status: number; body: unknown }> => {
     const result = await api(apiEvent(method, path, options));
     return { status: result.statusCode ?? 0, body: result.body === undefined ? undefined : (JSON.parse(result.body) as unknown) };

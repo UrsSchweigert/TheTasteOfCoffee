@@ -20,6 +20,7 @@ import { ALICE_SUB, BOB_SUB, apiEvent, testSigner } from '../api/helpers.ts';
 import { ConditionTable } from '../repository/condition-table.ts';
 import { SHOP_PATH, fullShopRequest, shopReply } from './abuse-support.ts';
 import { GOOD_TEXT_EN, answerText, captureOutput, espressoRequest, goodAnswer, testConfig } from './support.ts';
+import { contributorDeps } from '../api/contributor-support.ts';
 
 const TABLE = 'cupmark-test-main';
 const T0 = Date.parse('2026-12-14T10:00:00.000Z');
@@ -83,7 +84,7 @@ function world(options: { log?: boolean } = {}) {
   const signer = testSigner();
   const appApi = createApi({
     store: repository,
-    coachReview: reviewStore,
+    coachReview: reviewStore, contributors: contributorDeps(),
     cursorSigner: () => Promise.resolve(signer),
     accountDeletion: { ...(photoStore === undefined ? {} : { photos: photoStore }), ...(logStore === undefined ? {} : { deletionLog: logStore }), ...(users === undefined ? {} : { users }) },
     now,
@@ -244,7 +245,7 @@ describe('deletion of the records (M15-T19)', () => {
     // The API function with a review store whose first deletion fails.
     const broken = createApi({
       store: new Repository({ client: w.table.client, tableName: TABLE, now: w.now }),
-      coachReview: { deleteAllOf: () => (fail ? Promise.reject(Object.assign(new Error('x'), { name: 'DeletionIncompleteError' })) : w.reviewStore.deleteAllOf(ALICE)) },
+      coachReview: { deleteAllOf: () => (fail ? Promise.reject(Object.assign(new Error('x'), { name: 'DeletionIncompleteError' })) : w.reviewStore.deleteAllOf(ALICE)) }, contributors: contributorDeps(),
       cursorSigner: () => Promise.resolve(testSigner()),
       accountDeletion: {
         photos: s3PhotoDeletionStore(new VersionedBucket(PHOTO_BUCKET).client, PHOTO_BUCKET) ?? fail_(),

@@ -338,6 +338,7 @@ const WRITE_CASES: readonly WriteCase[] = [
   { operation: 'createRecipe', method: 'POST', path: () => '/recipes', json: () => recipeBody() },
   { operation: 'replaceRecipe', method: 'PUT', path: (ids) => `/recipes/${ids.recipe}`, json: () => recipeBody({ dose_dg: 180 }) },
   { operation: 'deleteRecipe', method: 'DELETE', path: (ids) => `/recipes/${ids.recipe}` },
+  { operation: 'putContributorConsent', method: 'PUT', path: () => '/contributor/consent', json: () => ({ publication_consent: false }) },
   { operation: 'putProfile', method: 'PUT', path: () => '/profile', json: () => PROFILE },
   { operation: 'createBean', method: 'POST', path: () => '/beans', json: () => beanBody({ barcode: EAN13 }) },
   { operation: 'createLabelPhotoUpload', method: 'POST', path: () => `/beans/${BEAN}/label_photos` },
@@ -434,6 +435,7 @@ describe('the tombstone guard: every write of a deleted account is 401, and noth
     const ids = await seed(h);
     fetched.length = 0;
     h.store.tombstones.set(userPk(ALICE), { deletedAt: h.store.now.toISOString(), expiresAt: Math.floor(h.store.now.getTime() / 1000) + 60, photoIds: new Set(), logged: true });
+    h.contributorTable.put({ pk: `DELETED#${ALICE_SUB}`, sk: 'META', expires_at: Math.floor(h.store.now.getTime() / 1000) + 60 });
     const before = state(h.store);
     const response = await h.call(write.method, write.path(ids), write.json === undefined ? {} : { json: write.json(ids) });
     expect(response.status).toBe(401);

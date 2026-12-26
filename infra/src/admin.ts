@@ -72,6 +72,7 @@ export const ADMIN_READ_LEADING_KEYS: readonly string[] = [
   'CDB#COFFEE#*',
   'CONFIG#*',
   'CONTRIBUTION#*',
+  'CONTRIBUTOR#*',
   'CURATED_ENTRIES*',
   'CURATED_MAKERS*',
   'DELETED#*',

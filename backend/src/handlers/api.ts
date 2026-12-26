@@ -59,6 +59,7 @@ import type { PictureServiceOptions } from '../pictures/service.ts';
 import { s3PictureStorage } from '../pictures/store.ts';
 import { CoachReviewRepository } from '../repository/coach-review-repository.ts';
 import { CoffeeDbStore } from '../repository/coffeedb-store.ts';
+import { ContributorStore } from '../repository/contributor-store.ts';
 import { AggregateRepository, AuditRepository, Repository, SubscriptionRepository } from '../repository/index.ts';
 
 type Api = (event: APIGatewayProxyEventV2WithJWTAuthorizer) => Promise<APIGatewayProxyStructuredResultV2>;
@@ -187,6 +188,8 @@ function build(overrides: PictureOverrides): Api | undefined {
     accountDeletion: accountDeletion(s3, ssm),
     // The coach's session records: deleted on a review flag turned off and on account deletion (M15-T19).
     coachReview: new CoachReviewRepository({ client, tableName }),
+    // Trusted contributors (ADR 0069): the code, role, consent and submissions.
+    contributors: { store: new ContributorStore({ client, tableName }) },
     // The sharing switch (ADR 0102): on only for exactly `on`; a failed read is told apart from off and answers 503.
     sharingState: sharingSwitchCachedReading({ parameterName: process.env[SHARING_SWITCH_PARAMETER_ENV], client: ssm }),
   });

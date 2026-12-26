@@ -11,6 +11,7 @@ import { ALICE_SUB, BOB_SUB, apiEvent, brewBody, shelfBody, testSigner } from '.
 import type { RequestOptions } from '../api/helpers.ts';
 import { FakeReviewRecords } from '../coach/fake-review.ts';
 import { connectDynamoDbLocal, createTestTable, deleteTestTable } from './dynamodb-local.ts';
+import { contributorDeps } from '../api/contributor-support.ts';
 
 const local = await connectDynamoDbLocal();
 
@@ -46,7 +47,7 @@ describe.skipIf(!local.reachable)('moving a brew to another bag on DynamoDB Loca
     beanA = (await repository.createBean({ vocabularyVersion: 1, openFoodFactsMatch: false, pickedAttributes: {} })).bean.bean_id;
     beanB = BeanSchema.parse((await repository.createBean({ vocabularyVersion: 1, openFoodFactsMatch: false, pickedAttributes: {} })).bean).bean_id;
     const signer = testSigner();
-    api = createApi({ store: repository, coachReview: new FakeReviewRecords(), cursorSigner: () => Promise.resolve(signer), log: () => undefined });
+    api = createApi({ store: repository, coachReview: new FakeReviewRecords(), contributors: contributorDeps(), cursorSigner: () => Promise.resolve(signer), log: () => undefined });
   });
 
   afterAll(async () => {

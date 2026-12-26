@@ -18,6 +18,7 @@ import { contains, jpegWithMetadata, minimalJpeg } from '../images/jpeg-fixtures
 import { ALICE_SUB, BOB_SUB, apiEvent, beanBody, harness } from './helpers.ts';
 import type { Harness } from './helpers.ts';
 import { FakeReviewRecords } from '../coach/fake-review.ts';
+import { contributorDeps } from './contributor-support.ts';
 
 const CONTACT = 'operator@example.org';
 const EAN13 = '4006381333931';
@@ -251,7 +252,7 @@ describe('GET /catalogue_images/{image_id}', () => {
 
   /** The router's raw result: a 200 body is base64, not JSON, so Harness.call cannot parse it. */
   const serve = (h: Setup, id: string, sub = BOB_SUB): Promise<ApiResult> =>
-    createApi({ store: h.store, cursorSigner: () => Promise.resolve(h.signer), catalogueImages: h.images, coachReview: new FakeReviewRecords(), log: () => undefined })(
+    createApi({ store: h.store, cursorSigner: () => Promise.resolve(h.signer), catalogueImages: h.images, coachReview: new FakeReviewRecords(), contributors: contributorDeps(), log: () => undefined })(
       apiEvent('GET', `/catalogue_images/${id}`, { sub }),
     );
 

@@ -8,6 +8,7 @@ import type { LogEntry } from '../../src/api/router.ts';
 import { FakeReviewRecords } from '../coach/fake-review.ts';
 import { FakeStore } from './fake-store.ts';
 import { ALICE_SUB, BEAN, apiEvent, entitled, harness, testSigner } from './helpers.ts';
+import { contributorDeps } from './contributor-support.ts';
 
 const ID = '01JDQ8Z6V3W4X5Y6Z7A8B9C0DF';
 
@@ -60,7 +61,7 @@ describe('a request that matches no route is 404 with no body, before any token 
   });
 
   it('a malformed event (no path, no method, no request context) is 404, never a throw', async () => {
-    const api = createApi({ store: new FakeStore(), cursorSigner: () => Promise.resolve(testSigner()), log: () => undefined, coachReview: new FakeReviewRecords() });
+    const api = createApi({ store: new FakeStore(), cursorSigner: () => Promise.resolve(testSigner()), log: () => undefined, coachReview: new FakeReviewRecords(), contributors: contributorDeps() });
     const base = apiEvent('GET', '/shelf');
     for (const event of [
       { ...base, rawPath: undefined },

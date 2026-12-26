@@ -16,6 +16,7 @@ import { apiEvent, brewBody, shelfBody, testSigner, withField } from '../api/hel
 import type { RequestOptions } from '../api/helpers.ts';
 import { connectDynamoDbLocal, createTestTable, deleteTestTable } from './dynamodb-local.ts';
 import { FakeReviewRecords } from '../coach/fake-review.ts';
+import { contributorDeps } from '../api/contributor-support.ts';
 
 const local = await connectDynamoDbLocal();
 
@@ -52,7 +53,7 @@ describe.skipIf(!local.reachable)('GET /beans/{bean_id}/community on DynamoDB Lo
     const signer = testSigner();
     api = createApi({
       store: repository,
-      coachReview: new FakeReviewRecords(),
+      coachReview: new FakeReviewRecords(), contributors: contributorDeps(),
       aggregates: new AggregateRepository({ client: documentClient, tableName, now }),
       cursorSigner: () => Promise.resolve(signer),
       log: (entry) => logs.push(entry),

@@ -10,6 +10,7 @@ import { FakeReviewRecords } from '../coach/fake-review.ts';
 import { ConditionTable } from '../repository/condition-table.ts';
 import { ALICE_SUB, BEAN, BOB_SUB, apiEvent, beanBody, brewBody, recipeBody, shelfBody, testSigner } from './helpers.ts';
 import type { RequestOptions } from './helpers.ts';
+import { contributorDeps } from './contributor-support.ts';
 
 const START = Date.parse('2026-12-01T12:00:00.000Z');
 const MINUTE = 60_000;
@@ -39,7 +40,7 @@ function setup(): {
     store: repo,
     cursorSigner: () => Promise.resolve(signer),
     log: (entry) => logs.push(entry),
-    coachReview: new FakeReviewRecords(),
+    coachReview: new FakeReviewRecords(), contributors: contributorDeps(),
     now: () => new Date(clock.ms),
     retryDelayMs: () => 0,
   });

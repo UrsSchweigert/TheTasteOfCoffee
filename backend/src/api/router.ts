@@ -16,10 +16,10 @@
 // Apple's signature is the check).
 //
 // The routes themselves are in routes/, one module per group (user-resources, beans, catalogue, photos,
-// community, placement, subscription, coach; the feedback route is in feedback.ts); this file holds the
+// community, placement, subscription, coach, contributor; the feedback route is in feedback.ts); this file holds the
 // dependencies, the account group (profile, export, account deletion: the one place that knows the coach review
 // port) and the assembly of the table. Order of the table: shelf, brews, recipes, beans, catalogue, photos, account,
-// community, feedback, placement, subscription, coach.
+// community, feedback, placement, subscription, coach, contributor.
 //
 // The route shape, the one matcher and the input guards (`guard: 'bare' | 'no_query'`) are in
 // route-table.ts, shared with the admin routers; a route's `path` is its contract template.
@@ -72,6 +72,8 @@
 //
 // GET /catalogue_daily, "New today" (catalogue-daily.ts, ADR 0073): paid, the
 // same up to three coffees for every caller on a UTC day; the caller is not read.
+//
+// The trusted contributor routes (routes/contributor.ts, ADR 0069): GET /contributor and PUT /contributor/consent.
 //
 // The AI coach: POST /coach/explanations, POST /coach/shop_explanations and GET /coach/status (coach/api.ts, ADR 0078), paid and
 // trial, with consent; refusals carry a CoachError body. Their log line adds the outcome code, the token counts
@@ -136,6 +138,8 @@ import { beanRoutes } from './routes/beans.ts';
 import { catalogueRoutes } from './routes/catalogue.ts';
 import { coachRoutes } from './routes/coach.ts';
 import { communityRoutes, rankingRoutes, shelfCommunityRoutes } from './routes/community.ts';
+import { contributorRoutes } from './routes/contributor.ts';
+import type { ContributorDependencies } from './contributor.ts';
 import type { ShelfCommunityReader } from './shelf-community.ts';
 import { BAD_REQUEST, NOT_FOUND, WRITE_ATTEMPTS, attempt, defaultNow, failed, jitteredDelay, run } from './routes/kit.ts';
 import type { Outcome, RouteDef } from './routes/kit.ts';
@@ -206,6 +210,11 @@ export interface ApiDependencies {
    * `consent.coach_review` to false and on DELETE /account. Required: an unwired store would silently skip a deletion.
    */
   readonly coachReview: CoachReviewRecords;
+  /**
+   * The trusted contributor state and submissions (ADR 0060, ADR 0069). Required: DELETE /account and GET /export
+   * reach it, and an unwired store would silently skip a deletion.
+   */
+  readonly contributors: ContributorDependencies;
   /**
    * The sharing switch (ADR 0102 point 8): true while the new sharing rule applies. Absent, or false: PUT and GET
    * /profile behave as before, with no `sharing` object and no refusal of an opt-out. The reader fails closed (a
@@ -472,6 +481,7 @@ export const ROUTES: readonly Route[] = ([
   ...placementRoutes(),
   ...subscriptionRoutes(),
   ...coachRoutes(),
+  ...contributorRoutes(),
 ] satisfies RouteDef[]).map(withSegments);
 
 const matchRoute = routeMatcher(ROUTES, APP_PART);

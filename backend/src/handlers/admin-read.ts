@@ -18,6 +18,7 @@ import { createAdminReadApi } from '../admin/read-api.ts';
 import { adminPhotoStoreFromEnvironment } from '../images/admin-photo-store.ts';
 import { AdminCoffeesReader } from '../repository/admin-coffees-read.ts';
 import { AdminRepository } from '../repository/admin-repository.ts';
+import { ContributorStore } from '../repository/contributor-store.ts';
 import { CuratedStore } from '../repository/curated-store.ts';
 import { hasUploadedTutorialPhoto } from '../repository/tutorial-photo-read.ts';
 import { listUnverifiedBeans } from '../repository/unverified-beans-read.ts';
@@ -50,6 +51,7 @@ function build(): typeof api {
       findPhoto: (photoId) => curated.findPhoto(photoId),
       listUnverifiedBeans: (options) => listUnverifiedBeans(client, tableName, options),
     },
+    contributors: new ContributorStore({ client, tableName }),
     coffees: new AdminCoffeesReader({ client, tableName }),
     photos: adminPhotoStoreFromEnvironment(process.env.PHOTO_BUCKET),
     // Tutorial photos of the operator, draft or published (M10-T16): a read of the upload item only.

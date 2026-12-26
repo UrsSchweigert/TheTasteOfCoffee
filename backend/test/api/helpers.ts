@@ -10,6 +10,8 @@ import type { ApiDependencies, LogEntry } from '../../src/api/router.ts';
 import { userPk } from '../../src/repository/index.ts';
 import { FakeReviewRecords } from '../coach/fake-review.ts';
 import { verifiedUserId } from '../events.ts';
+import type { CuratedTable } from '../repository/curated-table.ts';
+import { contributorDeps } from './contributor-support.ts';
 import { FakeStore } from './fake-store.ts';
 
 export const ALICE_SUB = '3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718';
@@ -70,6 +72,8 @@ export interface Harness {
   readonly store: FakeStore;
   readonly logs: LogEntry[];
   readonly signer: CursorSigner;
+  /** The table behind the default contributor store. */
+  readonly contributorTable: CuratedTable;
   call(method: string, path: string, options?: RequestOptions): Promise<Response>;
 }
 
@@ -83,11 +87,13 @@ export function harness(overrides: Partial<Omit<ApiDependencies, 'store'>> & { s
   store.beans.add(BEAN);
   const signer = testSigner();
   const logs: LogEntry[] = [];
+  const contributors = contributorDeps({ now: () => store.now });
   const api = createApi({
     store,
     cursorSigner: () => Promise.resolve(signer),
     log: (entry) => logs.push(entry),
     coachReview: new FakeReviewRecords(),
+    contributors,
     // A fixed day inside the trial a write starts on the fake store's clock, and after the dates the bodies use, so no
     // result changes with the calendar.
     now: () => new Date(store.now.getTime() + 15 * 24 * 60 * 60 * 1000),
@@ -97,6 +103,7 @@ export function harness(overrides: Partial<Omit<ApiDependencies, 'store'>> & { s
     store,
     logs,
     signer,
+    contributorTable: contributors.table,
     async call(method, path, options) {
       const result = await api(apiEvent(method, path, options));
       const status = result.statusCode ?? 0;

@@ -129,7 +129,6 @@ describe('the guard of every route', () => {
       ['/admin/placements', 'PUT'],
       ['/admin/placements/', 'GET'],
       ['/admin/brands', 'GET'],
-      ['/admin/contributors', 'GET'],
       ['/feedback', 'GET'],
       ['/profile', 'GET'],
     ] as const) {

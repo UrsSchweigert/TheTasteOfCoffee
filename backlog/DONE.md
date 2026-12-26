@@ -4962,6 +4962,20 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - Tests: `backend/test/admin/curated-pictures.test.ts` with the fakes of `backend/test/s3-fakes.ts`.
 - note (2026-12-09, backend-engineer, branch `task/m8-t11-curated-pictures`): built, waits for review. `AdminWriteRepository` takes `pictures` (read plus `putCuratedPicture`); `#entryPlan` checks the source at dry run and confirm, `#applyPlan` copies before the transaction. `jpegDimensions` in `images/jpeg.ts`. Judgement calls: (1) a photo over the 1 MB catalogue limit, not a JPEG of the accepted kind, or over the 4 MB admin read limit is 409 as well; (2) an unreferenced copy can remain if the transaction then loses a race (no delete grant in `catalogue/`); (3) no contract change (the 404 and 409 were already in `admin.openapi.yaml`); (4) the account-deletion line stays with M8-T13; (5) infra: the admin write function needs `PutObject` on `catalogue/*` (M8-T15). The old test that `picture_photo_id` is 400 was replaced.
 
+### M8-T12 Backend: trusted contributor code and role
+- status: done
+- owner: backend-engineer
+- batch: backend-1
+- depends: M8-T1, M4-T37
+- implements: ADR 0060 (to settle: how a user is named to the operator, consent); CLAUDE.md invariant 3; M8-T1's ADR
+- acceptance:
+  - Each account gets a code on its first `GET /contributor` (ADR 0069 point 4; never the user id, an email or a name). The route returns the caller's own code, role and consent state; the user id comes from the token only (test: ids in the body, path or query are ignored).
+  - `GET /admin/contributors/{contributor_code}` answers one code's role and consent state (404 for an unknown code). Admin routes give and take back the role by code, dry run then confirm, with an audit record naming the admin and the account (`AUDIT_SUBJECT#`) (test). No app route can change the role (test over every app route).
+  - The contributor's consent to publication is stored and withdrawn as M8-T1 settles; it never covers ratings or private notes (ADR 0060).
+  - Taking back the role stops new submissions at once (test with M8-T13's route once it exists; until then a repository test).
+  - Tests: `backend/test/api/contributor.test.ts`, `backend/test/admin/contributor-role.test.ts`. docs/05 Data model updated.
+- note (2026-12-26, backend-engineer, branch `task/M8-T12-contributors`): built, waits for review. `repository/contributor-store.ts`, `api/contributor.ts`, `api/routes/contributor.ts`; admin routes in `admin/read-api.ts` and `admin/write-api.ts`. `PUT /contributor/consent` also makes the code if there is none (the answer must hold one). Deleting submissions on withdrawal, the export rows and the account deletion are M8-T13; infra is M8-T15.
+
 ### M8-T19 iOS: types, store and sync for curated entries
 - status: done (unit tests run on the Mac)
 - owner: ios-engineer (the stronger model, as store and sync tasks are)
