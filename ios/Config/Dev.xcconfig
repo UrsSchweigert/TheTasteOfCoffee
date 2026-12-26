@@ -32,6 +32,6 @@ CUPMARK_PRIVACY_URL = https:/$()/mokiva.de/privacy/
 // so they never point to a page that does not exist.
 CUPMARK_EXPLAINER_VIDEO_URL =
 
-// The App Store id of the app (M4-T58): digits only, or empty. Empty until the app has an App Store page: the "Rate"
-// row in Settings is then hidden, so it never points to a page that does not exist.
-CUPMARK_APP_STORE_ID =
+// The App Store id of the app (M4-T58), public: digits only. It gives the "Rate" row in Settings its address; without
+// it the row is hidden.
+CUPMARK_APP_STORE_ID = 6839166156

@@ -3711,6 +3711,24 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - The function that deletes accounts gets `ssm:GetParameter` on `/cupmark/<stage>/apple-sign-in-key` only and the key id, team id and client id it needs; a template test pins the statement and that no other function gains it. `cdk synth` and `npm test` in `infra/` pass.
 - note (2026-12-24): the API role has `ssm:GetParameter` on the key parameter only; the permissions boundary already allows it, no policy file changed.
 
+### M6-T8 iOS: the version number of the first store release
+- status: done (2026-12-26: the owner chose 1.0; every `MARKETING_VERSION` is 1.0, pinned by `scripts/ios-project.test.mjs`)
+- owner: ios-engineer
+- depends: none
+- needs: human (owner): name the version (the project says 0.1.0; 1.0 is the usual first release).
+- implements: M6 scope (App Store listing)
+- acceptance:
+  - Every `MARKETING_VERSION` of the project is the chosen value and a script test fails if they differ; What's new and `scripts/check-whats-new.mjs` still pass.
+
+### M6-T9 iOS: the App Store id
+- status: done (2026-12-26: the owner gave the id; set in both `Config/*.xcconfig`, tests in `AppReviewTests` and `scripts/ios-api.test.mjs`)
+- owner: ios-engineer
+- depends: none
+- needs: human (owner): the app's numeric Apple ID from App Store Connect (not a secret).
+- implements: M4-T58
+- acceptance:
+  - `CUPMARK_APP_STORE_ID` in the configuration that the store build uses holds the digits; a test shows that `AppReview` builds the review address from the built value and the "Rate" row is shown.
+
 ## M7 CoffeeDB catalogue
 
 ### M7-T1 ADR: CoffeeDB as a second catalogue source

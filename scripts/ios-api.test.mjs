@@ -410,7 +410,7 @@ const LEGAL_SETTINGS = {
   // M2-T124: the explainer video, empty until the owner has published it.
   CupmarkExplainerVideoURL: 'CUPMARK_EXPLAINER_VIDEO_URL',
 };
-// M4-T58: the App Store id of the "Rate" row in Settings, digits or empty (empty until the app has an App Store page).
+// The App Store id of the "Rate" row in Settings (public).
 const APP_STORE_SETTINGS = {
   CupmarkAppStoreID: 'CUPMARK_APP_STORE_ID',
 };
@@ -420,7 +420,7 @@ test('stage config: Dev and Prod xcconfigs set every value, in eu-central-1, wit
     const settings = readXcconfig(file);
     // M4-T22: the two page addresses of the paywall: the companion site's pages, or empty.
     assert.deepEqual(Object.keys(settings).sort(), [...Object.values(STAGE_SETTINGS), ...Object.values(LEGAL_SETTINGS), ...Object.values(APP_STORE_SETTINGS)].sort(), file);
-    assert.match(settings.CUPMARK_APP_STORE_ID, /^[0-9]*$/, `${file}: the App Store id is digits or empty`);
+    assert.equal(settings.CUPMARK_APP_STORE_ID, '6839166156', `${file}: the App Store id`);
     for (const name of Object.values(LEGAL_SETTINGS)) {
       assert.ok(settings[name] === '' || /^https:\/\/[^\s/]+(\/\S*)?$/.test(settings[name]), `${file}: ${name} is empty or an https address`);
     }

@@ -31,7 +31,7 @@ final class RateAndRailUITests: XCTestCase {
         XCTAssertTrue(opened.label.hasPrefix("https://apps.apple.com/app/id"), opened.label)
     }
 
-    /// Without an App Store id (the build settings today) the row is not shown.
+    /// Without an App Store id the row is not shown.
     @MainActor
     func testWithoutAnAppStoreIDThereIsNoRateRow() throws {
         let app = UITestKit.launch(screen: "settings")
