@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.58.0
+  version: 0.58.1
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). Since 0.47.0 (ADR 0109, the tenth free-text
     exception) the question of CoachBrewStepRequest is the one more typed request text, marked
@@ -476,8 +476,9 @@ paths:
         everyone. No request field besides the paging cursor. Each list has
         a server id, a title and a short blurb (operator text, the fourth
         exception of invariant 1, response only, plain text), the number of
-        coffees and a free flag: the newest list is free and the others are
-        for subscribers, the server decides. editorial is always true: a
+        coffees and a free flag: the newest published list that still has a
+        coffee to show is free and the others are for subscribers, the server
+        decides. A list whose coffees are all gone is left out. editorial is always true: a
         list is the operator's pick, never a result of ratings. No score,
         rater count, average, rank or ordering by ratings exists on a list or
         a coffee in it. An empty page when nothing is published.
@@ -513,7 +514,8 @@ paths:
         0083 points c and j, ADR 0046, ADR 0093): a caller whose entitlement
         is not trial or subscribed gets 403 entitlement_required, no body,
         for a list whose free flag is false, and the ids of the one free list
-        (the newest published) for everyone. The server decides; the app's own
+        (the newest published list that still has a coffee to show) for
+        everyone. The server decides; the app's own
         gating is never the only check. 404 is checked before the
         entitlement.
       parameters:

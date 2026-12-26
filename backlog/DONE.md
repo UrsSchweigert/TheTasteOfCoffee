@@ -6295,6 +6295,16 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - A phone-first "Lists" view: create, reorder and publish a list; the title and blurb are the only typed inputs of the view, in one named file allowed in the check script by the owner's answer of M12-T3 (otherwise the task keeps them out); the coffee picker is the existing catalogue search; the dry run and confirmation dialog as in the other views. Vitest with jsdom; the page loads no external script. Not deployed.
 - note: done 2026-12-26, not deployed. "Lists" behind More (`admin/src/views/lists.ts`, `admin/test/lists.test.ts`). The two typed inputs are in `admin/src/views/list-fields.ts`; the register already held the admin entry (`editorial_list_text_admin_write`; its `files` name Swift files only), and `admin/test/built-page.test.ts` now allows that file and reads every folder of `admin/src`. The picker is a maker select and a coffee select over `GET /admin/coffees` (the page has no typed search). Coffees that are no longer listable are worked out on the page from that answer with the server's rule; no contract change. "Reorder" is the coffees within a list: lists are ordered by publish time and no route changes that.
 
+### M12-T34 iOS: curated lists in Explore
+- status: done
+- done (2026-12-26): built on `task/M12-T34-lists-ios` (What's new release 95); the reviewer checks before merge. "Picks" is the last section of Explore; 2 taps from the shelf to a list (Community, the list), plus scrolling; 3 to a coffee. Also corrects the list descriptions of both contracts (app 0.58.1, admin 0.21.1). The phone check is the owner's (M12-T33 device batch).
+- owner: ios-engineer
+- batch: lists
+- depends: M12-T31, M12-T33, M12-T19
+- implements: ADR from M12-T17 point (j)
+- acceptance:
+  - A "Picks" section in Explore: list rows with the tag "Editorial" on each; a list opens to its coffees (the normal coffee page); a locked list shows the paywall for a free person, the free list opens; no score, rater count or rank on a list row; strings en and de. Tests: model tests for the free and locked rules; UI test with a fake lists answer. Mac: the `ios` job and the touched UI tests.
+
 ## M13 Roaster outreach research
 
 ### M7-T108 iOS: a bag with a coffee picture looks like that bag everywhere, "New today" included

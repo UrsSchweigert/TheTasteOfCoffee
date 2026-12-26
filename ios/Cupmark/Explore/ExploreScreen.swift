@@ -12,6 +12,9 @@ struct ExploreScreen: View {
     /// "Beans like yours": the model, and where its bags and roaster reads come from (nil: the section is absent).
     @State private var similar = SimilarCoffeesModel()
     let similarSource: SimilarCoffeesSource?
+    /// The editorial lists ("Picks"); no reader, no section.
+    @State private var picks = EditorialListsModel()
+    let listReader: (any EditorialListReading)?
     /// The pictures of the cards (curated, else the stored Open Food Facts one); nil draws the stock bag.
     let pictures: CataloguePictureLoader?
     /// Counts the reasons to read again besides a new choice (an entitlement change, Try Again): part of the task's
@@ -21,9 +24,10 @@ struct ExploreScreen: View {
     @Environment(\.locale) private var locale
     @Environment(\.sharingMode) private var sharingMode
 
-    init(reader: (any ExploreReading)?, names: ExploreNames, pictures: CataloguePictureLoader? = nil, similar: SimilarCoffeesSource? = nil, vocabulary: VocabularyStore, language: VocabularyLanguage) {
+    init(reader: (any ExploreReading)?, names: ExploreNames, pictures: CataloguePictureLoader? = nil, similar: SimilarCoffeesSource? = nil, lists: (any EditorialListReading)? = nil, vocabulary: VocabularyStore, language: VocabularyLanguage) {
         self.pictures = pictures
         similarSource = similar
+        listReader = lists
         self.vocabulary = vocabulary
         self.language = language
         _rankings = State(initialValue: ExploreRankingsModel(reader: reader, names: names))
@@ -47,6 +51,8 @@ struct ExploreScreen: View {
                 }
                 notesSection
             }
+            // Editorial, not community numbers: shown in local-only mode too, after the rankings (ADR 0108 point 3).
+            PicksSection(model: picks)
         }
         .listSectionSpacing(.compact)
         .marbleScreen()
@@ -58,6 +64,9 @@ struct ExploreScreen: View {
         }
         .task(id: reloads) {
             await loadSimilar()
+        }
+        .task(id: reloads) {
+            await loadPicks()
         }
         .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification)) { _ in
             reloads += 1
@@ -75,6 +84,14 @@ struct ExploreScreen: View {
         }
         let shelf = similarSource.bags()
         await similar.load(entitlement: known, bags: shelf.bags, roasterNames: shelf.roasterNames, read: similarSource.read, session: similarSource.session)
+    }
+
+    private func loadPicks() async {
+        let known = await entitlementProvider?.current()
+        guard !Task.isCancelled else {
+            return
+        }
+        await picks.load(entitlement: known, reader: listReader)
     }
 
     private func reload() async {

@@ -901,6 +901,12 @@ enum L10n {
     static var pendingBeansSkipHint: LocalizedStringKey { "pending_beans.skip.hint" }
     static var pendingBeansTitle: LocalizedStringKey { "pending_beans.title" }
     static var pickListRecent: LocalizedStringKey { "pick_list.recent" }
+    static var picksEditorial: LocalizedStringKey { "picks.editorial" }
+    static var picksListFailed: LocalizedStringKey { "picks.list.failed" }
+    static var picksListGone: LocalizedStringKey { "picks.list.gone" }
+    static var picksListLocked: LocalizedStringKey { "picks.list.locked" }
+    static var picksLocked: LocalizedStringKey { "picks.locked" }
+    static var picksTitle: LocalizedStringKey { "picks.title" }
     static var placeClose: LocalizedStringKey { "place.close" }
     static var placeOpenMaps: LocalizedStringKey { "place.open_maps" }
     static var placeSheetTitle: LocalizedStringKey { "place.sheet.title" }
@@ -1568,5 +1574,7 @@ enum L10n {
     static var whatsNewR93Line2: LocalizedStringKey { "whats_new.r93.line2" }
     static var whatsNewR94Line1: LocalizedStringKey { "whats_new.r94.line1" }
     static var whatsNewR94Line2: LocalizedStringKey { "whats_new.r94.line2" }
+    static var whatsNewR95Line1: LocalizedStringKey { "whats_new.r95.line1" }
+    static var whatsNewR95Line2: LocalizedStringKey { "whats_new.r95.line2" }
     static var whatsNewTitle: LocalizedStringKey { "whats_new.title" }
 }

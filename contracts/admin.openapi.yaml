@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.21.0
+  version: 0.21.1
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -103,7 +103,8 @@ paths:
       description: >-
         Since 0.16.0 (M12-T30). Every list the operator made, with its title,
         blurb, ordered bean ids, whether it is published and whether it is
-        the free one. The app reads only the published ones through GET
+        the free one (the newest published list that still has a coffee to
+        show). The app reads only the published ones through GET
         /lists.
       responses:
         '200':
@@ -1375,8 +1376,9 @@ paths:
       summary: Publish or unpublish an editorial list, confirmed by a dry run.
       description: >-
         Since 0.16.0 (M12-T30). A change to the state the list already has
-        changes nothing and is 400. The newest published list is the free
-        one. The audit record is editorial_list_published or
+        changes nothing and is 400, and so is publishing a list with no
+        listable coffee. The newest published list that still has a coffee to
+        show is the free one. The audit record is editorial_list_published or
         editorial_list_unpublished.
       requestBody:
         required: true
@@ -3636,7 +3638,7 @@ components:
         published:
           type: boolean
         free:
-          description: True for the newest published list, the one that is free.
+          description: True for the newest published list that still has a coffee to show, the one that is free.
           type: boolean
 
     EditorialListAdminPage:

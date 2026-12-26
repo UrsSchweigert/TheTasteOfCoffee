@@ -422,6 +422,8 @@ final class UITestHarness {
                 exploreScreen(seeded: seeded, client: client, vocabulary: vocabulary, language: language)
             } bean: { route in
                 ExploreBeanScreen(route: route, reader: client, names: self.exploreNames, vocabulary: vocabulary, language: language)
+            } list: { route in
+                EditorialListScreen(route: route, reader: client, beans: client, names: self.exploreNames, vocabulary: vocabulary, language: language)
             }
         case .beanRating:
             UITestBeanRatingScreen(vocabulary: vocabulary, language: language)
@@ -434,6 +436,7 @@ final class UITestHarness {
         ExploreScreen(
             reader: client,
             names: exploreNames,
+            lists: client,
             vocabulary: vocabulary,
             language: language
         )
@@ -442,17 +445,19 @@ final class UITestHarness {
 
 /// The Explore launch: its screen in a stack, and the bean page of the first fixture bean on top when the launch asks for
 /// it (`UITestLawyerPreview.exploreBeanArgument`), so a test can look at the bean page without going through a ranking.
-private struct UITestExploreHost<Root: View, Bean: View>: View {
+private struct UITestExploreHost<Root: View, Bean: View, Picks: View>: View {
     let opensBean: Bool
     @ViewBuilder let root: Root
     @ViewBuilder let bean: (ExploreBeanRoute) -> Bean
-    @State private var path: [ExploreBeanRoute]
+    @ViewBuilder let list: (EditorialListRoute) -> Picks
+    @State private var path = NavigationPath()
 
-    init(opensBean: Bool, @ViewBuilder root: () -> Root, @ViewBuilder bean: @escaping (ExploreBeanRoute) -> Bean) {
+    init(opensBean: Bool, @ViewBuilder root: () -> Root, @ViewBuilder bean: @escaping (ExploreBeanRoute) -> Bean, @ViewBuilder list: @escaping (EditorialListRoute) -> Picks) {
         self.opensBean = opensBean
         self.root = root()
         self.bean = bean
-        _path = State(initialValue: opensBean ? [ExploreBeanRoute(beanID: UITestFixtures.describedBeanID)] : [])
+        self.list = list
+        _path = State(initialValue: opensBean ? NavigationPath([ExploreBeanRoute(beanID: UITestFixtures.describedBeanID)]) : NavigationPath())
     }
 
     var body: some View {
@@ -460,6 +465,9 @@ private struct UITestExploreHost<Root: View, Bean: View>: View {
             root
                 .navigationDestination(for: ExploreBeanRoute.self) { route in
                     bean(route)
+                }
+                .navigationDestination(for: EditorialListRoute.self) { route in
+                    list(route)
                 }
         }
     }

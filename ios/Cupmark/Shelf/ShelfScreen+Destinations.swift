@@ -58,6 +58,7 @@ extension ShelfScreen {
                 names: exploreNames,
                 pictures: apiClient.map { client in store.catalogueSession.pictures(reading: client) },
                 similar: .live(store: store, client: apiClient),
+                lists: apiClient,
                 vocabulary: vocabulary,
                 language: language
             )
@@ -110,6 +111,9 @@ extension ShelfScreen {
                 // The day ended while the card was open, or the answer is gone: one line instead of an empty page.
                 NewTodayGoneScreen()
             }
+        }
+        .navigationDestination(for: EditorialListRoute.self) { route in
+            EditorialListScreen(route: route, reader: apiClient, beans: apiClient, names: exploreNames, vocabulary: vocabulary, language: language)
         }
         .navigationDestination(for: ExploreBeanRoute.self) { route in
             ExploreBeanScreen(

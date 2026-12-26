@@ -8893,6 +8893,114 @@
         }
       }
     },
+    "picks.editorial" : {
+      "comment" : "Tag on an editorial list: chosen by the editors, not a community ranking.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redaktion"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editorial"
+          }
+        }
+      }
+    },
+    "picks.list.failed" : {
+      "comment" : "Editorial list, the read failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste konnte nicht geladen werden. Prüfe die Verbindung und versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not load the list. Check the connection and try again."
+          }
+        }
+      }
+    },
+    "picks.list.gone" : {
+      "comment" : "Editorial list that was taken down.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Liste gibt es nicht mehr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This list is no longer available."
+          }
+        }
+      }
+    },
+    "picks.list.locked" : {
+      "comment" : "Editorial list the server refuses without a subscription; opens the paywall.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ältere Listen gibt es mit einem Abo oder im Probemonat. Die neueste Liste ist frei."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Older lists come with a subscription or the trial. The newest list is free."
+          }
+        }
+      }
+    },
+    "picks.locked" : {
+      "comment" : "VoiceOver word for the lock glyph of an editorial list that needs a subscription.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesperrt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locked"
+          }
+        }
+      }
+    },
+    "picks.title" : {
+      "comment" : "Explore, section header of the editorial lists. At most 24 characters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswahl"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picks"
+          }
+        }
+      }
+    },
     "radar.label" : {
       "comment" : "VoiceOver label of the criteria diagram (M2-T181).",
       "extractionState" : "manual",
@@ -29711,6 +29819,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "If that fails at first, the app tries again after a few seconds."
+          }
+        }
+      }
+    },
+    "whats_new.r95.line1" : {
+      "comment" : "What's new, release 95.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter Entdecken gibt es jetzt die Auswahl: kurze Kaffeelisten von Mokiva Team."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explore has a new section, Picks: short lists of coffees chosen by Mokiva Team."
+          }
+        }
+      }
+    },
+    "whats_new.r95.line2" : {
+      "comment" : "What's new, release 95.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die neueste Liste ist frei. Ältere Listen gibt es mit einem Abo oder im Probemonat."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The newest list is free. Older lists come with a subscription or the trial."
           }
         }
       }

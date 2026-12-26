@@ -279,6 +279,21 @@ final class APIClient: Sendable {
         return try decode(API.RankingPage.self, from: data)
     }
 
+    // MARK: - Editorial lists (ADR 0083 point j)
+
+    /// `GET /lists`, one page, newest first. Free to read; a list's `free` flag is the server's.
+    func listEditorialLists(cursor: API.Cursor? = nil, limit: Int? = nil) async throws -> API.EditorialListPage {
+        let data = try await send(.listEditorialLists, query: try pageQuery(cursor: cursor, limit: limit))
+        return try decode(API.EditorialListPage.self, from: data)
+    }
+
+    /// `GET /lists/{list_id}`: the list's bean ids. `403` for an older list without paid access, `notFound` when it is
+    /// not published.
+    func getEditorialList(_ listID: ResourceID) async throws -> API.EditorialListCoffees {
+        let data = try await send(.getEditorialList, path: ["list_id": listID])
+        return try decode(API.EditorialListCoffees.self, from: data)
+    }
+
     // MARK: - Label photos (ADR 0016)
 
     /// `POST /beans/{bean_id}/label_photos`: a photo id and the presigned S3 POST for it.
