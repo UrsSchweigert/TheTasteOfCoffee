@@ -142,7 +142,9 @@ test('site: the home page carries the claim, the tester page invites by email', 
   // No TestFlight link exists yet: invitations go out by email, and no page carries a placeholder link.
   assert.match(read('/tester/'), /Invitations to the test go out by email/);
   assert.match(read('/de/tester/'), /Einladungen zum Test verschicken wir per E-Mail/);
-  for (const [url] of all) assert.doesNotMatch(read(url), /TESTFLIGHT-CODE|href="#"/, url);
+  // The one exception: the tester sign-up buttons say it (owner, 2026-12-27).
+  const buttons = /<a class="button[^"]*" href="\/(de\/)?tester\/">[^<]*<span class="tag">(coming soon|bald verfügbar)<\/span><\/a>/g;
+  for (const [url] of all) assert.doesNotMatch(read(url).replace(buttons, ''), /TESTFLIGHT-CODE|href="#"/, url);
 });
 
 test('site: the app is named Mokiva everywhere, offers are labelled Werbung in both languages (ADR 0113)', () => {
@@ -341,15 +343,15 @@ test('site: the legal pages say what the closed test lacks: a status sentence an
   // The coach rating replaces the session review; the minimum is five.
   assert.match(read('/privacy/'), /After a coaching conversation the app asks you whether the coach was helpful/);
   assert.match(read('/de/privacy/'), /Nach einem Coaching-Gespräch fragt dich die App, ob der Coach hilfreich war/);
-  // The home page: coffeeDB only while on, the coach card names the typed question, deals marked coming soon, no "free" tag on them.
+  // The home page: coffeeDB only while on, the coach card names the typed question, no tag on the Deals card.
   assert.match(read('/'), /Coffee data from coffeeDB is shown only while that feature is switched on\./);
   assert.match(read('/de/'), /Kaffeedaten von coffeeDB werden nur gezeigt, solange diese Funktion eingeschaltet ist\./);
   // The home page card stays short; the data detail is on the privacy page.
   assert.match(read('/'), /You agree to the AI terms before the first use and can change that in Settings\./);
   assert.match(read('/de/'), /Du stimmst den KI-Bedingungen vor der ersten Nutzung zu und kannst das in den Einstellungen ändern\./);
   assert.doesNotMatch(read('/'), /Ids and numbers \(method/);
-  assert.match(read('/'), /<h3>Deals <span class="tag">coming soon<\/span><\/h3>/);
-  assert.match(read('/de/'), /<h3>Deals <span class="tag">bald verfügbar<\/span><\/h3>/);
+  assert.match(read('/'), /<h3>Deals<\/h3>/);
+  assert.match(read('/de/'), /<h3>Deals<\/h3>/);
 });
 
 test('site: no page holds an open item, a draft marker or a TODO', () => {
@@ -506,26 +508,10 @@ test('site: the plan section lists free and subscription features, with a 30-day
   for (const w of ['Scan bags', 'Your shelf', 'Log brews', 'Rate cups', 'Recipes', 'Your own statistics', 'CSV export', 'Works offline', 'Nearby coffee shops', 'Delete your account and data in the app', 'Community numbers and rankings', 'Method breakdown and top recipes', 'Private notes']) assert.ok(home.en.includes(`<li>${w}`), w);
 });
 
-test('site: planned and unfinished features are marked coming soon / planned, honestly (backlog M10, M12)', () => {
-  const marks = { en: ['coming soon', 'planned'], de: ['bald verfügbar', 'geplant'] };
-  const counts = {};
-  for (const [lang, h] of Object.entries(home)) {
-    const personal = h.slice(h.indexOf('id="personal"'), h.indexOf('id="discover"'));
-    const cards = personal.split('<article').slice(1);
-    // M19-T46: every card is marked, whatever their number; both languages show the same number.
-    assert.ok(cards.length >= 1, `${lang}: no cards`);
-    // Every card is marked either coming soon or, when it is in the test app already, "in the test app" (release notes 34 to 36, 60).
-    const built = { en: 'in the test app', de: 'in der Test-App' }[lang];
-    for (const c of cards) assert.match(c, new RegExp(`class="tag">(${marks[lang][0]}|${built})<`));
-    assert.ok(cards.some((c) => c.includes(`class="tag">${marks[lang][0]}<`)), `${lang}: the coach and the widget are not built, so some card stays marked coming soon`);
-    const learn = h.slice(h.indexOf('id="learn"'), h.indexOf('id="community"'));
-    assert.match(learn, new RegExp(`class="tag">${built}<`));
-    const discover = h.slice(h.indexOf('id="discover"'), h.indexOf('id="plans"'));
-    const planned = (discover.match(new RegExp(`class="tag">(${marks[lang][0]}|${marks[lang][1]})<`, 'g')) || []).length;
-    assert.ok(planned >= 1, `${lang}: the discover section marks nothing as planned`);
-    counts[lang] = [cards.length, planned];
-  }
-  assert.deepEqual(counts.en, counts.de, 'the marks are the same in both languages');
+test('site: no page labels a feature as coming soon or as part of a test app (owner, 2026-12-27)', () => {
+  // The one exception: the tester sign-up buttons say it (owner, 2026-12-27).
+  const buttons = /<a class="button[^"]*" href="\/(de\/)?tester\/">[^<]*<span class="tag">(coming soon|bald verfügbar)<\/span><\/a>/g;
+  for (const [url] of all) assert.doesNotMatch(read(url).replace(buttons, ''), /test app|Test-App|coming soon|bald verfügbar|kommt bald|kommen bald|class="tag">(planned|geplant)</i, url);
 });
 
 test('site: no store button and no dead link until a store link exists; the primary call to action is the tester page', () => {
@@ -720,7 +706,9 @@ test('site: the offers page is honest in both languages: Deals marked Werbung, n
   assert.match(en, /never in widgets or notifications/);
   assert.match(de, /nie in Widgets oder Benachrichtigungen/);
   // No page claims a setting named Offers (the app has none).
-  for (const [url] of all) assert.doesNotMatch(read(url), /setting named|Einstellung namens/, url);
+  // The one exception: the tester sign-up buttons say it (owner, 2026-12-27).
+  const buttons = /<a class="button[^"]*" href="\/(de\/)?tester\/">[^<]*<span class="tag">(coming soon|bald verfügbar)<\/span><\/a>/g;
+  for (const [url] of all) assert.doesNotMatch(read(url).replace(buttons, ''), /setting named|Einstellung namens/, url);
   // Offers are off until switched on (owner, 2026-12-21): the pages that explain offers say so.
   for (const [url] of all) {
     if (/privacy|terms/.test(url)) continue; // the legal pages are checked on their own

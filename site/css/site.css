@@ -104,6 +104,7 @@ dd { margin: .2rem 0 0; }
 
 /* Marks */
 .tag { display: inline-block; font-size: .75rem; font-weight: 700; letter-spacing: .02em; color: var(--amber); border: 1px solid currentColor; border-radius: 999px; padding: 0 .55rem; vertical-align: middle; white-space: nowrap; }
+a.button .tag { color: inherit; margin-left: .5rem; }
 .draft { background: var(--surface); border-left: 4px solid var(--amber); border-radius: 0 8px 8px 0; padding: .6rem 1rem; margin: 1rem 0; }
 .todo { background: #fff3b0; color: #3a2e00; padding: 0 .3rem; border-radius: 4px; font-weight: 600; }
 
