@@ -126,7 +126,7 @@ Added 2026-12-19. Nothing is switched on before the answers (M12-T4); the offers
 
 ### B. App Privacy answers and privacy manifest: re-check before the switch is turned on
 
-The current manifest (`ios/Cupmark/PrivacyInfo.xcprivacy`) declares tracking off, no tracking domains and three collected types (User ID, Other User Content, Photos or Videos, each linked, app functionality only). Re-check each line against the build that ships the offers.
+The current manifest (`ios/Cupmark/PrivacyInfo.xcprivacy`) declares what the list in `docs/design/app-privacy-answers.md` says (a test keeps them equal; tracking off, no tracking domains). Re-check each line against the build that ships the offers.
 
 - **Tracking: expected "No".** Nothing is passed to anyone: the app opens the redirect in Safari, and Awin or the shop see the person's browser, not our app or our data. No tracking prompt is expected. `NSPrivacyTracking` stays false; `NSPrivacyTrackingDomains` stays empty (the app itself does not contact the network's host; the browser does).
 - **No new data type collected: expected.** No new field about the person is sent. Check where the "Show offers" switch is kept: on the phone only means nothing to declare; if it goes to the server it is a setting linked to the account and the answer must say so.
