@@ -549,17 +549,16 @@ test('site: the former owner open items are closed: contact email, no store link
 });
 
 test('site: no picture of the site shows the former working name (checked by hand, recorded here)', () => {
-  // A screenshot cannot be searched for text in a unit test. The shelf shots (2026-12-14) were cropped from y=180 to y=1660
-  // of the 1320x2868 original: from the title row with the Mokiva name to below "More Artisans", above the Community shelf,
-  // whose stub test names include the former working name. The other shots were read as images and show only Mokiva,
-  // pick-list texts and the made-up bags of scripts/marketing/bags/. This test pins the crop: a shelf shot is 660 wide and
-  // at most 750 high, so a taller shot, which would include the Community shelf, fails.
+  // A screenshot cannot be searched for text in a unit test. The shelf shots (2026-12-27) show the whole 1320x2868
+  // title screen at half size. They were read as images and show only Mokiva, the app's own labels and the made-up bags
+  // of scripts/marketing/bags/: the Community block is a single row, with no stub names. This test pins the size, so a
+  // replaced shot is noticed and read again.
   for (const lang of ['en', 'de']) {
     const b = readFileSync(join(site, 'assets', 'shots', `shelf-${lang}.webp`));
     const w = b.readUInt16LE(26) & 0x3fff;
     const h = b.readUInt16LE(28) & 0x3fff;
     assert.equal(w, 660);
-    assert.ok(h <= 750, `shelf-${lang}.webp is ${h} px high`);
+    assert.equal(h, 1434, `shelf-${lang}.webp is ${h} px high`);
   }
 });
 
