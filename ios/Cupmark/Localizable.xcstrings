@@ -29956,13 +29956,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Datenschutzangaben, die in der App stecken, sind aktualisiert: Sie nennen jetzt auch Käufe, Feedback und Fehlerprotokolle."
+            "value" : "Die Datenschutzangaben, die in der App stecken, sind aktualisiert: Sie nennen jetzt auch Käufe, Feedback und Serverprotokolle."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The privacy details built into the app are up to date: they now also name purchases, feedback and error logs."
+            "value" : "The privacy details built into the app are up to date: they now also name purchases, feedback and server logs."
           }
         }
       }

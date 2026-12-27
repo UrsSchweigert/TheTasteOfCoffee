@@ -398,6 +398,7 @@ Order: M6-T4 (contract, done), M6-T5 and M6-T6 (backend, infra), then the iOS ta
 - acceptance:
   - Deleting the account asks Apple for an authorization and sends the code with the deletion request; tests with a fake authorizer show the code sent, and that a cancelled or failed Apple sheet follows the ADR's rule.
   - The unit tests, the deletion UI test and the smoke set pass; the PR carries a What's new entry.
+  - `docs/design/app-privacy-answers.md` table 1a is updated: the deletion request then carries Apple's one-time code (machine data).
 
 ### M6-T3 iOS: a store build has no hidden test tools
 - status: blocked (2026-12-25: the guard is built and the tools are gone; needs a decision, see needs)
