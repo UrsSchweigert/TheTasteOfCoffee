@@ -3729,6 +3729,16 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - acceptance:
   - `CUPMARK_APP_STORE_ID` in the configuration that the store build uses holds the digits; a test shows that `AppReview` builds the review address from the built value and the "Rate" row is shown.
 
+### M6-T10 iOS: the privacy manifest matches the submitted build
+- status: done (2026-12-27: list, manifest and script test `scripts/privacy-manifest.test.mjs`; the owner and lawyer confirmation of `needs` is still open and tracked with M20-T13 and M4-T30)
+- owner: ios-engineer
+- depends: M4-T29, M6-T3, M6-T7
+- needs: human (owner and lawyer): confirm the App Privacy answers in App Store Connect against the list (with M20-T13 and M4-T30; not a second gate).
+- implements: M4-T29; `docs/design/privacy-lawyer-checklist.md`
+- acceptance:
+  - A list in `docs/design/` names every data type the store build sends (read from `contracts/openapi.yaml`, including purchases, feedback, the coach question and the coach rating reason) with its App Privacy answer, and every required-reason API the app uses.
+  - A test fails if `PrivacyInfo.xcprivacy` and that list differ.
+
 ## M7 CoffeeDB catalogue
 
 ### M7-T1 ADR: CoffeeDB as a second catalogue source
