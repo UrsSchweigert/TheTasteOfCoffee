@@ -1,6 +1,6 @@
 # App Privacy answers for App Store Connect (draft)
 
-Status: draft of 2026-12-26 for the owner and the lawyer. Not legal advice, not yet checked by a lawyer. Based on the code in this repository on that day. The live settings in AWS and App Store Connect were not looked at.
+Status: draft of 2026-12-27 for the owner and the lawyer. Not legal advice, not yet checked by a lawyer. Based on the code in this repository on that day. The live settings in AWS and App Store Connect were not looked at.
 
 Apple's rules: <https://developer.apple.com/app-store/app-privacy-details/> (read 2026-12-26). In short:
 
@@ -15,14 +15,17 @@ Apple's rules: <https://developer.apple.com/app-store/app-privacy-details/> (rea
 First question, "Do you or your third-party partners collect data from this app?": **Yes**.
 Tracking: **No** for every row.
 
-| Apple category: type | Purposes | Linked to the user | Tracking | What it is in Mokiva |
-|---|---|---|---|---|
-| Identifiers: **User ID** | App Functionality | Yes | No | The account id from Sign in with Apple (no name, no email) |
-| User Content: **Photos or Videos** | App Functionality | Yes | No | Label photos taken while describing a coffee |
-| User Content: **Other User Content** | App Functionality | Yes | No | Shelf, brews, ratings, recipes, bean descriptions (picks and barcode), settings and consent choices, language |
-| User Content: **Customer Support** | App Functionality | Yes | No | The feedback message, with topic, optional score and app version |
-| Purchases: **Purchase History** | App Functionality | Yes | No | The signed subscription transaction: product, expiry, refund date, Apple's transaction id |
-| Diagnostics: **Other Diagnostic Data** (recommended, see question 1) | App Functionality | No | No | Server log line per request: operation, result, random request number, error code; kept 2 weeks |
+`ios/Cupmark/PrivacyInfo.xcprivacy` says the same as the next table and the table in 1b. `scripts/privacy-manifest.test.mjs` fails when they differ, so change both in one commit.
+
+<!-- checked: data-types -->
+| Apple category: type | Manifest key (after `NSPrivacyCollectedDataType`) | Purposes | Linked to the user | Tracking | What it is in Mokiva |
+|---|---|---|---|---|---|
+| Identifiers: **User ID** | `UserID` | App Functionality | Yes | No | The account id from Sign in with Apple (no name, no email) |
+| User Content: **Photos or Videos** | `PhotosorVideos` | App Functionality | Yes | No | Label photos taken while describing a coffee |
+| User Content: **Other User Content** | `OtherUserContent` | App Functionality | Yes | No | Shelf, brews, ratings, recipes, bean descriptions (picks and barcode), settings and consent choices, language |
+| User Content: **Customer Support** | `CustomerSupport` | App Functionality | Yes | No | The feedback message, with topic, optional score and app version |
+| Purchases: **Purchase History** | `PurchaseHistory` | App Functionality | Yes | No | The signed subscription transaction: product, expiry, refund date, Apple's transaction id |
+| Diagnostics: **Other Diagnostic Data** (recommended, see question 1) | `OtherDiagnosticData` | App Functionality | No | No | Server log line per request: operation, result, random request number, error code; kept 2 weeks |
 
 Notes:
 
@@ -30,6 +33,60 @@ Notes:
 - Label photos of coffees that were verified stay in the shared catalogue until 90 days after verification, also if the account is deleted earlier; the link to the person is removed.
 - "Linked: No" for the server log line does not mean no linked records are kept: the audit trail (export, deletion, consent withdrawal; 24 months) and the deletion log (400 days) hold the account id. User ID covers them.
 - A new bean in the shared catalogue is stored without a user id. The person's shelf entry points to it, so the row above stays "linked".
+
+### 1a. What the app sends, route by route
+
+Read from `contracts/openapi.yaml`. The test fails when a route that writes (POST, PUT or DELETE) has no row here, or when a row marked "launch" names a data type that is not in the table above. Every request also carries the sign-in token (User ID) and causes the server log line (Other Diagnostic Data). "Type" uses the manifest key.
+
+<!-- checked: routes -->
+| Route (operationId) | What leaves the phone | Type | When |
+|---|---|---|---|
+| `lookupBarcode` | A scanned barcode | Not collected | launch |
+| `lookupOpenFoodFacts` | A scanned barcode; our server asks Open Food Facts | Not collected | launch |
+| `createBean` | Picked characteristics, barcode, coffee id | `OtherUserContent` | launch |
+| `createShelfEntry` | Bag: coffee, dates, size, price band, own characteristics | `OtherUserContent` | launch |
+| `replaceShelfEntry` | The same, changed | `OtherUserContent` | launch |
+| `deleteShelfEntry` | The id of a bag | `OtherUserContent` | launch |
+| `createBrew` | Brew: time, settings, rating | `OtherUserContent` | launch |
+| `replaceBrew` | The same, changed | `OtherUserContent` | launch |
+| `deleteBrew` | The id of a brew | `OtherUserContent` | launch |
+| `createRecipe` | Recipe settings | `OtherUserContent` | launch |
+| `replaceRecipe` | The same, changed | `OtherUserContent` | launch |
+| `deleteRecipe` | The id of a recipe | `OtherUserContent` | launch |
+| `putProfile` | Language and consent choices | `OtherUserContent` | launch |
+| `createLabelPhotoUpload` | The coffee id; the photo then goes straight to our storage | `PhotosorVideos` | launch |
+| `completeLabelPhoto` | The id of the uploaded photo | `PhotosorVideos` | launch |
+| `postSubscriptionTransaction` | StoreKit's signed transaction | `PurchaseHistory` | launch |
+| `postFeedback` | Feedback message (typed), topic, score, app version | `CustomerSupport` | launch |
+| `deleteAccount` | The request to delete (no Apple code yet, M6-T7) | Not collected | launch |
+| `postAppleNotification` | Nothing from the app: Apple calls our server about subscriptions | `PurchaseHistory` | launch (Apple, not the app) |
+| `postCoachExplanation` | Recipe numbers, taste readings, ids | Not collected (question 7) | coach switch |
+| `postCoachShopExplanation` | Scanned candidates and taste as ids and numbers | Not collected (question 7) | coach switch |
+| `postCoachBrewStep` | The **typed coach question**, recipe numbers, the sealed memory of the step | Not collected (question 7) | coach switch |
+| `postCoachRating` | Rating and the **typed reason** after "not helpful"; stored 12 months with the account | `OtherUserContent` (add Analytics) | coach switch |
+| `putCatalogueCoffeeLookResult` | Coffee id and whether its bag picture works; stored without the person, plus a daily count per account | `OtherUserContent` | CoffeeDB switch |
+| `putContributorConsent` | Yes or no to publication | `OtherUserContent` | contributor row (M6-T12) |
+| `createContribution` | **Typed** coffee and maker name, picks, barcode | `OtherUserContent` | contributor row (M6-T12) |
+| `createContributionPhotoUpload` | Photos of the bag | `PhotosorVideos` | contributor row (M6-T12) |
+| `deleteContribution` | The id of a submission | `OtherUserContent` | contributor row (M6-T12) |
+| `postPlacementEvents` | Placement and event ids, no user data stored | Not sent: counting consent is always "not asked" | not sent by the app |
+
+Sign-in goes to Cognito (Apple's `openid` scope only) and purchases to Apple; neither is a route of this API. The app has no App Attest code, so no device identifier is sent for it. If it is added, check this list again.
+
+### 1b. Required-reason APIs
+
+The test scans the Swift code of the app for all five of Apple's categories and compares the result with this table and the manifest. The app has one target and no third-party packages.
+
+<!-- checked: required-reason-apis -->
+| Category (after `NSPrivacyAccessedAPICategory`) | Reason | Where the app uses it |
+|---|---|---|
+| `FileTimestamp` | `C617.1` (files in the app's own container) | Picture caches and label photo files: `CatalogueImageCache`, `CatalogueBagLookCache`, `LabelPhotoFileStore` |
+| `SystemBootTime` | `35F9.1` (time between events in the app) | `BagFigure`: spacing of the bag animations (`systemUptime`); never sent |
+| `UserDefaults` | `CA92.1` (the app's own settings) | Settings and small on-phone memories; the files are listed in `scripts/ios-project.test.mjs` |
+| `DiskSpace` | Not used | No free or total space call |
+| `ActiveKeyboards` | Not used | No list of keyboards is read |
+
+`ContinuousClock` (brew timer, Home loading) is not on Apple's list.
 
 ## 2. Answered "not collected"
 
@@ -50,33 +107,33 @@ Notes:
 
 ## 3. Features that are off, unbuilt or dev only
 
-The server switches are created as "off" by the code. I did not read their live values.
+The server switches for the coach, CoffeeDB, offers and shelf statistics stay off in prod at launch. The code creates them as "off"; the live values were not read. A server switch can be turned on without a new app version. App Store Connect can be changed at any time too, but the manifest inside the app only changes with a new build. So before a switch is turned on: change App Store Connect, and ship a build with the new manifest (or declare the purpose already at submission; owner and lawyer decide).
 
 | Feature | In the first App Store build | If it is turned on or shipped |
 |---|---|---|
-| AI coach (server switch; paid or trial) | Off. Nothing sent | Consent and usage counters: already covered by User ID and Other User Content. Ids, numbers and typed questions go to Amazon Bedrock (EU regions) and are not stored by us, so not "collected", if AWS keeps nothing either (not verified) |
-| Coach rating and reason (comes with the coach) | Off | Stored 12 months with the account: keep **Other User Content**, add purpose **Analytics** (used to improve the coach) |
-| Three sharing boxes, offers switch, AI terms box, local-only mode (ADR 0112 to 0114) | **Not in App Store builds** (build switch is on only in debug and dev TestFlight). The App Store build has the older single sharing switch, off by default | Same data types. Choosing local-only reduces what is sent |
+| AI coach (server switch; paid or trial) | Off. Nothing sent | Consent and usage counters: already covered by User ID and Other User Content. Ids, numbers and typed questions go to Amazon Bedrock (EU regions) and are not stored by us, so not "collected", if AWS keeps nothing either (not verified). The answer for typed questions changes to Other User Content if AWS or the lawyer says otherwise |
+| Coach rating and reason (comes with the coach) | Off | Stored 12 months with the account: keep **Other User Content**, linked, add purpose **Analytics** (used to improve the coach) |
+| Screens the lawyer accepted (M6-T12): three sharing boxes, offers switch, AI terms box, local-only mode (ADR 0112 to 0114) | **Not in App Store builds yet** (build switch is on only in debug and dev TestFlight). The App Store build has the older single sharing switch, off by default | No new data type or purpose: the answers are settings (Other User Content). Local-only sends less. The offers box does not start ad counting. Item 5 in section 4 (public page) becomes true |
 | Shelf statistics for Mokiva Team (server switch) | Not calculated. The app does show the opt-in and stores the choice | Add purpose **Analytics** to Other User Content |
 | Combined numbers for talks with roasters | Preview only | Ask the lawyer whether "Other Purposes" or "Developer's Advertising or Marketing" is needed |
-| CoffeeDB screens (server switches; paid) | Off | No change: CoffeeDB receives ids and a country filter from our server, nothing about the person. We count lookups per person for about 2 days (limit) |
-| Offers, Deals, Highlights with ads | No offer list in the app. No Awin code in app or server | Likely **Usage Data: Advertising Data**, not linked, if counters are switched on. Purpose Developer's or Third-Party Advertising (lawyer). Tracking stays No as long as nothing about the person goes to Awin or a shop |
-| Contributors (own coffee database) | No screen in the app to submit; server routes exist | Typed names and photos: Other User Content and Photos, linked (already in the table) |
+| CoffeeDB screens (server switches; paid) | Off | No new type: CoffeeDB receives ids and a country filter from our server, nothing about the person. We count lookups per person for about 2 days (limit). The app also reports whether a coffee's bag picture works (`putCatalogueCoffeeLookResult`), covered by Other User Content |
+| Offers, Deals, Highlights with ads (server switch) | Off. The app calls no offer route. No Awin code in app or server | Turning the switch on changes nothing with this build. A later build with offer lists and ad counters: likely **Usage Data: Advertising Data**, not linked, purpose Developer's or Third-Party Advertising (lawyer). Tracking stays No as long as nothing about the person goes to Awin or a shop |
+| Contributors (own coffee database) | The Settings row is hidden in App Store builds | M6-T12 shows it to role holders: typed names and photos are Other User Content and Photos, linked (already in the table) |
 | Shop capture photos, admin page | Mokiva Team tool, not part of the app | Not app user data; no answer changes |
 | Tutorials from the server | Off (app uses its built-in texts) | No change: download only |
 
 In an App Store build the coach asks with the older single coach switch, not the AI terms box. Also in an App Store build, shelf, brews and ratings upload to the server whatever the single sharing switch says; the switch only controls whether they count in community numbers. The public page says that with no box ticked the app works only on your phone, which becomes true only when the new screens are on in the store build.
 
-## 4. Differences found (not fixed)
+## 4. Differences found
 
-Privacy manifest (`ios/Cupmark/PrivacyInfo.xcprivacy`) against this draft:
+Privacy manifest (`ios/Cupmark/PrivacyInfo.xcprivacy`): it matches sections 1 and 1b since M6-T10, and a test keeps it so.
 
-1. **Purchase History is missing**, although the server stores subscription data linked to the account.
-2. **Customer Support and Other Diagnostic Data are missing.** Feedback may be counted under Other User Content, which is there; then choose one way and use it in both places.
-3. **Analytics is not listed** as a purpose. Needed once coach ratings or shelf statistics are on.
-4. Tracking off, no tracking domains, User ID, Other User Content and Photos agree with this draft.
+1. Added: Purchase History.
+2. Added: Customer Support (the feedback message is declared there, not under Other User Content) and Other Diagnostic Data (not linked).
+3. **Analytics is not listed** as a purpose, on purpose: it is needed only once coach ratings or shelf statistics are on (section 3).
+4. Added: the system boot time reason (`35F9.1`), which was missing although the app reads `systemUptime`. Tracking off and no tracking domains agree.
 
-Public privacy page (`site/privacy`, version of 21 December 2026) against the code. I checked the English page only.
+Public privacy page (`site/privacy`, version of 21 December 2026) against the code, not fixed here. I checked the English page only.
 
 5. It says the released app shows **three unticked sharing boxes**, an offers switch, local-only mode and an AI terms box ("from the first release"). As coded, an App Store build shows none of these; the switch is off for App Store builds.
 6. It says **more coaching credits can be bought**. The app has only the monthly and yearly subscription products.
@@ -94,7 +151,7 @@ Public privacy page (`site/privacy`, version of 21 December 2026) against the co
 5. Do community averages (at least 5 people) need a purpose beyond App Functionality? And the roaster talks?
 6. Location: Apple Maps gets the position, and our server the ids of countries near the person. Is "not collected" right?
 7. Coach: is a typed question "not collected" if we do not store it? This depends on AWS keeping nothing, which the repository cannot prove. A person may type personal or health data despite the warning.
-8. Should the privacy manifest and the public page be changed to match before submission (items 1 to 9)?
+8. Should the public page be changed to match before submission (items 5 to 9)? Should Analytics already be declared at submission for the switches that may be turned on later?
 
 ## Appendix: evidence
 

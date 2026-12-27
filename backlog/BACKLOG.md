@@ -398,6 +398,7 @@ Order: M6-T4 (contract, done), M6-T5 and M6-T6 (backend, infra), then the iOS ta
 - acceptance:
   - Deleting the account asks Apple for an authorization and sends the code with the deletion request; tests with a fake authorizer show the code sent, and that a cancelled or failed Apple sheet follows the ADR's rule.
   - The unit tests, the deletion UI test and the smoke set pass; the PR carries a What's new entry.
+  - `docs/design/app-privacy-answers.md` table 1a is updated: the deletion request then carries Apple's one-time code (machine data).
 
 ### M6-T3 iOS: a store build has no hidden test tools
 - status: blocked (2026-12-25: the guard is built and the tools are gone; needs a decision, see needs)
@@ -419,16 +420,6 @@ Order: M6-T4 (contract, done), M6-T5 and M6-T6 (backend, infra), then the iOS ta
 - acceptance:
   - A built app's `CupmarkPrivacyURL` is the site's privacy page and `CupmarkTermsURL` its terms page, both https and different from each other; a test on the built Info.plist values (or the build script) shows it, and neither names the old page.
   - A missing or non-https value in a Release archive fails the build (test of the script), so a store build never ships rows without a link.
-
-### M6-T10 iOS: the privacy manifest matches the submitted build
-- status: todo
-- owner: ios-engineer
-- depends: M4-T29, M6-T3, M6-T7
-- needs: human (owner and lawyer): confirm the App Privacy answers in App Store Connect against the list (with M20-T13 and M4-T30; not a second gate).
-- implements: M4-T29; `docs/design/privacy-lawyer-checklist.md`
-- acceptance:
-  - A list in `docs/design/` names every data type the store build sends (read from `contracts/openapi.yaml`, including purchases, feedback, the coach question and the coach rating reason) with its App Privacy answer, and every required-reason API the app uses.
-  - A test fails if `PrivacyInfo.xcprivacy` and that list differ.
 
 ### M6-T11 Human: screenshots and listing text
 - status: blocked (owner action; after M6-T3 and M6-T8, so the screenshots show the store build's screens)
