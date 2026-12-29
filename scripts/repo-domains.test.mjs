@@ -46,6 +46,8 @@ export const ALLOWED_HOSTS = new Set([
   'appleid.apple.com',
   // Awin's public click address: the only host of a deal link the server builds (ADR 0121, contracts/admin.openapi.yaml).
   'www.awin1.com',
+  // Awin's publisher API, called by the daily scan of deals (ADR 0121 point 1).
+  'api.awin.com',
   'amazonaws.com',
   'amazoncognito.com',
   'cloudfront.net',

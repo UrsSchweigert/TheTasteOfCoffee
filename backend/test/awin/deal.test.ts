@@ -76,7 +76,7 @@ describe('drop reasons', () => {
     ['no scheme', { url: `//${SHOP}/x` }, 'not_https'],
     ['foreign host', { url: 'https://example.test/x' }, 'foreign_host'],
     ['look-alike host', { url: 'https://www.roastmarket.de.example.test/x' }, 'foreign_host'],
-    ['host without www', { url: 'https://roastmarket.de/x' }, 'foreign_host'],
+    ['host without www', { url: `https://${SHOP.slice('www.'.length)}/x` }, 'foreign_host'],
     ['credentials', { url: `https://user:pw@${SHOP}/x` }, 'bad_address'],
     ['user at a foreign host', { url: `https://${SHOP}@example.test/x` }, 'bad_address'],
     ['port', { url: `https://${SHOP}:8443/x` }, 'bad_address'],
