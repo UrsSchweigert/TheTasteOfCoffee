@@ -9,6 +9,7 @@ import {
   ACCOUNT_DELETION_PHOTO_PREFIXES,
   API_COGNITO_ACTIONS,
   CATALOGUE_IMAGE_PREFIX,
+  GO_THROTTLE,
   NOTIFICATION_THROTTLE,
   STAGE_LIMITS,
   coffeeDbKeyParameter,
@@ -45,12 +46,8 @@ interface ContractOperation {
  */
 // The curated and contributor operations are routed; what is still listed here waits for its handler.
 const CONTRACT_ONLY: string[] = [
-  // The offers, redirect and deals operations wait for M12-T81 (ADR 0121), which wires them and removes these lines;
-  // the offer for one coffee stays contract-only.
-  'GET /offers/status',
+  // The offer for one coffee has no source (ADR 0121, parked).
   'GET /beans/{bean_id}/offers',
-  'GET /go/{placement_id}',
-  'GET /deals',
 ];
 
 function contractOperations(): ContractOperation[] {
@@ -110,8 +107,8 @@ describe('the route list', () => {
     const routesOpen = API_ROUTES.filter((r) => r.auth === 'none').map(routeKey).sort();
     expect(routesOpen).toEqual(contractOpen);
     expect(routesOpen).toEqual([...UNAUTHENTICATED_ROUTES].sort());
-    // ADR 0007 (health) and ADR 0049 (App Store notifications).
-    expect(UNAUTHENTICATED_ROUTES).toEqual(['GET /health', 'POST /apple/notifications']);
+    // ADR 0007 (health), ADR 0049 (App Store notifications) and ADR 0121 (the deal redirect).
+    expect(UNAUTHENTICATED_ROUTES).toEqual(['GET /health', 'POST /apple/notifications', 'GET /go/{placement_id}']);
   });
 
   it('sends GET /health to the health function, GET /catalogue_pictures/{image_id} to the picture function and the four coach routes to the coach function and everything else to the API function', () => {
@@ -204,6 +201,7 @@ describe.each(STAGES)('stage %s', (stage) => {
     it('throttles the notifications route on its own, and leaves POST /subscription/transactions on the stage default', () => {
       const [, s] = only(template, 'AWS::ApiGatewayV2::Stage');
       expect(s.Properties.RouteSettings).toEqual({
+        'GET /go/{placement_id}': { ThrottlingRateLimit: GO_THROTTLE[stage].rate, ThrottlingBurstLimit: GO_THROTTLE[stage].burst },
         'POST /apple/notifications': {
           ThrottlingRateLimit: NOTIFICATION_THROTTLE[stage].rate,
           ThrottlingBurstLimit: NOTIFICATION_THROTTLE[stage].burst,
@@ -456,6 +454,8 @@ describe.each(STAGES)('stage %s', (stage) => {
       // ADR 0092 (M10-T18): read only (the admin tutorial role is in the admin construct, admin-tutorials.test.ts).
       [`cupmark-${stage}-tutorials-read`]: [],
       [`cupmark-${stage}-export-scheduler`]: [],
+      [`cupmark-${stage}-awin-scan`]: [],
+      [`cupmark-${stage}-awin-scheduler`]: [],
       [`cupmark-${stage}-nightly-aggregates`]: ['dynamodb:DeleteItem'],
       [`cupmark-${stage}-nightly-scheduler`]: [],
       // The dev wipe of the phones' good flags (M7-T153): DeleteItem on dev only.
@@ -489,6 +489,9 @@ describe.each(STAGES)('stage %s', (stage) => {
         SHARING_SWITCH_PARAMETER: `/cupmark/${stage}/sharing-enabled`,
         COACH_SWITCH_PARAMETER: `/cupmark/${stage}/coach-enabled`,
         CAPTURE_PICTURES_SWITCH_PARAMETER: `/cupmark/${stage}/capture-pictures-enabled`,
+        OFFERS_SWITCH_PARAMETER: `/cupmark/${stage}/offers-enabled`,
+        AWIN_MERCHANTS: stage === 'prod' ? '[]' : '[{"id":16916,"hosts":["www.roastmarket.de"]}]',
+        GO_DAILY_CAP: '1000',
         PHOTO_BUCKET: { Ref: photoBucketId },
         DELETION_LOG_BUCKET: { Ref: deletionLogBucketId },
         USER_POOL_ID: { Ref: poolId },
@@ -735,9 +738,9 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::Cognito::UserPoolDomain': 2,
         'AWS::Cognito::UserPoolClient': 2,
         'AWS::Cognito::UserPoolGroup': 1,
-        'AWS::Logs::LogGroup': 14,
-        'AWS::IAM::Role': 17,
-        'AWS::Lambda::Function': 14,
+        'AWS::Logs::LogGroup': 15,
+        'AWS::IAM::Role': 19,
+        'AWS::Lambda::Function': 15,
         // The tutorials, sharing, shelf statistics and coach switches, created off (M10-T18, ADR 0102, ADR 0086, ADR 0078).
         'AWS::SSM::Parameter': 4,
         'Custom::CupmarkAppleIdentityProvider': 1,
@@ -749,14 +752,14 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length + ADMIN_WRITE_ROUTES.length + ADMIN_WRITE_PHOTO_ROUTES.length,
         'AWS::Lambda::Permission': API_ROUTES.filter((r) => r.target !== 'api').length + 1 + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length + ADMIN_WRITE_ROUTES.length + ADMIN_WRITE_PHOTO_ROUTES.length,
         'AWS::Scheduler::ScheduleGroup': 1,
-        'AWS::Scheduler::Schedule': 3,
-        'AWS::Lambda::EventInvokeConfig': 2,
+        'AWS::Scheduler::Schedule': 4,
+        'AWS::Lambda::EventInvokeConfig': 3,
         // The capture analysis queue, its dead-letter queue, their TLS-only policies and the worker's queue source (M11-T19).
         'AWS::SQS::Queue': 2,
         'AWS::SQS::QueuePolicy': 2,
         'AWS::Lambda::EventSourceMapping': 1,
       });
-      expect(API_ROUTES).toHaveLength(59);
+      expect(API_ROUTES).toHaveLength(62);
     });
 
     it('runs the lookup outside any VPC (no NAT gateway; the outbound host is documented only)', () => {

@@ -244,6 +244,32 @@ The coach session review is removed (ADR 0117): no route, switch, parameter or g
 
 **Owner, before the coach deploys (M15-T9):** apply `scripts/aws/apply-guardrails.sh` (dry run first, then `--apply`): the boundary gains the statement `CoachModelInvoke`; without it the role's model permission is capped away and every model call is refused. Enable model access for Claude Haiku 5.5 in the Bedrock console and confirm the profile's regions and ids (`GetInferenceProfile`). No change to the execution policies is needed.
 
+## Deals from the Awin scan (`src/awin-scan.ts`, ADR 0121)
+
+`cupmark-<stage>-awin-scan` (256 MB, 90 s, no reserved concurrency, no async retry, 14-day logs) runs once a day at 04:30 UTC from a schedule of the same name in `cupmark-<stage>-jobs`: enabled in dev, disabled in prod. Publisher id, merchants and the daily counter cap are `STAGE_SETTINGS[stage].awin` in `src/config.ts` (prod: empty id, no merchant), so a new merchant needs a reviewed change. Its scheduler role is `cupmark-<stage>-awin-scheduler`.
+
+| Role | Actions | Resource |
+| --- | --- | --- |
+| awin-scan | `ssm:GetParameter` | exactly `/cupmark/<stage>/offers-enabled` and `/cupmark/<stage>/awin-api-token`; no other role names the token |
+| awin-scan | `dynamodb:PutItem` | the table, `LeadingKeys` `AWIN_DEALS` |
+| api | `ssm:GetParameter` | exactly the offers switch (the table statement covers the list and the counters) |
+| admin-read | read actions | `AWIN_DEALS*` added to its `LeadingKeys` |
+| admin-write | `dynamodb:GetItem`, `dynamodb:PutItem` | `LeadingKeys` `AWIN_DEALS` |
+
+The app API serves `GET /offers/status` and `GET /deals` behind the authorizer and `GET /go/{placement_id}` without one, throttled on its own (dev 2 per second, burst 5; prod 5 and 10); the API has no access log. The admin API serves `GET /admin/deals` and the removal with its dry run.
+
+The stack creates neither parameter. Missing or not `on` means off. The token is a SecureString set by hand. The switch is a plain parameter, set by hand when the deals shall run (dev; prod only when the owner says go):
+
+```sh
+aws ssm put-parameter --region eu-central-1 --name /cupmark/dev/offers-enabled \
+  --type String --value on \
+  --tags Key=project,Value=cupmark Key=stage,Value=dev
+```
+
+The `cupmark-operator` profile may write `/cupmark/dev/*` but not tag it, so it runs the command without `--tags`. To switch off, run it with `--value off --overwrite` (no `--tags`).
+
+With `failureAlarms.enabled` on, the scan has the errors and throttles alarms of every function, and `cupmark-<stage>-go-requests` raises at 300 requests to `GET /go` in 5 minutes (a log metric filter on the API function; cost in `docs/06-cost-estimate.md`).
+
 ## Admin pool and API (`src/admin.ts`, M4-T38; not deployed)
 
 See docs/05, "Admin infrastructure", and the ADR 0048 addendum of 2026-12-07. Owner steps, in order, after a dev deploy has run (no policy change is needed): read the stack outputs `OperatorUserPoolId` and `AdminApiUrl`; create each admin with `aws cognito-idp admin-create-user` (no invitation message, a temporary password you choose and share out of band, nothing in the repository), add them to the group `admins`, and let them sign in once on the hosted domain to set the password and scan the TOTP code. Only the owner and a named deputy may hold `cognito-idp:AdminCreateUser` on this pool. The page, its address and the callback URLs come with M4-T39.

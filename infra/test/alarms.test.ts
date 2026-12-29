@@ -98,8 +98,8 @@ describe.each(STAGES)('stage %s, failure alarms flag on', (stage) => {
     expect(dlq[0]).toMatchObject({ MetricName: 'ApproximateNumberOfMessagesVisible', Statistic: 'Maximum', Threshold: 1, ComparisonOperator: 'GreaterThanOrEqualToThreshold' });
   });
 
-  it('names every alarm cupmark-<stage>-, sends it to the one topic only, and counts 2 per function + 4 + 1 + 1 (the coach spend) + 1 (the audit write)', () => {
-    expect(alarms).toHaveLength(names.length * 2 + 4 + 1 + 1 + 1);
+  it('names every alarm cupmark-<stage>-, sends it to the one topic only, and counts 2 per function + 4 + 1 + 1 (the coach spend) + 1 (the audit write) + 1 (GET /go)', () => {
+    expect(alarms).toHaveLength(names.length * 2 + 4 + 1 + 1 + 1 + 1);
     for (const a of alarms) {
       expect(a.AlarmName).toMatch(new RegExp(`^cupmark-${stage}-`));
       expect(a.AlarmActions).toEqual([{ Ref: topicId }]);
@@ -128,8 +128,8 @@ describe.each(STAGES)('stage %s, failure alarms flag on', (stage) => {
     it('feeds exactly ONE custom metric, in the whole template (one billed metric), without dimensions', () => {
       const transformations = ofType(all, 'AWS::Logs::MetricFilter').flatMap((f) => f.Properties.MetricTransformations as Json[]);
       const distinct = new Set(transformations.map((t) => `${String(t.MetricNamespace)}/${String(t.MetricName)}`));
-      // The coach's spend warning is the other, earlier custom metric; the audit adds exactly one.
-      expect(distinct).toEqual(new Set([`Cupmark/${stage}/Coach/SpendWarning`, `${metric.namespace}/${metric.name}`]));
+      // The coach's spend warning and the GET /go count are the other custom metrics; the audit adds exactly one.
+      expect(distinct).toEqual(new Set([`Cupmark/${stage}/Coach/SpendWarning`, `Cupmark/${stage}/Offers/GoRequest`, `${metric.namespace}/${metric.name}`]));
       for (const f of filters) {
         expect(f.Properties.MetricTransformations).toEqual([{ MetricNamespace: metric.namespace, MetricName: metric.name, MetricValue: '1' }]);
       }

@@ -111,6 +111,10 @@
 [tag] cupmark-dev-core HighlightDailyHighlightDailyRole9B7ACFD7: AWS::IAM::Role lacks tag project=cupmark
 [tag] cupmark-dev-core HighlightDailyHighlightDailyFunction153D8A5C: AWS::Lambda::Function lacks tag project=cupmark
 [tag] cupmark-dev-core HighlightDailySchedulerRoleF32B82CC: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-dev-core AwinScanAwinScanLogs8B163F17: AWS::Logs::LogGroup lacks tag project=cupmark
+[tag] cupmark-dev-core AwinScanAwinScanRole0802004F: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-dev-core AwinScanAwinScanFunctionFFC9E6B2: AWS::Lambda::Function lacks tag project=cupmark
+[tag] cupmark-dev-core AwinScanSchedulerRole0B09BAEA: AWS::IAM::Role lacks tag project=cupmark
 [tag] cupmark-dev-core BadBucketF16C267E: AWS::S3::Bucket lacks tag project=cupmark
 [tag] cupmark-dev-core BadTable53CCD02A: AWS::DynamoDB::Table lacks tag project=cupmark
 [tag] cupmark-dev-core Key961B73FD: AWS::KMS::Key lacks tag project=cupmark
