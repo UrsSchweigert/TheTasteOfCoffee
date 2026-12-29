@@ -1,6 +1,6 @@
-// The daily Awin scan (M12-T78; ADR 0121): `handler` in this file, invoked once
+// The daily Awin scan (ADR 0121): `handler` in this file, invoked once
 // a day by one EventBridge Scheduler rule. The schedule, the role and the
-// environment are infra's (M12-T81). Environment:
+// environment are infra's. Environment:
 // - TABLE_NAME: the one table (the role needs PutItem on it, nothing else).
 // - OFFERS_SWITCH_PARAMETER: `/cupmark/<stage>/offers-enabled`.
 // - AWIN_TOKEN_PARAMETER: `/cupmark/<stage>/awin-api-token` (SecureString).

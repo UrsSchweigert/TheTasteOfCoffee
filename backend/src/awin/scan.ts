@@ -1,4 +1,4 @@
-// One run of the daily Awin scan (M12-T78; ADR 0121 points 1 to 4): switch,
+// One run of the daily Awin scan (ADR 0121 points 1 to 4): switch,
 // settings, token, read, check, one write of the whole list. A failed run
 // writes nothing and throws. Log lines hold fixed words and counts only: never
 // the token, a text, a code or an address.

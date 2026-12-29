@@ -1,4 +1,4 @@
-// The list of the daily Awin scan (M12-T78; ADR 0121 point 4): one item,
+// The list of the daily Awin scan (ADR 0121 point 4): one item,
 // `AWIN_DEALS` / `LIST`, replaced as a whole by each successful run, so a run
 // is all or nothing. No TTL: the readers treat a list older than 72 hours as
 // empty. No user is in it. The removals are another item (keys.ts), which this

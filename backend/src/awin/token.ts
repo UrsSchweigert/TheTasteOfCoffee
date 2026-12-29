@@ -1,4 +1,4 @@
-// The Awin API token from Parameter Store (M12-T78; ADR 0121 point 1):
+// The Awin API token from Parameter Store (ADR 0121 point 1):
 // `AWIN_TOKEN_PARAMETER` names the SecureString `/cupmark/<stage>/awin-api-token`,
 // which the owner creates by hand. Read with decryption at every run (one a
 // day, nothing kept), never logged and never part of an error.

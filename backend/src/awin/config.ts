@@ -1,7 +1,7 @@
-// The stage settings of the Awin scan (M12-T78; ADR 0121 point 1): the public
+// The stage settings of the Awin scan (ADR 0121 point 1): the public
 // publisher id and the merchants whose offers may be published. Both come from
-// the function's environment (infra, M12-T81), so a new merchant needs a
-// reviewed change. The redirect (M12-T79) checks hosts against the same list.
+// the function's environment (infra), so a new merchant needs a
+// reviewed change. The redirect checks hosts against the same list.
 import { z } from 'zod';
 import { AwinScanError } from './errors.ts';
 

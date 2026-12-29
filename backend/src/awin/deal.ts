@@ -1,4 +1,4 @@
-// The checks on one Awin item (M12-T78; ADR 0121 points 2 and 3). Pure: an item
+// The checks on one Awin item (ADR 0121 points 2 and 3). Pure: an item
 // becomes a deal or a drop reason of the contract. The item is untrusted; its
 // text is cleaned here and never logged.
 import { z } from 'zod';

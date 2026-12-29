@@ -1,4 +1,4 @@
-// The one call to Awin (M12-T78; ADR 0121 point 1): the offers of the joined
+// The one call to Awin (ADR 0121 point 1): the offers of the joined
 // merchants that are active, page by page. The request holds nothing about any
 // person. Redirects are not followed, so the token goes to no other host.
 import { z } from 'zod';
