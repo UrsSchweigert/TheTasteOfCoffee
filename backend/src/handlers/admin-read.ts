@@ -18,6 +18,7 @@ import { createAdminReadApi } from '../admin/read-api.ts';
 import { adminPhotoStoreFromEnvironment } from '../images/admin-photo-store.ts';
 import { AdminCoffeesReader } from '../repository/admin-coffees-read.ts';
 import { AdminRepository } from '../repository/admin-repository.ts';
+import { AwinDealStore } from '../repository/awin-deal-store.ts';
 import { ContributorStore } from '../repository/contributor-store.ts';
 import { CuratedStore } from '../repository/curated-store.ts';
 import { EditorialListStore } from '../repository/editorial-list-store.ts';
@@ -54,6 +55,7 @@ function build(): typeof api {
     },
     contributors: new ContributorStore({ client, tableName }),
     lists: new EditorialListStore({ client, tableName }),
+    deals: new AwinDealStore({ client, tableName }),
     coffees: new AdminCoffeesReader({ client, tableName }),
     photos: adminPhotoStoreFromEnvironment(process.env.PHOTO_BUCKET),
     // Tutorial photos of the operator, draft or published (M10-T16): a read of the upload item only.

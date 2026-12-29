@@ -2,7 +2,7 @@
 // `AWIN_DEALS` / `LIST`, replaced as a whole by each successful run, so a run
 // is all or nothing. No TTL: the readers treat a list older than 72 hours as
 // empty. No user is in it. The removals are another item (keys.ts), which this
-// store never writes.
+// store only reads: the admin write repository writes them.
 import { GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { z } from 'zod';
@@ -58,7 +58,14 @@ const storedScan = z.object({
 const removedDeals = z.object({
   type: z.literal(AWIN_REMOVED_ITEM_TYPE),
   placement_ids: z.array(DealPlacementIdSchema),
+  revision: z.int().min(1).optional(),
 });
+
+export interface AwinRemovals {
+  readonly ids: ReadonlySet<string>;
+  /** Counts the writes of the item: null before the first one, 0 for an item without a count. A write is conditional on it. */
+  readonly revision: number | null;
+}
 
 export class AwinDealStore {
   readonly #client: DynamoDBDocumentClient;
@@ -95,11 +102,16 @@ export class AwinDealStore {
 
   /** The removed deals; empty before the first removal. */
   public async readRemoved(): Promise<ReadonlySet<string>> {
+    return (await this.readRemovals()).ids;
+  }
+
+  /** The removed deals with the revision of their item. */
+  public async readRemovals(): Promise<AwinRemovals> {
     const { Item: raw } = await this.#client.send(new GetCommand({ TableName: this.#table, Key: awinRemovedDealsKey(), ConsistentRead: true }));
-    if (raw === undefined) return new Set();
+    if (raw === undefined) return { ids: new Set(), revision: null };
     const parsed = removedDeals.safeParse(raw);
     if (!parsed.success) throw new CorruptItemError('stored removed deals are invalid');
-    return new Set(parsed.data.placement_ids);
+    return { ids: new Set(parsed.data.placement_ids), revision: parsed.data.revision ?? 0 };
   }
 
   /** The list of the last successful run, or undefined before the first one. Age and removals are the caller's to apply. */

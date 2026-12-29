@@ -43,5 +43,18 @@
   "coach_rating": [
     "helpful",
     "not_helpful"
+  ],
+  "deal_drop_reason": [
+    "unknown_merchant",
+    "bad_item",
+    "ended",
+    "empty_text",
+    "not_https",
+    "foreign_host",
+    "bad_address",
+    "link_too_long",
+    "unknown_type",
+    "bad_code",
+    "over_limit"
   ]
 }

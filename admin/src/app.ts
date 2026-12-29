@@ -8,6 +8,8 @@ import { clear, el } from './dom.ts';
 import { showAudit } from './views/audit.ts';
 import { showHighlight } from './views/highlight.ts';
 import { showPlacements } from './views/placements.ts';
+import { showDeals } from './views/deals.ts';
+import { dealText } from './deals/strings.ts';
 import { showProposals } from './views/proposals.ts';
 import { showDecisions } from './views/decisions.ts';
 import { showPeople } from './views/people.ts';
@@ -69,7 +71,7 @@ export interface AppDeps {
   readonly clearSearch: () => void;
 }
 
-type ViewName = 'coffees' | 'health' | 'audit' | 'highlight' | 'lists' | 'capture' | 'tutorials' | 'shelf' | 'placements' | 'thresholds' | 'proposals' | 'decisions' | 'beanstates' | 'people' | 'brands' | 'roasters' | 'contributions' | 'contributors' | 'unverified' | 'feedback' | 'coachratings';
+type ViewName = 'coffees' | 'health' | 'audit' | 'highlight' | 'lists' | 'capture' | 'tutorials' | 'shelf' | 'placements' | 'thresholds' | 'proposals' | 'decisions' | 'beanstates' | 'people' | 'brands' | 'roasters' | 'contributions' | 'contributors' | 'unverified' | 'feedback' | 'coachratings' | 'deals';
 /**
  * The one list of views. `bar` entries sit in the fixed bottom row (at most MAX_BAR, the More button
  * included); every other entry is a large row in the sheet behind More. A later view adds one line
@@ -91,6 +93,7 @@ const VIEWS: readonly ViewEntry[] = [
   { name: 'lists', title: () => listText('menu'), where: 'more' },
   { name: 'tutorials', title: () => tt('menu'), where: 'more' },
   { name: 'placements', title: () => 'Placements', where: 'more' },
+  { name: 'deals', title: () => dealText('menu'), where: 'more' },
   { name: 'thresholds', title: () => 'Thresholds', where: 'more' },
   { name: 'proposals', title: () => 'Proposals', where: 'more' },
   { name: 'decisions', title: () => 'Decisions', where: 'more' },
@@ -257,6 +260,7 @@ export async function startApp(deps: AppDeps): Promise<void> {
       shelfFirst = undefined;
       showShelfStats(api, content, expired, first);
     } else if (name === 'placements') showPlacements(api, content, expired, () => new Date(deps.now()));
+    else if (name === 'deals') showDeals(api, content, expired, () => new Date(deps.now()));
     else if (name === 'thresholds') showThresholds(api, content, expired);
     else if (name === 'proposals') showProposals(api, content, expired);
     else if (name === 'decisions') showDecisions(api, content, expired);

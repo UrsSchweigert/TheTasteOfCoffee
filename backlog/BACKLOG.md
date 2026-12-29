@@ -2364,17 +2364,6 @@ What must exist at the end (traced):
 
 Order: T77, then T78, T79, T80, then T81, then T82 (T82 needs only T77 and may be written beside them), then M12-T67, T75, T68.
 
-### M12-T80 Admin page: the Awin deals and removal
-- status: todo
-- owner: backend-engineer (plain HTML and TypeScript as M4-T40)
-- batch: alone (admin page; may join the next admin-page batch)
-- depends: M12-T77, M12-T78
-- implements: ADR 0121 point 5; ADR 0048, ADR 0051
-- acceptance:
-  - The two admin routes: operator claim required, an app token never passes; removal is dry run then confirm, writes the separate removed item and an audit record with the placement id and the operator's opaque id only (no text, code or link in the record or a log, test); an unknown id is 404.
-  - A removed deal is gone from `/deals` and `/go` at once and stays gone after the next scan (test with the scan).
-  - A "Deals" view: one card per deal (texts as text content only, the link, dates, shown, tapped, opened), a "Remove" button with the confirm dialog, and the last run's time and counts, with a plain warning when it is older than 36 hours. No input, textarea or editable element (test; `scripts/check-no-free-text.sh` passes). Vitest with jsdom. Not deployed.
-
 ### M12-T81 Infra: the scan job, the routes and the settings
 - status: todo
 - owner: infra-engineer

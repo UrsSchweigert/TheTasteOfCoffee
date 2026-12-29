@@ -292,6 +292,91 @@ const only = (value: Obj, keys: readonly string[]): boolean => Object.keys(value
 const inList = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === 'string' && (list as readonly string[]).includes(v);
 const isInt = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
 
+// ---- Awin deals (ADR 0121). The texts are a merchant's: they are kept as strings and set as text only. ----
+
+export interface AdminDeal {
+  readonly placement_id: string;
+  readonly offer_kind: 'coupon_code' | 'partner_link' | 'own_shop_link';
+  readonly code?: string;
+  readonly shop_name: string;
+  readonly title: string;
+  readonly short_text: string;
+  readonly link: string;
+  readonly starts_at: string;
+  readonly ends_at: string;
+  readonly valid_until: string;
+  readonly removed: boolean;
+  readonly counts_30_days: { readonly shown: number; readonly tapped: number; readonly opened_in_store: number };
+}
+
+export interface DealScanRun {
+  readonly at: string;
+  readonly published: number;
+  readonly repaired: number;
+  readonly dropped: readonly { readonly drop_reason: string; readonly count: number }[];
+}
+
+export interface AdminDealList {
+  readonly deals: readonly AdminDeal[];
+  readonly last_run?: DealScanRun;
+}
+
+const DEAL_ID = /^awin_[0-9]{1,30}$/;
+const DEAL_CODE = /^[A-Z0-9]{4,20}$/;
+const DEAL_LINK = /^https:\/\/www\.awin1\.com\/cread\.php\?awinmid=[0-9]{1,10}&awinaffid=[0-9]{1,10}&ued=[A-Za-z0-9._~%!()*-]{1,430}$/;
+const DEAL_KEYS = ['placement_id', 'offer_kind', 'code', 'shop_name', 'title', 'short_text', 'link', 'starts_at', 'ends_at', 'valid_until', 'removed', 'counts_30_days'];
+const isDealText = (v: unknown, max: number): v is string => typeof v === 'string' && v !== '' && Array.from(v).length <= max;
+
+function parseDeal(v: unknown): AdminDeal | undefined {
+  if (!isObj(v) || !only(v, DEAL_KEYS)) return undefined;
+  const { placement_id, offer_kind, code, shop_name, title, short_text, link, starts_at, ends_at, valid_until, removed, counts_30_days: counts } = v;
+  if (typeof placement_id !== 'string' || !DEAL_ID.test(placement_id)) return undefined;
+  if (!inList(['coupon_code', 'partner_link', 'own_shop_link'] as const, offer_kind)) return undefined;
+  if (code !== undefined && (typeof code !== 'string' || !DEAL_CODE.test(code))) return undefined;
+  if (!isDealText(shop_name, 40) || !isDealText(title, 120) || !isDealText(short_text, 500)) return undefined;
+  if (typeof link !== 'string' || link.length > 508 || !DEAL_LINK.test(link)) return undefined;
+  if (!isTime(starts_at) || !isTime(ends_at) || !isDay(valid_until) || typeof removed !== 'boolean') return undefined;
+  if (!isObj(counts) || !only(counts, ['shown', 'tapped', 'opened_in_store']) || !isCount(counts.shown) || !isCount(counts.tapped) || !isCount(counts.opened_in_store)) return undefined;
+  return {
+    placement_id,
+    offer_kind,
+    ...(code === undefined ? {} : { code }),
+    shop_name,
+    title,
+    short_text,
+    link,
+    starts_at,
+    ends_at,
+    valid_until,
+    removed,
+    counts_30_days: { shown: counts.shown, tapped: counts.tapped, opened_in_store: counts.opened_in_store },
+  };
+}
+
+function parseDealRun(v: unknown): DealScanRun | undefined {
+  if (!isObj(v) || !only(v, ['at', 'published', 'repaired', 'dropped']) || !isTime(v.at)) return undefined;
+  if (!isInt(v.published, 0, 1000) || !isInt(v.repaired, 0, 1000) || !Array.isArray(v.dropped) || v.dropped.length > 11) return undefined;
+  const dropped: { drop_reason: string; count: number }[] = [];
+  for (const entry of v.dropped as unknown[]) {
+    if (!isObj(entry) || !only(entry, ['drop_reason', 'count']) || !inList(contractIdsOf('deal_drop_reason'), entry.drop_reason) || !isInt(entry.count, 0, 1000)) return undefined;
+    dropped.push({ drop_reason: entry.drop_reason, count: entry.count });
+  }
+  return { at: v.at, published: v.published, repaired: v.repaired, dropped };
+}
+
+export function parseDealList(value: unknown): AdminDealList | undefined {
+  if (!isObj(value) || !only(value, ['deals', 'last_run']) || !Array.isArray(value.deals) || value.deals.length > 50) return undefined;
+  const deals: AdminDeal[] = [];
+  for (const raw of value.deals as unknown[]) {
+    const deal = parseDeal(raw);
+    if (deal === undefined) return undefined;
+    deals.push(deal);
+  }
+  if (value.last_run === undefined) return { deals };
+  const run = parseDealRun(value.last_run);
+  return run === undefined ? undefined : { deals, last_run: run };
+}
+
 // ---- Capture writes (ADR 0088, contracts/admin.openapi.yaml 0.5.0) ----
 
 export type WriteResult<T> =
@@ -1472,6 +1557,20 @@ export class AdminApi {
     } catch {
       return { kind: 'error' };
     }
+  }
+
+  public deals(): Promise<ReadResult<AdminDealList>> {
+    return this.get('/admin/deals', {}, parseDealList);
+  }
+
+  public dryRunDealRemoval(placementId: string): Promise<WriteResult<DryRun>> {
+    if (!DEAL_ID.test(placementId)) return Promise.resolve({ kind: 'bad' });
+    return this.send('POST', `/admin/deals/${placementId}/removal/dry_run`, {}, parseDryRun);
+  }
+
+  public removeDeal(placementId: string, confirmationId: string): Promise<WriteResult<Applied>> {
+    if (!DEAL_ID.test(placementId)) return Promise.resolve({ kind: 'bad' });
+    return this.send('POST', `/admin/deals/${placementId}/removal`, { confirmation_id: confirmationId }, parseApplied);
   }
 
   public placements(): Promise<ReadResult<readonly Placement[]>> {

@@ -10378,3 +10378,15 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - `POST /placement_events` and the admin counter read accept the ids of current deals (test); an unknown `awin_` id is still dropped.
   - A test greps that no aggregate, ranking, rebuild or search module imports the deals module; docs/04 and docs/05 describe the routes.
   - done (2026-12-29): `backend/src/offers/deals.ts`, `api/offers.ts`, `api/routes/offers.ts`; tests `backend/test/offers/`. The removed deals are read from `AWIN_DEALS` / `REMOVED` (`type` `awin_removed_deals`, `placement_ids`), which M12-T80 writes. Environment and permissions are M12-T81. Not deployed.
+
+### M12-T80 Admin page: the Awin deals and removal
+- status: done
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40)
+- batch: alone (admin page; may join the next admin-page batch)
+- depends: M12-T77, M12-T78
+- implements: ADR 0121 point 5; ADR 0048, ADR 0051
+- acceptance:
+  - The two admin routes: operator claim required, an app token never passes; removal is dry run then confirm, writes the separate removed item and an audit record with the placement id and the operator's opaque id only (no text, code or link in the record or a log, test); an unknown id is 404.
+  - A removed deal is gone from `/deals` and `/go` at once and stays gone after the next scan (test with the scan).
+  - A "Deals" view: one card per deal (texts as text content only, the link, dates, shown, tapped, opened), a "Remove" button with the confirm dialog, and the last run's time and counts, with a plain warning when it is older than 36 hours. No input, textarea or editable element (test; `scripts/check-no-free-text.sh` passes). Vitest with jsdom. Not deployed.
+  - done (2026-12-29): `GET /admin/deals` in `backend/src/admin/read-api.ts`, the removal in `admin/write-api.ts` and `repository/admin-write-repository.ts`, the Deals view in `admin/src/views/deals.ts`; tests `backend/test/admin/deals.test.ts` and `admin/test/deals.test.ts`. Not deployed: the routes and the key permissions are M12-T81.
