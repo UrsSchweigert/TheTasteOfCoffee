@@ -193,10 +193,10 @@ describe('GET /go/{placement_id}', () => {
 
   it.each<[string, string]>([
     ['another host', link('https://example.invalid/x')],
-    ['a look-alike host', link('https://www.roastmarket.de.example.invalid/x')],
+    ['a look-alike host', link('https://shop.example.org.example.invalid/x')],
     ['an unlisted merchant', link(ADDRESS, 2)],
-    ['plain http', link('http://www.roastmarket.de/x')],
-    ['user information', link('https://a@www.roastmarket.de/x')],
+    ['plain http', link('http://shop.example.org/x')],
+    ['user information', link('https://a@shop.example.org/x')],
     ['a clickref', link(`${ADDRESS}?clickref=1`)],
     ['a broken encoding', `${link(ADDRESS)}%`],
     ['a second parameter', `${link(ADDRESS)}&clickref=1`],
