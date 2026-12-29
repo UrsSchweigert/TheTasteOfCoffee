@@ -1903,18 +1903,19 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 | alone (design, human, iOS, tooling) | M12-T38 to T42 | seeding raters: QR code, link, share card |
 | alone (human) | M12-T43 to T48 | Awin, roaster talks, tax, App Privacy, switch-on gate, phone check |
 | see its own table | M12-T49 to T75 | CoffeeDB behind the subscription, curated deals (owner, 2026-12-10; ADR 0093) |
+| see its own section | M12-T77 to T82 | deals from a daily Awin scan (owner, 2026-12-21 to 29; ADR 0121). Replaces the batches backend-offers, ios-offers, backend-deals and the offers and deals infra tasks above |
 
 ### M12-T4 Human: lawyer check for offers (opens the lock for turning the switch on)
 - status: blocked (owner action; the offers switch stays off until this is done)
 - owner: human
 - batch: alone (human)
 - depends: M12-T2, M8-T29
-- needs: human. The owner's lawyer (the same one as issue #37) answers the questions of M12-T2 and confirms the label wording and the sentence under the card. Nothing else of M12 waits for this; only M12-T47 (switch on) and M12-T43 (Awin) and any first contact with a roaster (M13) do.
+- needs: human. The owner's lawyer (the same one as issue #37) answers the questions of M12-T2 and confirms the label wording and the sentence under the card. Nothing else of M12 waits for this; only M12-T47 (switch on) and M12-T43 (Awin) and any first contact with a roaster (M13) do. Since ADR 0121 the letter also asks about automatically published ads, the merchant terms, leaving out `terms`, cut texts and German texts for English users.
 - acceptance:
   - The answers are recorded in the issue and in the ADR of M12-T1 as an addendum; each change they ask for becomes a task (string, text or contract change). If the lawyer says the label wording differs, the strings of M12-T13 follow.
 
 ### M12-T6 Contract: the operator's placement registry with offer fields
-- status: todo (dropped from this contract; to be re-planned: deals come from a daily Awin scan, owner 2026-12-21)
+- status: dropped (2026-12-29, ADR 0121: nobody enters offers; replaced by M12-T77)
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M12-T5, M4-T35 (done), M4-T36, M4-T37
@@ -1925,7 +1926,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - Tests: `contracts/test/admin.test.mjs` extended; the admin lint allows exactly the two named fields as free text.
 
 ### M12-T7 Backend: the offers switch, `GET /offers/status` and `GET /beans/{bean_id}/offers`
-- status: todo
+- status: dropped (2026-12-29, ADR 0121: the switch and the status route are in M12-T79; the offer for one coffee has no source and is parked, its route stays contract-only)
 - owner: backend-engineer
 - batch: backend-offers
 - depends: M12-T5, M12-T6
@@ -1938,7 +1939,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - Tests: `backend/test/offers/read.test.ts`, with the switch on and off, expiry, a bean without a placement, a plain `own_shop_link`.
 
 ### M12-T8 Backend: the redirect `GET /go/{placement_id}` and the anonymous counter
-- status: todo
+- status: dropped (2026-12-29, ADR 0121: folded into M12-T79)
 - owner: backend-engineer
 - batch: backend-offers
 - depends: M12-T5, M12-T6, M4-T16 (done)
@@ -1952,7 +1953,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - Follow-up from the contract (0.48.0): the 302 sends only `Cache-Control` and `Location`, no `Set-Cookie`; the handler reads no token, user, device, IP or user agent.
 
 ### M12-T9 Backend: the admin placement registry and the offers counters read
-- status: todo
+- status: dropped (2026-12-29, ADR 0121: no offer fields are entered on the admin page; listing, counters and removal are M12-T80)
 - owner: backend-engineer
 - batch: backend-offers
 - depends: M12-T6, M4-T36, M4-T37, M4-T38
@@ -1964,7 +1965,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - Follow-up from the contract: the admin contract has no offer fields on the placement registry yet (re-plan, daily Awin scan); whatever writes a code or a target never puts it in an audit record or a log, refuses a target with user information, and the placement id is chosen by the operator and is public in `/go/`.
 
 ### M12-T10 Infra: the route, throttling and the switch
-- status: todo
+- status: dropped (2026-12-29, ADR 0121: folded into M12-T81)
 - owner: infra-engineer
 - batch: alone (infra)
 - depends: M12-T7, M12-T8, M12-T9
@@ -1975,7 +1976,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - Template tests: no NAT, no VPC, no WAF, no fixed-fee resource, `cupmark-` names and `project=cupmark` tags, the existing routes and authorizers unchanged, no other project's resource referenced. docs/05 (components) and docs/06 (cost lines as estimates) updated. `cdk synth` and `npm test` in `infra/` pass. Not deployed.
 
 ### M12-T11 Dev: deploy the offers server with the switch off
-- status: blocked (waits for M12-T10; the ratings deploy hold of M2-T136 still applies, no server merge until a dev deploy has run)
+- status: dropped (2026-12-29, ADR 0121: one dev deploy, M12-T67)
 - owner: human (the lead may approve and run the dev deploy under ADR 0054)
 - batch: alone (deploy)
 - depends: M12-T10
@@ -1984,7 +1985,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - In dev with the switch off: `/offers/status` says false, `/go/<id>` is 404 and writes nothing, the offers read is empty. With the switch on and a test placement: the redirect returns 302 and the counter of the day is 1; the log of that call has no IP address. Results noted in the issue.
 
 ### M12-T12 iOS: the "Show offers" setting, off by default, asked once
-- status: todo
+- status: dropped (2026-12-29: replaced by the offers switch in onboarding and Settings, ADR 0113, built in M22)
 - owner: ios-engineer
 - batch: ios-offers
 - depends: M12-T7 (contract M12-T5), M4-T29, M4-T22
@@ -1996,7 +1997,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - Tests: pure model tests (default off, availability false hides the row, the ask-once and 90-day rules with a fake clock, switching off clears state); a UI test with the launch argument that fakes the server's status; strings en and de through the catalogue; no network call to the offers route while the setting is off (fake client test).
 
 ### M12-T13 iOS: the labelled offer card and the coffee page
-- status: todo
+- status: blocked (parked 2026-12-29, ADR 0121: Awin fills only the Deals list and nobody types offers, so one coffee has no offer; unparks only by an owner decision on another source)
 - owner: ios-engineer
 - batch: ios-offers
 - depends: M12-T12, M7-T91 (done), M4-T28 (done)
@@ -2010,7 +2011,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - Tests: model tests (every visibility rule above), snapshot-free UI test with a faked offer: the tag is inside the card; tapping "Open shop" asks the URL opener with the expected URL; with the setting off no card exists.
 
 ### M12-T14 iOS: the offer card on the bag screen
-- status: todo
+- status: blocked (parked with M12-T13, ADR 0121)
 - owner: ios-engineer
 - batch: ios-offers
 - depends: M12-T13
@@ -2019,7 +2020,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - The same card below the facts on the bag screen of a bag whose coffee has an offer, with the same rules and tests; it never appears on a finished-bag row or on the shelf tile; the repeat-brew path and the screen's scroll behaviour are unchanged (the existing UI tests pass without edits).
 
 ### M12-T15 iOS: audits and docs for the offers batch
-- status: todo
+- status: dropped (2026-12-29, ADR 0121: folded into M12-T82)
 - owner: ios-engineer
 - batch: ios-offers
 - depends: M12-T14
@@ -2028,7 +2029,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - docs/04 and the design notes updated; the Sources page needs no change (state why); the privacy manifest and `docs/design/privacy-lawyer-checklist.md` are checked and a line added only if something changed; the colour, accessibility and string audits pass; `scripts/check-no-free-text.sh` passes. Mac: the `ios` job and the UI run (smoke set, `scripts/local-check.sh --ui-smoke`, ADR 0075) for the batch.
 
 ### M12-T16 Human: check the dark state on the phone
-- status: blocked (owner action; waits for M12-T15 and M12-T11)
+- status: dropped (2026-12-29, ADR 0121: the phone check is M12-T68)
 - owner: human
 - batch: alone (human)
 - depends: M12-T15, M12-T11
@@ -2111,13 +2112,13 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 
 ### M12-T43 Human: the Awin publisher account (only after the lawyer check)
 - status: blocked (waits for M12-T4)
-- note (2026-12-10, ADR 0093): the application itself moves to M12-T70 (the owner applies now); this task keeps only the lawyer's look at the merchant terms and data annex before a first link goes live.
+- note (2026-12-29, ADR 0121): the account exists and Roastmarket DE accepted on 2026-12-29 (M12-T70, issue #658). Left here: the lawyer's look at the merchant terms, the data annex and automatically published ads before anything is shown in prod.
 - owner: human
 - batch: alone (human)
-- depends: M12-T4, M12-T46
-- needs: human. The owner opens an Awin publisher account: a website with imprint and privacy policy, bank details and the small refundable deposit; registers the App Store link as the promotional site; applies to one merchant at a time. Awin's terms and any data annex go to the lawyer before signing. The partner link goes into the admin page's registry (M12-T9), never into the repository, a chat or an issue.
+- depends: M12-T4, M12-T70
+- needs: human. The owner gives the lawyer Awin's publisher terms, the data annex and Roastmarket's programme terms (also: may offer texts be shown cut to a length, without the `terms` field, and published unseen). Nothing is typed into the app, the admin page or the repository.
 - acceptance:
-  - A GitHub issue with the label `human` holds the steps; the first approved merchant and its commission are noted (no account data).
+  - The GitHub issue records the answer (no account data); changes become tasks; an addendum to ADR 0121.
 
 ### M12-T44 Human: roaster talks and the one-page deal
 - status: blocked (owner action; waits for M12-T4 and the M13 proposal)
@@ -2127,6 +2128,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - needs: human. The owner talks to three to five roasters from the reviewed list of M13 using the proposal template, and signs a one-page agreement per roaster (coupon code, discount, commission or flat fee, what the roaster may say, that ratings are never influenced, an end date, no data exchange). The lawyer may look at one agreement (M12-T4's issue). Nothing is sent automatically (M13).
 - acceptance:
   - Per roaster: a line in the issue (name only, no personal data), the agreement signed, the code and discount for the admin page; the first deal is entered by the operator in M12-T9's registry in dev, then prod after M12-T47.
+  - note (2026-12-29, ADR 0121): there is no place to enter a direct roaster deal any more (M12-T9 dropped). Before this task starts the owner decides how such a deal would reach the app (for example only through Awin).
 
 ### M12-T45 Human: tax adviser for commission income
 - status: blocked (owner action)
@@ -2150,7 +2152,8 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - status: blocked (owner decision; waits for M12-T4, M12-T46, M12-T44 and M12-T16)
 - owner: human
 - batch: alone (human)
-- depends: M12-T4, M12-T16, M12-T44, M12-T46
+- depends: M12-T4, M12-T43, M12-T44, M12-T46, M12-T68
+- note (2026-12-29, ADR 0121): prod also needs, by a reviewed change, the publisher id, the merchant list and the enabled schedule in the prod stage settings, the owner's prod token parameter and a way for App Store builds to have the offers switch (`lawyerPreviewConsent` is off there, so no Deals row). Open for the owner: whether "at least one signed roaster deal" (M12-T44) is still a condition now that deals come from Awin; recommendation: no.
 - needs: human. The owner says yes or no to turning the offers switch on in prod, with at least one signed roaster deal, the lawyer's check done, the public wording live and the phone check passed. A prod deploy and the switch are the owner's decision (CLAUDE.md); the lead does not turn it on alone.
 - acceptance:
   - The issue holds the four ticked preconditions and the decision; the switch value is changed through the stage settings by the owner's approved deploy.
@@ -2190,10 +2193,10 @@ What must exist at the end (traced):
 | alone (deploy) | M12-T66; M12-T67 | lead, dev only |
 | alone (human) | M12-T68 to T75 | phone check, CoffeeDB, Awin, Pro, the two owner answers, Deal of the day, the first deal |
 
-Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once T50 is merged), T68. Owner answers T72 and T73 should come early; they block only the deal texts and the switch-on.
+Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once T50 is merged), T68. Owner answers T72 and T73 should come early; they block only the deal texts and the switch-on. The deals tasks of this table (T52, T56, T57, T59, T60, T63, T64) are dropped since ADR 0121; see "M12 deals from a daily Awin scan".
 
 ### M12-T52 Contract: curated deals in the admin placement registry
-- status: todo (dropped from this contract; to be re-planned: deals come from a daily Awin scan, owner 2026-12-21)
+- status: dropped (2026-12-29, ADR 0121: nobody enters deals; replaced by M12-T77)
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M12-T51, M12-T6
@@ -2204,7 +2207,7 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - Tests: `contracts/test/admin.test.mjs` extended; the admin lint allows exactly the named operator-text fields; the app contract unchanged by this task (test).
 
 ### M12-T56 Backend: the offer source and `GET /deals`
-- status: todo (the text fields wait for M12-T72)
+- status: dropped (2026-12-29, ADR 0121: replaced by M12-T78 and M12-T79)
 - owner: backend-engineer
 - batch: backend-deals
 - depends: M12-T51, M12-T7
@@ -2218,7 +2221,7 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - Follow-up from the contract (0.49.0): `Deal.source` is the `OfferSource` list, so the server never sends `coffeedb` in a deal (test); `GET /deals` is oldest placement id first; the placement id is operator-chosen and public in `/go/`, so no partner names in it.
 
 ### M12-T57 Backend: the admin curated deals and the Awin link maker
-- status: todo (the text fields wait for M12-T72; real merchants wait for M12-T70)
+- status: dropped (2026-12-29, ADR 0121: no admin deal writes; the link is made by the scan, M12-T78)
 - owner: backend-engineer
 - batch: backend-deals
 - depends: M12-T52, M12-T9
@@ -2231,7 +2234,7 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - Follow-up from the contract: there are no deal write routes in the admin contract (re-plan, daily Awin scan). Mandatory tests for whatever fills deals: it never writes `source` `coffeedb` into a deal, refuses a target with user information (`https://user:pass@host/`), keeps to the stage host allow-list, and puts no text, code or target in an audit record or log.
 
 ### M12-T59 Infra: the deals routes and the Awin publisher id setting
-- status: todo
+- status: dropped (2026-12-29, ADR 0121: folded into M12-T81)
 - owner: infra-engineer
 - batch: alone (infra)
 - depends: M12-T56, M12-T57, M12-T10
@@ -2242,7 +2245,7 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - No new fixed-fee resource; `cdk synth` and `npm test` pass; docs/05 (routes) updated. Not deployed.
 
 ### M12-T60 Admin page: the Deals screen
-- status: todo (the text inputs wait for M12-T72)
+- status: dropped (2026-12-29, ADR 0121: replaced by M12-T80, no typed inputs)
 - owner: backend-engineer (plain HTML and TypeScript as M4-T40)
 - batch: alone (admin page; may join the next admin-page batch)
 - depends: M12-T57, M12-T33
@@ -2253,7 +2256,7 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - Vitest with jsdom: validation, the dry-run display, confirm; the page loads no external script. Not deployed.
 
 ### M12-T63 iOS: the "Deals" list
-- status: todo (shows deal texts only after M12-T72; nothing visible while the offers switch is off)
+- status: dropped (2026-12-29, ADR 0121: replaced by M12-T82)
 - owner: ios-engineer
 - batch: ios-coffeedb-paid
 - depends: M12-T51, M12-T13
@@ -2266,7 +2269,7 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - Tests: model tests for the row rule and the list; a UI test with a faked status and deals: the tag is on the row and in each card, "Open shop" asks the URL opener with the expected URL. Strings en and de.
 
 ### M12-T64 iOS: audits and UI tests of the batch
-- status: todo
+- status: dropped (2026-12-29: M12-T63 is replaced; M12-T82 runs the audits and replaces the "Planned (ADR 0093)" lines of docs/04)
 - owner: ios-engineer
 - batch: ios-coffeedb-paid
 - depends: M12-T61, M12-T62, M12-T63
@@ -2278,8 +2281,9 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
 - status: todo
 - owner: planner
 - batch: alone (docs)
-- depends: M12-T53, M12-T56, M12-T64
-- implements: ADR 0093 points 13 and 15; `docs/design/privacy-lawyer-checklist.md` section 4
+- depends: M12-T53, M12-T79, M12-T82
+- implements: ADR 0093 points 13 and 15; ADR 0121; `docs/design/privacy-lawyer-checklist.md` section 4
+- note (2026-12-29, ADR 0121): also say that the offer texts come from Awin and are published automatically, and add the lawyer questions of ADR 0121's Consequences to the checklist.
 - acceptance:
   - `site/index.html` and `site/de/index.html`: the CoffeeDB paragraph says CoffeeDB data is shown only with a subscription and our server asks CoffeeDB only for people who have one; an "Offers and deals" paragraph names the redirect and that Awin and the shop see the browser after a tap (wording marked "draft until the lawyer", M12-T4). The app's Sources page needs no change unless the strings say "free" (state which).
   - docs/05 lists the gate in the request path of the CoffeeDB routes and the deals routes. No code changes.
@@ -2294,19 +2298,20 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - `cdk diff` of dev shows only `cupmark-` changes (an IAM statement, a setting, code). After the deploy, with a free test account `GET /roaster_countries` answers 403 and with a trial or sandbox-subscribed account 200 (or `not_available` with the switch off); results and the commit noted in the task. Prod untouched.
 
 ### M12-T67 Dev: deploy the deals server with the switch off
-- status: blocked (waits for M12-T59 and M12-T11)
+- status: blocked (waits for M12-T81)
 - owner: human (the lead may approve and run the dev deploy under ADR 0054)
 - batch: alone (deploy)
-- depends: M12-T59, M12-T11
-- needs: human. The lead's dev deploy; the offers switch stays off. For the phone check the lead turns it on in dev only, with one made-up deal (a dummy merchant id, a dummy destination on the allow-list), and off again afterwards.
+- depends: M12-T81
+- needs: human. The lead's dev deploy (ADR 0054). The token `/cupmark/dev/awin-api-token` is already set. The switch `/cupmark/dev/offers-enabled` stays off at first; the lead then creates it as on in dev (M12-T75).
 - acceptance:
-  - Switch off: `deals_available` false, `/deals` empty. Switch on with the dummy deal: the row and the deal appear, `/go/<id>` answers 302 to the composed link with no `clickref`. Noted in the issue.
+  - `cdk diff` shows only `cupmark-` changes. Switch off: `deals_available` false, `/deals` empty, `/go/<id>` 404, and a run of the scan makes no Awin call. Noted in the issue.
 
 ### M12-T68 Human: check the gate and the Deals list on the phone
-- status: blocked (waits for M12-T64, M12-T66, M12-T67)
+- status: blocked (waits for M12-T82, M12-T66, M12-T75)
 - owner: human
 - batch: alone (human)
-- depends: M12-T64, M12-T66, M12-T67
+- depends: M12-T82, M12-T66, M12-T75
+- note (2026-12-29, ADR 0121): part (3) is now the real Roastmarket deals instead of a dummy: the "Deals" row with "Werbung", the cards, "Open shop" landing on the Roastmarket page; a deal removed on the admin page is gone at the next opening; offers off in Settings shows no card outside the list.
 - needs: human. On a TestFlight build against dev: (1) an account in its trial or with a sandbox subscription (a TestFlight purchase costs nothing) sees CoffeeDB as before; (2) a free account (older than 30 days without a subscription, or a cancelled sandbox subscription that ran out) sees Apple Maps only in "Roasters near you", the teaser for "Highlight of the day", the globe and "More Artisans", no pick entry on the scanner, and its saved CoffeeDB coffees by name; (3) with the lead's dummy deal the "Deals" row with "Ads", the cards with "Ad" and "Open shop" in Safari.
 - acceptance:
   - A GitHub issue with the label `human` holds the checklist; findings become fix tasks.
@@ -2320,15 +2325,6 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
 - acceptance:
   - The reply is on #242 and quoted in an addendum to ADR 0093; an answer that narrows the plan becomes fix or removal tasks.
 
-### M12-T70 Human: the Awin application, its fees and requirements
-- status: blocked (owner action; can be done now)
-- owner: human
-- batch: alone (human)
-- depends: M12-T49
-- needs: human. The owner checks on Awin's own pages Awin's current publisher fees (a deposit or sign-up fee, payout thresholds) and what it requires for an application (a live website with imprint and privacy policy, an App Store listing, traffic), then applies with the companion site and, once live, the App Store link, and applies to Tchibo and other coffee merchants one at a time. Merchant terms and any data annex go to the lawyer before a first link goes live (M12-T4). The publisher id is public and goes into the stage settings by a reviewed change; account data never goes into the repository, an issue or a chat. Replaces M12-T43 for the application (the owner's decision of 2026-12-10 lets the application go ahead before the lawyer).
-- acceptance:
-  - A GitHub issue with the label `human` holds the fees, the requirements, the date of application and Awin's answer (no account data); with an acceptance, M12-T75 is unblocked.
-
 ### M12-T71 Human: buy CoffeeDB Pro and size the budget
 - status: blocked (waits for M12-T69: CoffeeDB's written answer, and the plan being buyable)
 - owner: human
@@ -2339,7 +2335,7 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - The issue records the plan, its date and the new budget (no invoice or account data); the tax adviser question (M12-T45) names the plan.
 
 ### M12-T74 Human: "Deal of the day" in the free slot
-- status: blocked (waits for M12-T75: the first curated deals)
+- status: dropped (owner 2026-12-22: "Highlight of the day" stays editorial and Awin fills only the Deals list)
 - owner: human
 - batch: alone (human)
 - depends: M12-T75, M12-T4
@@ -2347,14 +2343,100 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
 - acceptance:
   - The answer is in the issue and an addendum to ADR 0093.
 
-### M12-T75 Human: the first Awin merchant and the first curated deal in dev
-- status: blocked (waits for Awin's acceptance, M12-T70)
-- owner: human
-- batch: alone (human)
-- depends: M12-T70, M12-T60, M12-T67, M12-T72
-- needs: human. After Awin accepts the owner and a merchant: the owner (or the lead with the owner's data) sets the stage's publisher id by a reviewed change, adds the merchant's hosts to the allow-list and enters the first deal on the admin page in dev; checks the composed link in the dry run and one tap on the phone. Prod only after M12-T47.
+### M12-T75 Human: the first Awin scan in dev
+- status: blocked (waits for M12-T67)
+- owner: human (the lead may do it in dev under ADR 0054)
+- batch: alone (deploy)
+- depends: M12-T70, M12-T67
+- needs: human. The lead creates `/cupmark/dev/offers-enabled` as on, runs the scan once by hand (or waits a day) and looks at the admin page; checks that the link lands on the Roastmarket page and that Awin's report counts the click (the owner looks in Awin's website). The owner may tell Roastmarket or Awin about the doubled address. Prod only after M12-T47.
 - acceptance:
-  - The issue records the merchant (name only) and the date; the deal works in dev end to end.
+  - The issue records the date, the number published, repaired and dropped by reason (no token); one deal opens end to end. A voucher that was dropped or an unknown voucher shape is noted and becomes a task.
+
+### M12 deals from a daily Awin scan (owner, 2026-12-21, 22 and 29; ADR 0121)
+
+What must exist at the end (traced):
+- A daily job reads the joined merchants' promotions from Awin and publishes the ones that pass the checks; no typed deal, link or text (ADR 0121 points 1 to 4).
+- `GET /offers/status`, `GET /deals` and `GET /go/{placement_id}` answer from that list, behind the stage's offers switch, with anonymous counters (ADR 0121 point 4; ADR 0081 points g, h, j).
+- Mokiva Team sees the deals and can remove one (ADR 0121 point 5).
+- The app shows the "Deals" row and list, labelled "Werbung", off until the person taps (ADR 0121 point 6; ADR 0113).
+- Awin's text is in the register as exception (8), and in CLAUDE.md (ADR 0121 point 7).
+- Dev only; prod stays off until M12-T4 and M12-T47.
+
+Order: T77, then T78, T79, T80, then T81, then T82 (T82 needs only T77 and may be written beside them), then M12-T67, T75, T68.
+
+### M12-T77 Contract: Awin deals, the admin deal list and removal, the register
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M12-T5 (done), M12-T51 (done)
+- implements: ADR 0121 points 3, 4, 5 and 7; CLAUDE.md invariant 1
+- acceptance:
+  - `openapi.yaml`: `Deal` loses `source` and `discount`; `shop_name` at most 40, `title` 120, `short_text` 500, and a new `AwinCode` (`^[A-Z0-9]{4,20}$`) for `code`, all response only and marked `x-free-text-from: awin`; `placement_id`, `offer_kind`, `valid_until` as before; the descriptions of `/offers/status`, `/deals` and `/go` say what ADR 0121 says. `OfferCode` and the bean offer route are unchanged.
+  - `admin.openapi.yaml`: `GET /admin/deals` (at most 50 scanned deals with the texts marked as above, the composed link, the dates, `removed`, the counter totals of the last 30 days, and the last run's time, published, repaired and dropped-by-reason counts, the reasons a closed enum); `POST /admin/deals/{placement_id}/removal/dry_run` and the confirmed write; no request holds a string other than ids and the `confirmation_id`. The audit decision for a removal goes into a new `audit/v11` (earlier files untouched).
+  - The register: `curated_deal_text` is replaced by entries for Awin's text in both contracts with `exception_number` 8; `x-free-text-from: awin` is accepted by the lints; `contracts/test` (offers, admin, register) is updated and passes; a test fails if a deal string lacks the marker.
+  - CLAUDE.md: the lead changes the wording of exception (8) to that of ADR 0121 point 7 in the same pull request; if the owner does not accept it the task stops as `blocked`.
+  - Generated types for backend, admin and iOS are regenerated and build; new admin operations are listed as contract-only until M12-T81.
+
+### M12-T78 Backend: the daily Awin scan
+- status: todo
+- owner: backend-engineer
+- batch: alone (changes the store)
+- depends: M12-T77
+- implements: ADR 0121 points 1 to 4; CLAUDE.md invariants 1, 7, 8
+- acceptance:
+  - A handler with an injected fetch and clock. Switch off or unset: no token read, no call, no write. No token or an empty publisher id: no call, no write, one log line. Otherwise the request of ADR 0121 point 1 exactly (method, URL, body, bearer header, redirects refused, a timeout), paged by `total`, at most 5 calls.
+  - A pure function turns an item into a deal or a drop reason, table tested with synthetic fixtures: unknown merchant, ended, empty text, `http`, foreign host, look-alike host (`www.roastmarket.de.example.test`), credentials, port, fragment, `clickref`; the exactly doubled address is repaired and counted; three times, two different addresses and a second unencoded address with a suffix are dropped; a voucher with a good code becomes `coupon_code`, a bad, lower-case, missing code or unknown voucher shape is dropped; the composed link has exactly `awinmid`, `awinaffid` and `ued`, fits the contract's `Location` pattern (an apostrophe is encoded) and never uses `urlTracking`.
+  - Text cleaning and cutting at a word with "…" to 40, 120 and 500 (tests with markup, control and direction characters, long and unbroken strings); `terms` is not stored.
+  - One write of the whole list (at most 50, by promotion id) with time and counts; an HTTP error, a bad body or a failed page writes nothing and throws; an empty successful answer empties the list; removals are a separate item the scan never writes.
+  - No log line holds the token, a text, a code or a link (test capturing all output).
+
+### M12-T79 Backend: `GET /offers/status`, `GET /deals` and the redirect `GET /go/{placement_id}`
+- status: todo
+- owner: backend-engineer
+- batch: backend-deals
+- depends: M12-T77, M12-T78
+- implements: ADR 0121 point 4; ADR 0081 points (g), (h), (j); CLAUDE.md invariants 3, 4
+- acceptance:
+  - Switch off or unset: `available` and `deals_available` false, `/deals` empty, `/go` 404, and the list is not read (test).
+  - Switch on: only deals that are started, not ended, not removed and from a list at most 72 hours old are returned, oldest promotion id first (fake clock, table test); `available` is false (bean offers are parked); the user id is used for authentication only, not stored or logged.
+  - `/go`: reads no header, cookie, query or body; 302 with `Location` and `Cache-Control: no-store` and no `Set-Cookie` only for a current `awin_<digits>` deal whose stored link is on `www.awin1.com` with a `ued` on the merchant's hosts; else 404 with no write; one atomic add to the placement and UTC day counter up to the daily cap from the stage settings, past it the redirect still works; no IP address or user agent in any log (test).
+  - `POST /placement_events` and the admin counter read accept the ids of current deals (test); an unknown `awin_` id is still dropped.
+  - A test greps that no aggregate, ranking, rebuild or search module imports the deals module; docs/04 and docs/05 describe the routes.
+
+### M12-T80 Admin page: the Awin deals and removal
+- status: todo
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40)
+- batch: alone (admin page; may join the next admin-page batch)
+- depends: M12-T77, M12-T78
+- implements: ADR 0121 point 5; ADR 0048, ADR 0051
+- acceptance:
+  - The two admin routes: operator claim required, an app token never passes; removal is dry run then confirm, writes the separate removed item and an audit record with the placement id and the operator's opaque id only (no text, code or link in the record or a log, test); an unknown id is 404.
+  - A removed deal is gone from `/deals` and `/go` at once and stays gone after the next scan (test with the scan).
+  - A "Deals" view: one card per deal (texts as text content only, the link, dates, shown, tapped, opened), a "Remove" button with the confirm dialog, and the last run's time and counts, with a plain warning when it is older than 36 hours. No input, textarea or editable element (test; `scripts/check-no-free-text.sh` passes). Vitest with jsdom. Not deployed.
+
+### M12-T81 Infra: the scan job, the routes and the settings
+- status: todo
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M12-T78, M12-T79, M12-T80
+- implements: ADR 0121 points 1 and 4; ADR 0081 point (h); CLAUDE.md invariants 5, 6, 8, 9
+- acceptance:
+  - `cupmark-<stage>-awin-scan` with a Scheduler schedule once a day in the jobs group (as `highlight-daily.ts`), enabled in dev and disabled in prod; its role has `ssm:GetParameter` on exactly the token and the switch parameters and the table actions it uses, limited to the deal keys; no other function can read the token (template tests). The stack creates neither parameter.
+  - Stage settings: publisher id `3187858` and the merchant 16916 with `www.roastmarket.de` in dev; publisher id empty and no merchant in prod; the daily counter cap.
+  - `GET /offers/status` and `GET /deals` on the app authorizer; `GET /go/{placement_id}` without one (the test names it; no other route lost its authorizer), with route throttling, no source IP or user agent in its access log, a log retention and least privilege; the admin routes on the operator authorizer only; the four `CONTRACT_ONLY` lines and the admin ones are removed except `GET /beans/{bean_id}/offers`.
+  - The job's error alarm and a request alarm on `/go` follow the existing `failureAlarms` setting (the pull request states the alarm cost). No Secrets Manager, WAF, VPC or provisioned concurrency; `cupmark-` names and `project=cupmark` tags. `npm test` and `cdk synth` pass; docs/05 and docs/06 (estimates) updated. If a file under `scripts/aws/` must change, say so: the owner applies it. Not deployed.
+
+### M12-T82 iOS: the "Deals" row and list
+- status: todo
+- owner: ios-engineer
+- batch: alone (iOS deals)
+- depends: M12-T77
+- implements: ADR 0121 point 6; ADR 0113; ADR 0081 points (j), (l)
+- acceptance:
+  - One row "Deals" / "Angebote" with "Werbung" and no deal content, under "Highlight of the day" and in its place when that is hidden (also on the empty shelf), only when the build switch `lawyerPreviewConsent` is on, the person is signed in and `GET /offers/status` (at most once a day) says `deals_available`; absent with the switch off, in local-only mode without a sign-in, and on any error (model tests, and no request with the build switch off).
+  - A tap calls `turnOffersOnFromDealsRow()`, then opens the list: `GET /deals` once per opening, each entry with `.offerCard(.dealsEntry)`: shop name, title, short text (all `Text(verbatim:)`, no link detection), code as selectable text with "Copy code", "valid until" date, "Open shop" (at least 44 pt) opening `/go/<placement_id>` with `openURL`; `OfferCommissionNote` on the list; an empty answer says "No deals right now". No picture, price or text field. Nothing is kept beyond the session.
+  - `shown` and `tapped` through the existing batcher and its consent only (test).
+  - Strings en and de (du), VoiceOver reads "Werbung" first, Dynamic Type, light and dark; a What's new entry; `scripts/offer-card-label.test.mjs`, the string, colour and accessibility audits and `check-no-free-text.sh` pass; docs/04 and `docs/design/app-privacy-answers.md` say what is built (a manifest change only if that file and its test require it). UI test with a faked status and deals: the row, the label, the list, the opened URL. Mac: the `ios` job, smoke set and the changed UI tests.
 
 ### M12 owner decisions that remain
 - Report decision 3 (direct roaster deals first, Awin second, Amazon not now): the plan assumes yes (Amazon excluded in M12-T1).
@@ -2362,6 +2444,7 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
 - M12-T3 (operator-entered text inside invariant 1), M12-T35 (founders' price), M12-T36 (lifetime: yes or no and price).
 - The human gates: lawyer (M12-T4), Awin (M12-T43), roaster deals (M12-T44), tax adviser (M12-T45), App Privacy and wording (M12-T46), switch-on (M12-T47).
 - ADR 0093 (2026-12-10): M12-T72 (deal texts inside invariant 1), M12-T73 (the Deals list as the opt-in), later M12-T74 (Deal of the day); the CoffeeDB email (M12-T69), the Awin application (M12-T70), buying Pro (M12-T71).
+- ADR 0121 (2026-12-29): M12-T70 is done and M12-T74 is dropped; open are the offer for one coffee and direct roaster deals (M12-T13, T14, T44) and the signed-deal condition of M12-T47.
 
 ### M12 proposed additions (not in the backlog, for the owner or the lead)
 - A café or forum pilot (Kaffee-Netz, Home-Barista) to seed first raters: owner's time, no code.

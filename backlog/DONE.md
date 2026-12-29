@@ -8913,6 +8913,15 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - acceptance:
   - The ADR records: a QR code on a roaster's bag or flyer that holds one https link of the companion site, `https://<site>/c/<coffee id>` (a server catalogue id; no user, no campaign or tracking parameter), which opens the coffee page in the app through a universal link and, when the app is not installed, shows the App Store page; the same QR may carry the roaster's offer code on a card printed by the roaster (the code is shown in the app's offer card, not in the link); no analytics on the site beyond what the owner's host already logs (the privacy text says so); the QR images are made by an operator script (M12-T42); the share card of M12-T25 carries no link. The ADR names what the owner's offline stream must host (the apple-app-site-association file) and the Associated Domains capability (human, M12-T40). Import from other apps is excluded (it would need typed text).
 
+### M12-T70 Human: the Awin application, its fees and requirements
+- status: done (2026-12-29: Roastmarket DE accepted the owner, advertiser 16916, issue #658; further merchants are applied for at Awin and added to the stage settings by a reviewed change, ADR 0121)
+- owner: human
+- batch: alone (human)
+- depends: M12-T49
+- needs: human. The owner checks on Awin's own pages Awin's current publisher fees (a deposit or sign-up fee, payout thresholds) and what it requires for an application (a live website with imprint and privacy policy, an App Store listing, traffic), then applies with the companion site and, once live, the App Store link, and applies to Tchibo and other coffee merchants one at a time. Merchant terms and any data annex go to the lawyer before a first link goes live (M12-T4). The publisher id is public and goes into the stage settings by a reviewed change; account data never goes into the repository, an issue or a chat. Replaces M12-T43 for the application (the owner's decision of 2026-12-10 lets the application go ahead before the lawyer).
+- acceptance:
+  - A GitHub issue with the label `human` holds the fees, the requirements, the date of application and Awin's answer (no account data); with an acceptance, M12-T75 is unblocked.
+
 ### M13-T1 ADR: the roaster outreach research mechanism
 - status: done (ADR 0106, decided by the lead; the backlog number 0080 was taken; the owner's points M13-T2, M13-T7 and the do-not-contact list are in the ADR)
 - owner: planner (ADR 0080 at planning time)
