@@ -4,6 +4,7 @@
 - Date: 2026-12-09
 - Decided by: owner (scope reopened, opt-in kept, 2026-12-07); lead (ADR 0014) for the design, task M12-T1; no fixed cloud cost, no invariant changed here
 - 2026-12-10: [ADR 0093](0093-coffeedb-behind-the-subscription-and-curated-deals.md): every offer gets `source` (`operator_curated` free, `coffeedb` paid); curated deals also in a "Deals" list the person opens; Awin links made at the admin write from the public publisher id, only on curated items.
+- 2026-12-29: [ADR 0121](0121-deals-from-a-daily-awin-scan.md): deals come from a daily Awin scan; points (d), (g) and (i) are superseded for them, and the one offer per coffee is parked.
 
 ## Context
 The owner reopened the scope of version 1 for affiliate links and roaster deals (decision 1 of the report of 2026-12-07) and kept the strict opt-in of ADR 0059 and its addendum (decision 2): nothing paid is shown unless the person switched it on. docs/03 listed "A shop or affiliate links" as out of scope; docs/08 planned placements and affiliate links "until v1 scope is reopened". ADR 0039 and ADR 0043 already give the pieces: placements and an anonymous counter (`shown`, `tapped`, `opened_in_store`) per placement and UTC day.
