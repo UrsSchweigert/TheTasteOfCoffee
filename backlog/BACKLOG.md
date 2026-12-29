@@ -2364,19 +2364,6 @@ What must exist at the end (traced):
 
 Order: T77, then T78, T79, T80, then T81, then T82 (T82 needs only T77 and may be written beside them), then M12-T67, T75, T68.
 
-### M12-T79 Backend: `GET /offers/status`, `GET /deals` and the redirect `GET /go/{placement_id}`
-- status: todo
-- owner: backend-engineer
-- batch: backend-deals
-- depends: M12-T77, M12-T78
-- implements: ADR 0121 point 4; ADR 0081 points (g), (h), (j); CLAUDE.md invariants 3, 4
-- acceptance:
-  - Switch off or unset: `available` and `deals_available` false, `/deals` empty, `/go` 404, and the list is not read (test).
-  - Switch on: only deals that are started, not ended, not removed and from a list at most 72 hours old are returned, oldest promotion id first (fake clock, table test); `available` is false (bean offers are parked); the user id is used for authentication only, not stored or logged.
-  - `/go`: reads no header, cookie, query or body; 302 with `Location` and `Cache-Control: no-store` and no `Set-Cookie` only for a current `awin_<digits>` deal whose stored link is on `www.awin1.com` with a `ued` on the merchant's hosts; else 404 with no write; one atomic add to the placement and UTC day counter up to the daily cap from the stage settings, past it the redirect still works; no IP address or user agent in any log (test).
-  - `POST /placement_events` and the admin counter read accept the ids of current deals (test); an unknown `awin_` id is still dropped.
-  - A test greps that no aggregate, ranking, rebuild or search module imports the deals module; docs/04 and docs/05 describe the routes.
-
 ### M12-T80 Admin page: the Awin deals and removal
 - status: todo
 - owner: backend-engineer (plain HTML and TypeScript as M4-T40)

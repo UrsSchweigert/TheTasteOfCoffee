@@ -1,0 +1,61 @@
+// Which deals of the daily Awin scan may be served now (ADR 0121 points 4 and
+// 5): from a list at most 72 hours old, started, not ended and not removed.
+// GET /offers/status, GET /deals, GET /go/{placement_id} and the placement
+// events all ask here. No aggregate, ranking, rebuild
+// or search module imports this one (ADR 0081 point e; a test checks it).
+import { destinationFault } from '../awin/deal.ts';
+import type { AwinDeal } from '../awin/deal.ts';
+import type { AwinMerchants } from '../awin/config.ts';
+import { DealSchema } from '../generated/contract.ts';
+import type { Deal } from '../generated/contract.ts';
+import type { AwinDealStore } from '../repository/awin-deal-store.ts';
+
+export const MAX_LIST_AGE_MS = 72 * 60 * 60 * 1000;
+
+export type DealReader = Pick<AwinDealStore, 'readScan' | 'readRemoved'>;
+
+const promotionId = (deal: AwinDeal): bigint => BigInt(deal.placementId.slice('awin_'.length));
+
+/** The deals that are current at `now`, oldest promotion id first. */
+export async function currentDeals(store: DealReader, now: Date): Promise<readonly AwinDeal[]> {
+  const scan = await store.readScan();
+  if (scan === undefined || now.getTime() - scan.scannedAt.getTime() > MAX_LIST_AGE_MS) return [];
+  const removed = await store.readRemoved();
+  const at = now.getTime();
+  return scan.deals
+    .filter((deal) => Date.parse(deal.startsAt) <= at && at < Date.parse(deal.endsAt) && !removed.has(deal.placementId))
+    .sort((a, b) => (promotionId(a) < promotionId(b) ? -1 : promotionId(a) > promotionId(b) ? 1 : 0));
+}
+
+/** The contract's `Deal`: never the link, the instants or anything else of the stored deal. */
+export function publicDeal(deal: AwinDeal): Deal {
+  return DealSchema.parse({
+    placement_id: deal.placementId,
+    offer_kind: deal.offerKind,
+    ...(deal.code === undefined ? {} : { code: deal.code }),
+    valid_until: deal.validUntil,
+    shop_name: deal.shopName,
+    title: deal.title,
+    short_text: deal.shortText,
+  });
+}
+
+const AWIN_LINK = /^https:\/\/www\.awin1\.com\/cread\.php\?awinmid=([0-9]{1,10})&awinaffid=[0-9]{1,10}&ued=([^&#]+)$/;
+
+/**
+ * The stored link if it may still be followed: it is on www.awin1.com and its
+ * `ued` is on a shop host of its merchant as the stage lists them today.
+ */
+export function redirectLocation(link: string, merchants: AwinMerchants): string | undefined {
+  const [, merchantId, encoded] = AWIN_LINK.exec(link) ?? [];
+  if (merchantId === undefined || encoded === undefined) return undefined;
+  const hosts = merchants.get(Number(merchantId));
+  if (hosts === undefined) return undefined;
+  let destination: string;
+  try {
+    destination = decodeURIComponent(encoded);
+  } catch {
+    return undefined;
+  }
+  return destinationFault(destination, hosts) === undefined ? link : undefined;
+}

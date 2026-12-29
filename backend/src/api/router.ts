@@ -12,17 +12,20 @@
 // entitlement or give-to-get, 403 with no body, then the numbers through readAggregate only).
 //
 // POST /subscription/transactions (subscription.ts, token) and POST /apple/notifications (the one
-// route without a token, PUBLIC_ROUTES: matched before the caller is read, the authorizer is never used;
+// route without a token besides GET /go, PUBLIC_ROUTES: matched before the caller is read, the authorizer is never used;
 // Apple's signature is the check).
+//
+// GET /offers/status, GET /deals (token, free; the user is not read) and GET /go/{placement_id} (no token; reads only the
+// path): the deals of the daily Awin scan (offers.ts, ADR 0121).
 //
 // GET /lists and GET /lists/{list_id} (routes/lists.ts, ADR 0083 point j): the operator's editorial lists; one list is paid
 // except the free one, after the 404.
 //
 // The routes themselves are in routes/, one module per group (user-resources, beans, catalogue, curated, photos,
-// community, lists, placement, subscription, coach, contributor; the feedback route is in feedback.ts); this file holds the
+// community, lists, placement, offers, subscription, coach, contributor; the feedback route is in feedback.ts); this file holds the
 // dependencies, the account group (profile, export, account deletion: the one place that knows the coach review
 // port) and the assembly of the table. Order of the table: shelf, brews, recipes, beans, catalogue, curated, lists, photos, account,
-// community, feedback, placement, subscription, coach, contributor.
+// community, feedback, placement, offers, subscription, coach, contributor.
 //
 // The route shape, the one matcher and the input guards (`guard: 'bare' | 'no_query'`) are in
 // route-table.ts, shared with the admin routers; a route's `path` is its contract template.
@@ -158,6 +161,8 @@ import { BAD_REQUEST, NOT_FOUND, WRITE_ATTEMPTS, attempt, defaultNow, failed, ji
 import type { Outcome, RouteDef } from './routes/kit.ts';
 import { photoRoutes } from './routes/photos.ts';
 import { placementRoutes } from './routes/placement.ts';
+import { offerPublicRoutes, offerRoutes } from './routes/offers.ts';
+import type { OffersDependencies } from './offers.ts';
 import { publicRoutes, subscriptionRoutes } from './routes/subscription.ts';
 import type { PublicRouteDef } from './routes/subscription.ts';
 import { routesOf } from './routes/user-resources.ts';
@@ -258,6 +263,8 @@ export interface ApiDependencies {
   readonly placements?: PlacementStore;
   /** The daily cap of POST /placement_events. Absent: the default; present with an undefined cap (a bad setting): the route is 503. */
   readonly placementConfig?: PlacementConfig;
+  /** The deals of the Awin scan (ADR 0121). Absent: as with the offers switch off (nothing available, no deals, /go 404). */
+  readonly offers?: OffersDependencies;
   /** The subscription writes; absent, both subscription routes answer 500. */
   readonly subscriptions?: SubscriptionStore;
   /** The stage's accepted App Store environments and product map. Absent: the sandbox only and the placeholder products. */
@@ -479,7 +486,7 @@ function withSegments<R extends PathRoute>(route: R): R & { readonly segments: r
 
 
 /** The routes served without a token (exported for the router tests: they are in the contract with `security: []`). */
-export const PUBLIC_ROUTES: readonly PublicRoute[] = publicRoutes().map(withSegments);
+export const PUBLIC_ROUTES: readonly PublicRoute[] = [...publicRoutes(), ...offerPublicRoutes()].map(withSegments);
 
 /** Every route this Lambda serves. */
 export const ROUTES: readonly Route[] = ([
@@ -498,6 +505,7 @@ export const ROUTES: readonly Route[] = ([
   ...feedbackRoutes(),
   ...coachRatingRoutes(),
   ...placementRoutes(),
+  ...offerRoutes(),
   ...subscriptionRoutes(),
   ...coachRoutes(),
   ...contributorRoutes(),
@@ -555,11 +563,12 @@ export function createApi(deps: ApiDependencies): (event: ApiEvent) => Promise<A
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- a malformed event may lack these
     const method = event.requestContext?.http?.method;
     const rawPath: unknown = event.rawPath;
-    const open = matchPublic(method, rawPath)?.route;
-    if (open !== undefined) {
+    const openMatch = matchPublic(method, rawPath);
+    if (openMatch !== undefined) {
+      const open = openMatch.route;
       try {
         if (refusedByGuard(open.guard, event)) return done(open.operation, { ...BAD_REQUEST, error: 'RequestRejected', reason: 'bad_query' });
-        return done(open.operation, await open.handle({ event, deps }));
+        return done(open.operation, await open.handle({ event, deps, params: openMatch.params }));
       } catch (error) {
         return done(open.operation, failed(500, error));
       }

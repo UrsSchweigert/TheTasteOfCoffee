@@ -32,7 +32,7 @@ import { accountPhotos, deleteUserPartition, exportItems, getAccountTombstone, i
 import { createBean, curatedRevisions, findBeanIdByBarcode, findBeanIdByCatalogueCoffee, getBean, getBeanByBarcode, listReviewQueue, rejectBean, verifyBean } from './repository-beans.ts';
 import { createBrew, deleteBrew, getBrew, hasRatedBrewOfBean, listBrewChanges, listBrews, replaceBrew } from './repository-brews.ts';
 import type { RepoContext } from './repository-core.ts';
-import { addPlacementEvents, countWrite, createFeedback, registeredPlacementIds } from './repository-counters.ts';
+import { addPlacementEvents, countRedirect, countWrite, createFeedback, registeredPlacementIds } from './repository-counters.ts';
 import { createCoachRating } from './repository-coach-rating.ts';
 import { cacheOpenFoodFactsResult, countLookup, getOpenFoodFactsCache } from './repository-lookups.ts';
 import { completeLabelPhoto, countLabelPhotoUpload, createPendingLabelPhoto, deleteBeanLabelPhoto, discardPendingLabelPhoto, getPendingLabelPhoto, hasLabelPhoto, labelPhotoCount } from './repository-photos.ts';
@@ -271,6 +271,10 @@ export class Repository {
 
   public createFeedback(user: UserId, feedback: NewFeedback, dailyLimit: number): Promise<'stored' | 'limit'> {
     return createFeedback(this.#ctx, user, feedback, dailyLimit);
+  }
+
+  public countRedirect(placementId: string, dailyCap: number): Promise<void> {
+    return countRedirect(this.#ctx, placementId, dailyCap);
   }
 
   public registeredPlacementIds(): Promise<ReadonlySet<string>> {

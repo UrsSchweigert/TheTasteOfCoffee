@@ -23,6 +23,11 @@
 // value is exactly `on`. "New today"
 // (M7-T100, GET /catalogue_daily) is off (503) unless COFFEEDB_DAILY_SWITCH_PARAMETER
 // names a parameter whose value is exactly `on` and the lookup is on too.
+// The deals of the Awin scan (ADR 0121: GET /offers/status, GET /deals,
+// GET /go/{placement_id}, deal ids on POST /placement_events) are off unless
+// OFFERS_SWITCH_PARAMETER names a parameter whose value is exactly `on`; the
+// redirect also needs AWIN_MERCHANTS, and counts up to GO_DAILY_CAP per deal
+// and day.
 // The coach's old session records (ADR 0117 ended the review) are deleted through
 // the review store on a PUT /profile that turns `consent.coach_review` off and on
 // DELETE /account; no function writes or reads a record.
@@ -38,6 +43,9 @@ import { cognitoUserDirectory } from '../account/user-pool.ts';
 import type { AccountDeletionConfig } from '../api/account.ts';
 import { feedbackLimitFromEnv } from '../api/feedback.ts';
 import { placementCapFromEnv } from '../api/placement-events.ts';
+import { goCapFromEnv, goMerchantsFromEnv } from '../api/offers.ts';
+import { AWIN_MERCHANTS_ENV } from '../awin/config.ts';
+import { AwinDealStore } from '../repository/awin-deal-store.ts';
 import { ENV, brewKeyLayoutFromEnv, cursorSignerFromParameterStore, lookReportCapFromEnv, lookupCapFromEnv, pictureCapFromEnv } from '../api/config.ts';
 import { empty } from '../api/http.ts';
 import { createApi } from '../api/router.ts';
@@ -52,7 +60,7 @@ import { createAudit } from '../audit/writer.ts';
 import { createDailyService } from '../coffeedb/daily.ts';
 import { coffeeDbLookupFromEnvironment } from '../coffeedb/lookup.ts';
 import { ACTIVE_COACH_PROFILE_ID } from '../coach/model-setting.ts';
-import { COACH_SWITCH_PARAMETER_ENV, COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, SHARING_SWITCH_PARAMETER_ENV, coachSwitch, dailySwitch, picturesSwitch, sharingSwitchCachedReading } from '../coffeedb/switch.ts';
+import { COACH_SWITCH_PARAMETER_ENV, COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, SHARING_SWITCH_PARAMETER_ENV, coachSwitch, dailySwitch, picturesSwitch, sharingSwitchCachedReading, OFFERS_SWITCH_PARAMETER_ENV, offersSwitch } from '../coffeedb/switch.ts';
 import { createPictureFetcher } from '../pictures/fetcher.ts';
 import { functionMemoryMb } from '../pictures/image.ts';
 import { createPictureService } from '../pictures/service.ts';
@@ -170,6 +178,14 @@ function build(overrides: PictureOverrides): Api | undefined {
     store: repository,
     placements: repository,
     placementConfig: { dailyCap: placementCapFromEnv(process.env[ENV.placementDailyCap]) },
+    // The deals of the daily Awin scan (ADR 0121): off unless the offers switch is exactly `on`.
+    offers: {
+      switchOn: offersSwitch({ parameterName: process.env[OFFERS_SWITCH_PARAMETER_ENV], client: ssm }),
+      deals: new AwinDealStore({ client, tableName }),
+      merchants: goMerchantsFromEnv(process.env[AWIN_MERCHANTS_ENV]),
+      counter: repository,
+      dailyCap: goCapFromEnv(process.env[ENV.goDailyCap]),
+    },
     // The community route reads aggregates only through this (ADR 0035 point 10).
     aggregates: new AggregateRepository({ client, tableName }),
     subscriptions: {

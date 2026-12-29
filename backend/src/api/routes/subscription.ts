@@ -71,6 +71,8 @@ const DEFAULT_SUBSCRIPTION_CONFIG: SubscriptionConfig = { environments: DEFAULT_
 export interface PublicCall {
   readonly event: ApiEvent;
   readonly deps: ApiDependencies;
+  /** Path parameters as sent, not yet checked. */
+  readonly params: Readonly<Record<string, string>>;
 }
 
 export interface PublicRouteDef extends PathRoute {

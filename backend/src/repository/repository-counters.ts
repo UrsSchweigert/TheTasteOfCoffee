@@ -1,4 +1,5 @@
 // The per-minute write rate, feedback messages and placement counters (M19-T28, M4-T14, M4-T16). Part of the repository (M19-T36).
+import { UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { UserId } from '../auth/user-id.ts';
 import { FeedbackRequestSchema, PlacementEventSchema } from '../generated/contract.ts';
 import type { PlacementEvent } from '../generated/contract.ts';
@@ -138,6 +139,40 @@ export async function registeredPlacementIds(ctx: RepoContext): Promise<Readonly
 }
 
 /**
+ * Counts one redirect of a placement in the anonymous counter of the current
+ * UTC day (`opened_in_store`, the item of `addPlacementEvents`): one atomic
+ * `ADD`, on the condition that the count is below `dailyCap`. No user id is
+ * part of it. At the cap nothing is written.
+ */
+export async function countRedirect(ctx: RepoContext, placementId: string, dailyCap: number): Promise<void> {
+  if (!Number.isSafeInteger(dailyCap) || dailyCap < 0) throw new InvalidValuesError('invalid redirect cap');
+  if (dailyCap === 0) return;
+  const day = utcOf(ctx.now()).slice(0, 10);
+  try {
+    await ctx.client.send(
+      new UpdateCommand({
+        TableName: ctx.table,
+        Key: placementCounterKey(placementId, day),
+        UpdateExpression: 'SET #type = :type, #placement = :placement, #day = :day, expires_at = :expires ADD #opened :one',
+        ConditionExpression: 'attribute_not_exists(#opened) OR #opened < :cap',
+        ExpressionAttributeNames: { '#type': 'type', '#placement': 'placementId', '#day': 'day', '#opened': 'opened_in_store' },
+        ExpressionAttributeValues: { ':type': ITEM_TYPE.placementCounter, ':placement': placementId, ':day': day, ':expires': placementCounterExpiry(day), ':one': 1, ':cap': dailyCap },
+      }),
+    );
+  } catch (error) {
+    if (error instanceof Error && error.name === 'ConditionalCheckFailedException') return;
+    throw error;
+  }
+}
+
+/** The end of the day plus PLACEMENT_COUNTER_RETENTION_MONTHS, in epoch seconds. */
+function placementCounterExpiry(day: string): number {
+  const expires = new Date(new Date(`${day}T00:00:00.000Z`).getTime() + 24 * 60 * 60 * 1000);
+  expires.setUTCMonth(expires.getUTCMonth() + PLACEMENT_COUNTER_RETENTION_MONTHS);
+  return epochSeconds(expires);
+}
+
+/**
  * Adds a batch of already registered placement events (counts per placement
  * and event) to the anonymous counters of the current UTC day, and counts
  * their total against the caller's daily cap, in one transaction: the cap
@@ -155,11 +190,10 @@ export async function addPlacementEvents(ctx: RepoContext, user: UserId, counts:
   const now = ctx.now();
   const day = utcOf(now).slice(0, 10);
   const dayStart = new Date(`${day}T00:00:00.000Z`);
-  const expires = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
-  expires.setUTCMonth(expires.getUTCMonth() + PLACEMENT_COUNTER_RETENTION_MONTHS);
+  const expires = placementCounterExpiry(day);
   for (const [placementId, events] of counts) {
     const names: Record<string, string> = { '#type': 'type', '#placement': 'placementId', '#day': 'day' };
-    const values: Record<string, unknown> = { ':type': ITEM_TYPE.placementCounter, ':placement': placementId, ':day': day, ':expires': epochSeconds(expires) };
+    const values: Record<string, unknown> = { ':type': ITEM_TYPE.placementCounter, ':placement': placementId, ':day': day, ':expires': expires };
     const adds: string[] = [];
     for (const [index, event] of PlacementEventSchema.options.entries()) {
       const count = events[event];

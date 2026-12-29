@@ -207,6 +207,13 @@ describe('GET /admin/placements and /admin/placement_counters', () => {
     ]);
   });
 
+  it('reads the counters of an Awin deal by its placement id, without registering it', async () => {
+    const h = harness();
+    h.put(counter('awin_1000001', '2026-12-01', 1, { opened_in_store: 4 }));
+    const body = PlacementCounterListSchema.parse(await json(h, '/admin/placement_counters', 'from=2026-12-01&to=2026-12-01&placement_id=awin_1000001'));
+    expect(body.items).toEqual([{ placement_id: 'awin_1000001', day: '2026-12-01', counts: { shown: 1, tapped: 1, opened_in_store: 4 } }]);
+  });
+
   it('filters by placement, and shows a placement that is no longer registered only when asked for', async () => {
     const h = harness();
     h.put(registry);

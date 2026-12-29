@@ -35,11 +35,8 @@ async function newShelf(h: Harness, sub = ALICE_SUB): Promise<string> {
  */
 // Empty again since M7-T22 served the pick-flow reads.
 const CONTRACT_ONLY_PATHS: string[] = [
-  // The offers routes are in the contract (0.48.0) but not served yet; the tasks that serve them drop these lines.
-  '/offers/status',
-  '/deals',
+  // In the contract (0.48.0) but not served: an offer for one coffee has no source (ADR 0121).
   '/beans/{bean_id}/offers',
-  '/go/{placement_id}',
 ];
 
 describe('routes', () => {
@@ -94,13 +91,16 @@ describe('routes', () => {
       '/curated_makers/{maker_id}/coffees',
       '/lists',
       '/lists/{list_id}',
+      '/offers/status',
+      '/deals',
+      '/go/{placement_id}',
     ]) {
       for (const [method, operation] of Object.entries(contract.paths[path] ?? {})) {
         expected.push(`${method.toUpperCase()} ${path} ${operation.operationId}`);
       }
     }
     expect(served).toEqual(expected.sort());
-    expect(served).toHaveLength(58);
+    expect(served).toHaveLength(61);
     for (const path of CONTRACT_ONLY_PATHS) expect(contract.paths).toHaveProperty([path]);
     expect(Object.keys(contract.paths).filter((path) => path !== '/health' && !CONTRACT_ONLY_PATHS.includes(path)).sort()).toEqual(
       [...new Set([...ROUTES, ...PUBLIC_ROUTES].map((route) => route.segments.join('/')))].sort(),
