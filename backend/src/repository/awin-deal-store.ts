@@ -19,9 +19,10 @@ import {
 import type { DealDropReason } from '../generated/admin.ts';
 import { CalendarDateSchema, TimestampSchema } from '../generated/contract.ts';
 import { CorruptItemError, InvalidValuesError } from './errors.ts';
-import { awinDealListKey } from './keys.ts';
+import { awinDealListKey, awinRemovedDealsKey } from './keys.ts';
 
 const ITEM_TYPE = 'awin_deals';
+export const AWIN_REMOVED_ITEM_TYPE = 'awin_removed_deals';
 
 export interface AwinDealScan {
   readonly scannedAt: Date;
@@ -51,6 +52,12 @@ const storedScan = z.object({
   repaired: count,
   dropped: z.array(z.strictObject({ drop_reason: DealDropReasonSchema, count })).max(DealDropReasonSchema.options.length),
   deals: z.array(storedDeal).max(50),
+});
+
+/** `AWIN_DEALS` / `REMOVED`: the placement ids Mokiva Team removed. The admin page is its writer. */
+const removedDeals = z.object({
+  type: z.literal(AWIN_REMOVED_ITEM_TYPE),
+  placement_ids: z.array(DealPlacementIdSchema),
 });
 
 export class AwinDealStore {
@@ -84,6 +91,15 @@ export class AwinDealStore {
     });
     if (!item.success) throw new InvalidValuesError('invalid deal list');
     await this.#client.send(new PutCommand({ TableName: this.#table, Item: { ...awinDealListKey(), ...item.data } }));
+  }
+
+  /** The removed deals; empty before the first removal. */
+  public async readRemoved(): Promise<ReadonlySet<string>> {
+    const { Item: raw } = await this.#client.send(new GetCommand({ TableName: this.#table, Key: awinRemovedDealsKey(), ConsistentRead: true }));
+    if (raw === undefined) return new Set();
+    const parsed = removedDeals.safeParse(raw);
+    if (!parsed.success) throw new CorruptItemError('stored removed deals are invalid');
+    return new Set(parsed.data.placement_ids);
   }
 
   /** The list of the last successful run, or undefined before the first one. Age and removals are the caller's to apply. */

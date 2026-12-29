@@ -10364,3 +10364,17 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - One write of the whole list (at most 50, by promotion id) with time and counts; an HTTP error, a bad body or a failed page writes nothing and throws; an empty successful answer empties the list; removals are a separate item the scan never writes.
   - No log line holds the token, a text, a code or a link (test capturing all output).
   - done (2026-12-29): `backend/src/awin/`, `handlers/awin-scan.ts`, `repository/awin-deal-store.ts`; tests `backend/test/awin/` and `test/integration/awin-deals.test.ts`. Not deployed (M12-T81 makes the function).
+
+### M12-T79 Backend: `GET /offers/status`, `GET /deals` and the redirect `GET /go/{placement_id}`
+- status: done
+- owner: backend-engineer
+- batch: backend-deals
+- depends: M12-T77, M12-T78
+- implements: ADR 0121 point 4; ADR 0081 points (g), (h), (j); CLAUDE.md invariants 3, 4
+- acceptance:
+  - Switch off or unset: `available` and `deals_available` false, `/deals` empty, `/go` 404, and the list is not read (test).
+  - Switch on: only deals that are started, not ended, not removed and from a list at most 72 hours old are returned, oldest promotion id first (fake clock, table test); `available` is false (bean offers are parked); the user id is used for authentication only, not stored or logged.
+  - `/go`: reads no header, cookie, query or body; 302 with `Location` and `Cache-Control: no-store` and no `Set-Cookie` only for a current `awin_<digits>` deal whose stored link is on `www.awin1.com` with a `ued` on the merchant's hosts; else 404 with no write; one atomic add to the placement and UTC day counter up to the daily cap from the stage settings, past it the redirect still works; no IP address or user agent in any log (test).
+  - `POST /placement_events` and the admin counter read accept the ids of current deals (test); an unknown `awin_` id is still dropped.
+  - A test greps that no aggregate, ranking, rebuild or search module imports the deals module; docs/04 and docs/05 describe the routes.
+  - done (2026-12-29): `backend/src/offers/deals.ts`, `api/offers.ts`, `api/routes/offers.ts`; tests `backend/test/offers/`. The removed deals are read from `AWIN_DEALS` / `REMOVED` (`type` `awin_removed_deals`, `placement_ids`), which M12-T80 writes. Environment and permissions are M12-T81. Not deployed.

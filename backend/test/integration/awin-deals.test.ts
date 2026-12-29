@@ -25,7 +25,7 @@ describe.skipIf(!local.reachable)('Awin deals on DynamoDB Local', () => {
   it('writes, reads, replaces and empties the list, and leaves the removals', async () => {
     const store = new AwinDealStore({ client: documentClient, tableName });
     await expect(store.readScan()).resolves.toBeUndefined();
-    await documentClient.send(new PutCommand({ TableName: tableName, Item: { ...awinRemovedDealsKey(), placement_ids: ['awin_1'] } }));
+    await documentClient.send(new PutCommand({ TableName: tableName, Item: { ...awinRemovedDealsKey(), type: 'awin_removed_deals', placement_ids: ['awin_1'] } }));
     const items = Array.from({ length: 50 }, (_, index) =>
       item({ promotionId: index + 1, description: '€'.repeat(600), type: 'voucher', voucher: { code: 'BEANS10' } }),
     );
@@ -36,5 +36,6 @@ describe.skipIf(!local.reachable)('Awin deals on DynamoDB Local', () => {
     await expect(store.readScan()).resolves.toMatchObject({ deals: [] });
     const removals = await documentClient.send(new GetCommand({ TableName: tableName, Key: awinRemovedDealsKey() }));
     expect(removals.Item?.placement_ids).toEqual(['awin_1']);
+    await expect(store.readRemoved()).resolves.toEqual(new Set(['awin_1']));
   });
 });

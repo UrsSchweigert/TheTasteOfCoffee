@@ -43,6 +43,7 @@ const REPOSITORY_METHODS: readonly string[] = [
   'constructor',
   'countLabelPhotoUpload',
   'countLookup',
+  'countRedirect',
   'countWrite',
   'createBean',
   'createBrew',

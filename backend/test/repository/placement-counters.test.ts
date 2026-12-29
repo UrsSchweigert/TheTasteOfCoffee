@@ -2,7 +2,7 @@
 // without a database: the stored attribute names, the atomic add, the cap in the
 // same transaction, the TTL and the structural rule that counters name no user.
 import { TransactionCanceledException } from '@aws-sdk/client-dynamodb';
-import { GetCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import { GetCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { describe, expect, it } from 'vitest';
 import { AccountDeletedError, CorruptItemError, InvalidKeyError, InvalidValuesError, Repository, placementCapKey, placementCounterKey, placementRegistryKey } from '../../src/repository/index.ts';
@@ -185,5 +185,50 @@ describe('registeredPlacementIds', () => {
     const { repo, emulator } = repoAt('2026-11-25T12:00:00.000Z');
     emulator.items.set(keyOf(placementRegistryKey()), { ...placementRegistryKey(), placementIds: ['Not Valid'] });
     await expect(repo.registeredPlacementIds()).rejects.toBeInstanceOf(CorruptItemError);
+  });
+});
+
+describe('countRedirect', () => {
+  /** Applies countRedirect's one conditional update, atomically per call. */
+  function counterTable(): { repo: Repository; items: Map<string, Doc>; keys: string[] } {
+    const items = new Map<string, Doc>();
+    const keys: string[] = [];
+    const client = {
+      send: async (command: unknown) => {
+        await Promise.resolve();
+        if (!(command instanceof UpdateCommand)) throw new Error('unexpected command');
+        const input = command.input;
+        const id = keyOf(input.Key as { pk: string; sk: string });
+        keys.push(id);
+        expect(input.ConditionExpression).toBe('attribute_not_exists(#opened) OR #opened < :cap');
+        expect(input.UpdateExpression).toBe('SET #type = :type, #placement = :placement, #day = :day, expires_at = :expires ADD #opened :one');
+        const values = input.ExpressionAttributeValues ?? {};
+        const before = items.get(id);
+        const opened = typeof before?.opened_in_store === 'number' ? before.opened_in_store : 0;
+        if (opened >= Number(values[':cap'])) throw Object.assign(new Error('condition'), { name: 'ConditionalCheckFailedException' });
+        items.set(id, { ...input.Key, ...before, type: values[':type'], placementId: values[':placement'], day: values[':day'], expires_at: values[':expires'], opened_in_store: opened + Number(values[':one']) });
+        return {};
+      },
+    } as unknown as DynamoDBDocumentClient;
+    return { repo: new Repository({ client, tableName: 'cupmark-test-main', now: () => new Date('2026-11-25T23:59:59.000Z') }), items, keys };
+  }
+
+  it('adds one to the counter of placement and UTC day, with no user in it; parallel calls sum', async () => {
+    const { repo, items, keys } = counterTable();
+    await Promise.all([repo.countRedirect('awin_1000001', 10), repo.countRedirect('awin_1000001', 10)]);
+    const item = items.get(keyOf(placementCounterKey('awin_1000001', '2026-11-25')));
+    expect(Object.keys(item ?? {}).sort()).toEqual(['day', 'expires_at', 'opened_in_store', 'pk', 'placementId', 'sk', 'type']);
+    expect(item).toMatchObject({ opened_in_store: 2, type: 'PLACEMENT_COUNTER' });
+    expect(new Set(keys).size).toBe(1);
+  });
+
+  it('writes nothing past the cap or with a cap of 0, and refuses a bad cap', async () => {
+    const { repo, items, keys } = counterTable();
+    for (let call = 0; call < 5; call += 1) await repo.countRedirect('awin_1', 3);
+    expect([...items.values()][0]).toMatchObject({ opened_in_store: 3 });
+    const sent = keys.length;
+    await repo.countRedirect('awin_1', 0);
+    expect(keys).toHaveLength(sent);
+    await expect(repo.countRedirect('awin_1', -1)).rejects.toThrow(InvalidValuesError);
   });
 });

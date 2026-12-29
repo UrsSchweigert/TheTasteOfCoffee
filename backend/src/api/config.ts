@@ -43,6 +43,9 @@
 // - PLACEMENT_DAILY_CAP: placement events per user and UTC day, default 100
 //   (placementCapFromEnv in placement-events.ts; a bad value makes POST
 //   /placement_events 503).
+// - OFFERS_SWITCH_PARAMETER, AWIN_MERCHANTS: the deals of the Awin scan (ADR
+//   0121); unset is off. GO_DAILY_CAP: counted redirects per deal and UTC day,
+//   default 1000 (goCapFromEnv in offers.ts; a bad value counts nothing).
 // - APPLE_ENVIRONMENTS: the App Store environments the stage accepts, `Sandbox` or
 //   `Sandbox,Production` (environmentsFromEnv in subscription.ts; default Sandbox only;
 //   a bad value makes both subscription routes 503). SUBSCRIPTION_PRODUCTS: Apple product
@@ -88,6 +91,7 @@ export const ENV = {
   appleKeyParameter: 'APPLE_KEY_PARAMETER',
   feedbackDailyLimit: 'FEEDBACK_DAILY_LIMIT',
   placementDailyCap: 'PLACEMENT_DAILY_CAP',
+  goDailyCap: 'GO_DAILY_CAP',
   appleEnvironments: 'APPLE_ENVIRONMENTS',
   subscriptionProducts: 'SUBSCRIPTION_PRODUCTS',
   pictureDailyCap: 'PICTURE_DAILY_CAP',

@@ -147,6 +147,11 @@ function parameterReading(options: CoffeeDbSwitchOptions, pattern: RegExp): () =
   };
 }
 
+/** A reader of the offers switch for the API (ADR 0121): true while offers are on. */
+export function offersSwitch(options: CoffeeDbSwitchOptions): () => Promise<boolean> {
+  return parameterSwitch(options, OFFERS_PARAMETER_NAME);
+}
+
 /** One read of the offers switch for the daily Awin scan, which must not take an unreadable switch for "off" and report success. No cache. Never throws. */
 export function offersSwitchReading(options: CoffeeDbSwitchOptions): () => Promise<SwitchReading> {
   return parameterReading(options, OFFERS_PARAMETER_NAME);

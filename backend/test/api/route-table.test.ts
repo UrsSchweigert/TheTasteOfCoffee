@@ -91,14 +91,11 @@ for (const [path, item] of Object.entries(contract.paths)) {
   for (const [verb, operation] of Object.entries(item)) if (VERBS.has(verb)) declared.set(`${verb.toUpperCase()} ${path}`, operation);
 }
 
-/** Routes served by other Lambdas or not built yet (their own routers and tests): the health check and the offers and deals routes. */
+/** Routes served by other Lambdas or not built yet (their own routers and tests): the health check and the parked bean offers. */
 const NOT_SERVED_HERE = (path: string): boolean =>
   path === '/health' ||
-  // The offers routes are in the contract (0.48.0) but not served yet; the tasks that serve them drop these three lines.
-  path === '/offers/status' ||
-  path === '/deals' ||
-  path === '/beans/{bean_id}/offers' ||
-  path.startsWith('/go/');
+  // In the contract (0.48.0) but not served: an offer for one coffee has no source (ADR 0121).
+  path === '/beans/{bean_id}/offers';
 
 describe('the app route table against contracts/openapi.yaml', () => {
   const served = new Map<string, PathRoute & { readonly operation: string; readonly guard?: InputGuard | undefined; readonly paid?: true }>();
@@ -128,7 +125,8 @@ describe('the app route table against contracts/openapi.yaml', () => {
   it('a route declares its input guard from the contract: bare where the operation has neither query parameters nor a body, no_query where it has a body and no query parameters', () => {
     // The routes that check their own input: the lists and filters (query parameters), the coach routes
     // (their own order of checks, ADR 0078) and the routes whose contract takes a body of their own kind.
-    const OWN_INPUT = new Set(['postCoachExplanation', 'postCoachShopExplanation', 'postCoachBrewStep', 'getCoachStatus']);
+    // And the redirect, which reads no query or body at all, so nothing of them can refuse it (ADR 0081 point g).
+    const OWN_INPUT = new Set(['postCoachExplanation', 'postCoachShopExplanation', 'postCoachBrewStep', 'getCoachStatus', 'goToPlacement']);
     for (const [key, route] of served) {
       const operation = declared.get(key);
       if (operation === undefined) throw new Error(key);
