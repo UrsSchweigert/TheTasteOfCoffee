@@ -10351,3 +10351,16 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - Generated types for backend, admin and iOS are regenerated and build; new admin operations are listed as contract-only until M12-T81.
   - done (2026-12-29): contract 0.59.0, admin 0.22.0, audit/v11. The CLAUDE.md sentence is the lead's edit in the same pull request (not part of the contract commit); the pull request does not merge without it.
 
+### M12-T78 Backend: the daily Awin scan
+- status: done
+- owner: backend-engineer
+- batch: alone (changes the store)
+- depends: M12-T77
+- implements: ADR 0121 points 1 to 4; CLAUDE.md invariants 1, 7, 8
+- acceptance:
+  - A handler with an injected fetch and clock. Switch off or unset: no token read, no call, no write. No token or an empty publisher id: no call, no write, one log line. Otherwise the request of ADR 0121 point 1 exactly (method, URL, body, bearer header, redirects refused, a timeout), paged by `total`, at most 5 calls.
+  - A pure function turns an item into a deal or a drop reason, table tested with synthetic fixtures: unknown merchant, ended, empty text, `http`, foreign host, look-alike host (`www.roastmarket.de.example.test`), credentials, port, fragment, `clickref`; the exactly doubled address is repaired and counted; three times, two different addresses and a second unencoded address with a suffix are dropped; a voucher with a good code becomes `coupon_code`, a bad, lower-case, missing code or unknown voucher shape is dropped; the composed link has exactly `awinmid`, `awinaffid` and `ued`, fits the contract's `Location` pattern (an apostrophe is encoded) and never uses `urlTracking`.
+  - Text cleaning and cutting at a word with "…" to 40, 120 and 500 (tests with markup, control and direction characters, long and unbroken strings); `terms` is not stored.
+  - One write of the whole list (at most 50, by promotion id) with time and counts; an HTTP error, a bad body or a failed page writes nothing and throws; an empty successful answer empties the list; removals are a separate item the scan never writes.
+  - No log line holds the token, a text, a code or a link (test capturing all output).
+  - done (2026-12-29): `backend/src/awin/`, `handlers/awin-scan.ts`, `repository/awin-deal-store.ts`; tests `backend/test/awin/` and `test/integration/awin-deals.test.ts`. Not deployed (M12-T81 makes the function).

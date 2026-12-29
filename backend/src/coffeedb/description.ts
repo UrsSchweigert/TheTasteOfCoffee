@@ -126,11 +126,11 @@ function normaliseBreaks(text: string): string {
 
 const graphemes = new Intl.Segmenter('und', { granularity: 'grapheme' });
 
-/** At most DESCRIPTION_MAX_CODE_POINTS code points: whole words and an ellipsis. A text without a space in the second half of the room (a long word, a script without spaces) is cut between graphemes. */
-function cut(text: string): string {
+/** At most `maxCodePoints` code points: whole words and an ellipsis. A text without a space in the second half of the room (a long word, a script without spaces) is cut between graphemes. Also used by the Awin scan (ADR 0121). */
+export function cutAtWord(text: string, maxCodePoints: number): string {
   const points = Array.from(text);
-  if (points.length <= DESCRIPTION_MAX_CODE_POINTS) return text;
-  const room = DESCRIPTION_MAX_CODE_POINTS - ELLIPSIS.length;
+  if (points.length <= maxCodePoints) return text;
+  const room = maxCodePoints - ELLIPSIS.length;
   let head = points.slice(0, room).join('');
   const midWord = !/\s/u.test(points[room] ?? '');
   const space = Math.max(head.lastIndexOf(' '), head.lastIndexOf('\n'));
@@ -160,5 +160,5 @@ export function cleanDescription(value: unknown): string | undefined {
     .replace(/ ?\n ?/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
-  return text === '' ? undefined : cut(text);
+  return text === '' ? undefined : cutAtWord(text, DESCRIPTION_MAX_CODE_POINTS);
 }

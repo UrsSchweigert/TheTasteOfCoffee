@@ -2364,19 +2364,6 @@ What must exist at the end (traced):
 
 Order: T77, then T78, T79, T80, then T81, then T82 (T82 needs only T77 and may be written beside them), then M12-T67, T75, T68.
 
-### M12-T78 Backend: the daily Awin scan
-- status: todo
-- owner: backend-engineer
-- batch: alone (changes the store)
-- depends: M12-T77
-- implements: ADR 0121 points 1 to 4; CLAUDE.md invariants 1, 7, 8
-- acceptance:
-  - A handler with an injected fetch and clock. Switch off or unset: no token read, no call, no write. No token or an empty publisher id: no call, no write, one log line. Otherwise the request of ADR 0121 point 1 exactly (method, URL, body, bearer header, redirects refused, a timeout), paged by `total`, at most 5 calls.
-  - A pure function turns an item into a deal or a drop reason, table tested with synthetic fixtures: unknown merchant, ended, empty text, `http`, foreign host, look-alike host (`www.roastmarket.de.example.test`), credentials, port, fragment, `clickref`; the exactly doubled address is repaired and counted; three times, two different addresses and a second unencoded address with a suffix are dropped; a voucher with a good code becomes `coupon_code`, a bad, lower-case, missing code or unknown voucher shape is dropped; the composed link has exactly `awinmid`, `awinaffid` and `ued`, fits the contract's `Location` pattern (an apostrophe is encoded) and never uses `urlTracking`.
-  - Text cleaning and cutting at a word with "…" to 40, 120 and 500 (tests with markup, control and direction characters, long and unbroken strings); `terms` is not stored.
-  - One write of the whole list (at most 50, by promotion id) with time and counts; an HTTP error, a bad body or a failed page writes nothing and throws; an empty successful answer empties the list; removals are a separate item the scan never writes.
-  - No log line holds the token, a text, a code or a link (test capturing all output).
-
 ### M12-T79 Backend: `GET /offers/status`, `GET /deals` and the redirect `GET /go/{placement_id}`
 - status: todo
 - owner: backend-engineer

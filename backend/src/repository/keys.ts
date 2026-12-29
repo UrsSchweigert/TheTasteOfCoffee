@@ -112,6 +112,8 @@ export const PREFIX = {
   curatedEntries: 'CURATED_ENTRIES',
   /** The operator's editorial lists, drafts and published, one partition (ADR 0083 point j). Operator text and bean ids; no user. */
   editorialLists: 'EDITORIAL_LISTS',
+  /** The deals of the daily Awin scan and, apart from them, the removed ones (ADR 0121). No user in it. */
+  awinDeals: 'AWIN_DEALS',
   /** The directory of all coffees for the admin list (ADR 0118 point 5). */
   adminCoffees: 'ADMIN_COFFEES',
   /** One trusted contributor's submission and its photo records (ADR 0069 point 5). */
@@ -464,6 +466,16 @@ export function idempotencyKey(user: UserId, route: IdempotentRoute, key: string
 /** `EDITORIAL_LISTS` / `<listId>`: one editorial list, a draft or published (ADR 0083 point j). */
 export function editorialListKey(listId: string): Key {
   return { pk: PREFIX.editorialLists, sk: id(listId, 'list id') };
+}
+
+/** `AWIN_DEALS` / `LIST`: the one item with the whole list of the last successful scan. Only the scan writes it (ADR 0121 point 4). */
+export function awinDealListKey(): Key {
+  return { pk: PREFIX.awinDeals, sk: 'LIST' };
+}
+
+/** `AWIN_DEALS` / `REMOVED`: the deals Mokiva Team removed. The scan never writes it, so a removal lasts (ADR 0121 point 5). */
+export function awinRemovedDealsKey(): Key {
+  return { pk: PREFIX.awinDeals, sk: 'REMOVED' };
 }
 
 /** `CONFIG#PLACEMENTS` / `META`: the one configuration item with the registered placement ids (the admin page edits it). */
