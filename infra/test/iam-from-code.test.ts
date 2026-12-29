@@ -73,6 +73,7 @@ const PARTS: readonly BackendHandler[] = [
 
 /** Handler files that no function deploys yet. A handler that is in neither list fails the test. */
 const NOT_DEPLOYED: Readonly<Record<string, string>> = {
+  'awin-scan': 'the daily Awin scan (ADR 0121): its function, schedule and role are not in the stack yet',
 };
 
 const SHARED = 'reachable through a shared repository or store file, but not called by this handler; not granted on purpose';

@@ -36,6 +36,8 @@ export const COACH_SWITCH_PARAMETER_ENV = 'COACH_SWITCH_PARAMETER';
 export const SHARING_SWITCH_PARAMETER_ENV = 'SHARING_SWITCH_PARAMETER';
 /** The operator shelf statistics switch (ADR 0086 point 6): `/cupmark/<stage>/shelf-stats-enabled`, on only when exactly `on`. Any other value or a failed read: off (nothing computed, the stored set deleted, the route answers `enabled: false`). */
 export const SHELF_STATS_SWITCH_PARAMETER_ENV = 'SHELF_STATS_SWITCH_PARAMETER';
+/** The offers switch (ADR 0081 point b, ADR 0121): `/cupmark/<stage>/offers-enabled`, on only when exactly `on`. Off: no Awin call, no deal served. */
+export const OFFERS_SWITCH_PARAMETER_ENV = 'OFFERS_SWITCH_PARAMETER';
 /** How long a read value (or a failed read) is used before the parameter is read again. */
 export const SWITCH_REFRESH_MS = 60_000;
 
@@ -48,6 +50,8 @@ const TUTORIALS_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/tutorials-enabled$/;
 const COACH_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/coach-enabled$/;
 const SHARING_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/sharing-enabled$/;
 const SHELF_STATS_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/shelf-stats-enabled$/;
+
+const OFFERS_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/offers-enabled$/;
 
 export interface CoffeeDbSwitchOptions {
   readonly parameterName: string | undefined;
@@ -141,6 +145,11 @@ function parameterReading(options: CoffeeDbSwitchOptions, pattern: RegExp): () =
       return error instanceof Error && error.name === 'ParameterNotFound' ? 'off' : 'unread';
     }
   };
+}
+
+/** One read of the offers switch for the daily Awin scan, which must not take an unreadable switch for "off" and report success. No cache. Never throws. */
+export function offersSwitchReading(options: CoffeeDbSwitchOptions): () => Promise<SwitchReading> {
+  return parameterReading(options, OFFERS_PARAMETER_NAME);
 }
 
 /** A reader of the "New today" switch: true while the daily coffees are on. */
