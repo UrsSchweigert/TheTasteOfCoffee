@@ -7,10 +7,12 @@ import { createAdminWriteApi } from '../../src/admin/write-api.ts';
 import type { ApiResult } from '../../src/api/http.ts';
 import type { LogEntry } from '../../src/api/router.ts';
 import { checkPromotions } from '../../src/awin/scan.ts';
+import { currentDeals } from '../../src/offers/deals.ts';
 import { AdminDealListSchema } from '../../src/generated/admin.ts';
 import { DealsSchema } from '../../src/generated/contract.ts';
 import { runAwinScanHandler } from '../../src/handlers/awin-scan.ts';
 import { AwinDealStore } from '../../src/repository/awin-deal-store.ts';
+import { MAX_REMOVED_DEALS } from '../../src/repository/admin-write-repository.ts';
 import { AdminRepository, AdminWriteRepository } from '../../src/repository/index.ts';
 import { awinRemovedDealsKey, placementCounterKey } from '../../src/repository/keys.ts';
 import { harness } from '../api/helpers.ts';
@@ -135,13 +137,25 @@ describe('the removal of a deal', () => {
     expect(w.removedIds()).toEqual([ONE, TWO]);
   });
 
-  it('forgets removed ids that have left the scanned list when it writes', async () => {
+  it('keeps a removal while a scan does not list the deal, so that it stays removed when it returns', async () => {
     const w = world();
     await w.scan([1000001, 1000002]);
     await w.remove(ONE);
     await w.scan([1000002]);
     await w.remove(TWO);
-    expect(w.removedIds()).toEqual([TWO]);
+    expect(w.removedIds()).toEqual([ONE, TWO]);
+    await w.scan([1000001, 1000002]);
+    expect((await w.list()).deals.map((deal) => deal.removed)).toEqual([true, true]);
+    expect(await currentDeals(w.deals, NOW)).toEqual([]);
+  });
+
+  it('keeps the newest removals only, to bound the size of the item', async () => {
+    const w = world();
+    await w.scan([1000001]);
+    const older = Array.from({ length: MAX_REMOVED_DEALS }, (_, index) => `awin_${String(index + 1)}`);
+    w.table.put({ ...awinRemovedDealsKey(), type: 'awin_removed_deals', placement_ids: older, revision: 7 });
+    expect((await w.remove(ONE)).statusCode).toBe(200);
+    expect(w.removedIds()).toEqual([...older.slice(1), ONE]);
   });
 
   it('is gone from /deals and /go at once and stays gone after the next scan', async () => {

@@ -78,6 +78,12 @@ const CONFIRMATION_GRACE_SECONDS = 60 * 60;
 /** How long a closed marker lives when the record it closes has no expiry of its own: the audit retention plus a margin. */
 const CLOSED_FALLBACK_SECONDS = 25 * 31 * 24 * 60 * 60;
 
+/**
+ * A removal lasts (ADR 0121 point 5), so an id stays also while a scan does not list its deal. The list is bounded for the
+ * item's size only: the newest removals are kept, about 80 KB at most, far below DynamoDB's 400 KB.
+ */
+export const MAX_REMOVED_DEALS = 2000;
+
 type Item = Record<string, unknown>;
 type BeanState = z.infer<typeof BeanStateSchema>;
 
@@ -508,12 +514,12 @@ export class AdminWriteRepository implements AdminWriteStore {
 
   // ---- the removal of an Awin deal (ADR 0121 point 5) ----
 
-  /** The ids of the scanned list, whether the deal is removed, and the state of the removal item. */
-  async #dealState(placementId: string): Promise<{ kind: 'not_found' } | { kind: 'ok'; scanned: ReadonlySet<string>; removed: ReadonlySet<string>; revision: number | null }> {
-    const scanned = new Set((await this.#deals.readScan())?.deals.map((deal) => deal.placementId));
-    if (!scanned.has(placementId)) return { kind: 'not_found' };
+  /** Whether the deal is in the scanned list, and the removed ids, oldest removal first, with the revision of their item. */
+  async #dealState(placementId: string): Promise<{ kind: 'not_found' } | { kind: 'ok'; removed: ReadonlySet<string>; revision: number | null }> {
+    const scan = await this.#deals.readScan();
+    if (scan?.deals.some((deal) => deal.placementId === placementId) !== true) return { kind: 'not_found' };
     const { ids, revision } = await this.#deals.readRemovals();
-    return { kind: 'ok', scanned, removed: ids, revision };
+    return { kind: 'ok', removed: ids, revision };
   }
 
   public async dryRunDealRemoval(operator: string, removal: DealRemovalTarget, binding: Binding): Promise<DryRunResult> {
@@ -531,8 +537,7 @@ export class AdminWriteRepository implements AdminWriteStore {
     if (state.removed.has(removal.placement_id)) return { kind: 'invalid' };
     const record = this.#audit(operator, { decision: 'deal_removed', subject: { kind: 'placement', id: removal.placement_id }, reason: 'owner_decision' });
     if (record === undefined) return { kind: 'invalid' };
-    // Ids of deals that left the scanned list are dropped, so the item stays as small as the list.
-    const placementIds = [...[...state.removed].filter((id) => state.scanned.has(id)), removal.placement_id].sort();
+    const placementIds = [...state.removed, removal.placement_id].slice(-MAX_REMOVED_DEALS);
     const condition: Condition =
       state.revision === null
         ? { expression: 'attribute_not_exists(pk)' }
