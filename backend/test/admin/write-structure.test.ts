@@ -140,6 +140,9 @@ describe('the routes are those of the admin contract, and only those this task o
       'adminStartAnalysisDryRun',
       'adminDecideCaptureProposal',
       'adminDecideCaptureProposalDryRun',
+      // ADR 0121: the deal removal, contract only until its handler exists.
+      'adminRemoveDeal',
+      'adminRemoveDealDryRun',
     ]);
     // The tutorial routes (M10-T14, M10-T16) are served by their own Lambda (src/admin/tutorial-api.ts), like the capture routes;
     // the package photo routes (ADR 0118 point 13) are in the write Lambda but not confirmed writes (src/admin/curated-photo-api.ts).

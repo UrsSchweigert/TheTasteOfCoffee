@@ -71,7 +71,7 @@ export const FREE_TEXT_KEYWORD = 'x-free-text-from';
 // schemas of OPERATOR_TEXT (checkOperatorText).
 // `sealed_memory` since 0.54.0 (ADR 0115): the encrypted block of a brew step's earlier questions and answers.
 // Only on the response field of BREW_MEMORY (checkBrewMemory).
-export const FREE_TEXT_SOURCES = ['open_food_facts', 'coffeedb', 'curated', 'tutorial', 'model_generated', 'operator', 'sealed_memory'];
+export const FREE_TEXT_SOURCES = ['open_food_facts', 'coffeedb', 'curated', 'tutorial', 'model_generated', 'operator', 'sealed_memory', 'awin'];
 export const OPERATOR_SOURCE = 'operator';
 /**
  * The operator text of the app contract (response only, `x-free-text-from: operator`, readOnly): component string
@@ -81,15 +81,27 @@ export const OPERATOR_SOURCE = 'operator';
  */
 export const OPERATOR_TEXT = [
   { schema: 'OfferCode', minLength: 4, maxLength: 20, pattern: '^[A-Z0-9]{4,20}$' },
-  // Since 0.49.0 (M12-T51, ADR 0093; the eighth exception of invariant 1): a curated deal's texts, no pattern.
-  { schema: 'DealShopName', minLength: 1, maxLength: 40 },
-  { schema: 'DealTitle', minLength: 1, maxLength: 60 },
-  { schema: 'DealShortText', minLength: 1, maxLength: 140 },
   // Since 0.50.0 (M12-T30, ADR 0084): an editorial list's title and blurb, no pattern.
   { schema: 'ListTitle', minLength: 1, maxLength: 60 },
   { schema: 'ListBlurb', minLength: 1, maxLength: 140 },
 ];
-const OPERATOR_TEXT_BY_POINTER = () => Object.fromEntries(OPERATOR_TEXT.map((f) => [`${SCHEMAS_PREFIX}${f.schema}`, f]));
+/**
+ * Awin's deal text (`x-free-text-from: awin`, readOnly; the eighth exception of invariant 1, ADR 0121, since 0.59.0):
+ * the merchant's own words, read by the daily scan. Same shape rules as OPERATOR_TEXT, in the app and the admin
+ * contract (checkAwinText). Nobody types it and no request reaches it.
+ */
+export const AWIN_SOURCE = 'awin';
+export const AWIN_TEXT = [
+  { schema: 'DealShopName', minLength: 1, maxLength: 40 },
+  { schema: 'DealTitle', minLength: 1, maxLength: 120 },
+  { schema: 'DealShortText', minLength: 1, maxLength: 500 },
+  { schema: 'AwinCode', minLength: 4, maxLength: 20, pattern: '^[A-Z0-9]{4,20}$' },
+];
+/** The pinned field of operator or Awin text at this pointer, if the source is one of the two. */
+const markedTextField = (source, pointer) => {
+  const table = source === OPERATOR_SOURCE ? OPERATOR_TEXT : source === AWIN_SOURCE ? AWIN_TEXT : [];
+  return table.find((f) => `${SCHEMAS_PREFIX}${f.schema}` === pointer);
+};
 export const FREE_TEXT_MAX_LENGTH = 200;
 /** The limit of the coach's answer text (ADR 0078 point 6 and the addendum, section 4). */
 export const COACH_TEXT_MAX_LENGTH = 600;
@@ -636,8 +648,8 @@ export function lintSchemas(doc, typedText = TYPED_TEXT_FIELDS, freeTextSources 
           if (!freeTextSources.includes(source)) {
             add(path, `${FREE_TEXT_KEYWORD} ${JSON.stringify(source)} is not one of ${freeTextSources.join(', ')}`);
           }
-          // The operator's coupon code is the one response-only text with a pattern: exactly the pinned one.
-          const operatorField = source === OPERATOR_SOURCE ? OPERATOR_TEXT_BY_POINTER()[pointerOf(path)] : undefined;
+          // A coupon code (the operator's or Awin's) is the one response-only text with a pattern: exactly the pinned one.
+          const operatorField = markedTextField(source, pointerOf(path));
           const ownOperatorPattern = operatorField?.pattern !== undefined && schema.pattern === operatorField.pattern;
           const sealedMemory = source === BREW_MEMORY_SOURCE && pointerOf(path) === BREW_MEMORY_RESPONSE_POINTER;
           const ownSealedPattern = sealedMemory && schema.pattern === BREW_MEMORY.pattern;
@@ -1260,14 +1272,14 @@ export function checkCoachRating(doc) {
  *   (plus the `pattern` the table names, and a description) as the table says;
  * - any request (a body or a parameter, through any `$ref`) reaches such a schema (findRequestFreeText says it too).
  */
-export function checkOperatorText(doc, table = OPERATOR_TEXT) {
+function checkMarkedText(doc, table, marker, label) {
   const problems = [];
   const own = table.map((f) => `${SCHEMAS_PREFIX}${f.schema}`);
   const scan = (node, path) => {
     if (Array.isArray(node)) node.forEach((child, i) => scan(child, [...path, i]));
     else if (isMap(node)) {
-      if (node[FREE_TEXT_KEYWORD] === OPERATOR_SOURCE && !own.includes(pointerOf(path))) {
-        problems.push(`${pointerOf(path)}: ${FREE_TEXT_KEYWORD}: ${OPERATOR_SOURCE} is allowed only on ${own.join(', ')}`);
+      if (node[FREE_TEXT_KEYWORD] === marker && !own.includes(pointerOf(path))) {
+        problems.push(`${pointerOf(path)}: ${FREE_TEXT_KEYWORD}: ${marker} is allowed only on ${own.join(', ')}`);
       }
       for (const [key, child] of Object.entries(node)) scan(child, [...path, key]);
     }
@@ -1277,19 +1289,28 @@ export function checkOperatorText(doc, table = OPERATOR_TEXT) {
     const at = `${SCHEMAS_PREFIX}${field.schema}`;
     const node = doc?.components?.schemas?.[field.schema];
     if (!isMap(node)) {
-      problems.push(`${at}: missing (operator text, ADR 0084)`);
+      problems.push(`${at}: missing (${label} text)`);
       continue;
     }
-    const expected = { type: 'string', minLength: field.minLength, maxLength: field.maxLength, readOnly: true, [FREE_TEXT_KEYWORD]: OPERATOR_SOURCE };
+    const expected = { type: 'string', minLength: field.minLength, maxLength: field.maxLength, readOnly: true, [FREE_TEXT_KEYWORD]: marker };
     if (field.pattern !== undefined) expected.pattern = field.pattern;
     for (const [key, value] of Object.entries(expected)) {
       if (node[key] !== value) problems.push(`${at}: ${key} must be ${JSON.stringify(value)}`);
     }
     for (const key of Object.keys(node)) {
-      if (key !== 'description' && !(key in expected)) problems.push(`${at}: operator text takes no ${key}`);
+      if (key !== 'description' && !(key in expected)) problems.push(`${at}: ${label} text takes no ${key}`);
     }
   }
   return problems;
+}
+
+export function checkOperatorText(doc, table = OPERATOR_TEXT) {
+  return checkMarkedText(doc, table, OPERATOR_SOURCE, 'operator');
+}
+
+/** Awin's deal text (ADR 0121): the rules of checkOperatorText with the marker `awin` and AWIN_TEXT. */
+export function checkAwinText(doc, table = AWIN_TEXT) {
+  return checkMarkedText(doc, table, AWIN_SOURCE, 'Awin');
 }
 
 /**
@@ -2739,6 +2760,7 @@ export function checkOpenApi(doc, context) {
     ...checkFeedbackText(doc),
     ...checkCuratedText(doc),
     ...checkOperatorText(doc),
+    ...checkAwinText(doc),
     ...checkBrewQuestion(doc),
     ...checkBrewMemory(doc),
     ...checkCoachRating(doc),

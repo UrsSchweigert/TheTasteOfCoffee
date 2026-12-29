@@ -155,6 +155,7 @@ export const DecisionSchema = z.enum([
   'editorial_list_unpublished',
   'curated_picture_uploaded',
   'contribution_submitted',
+  'deal_removed',
 ]);
 export type Decision = z.infer<typeof DecisionSchema>;
 
@@ -346,10 +347,58 @@ export const EditorialListAdminPageSchema = z.strictObject({
 });
 export type EditorialListAdminPage = z.infer<typeof EditorialListAdminPageSchema>;
 
-export const PlacementListSchema = z.strictObject({
-  items: z.array(PlacementSchema).max(500),
+export const DealShopNameSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 40, { error: 'Too long' });
+export type DealShopName = z.infer<typeof DealShopNameSchema>;
+
+export const DealTitleSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 120, { error: 'Too long' });
+export type DealTitle = z.infer<typeof DealTitleSchema>;
+
+export const DealShortTextSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 500, { error: 'Too long' });
+export type DealShortText = z.infer<typeof DealShortTextSchema>;
+
+export const AwinCodeSchema = z.string().regex(new RegExp('^[A-Z0-9]{4,20}$', 'u')).refine((value) => codePointLength(value) >= 4, { error: 'Too short' }).refine((value) => codePointLength(value) <= 20, { error: 'Too long' });
+export type AwinCode = z.infer<typeof AwinCodeSchema>;
+
+export const DealPlacementIdSchema = z.string().regex(new RegExp('^awin_[0-9]{1,30}$', 'u'));
+export type DealPlacementId = z.infer<typeof DealPlacementIdSchema>;
+
+export const DealOfferKindSchema = z.enum(['coupon_code', 'partner_link', 'own_shop_link']);
+export type DealOfferKind = z.infer<typeof DealOfferKindSchema>;
+
+export const AwinDealLinkSchema = z.string().regex(new RegExp('^https://www\\.awin1\\.com/cread\\.php\\?awinmid=[0-9]{1,10}&awinaffid=[0-9]{1,10}&ued=[A-Za-z0-9._~%!()*-]{1,430}$', 'u')).refine((value) => codePointLength(value) <= 508, { error: 'Too long' });
+export type AwinDealLink = z.infer<typeof AwinDealLinkSchema>;
+
+export const DealDropReasonSchema = z.enum([
+  'unknown_merchant',
+  'bad_item',
+  'ended',
+  'empty_text',
+  'not_https',
+  'foreign_host',
+  'bad_address',
+  'link_too_long',
+  'unknown_type',
+  'bad_code',
+  'over_limit',
+]);
+export type DealDropReason = z.infer<typeof DealDropReasonSchema>;
+
+export const DealScanCountSchema = z.int().min(0).max(1000);
+export type DealScanCount = z.infer<typeof DealScanCountSchema>;
+
+export const DealDropCountSchema = z.strictObject({
+  drop_reason: DealDropReasonSchema,
+  count: DealScanCountSchema,
 });
-export type PlacementList = z.infer<typeof PlacementListSchema>;
+export type DealDropCount = z.infer<typeof DealDropCountSchema>;
+
+export const DealScanRunSchema = z.strictObject({
+  at: TimestampSchema,
+  published: DealScanCountSchema,
+  repaired: DealScanCountSchema,
+  dropped: z.array(DealDropCountSchema).max(11),
+});
+export type DealScanRun = z.infer<typeof DealScanRunSchema>;
 
 export const PlacementEventCountsSchema = z.strictObject({
   shown: CounterSchema,
@@ -357,6 +406,41 @@ export const PlacementEventCountsSchema = z.strictObject({
   opened_in_store: CounterSchema,
 });
 export type PlacementEventCounts = z.infer<typeof PlacementEventCountsSchema>;
+
+export const AdminDealSchema = z.strictObject({
+  placement_id: DealPlacementIdSchema,
+  offer_kind: DealOfferKindSchema,
+  code: AwinCodeSchema.optional(),
+  shop_name: DealShopNameSchema,
+  title: DealTitleSchema,
+  short_text: DealShortTextSchema,
+  link: AwinDealLinkSchema,
+  starts_at: TimestampSchema,
+  ends_at: TimestampSchema,
+  valid_until: DaySchema,
+  removed: z.boolean(),
+  counts_30_days: PlacementEventCountsSchema,
+});
+export type AdminDeal = z.infer<typeof AdminDealSchema>;
+
+export const AdminDealListSchema = z.strictObject({
+  deals: z.array(AdminDealSchema).max(50),
+  last_run: DealScanRunSchema.optional(),
+});
+export type AdminDealList = z.infer<typeof AdminDealListSchema>;
+
+export const DealRemovalSchema = z.strictObject({});
+export type DealRemoval = z.infer<typeof DealRemovalSchema>;
+
+export const DealRemovalConfirmedSchema = z.strictObject({
+  confirmation_id: ConfirmationIdSchema,
+});
+export type DealRemovalConfirmed = z.infer<typeof DealRemovalConfirmedSchema>;
+
+export const PlacementListSchema = z.strictObject({
+  items: z.array(PlacementSchema).max(500),
+});
+export type PlacementList = z.infer<typeof PlacementListSchema>;
 
 export const PlacementCounterDaySchema = z.strictObject({
   placement_id: PlacementIdSchema,
@@ -1685,6 +1769,21 @@ export const componentSchemas = {
   EditorialListPublicationConfirmed: EditorialListPublicationConfirmedSchema,
   EditorialListAdmin: EditorialListAdminSchema,
   EditorialListAdminPage: EditorialListAdminPageSchema,
+  DealShopName: DealShopNameSchema,
+  DealTitle: DealTitleSchema,
+  DealShortText: DealShortTextSchema,
+  AwinCode: AwinCodeSchema,
+  DealPlacementId: DealPlacementIdSchema,
+  DealOfferKind: DealOfferKindSchema,
+  AwinDealLink: AwinDealLinkSchema,
+  DealDropReason: DealDropReasonSchema,
+  DealScanCount: DealScanCountSchema,
+  DealDropCount: DealDropCountSchema,
+  DealScanRun: DealScanRunSchema,
+  AdminDeal: AdminDealSchema,
+  AdminDealList: AdminDealListSchema,
+  DealRemoval: DealRemovalSchema,
+  DealRemovalConfirmed: DealRemovalConfirmedSchema,
   PlacementList: PlacementListSchema,
   PlacementEventCounts: PlacementEventCountsSchema,
   PlacementCounterDay: PlacementCounterDaySchema,

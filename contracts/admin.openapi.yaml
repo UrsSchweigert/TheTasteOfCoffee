@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.21.1
+  version: 0.22.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -41,10 +41,10 @@ info:
     (invariant 4), else the server leaves both out; its free text is the curated text and catalogue
     text already named above (plus the CoffeeDB coffee and roaster name of AdminCoffeeDbText), response
     only. Every other string is an id
-    from contracts/audit/v10/audit.json (or an API enum of contracts/openapi.yaml,
+    from contracts/audit/v11/audit.json (or an API enum of contracts/openapi.yaml,
     or a vocabulary id bound by x-vocabulary),
     a server-generated id or other value with an anchored pattern, or a
-    timestamp. Rules for this file are in contracts/README.md, "The admin API". 0.20.0 (M8-T41, ADR 0118 point 13): an admin uploads their own photo of the package to a curated entry (POST /admin/curated_entries/{entry_id}/photos, then .../photos/{photo_id}/complete with expected_revision only); audit/v9 adds the decision curated_picture_uploaded. 0.21.0 (M8-T13): audit/v10 adds the process contribution_submission and the decision contribution_submitted.
+    timestamp. Rules for this file are in contracts/README.md, "The admin API". 0.20.0 (M8-T41, ADR 0118 point 13): an admin uploads their own photo of the package to a curated entry (POST /admin/curated_entries/{entry_id}/photos, then .../photos/{photo_id}/complete with expected_revision only); audit/v9 adds the decision curated_picture_uploaded. 0.21.0 (M8-T13): audit/v10 adds the process contribution_submission and the decision contribution_submitted. 0.22.0 (M12-T77, ADR 0121): GET /admin/deals lists the deals of the daily Awin scan and the last run, and the dry-run pair POST /admin/deals/{placement_id}/removal removes one; Awin's shop name, title, short text and code are response only, marked x-free-text-from: awin, returned by that list only; audit/v11 adds the decision deal_removed.
 
 security:
   - bearerAuth: []
@@ -170,6 +170,30 @@ paths:
                 $ref: '#/components/schemas/PlacementCounterList'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/deals:
+    get:
+      operationId: adminListDeals
+      summary: The deals of the daily Awin scan and the last run (ADR 0121 point 5).
+      description: >-
+        Every deal of the stored scan list, at most 50, by promotion id, oldest
+        first, removed ones included and marked, with the link the server
+        built and the counter totals of the last 30 UTC days. last_run is
+        absent before the first successful run. Awin's texts and code are
+        response only and shown as plain text.
+      responses:
+        '200':
+          description: The deals and the last run; an empty list when there is none.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDealList'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2894,6 +2918,75 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /admin/deals/{placement_id}/removal:
+    post:
+      operationId: adminRemoveDeal
+      summary: Remove one deal from the app for good, confirmed by a dry run (ADR 0121 point 5).
+      description: >-
+        The removal is stored apart from the scanned list, takes effect at the
+        next request (GET /deals and GET /go) and lasts: the next scan does not
+        bring the deal back. There is no restore. Nothing is typed. A deal that
+        is not in the scanned list is 404; one already removed is 400. The
+        audit record (decision deal_removed, subject kind placement) holds the
+        placement id and no text, code or link.
+      parameters:
+        - $ref: '#/components/parameters/DealPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DealRemovalConfirmed'
+      responses:
+        '200':
+          description: Applied; the audit record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ConfirmationRefused'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/deals/{placement_id}/removal/dry_run:
+    post:
+      operationId: adminRemoveDealDryRun
+      summary: Dry run of a deal removal; changes nothing (ADR 0051).
+      parameters:
+        - $ref: '#/components/parameters/DealPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DealRemoval'
+      responses:
+        '200':
+          description: The effect (items_affected) and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2927,6 +3020,12 @@ components:
       description: Throttled.
 
   parameters:
+    DealPath:
+      name: placement_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/DealPlacementId'
     BrandIdPath:
       name: brand_id
       in: path
@@ -3197,7 +3296,7 @@ components:
     ThresholdValue:
       description: >-
         A threshold value. The bounds here span every setting; each setting has
-        its own bounds in audit/v10/audit.json settings, and the server answers
+        its own bounds in audit/v11/audit.json settings, and the server answers
         400 outside them.
       type: integer
       x-audit-settings-range: true
@@ -3242,7 +3341,7 @@ components:
         - production
 
     Actor:
-      description: Closed list audit/v10/audit.json actors.
+      description: Closed list audit/v11/audit.json actors.
       type: string
       x-audit-list: actors
       enum:
@@ -3253,7 +3352,7 @@ components:
         - operator
 
     Process:
-      description: Closed list audit/v10/audit.json processes.
+      description: Closed list audit/v11/audit.json processes.
       type: string
       x-audit-list: processes
       enum:
@@ -3273,7 +3372,7 @@ components:
         - contribution_submission
 
     SubjectKind:
-      description: Closed list audit/v10/audit.json subject_kinds.
+      description: Closed list audit/v11/audit.json subject_kinds.
       type: string
       x-audit-list: subject_kinds
       enum:
@@ -3292,7 +3391,7 @@ components:
         - editorial_list
 
     Mode:
-      description: Closed list audit/v10/audit.json modes.
+      description: Closed list audit/v11/audit.json modes.
       type: string
       x-audit-list: modes
       enum:
@@ -3300,7 +3399,7 @@ components:
         - proposed
 
     Decision:
-      description: Closed list audit/v10/audit.json decisions.
+      description: Closed list audit/v11/audit.json decisions.
       type: string
       x-audit-list: decisions
       enum:
@@ -3353,9 +3452,10 @@ components:
         - editorial_list_unpublished
         - curated_picture_uploaded
         - contribution_submitted
+        - deal_removed
 
     Reason:
-      description: Closed list audit/v10/audit.json reasons.
+      description: Closed list audit/v11/audit.json reasons.
       type: string
       x-audit-list: reasons
       enum:
@@ -3393,7 +3493,7 @@ components:
         - budget_stopped
 
     BeanState:
-      description: Closed list audit/v10/audit.json bean_states.
+      description: Closed list audit/v11/audit.json bean_states.
       type: string
       x-audit-list: bean_states
       enum:
@@ -3402,7 +3502,7 @@ components:
         - blocked
 
     PlacementKind:
-      description: Closed list audit/v10/audit.json placement_kinds.
+      description: Closed list audit/v11/audit.json placement_kinds.
       type: string
       x-audit-list: placement_kinds
       enum:
@@ -3410,7 +3510,7 @@ components:
         - affiliate
 
     FeedbackTopic:
-      description: Closed list audit/v10/audit.json feedback_topics.
+      description: Closed list audit/v11/audit.json feedback_topics.
       type: string
       x-audit-list: feedback_topics
       enum:
@@ -3420,7 +3520,7 @@ components:
         - other
 
     SettingId:
-      description: Closed list audit/v10/audit.json settings, the plausibility thresholds the operator may change.
+      description: Closed list audit/v11/audit.json settings, the plausibility thresholds the operator may change.
       type: string
       x-audit-list: settings
       enum:
@@ -3432,7 +3532,7 @@ components:
         - straight_lining_min_brews
 
     Counts:
-      description: Non-negative whole numbers by closed key (audit/v10/audit.json count_keys); every key is optional.
+      description: Non-negative whole numbers by closed key (audit/v11/audit.json count_keys); every key is optional.
       type: object
       additionalProperties: false
       x-audit-keys: count_keys
@@ -3651,6 +3751,177 @@ components:
           maxItems: 200
           items:
             $ref: '#/components/schemas/EditorialListAdmin'
+
+    DealShopName:
+      description: >-
+        A deal's shop name, Awin's advertiser name (ADR 0121, the eighth exception of invariant 1). Cleaned by the
+        server and, if longer than 40 characters, cut at a word; plain text,
+        response only.
+      type: string
+      minLength: 1
+      maxLength: 40
+      readOnly: true
+      x-free-text-from: awin
+
+    DealTitle:
+      description: >-
+        A deal's title as the merchant wrote it at Awin (ADR 0121, the eighth exception of invariant 1). Cleaned by the
+        server and, if longer than 120 characters, cut at a word; plain text,
+        response only.
+      type: string
+      minLength: 1
+      maxLength: 120
+      readOnly: true
+      x-free-text-from: awin
+
+    DealShortText:
+      description: >-
+        A deal's short text, the merchant's description at Awin (ADR 0121, the eighth exception of invariant 1). Cleaned by the
+        server and, if longer than 500 characters, cut at a word; plain text,
+        response only.
+      type: string
+      minLength: 1
+      maxLength: 500
+      readOnly: true
+      x-free-text-from: awin
+
+    AwinCode:
+      description: >-
+        The coupon code of a deal, exactly as Awin gave it (ADR 0121; the
+        eighth exception of invariant 1): upper-case letters and digits, 4 to
+        20 characters. The server never alters a code; a voucher with any
+        other code is dropped. Response only, shown as plain text.
+      type: string
+      pattern: '^[A-Z0-9]{4,20}$'
+      minLength: 4
+      maxLength: 20
+      readOnly: true
+      x-free-text-from: awin
+
+    DealPlacementId:
+      description: The placement id of a deal, awin_ and Awin's promotion id (ADR 0121 point 4).
+      type: string
+      pattern: '^awin_[0-9]{1,30}$'
+
+    DealOfferKind:
+      description: coupon_code for a voucher, partner_link for a promotion (vocabulary v8).
+      type: string
+      enum: [coupon_code, partner_link, own_shop_link]
+      x-vocabulary: offer_kinds
+
+    AwinDealLink:
+      description: >-
+        The link the server built for a deal (ADR 0121 point 2): www.awin1.com
+        with exactly awinmid, awinaffid and ued (the encoded shop address). No
+        parameter about a person, device or time.
+      type: string
+      maxLength: 508
+      pattern: '^https://www\.awin1\.com/cread\.php\?awinmid=[0-9]{1,10}&awinaffid=[0-9]{1,10}&ued=[A-Za-z0-9._~%!()*-]{1,430}$'
+
+    DealDropReason:
+      description: >-
+        Why the scan dropped an item (ADR 0121 points 2 and 3). bad_item: not
+        the expected shape, or a missing or bad id or date. bad_address: not a
+        usable https address (credentials, port, fragment, clickref, or a
+        second address that is not an exact double). over_limit: past the 50.
+      type: string
+      enum: [unknown_merchant, bad_item, ended, empty_text, not_https, foreign_host, bad_address, link_too_long, unknown_type, bad_code, over_limit]
+      x-admin-enum: deal_drop_reason
+
+    DealScanCount:
+      type: integer
+      minimum: 0
+      maximum: 1000
+
+    DealDropCount:
+      type: object
+      additionalProperties: false
+      required: [drop_reason, count]
+      properties:
+        drop_reason:
+          $ref: '#/components/schemas/DealDropReason'
+        count:
+          $ref: '#/components/schemas/DealScanCount'
+
+    DealScanRun:
+      description: The last successful scan. Numbers, reason ids and a time only.
+      type: object
+      additionalProperties: false
+      required: [at, published, repaired, dropped]
+      properties:
+        at:
+          $ref: '#/components/schemas/Timestamp'
+        published:
+          $ref: '#/components/schemas/DealScanCount'
+        repaired:
+          description: Items whose doubled address was repaired.
+          $ref: '#/components/schemas/DealScanCount'
+        dropped:
+          description: One entry per reason that dropped at least one item.
+          type: array
+          maxItems: 11
+          items:
+            $ref: '#/components/schemas/DealDropCount'
+
+    AdminDeal:
+      description: One scanned deal as the operator sees it. No user id.
+      type: object
+      additionalProperties: false
+      required: [placement_id, offer_kind, shop_name, title, short_text, link, starts_at, ends_at, valid_until, removed, counts_30_days]
+      properties:
+        placement_id:
+          $ref: '#/components/schemas/DealPlacementId'
+        offer_kind:
+          $ref: '#/components/schemas/DealOfferKind'
+        code:
+          $ref: '#/components/schemas/AwinCode'
+        shop_name:
+          $ref: '#/components/schemas/DealShopName'
+        title:
+          $ref: '#/components/schemas/DealTitle'
+        short_text:
+          $ref: '#/components/schemas/DealShortText'
+        link:
+          $ref: '#/components/schemas/AwinDealLink'
+        starts_at:
+          $ref: '#/components/schemas/Timestamp'
+        ends_at:
+          $ref: '#/components/schemas/Timestamp'
+        valid_until:
+          $ref: '#/components/schemas/Day'
+        removed:
+          type: boolean
+        counts_30_days:
+          description: Counter totals of this placement over the last 30 UTC days.
+          $ref: '#/components/schemas/PlacementEventCounts'
+
+    AdminDealList:
+      type: object
+      additionalProperties: false
+      required: [deals]
+      properties:
+        deals:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/AdminDeal'
+        last_run:
+          $ref: '#/components/schemas/DealScanRun'
+
+    DealRemoval:
+      description: The dry run of a removal takes no field; the deal is named in the path.
+      type: object
+      additionalProperties: false
+      properties: {}
+
+    DealRemovalConfirmed:
+      description: The removal of the deal named in the path, with the dry run's confirmation_id.
+      type: object
+      additionalProperties: false
+      required: [confirmation_id]
+      properties:
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'
 
     PlacementList:
       type: object
@@ -5181,7 +5452,7 @@ components:
     # ---- Shop capture (ADR 0088, M11-T3, M11-T25) ----
 
     ShopKind:
-      description: Closed list audit/v10/audit.json shop_kinds. The kind of shop; never a name, address or place.
+      description: Closed list audit/v11/audit.json shop_kinds. The kind of shop; never a name, address or place.
       type: string
       x-audit-list: shop_kinds
       enum:
@@ -5540,7 +5811,7 @@ components:
           $ref: '#/components/schemas/ConfirmationId'
 
     ChainId:
-      description: Closed list audit/v10/audit.json chains (ADR 0088 addendum 5). A chain, never a shop name or place.
+      description: Closed list audit/v11/audit.json chains (ADR 0088 addendum 5). A chain, never a shop name or place.
       type: string
       x-audit-list: chains
       enum:

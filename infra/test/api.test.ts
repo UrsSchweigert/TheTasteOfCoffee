@@ -45,8 +45,8 @@ interface ContractOperation {
  */
 // The curated and contributor operations are routed; what is still listed here waits for its handler.
 const CONTRACT_ONLY: string[] = [
-  // The offers operations of contract 0.48.0 wait for M12-T10 (offers and the redirect), the deals operation of
-  // contract 0.49.0 for M12-T59, which wire them and remove these lines.
+  // The offers, redirect and deals operations wait for M12-T81 (ADR 0121), which wires them and removes these lines;
+  // the offer for one coffee stays contract-only.
   'GET /offers/status',
   'GET /beans/{bean_id}/offers',
   'GET /go/{placement_id}',

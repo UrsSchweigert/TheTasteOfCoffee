@@ -2364,19 +2364,6 @@ What must exist at the end (traced):
 
 Order: T77, then T78, T79, T80, then T81, then T82 (T82 needs only T77 and may be written beside them), then M12-T67, T75, T68.
 
-### M12-T77 Contract: Awin deals, the admin deal list and removal, the register
-- status: todo
-- owner: contract-keeper
-- batch: alone (contract)
-- depends: M12-T5 (done), M12-T51 (done)
-- implements: ADR 0121 points 3, 4, 5 and 7; CLAUDE.md invariant 1
-- acceptance:
-  - `openapi.yaml`: `Deal` loses `source` and `discount`; `shop_name` at most 40, `title` 120, `short_text` 500, and a new `AwinCode` (`^[A-Z0-9]{4,20}$`) for `code`, all response only and marked `x-free-text-from: awin`; `placement_id`, `offer_kind`, `valid_until` as before; the descriptions of `/offers/status`, `/deals` and `/go` say what ADR 0121 says. `OfferCode` and the bean offer route are unchanged.
-  - `admin.openapi.yaml`: `GET /admin/deals` (at most 50 scanned deals with the texts marked as above, the composed link, the dates, `removed`, the counter totals of the last 30 days, and the last run's time, published, repaired and dropped-by-reason counts, the reasons a closed enum); `POST /admin/deals/{placement_id}/removal/dry_run` and the confirmed write; no request holds a string other than ids and the `confirmation_id`. The audit decision for a removal goes into a new `audit/v11` (earlier files untouched).
-  - The register: `curated_deal_text` is replaced by entries for Awin's text in both contracts with `exception_number` 8; `x-free-text-from: awin` is accepted by the lints; `contracts/test` (offers, admin, register) is updated and passes; a test fails if a deal string lacks the marker.
-  - CLAUDE.md: the lead changes the wording of exception (8) to that of ADR 0121 point 7 in the same pull request; if the owner does not accept it the task stops as `blocked`.
-  - Generated types for backend, admin and iOS are regenerated and build; new admin operations are listed as contract-only until M12-T81.
-
 ### M12-T78 Backend: the daily Awin scan
 - status: todo
 - owner: backend-engineer

@@ -3706,6 +3706,7 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
   "DealShopName": {},
   "DealTitle": {},
   "DealShortText": {},
+  "AwinCode": {},
   "Deal": {
     "properties": {
       "placement_id": {
@@ -3714,14 +3715,8 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       "offer_kind": {
         "ref": "OfferKind"
       },
-      "source": {
-        "ref": "OfferSource"
-      },
-      "discount": {
-        "ref": "OfferDiscount"
-      },
       "code": {
-        "ref": "OfferCode"
+        "ref": "AwinCode"
       },
       "valid_until": {
         "ref": "CalendarDate"

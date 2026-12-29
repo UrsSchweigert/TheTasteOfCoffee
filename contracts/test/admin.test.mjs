@@ -34,7 +34,7 @@ import {
   validateAudit,
 } from '../lib/admin.mjs';
 import { REASON_IDS, loadReasons } from '../lib/aggregation.mjs';
-import { FREE_TEXT_SOURCES, lintSchemas, loadOpenApi, loadVocabularyContext } from '../lib/openapi.mjs';
+import { AWIN_TEXT, FREE_TEXT_SOURCES, lintSchemas, loadOpenApi, loadVocabularyContext } from '../lib/openapi.mjs';
 import { CONTRACTS_DIR } from '../lib/vocabulary.mjs';
 
 const doc = loadAdminOpenApi();
@@ -127,10 +127,13 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
     'GET /admin/highlight_pool', 'GET /admin/shelf_stats',
     // M10-T12, ADR 0092.
     'GET /admin/tutorials', 'GET /admin/tutorials/{method_id}',
+    // M12-T77, ADR 0121: the deals of the Awin scan (the removal pair is below).
+    'GET /admin/deals',
   ];
   const writes = [
     '/admin/placements', '/admin/lists', '/admin/list_publications', '/admin/thresholds', '/admin/bean_states', '/admin/proposal_decisions', '/admin/overrides', '/admin/brands/{brand_id}/roaster_link',
     '/admin/curated_makers', '/admin/curated_entries', '/admin/curated_publications', '/admin/contribution_rejections', '/admin/contributors',
+    '/admin/deals/{placement_id}/removal',
   ];
   assert.deepEqual(found.filter((r) => r.startsWith('GET')).sort(), reads.sort());
   // The capture writes: own-record writes (ADMIN_OWN_RECORD_WRITES) and the shared capture-picture pair (ADMIN_SHARED_DRY_RUNS).
@@ -160,10 +163,10 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
 });
 
 test('every write route requires a confirmation_id returned by a dry-run route', () => {
-  // The 17 pairs of ADR 0048, ADR 0088, ADR 0092 and ADR 0081 (the list edit and publication, M12-T30; 11 plus the analysis start and the proposal decision, M11-T4, the tutorial publish, M10-T12, and the picture withdrawal, M10-T26a); the capture writes are tested below (ADMIN_OWN_RECORD_WRITES, ADMIN_SHARED_DRY_RUNS).
+  // The 18 pairs (with the deal removal, M12-T77) of ADR 0048, ADR 0088, ADR 0092 and ADR 0081 (the list edit and publication, M12-T30; 11 plus the analysis start and the proposal decision, M11-T4, the tutorial publish, M10-T12, and the picture withdrawal, M10-T26a); the capture writes are tested below (ADMIN_OWN_RECORD_WRITES, ADMIN_SHARED_DRY_RUNS).
   const own = Object.keys(ADMIN_OWN_RECORD_WRITES);
   const writes = ops(doc).filter(({ method, route, op }) => method !== 'get' && !route.endsWith('/dry_run') && !own.includes(op.operationId) && !route.includes('/capture_picture'));
-  assert.equal(writes.length, 17);
+  assert.equal(writes.length, 18);
   for (const { route, op } of writes) {
     const body = schemas(doc)[op.requestBody.content['application/json'].schema.$ref.split('/').pop()];
     assert.ok(body.required.includes('confirmation_id'), route);
@@ -356,7 +359,7 @@ test('the marked message is the only string the generic lint lets through withou
 
 test('bindings fail: an enum that differs from its list, without a binding, or from an unknown list', () => {
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.push('delete_user'); }), audit), 'not in the list delete_user');
-  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.pop(); }), audit), 'missing contribution_submitted');
+  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.pop(); }), audit), 'missing deal_removed');
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Mode.enum.reverse(); }), audit), 'order differs');
   assertProblem(checkAdminBindings(broken((d) => { delete schemas(d).Actor['x-audit-list']; }), audit), 'enum without x-audit-list');
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Actor['x-audit-list'] = 'users'; }), audit), 'is not a list of audit.json');
@@ -474,12 +477,12 @@ test('audit/v3 is untouched: v2 plus exactly the ids of M8-T1 (ADR 0069)', () =>
 });
 
 test('succession fails: an id removed, renamed or reordered, or a skipped version', () => {
-  const v9 = loadAudit(9);
-  assertProblem(checkAuditSuccession(v9, brokenAudit((a) => { a.lists.processes.shift(); })), 'processes: version 10 does not start');
-  assertProblem(checkAuditSuccession(v9, brokenAudit((a) => { a.lists.decisions[0].id = 'renamed'; })), 'decisions: version 10');
-  assertProblem(checkAuditSuccession(v9, brokenAudit((a) => { a.lists.actors.reverse(); })), 'actors: version 10');
-  assertProblem(checkAuditSuccession(v9, brokenAudit((a) => { delete a.lists.modes; })), 'modes: version 10');
-  assertProblem(checkAuditSuccession(v9, brokenAudit((a) => { a.version = 11; })), 'does not follow');
+  const v10 = loadAudit(10);
+  assertProblem(checkAuditSuccession(v10, brokenAudit((a) => { a.lists.processes.shift(); })), 'processes: version 11 does not start');
+  assertProblem(checkAuditSuccession(v10, brokenAudit((a) => { a.lists.decisions[0].id = 'renamed'; })), 'decisions: version 11');
+  assertProblem(checkAuditSuccession(v10, brokenAudit((a) => { a.lists.actors.reverse(); })), 'actors: version 11');
+  assertProblem(checkAuditSuccession(v10, brokenAudit((a) => { delete a.lists.modes; })), 'modes: version 11');
+  assertProblem(checkAuditSuccession(v10, brokenAudit((a) => { a.version = 12; })), 'does not follow');
 });
 
 test('brand and roaster schemas: ids, catalogue text and bounded values only', () => {
@@ -561,7 +564,7 @@ test('one way to apply a link: the other writes say they refuse it', () => {
 
 test('catalogue text: the three listed fields, read only, response only', () => {
   assert.deepEqual(checkAdminCatalogueText(doc), []);
-  assert.equal(JSON.stringify(doc).split('"x-free-text-from"').length - 1, ADMIN_CATALOGUE_TEXT.length);
+  assert.equal(JSON.stringify(doc).split('"x-free-text-from"').length - 1, ADMIN_CATALOGUE_TEXT.length + AWIN_TEXT.length);
   for (const field of ADMIN_CATALOGUE_TEXT) assert.equal(schemas(doc)[field.schema].properties[field.property].readOnly, true);
 });
 
@@ -596,7 +599,7 @@ test('the credit link is response-only in the admin contract too, in its roaster
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 
 test('admin 0.11.0: the version is pinned (0.10.0 plus the picture withdrawal pair of M10-T26a and audit/v7)', () => {
-  assert.equal(doc.info.version, '0.21.1');  // 0.17.0: coach session list removed; 0.18.0: coach ratings (ADR 0117); 0.19.0: the coffee list (ADR 0118); 0.20.0: the package photo; 0.21.0: audit/v10
+  assert.equal(doc.info.version, '0.22.0');  // 0.17.0: coach session list removed; 0.18.0: coach ratings (ADR 0117); 0.19.0: the coffee list (ADR 0118); 0.20.0: the package photo; 0.21.0: audit/v10; 0.22.0: the Awin deals, audit/v11; 0.22.0: Awin deals, audit/v11
 });
 
 test('curated text: two typed schemas, taken only by the maker and entry writes, returned only by the queue, maker and entry reads', () => {
@@ -1058,8 +1061,8 @@ test('the entry read shows capture_image_id, response only; the app contract has
 const CHAINS = ['aldi', 'lidl', 'rewe', 'edeka', 'kaufland', 'penny', 'netto', 'dm', 'rossmann', 'tegut', 'denns', 'alnatura', 'globus', 'real', 'marktkauf', 'nahkauf', 'budni', 'mueller', 'other'];
 
 test('audit/v5 is v4 plus exactly the ids of M11-T4 and the chains of M11-T32, v4 unchanged (v7 is the bound version since admin 0.11.0)', () => {
-  assert.equal(AUDIT_VERSION, 10);
-  assert.equal(audit.version, 10);
+  assert.equal(AUDIT_VERSION, 11);
+  assert.equal(audit.version, 11);
   const v4 = loadAudit(4);
   const audit5 = loadAudit(5);
   assert.deepEqual(validateAudit(audit5, auditSchema), []);
@@ -1495,4 +1498,17 @@ test('audit/v10 is v9 plus exactly the submission process and decision, v9 uncha
   assert.deepEqual(checkAuditSuccession(v9, v10), []);
   assert.deepEqual(checkAuditLists(v10), []);
   assert.deepEqual(addedIds(v9, v10), { processes: ['contribution_submission'], decisions: ['contribution_submitted'] });
+});
+
+// ---- The removal of a deal (M12-T77, ADR 0121 point 5; admin 0.22.0, audit/v11) ----
+
+test('audit/v11 is v10 plus exactly the decision deal_removed, v10 unchanged', () => {
+  const bytes = readFileSync(join(CONTRACTS_DIR, 'audit', 'v10', 'audit.json'));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), 'fea86ade19a7ec35d2e6c264a05c7c5777ee01111ef24708d31be7f4d8465e51');
+  const v10 = loadAudit(10);
+  const v11 = loadAudit(11);
+  assert.deepEqual(validateAudit(v11, auditSchema), []);
+  assert.deepEqual(checkAuditSuccession(v10, v11), []);
+  assert.deepEqual(checkAuditLists(v11), []);
+  assert.deepEqual(addedIds(v10, v11), { decisions: ['deal_removed'] });
 });

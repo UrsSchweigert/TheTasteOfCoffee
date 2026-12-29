@@ -44,7 +44,7 @@ test('every entry has an id, ADRs, a direction, a subject, a limit, files or pat
 });
 
 test('the ten exceptions of invariant 1 each have an entry, with the ADRs of CLAUDE.md', () => {
-  const adrs = { 1: '0043', 2: '0044', 3: '0058', 4: '0084', 5: '0078', 6: '0088', 7: '0082', 8: '0093', 9: '0097', 10: '0109' };
+  const adrs = { 1: '0043', 2: '0044', 3: '0058', 4: '0084', 5: '0078', 6: '0088', 7: '0082', 8: '0121', 9: '0097', 10: '0109' };
   for (const [number, adr] of Object.entries(adrs)) {
     const entries = register.entries.filter((e) => e.exception_number === Number(number));
     assert.ok(entries.length > 0, `exception ${number}`);
@@ -66,16 +66,17 @@ test('the three local-only exceptions name their screens and have no contract pr
   assertProblem(run(gone), 'does not exist');
 });
 
-test('the operator offer text is in the contract since 0.48.0 (the code) and the deal text since 0.49.0', () => {
+test('the operator offer text is in the contract since 0.48.0 (the code) and the Awin deal text since 0.59.0 (M12-T77)', () => {
   const offers = find(register, 'operator_text_offers');
   assert.equal(offers.status, 'in_contract');
   assert.deepEqual(offers.contract_paths, [{ contract: 'openapi', pointer: '#/components/schemas/OfferCode', max_length: 20 }]);
   assert.equal(offers.limit.pattern, '^[A-Z0-9]{4,20}$');
-  const deals = find(register, 'curated_deal_text');
-  assert.equal(deals.status, 'in_contract');
-  assert.deepEqual(deals.contract_paths.map((p) => [p.pointer, p.max_length]), [
-    ['#/components/schemas/DealShopName', 40], ['#/components/schemas/DealTitle', 60], ['#/components/schemas/DealShortText', 140],
-  ]);
+  assert.equal(find(register, 'curated_deal_text'), undefined);
+  for (const [id, contract] of [['awin_deal_text', 'openapi'], ['awin_deal_text_admin_view', 'admin']]) {
+    const deals = find(register, id);
+    assert.deepEqual([deals.status, deals.direction, deals.exception_number], ['in_contract', 'response', 8]);
+    assert.deepEqual(deals.contract_paths.map((p) => [p.contract, p.pointer, p.max_length]), [['DealShopName', 40], ['DealTitle', 120], ['DealShortText', 500], ['AwinCode', 20]].map(([n, m]) => [contract, `#/components/schemas/${n}`, m]));
+  }
 });
 
 test('CuratedName and CuratedMakerName are accepted from the app in POST /contributions (since 0.23.0)', () => {
@@ -136,8 +137,8 @@ test('a wrong limit, a second listing and a planned entry with a path fail', () 
   find(twice, 'tutorial_step_text_admin_edit').contract_paths.push({ contract: 'openapi', pointer: '#/components/schemas/TutorialText', max_length: 160 });
   assertProblem(run(twice), 'is already listed by entry tutorial_step_text');
   const planned = copyOf();
-  find(planned, 'curated_deal_text').status = 'planned';
-  find(planned, 'curated_deal_text').contract_paths.push({ contract: 'openapi', pointer: '#/components/schemas/CoachAnswerText', max_length: 600 });
+  find(planned, 'awin_deal_text').status = 'planned';
+  find(planned, 'awin_deal_text').contract_paths.push({ contract: 'openapi', pointer: '#/components/schemas/CoachAnswerText', max_length: 600 });
   assertProblem(run(planned), 'only status in_contract may have contract_paths');
 });
 

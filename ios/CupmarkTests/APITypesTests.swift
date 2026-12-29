@@ -423,19 +423,17 @@ final class APITypesTests: XCTestCase {
         let offerWithCode = API.Offer(placementId: "roaster_one", offerKind: .couponCode, discount: .pct10, source: .operatorCurated, code: "SAVE10")
         let offerPlain = API.Offer(placementId: "roaster_two", offerKind: .ownShopLink, source: .coffeedb)
         let beanOffers = API.BeanOffers(offers: [offerWithCode, offerPlain])
-        // Deals (ADR 0093): one deal with every optional set, one without.
+        // Deals (ADR 0121): one deal with every optional set, one without.
         let dealFull = API.Deal(
             placementId: "roaster_one",
             offerKind: .couponCode,
-            source: .operatorCurated,
-            discount: .pct15,
             code: "SAVE15",
             validUntil: API.CalendarDate(year: 2026, month: 12, day: 31),
             shopName: "Example shop",
             title: "Example deal",
             shortText: "Example short text."
         )
-        let dealPlain = API.Deal(placementId: "roaster_two", offerKind: .partnerLink, source: .operatorCurated, shopName: "Other shop", title: "Other deal", shortText: "Other text.")
+        let dealPlain = API.Deal(placementId: "roaster_two", offerKind: .partnerLink, shopName: "Other shop", title: "Other deal", shortText: "Other text.")
         let deals = API.Deals(deals: [dealFull, dealPlain])
         // Editorial lists (ADR 0081): a page with a cursor and the coffees of one list.
         let editorialList = API.EditorialList(listId: id(9), title: "Example list", blurb: "Example blurb.", coffeeTotal: 12, free: true, editorial: true)
