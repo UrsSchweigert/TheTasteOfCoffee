@@ -1,5 +1,5 @@
 // GET /offers/status, GET /deals, GET /go/{placement_id} and the deal ids of
-// POST /placement_events (M12-T79, ADR 0121): the switch, what is current on a
+// POST /placement_events (ADR 0121): the switch, what is current on a
 // fake clock, the redirect's checks and what reaches the logs.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_GO_DAILY_CAP, goCapFromEnv, goMerchantsFromEnv } from '../../src/api/offers.ts';
