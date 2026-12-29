@@ -217,6 +217,27 @@ export interface StageSettings {
    * runs the lookup. A setting, not a resource: no cost.
    */
   readonly coffeeDbHourlyBudget?: number;
+  /** The daily Awin scan and the deals it publishes (ADR 0121). */
+  readonly awin: AwinSettings;
+}
+
+export interface AwinMerchantSetting {
+  /** Awin's advertiser id. */
+  readonly id: number;
+  /** The shop hosts a deal link of this merchant may point to. */
+  readonly hosts: readonly string[];
+}
+
+/** Public settings of the deals (no secret: the API token is a SecureString read by the scan function only). */
+export interface AwinSettings {
+  /** AWIN_PUBLISHER_ID of the scan; '' means the scan calls nothing. */
+  readonly publisherId: string;
+  /** AWIN_MERCHANTS of the scan and the API function. A new merchant needs a reviewed change here. */
+  readonly merchants: readonly AwinMerchantSetting[];
+  /** Whether the scan's schedule is ENABLED. */
+  readonly scanScheduleEnabled: boolean;
+  /** GO_DAILY_CAP: counted redirects per deal and UTC day; the redirect still works past it. */
+  readonly goDailyCap: string;
 }
 
 /** The range the backend accepts for COFFEEDB_HOURLY_BUDGET (backend/src/coffeedb/lookup.ts). */
@@ -245,8 +266,8 @@ export const OVERPASS_HOST_CONTEXT_KEY = 'cupmark:overpassHost';
 export const DEFAULT_OVERPASS_HOST = 'overpass.openstreetmap.fr';
 
 export const STAGE_SETTINGS: Readonly<Record<StageName, StageSettings>> = {
-  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', pictureDailyCap: '1000', lookReportDailyCap: '1000', dailyJobCallCap: '40', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v2', coffeeDbHourlyBudget: 800 },
-  prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox,Production', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v1', coffeeDbHourlyBudget: 800 },
+  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', pictureDailyCap: '1000', lookReportDailyCap: '1000', dailyJobCallCap: '40', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v2', coffeeDbHourlyBudget: 800, awin: { publisherId: '3187858', merchants: [{ id: 16916, hosts: ['www.roastmarket.de'] }], scanScheduleEnabled: true, goDailyCap: '1000' } },
+  prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox,Production', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v1', coffeeDbHourlyBudget: 800, awin: { publisherId: '', merchants: [], scanScheduleEnabled: false, goDailyCap: '1000' } },
 };
 
 // Daily Highlight list (ADR 0095, M7-T146)
@@ -254,3 +275,12 @@ export const STAGE_SETTINGS: Readonly<Record<StageName, StageSettings>> = {
 export const HIGHLIGHT_DAILY_SCHEDULE = 'cron(10 0 * * ? *)';
 export const HIGHLIGHT_DAILY_MEMORY_MB = 256;
 export const HIGHLIGHT_DAILY_TIMEOUT_SECONDS = 120;
+
+// Daily Awin scan (ADR 0121)
+/** Once a day at 04:30 UTC, after the other night jobs. */
+export const AWIN_SCAN_SCHEDULE = 'cron(30 4 * * ? *)';
+export const AWIN_SCAN_MEMORY_MB = 256;
+/** At most 5 Awin calls of 10 s each, plus the parameter reads and one write. */
+export const AWIN_SCAN_TIMEOUT_SECONDS = 90;
+/** Requests to GET /go within 5 minutes at or above which its alarm raises (flag-gated like the other alarms). */
+export const GO_REQUESTS_ALARM_THRESHOLD = 300;

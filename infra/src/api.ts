@@ -17,6 +17,7 @@ import type * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
+import { offersSwitchParameter } from './awin-scan.ts';
 import { NAME_PREFIX, STAGE_SETTINGS, WRITE_RATE_LIMIT } from './config.ts';
 import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
@@ -27,7 +28,7 @@ import { APPLE_SIGN_IN, APP_BUNDLE_ID, applePrivateKeyParameter } from './identi
 import { createShelfStatsSwitch } from './shelf-stats.ts';
 import { SHARING_SWITCH_ENV, createSharingSwitch, sharingSwitchParameter, sharingSwitchReadStatement } from './sharing.ts';
 import { createTutorialsSwitch, tutorialsReadFunction } from './tutorials.ts';
-import { API_ROUTES, NOTIFICATIONS_ROUTE, routeKey } from './routes.ts';
+import { API_ROUTES, GO_ROUTE, NOTIFICATIONS_ROUTE, routeKey } from './routes.ts';
 import type { RouteTarget } from './routes.ts';
 
 const COACH_EXPLANATIONS_ROUTE = 'POST /coach/explanations';
@@ -214,6 +215,15 @@ export const NOTIFICATION_THROTTLE: Readonly<Record<StageName, { rate: number; b
 };
 
 
+/**
+ * Route-level throttle of the public redirect of the deals, its only limit besides the function's
+ * reserved concurrency (no WAF): a person taps a deal now and then.
+ */
+export const GO_THROTTLE: Readonly<Record<StageName, { rate: number; burst: number }>> = {
+  dev: { rate: 2, burst: 5 },
+  prod: { rate: 5, burst: 10 },
+};
+
 export class CupmarkApi extends Construct {
   public readonly httpApi: apigwv2.HttpApi;
   public readonly stage: apigwv2.HttpStage;
@@ -292,6 +302,10 @@ export class CupmarkApi extends Construct {
         ...(STAGE_SETTINGS[stage].dailyJobCallCap === undefined ? {} : { DAILY_JOB_CALL_CAP: STAGE_SETTINGS[stage].dailyJobCallCap }),
         // ADR 0093 point 14 (M12-T58): the shared CoffeeDB source calls per UTC hour; only this function runs the lookup.
         ...(STAGE_SETTINGS[stage].coffeeDbHourlyBudget === undefined ? {} : { COFFEEDB_HOURLY_BUDGET: String(STAGE_SETTINGS[stage].coffeeDbHourlyBudget) }),
+        // ADR 0121: the offers switch (set by hand), the shop hosts /go may lead to, and the daily counter cap.
+        OFFERS_SWITCH_PARAMETER: offersSwitchParameter(stage),
+        AWIN_MERCHANTS: JSON.stringify(STAGE_SETTINGS[stage].awin.merchants),
+        GO_DAILY_CAP: STAGE_SETTINGS[stage].awin.goDailyCap,
         // M19-T28: the per-user write rate limit; the backend counts only when ENABLED is exactly `true`.
         WRITE_RATE_LIMIT_ENABLED: String(WRITE_RATE_LIMIT[stage].enabled),
         WRITE_RATE_LIMIT_PER_MINUTE: String(WRITE_RATE_LIMIT[stage].perMinute),
@@ -343,6 +357,12 @@ export class CupmarkApi extends Construct {
           resources: [parameterArn(descriptionsSwitchParameter(stage))],
         }),
         sharingSwitchReadStatement(this, stage),
+        // ADR 0121: the offers switch. The deal list and the counters are in the table statement above.
+        new iam.PolicyStatement({
+          sid: 'OffersSwitch',
+          actions: ['ssm:GetParameter'],
+          resources: [parameterArn(offersSwitchParameter(stage))],
+        }),
         // ADR 0117: the coach switch, a read of exactly this parameter (the rating route).
         new iam.PolicyStatement({
           sid: 'CoachSwitch',
@@ -523,6 +543,7 @@ export class CupmarkApi extends Construct {
         ThrottlingRateLimit: NOTIFICATION_THROTTLE[stage].rate,
         ThrottlingBurstLimit: NOTIFICATION_THROTTLE[stage].burst,
       },
+      [GO_ROUTE]: { ThrottlingRateLimit: GO_THROTTLE[stage].rate, ThrottlingBurstLimit: GO_THROTTLE[stage].burst },
       // The coach routes: a low throttle of their own (each answer costs money; a person is held to one request in 10 seconds anyway).
       [COACH_EXPLANATIONS_ROUTE]: { ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst },
       [COACH_STATUS_ROUTE]: { ThrottlingRateLimit: COACH_LIMITS[stage].routeRate, ThrottlingBurstLimit: COACH_LIMITS[stage].routeBurst },
@@ -561,7 +582,7 @@ export class CupmarkApi extends Construct {
         authorizer: route.auth === 'jwt' ? authorizer : new apigwv2.HttpNoneAuthorizer(),
       });
       if (routeKey(route) === NOTIFICATIONS_ROUTE) notificationsRoute = created;
-      if (route.target === 'coach') routeResources.push(created);
+      if (route.target === 'coach' || routeKey(route) === GO_ROUTE) routeResources.push(created);
     }
     // RouteSettings name a route by key: the route must exist before the stage settings.
     if (notificationsRoute === undefined) throw new Error(`${NOTIFICATIONS_ROUTE} must be a route`);

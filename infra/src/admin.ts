@@ -67,6 +67,7 @@ export const ADMIN_READ_LEADING_KEYS: readonly string[] = [
   'ADMIN_COFFEES*',
   'AUDIT#*',
   'AUDIT_SUBJECT#*',
+  'AWIN_DEALS*',
   'BARCODE#*',
   'BEAN#*',
   'CDB#COFFEE#*',
@@ -119,6 +120,8 @@ export const ADMIN_READ_ROUTES: readonly string[] = [
   '/admin/unverified_beans',
   '/admin/contributors',
   '/admin/contributors/{contributor_code}',
+  // ADR 0121 point 5: the deals of the last Awin scan.
+  '/admin/deals',
 ];
 
 export interface AdminLimits {

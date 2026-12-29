@@ -150,7 +150,7 @@ describe.each(STAGES)('stage %s, default settings', (stage) => {
 
   it('turns off Lambda\'s own async retries, so with the Scheduler\'s one retry a night runs at most twice', () => {
     const configs = ofType(all, 'AWS::Lambda::EventInvokeConfig');
-    expect(configs).toHaveLength(2);
+    expect(configs).toHaveLength(3);
     expect(configs.find(([, c]) => JSON.stringify(c.Properties.FunctionName).includes(String(fn?.[0])))?.[1].Properties).toMatchObject({
       FunctionName: { Ref: fn?.[0] },
       MaximumRetryAttempts: 0,
@@ -165,7 +165,7 @@ describe.each(STAGES)('stage %s, default settings', (stage) => {
       const name = String(r.Properties.RoleName);
       const text = JSON.stringify(r.Properties.Policies ?? []);
       expect(text.includes('dynamodb:Scan'), name).toBe(name === fnName);
-      expect(text.includes('lambda:InvokeFunction'), name).toBe(name === `cupmark-${stage}-nightly-scheduler` || name === `cupmark-${stage}-highlight-scheduler`);
+      expect(text.includes('lambda:InvokeFunction'), name).toBe(name === `cupmark-${stage}-nightly-scheduler` || name === `cupmark-${stage}-highlight-scheduler` || name === `cupmark-${stage}-awin-scheduler`);
     }
   });
 
@@ -235,7 +235,7 @@ describe.each(STAGES)('stage %s, failure alarms flag', (stage) => {
   const fnName = `cupmark-${stage}-nightly-aggregates`;
 
   describe('off', () => {
-    const { all, violations } = build(stage, { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox' });
+    const { all, violations } = build(stage, { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', awin: STAGE_SETTINGS.dev.awin });
     it('creates no alarm, no topic and no topic policy, and still passes the guards', () => {
       expect(violations).toBe('');
       expect(ofType(all, 'AWS::CloudWatch::Alarm')).toEqual([]);
@@ -246,7 +246,7 @@ describe.each(STAGES)('stage %s, failure alarms flag', (stage) => {
   });
 
   describe('on', () => {
-    const { template, all, violations } = build(stage, { failureAlarms: { enabled: true }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox' });
+    const { template, all, violations } = build(stage, { failureAlarms: { enabled: true }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', awin: STAGE_SETTINGS.dev.awin });
     const topicId = ofType(all, 'AWS::SNS::Topic')[0]?.[0];
     const alarms = jobAlarms(all).map(([, r]) => r.Properties);
     const errors = alarms.find((a) => a.MetricName === 'Errors');
@@ -347,7 +347,7 @@ describe.each(STAGES)('stage %s, failure alarms flag', (stage) => {
 
 describe('prod while the schedule is disabled', () => {
   it('has the schedule DISABLED and, with the flag on, the errors alarm but no missing-run alarm', () => {
-    const { all, violations } = build('prod', { failureAlarms: { enabled: true }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox' });
+    const { all, violations } = build('prod', { failureAlarms: { enabled: true }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox', awin: STAGE_SETTINGS.dev.awin });
     expect(violations).toBe('');
     const schedule = ofType(all, 'AWS::Scheduler::Schedule').find(([, r]) => r.Properties.Name === 'cupmark-prod-nightly-aggregates')?.[1];
     expect(schedule?.Properties.State).toBe('DISABLED');
@@ -357,7 +357,7 @@ describe('prod while the schedule is disabled', () => {
   });
 
   it('has both alarms once the schedule is enabled', () => {
-    const { all } = build('prod', { failureAlarms: { enabled: true }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox' });
+    const { all } = build('prod', { failureAlarms: { enabled: true }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', awin: STAGE_SETTINGS.dev.awin });
     const metrics = jobAlarms(all).map(([, r]) => r.Properties.MetricName).sort();
     expect(metrics).toEqual(['Errors', 'Errors', 'Invocations']);
   });

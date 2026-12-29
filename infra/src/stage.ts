@@ -12,6 +12,7 @@ import {
 } from './config.ts';
 import type { StageName, StageSettings } from './config.ts';
 import { CupmarkOperationalAlarms } from './alarms.ts';
+import { CupmarkAwinScan } from './awin-scan.ts';
 import { CupmarkBudget } from './budget.ts';
 import { CupmarkHighlightDaily } from './highlight-daily.ts';
 import { CupmarkNightly } from './nightly.ts';
@@ -80,6 +81,8 @@ export class CupmarkStage extends Stage {
   public readonly nightly: CupmarkNightly;
   /** The daily Highlight lists (ADR 0095, M7-T146). */
   public readonly highlightDaily: CupmarkHighlightDaily;
+  /** The daily Awin scan of the deals (ADR 0121). */
+  public readonly awinScan: CupmarkAwinScan;
   /** Present only when `failureAlarms.enabled` (M19-T10, M19-T11). */
   public readonly alarms: CupmarkOperationalAlarms | undefined;
   public readonly budget: CupmarkBudget | undefined;
@@ -127,6 +130,13 @@ export class CupmarkStage extends Stage {
       alertsTopic: this.nightly.alertsTopic,
     });
 
+    this.awinScan = new CupmarkAwinScan(this.core, 'AwinScan', {
+      stage: props.stage,
+      data: this.data,
+      jobsGroup: this.weeklyExport.group,
+      settings: props.settings ?? STAGE_SETTINGS[props.stage],
+    });
+
     // M19-T10, M19-T11: operational alarms and the cost budget, only with the stage flag (the topic exists only then).
     const alertsTopic = this.nightly.alertsTopic;
     if (alertsTopic !== undefined) {
@@ -140,6 +150,7 @@ export class CupmarkStage extends Stage {
         ],
         deadLetterQueue: this.admin.capture.analysis.deadLetterQueue,
         coachLogGroup: this.api.coachFunction.logGroup,
+        apiLogGroup: this.api.apiFunction.logGroup,
         // The handlers that call createAudit with `log` to console (backend/src/handlers): api, nightly-aggregates, admin-capture, admin-capture-worker.
         auditLogGroups: [
           { part: 'api', logGroup: this.api.apiFunction.logGroup },
