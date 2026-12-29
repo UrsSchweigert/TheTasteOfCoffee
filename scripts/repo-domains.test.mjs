@@ -44,6 +44,8 @@ export const ALLOWED_HOSTS = new Set([
   'apps.apple.com',
   // Sign in with Apple's token and revoke endpoints, called at account deletion (ADR 0119).
   'appleid.apple.com',
+  // Awin's public click address: the only host of a deal link the server builds (ADR 0121, contracts/admin.openapi.yaml).
+  'www.awin1.com',
   'amazonaws.com',
   'amazoncognito.com',
   'cloudfront.net',

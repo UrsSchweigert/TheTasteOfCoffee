@@ -76,18 +76,19 @@ export type OffersStatus = z.infer<typeof OffersStatusSchema>;
 export const DealShopNameSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 40, { error: 'Too long' });
 export type DealShopName = z.infer<typeof DealShopNameSchema>;
 
-export const DealTitleSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 60, { error: 'Too long' });
+export const DealTitleSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 120, { error: 'Too long' });
 export type DealTitle = z.infer<typeof DealTitleSchema>;
 
-export const DealShortTextSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 140, { error: 'Too long' });
+export const DealShortTextSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 500, { error: 'Too long' });
 export type DealShortText = z.infer<typeof DealShortTextSchema>;
+
+export const AwinCodeSchema = z.string().regex(new RegExp('^[A-Z0-9]{4,20}$', 'u')).refine((value) => codePointLength(value) >= 4, { error: 'Too short' }).refine((value) => codePointLength(value) <= 20, { error: 'Too long' });
+export type AwinCode = z.infer<typeof AwinCodeSchema>;
 
 export const DealSchema = z.strictObject({
   placement_id: PlacementIdSchema,
   offer_kind: OfferKindSchema,
-  source: OfferSourceSchema,
-  discount: OfferDiscountSchema.optional(),
-  code: OfferCodeSchema.optional(),
+  code: AwinCodeSchema.optional(),
   valid_until: CalendarDateSchema.optional(),
   shop_name: DealShopNameSchema,
   title: DealTitleSchema,
@@ -1424,6 +1425,7 @@ export const componentSchemas = {
   DealShopName: DealShopNameSchema,
   DealTitle: DealTitleSchema,
   DealShortText: DealShortTextSchema,
+  AwinCode: AwinCodeSchema,
   Deal: DealSchema,
   Deals: DealsSchema,
   ListTitle: ListTitleSchema,

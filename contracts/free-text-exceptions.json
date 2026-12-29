@@ -359,17 +359,18 @@
       "visible_to": "The operator on the admin page; accepted from the operator only, never from an app user"
     },
     {
-      "id": "curated_deal_text",
+      "id": "awin_deal_text",
       "adrs": [
+        "0121",
         "0093"
       ],
       "exception_number": 8,
       "direction": "response",
       "status": "in_contract",
-      "subject": "A curated deal's shop name, title and short text, written by the operator on the admin page",
+      "subject": "A deal's shop name, title, short text and coupon code as the merchant wrote them at Awin, read by the daily scan (GET /deals)",
       "limit": {
-        "max_characters": 140,
-        "note": "Shop name at most 40, title at most 60, short text at most 140 characters, response only, marked x-free-text-from: operator on DealShopName, DealTitle and DealShortText (ADR 0093 point 11, M12-T51)."
+        "max_characters": 500,
+        "note": "Shop name at most 40, title at most 120, short text at most 500 characters (longer text is cut at a word), code ^[A-Z0-9]{4,20}$ and never altered; response only, marked x-free-text-from: awin on DealShopName, DealTitle, DealShortText and AwinCode (ADR 0121, M12-T77)."
       },
       "contract_paths": [
         {
@@ -380,16 +381,60 @@
         {
           "contract": "openapi",
           "pointer": "#/components/schemas/DealTitle",
-          "max_length": 60
+          "max_length": 120
         },
         {
           "contract": "openapi",
           "pointer": "#/components/schemas/DealShortText",
-          "max_length": 140
+          "max_length": 500
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/AwinCode",
+          "max_length": 20
         }
       ],
       "files": [],
-      "visible_to": "People who switched offers on or opened the Deals list; never typed in the app, never accepted from an app user, never in an aggregate"
+      "visible_to": "People who switched offers on or opened the Deals list; never typed by anyone here, never accepted from any client, never in an aggregate"
+    },
+    {
+      "id": "awin_deal_text_admin_view",
+      "adrs": [
+        "0121",
+        "0093"
+      ],
+      "exception_number": 8,
+      "direction": "response",
+      "status": "in_contract",
+      "subject": "The same Awin deal text and code, read by Mokiva Team in GET /admin/deals (admin contract, read only)",
+      "limit": {
+        "max_characters": 500,
+        "note": "Shop name at most 40, title at most 120, short text at most 500 characters (longer text is cut at a word), code ^[A-Z0-9]{4,20}$ and never altered; response only, marked x-free-text-from: awin on DealShopName, DealTitle, DealShortText and AwinCode (ADR 0121, M12-T77)."
+      },
+      "contract_paths": [
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/DealShopName",
+          "max_length": 40
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/DealTitle",
+          "max_length": 120
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/DealShortText",
+          "max_length": 500
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/AwinCode",
+          "max_length": 20
+        }
+      ],
+      "files": [],
+      "visible_to": "Mokiva Team on the admin page; never typed, never accepted from any client, never in an aggregate"
     },
     {
       "id": "nearby_filter",

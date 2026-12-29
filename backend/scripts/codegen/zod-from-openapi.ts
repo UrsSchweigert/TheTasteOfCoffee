@@ -14,7 +14,7 @@
 //                       ajv does) | format date, date-time (real calendar checks in
 //                       src/contract/formats.ts) | minLength, maxLength (code points)
 //                       | response-only free text: `x-free-text-from: open_food_facts`,
-//                       `coffeedb`, `curated`, `tutorial`, `operator` (the coupon code, ADR 0084, with its own pattern) or `model_generated` (the AI coach's answer, ADR 0078) with `readOnly: true` and `maxLength`
+//                       `coffeedb`, `curated`, `tutorial`, `operator` (the coupon code, ADR 0084, with its own pattern), `awin` (a deal's text and code, ADR 0121) or `model_generated` (the AI coach's answer, ADR 0078) with `readOnly: true` and `maxLength`
 //                       (ADR 0005, ADR 0053, ADR 0069), emitted as a
 //                       string bounded in code points | request-only free text: the
 //                       feedback message, `x-free-text: feedback` with `maxLength` 1000
@@ -79,7 +79,7 @@ const ANNOTATIONS = new Set([
 
 /** The sources of response-only free text (contracts/lib/openapi.mjs, FREE_TEXT_SOURCES). */
 const FREE_TEXT_KEYWORD = 'x-free-text-from';
-const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'coffeedb', 'curated', 'tutorial', 'pack_reading', 'model_generated', 'operator', 'sealed_memory']);
+const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'coffeedb', 'curated', 'tutorial', 'pack_reading', 'model_generated', 'operator', 'sealed_memory', 'awin']);
 /**
  * Request-only typed text, by marker, with the lengths it may have
  * (contracts/lib/openapi.mjs, TYPED_TEXT_FIELDS): the feedback message and the
@@ -232,8 +232,8 @@ class Emitter {
     if (isFreeText) {
       if (!FREE_TEXT_SOURCES.has(schema[FREE_TEXT_KEYWORD])) fail(path, `${FREE_TEXT_KEYWORD} must be one of ${[...FREE_TEXT_SOURCES].join(', ')}`);
       if (schema.readOnly !== true) fail(path, 'response-only free text needs readOnly: true');
-      // The operator's coupon code (ADR 0084) and the sealed memory (ADR 0115) are the response-only texts with a pattern.
-      const withPattern = schema[FREE_TEXT_KEYWORD] === 'operator' || schema[FREE_TEXT_KEYWORD] === 'sealed_memory';
+      // A coupon code (the operator's, ADR 0084, or Awin's, ADR 0121) and the sealed memory (ADR 0115) are the response-only texts with a pattern.
+      const withPattern = ['operator', 'awin', 'sealed_memory'].includes(schema[FREE_TEXT_KEYWORD] as string);
       for (const key of withPattern ? ['enum', 'format'] : ['enum', 'pattern', 'format']) {
         if (key in schema) fail(path, `${FREE_TEXT_KEYWORD} together with ${key} is not supported`);
       }

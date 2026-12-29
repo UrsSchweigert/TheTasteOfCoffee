@@ -40,6 +40,10 @@ const TABLES: Record<string, readonly (PathRoute & { readonly operation?: string
  */
 const NOT_YET_SERVED = [
   'DELETE /admin/curated_entries/{entry_id}/capture_picture adminRemoveCapturePicture',
+  // ADR 0121: contract only until their handlers and routes exist.
+  'GET /admin/deals adminListDeals',
+  'POST /admin/deals/{placement_id}/removal adminRemoveDeal',
+  'POST /admin/deals/{placement_id}/removal/dry_run adminRemoveDealDryRun',
   'GET /admin/brands adminListBrands',
   'GET /admin/roaster_countries adminListRoasterCountries',
   'GET /admin/roasters adminListRoasters',

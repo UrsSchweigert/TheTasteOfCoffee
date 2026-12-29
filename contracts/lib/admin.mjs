@@ -1,5 +1,5 @@
 // Checks of contracts/admin.openapi.yaml (the operator API, ADR 0048, task
-// M4-T34) and of contracts/audit/v10/audit.json (its closed lists). Like the
+// M4-T34) and of contracts/audit/v11/audit.json (its closed lists). Like the
 // other libs, every check is a pure function that returns a list of problem
 // strings (empty means ok), so tests can feed broken in-memory documents to
 // the same code that guards the real files.
@@ -37,7 +37,7 @@ import { CONTRACTS_DIR, ID_PATTERN } from './vocabulary.mjs';
 import { REASON_IDS } from './aggregation.mjs';
 import { loadTutorialRules } from './tutorials.mjs';
 import {
-  API_ENUMS, API_ENUM_KEYWORD, CURATED_MARKER, FREE_TEXT_KEYWORD, FREE_TEXT_MAX_LENGTH, FREE_TEXT_SOURCES, checkResponseOnlyFields, findRequestFreeText,
+  API_ENUMS, API_ENUM_KEYWORD, AWIN_TEXT, checkAwinText, CURATED_MARKER, FREE_TEXT_KEYWORD, FREE_TEXT_MAX_LENGTH, FREE_TEXT_SOURCES, checkResponseOnlyFields, findRequestFreeText,
   forEachSchema, lintSchemas, loadVocabularyContext, parseOpenApi, resolveRef,
 } from './openapi.mjs';
 
@@ -50,7 +50,7 @@ export const ADMIN_OPENAPI_FILE = join(CONTRACTS_DIR, 'admin.openapi.yaml');
 export const ADMIN_RESPONSE_ONLY_FIELDS = { country_code: 'CountryCode', coffeedb_url: 'CoffeeDbRoasterUrl' };
 export const AUDIT_DIR = join(CONTRACTS_DIR, 'audit');
 /** The audit lists the admin contract binds. */
-export const AUDIT_VERSION = 10;
+export const AUDIT_VERSION = 11;
 
 /** The marker of the one free-text field, and where it may sit (ADR 0043, ADR 0048 point 10). */
 export const ADMIN_FREE_TEXT_KEYWORD = 'x-free-text';
@@ -120,6 +120,27 @@ export const ADMIN_OPERATOR_TEXT = [
   { schema: 'ListTitle', minLength: 1, maxLength: 60, requests: LIST_WRITES, responses: ['adminListLists'] },
   { schema: 'ListBlurb', minLength: 1, maxLength: 140, requests: LIST_WRITES, responses: ['adminListLists'] },
 ];
+
+/** The one admin operation whose answers may hold Awin's deal text (AWIN_TEXT of lib/openapi.mjs, ADR 0121). */
+export const ADMIN_AWIN_TEXT_OPERATION = 'adminListDeals';
+
+/**
+ * Awin's deal text in the admin API (ADR 0121, since 0.22.0): the schemas of AWIN_TEXT, shaped as in the app
+ * contract, reached by the answers of GET /admin/deals and by nothing else (requests: findRequestFreeText).
+ */
+export function checkAdminAwinText(doc) {
+  const problems = checkAwinText(doc);
+  for (const { op, where } of operations(doc)) {
+    if (op.operationId === ADMIN_AWIN_TEXT_OPERATION || op.responses === undefined) continue;
+    const reached = reachableSchemas(doc, op.responses);
+    for (const { schema } of AWIN_TEXT) if (reached.has(schema)) problems.push(`${where}: its responses reach ${schema}; only ${ADMIN_AWIN_TEXT_OPERATION} returns Awin text`);
+  }
+  for (const [entry, value] of Object.entries(isMap(doc?.components?.responses) ? doc.components.responses : {})) {
+    const reached = reachableSchemas(doc, value);
+    for (const { schema } of AWIN_TEXT) if (reached.has(schema)) problems.push(`components.responses.${entry}: reaches ${schema}`);
+  }
+  return problems;
+}
 
 /** The one admin route that answers something other than JSON: a stored JPEG (ADR 0069 point 6). */
 export const ADMIN_RAW_RESPONSES = { adminGetPhoto: 'image/jpeg' };
@@ -196,6 +217,8 @@ export const ADMIN_ENUMS = {
   cost_unit: ['eurocent'],
   run_state: ['queued', 'running', 'finished', 'stopped', 'failed'],
   proposal_state: ['pending', 'confirmed', 'rejected'],
+  // Since admin 0.22.0 (M12-T77, ADR 0121 points 2 and 3): why the Awin scan dropped an item.
+  deal_drop_reason: ['unknown_merchant', 'bad_item', 'ended', 'empty_text', 'not_https', 'foreign_host', 'bad_address', 'link_too_long', 'unknown_type', 'bad_code', 'over_limit'],
   highlight_quality: ['good', 'poor'],
   highlight_quality_source: ['operator', 'phones'],
   proposal_attribute: ['process', 'roast_level', 'origin', 'species', 'variety'],
@@ -710,11 +733,12 @@ export function checkAdminFreeText(doc) {
   // No other property is named like text.
   const curatedRefs = ADMIN_CURATED_TEXT.map((f) => SCHEMAS_PREFIX + f.schema);
   const operatorRefs = ADMIN_OPERATOR_TEXT.map((f) => SCHEMAS_PREFIX + f.schema);
+  const awinRefs = AWIN_TEXT.map((f) => SCHEMAS_PREFIX + f.schema);
   forEachSchema(doc, (schema, path) => {
     if (!isMap(schema?.properties)) return;
     for (const [name, child] of Object.entries(schema.properties)) {
       const isCatalogueText = path.length === 1 && ADMIN_CATALOGUE_TEXT.some((f) => path[0] === SCHEMAS_PREFIX + f.schema && name === f.property);
-      const isCuratedText = isMap(child) && [...curatedRefs, ...operatorRefs].includes(child.$ref) && Object.keys(child).every((k) => ['$ref', 'description'].includes(k));
+      const isCuratedText = isMap(child) && [...curatedRefs, ...operatorRefs, ...awinRefs].includes(child.$ref) && Object.keys(child).every((k) => ['$ref', 'description'].includes(k));
       const isUserText = ADMIN_USER_TEXT.some((f) => path[0] === SCHEMAS_PREFIX + f.schema && name === f.property);
       if (TEXT_LIKE_NAMES.includes(name) && !isCatalogueText && !isCuratedText && !isUserText) {
         problems.push(`${path.join('/')}: property ${name} is named like text; the feedback message is the only text`);
@@ -738,7 +762,9 @@ export function checkAdminCatalogueText(doc) {
     if (Array.isArray(node)) node.forEach((child, i) => walk(child, [...path, i]));
     else if (isMap(node)) {
       const at = '#/' + path.join('/');
-      if (FREE_TEXT_KEYWORD in node && !ADMIN_CATALOGUE_TEXT.some((f) => pathOf(f) === at)) {
+      // Awin's deal text has its own table and check (checkAdminAwinText).
+      const isAwinText = AWIN_TEXT.some((f) => at === `#/components/schemas/${f.schema}`);
+      if (FREE_TEXT_KEYWORD in node && !isAwinText && !ADMIN_CATALOGUE_TEXT.some((f) => pathOf(f) === at)) {
         problems.push(`${at}: ${FREE_TEXT_KEYWORD} is only allowed on ${ADMIN_CATALOGUE_TEXT.map(pathOf).join(', ')}`);
       }
       for (const [key, child] of Object.entries(node)) walk(child, [...path, key]);
@@ -1111,6 +1137,7 @@ export function checkAdminOpenApi(doc, audit, languages, vocabulary = undefined)
     ...checkAdminTutorialText(doc),
     ...checkAdminOperatorText(doc),
     ...checkAdminCatalogueText(doc),
+    ...checkAdminAwinText(doc),
     ...lintAdminSchemas(doc),
     ...checkAdminBindings(doc, audit, languages, vocabulary),
   ];

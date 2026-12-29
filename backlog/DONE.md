@@ -10336,3 +10336,18 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - acceptance:
   - From the Contributions view a pending submission opens with its photos, picks and typed text as text only; "Accept" opens the form of M8-T36 with the picture chosen from its photos (ADR 0069 point 6); "Reject" asks for a reason; both dry run then confirm, and the audit view shows the record (`admin/test/review-queue.test.ts`).
 - note: done 2026-12-26. A pending card on "Contributions" has "Open" (`admin/src/views/contributions.ts`): photos, picks and typed text as text only; "Accept" fills the coffee form and saves a draft with `contribution_id` and at most one of its photos (publishing stays on the Coffees screen); "Reject" asks for one of six reasons. German and English; the coffee form and the confirm dialog's own words stay English. No server route or grant was missing.
+
+### M12-T77 Contract: Awin deals, the admin deal list and removal, the register
+- status: done
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M12-T5 (done), M12-T51 (done)
+- implements: ADR 0121 points 3, 4, 5 and 7; CLAUDE.md invariant 1
+- acceptance:
+  - `openapi.yaml`: `Deal` loses `source` and `discount`; `shop_name` at most 40, `title` 120, `short_text` 500, and a new `AwinCode` (`^[A-Z0-9]{4,20}$`) for `code`, all response only and marked `x-free-text-from: awin`; `placement_id`, `offer_kind`, `valid_until` as before; the descriptions of `/offers/status`, `/deals` and `/go` say what ADR 0121 says. `OfferCode` and the bean offer route are unchanged.
+  - `admin.openapi.yaml`: `GET /admin/deals` (at most 50 scanned deals with the texts marked as above, the composed link, the dates, `removed`, the counter totals of the last 30 days, and the last run's time, published, repaired and dropped-by-reason counts, the reasons a closed enum); `POST /admin/deals/{placement_id}/removal/dry_run` and the confirmed write; no request holds a string other than ids and the `confirmation_id`. The audit decision for a removal goes into a new `audit/v11` (earlier files untouched).
+  - The register: `curated_deal_text` is replaced by entries for Awin's text in both contracts with `exception_number` 8; `x-free-text-from: awin` is accepted by the lints; `contracts/test` (offers, admin, register) is updated and passes; a test fails if a deal string lacks the marker.
+  - CLAUDE.md: the lead changes the wording of exception (8) to that of ADR 0121 point 7 in the same pull request; if the owner does not accept it the task stops as `blocked`.
+  - Generated types for backend, admin and iOS are regenerated and build; new admin operations are listed as contract-only until M12-T81.
+  - done (2026-12-29): contract 0.59.0, admin 0.22.0, audit/v11. The CLAUDE.md sentence is the lead's edit in the same pull request (not part of the contract commit); the pull request does not merge without it.
+

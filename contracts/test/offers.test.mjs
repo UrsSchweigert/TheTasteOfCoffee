@@ -6,10 +6,10 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
   OPERATOR_TEXT, UNAUTHENTICATED_ROUTES, checkOpenApi, checkOperatorText, compileComponentSchemas, findRequestFreeText, forEachSchema,
-  loadOpenApi, loadVocabularyContext, lintSchemas,
+  loadOpenApi, loadVocabularyContext, lintSchemas, AWIN_TEXT, checkAwinText,
 } from '../lib/openapi.mjs';
 import { checkFreeTextRegister, loadRegister } from '../lib/free-text-register.mjs';
-import { loadAdminOpenApi } from '../lib/admin.mjs';
+import { ADMIN_ENUMS, checkAdminAwinText, loadAdminOpenApi } from '../lib/admin.mjs';
 import { checkI18n, collectIds, listVersions, loadI18n, loadVocabulary, mergeIdLists, validateVocabulary, loadSchemas, VOCABULARY_DIR } from '../lib/vocabulary.mjs';
 import { checkLock } from '../lib/lock.mjs';
 import { join } from 'node:path';
@@ -247,7 +247,7 @@ test('OfferCode: 4 to 20 upper-case letters and digits, readOnly, marked x-free-
   });
   for (const good of ['MOKIVA10', 'ABCD', 'A1B2C3D4E5F6G7H8J9K0']) assert.deepEqual(validate('OfferCode', good), [], good);
   for (const bad of ['ABC', 'A'.repeat(21), 'mokiva10', 'MOKIVA 10', 'MOKIVA-10', 'MOKIVA10\n', '', 'ÄBCD']) assert.notDeepEqual(validate('OfferCode', bad), [], JSON.stringify(bad));
-  assert.deepEqual(OPERATOR_TEXT.map((f) => f.schema), ['OfferCode', 'DealShopName', 'DealTitle', 'DealShortText', 'ListTitle', 'ListBlurb']);
+  assert.deepEqual(OPERATOR_TEXT.map((f) => f.schema), ['OfferCode', 'ListTitle', 'ListBlurb']);
   assert.deepEqual(checkOperatorText(app), []);
 });
 
@@ -274,12 +274,12 @@ test('no request reaches the code: a body, a parameter or a response header that
   assertProblem(findRequestFreeText(viaParameter), 'free text from operator is reachable from');
 });
 
-test('the code is in exactly the two answer schemas: Offer and Deal, and nothing that a request, the export or a shelf entry holds', () => {
-  const holders = Object.entries(schemas()).filter(([, s]) => JSON.stringify(s.properties ?? {}).includes('OfferCode')).map(([name]) => name);
-  assert.deepEqual(holders, ['Offer', 'Deal']);
+test('the operator code is in the offer answer only; the deal has Awin\'s own code schema', () => {
+  const holders = Object.entries(schemas()).filter(([, s]) => JSON.stringify(s.properties ?? {}).includes('/OfferCode')).map(([name]) => name);
+  assert.deepEqual(holders, ['Offer']);
   const found = [];
   forEachSchema(app, (schema, path) => { if (schema?.['x-free-text-from'] === 'operator') found.push(path.join('/')); });
-  assert.deepEqual([...new Set(found)], ['OfferCode', 'DealShopName', 'DealTitle', 'DealShortText', 'ListTitle', 'ListBlurb'].map((n) => `#/components/schemas/${n}`));
+  assert.deepEqual([...new Set(found)], ['OfferCode', 'ListTitle', 'ListBlurb'].map((n) => `#/components/schemas/${n}`));
 });
 
 test('the register lists the code under the fourth exception, in the contract', () => {
@@ -304,7 +304,7 @@ test('the README names 0.48.0, vocabulary v8, the three routes and the code', ()
   }
 });
 
-// ---- Curated deals (M12-T51, ADR 0093; openapi.yaml 0.49.0) ----
+// ---- Deals (M12-T51, ADR 0093; since M12-T77, ADR 0121, the deals of the Awin scan; openapi.yaml 0.59.0) ----
 
 test('GET /deals: authenticated, no parameter and no body, one 200 of Deals, at most 50', () => {
   const op = app.paths['/deals'].get;
@@ -319,26 +319,46 @@ test('GET /deals: authenticated, no parameter and no body, one 200 of Deals, at 
   assert.equal(schemas().Deals.properties.deals.items.$ref, '#/components/schemas/Deal');
 });
 
-test('Deal: the named fields only, texts bounded 40, 60 and 140 and marked operator text, source from the offer sources', () => {
+test('Deal: the named fields only, no source and no discount, texts bounded 40, 120 and 500', () => {
   const deal = schemas().Deal;
-  assert.deepEqual(Object.keys(deal.properties).sort(), ['code', 'discount', 'offer_kind', 'placement_id', 'shop_name', 'short_text', 'source', 'title', 'valid_until']);
-  assert.deepEqual([...deal.required].sort(), ['offer_kind', 'placement_id', 'shop_name', 'short_text', 'source', 'title']);
+  assert.deepEqual(Object.keys(deal.properties).sort(), ['code', 'offer_kind', 'placement_id', 'shop_name', 'short_text', 'title', 'valid_until']);
+  assert.deepEqual([...deal.required].sort(), ['offer_kind', 'placement_id', 'shop_name', 'short_text', 'title']);
   assert.equal(deal.additionalProperties, false);
+  assert.equal(deal.properties.placement_id.$ref, '#/components/schemas/PlacementId');
   assert.equal(deal.properties.valid_until.$ref, '#/components/schemas/CalendarDate');
-  assert.equal(deal.properties.source.$ref, '#/components/schemas/OfferSource');
-  for (const [name, max] of [['DealShopName', 40], ['DealTitle', 60], ['DealShortText', 140]]) {
-    const s = schemas()[name];
-    assert.equal(s.maxLength, max);
-    assert.equal(s.minLength, 1);
-    assert.equal(s.readOnly, true);
-    assert.equal(s['x-free-text-from'], 'operator');
-    assert.equal(s.pattern, undefined);
+  const full = { placement_id: 'awin_123456', offer_kind: 'coupon_code', code: 'ABCD10', valid_until: '2027-01-31', shop_name: 'Shop', title: 'x'.repeat(120), short_text: 'x'.repeat(500) };
+  assert.deepEqual(validate('Deal', full), []);
+  for (const bad of [{ source: 'operator_curated' }, { discount: 'pct_10' }, { code: 'abcd' }, { title: 'x'.repeat(121) }, { short_text: 'x'.repeat(501) }, { shop_name: 'x'.repeat(41) }, { url: 'https://shop.example/' }]) {
+    assert.notDeepEqual(validate('Deal', { ...full, ...bad }), [], JSON.stringify(bad));
   }
-  assert.deepEqual(checkOperatorText(app), []);
-  assertProblem(checkOperatorText(broken((d) => { schemas(d).DealTitle.maxLength = 80; })), 'maxLength must be 60');
 });
 
-test('a deal has no picture, CoffeeDB id, catalogue coffee id, bean, price, count, aggregate, ranking, link or target field, and no request carries one', () => {
+test('every deal string carries the marker awin, in both contracts, and the lint fails without it', () => {
+  assert.deepEqual(AWIN_TEXT.map((f) => f.schema), ['DealShopName', 'DealTitle', 'DealShortText', 'AwinCode']);
+  for (const doc of [app, admin]) {
+    for (const { schema, maxLength } of AWIN_TEXT) {
+      const node = schemas(doc)[schema];
+      assert.deepEqual([node['x-free-text-from'], node.readOnly, node.maxLength], ['awin', true, maxLength], schema);
+    }
+  }
+  // Every string a deal holds is one of the four, an enum, a date or the placement id.
+  for (const [name, child] of Object.entries(schemas().Deal.properties)) {
+    const ref = child.$ref.split('/').pop();
+    const target = schemas()[ref];
+    if (name === 'placement_id' || target.enum !== undefined || ref === 'CalendarDate') continue;
+    assert.equal(target['x-free-text-from'], 'awin', name);
+  }
+  assert.deepEqual(checkAwinText(app), []);
+  assert.deepEqual(checkAdminAwinText(admin), []);
+  for (const { schema } of AWIN_TEXT) {
+    assertProblem(checkAwinText(broken((d) => { delete schemas(d)[schema]['x-free-text-from']; })), 'x-free-text-from must be "awin"');
+  }
+  assertProblem(checkAwinText(broken((d) => { schemas(d).DealTitle.maxLength = 130; })), 'maxLength must be 120');
+  assertProblem(checkAwinText(broken((d) => { schemas(d).Other = { type: 'string', maxLength: 5, readOnly: true, 'x-free-text-from': 'awin' }; })), 'is allowed only on');
+  assertProblem(findRequestFreeText(broken((d) => { schemas(d).FeedbackRequest.properties.code = { $ref: '#/components/schemas/AwinCode' }; })), 'free text from awin is reachable from');
+});
+
+test('a deal has no picture, CoffeeDB id, catalogue coffee id, bean, price, discount, count, aggregate, ranking, link or target field', () => {
   const seen = new Set();
   const names = [];
   const walk = (name) => {
@@ -351,10 +371,32 @@ test('a deal has no picture, CoffeeDB id, catalogue coffee id, bean, price, coun
     }
   };
   walk('Deals');
-  assert.deepEqual([...seen].sort(), ['CalendarDate', 'Deal', 'DealShopName', 'DealShortText', 'DealTitle', 'Deals', 'OfferCode', 'OfferDiscount', 'OfferKind', 'OfferSource', 'PlacementId']);
+  assert.deepEqual([...seen].sort(), ['AwinCode', 'CalendarDate', 'Deal', 'DealShopName', 'DealShortText', 'DealTitle', 'Deals', 'OfferKind', 'PlacementId']);
   for (const name of names) {
-    assert.doesNotMatch(name, /(^|_)(count|sum|price|cost|rank|ranking|score|rating|raters|url|link|target|href|picture|photo|image|bean|coffee|coffeedb|catalogue|roaster|user|owner|device)(_|$)/, name);
+    assert.doesNotMatch(name, /(^|_)(count|sum|price|discount|source|cost|rank|ranking|score|rating|raters|url|link|target|href|picture|photo|image|bean|coffee|coffeedb|catalogue|roaster|user|owner|device)(_|$)/, name);
   }
+});
+
+// ---- The admin deal list and removal (M12-T77, ADR 0121 point 5; admin 0.22.0) ----
+
+test('GET /admin/deals and the removal pair: only ids and the confirmation_id go in, the reasons are closed', () => {
+  assert.equal(admin.paths['/admin/deals'].get.operationId, 'adminListDeals');
+  const write = admin.paths['/admin/deals/{placement_id}/removal'].post;
+  const dry = admin.paths['/admin/deals/{placement_id}/removal/dry_run'].post;
+  assert.deepEqual([write.operationId, dry.operationId], ['adminRemoveDeal', 'adminRemoveDealDryRun']);
+  assert.deepEqual(Object.keys(schemas(admin).DealRemoval.properties), []);
+  assert.deepEqual(Object.keys(schemas(admin).DealRemovalConfirmed.properties), ['confirmation_id']);
+  assert.equal(schemas(admin).AdminDealList.properties.deals.maxItems, 50);
+  assert.deepEqual(schemas(admin).DealDropReason.enum, ADMIN_ENUMS.deal_drop_reason);
+  const link = new RegExp(schemas(admin).AwinDealLink.pattern);
+  const built = `https://www.awin1.com/cread.php?awinmid=16916&awinaffid=3187858&ued=${encodeURIComponent('https://shop.example.org/a?b=c&d=e')}`;
+  assert.match(built, link);
+  assert.match(built, new RegExp(app.components.headers.RedirectLocation.schema.pattern));
+  for (const bad of [`${built}&clickref=x`, built.replace('www.awin1.com', 'evil.example'), `${built}'`]) assert.doesNotMatch(bad, link, bad);
+  const holders = Object.entries(admin.paths).flatMap(([route, item]) => Object.entries(item)
+    .filter(([, op]) => JSON.stringify(op).includes('AdminDeal'))
+    .map(([method]) => `${method.toUpperCase()} ${route}`));
+  assert.deepEqual(holders, ['GET /admin/deals']);
 });
 
 test('the redirect target and the deal texts appear in no request and no other response', () => {
@@ -366,9 +408,9 @@ test('the redirect target and the deal texts appear in no request and no other r
   assert.deepEqual(holders, ['GET /deals']);
 });
 
-test('the README names 0.49.0, GET /deals and deals_available', () => {
+test('the README names 0.49.0, GET /deals, deals_available and the Awin deals of 0.59.0', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  for (const needle of ['0.49.0', '/deals', 'deals_available', 'DealShopName']) assert.ok(readme.includes(needle), needle);
+  for (const needle of ['0.49.0', '/deals', 'deals_available', 'DealShopName', '0.59.0', '0.22.0', 'audit/v11', 'x-free-text-from: awin', 'deal_removed']) assert.ok(readme.includes(needle), needle);
 });
 
 // ---- Editorial lists (M12-T30, ADR 0081, ADR 0084; openapi.yaml 0.50.0) ----
