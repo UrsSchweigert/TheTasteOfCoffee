@@ -75,7 +75,7 @@ export class AdminTable {
     }
     if (command instanceof PutCommand) {
       if (!holds(command.input, this.items.get(`${text(command.input.Item?.pk)}\u0000${text(command.input.Item?.sk)}`))) throw new ConditionalCheckFailedException({ message: 'condition', $metadata: {} });
-      this.#putAll([command.input.Item ?? {}]);
+      this.put(command.input.Item ?? {});
       return {};
     }
     if (command instanceof TransactWriteCommand) return this.#transact(command.input.TransactItems ?? []);
@@ -117,13 +117,6 @@ export class AdminTable {
 
   /** Transactions sent, cancelled ones included. */
   public transactions = 0;
-
-  #putAll(puts: Item[]): void {
-    for (const item of puts) {
-      if (this.items.has(`${text(item.pk)}\u0000${text(item.sk)}`)) throw new ConditionalCheckFailedException({ message: 'exists', $metadata: {} });
-    }
-    for (const item of puts) this.put(item);
-  }
 
   #query(input: NonNullable<ConstructorParameters<typeof QueryCommand>[0]>): unknown {
     const values = input.ExpressionAttributeValues ?? {};

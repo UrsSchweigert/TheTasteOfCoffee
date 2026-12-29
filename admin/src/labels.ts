@@ -11,7 +11,7 @@ export function idsOf(list: AuditList): readonly string[] {
 }
 
 /** Ids of a closed list of the admin contract (angle, photo_state, capture_state), bundled from it. */
-export function contractIdsOf(list: 'angle' | 'photo_state' | 'capture_state' | 'barcode_source' | 'distance_band' | 'coach_surface' | 'coach_rating'): readonly string[] {
+export function contractIdsOf(list: 'angle' | 'photo_state' | 'capture_state' | 'barcode_source' | 'distance_band' | 'coach_surface' | 'coach_rating' | 'deal_drop_reason'): readonly string[] {
   return contractIds[list];
 }
 

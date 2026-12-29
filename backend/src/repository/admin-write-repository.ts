@@ -63,12 +63,13 @@ import type { AdminPhotoReader, ContributionPhotoDeleter, CuratedPictureWriter, 
 import { jpegDimensions, stripJpeg } from '../images/jpeg.ts';
 import { MAX_CATALOGUE_IMAGE_BYTES } from '../images/limits.ts';
 import { auditItemsOf } from './audit-repository.ts';
+import { AWIN_REMOVED_ITEM_TYPE, AwinDealStore } from './awin-deal-store.ts';
 import { ContributorStore } from './contributor-store.ts';
 import { CuratedStore } from './curated-store.ts';
 import { EditorialListStore } from './editorial-list-store.ts';
 import type { Plan } from './curated-store.ts';
 import { CorruptItemError, InvalidValuesError } from './errors.ts';
-import { adminClosedKey, adminConfirmationKey, auditLogKey, beanMetaKey, moderatedBeanKey, placementRegistryKey, thresholdKey } from './keys.ts';
+import { adminClosedKey, adminConfirmationKey, auditLogKey, beanMetaKey, moderatedBeanKey, placementRegistryKey, thresholdKey, awinRemovedDealsKey } from './keys.ts';
 
 /** A confirmation is valid this long (the contract: 10 minutes). */
 export const CONFIRMATION_TTL_MS = 10 * 60 * 1000;
@@ -77,11 +78,17 @@ const CONFIRMATION_GRACE_SECONDS = 60 * 60;
 /** How long a closed marker lives when the record it closes has no expiry of its own: the audit retention plus a margin. */
 const CLOSED_FALLBACK_SECONDS = 25 * 31 * 24 * 60 * 60;
 
+/**
+ * A removal lasts (ADR 0121 point 5), so an id stays also while a scan does not list its deal. The list is bounded for the
+ * item's size only: the newest removals are kept, about 80 KB at most, far below DynamoDB's 400 KB.
+ */
+export const MAX_REMOVED_DEALS = 2000;
+
 type Item = Record<string, unknown>;
 type BeanState = z.infer<typeof BeanStateSchema>;
 
 /** The actions a confirmation can be bound to; one per write route. */
-export type AdminAction = 'bean_state' | 'threshold' | 'placement' | 'proposal' | 'override' | 'curated_maker' | 'curated_entry' | 'curated_publication' | 'contribution_rejection' | 'contributor' | 'editorial_list' | 'editorial_list_publication';
+export type AdminAction = 'bean_state' | 'threshold' | 'placement' | 'proposal' | 'override' | 'curated_maker' | 'curated_entry' | 'curated_publication' | 'contribution_rejection' | 'contributor' | 'editorial_list' | 'editorial_list_publication' | 'deal_removal';
 
 /** What a confirmation is bound to besides the operator: the action and a hash of the body without the confirmation id. */
 export interface Binding {
@@ -108,6 +115,11 @@ export interface ProposalDecisionBody {
   readonly proposal_id: string;
   readonly confirm: boolean;
   readonly reason_id: string;
+}
+
+/** The deal a removal names, from the path. */
+export interface DealRemovalTarget {
+  readonly placement_id: string;
 }
 
 export interface OverrideBody {
@@ -141,6 +153,8 @@ export interface AdminWriteStore {
   applyEditorialList(operator: string, edit: EditorialListEdit, confirmationId: string, binding: Binding): Promise<ApplyResult>;
   dryRunListPublication(operator: string, change: EditorialListPublication, binding: Binding): Promise<DryRunResult>;
   applyListPublication(operator: string, change: EditorialListPublication, confirmationId: string, binding: Binding): Promise<ApplyResult>;
+  dryRunDealRemoval(operator: string, removal: DealRemovalTarget, binding: Binding): Promise<DryRunResult>;
+  applyDealRemoval(operator: string, removal: DealRemovalTarget, confirmationId: string, binding: Binding): Promise<ApplyResult>;
 }
 
 export interface AdminWriteRepositoryOptions {
@@ -180,6 +194,7 @@ const PlacementGuard = z.strictObject({ revision: z.number().int().min(0).nullab
 const ProposalGuard = z.strictObject({ from: BeanStateSchema.optional(), read: z.string().optional() });
 
 const ModeratedItem = z.object({ state: z.enum(['hidden', 'blocked']) });
+const RemovalGuard = z.strictObject({ revision: z.number().int().min(0).nullable() });
 const RegistryItem = z.object({
   placementIds: z.array(z.string()),
   placements: z.array(z.strictObject({ placementId: PlacementIdSchema, kind: PlacementKindSchema, regionId: RegionIdSchema.optional(), active: z.boolean() })).optional(),
@@ -224,6 +239,7 @@ export class AdminWriteRepository implements AdminWriteStore {
   readonly #curated: CuratedStore;
   readonly #contributors: ContributorStore;
   readonly #lists: EditorialListStore;
+  readonly #deals: AwinDealStore;
   readonly #photos: ContributionPhotoDeleter | undefined;
   readonly #pictures: (AdminPhotoReader & CuratedPictureWriter & CuratedPictureDiscarder) | undefined;
 
@@ -235,6 +251,7 @@ export class AdminWriteRepository implements AdminWriteStore {
     this.#curated = new CuratedStore({ client: options.client, tableName: options.tableName, now: this.#now });
     this.#contributors = new ContributorStore({ client: options.client, tableName: options.tableName, now: this.#now });
     this.#lists = new EditorialListStore({ client: options.client, tableName: options.tableName, now: this.#now });
+    this.#deals = new AwinDealStore({ client: options.client, tableName: options.tableName });
     this.#photos = options.photos;
     this.#pictures = options.pictures;
   }
@@ -485,6 +502,54 @@ export class AdminWriteRepository implements AdminWriteStore {
             placements: placements.map((entry) => ({ placementId: entry.placement_id, kind: entry.kind, ...(entry.region_id === undefined ? {} : { regionId: entry.region_id }), active: entry.active })),
             revision: (registry.revision ?? 0) + 1,
           },
+          ConditionExpression: condition.expression,
+          ExpressionAttributeNames: condition.names,
+          ExpressionAttributeValues: condition.values,
+        },
+      },
+      ...this.#auditPuts(record),
+    ]);
+    return done ? { kind: 'ok', auditId: record.audit_id } : { kind: 'refused' };
+  }
+
+  // ---- the removal of an Awin deal (ADR 0121 point 5) ----
+
+  /** Whether the deal is in the scanned list, and the removed ids, oldest removal first, with the revision of their item. */
+  async #dealState(placementId: string): Promise<{ kind: 'not_found' } | { kind: 'ok'; removed: ReadonlySet<string>; revision: number | null }> {
+    const scan = await this.#deals.readScan();
+    if (scan?.deals.some((deal) => deal.placementId === placementId) !== true) return { kind: 'not_found' };
+    const { ids, revision } = await this.#deals.readRemovals();
+    return { kind: 'ok', removed: ids, revision };
+  }
+
+  public async dryRunDealRemoval(operator: string, removal: DealRemovalTarget, binding: Binding): Promise<DryRunResult> {
+    const state = await this.#dealState(removal.placement_id);
+    if (state.kind !== 'ok') return state;
+    if (state.removed.has(removal.placement_id)) return { kind: 'invalid' };
+    return this.#issue(operator, binding, { revision: state.revision }, { items_affected: 1 });
+  }
+
+  public async applyDealRemoval(operator: string, removal: DealRemovalTarget, confirmationId: string, binding: Binding): Promise<ApplyResult> {
+    const state = await this.#dealState(removal.placement_id);
+    if (state.kind !== 'ok') return state;
+    const guard = RemovalGuard.safeParse(await this.#guardOf(operator, binding, confirmationId));
+    if (!guard.success || guard.data.revision !== state.revision) return { kind: 'refused' };
+    if (state.removed.has(removal.placement_id)) return { kind: 'invalid' };
+    const record = this.#audit(operator, { decision: 'deal_removed', subject: { kind: 'placement', id: removal.placement_id }, reason: 'owner_decision' });
+    if (record === undefined) return { kind: 'invalid' };
+    const placementIds = [...state.removed, removal.placement_id].slice(-MAX_REMOVED_DEALS);
+    const condition: Condition =
+      state.revision === null
+        ? { expression: 'attribute_not_exists(pk)' }
+        : state.revision === 0
+          ? { expression: 'attribute_exists(pk) AND attribute_not_exists(#revision)', names: { '#revision': 'revision' } }
+          : { expression: '#revision = :revision', names: { '#revision': 'revision' }, values: { ':revision': state.revision } };
+    const done = await this.#commit([
+      this.#spend(operator, binding, confirmationId),
+      {
+        Put: {
+          TableName: this.#table,
+          Item: { ...awinRemovedDealsKey(), type: AWIN_REMOVED_ITEM_TYPE, placement_ids: placementIds, revision: (state.revision ?? 0) + 1 },
           ConditionExpression: condition.expression,
           ExpressionAttributeNames: condition.names,
           ExpressionAttributeValues: condition.values,

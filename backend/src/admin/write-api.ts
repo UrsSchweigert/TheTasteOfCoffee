@@ -10,13 +10,14 @@
 // /admin/curated_entries, /admin/curated_publications, /admin/contribution_rejections.
 // The trusted contributor role (ADR 0069 point 4): /admin/contributors, with its `/dry_run` twin.
 // The editorial lists (ADR 0083 point j): /admin/lists, /admin/list_publications, each with a `/dry_run` twin.
+// The removal of an Awin deal (ADR 0121 point 5): /admin/deals/{placement_id}/removal, with its `/dry_run` twin.
 //
 // Order of checks for every request:
 // 1. Route: method and `rawPath`. No match is 404, no body.
 // 2. Caller: operatorFromEvent (src/admin/operator.ts, the only reader of the
 //    token's claims). Not an operator, or the client id is not configured, is 403.
 //    The operator's id is the token's subject; the body, path and query never name one.
-// 3. Body: the contract's strict schema (unknown properties, any string outside
+// 3. Path parameters (the contract's pattern) and body: the contract's strict schema (unknown properties, any string outside
 //    its enum or pattern, a missing field: 400). The dry run takes the request
 //    fields, the write takes the same fields and `confirmation_id`.
 // 4. The store. A dry run changes nothing but the confirmation and answers the
@@ -30,7 +31,7 @@
 // One log line per request: operation, status, request id and, on failure, the
 // error class name. Never an id from the body, a body or a token.
 import { createHash } from 'node:crypto';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { empty, hasNoBody, json, parseJsonBody } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
 import { ADMIN_PART, routeMatcher } from '../api/route-table.ts';
@@ -50,6 +51,9 @@ import {
   CuratedMakerEditSchema,
   CuratedPublicationConfirmedSchema,
   CuratedPublicationSchema,
+  DealPlacementIdSchema,
+  DealRemovalConfirmedSchema,
+  DealRemovalSchema,
   DryRunSchema,
   EditorialListEditConfirmedSchema,
   EditorialListEditSchema,
@@ -64,7 +68,7 @@ import {
   ThresholdChangeConfirmedSchema,
   ThresholdChangeSchema,
 } from '../generated/admin.ts';
-import type { AdminAction, AdminWriteStore, ApplyResult, Binding, DryRunResult } from '../repository/admin-write-repository.ts';
+import type { AdminAction, AdminWriteStore, ApplyResult, Binding, DealRemovalTarget, DryRunResult } from '../repository/admin-write-repository.ts';
 import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import { operatorFromEvent } from './operator.ts';
 
@@ -108,6 +112,8 @@ interface Route extends PathRoute {
   /** A dry run: `dry`; the write: `apply`. */
   readonly kind: 'dry' | 'apply';
   readonly schema: z.ZodType<Record<string, unknown>>;
+  /** The path parameters of a route that has some. Their values join the body the store gets and the confirmation is bound to. */
+  readonly params?: z.ZodType<Record<string, string>>;
   readonly dry: (store: AdminWriteStore, operator: string, body: never, binding: Binding) => Promise<DryRunResult>;
   readonly apply: (store: AdminWriteStore, operator: string, body: never, confirmationId: string, binding: Binding) => Promise<ApplyResult>;
 }
@@ -217,6 +223,17 @@ export const WRITE_ROUTES: readonly Route[] = [
     { dry: EditorialListPublicationSchema, confirmed: EditorialListPublicationConfirmedSchema },
     { dry: (store, operator, body, binding) => store.dryRunListPublication(operator, body, binding), apply: (store, operator, body, id, binding) => store.applyListPublication(operator, body, id, binding) },
   ),
+  // ADR 0121 point 5: the body names nothing; the deal is in the path, whose value the handler adds to the body.
+  ...route<Record<string, unknown>>(
+    'adminRemoveDeal',
+    '/admin/deals/{placement_id}/removal',
+    'deal_removal',
+    { dry: DealRemovalSchema, confirmed: DealRemovalConfirmedSchema },
+    {
+      dry: (store, operator, body, binding) => store.dryRunDealRemoval(operator, body as unknown as DealRemovalTarget, binding),
+      apply: (store, operator, body, id, binding) => store.applyDealRemoval(operator, body as unknown as DealRemovalTarget, id, binding),
+    },
+  ).map((entry) => ({ ...entry, params: z.strictObject({ placement_id: DealPlacementIdSchema }) })),
 ];
 
 /** The routes' operation ids, for the structural tests. */
@@ -265,8 +282,10 @@ export function createAdminWriteApi(deps: AdminWriteDependencies): (event: ApiEv
       // The write routes take no query.
       if (event.rawQueryString !== '') return finish(matched.operation, { result: empty(400) });
       if (hasNoBody(event)) return finish(matched.operation, { result: empty(400) });
-      const body = parseJsonBody(event, matched.schema);
-      if (body === undefined) return finish(matched.operation, { result: empty(400) });
+      const parsed = parseJsonBody(event, matched.schema);
+      const params = matched.params?.safeParse(found.params);
+      if (parsed === undefined || params?.success === false) return finish(matched.operation, { result: empty(400) });
+      const body: Record<string, unknown> = { ...parsed, ...params?.data };
       const binding: Binding = { action: matched.action, bodyHash: bodyHash(body) };
       if (matched.kind === 'dry') return finish(matched.operation, answerOf(await matched.dry(deps.store, operator, body as never, binding)));
       const confirmationId = body.confirmation_id;

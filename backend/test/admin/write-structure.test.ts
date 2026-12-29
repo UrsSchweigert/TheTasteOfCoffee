@@ -84,8 +84,8 @@ describe('the admin write code', () => {
   it('every applied write spends its confirmation and writes its audit record in the same transaction: each apply method has both', () => {
     const text = code(join(SRC, WRITE_REPOSITORY));
     const applies = [...text.matchAll(/public async apply[A-Za-z]+\(/g)].length;
-    expect(applies).toBe(12);
-    // The five first writes spend and audit in their own method; the four curated ones, the contributor role and the two editorial list writes all go through #applyPlan, which does it once.
+    expect(applies).toBe(13);
+    // The five first writes and the deal removal spend and audit in their own method; the four curated ones, the contributor role and the two editorial list writes all go through #applyPlan, which does it once.
     expect(text.match(/this\.#applyPlan\(/g)?.length).toBe(7);
     expect(text.match(/this\.#spend\(/g)?.length).toBe(applies - 7 + 1);
     expect(text.match(/\.\.\.this\.#auditPuts\(/g)?.length).toBe(applies - 7 + 1);
@@ -116,7 +116,7 @@ describe('the routes are those of the admin contract, and only those this task o
   const posts = Object.entries(contract.paths).flatMap(([path, item]) => (item.post === undefined ? [] : [{ path, id: item.post.operationId }]));
 
   it('each route of the module is a POST operation of the contract, under that operationId', () => {
-    expect(WRITE_OPERATIONS).toHaveLength(24);
+    expect(WRITE_OPERATIONS).toHaveLength(26);
     for (const operation of WRITE_OPERATIONS) {
       const found = posts.find((post) => post.id === operation);
       expect(found, operation).toBeDefined();
@@ -140,9 +140,6 @@ describe('the routes are those of the admin contract, and only those this task o
       'adminStartAnalysisDryRun',
       'adminDecideCaptureProposal',
       'adminDecideCaptureProposalDryRun',
-      // ADR 0121: the deal removal, contract only until its handler exists.
-      'adminRemoveDeal',
-      'adminRemoveDealDryRun',
     ]);
     // The tutorial routes (M10-T14, M10-T16) are served by their own Lambda (src/admin/tutorial-api.ts), like the capture routes;
     // the package photo routes (ADR 0118 point 13) are in the write Lambda but not confirmed writes (src/admin/curated-photo-api.ts).

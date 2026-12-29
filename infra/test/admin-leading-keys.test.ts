@@ -20,6 +20,7 @@ const NOT_READ: Readonly<Record<string, string>> = {
   'src/repository/batch-get.ts': 'sends the keys its caller built and builds none (it imports the Key type only)',
   'src/repository/moderation-read.ts': 'reached through repository/editorial-list-store.ts, which checks that a coffee is not hidden or blocked (the list writes, and the free flag of the admin read); MODERATED_BEANS* is in the list',
   'src/repository/admin-write-repository.ts': 'reached through the repository/index.ts barrel; the write repository is built by no read route (M4-T37 routes get their own function)',
+  'src/repository/awin-deal-store.ts': 'reached through the repository/index.ts barrel, by way of the write repository\'s deal removal; the admin read function is not given a deal store, so its role has no grant on AWIN_DEALS',
   'src/repository/audit-repository.ts': 'reached through the repository/index.ts barrel; the admin read store has its own audit queries',
   'src/repository/coach-repository.ts': 'reached through the repository/index.ts barrel; the coach is not served by this function',
   'src/repository/repository-shelf-community.ts': 'reached through the repository/index.ts barrel; the caller\'s own shelf and brews for GET /shelf_community (M4-T47) are the API function\'s, in the caller\'s partition; no admin route reads them',

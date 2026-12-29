@@ -4,7 +4,7 @@
 // accept an app token.
 //
 // Routes here (GET only; nothing writes):
-//   /admin/placements, /admin/placement_counters, /admin/feedback, /admin/coach_ratings,
+//   /admin/placements, /admin/placement_counters, /admin/deals, /admin/feedback, /admin/coach_ratings,
 //   /admin/subscriptions/{lookup_id}, /admin/data_requests/{lookup_id},
 //   /admin/rebuild_status, /admin/audit, /admin/proposals,
 //   /admin/moderated_beans, /admin/thresholds, /admin/lists (ADR 0083 point j),
@@ -36,6 +36,7 @@
 import type { z } from 'zod';
 import { computeEntitlement } from '../entitlement/entitlement.ts';
 import {
+  AdminDealListSchema,
   AccountSummarySchema,
   ActorSchema,
   AdminCoffeePageSchema,
@@ -71,6 +72,7 @@ import {
 import type { AuditRecord, RebuildRun } from '../generated/admin.ts';
 import { InvalidCursorError, MAX_COUNTER_DAYS, MAX_COUNTER_ITEMS } from '../repository/index.ts';
 import type { AdminReadStore, AuditFilter } from '../repository/index.ts';
+import type { AwinDealStore } from '../repository/awin-deal-store.ts';
 import type { ContributorStore } from '../repository/contributor-store.ts';
 import type { CuratedPage, CuratedStore } from '../repository/curated-store.ts';
 import type { EditorialListStore } from '../repository/editorial-list-store.ts';
@@ -100,6 +102,8 @@ export interface AdminReadDependencies {
   readonly contributors?: Pick<ContributorStore, 'adminList' | 'adminState'> | undefined;
   /** The list of all coffees (ADR 0118). Absent: the route is 404. */
   readonly coffees?: { readonly readPage: (options: { readonly cursor?: string | undefined }) => Promise<AdminCoffeeListPage> } | undefined;
+  /** The deals of the daily Awin scan and the removed ones (ADR 0121). Absent: the route is 404. */
+  readonly deals?: Pick<AwinDealStore, 'readScan' | 'readRemoved'> | undefined;
   /** The editorial lists (ADR 0083 point j). Absent: the route is 404. */
   readonly lists?: Pick<EditorialListStore, 'adminList'> | undefined;
   /** The photo bucket, for `GET /admin/photos/{photo_id}`. */
@@ -129,6 +133,7 @@ const MAX_RECENT = 50;
 const MAX_REQUESTS = 100;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const DEAL_COUNTER_DAYS = 30;
 
 interface RouteContext {
   readonly event: ApiEvent;
@@ -183,6 +188,51 @@ async function listCounters(context: RouteContext): Promise<Outcome> {
   // Narrower than the contract's list allows: ask for a shorter range or one placement.
   if (items.length > MAX_COUNTER_ITEMS) return bad();
   return ok(PlacementCounterListSchema, { items });
+}
+
+/** The deals of the last scan with their removals and the counter totals of the last 30 UTC days (ADR 0121 point 5). */
+async function listDeals(context: RouteContext): Promise<Outcome> {
+  const { deals, store } = context.deps;
+  if (deals === undefined) return { result: empty(404) };
+  if (parseQuery(context.event, []) === undefined) return bad();
+  const scan = await deals.readScan();
+  if (scan === undefined) return ok(AdminDealListSchema, { deals: [] });
+  const removed = await deals.readRemoved();
+  const day = (back: number): string => new Date(context.now.getTime() - back * DAY_MS).toISOString().slice(0, 10);
+  const range = { from: day(DEAL_COUNTER_DAYS - 1), to: day(0) };
+  const items = await Promise.all(
+    scan.deals.map(async (deal) => {
+      const counts = { shown: 0, tapped: 0, opened_in_store: 0 };
+      for (const row of await store.placementCounters({ ...range, placementId: deal.placementId })) {
+        counts.shown += row.counts.shown;
+        counts.tapped += row.counts.tapped;
+        counts.opened_in_store += row.counts.opened_in_store;
+      }
+      return {
+        placement_id: deal.placementId,
+        offer_kind: deal.offerKind,
+        ...(deal.code === undefined ? {} : { code: deal.code }),
+        shop_name: deal.shopName,
+        title: deal.title,
+        short_text: deal.shortText,
+        link: deal.link,
+        starts_at: deal.startsAt,
+        ends_at: deal.endsAt,
+        valid_until: deal.validUntil,
+        removed: removed.has(deal.placementId),
+        counts_30_days: counts,
+      };
+    }),
+  );
+  return ok(AdminDealListSchema, {
+    deals: items,
+    last_run: {
+      at: scan.scannedAt.toISOString(),
+      published: scan.deals.length,
+      repaired: scan.repaired,
+      dropped: scan.dropped.map((entry) => ({ drop_reason: entry.reason, count: entry.count })),
+    },
+  });
 }
 
 async function listFeedback(context: RouteContext): Promise<Outcome> {
@@ -468,6 +518,7 @@ export interface Route extends PathRoute {
 export const READ_ROUTES: readonly Route[] = [
   { operation: 'adminListPlacements', method: 'GET', path: '/admin/placements', handle: listPlacements },
   { operation: 'adminListLists', method: 'GET', path: '/admin/lists', handle: listEditorialLists },
+  { operation: 'adminListDeals', method: 'GET', path: '/admin/deals', handle: listDeals },
   { operation: 'adminListPlacementCounters', method: 'GET', path: '/admin/placement_counters', handle: listCounters },
   { operation: 'adminListFeedback', method: 'GET', path: '/admin/feedback', handle: listFeedback },
   { operation: 'adminListCoachRatings', method: 'GET', path: '/admin/coach_ratings', handle: listCoachRatings },
