@@ -1,8 +1,10 @@
 #if DEBUG
 import Foundation
+import UIKit
 
 /// The deals of a UI-test launch: `-CupmarkUITestDeals ok` says there are deals and answers two made-up ones,
-/// `empty` says there are deals and answers none. Without the argument both routes are unavailable, so no other
+/// `empty` says there are deals and answers none; `bags` gives the two deals bags (ADR 0122) with made-up pictures, one
+/// of which does not load. Without the argument both routes are unavailable, so no other
 /// launch has the row. The launch also shows the address "Open shop" asks for (`UITestOpenedURL`).
 enum UITestDeals {
     static let argument = "-CupmarkUITestDeals"
@@ -19,22 +21,79 @@ enum UITestDeals {
         if path == "/offers/status" {
             return (try? encoder.encode(API.OffersStatus(available: false, dealsAvailable: true))).map { (200, $0) }
         }
+        if path.hasPrefix("/deals/pictures/") {
+            let imageID = String(path.dropFirst("/deals/pictures/".count))
+            guard let colour = pictureColours[imageID] else {
+                return (404, Data())
+            }
+            return (200, picture(colour))
+        }
         if path == "/deals" {
             let deals = arguments[index + 1] == "empty" ? [] : [
                 API.Deal(
                     placementId: "awin_1000001", offerKind: .couponCode, code: "TESTCODE10",
                     validUntil: API.CalendarDate.utcDay(of: Date().addingTimeInterval(30 * 86_400)),
                     shopName: "Test Bean Shop", title: "Ten percent on made-up beans",
-                    shortText: "A made-up offer for the tests. See www.example.test for nothing."
+                    shortText: "A made-up offer for the tests. See www.example.test for nothing.",
+                    bags: arguments[index + 1] == "bags" ? firstBags : nil
                 ),
                 API.Deal(
                     placementId: "awin_1000002", offerKind: .partnerLink,
-                    shopName: "Second Test Shop", title: "Free made-up delivery", shortText: "Another made-up offer."
+                    shopName: "Second Test Shop", title: "Free made-up delivery", shortText: "Another made-up offer.",
+                    bags: arguments[index + 1] == "bags" ? secondBags : nil
                 ),
             ]
             return (try? encoder.encode(API.Deals(deals: deals))).map { (200, $0) }
         }
         return nil
+    }
+
+    static let redPicture = "01JD00000000000000000000D1"
+    static let greenPicture = "01JD00000000000000000000D2"
+    static let bluePicture = "01JD00000000000000000000D3"
+    /// No picture answers for this id.
+    static let missingPicture = "01JD00000000000000000000D4"
+
+    private static let pictureColours: [String: UIColor] = [
+        redPicture: UIColor(red: 0.62, green: 0.12, blue: 0.1, alpha: 1),
+        greenPicture: UIColor(red: 0.1, green: 0.34, blue: 0.22, alpha: 1),
+        bluePicture: UIColor(red: 0.08, green: 0.2, blue: 0.45, alpha: 1),
+    ]
+
+    private static var firstBags: [API.DealBag] {
+        [
+            API.DealBag(placementId: "awinp_2000001", productName: "Made-up Espresso Red", brand: "Test Roaster", imageId: redPicture),
+            API.DealBag(placementId: "awinp_2000002", productName: "Made-up Filter Green", brand: "Test Roaster", imageId: greenPicture),
+            API.DealBag(placementId: "awinp_2000003", productName: "Made-up Missing Picture", brand: "Test Roaster", imageId: missingPicture),
+        ]
+    }
+
+    private static var secondBags: [API.DealBag] {
+        [API.DealBag(placementId: "awinp_2000004", productName: "Made-up Decaf Blue", brand: "Other Test Roaster", imageId: bluePicture)]
+    }
+
+    /// A made-up product photo on white: a bag that fills the middle of the picture, where the launch's stand-in for
+    /// Vision says the package is.
+    private static func picture(_ colour: UIColor) -> Data {
+        let size = CGSize(width: 450, height: 600)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            let bag = CGRect(origin: .zero, size: size).insetBy(dx: size.width * 0.1, dy: size.height * 0.08)
+            colour.setFill()
+            context.fill(bag)
+            UIColor(white: 0, alpha: 0.28).setFill()
+            context.fill(CGRect(x: bag.minX, y: bag.minY, width: bag.width, height: 34))
+            UIColor(red: 0.95, green: 0.9, blue: 0.8, alpha: 1).setFill()
+            context.fill(CGRect(x: bag.minX + 50, y: bag.midY - 30, width: bag.width - 100, height: 130))
+            ("TEST" as NSString).draw(
+                at: CGPoint(x: bag.midX - 52, y: bag.midY + 6),
+                withAttributes: [.font: UIFont.boldSystemFont(ofSize: 42), .foregroundColor: colour]
+            )
+        }
+        return image.jpegData(compressionQuality: 0.9) ?? Data()
     }
 }
 #endif

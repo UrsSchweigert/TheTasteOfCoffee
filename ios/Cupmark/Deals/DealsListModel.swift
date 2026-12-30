@@ -15,9 +15,13 @@ final class DealsListModel {
 
     private(set) var state = State.idle
     @ObservationIgnored private let batcher: PlacementEventBatcher?
+    @ObservationIgnored private let pictures: DealPictures?
+    @ObservationIgnored private let now: @Sendable () -> Date
 
-    init(batcher: PlacementEventBatcher?) {
+    init(batcher: PlacementEventBatcher?, pictures: DealPictures? = nil, now: @escaping @Sendable () -> Date = { Date() }) {
         self.batcher = batcher
+        self.pictures = pictures
+        self.now = now
     }
 
     /// Reads the list, once. While the offers answer does not allow offers (ADR 0113) nothing is asked and nothing
@@ -36,8 +40,10 @@ final class DealsListModel {
         }
         state = .loading
         do {
-            let deals = try await reader.listDeals().deals.filter { deal in
-                PlacementEventBatcher.isPlacementID(deal.placementId)
+            let listed = try await reader.listDeals().deals
+            await pictures?.keepOnly(DealShelf.imageIDs(of: listed))
+            let deals = listed.filter { deal in
+                PlacementEventBatcher.isPlacementID(deal.placementId) && DealShelf.isCurrent(deal, at: now())
             }
             state = deals.isEmpty ? .empty : .loaded(deals)
         } catch is CancellationError {
@@ -47,7 +53,7 @@ final class DealsListModel {
         }
     }
 
-    /// A card came on screen.
+    /// A card or a bag of the deal's shelf came on screen. Counted for the deal, never for a bag.
     func shown(_ deal: API.Deal) {
         batcher?.record(.shown, placement: deal.placementId)
     }
@@ -59,6 +65,15 @@ final class DealsListModel {
             return nil
         }
         batcher?.record(.tapped, placement: deal.placementId)
+        return url
+    }
+
+    /// "Open product" was tapped: counts a tap for the deal (never for the bag) and gives the bag's counted redirect.
+    func tappedProduct(_ item: DealShelfItem, baseURL: URL?) -> URL? {
+        guard let url = DealsListModel.shopURL(placement: item.bag.placementId, baseURL: baseURL) else {
+            return nil
+        }
+        batcher?.record(.tapped, placement: item.deal.placementId)
         return url
     }
 

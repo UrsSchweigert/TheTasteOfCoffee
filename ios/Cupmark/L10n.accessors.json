@@ -50,6 +50,7 @@
   {"key":"community.own_rating_spoken %@","name":"communityOwnRatingSpoken","kind":"function","params":"_ value: String, bundle: Bundle = .main","args":["value"]},
   {"key":"community.rows_caption %@","name":"communityRowsCaption","kind":"function","params":"_ raters: String","args":["raters"]},
   {"key":"contributor.photo.number %@","name":"contributorPhotoNumber","kind":"function","params":"_ number: String","args":["number"]},
+  {"key":"deals.bag.spoken %@ %@","name":"dealsBagSpoken","kind":"function","params":"_ maker: String, _ product: String","args":["maker","product"]},
   {"key":"deals.code_copied.spoken","name":"dealsCodeCopiedSpoken","kind":"string"},
   {"key":"deals.row.spoken","name":"dealsRowSpoken","kind":"string"},
   {"key":"deals.valid_until %@","name":"dealsValidUntil","kind":"function","params":"_ day: String","args":["day"]},

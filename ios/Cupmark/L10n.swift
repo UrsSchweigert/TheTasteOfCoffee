@@ -457,6 +457,8 @@ enum L10n {
     static var curatedPickTitle: LocalizedStringKey { "curated.pick.title" }
     static var curatedReport: LocalizedStringKey { "curated.report" }
     static var curatedReportHint: LocalizedStringKey { "curated.report.hint" }
+    static var dealsBagClose: LocalizedStringKey { "deals.bag.close" }
+    static func dealsBagSpoken(_ maker: String, _ product: String) -> String { String(localized: "deals.bag.spoken \(maker) \(product)") }
     static var dealsCode: LocalizedStringKey { "deals.code" }
     static var dealsCodeCopied: LocalizedStringKey { "deals.code_copied" }
     static var dealsCodeCopiedSpoken: String { String(localized: "deals.code_copied.spoken") }
@@ -466,6 +468,8 @@ enum L10n {
     static var dealsLoading: LocalizedStringKey { "deals.loading" }
     static var dealsOpenShop: LocalizedStringKey { "deals.open_shop" }
     static var dealsOpenShopHint: LocalizedStringKey { "deals.open_shop.hint" }
+    static var dealsProductOpen: LocalizedStringKey { "deals.product.open" }
+    static var dealsProductOpenHint: LocalizedStringKey { "deals.product.open.hint" }
     static var dealsRowSpoken: String { String(localized: "deals.row.spoken") }
     static var dealsTitle: LocalizedStringKey { "deals.title" }
     static func dealsValidUntil(_ day: String) -> String { String(localized: "deals.valid_until \(day)") }
@@ -1390,6 +1394,8 @@ enum L10n {
     static var whatsNewR1Line4: LocalizedStringKey { "whats_new.r1.line4" }
     static var whatsNewR10Line1: LocalizedStringKey { "whats_new.r10.line1" }
     static var whatsNewR10Line2: LocalizedStringKey { "whats_new.r10.line2" }
+    static var whatsNewR100Line1: LocalizedStringKey { "whats_new.r100.line1" }
+    static var whatsNewR100Line2: LocalizedStringKey { "whats_new.r100.line2" }
     static var whatsNewR11Line1: LocalizedStringKey { "whats_new.r11.line1" }
     static var whatsNewR11Line2: LocalizedStringKey { "whats_new.r11.line2" }
     static var whatsNewR12Line1: LocalizedStringKey { "whats_new.r12.line1" }
