@@ -10,8 +10,12 @@ export const AWIN_TOKEN_PARAMETER_ENV = 'AWIN_TOKEN_PARAMETER';
 
 /** Exactly the parameter of ADR 0121, so no other project's parameter can be named (CLAUDE.md, invariant 9). */
 const PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/awin-api-token$/;
-/** Visible ASCII only: anything else must not reach a header, whose error would quote it. */
-const TOKEN = /^[\x21-\x7e]{8,512}$/;
+/**
+ * Visible ASCII only: anything else must not reach a header, whose error would
+ * quote it. Awin's token is a JWT of about a thousand characters; 4096 is the
+ * most a standard parameter holds.
+ */
+const TOKEN = /^[\x21-\x7e]{8,4096}$/;
 
 /** A reader of the token; undefined when the parameter does not exist. */
 export function awinTokenFromParameterStore(parameterName: string | undefined, client: Pick<SSMClient, 'send'>): () => Promise<string | undefined> {

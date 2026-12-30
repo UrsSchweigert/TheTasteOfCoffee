@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import { GetParameterCommand } from '@aws-sdk/client-ssm';
 import type { SSMClient } from '@aws-sdk/client-ssm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -218,6 +219,28 @@ describe('the token parameter', () => {
     const fake = ssm(() => ({ Parameter: { Type: 'SecureString', Value: TOKEN } }));
     await expect(awinTokenFromParameterStore(name, fake.client)()).resolves.toBe(TOKEN);
     expect((fake.send.mock.calls[0]?.[0] as GetParameterCommand).input).toEqual({ Name: name, WithDecryption: true });
+  });
+
+  // Made up, in the shape of a JWT: three dot-separated parts.
+  const jwtShaped = (length: number): string => `${'h'.repeat(36)}.${'p'.repeat(length - 81)}.${'s'.repeat(43)}`;
+
+  it.each([1037, 4096])('may be %i characters long', async (length) => {
+    const value = jwtShaped(length);
+    expect(value).toHaveLength(length);
+    const fake = ssm(() => ({ Parameter: { Type: 'SecureString', Value: value } }));
+    await expect(awinTokenFromParameterStore(name, fake.client)()).resolves.toBe(value);
+  });
+
+  it.each([
+    ['4097 characters', jwtShaped(4097)],
+    ['a space', `${TOKEN} x`],
+    ['a trailing line break', `${jwtShaped(1037)}\n`],
+    ['a tab', `\t${TOKEN}`],
+  ])('with %s is invalid and not quoted', async (_case, value) => {
+    const fake = ssm(() => ({ Parameter: { Type: 'SecureString', Value: value } }));
+    const error: unknown = await awinTokenFromParameterStore(name, fake.client)().then(() => undefined, (thrown: unknown) => thrown);
+    expect(error).toMatchObject({ message: 'token_invalid' });
+    expect(inspect(error)).not.toContain(value);
   });
 
   it('is undefined when it does not exist', async () => {
