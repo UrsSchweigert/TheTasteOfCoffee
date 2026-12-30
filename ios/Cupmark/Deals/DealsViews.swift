@@ -140,9 +140,11 @@ struct DealCard: View {
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("deal-title")
-            Text(verbatim: deal.shortText)
-                .foregroundStyle(Theme.textPrimary)
-                .accessibilityIdentifier("deal-text")
+            if let shortText = deal.addedShortText {
+                Text(verbatim: shortText)
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityIdentifier("deal-text")
+            }
             if let code = deal.code {
                 codeRows(code)
             }

@@ -147,7 +147,8 @@ final class WhatsNewTests: XCTestCase {
     /// about something that stops working.
     func testTheLawyerPreviewReleaseIsShownOnlyWhileTheBuildSwitchIsOn() throws {
         let releases = WhatsNewLines.releases(bundle: appBundle)
-        let preview = try XCTUnwrap(releases.last { $0.requires == WhatsNewLines.lawyerPreviewFeature }, "the release about the preview")
+        let preview = try XCTUnwrap(releases.first { $0.release == 98 }, "the release about the Deals row")
+        XCTAssertEqual(preview.requires, WhatsNewLines.lawyerPreviewFeature)
         let withSwitch = try XCTUnwrap(WhatsNewLines.newest(bundle: appBundle, features: [WhatsNewLines.lawyerPreviewFeature]))
         // Later neutral releases may follow the preview one: it is gated, not necessarily the newest.
         XCTAssertGreaterThanOrEqual(withSwitch.release, preview.release)

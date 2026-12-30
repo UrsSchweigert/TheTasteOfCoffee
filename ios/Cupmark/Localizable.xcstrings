@@ -23817,6 +23817,42 @@
         }
       }
     },
+    "whats_new.r99.line1" : {
+      "comment" : "What's new.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Angebot zeigt einen doppelten Satz jetzt nur einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A deal now shows a repeated sentence only once."
+          }
+        }
+      }
+    },
+    "whats_new.r99.line2" : {
+      "comment" : "What's new.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steht im Text mehr als im Titel, siehst du ihn weiterhin."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If the text says more than the title, you still see it."
+          }
+        }
+      }
+    },
     "whats_new.title" : {
       "comment" : "Title of the screen that says what is new after an update (M7-T136).",
       "extractionState" : "manual",
