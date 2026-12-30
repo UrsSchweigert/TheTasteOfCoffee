@@ -113,19 +113,8 @@ extension ShelfScreen {
             showsTeaser: coffeeDB.showsHighlightTeaser
         )
         .environment(\.homeRevealed, isRevealed(.highlight))
-        // "Deals" (ADR 0121): under "Highlight of the day", and in its place while that shows nothing.
-        if deals.isRowShown {
-            Section {
-                DealsRow {
-                    // The tap on the row turns offers on (ADR 0113 point 3). If the answer cannot be saved, the list
-                    // shows nothing.
-                    _ = try? store.turnOffersOnFromDealsRow()
-                    rootPath?.wrappedValue.append(DealsRoute())
-                }
-                .homeRow(above: .block)
-            }
-            .environment(\.homeRevealed, screen.groupRevealed)
-        }
+        // "Deals" (ADR 0121, ADR 0122): under "Highlight of the day", and in its place while that shows nothing.
+        dealsSection(screenWidth: screenWidth, screenHeight: screenHeight)
         // "Community" (M7-T124): under "New today", above the rows to the Brew Shots and all bags.
         if blocks.contains(.community) {
             CommunitySection(
@@ -158,6 +147,66 @@ extension ShelfScreen {
             collectionRows(blocks: blocks)
                 .environment(\.homeRevealed, screen.groupRevealed)
         }
+    }
+
+    /// The Deals row, or for a person with offers on the shelf of bags in its place.
+    @ViewBuilder
+    func dealsSection(screenWidth: CGFloat, screenHeight: CGFloat) -> some View {
+        let slot = deals.slot
+        if slot != .nothing {
+            Section {
+                switch slot {
+                case .nothing:
+                    EmptyView()
+                case .row:
+                    dealsRow
+                        .homeRow(above: .block)
+                case .loading:
+                    dealsShelf([], screenWidth: screenWidth, screenHeight: screenHeight)
+                        .homeRow(above: .block, horizontal: 0)
+                case .shelf(let items):
+                    dealsShelf(items, screenWidth: screenWidth, screenHeight: screenHeight)
+                        .homeRow(above: .block, horizontal: 0)
+                case .rowInShelfSpace:
+                    // The hidden shelf keeps the room, so nothing below moves.
+                    ZStack(alignment: .top) {
+                        dealsShelf([], screenWidth: screenWidth, screenHeight: screenHeight)
+                            .hidden()
+                            .accessibilityHidden(true)
+                        dealsRow
+                            .padding(.horizontal, HomeColumn.inset)
+                    }
+                    .homeRow(above: .block, horizontal: 0)
+                }
+            }
+            .environment(\.homeRevealed, screen.groupRevealed)
+        }
+    }
+
+    private var dealsRow: some View {
+        DealsRow(action: openDeals)
+    }
+
+    private func dealsShelf(_ items: [DealShelfItem], screenWidth: CGFloat, screenHeight: CGFloat) -> some View {
+        DealTitleShelf(
+            items: items,
+            columnWidth: screenWidth - 2 * HomeColumn.inset,
+            screenHeight: screenHeight,
+            pictures: deals.pictures(reader: apiClient, vision: store.packageVision),
+            shown: { item in
+                if let apiClient {
+                    deals.batcher(client: apiClient).record(.shown, placement: item.deal.placementId)
+                }
+            },
+            open: openDeals
+        )
+    }
+
+    /// The tap on the row turns offers on (ADR 0113 point 3); the shelf is there only with offers on already. If the
+    /// answer cannot be saved, the list shows nothing.
+    private func openDeals() {
+        _ = try? store.turnOffersOnFromDealsRow()
+        rootPath?.wrappedValue.append(DealsRoute())
     }
 
     /// "Your collection": the head, "Your Brew Shots" and "All bags".

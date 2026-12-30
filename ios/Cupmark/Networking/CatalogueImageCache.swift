@@ -54,6 +54,17 @@ actor CatalogueImageCache {
         trim(keeping: url)
     }
 
+    /// Removes every stored image but those of `imageIDs`.
+    func removeAll(except imageIDs: Set<ResourceID>) {
+        let kept = Set(imageIDs.map { fileURL(for: $0).lastPathComponent })
+        guard let urls = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else {
+            return
+        }
+        for url in urls where !kept.contains(url.lastPathComponent) {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
     /// Removes every stored image, for example on sign-out.
     func removeAll() {
         try? FileManager.default.removeItem(at: directory)
