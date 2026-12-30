@@ -183,6 +183,7 @@ struct SettingsScreen: View {
         if store.previewSwitch.isOn {
             // The lawyer preview (ADR 0112, 0113): the three answers and the offers switch replace the rows below.
             SharingAnswersRows(model: sharingAnswers)
+            DealsSettingsRows(subscriptions: subscriptions)
         } else {
             switch sharingRow.presentation {
             case .optIn: optInRows

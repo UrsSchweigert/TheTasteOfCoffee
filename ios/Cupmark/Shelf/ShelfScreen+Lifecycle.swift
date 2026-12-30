@@ -17,6 +17,14 @@ extension ShelfScreen {
                 WelcomeScreen(model: welcome)
             }
         }
+        .sheet(item: $openDealBag, onDismiss: {
+            if isOpeningDeals {
+                isOpeningDeals = false
+                openDeals()
+            }
+        }) { item in
+            dealBagSheet(item)
+        }
         .sheet(isPresented: $isShowingWhatsNew) {
             WhatsNewSheet(lines: whatsNew?.lines ?? [], onHide: { whatsNewModel().hideForThisVersion() })
         }
@@ -154,6 +162,8 @@ extension ShelfScreen {
                 // The welcome's first month follows the server's answer, also while it is open.
                 await welcome?.reload(from: entitlementProvider)
                 await loadShopEntry()
+                // A lapse brings the deals back (ADR 0123).
+                await refreshDeals(isForeground: false)
             }
         }
         .onChange(of: cupShot.outcome) { _, outcome in
@@ -194,16 +204,10 @@ extension ShelfScreen {
         }
     }
 
-    /// The offers answer as stored now.
-    var isOffersAnswerOn: Bool {
-        OffersState((try? store.profile()) ?? nil, previewSwitch: deals.previewSwitch) == .on
-    }
-
     /// Row or shelf for this appearance (ADR 0122 point 7), from what the phone holds.
     func decideDeals() {
         deals.appear(
             isSignedIn: sync?.account != nil,
-            offersOn: isOffersAnswerOn,
             isFirstRun: !model.hasLoaded || blocks.contains(.firstBagInvitation)
         )
     }
@@ -212,7 +216,7 @@ extension ShelfScreen {
         await deals.refresh(
             reader: apiClient,
             isSignedIn: sync?.account != nil,
-            offersOn: isOffersAnswerOn,
+            isPaid: await entitlementProvider?.current().canAddOrEditPaidContent() == true,
             isForeground: isForeground,
             pictures: deals.pictures(reader: apiClient, vision: store.packageVision)
         )
@@ -424,5 +428,22 @@ extension ShelfScreen {
             screen.markAsked()
             isConfirmingBeans = true
         }
+    }
+
+    private func dealBagSheet(_ item: DealShelfItem) -> some View {
+        DealBagDetail(
+            item: item,
+            pictures: deals.pictures(reader: apiClient, vision: store.packageVision),
+            locale: locale,
+            onMore: {
+                isOpeningDeals = true
+                openDealBag = nil
+            },
+            onOpen: {
+                if let apiClient, let url = deals.tappedProduct(item, baseURL: apiClient.baseURL, client: apiClient) {
+                    openURL(url)
+                }
+            }
+        )
     }
 }

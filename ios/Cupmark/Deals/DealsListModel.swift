@@ -24,14 +24,10 @@ final class DealsListModel {
         self.now = now
     }
 
-    /// Reads the list, once. While the offers answer does not allow offers (ADR 0113) nothing is asked and nothing
-    /// shows. A deal whose id breaks the contract's pattern is left out, since no address is built from it.
-    func load(reader: (any DealsReading)?, offers: OffersState) async {
+    /// Reads the list, once. It needs no offers answer (ADR 0123). A deal whose id breaks the contract's pattern is
+    /// left out, since no address is built from it.
+    func load(reader: (any DealsReading)?) async {
         guard state == .idle else {
-            return
-        }
-        guard OfferCardKind.dealsEntry.isShown(in: offers) else {
-            state = .empty
             return
         }
         guard let reader else {

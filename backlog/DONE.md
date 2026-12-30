@@ -10523,3 +10523,27 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - A lifecycle rule expires noncurrent versions under `deals/` after 1 day.
   - No new resource type and no fixed fee; `cdk synth` and `npm test` pass; docs/05 updated. Not deployed.
   - done (2026-12-30): `infra/src/awin-scan.ts`, `api.ts`, `routes.ts`, `data.ts`, `config.ts`; template tests; synth only, not deployed. No route throttle for the pictures (the stage's limit applies).
+
+### M12-T94 iOS: the title screen's deals shelf reworked
+- status: done
+- owner: ios-engineer
+- batch: alone
+- depends: M12-T90
+- implements: ADR 0122 addendum (owner feedback, 2026-12-30)
+- acceptance:
+  - No head above the shelf; at most 3 bags, highest saving from the deal's title first, "up to" and no percentage last without marker, equal savings taking turns (model tests).
+  - Each bag has the product name (two lines at most), the saving marker and "Affiliate-Link" / "Affiliate link"; fixed board height; VoiceOver says label, brand, name, saving (UI tests, largest text size).
+  - A tap on a bag opens the detail sheet with "More deals"; "Open product" records `tapped` for the deal; the Deals list and the row are unchanged (UI and model tests).
+  - A "Roaster of the month" deal has its own shelf below, headed "Roaster of the month", its bags not on the deals shelf, one kept yes or no per shelf, nothing moving (model and UI tests).
+
+### M12-T95 iOS: deals without the offers switch, subscribers can turn them off
+- status: done
+- owner: ios-engineer
+- batch: with M12-T94
+- depends: M12-T94
+- implements: ADR 0123 (owner decision, 2026-12-30)
+- acceptance:
+  - The shelves and the Deals row and list show without the offers switch; opening them changes no offers answer (model and UI tests).
+  - Settings has "Deals and Roaster of the month", labelled "Werbung", on by default: a subscriber can turn it off (no shelf, no row, no read from the title screen); a free person sees it disabled with a line that opens the plans; after a lapse the deals show again (model and UI tests).
+  - ADR 0123, docs/03 and 04, the lawyer question and the site texts listed in M12-T93.
+

@@ -125,6 +125,7 @@ Added 2026-12-19. Nothing is switched on before the answers (M12-T4); the offers
 10. For M13: does a first contact with a roaster by email or phone need prior consent (UWG section 7), or must it go by letter, a contact form the owner fills in, or a personal introduction? (The outreach file holds business data only, ADR 0106.)
 11. Bag shelf (ADR 0122, planned): may we show Roastmarket's product pictures and names from the Awin feed, keep copies on our server and cut out the white background on the phone, under the programme terms and trade mark law?
 12. Bag shelf on the title screen (ADR 0122): is product advertising with pictures there, labelled "Werbung", acceptable for people who switched offers on, also when one tap on the "Deals" row without a confirm sheet switched them on, and is showing products without a price acceptable (PAngV)?
+13. Deals on the title screen (ADR 0122 addendum, ADR 0123; owner's position: a free app may show labelled advertising without opt-in, only subscribers can turn it off): is "Affiliate-Link" / "Affiliate link" alone a sufficient advertising label under the bags on the title screen, also for the shelf headed "Roaster of the month"? Please also check the changed offer texts (the offers note, the line under the offers switch, the Settings switch). Before real users.
 
 ### B. App Privacy answers and privacy manifest: re-check before the switch is turned on
 

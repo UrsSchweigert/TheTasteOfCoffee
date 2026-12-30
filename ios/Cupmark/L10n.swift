@@ -387,6 +387,7 @@ enum L10n {
     static var consentLocalonlyNote: LocalizedStringKey { "consent.localonly.note" }
     static var consentMission: LocalizedStringKey { "consent.mission" }
     static var consentNoteAllThree: LocalizedStringKey { "consent.note.all_three" }
+    static var consentOffersDealsNote: LocalizedStringKey { "consent.offers.deals_note" }
     static var consentOffersNote: LocalizedStringKey { "consent.offers.note" }
     static var consentOffersSwitch: LocalizedStringKey { "consent.offers.switch" }
     static var consentSaveFailed: LocalizedStringKey { "consent.save_failed" }
@@ -457,7 +458,12 @@ enum L10n {
     static var curatedPickTitle: LocalizedStringKey { "curated.pick.title" }
     static var curatedReport: LocalizedStringKey { "curated.report" }
     static var curatedReportHint: LocalizedStringKey { "curated.report.hint" }
+    static var dealsAffiliateLabel: LocalizedStringKey { "deals.affiliate.label" }
+    static var dealsAffiliateSpoken: String { String(localized: "deals.affiliate.spoken") }
     static var dealsBagClose: LocalizedStringKey { "deals.bag.close" }
+    static var dealsBagMore: LocalizedStringKey { "deals.bag.more" }
+    static func dealsBagSaving(_ percent: String) -> String { String(localized: "deals.bag.saving \(percent)") }
+    static func dealsBagSavingSpoken(_ percent: String) -> String { String(localized: "deals.bag.saving.spoken \(percent)") }
     static func dealsBagSpoken(_ maker: String, _ product: String) -> String { String(localized: "deals.bag.spoken \(maker) \(product)") }
     static var dealsCode: LocalizedStringKey { "deals.code" }
     static var dealsCodeCopied: LocalizedStringKey { "deals.code_copied" }
@@ -470,6 +476,7 @@ enum L10n {
     static var dealsOpenShopHint: LocalizedStringKey { "deals.open_shop.hint" }
     static var dealsProductOpen: LocalizedStringKey { "deals.product.open" }
     static var dealsProductOpenHint: LocalizedStringKey { "deals.product.open.hint" }
+    static var dealsRoasterHead: LocalizedStringKey { "deals.roaster.head" }
     static var dealsRowSpoken: String { String(localized: "deals.row.spoken") }
     static var dealsTitle: LocalizedStringKey { "deals.title" }
     static func dealsValidUntil(_ day: String) -> String { String(localized: "deals.valid_until \(day)") }
@@ -1051,6 +1058,8 @@ enum L10n {
     static var settingsConsentSaveFailed: LocalizedStringKey { "settings.consent.save_failed" }
     static var settingsConsentSummary: LocalizedStringKey { "settings.consent.summary" }
     static var settingsConsentToggle: LocalizedStringKey { "settings.consent.toggle" }
+    static var settingsDealsSubscription: LocalizedStringKey { "settings.deals.subscription" }
+    static var settingsDealsSwitch: LocalizedStringKey { "settings.deals.switch" }
     static var settingsFeedbackFooter: LocalizedStringKey { "settings.feedback.footer" }
     static var settingsFeedbackRow: LocalizedStringKey { "settings.feedback.row" }
     static var settingsFreshnessDays: LocalizedStringKey { "settings.freshness.days" }
@@ -1396,6 +1405,10 @@ enum L10n {
     static var whatsNewR10Line2: LocalizedStringKey { "whats_new.r10.line2" }
     static var whatsNewR100Line1: LocalizedStringKey { "whats_new.r100.line1" }
     static var whatsNewR100Line2: LocalizedStringKey { "whats_new.r100.line2" }
+    static var whatsNewR101Line1: LocalizedStringKey { "whats_new.r101.line1" }
+    static var whatsNewR101Line2: LocalizedStringKey { "whats_new.r101.line2" }
+    static var whatsNewR101Line3: LocalizedStringKey { "whats_new.r101.line3" }
+    static var whatsNewR101Line4: LocalizedStringKey { "whats_new.r101.line4" }
     static var whatsNewR11Line1: LocalizedStringKey { "whats_new.r11.line1" }
     static var whatsNewR11Line2: LocalizedStringKey { "whats_new.r11.line2" }
     static var whatsNewR12Line1: LocalizedStringKey { "whats_new.r12.line1" }

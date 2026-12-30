@@ -46,7 +46,8 @@ final class DealBagUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["deal-product"].waitForExistence(timeout: 10), "no detail")
         XCTAssertEqual(app.staticTexts["deal-product"].label, "Made-up Espresso Red")
         XCTAssertEqual(app.staticTexts["deal-brand"].label, "Test Roaster")
-        XCTAssertEqual(app.staticTexts["deal-bag-title"].label, "Ten percent on made-up beans")
+        XCTAssertEqual(app.staticTexts["deal-bag-title"].label, "10% on made-up beans")
+        XCTAssertFalse(app.buttons["deal-more"].exists, "More deals is for the title screen's sheet only")
         XCTAssertFalse(app.textFields.firstMatch.exists)
         attachScreenshot("deals-bag-detail", of: app)
         let open = app.buttons["deal-product-open"]

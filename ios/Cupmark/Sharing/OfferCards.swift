@@ -17,10 +17,13 @@ enum OfferCardKind: CaseIterable, Sendable {
         }
     }
 
-    /// The card may show. With the build switch off nothing changes; with it on, no card of any kind shows while the
-    /// person's offers answer is not yes (`OffersState`).
+    /// The card may show. With the build switch off nothing changes; with it on, a placement card shows only while the
+    /// person's offers answer is yes (`OffersState`). A deal needs no offers answer (ADR 0123).
     func isShown(in state: OffersState) -> Bool {
-        state.allowsOffers
+        switch self {
+        case .placement: state.allowsOffers
+        case .dealsEntry: true
+        }
     }
 }
 
@@ -60,19 +63,5 @@ extension View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("offer-card-\(String(describing: kind))")
-    }
-}
-
-extension AccountStore {
-    /// A tap on the Deals row (ADR 0113 point 3): the offers answer becomes yes at once, with no sheet, with the same
-    /// answer and text version as the onboarding switch (the server sets the date). Returns false when the store has no
-    /// profile, true otherwise (also when the answer was yes already, which writes nothing). With the build switch off the
-    /// row does not change an answer and the list opens as before.
-    @discardableResult
-    func turnOffersOnFromDealsRow() throws -> Bool {
-        guard previewSwitch.isOn else {
-            return true
-        }
-        return try setOffersAnswer(true, version: ConsentTextVersion.current)
     }
 }

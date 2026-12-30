@@ -184,38 +184,11 @@ final class ConsentSettingsTests: XCTestCase {
         XCTAssertEqual(SettingsLayout.rows(in: .privacy), [.consent, .shelfStatistics, .coach, .notes, .signOut, .deleteAccount])
     }
 
-    // MARK: - The Deals row and the label
+    // MARK: - The label
 
-    func testATapOnTheDealsRowTurnsOffersOnWithTheSameAnswerAndVersionAsOnboarding() throws {
-        let tapped = try store(on)
-        XCTAssertTrue(try tapped.turnOffersOnFromDealsRow())
-        let onboarded = try store(on)
-        try onboarded.setConsentChoice(ConsentChoice(answers: .none, offers: true))
-        XCTAssertTrue(try profile(tapped).isReceivingOffers)
-        XCTAssertEqual(try profile(tapped).agreementsVersion, try profile(onboarded).agreementsVersion)
-        XCTAssertEqual(try profile(tapped).agreementsVersion, ConsentTextVersion.current)
-        XCTAssertEqual(try queued(tapped), 1, "the profile write is queued")
-        XCTAssertEqual(OffersState(try profile(tapped), previewSwitch: on), .on)
-        // The Settings switch shows the new state.
-        XCTAssertTrue(SharingAnswersModel(store: tapped).offers)
-    }
-
-    func testADealsTapAgainWritesNothingNewAndWithTheSwitchOffChangesNothing() throws {
-        let store = try store(on)
-        try store.turnOffersOnFromDealsRow()
-        try settle(store)
-        try store.turnOffersOnFromDealsRow()
-        XCTAssertEqual(try queued(store), 0, "an answer that is yes already writes nothing")
-        let plain = try self.store(off)
-        XCTAssertTrue(try plain.turnOffersOnFromDealsRow())
-        XCTAssertFalse(try profile(plain).isReceivingOffers, "with the switch off the row changes no answer")
-        XCTAssertNil(try profile(plain).agreementsVersion)
-        XCTAssertEqual(try queued(plain), 0)
-    }
-
-    func testNoOfferCardOfAnyKindShowsWhileOffersAreOffAndAllShowWhenOnOrAsBefore() {
+    func testThePlacementCardFollowsTheOffersAnswerAndADealNeedsNone() {
         for kind in OfferCardKind.allCases {
-            XCTAssertFalse(kind.isShown(in: OffersState(offers: false, previewSwitch: on)), "\(kind) hidden with offers off")
+            XCTAssertEqual(kind.isShown(in: OffersState(offers: false, previewSwitch: on)), kind == .dealsEntry, "\(kind) with offers off")
             XCTAssertTrue(kind.isShown(in: OffersState(offers: true, previewSwitch: on)), "\(kind) shown with offers on")
             XCTAssertTrue(kind.isShown(in: OffersState(offers: false, previewSwitch: off)), "\(kind) as before with the switch off")
         }

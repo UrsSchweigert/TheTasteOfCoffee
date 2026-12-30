@@ -362,7 +362,8 @@
       "id": "awin_deal_text",
       "adrs": [
         "0121",
-        "0093"
+        "0093",
+        "0123"
       ],
       "exception_number": 8,
       "direction": "response",
@@ -395,13 +396,14 @@
         }
       ],
       "files": [],
-      "visible_to": "People who switched offers on or opened the Deals list; never typed by anyone here, never accepted from any client, never in an aggregate"
+      "visible_to": "Signed-in people on the deals shelves and the Deals list (except subscribers who switched Deals off) and people who switched offers on; never typed by anyone here, never accepted from any client, never in an aggregate"
     },
     {
       "id": "awin_bag_text",
       "adrs": [
         "0122",
-        "0121"
+        "0121",
+        "0123"
       ],
       "exception_number": 8,
       "direction": "response",
@@ -424,7 +426,7 @@
         }
       ],
       "files": [],
-      "visible_to": "People who switched offers on or opened the Deals list; shown only, never typed by anyone here, never accepted from any client, never in an aggregate"
+      "visible_to": "Signed-in people on the deals shelves and the Deals list (except subscribers who switched Deals off); shown only, never typed by anyone here, never accepted from any client, never in an aggregate"
     },
     {
       "id": "awin_deal_text_admin_view",

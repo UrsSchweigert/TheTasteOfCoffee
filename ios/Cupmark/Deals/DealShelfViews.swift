@@ -1,16 +1,17 @@
 import SwiftUI
 
 /// The bags of the deals on the app's wooden shelf (ADR 0122): the title shelf's back, each bag with its shadow, the
-/// front, and "Werbung" under each bag. The height follows from the layout and the text size alone, so a picture that
-/// loads or fails never moves anything. Scrolls sideways when the bags need more than the column. Identifiers:
-/// `deal-shelf`, and `deal-bag` per bag.
+/// front, and the label under each bag: "Werbung" in the Deals list; on the title screen the product name, the saving
+/// on the bag and "Affiliate link". The height follows from the layout and the text size alone, so a picture that loads
+/// or fails never moves anything. Scrolls sideways when the bags need more than the column. Identifiers: `deal-shelf`,
+/// and `deal-bag` per bag.
 struct DealBagShelf: View {
     let items: [DealShelfItem]
     let columnWidth: CGFloat
     let screenHeight: CGFloat
     let bagsPerBoard: Int
-    /// A failed picture's placeholder shows name and brand (the Deals list; not the title screen).
-    let showsNames: Bool
+    /// The title screen's shelf. A failed picture's placeholder shows name and brand only in the Deals list.
+    var isTitle = false
     let pictures: DealPictures
     /// The marble beside the board: the title screen's column; none inside a list that has its own margins.
     var sideInset: CGFloat = HomeColumn.inset
@@ -21,6 +22,9 @@ struct DealBagShelf: View {
     /// The room "Werbung" needs under a bag, so a slot is never narrower than its label.
     @ScaledMetric(relativeTo: .caption) private var labelWidth: CGFloat = 76
     @ScaledMetric(relativeTo: .caption) private var labelHeight: CGFloat = 26
+    /// The same for "Affiliate link" on the title screen.
+    @ScaledMetric(relativeTo: .caption2) private var affiliateWidth: CGFloat = 90
+    @Environment(\.locale) private var locale
 
     private var layout: HomeShelfBoardLayout {
         HomeShelfBoardLayout(
@@ -31,32 +35,62 @@ struct DealBagShelf: View {
 
     var body: some View {
         let layout = layout
-        let slot = max(layout.bagWidth, labelWidth, HomeShelfBoardLayout.minimumTarget)
+        let room = columnWidth - 2 * layout.endInset
+        let label = isTitle ? min(affiliateWidth, room) : labelWidth
+        let slot = max(layout.bagWidth, label, HomeShelfBoardLayout.minimumTarget)
         let count = CGFloat(items.count)
         let needed = 2 * layout.endInset + count * slot + max(0, count - 1) * layout.tileGap
         let width = max(columnWidth, needed)
-        let height = layout.boardHeight + labelHeight
-        ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(alignment: .top, spacing: layout.tileGap) {
-                ForEach(items) { item in
-                    bag(item, layout: layout, slot: slot)
-                }
+        // Sizes the shelf before any bag is there.
+        VStack(spacing: 0) {
+            Color.clear.frame(height: layout.boardHeight)
+            if isTitle {
+                titleFooter(productName: " ", slot: slot)
+                    .hidden()
+                    .accessibilityHidden(true)
+            } else {
+                Color.clear.frame(height: labelHeight)
             }
-            .padding(.leading, layout.endInset)
-            .frame(width: width, height: height, alignment: .topLeading)
-            .background(alignment: .topLeading) {
-                layer(Theme.Art.shelfBack, width: width, top: layout.backTop, height: layout.backHeight)
-            }
-            .overlay(alignment: .topLeading) {
-                layer(Theme.Art.shelfFront, width: width, top: layout.frontTop, height: layout.frontHeight)
-            }
-            .padding(.horizontal, sideInset)
         }
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        .frame(height: height)
+        .frame(maxWidth: .infinity)
+        .overlay(alignment: .topLeading) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: layout.tileGap) {
+                    ForEach(items) { item in
+                        bag(item, layout: layout, slot: slot)
+                    }
+                }
+                .padding(.leading, layout.endInset)
+                .frame(width: width, alignment: .topLeading)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .background(alignment: .topLeading) {
+                    layer(Theme.Art.shelfBack, width: width, top: layout.backTop, height: layout.backHeight)
+                }
+                .overlay(alignment: .topLeading) {
+                    layer(Theme.Art.shelfFront, width: width, top: layout.frontTop, height: layout.frontHeight)
+                }
+                .padding(.horizontal, sideInset)
+            }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(L10n.homeShelfSpoken))
         .accessibilityIdentifier("deal-shelf")
+    }
+
+    private func titleFooter(productName: String, slot: CGFloat) -> some View {
+        VStack(spacing: 2) {
+            // The merchant's own words.
+            Text(verbatim: productName)
+                .font(.caption2)
+                .foregroundStyle(Theme.textPrimary)
+                .multilineTextAlignment(.center)
+                .lineLimit(2, reservesSpace: true)
+                .truncationMode(.tail)
+            AffiliateLabel()
+        }
+        .padding(.top, 2)
+        .frame(width: slot)
     }
 
     private func layer(_ name: String, width: CGFloat, top: CGFloat, height: CGFloat) -> some View {
@@ -68,9 +102,21 @@ struct DealBagShelf: View {
             .accessibilityHidden(true)
     }
 
-    /// "Werbung" first, then who and what (the merchant's own words).
+    /// The label first ("Werbung", on the title screen "Affiliate link"), then who and what (the merchant's own words)
+    /// and there the saving.
     private func spoken(_ item: DealShelfItem) -> String {
-        L10n.dealsBagSpoken(item.bag.brand, item.bag.productName)
+        guard isTitle else {
+            return L10n.dealsBagSpoken(item.bag.brand, item.bag.productName)
+        }
+        var parts = [L10n.dealsAffiliateSpoken, item.bag.brand, item.bag.productName]
+        if let saving = item.saving {
+            parts.append(L10n.dealsBagSavingSpoken(percent(saving)))
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    private func percent(_ saving: Double) -> String {
+        saving.formatted(.number.precision(.fractionLength(0...2)).locale(locale))
     }
 
     private func bag(_ item: DealShelfItem, layout: HomeShelfBoardLayout, slot: CGFloat) -> some View {
@@ -78,7 +124,7 @@ struct DealBagShelf: View {
             open(item)
         } label: {
             VStack(spacing: 0) {
-                DealBagPicture(item: item, picture: pictures.pictures[item.bag.imageId], showsNames: showsNames)
+                DealBagPicture(item: item, picture: pictures.pictures[item.bag.imageId], showsNames: !isTitle)
                     .frame(width: layout.bagWidth, height: layout.bagHeight, alignment: .bottom)
                     .background(alignment: .topLeading) {
                         Image(decorative: Theme.Art.bagShadow)
@@ -86,13 +132,23 @@ struct DealBagShelf: View {
                             .frame(width: layout.shadowSize.width, height: layout.shadowSize.height)
                             .offset(x: layout.shadowOffsetX, y: layout.shadowTop)
                     }
+                    .overlay(alignment: .topTrailing) {
+                        if isTitle, let saving = item.saving {
+                            SavingMarker(text: L10n.dealsBagSaving(percent(saving)))
+                                .frame(maxWidth: layout.bagWidth, alignment: .trailing)
+                        }
+                    }
                 // Under the board's front edge.
                 Color.clear.frame(height: max(0, layout.boardHeight - layout.bagHeight))
-                WerbungLabel()
-                    .lineLimit(1)
-                    .fixedSize()
-                    .frame(height: labelHeight)
-                    .zIndex(1)
+                if isTitle {
+                    titleFooter(productName: item.bag.productName, slot: slot)
+                } else {
+                    WerbungLabel()
+                        .lineLimit(1)
+                        .fixedSize()
+                        .frame(height: labelHeight)
+                        .zIndex(1)
+                }
             }
             .frame(width: slot)
             .contentShape(Rectangle())
@@ -112,58 +168,87 @@ struct DealBagShelf: View {
     }
 }
 
-/// The shelf where the title screen's Deals row stands: "Werbung" and "Deals" above at most twelve bags. A tap on a
-/// bag or the shelf opens the Deals list, never the shop. Identifiers: `home-deals-shelf`, `home-deals-head`.
+/// One shelf where the title screen's Deals row stands: at most three bags, for the "Roaster of the month" under a
+/// head of its own. A tap on a bag opens its detail, a tap elsewhere on the shelf the Deals list;
+/// neither opens the shop. Identifiers: `home-deals-shelf`, or `home-roaster-shelf` with `home-roaster-head`.
 struct DealTitleShelf: View {
-    /// Empty while the bags are read: the board keeps its height.
+    enum Kind {
+        case deals
+        case roaster
+    }
+
+    let kind: Kind
+    /// Empty while the bags are read: the board and the head keep their height.
     let items: [DealShelfItem]
     let columnWidth: CGFloat
     let screenHeight: CGFloat
     let pictures: DealPictures
     let shown: (DealShelfItem) -> Void
-    let open: () -> Void
-
+    let openBag: (DealShelfItem) -> Void
+    let openDeals: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: HomeColumn.itemGap) {
-            Button(action: open) {
+            if kind == .roaster {
                 head
             }
-            .buttonStyle(.plain)
-            .padding(.horizontal, HomeColumn.inset)
-            .accessibilityLabel(Text(verbatim: L10n.dealsRowSpoken))
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier("home-deals-head")
             DealBagShelf(
                 items: items,
                 columnWidth: columnWidth,
                 screenHeight: screenHeight,
-                bagsPerBoard: HomeShelfBoardLayout.communityBagsPerBoard,
-                showsNames: false,
+                bagsPerBoard: HomeShelfBoardLayout.highlightBagsPerBoard,
+                isTitle: true,
                 pictures: pictures,
                 shown: shown,
-                open: { _ in open() }
+                open: openBag
             )
         }
         .contentShape(Rectangle())
-        .onTapGesture(perform: open)
+        .onTapGesture(perform: openDeals)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("home-deals-shelf")
+        .accessibilityLabel(Text(kind == .roaster ? L10n.dealsRoasterHead : L10n.dealsTitle))
+        .accessibilityIdentifier(kind == .roaster ? "home-roaster-shelf" : "home-deals-shelf")
     }
 
     private var head: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            WerbungLabel()
-            Text(L10n.dealsTitle)
-                .font(.headline)
-                .foregroundStyle(Theme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.horizontal, HomeColumn.contentPadding)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, minHeight: HomeColumn.rowMinHeight, alignment: .leading)
-        .homeRowPlate()
-        .homeColumnMarker("home-deals-head")
-        .contentShape(Rectangle())
+        Text(L10n.dealsRoasterHead)
+            .font(.headline)
+            .foregroundStyle(Theme.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, HomeColumn.inset + HomeColumn.contentPadding)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("home-roaster-head")
+    }
+}
+
+/// The label "Affiliate link" under a bag of the title screen's shelf; wraps rather than being cut.
+private struct AffiliateLabel: View {
+    var body: some View {
+        Text(L10n.dealsAffiliateLabel)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(Theme.textPrimary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Theme.formBackground, in: Capsule())
+    }
+}
+
+/// "−10%" on a bag. Decoration: the bag speaks the saving.
+private struct SavingMarker: View {
+    let text: String
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(.caption.weight(.bold))
+            .foregroundStyle(Theme.onAccent)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Theme.accent, in: Capsule())
+            .accessibilityHidden(true)
     }
 }
 
@@ -254,6 +339,8 @@ struct DealBagDetail: View {
     let item: DealShelfItem
     let pictures: DealPictures
     let locale: Locale
+    /// "More deals", only on the sheet the title screen opens.
+    var onMore: (() -> Void)?
     let onOpen: () -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -292,6 +379,17 @@ struct DealBagDetail: View {
                     .offerCard(.dealsEntry)
                 }
                 .cardRow()
+                if let onMore {
+                    Section {
+                        Button(action: onMore) {
+                            Text(L10n.dealsBagMore)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.compactAction)
+                        .accessibilityIdentifier("deal-more")
+                    }
+                    .cardRow()
+                }
                 Section {
                     OfferCommissionNote(identifier: "deal-bag-note")
                 }

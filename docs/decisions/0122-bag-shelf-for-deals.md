@@ -75,3 +75,20 @@ One run a day of about a minute at 512 MB, 36 small objects, a free-tier sized a
 
 ## Consequences
 A wrong brand match shows the wrong bags until the next run or until the deal is removed. A product sold out during the day stays on the shelf until the next run. Tasks M12-T85 to T93.
+
+## Addendum, 2026-12-30: the title screen shelf reworked (owner)
+Replaces point 7 where it says otherwise. The Deals list (point 6) and the row without bags (with "Werbung") are unchanged, and offers off still shows nothing of the shelf. Later the same day ADR [0123](0123-deals-without-the-offers-switch.md) replaced the offers-switch condition, here and in point 7 below: the shelves show without the switch.
+
+1. No head above the shelf: neither "Werbung" nor "Deals".
+2. At most 3 bags, those with the highest percentage saving. The saving is read from the deal's title; a title without a percentage or with an "up to" wording ("bis zu", "up to") has none, ranks last and has no marker. Deals with the same saving take turns in the server's order. Lead's reading, to err on the side of no claim: a range ("10-20%") and two different percentages also count as none, and a content share ("100% Arabica", "99,9% koffeinfrei") is not a saving.
+3. Each bag carries the product name (verbatim, at most two lines, truncated) and, with a saving, a marker such as "−10%".
+4. Under each bag a small label "Affiliate-Link" (en "Affiliate link") stands instead of "Werbung". The owner chose this wording over "Werbung · Affiliate" after being told of the legal risk: German advertising law asks for a clear marking as advertising, and "Affiliate-Link" alone may not count. It goes to the lawyer before real users (checklist, bag shelf question). This departs from ADR 0113 point 2 for this shelf only.
+5. A tap on a bag opens the bag's detail sheet, the same as in the Deals list (with "Werbung" and "Open product"), with one more button "More deals" that closes it and opens the Deals list. The button is on this sheet only. A tap elsewhere on the shelf opens the Deals list. "Open product" records `tapped` for the deal.
+
+VoiceOver reads per bag: the affiliate label, brand, product name, saving. The board keeps a fixed height: two name lines are reserved. The companion site's texts (M12-T93) must describe this labelling before prod.
+
+### A second shelf: "Roaster of the month" (owner, 2026-12-30)
+6. A running deal whose title says "Röster des Monats" or "Roaster of the month" (any letter case) and that has bags gets its own shelf below the deals shelf, headed "Roaster of the month" / "Röster des Monats", without the shop name (owner). Up to 3 of its bags, the same bag design, detail sheet and "More deals". Of several such deals the oldest is taken; the others stay on the deals shelf. Its bags are left out of the deals shelf, whose 3 come from the other deals. With only that deal there is only this shelf; with no bags at all, the row.
+7. The rules of the deals shelf hold: offers off showed neither (replaced by ADR 0123); decided on appear; one yes or no per shelf is kept, nothing about a deal; heights are reserved (the head included); a reserved shelf that gets no bags stays empty until the next appearance; `shown` counts with the deal's `awin_` id.
+8. This Awin-fed shelf is separate from the editorial "Highlight of the day", which stays as it is. The decision of 2026-12-22 ("Awin fills only the Deals list; Highlight stays editorial") is changed only by adding this labelled shelf (and the deals shelf before it). No server or contract change. It goes to the lawyer with the labelling question.
+
