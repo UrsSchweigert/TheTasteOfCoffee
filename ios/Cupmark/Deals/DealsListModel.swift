@@ -69,3 +69,24 @@ final class DealsListModel {
         return baseURL.appendingPathComponent("go").appendingPathComponent(placement)
     }
 }
+
+extension API.Deal {
+    /// The short text when it says more than the title, else nil: merchants often send the same sentence in both.
+    /// Letter case, surrounding and repeated whitespace and punctuation at the end do not count as a difference.
+    var addedShortText: String? {
+        let text = API.Deal.comparable(shortText)
+        return text.isEmpty || text == API.Deal.comparable(title) ? nil : shortText
+    }
+
+    /// Only sentence punctuation is cut from the end: a "%" or a currency sign there carries meaning.
+    private static func comparable(_ text: String) -> String {
+        let endMarks: Set<Character> = [".", ",", ";", ":", "!", "?", "…", "·", "-", "–", "—"]
+        var words = text.folding(options: .caseInsensitive, locale: nil)
+            .split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")[...]
+        while let last = words.last, last.isWhitespace || endMarks.contains(last) {
+            words = words.dropLast()
+        }
+        return String(words)
+    }
+}

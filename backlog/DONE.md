@@ -10426,3 +10426,12 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - The first scan in dev (2026-12-30) failed with `token_invalid`: the token reader allowed 512 characters and Awin's token is 1,037. The limit is now 4096, the most a standard Parameter Store value holds; visible ASCII only, as before.
 - acceptance:
   - Unit tests accept a long made-up token and reject one that is too long or holds whitespace, without quoting it.
+
+### M12-T84 iOS: a deal does not say the same sentence twice
+
+- status: done
+- owner: ios-engineer
+- depends: M12-T82
+- Owner report from the phone (2026-12-30): the merchant sent the same sentence as title and short text, and the list showed both. The short text is now left out when it says no more than the title; letter case, spaces and closing punctuation are ignored. No server or contract change.
+- acceptance:
+  - Unit tests for the comparison; the list's UI tests pass; a What's new entry.

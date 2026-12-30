@@ -57,6 +57,38 @@ final class DealsTests: XCTestCase {
         API.Deal(placementId: id, offerKind: .partnerLink, shopName: "Test Bean Shop", title: "Made up", shortText: "Made up.")
     }
 
+    private func addedText(title: String, shortText: String) -> String? {
+        API.Deal(
+            placementId: "awin_1000001", offerKind: .partnerLink, shopName: "Test Bean Shop", title: title, shortText: shortText
+        ).addedShortText
+    }
+
+    func testAShortTextThatRepeatsTheTitleIsLeftOut() {
+        let title = "10% off made-up beans"
+        let repeats = [
+            title, "10% OFF Made-Up Beans", "  10% off made-up beans \n", "10%  off\u{00A0}made-up\tbeans",
+            "10% off made-up beans.", "10% off made-up beans !!", "10% off made-up beans…",
+        ]
+        for shortText in repeats {
+            XCTAssertNil(addedText(title: title, shortText: shortText), shortText)
+            XCTAssertNil(addedText(title: shortText, shortText: title), shortText)
+        }
+        XCTAssertNil(addedText(title: "Große Röstung", shortText: "GROSSE RÖSTUNG"))
+        XCTAssertNil(addedText(title: title, shortText: " . "))
+    }
+
+    func testAShortTextThatAddsSomethingStaysAsWritten() {
+        let title = "10% off made-up beans"
+        let additions = [
+            "10% off made-up beans this week.", "10% off", "10% off made-up beans (online)", "10 off made-up beans",
+            "10% off madeup beans",
+        ]
+        for shortText in additions {
+            XCTAssertEqual(addedText(title: title, shortText: shortText), shortText)
+        }
+        XCTAssertEqual(addedText(title: "Save 10", shortText: "Save 10%"), "Save 10%")
+    }
+
     func testTheRowShowsWhenTheServerSaysThereAreDealsAndAsksOnceADay() async {
         let model = home()
         await model.load(reader: reader, isSignedIn: true)
