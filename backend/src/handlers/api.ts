@@ -45,6 +45,8 @@ import { feedbackLimitFromEnv } from '../api/feedback.ts';
 import { placementCapFromEnv } from '../api/placement-events.ts';
 import { goCapFromEnv, goMerchantsFromEnv } from '../api/offers.ts';
 import { AWIN_MERCHANTS_ENV } from '../awin/config.ts';
+import { awinPictureReader } from '../images/awin-picture-reader.ts';
+import { AwinBagStore } from '../repository/awin-bag-store.ts';
 import { AwinDealStore } from '../repository/awin-deal-store.ts';
 import { ENV, brewKeyLayoutFromEnv, cursorSignerFromParameterStore, lookReportCapFromEnv, lookupCapFromEnv, pictureCapFromEnv } from '../api/config.ts';
 import { empty } from '../api/http.ts';
@@ -152,6 +154,7 @@ function build(overrides: PictureOverrides): Api | undefined {
   const subscriptions = new SubscriptionRepository({ client, tableName });
   const ssm = new SSMClient({});
   const coffeeDbStore = new CoffeeDbStore({ client, tableName });
+  const dealPictures = awinPictureReader(process.env[ENV.photoBucket], s3);
   // Pictures (M7-T93): off without the bucket or while the switch is not exactly `on`.
   const pictures = createPictureService({
     switchOn: picturesSwitch({ parameterName: process.env[ENV.picturesSwitchParameter], client: ssm }),
@@ -182,6 +185,8 @@ function build(overrides: PictureOverrides): Api | undefined {
     offers: {
       switchOn: offersSwitch({ parameterName: process.env[OFFERS_SWITCH_PARAMETER_ENV], client: ssm }),
       deals: new AwinDealStore({ client, tableName }),
+      bags: new AwinBagStore({ client, tableName }),
+      ...(dealPictures === undefined ? {} : { pictures: dealPictures }),
       merchants: goMerchantsFromEnv(process.env[AWIN_MERCHANTS_ENV]),
       counter: repository,
       dailyCap: goCapFromEnv(process.env[ENV.goDailyCap]),

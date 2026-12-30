@@ -1,5 +1,6 @@
 // Offers never reach a rating or a ranking (ADR 0081 point e, ADR 0121): no
-// aggregate, ranking, rebuild or search module imports the deals modules.
+// aggregate, ranking, rebuild or search module imports the deals modules, those
+// of the bags included (all under offers/ or named awin).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';

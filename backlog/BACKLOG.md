@@ -2387,19 +2387,6 @@ Order: T85, then T86, T87, T88, then T89, T90, then T92, then T93 (before prod).
 | alone (human) | M12-T91; M12-T92 | feed key; dev deploy and phone check |
 | alone (docs) | M12-T93 | site texts, before prod |
 
-### M12-T87 Backend: serve the bags, their pictures and their links
-- status: todo
-- owner: backend-engineer
-- batch: alone (backend)
-- depends: M12-T86, M12-T79
-- implements: ADR 0122 points 4 and 5
-- acceptance:
-  - `GET /deals` adds `bags` only to a served deal, from a bag list at most 72 hours old; an old, missing or corrupt bag list leaves the deals unchanged.
-  - `GET /deals/pictures/{image_id}` answers the stored bytes only for an image on a bag that `/deals` would answer now, else 404; switch off: 404; the caller is not read or logged.
-  - `GET /go/awinp_<id>` redirects only while that bag's deal is served and its destination passes the host check again, and counts `opened_in_store` on the deal's counter under the same daily cap; else 404 with no write. A removed deal's bags answer 404 at the next request (test).
-  - `POST /placement_events` is unchanged (no `awinp_` id is counted there). No aggregate, ranking, rebuild or search module imports the bag modules (the existing test covers them).
-  - `npm test` passes in `backend/`.
-
 ### M12-T88 Infra: the feed step's rights and the picture route
 - status: todo
 - owner: infra-engineer

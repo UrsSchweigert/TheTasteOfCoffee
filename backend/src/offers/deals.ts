@@ -1,18 +1,24 @@
 // Which deals of the daily Awin scan may be served now (ADR 0121 points 4 and
-// 5): from a list at most 72 hours old, started, not ended and not removed.
-// GET /offers/status, GET /deals, GET /go/{placement_id} and the placement
-// events all ask here. No aggregate, ranking, rebuild
+// 5): from a list at most 72 hours old, started, not ended and not removed. And
+// which of their bags (ADR 0122 point 5): from a bag list at most 72 hours old.
+// GET /offers/status, GET /deals, the bag pictures, GET /go/{placement_id} and
+// the placement events all ask here. No aggregate, ranking, rebuild
 // or search module imports this one (ADR 0081 point e; a test checks it).
 import { destinationFault } from '../awin/deal.ts';
 import type { AwinDeal } from '../awin/deal.ts';
 import type { AwinMerchants } from '../awin/config.ts';
-import { DealSchema } from '../generated/contract.ts';
-import type { Deal } from '../generated/contract.ts';
+import { DealBagSchema, DealSchema } from '../generated/contract.ts';
+import type { Deal, DealBag } from '../generated/contract.ts';
+import type { AwinBag, AwinBagStore } from '../repository/awin-bag-store.ts';
 import type { AwinDealStore } from '../repository/awin-deal-store.ts';
 
 export const MAX_LIST_AGE_MS = 72 * 60 * 60 * 1000;
 
 export type DealReader = Pick<AwinDealStore, 'readScan' | 'readRemoved'>;
+export type BagReader = Pick<AwinBagStore, 'read'>;
+
+/** maxItems of Deal.bags. */
+const MAX_BAGS_PER_DEAL = 12;
 
 const promotionId = (deal: AwinDeal): bigint => BigInt(deal.placementId.slice('awin_'.length));
 
@@ -27,8 +33,32 @@ export async function currentDeals(store: DealReader, now: Date): Promise<readon
     .sort((a, b) => (promotionId(a) < promotionId(b) ? -1 : promotionId(a) > promotionId(b) ? 1 : 0));
 }
 
+/**
+ * The bags that are served at `now`, by deal id, in shelf order: those of the
+ * given current deals, from a bag list at most 72 hours old. With no current
+ * deal the list is not read.
+ */
+export async function currentBags(store: BagReader, deals: readonly AwinDeal[], now: Date): Promise<ReadonlyMap<string, readonly AwinBag[]>> {
+  const served = new Map<string, AwinBag[]>();
+  if (deals.length === 0) return served;
+  const list = await store.read();
+  if (now.getTime() - list.scannedAt.getTime() > MAX_LIST_AGE_MS) return served;
+  const ids = new Set(deals.map((deal) => deal.placementId));
+  for (const bag of list.bags) {
+    if (!ids.has(bag.dealId)) continue;
+    const mine = served.get(bag.dealId) ?? [];
+    if (mine.length < MAX_BAGS_PER_DEAL) served.set(bag.dealId, [...mine, bag]);
+  }
+  return served;
+}
+
+/** The contract's `DealBag`: never the link or the merchant's picture address. */
+function publicBag(bag: AwinBag): DealBag {
+  return DealBagSchema.parse({ placement_id: bag.placementId, product_name: bag.productName, brand: bag.brand, image_id: bag.imageId });
+}
+
 /** The contract's `Deal`: never the link, the instants or anything else of the stored deal. */
-export function publicDeal(deal: AwinDeal): Deal {
+export function publicDeal(deal: AwinDeal, bags: readonly AwinBag[] = []): Deal {
   return DealSchema.parse({
     placement_id: deal.placementId,
     offer_kind: deal.offerKind,
@@ -37,6 +67,7 @@ export function publicDeal(deal: AwinDeal): Deal {
     shop_name: deal.shopName,
     title: deal.title,
     short_text: deal.shortText,
+    ...(bags.length === 0 ? {} : { bags: bags.map(publicBag) }),
   });
 }
 
