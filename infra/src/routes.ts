@@ -101,6 +101,8 @@ export const API_ROUTES: readonly ApiRoute[] = [
   // ADR 0121: the deals of the daily Awin scan. The offer for one coffee stays contract-only.
   api('GET', '/offers/status'),
   api('GET', '/deals'),
+  // ADR 0122: the pictures of the deals' bags. Only the stage's throttle: one open list asks for up to 36 at once.
+  api('GET', '/deals/pictures/{image_id}'),
   { method: 'GET', path: '/go/{placement_id}', target: 'api', auth: 'none' },
   { method: 'GET', path: '/health', target: 'health', auth: 'none' },
   api('GET', '/export'),

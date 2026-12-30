@@ -79,6 +79,13 @@ export const CONTRIBUTION_EXPIRE_AFTER_DAYS = 180;
 export const CONTRIBUTION_NONCURRENT_DAYS = 1;
 
 /**
+ * The copies of the deal bags' pictures (ADR 0122 point 3). The daily scan writes and deletes them, so there is no
+ * expiry of a current object; the noncurrent version a delete leaves behind goes after a day.
+ */
+export const DEAL_PICTURE_PREFIX = 'deals/';
+export const DEAL_PICTURE_NONCURRENT_DAYS = 1;
+
+/**
  * ADR 0017: the deletion log. One object per deleted account, `entries/<ulid>.json`,
  * holding ids only. Entries expire after 400 days, which outlives the 365-day exports
  * and the 35-day point-in-time recovery window, so the restore procedure (M5) can
@@ -171,6 +178,7 @@ export class CupmarkData extends Construct {
     // - `contributions/`: a contributor's submission photos (ADR 0069); expire 180 days after the upload, their noncurrent
     //   version 1 day after that.
     // - `verified/`: photos of verified beans, expired 90 days after the copy.
+    // - `deals/`: copies of the deal bags' pictures (ADR 0122), no user data; noncurrent versions go after 1 day.
     // - `catalogue/`: the catalogue's copies of Open Food Facts images (ADR 0011), which
     //   never expire.
     // The whole-bucket `expire-noncurrent-versions` rule (30 days) also matches
@@ -209,6 +217,11 @@ export class CupmarkData extends Construct {
           prefix: CONTRIBUTION_PHOTO_PREFIX,
           expiration: Duration.days(CONTRIBUTION_EXPIRE_AFTER_DAYS),
           noncurrentVersionExpiration: Duration.days(CONTRIBUTION_NONCURRENT_DAYS),
+        },
+        {
+          id: 'expire-deal-picture-noncurrent-versions',
+          prefix: DEAL_PICTURE_PREFIX,
+          noncurrentVersionExpiration: Duration.days(DEAL_PICTURE_NONCURRENT_DAYS),
         },
       ],
     });

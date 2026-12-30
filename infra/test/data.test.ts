@@ -280,6 +280,8 @@ describe.each(STAGES)('stage %s', (stage) => {
           ExpirationInDays: 180,
           NoncurrentVersionExpiration: { NoncurrentDays: 1 },
         },
+        // ADR 0122 point 3: what the scan deletes under deals/ is gone a day later.
+        { Id: 'expire-deal-picture-noncurrent-versions', Status: 'Enabled', Prefix: 'deals/', NoncurrentVersionExpiration: { NoncurrentDays: 1 } },
       ],
     });
     // Unverified photos (the review queue) never expire by lifecycle.

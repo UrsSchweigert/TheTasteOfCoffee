@@ -10479,3 +10479,16 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - `POST /placement_events` is unchanged (no `awinp_` id is counted there). No aggregate, ranking, rebuild or search module imports the bag modules (the existing test covers them).
   - `npm test` passes in `backend/`.
   - done (2026-12-30): `GET /deals` bags, `GET /deals/pictures/{image_id}` and `GET /go/awinp_<id>` in `backend/`; tested with made-up data only. The picture route in API Gateway and `s3:GetObject` on `deals/*` are M12-T88.
+
+### M12-T88 Infra: the feed step's rights and the picture route
+- status: done
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M12-T86, M12-T87
+- implements: ADR 0122 points 3 and 9; CLAUDE.md invariants 5, 6, 8, 9
+- acceptance:
+  - Stage settings: the feed id (118039 in dev, empty in prod) and the picture hosts. Scan function: 512 MB, 180 s, `AWIN_FEED_KEY_PARAMETER`; `ssm:GetParameter` on exactly the three parameters; `GetItem` and `PutItem` with `LeadingKeys` `AWIN_DEALS`; S3 put and delete on `deals/*` only. No other role may read the feed key (template test). The stack creates no parameter.
+  - API function: `s3:GetObject` on `deals/*`; the route `GET /deals/pictures/{image_id}` behind the app authorizer only.
+  - A lifecycle rule expires noncurrent versions under `deals/` after 1 day.
+  - No new resource type and no fixed fee; `cdk synth` and `npm test` pass; docs/05 updated. Not deployed.
+  - done (2026-12-30): `infra/src/awin-scan.ts`, `api.ts`, `routes.ts`, `data.ts`, `config.ts`; template tests; synth only, not deployed. No route throttle for the pictures (the stage's limit applies).

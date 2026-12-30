@@ -113,12 +113,6 @@ const NOT_CALLED: Readonly<Partial<Record<BackendHandler, Readonly<Record<string
   'highlight-daily': { DeleteCommand: 'the dev wipe of the look flags (M7-T153) grants DeleteItem on the dev stage only, so prod does not have it' },
   'admin-highlight': { DeleteCommand: SHARED },
   'admin-tutorials': { DeleteObjectCommand: SHARED, ListObjectVersionsCommand: SHARED },
-  // The bags of the deals: without their stage settings the handler stops before these calls, so they are granted with the settings.
-  'awin-scan': {
-    GetCommand: 'the bag step reads the removals and the last bags; not granted until the function gets the feed settings',
-    PutObjectCommand: 'the bag step writes picture copies; not granted until the function gets the feed settings and its bucket',
-    DeleteObjectCommand: 'the bag step deletes unlisted copies; not granted until the function gets the feed settings and its bucket',
-  },
   'tutorials-read': { PutCommand: SHARED, PutObjectCommand: SHARED, TransactWriteCommand: SHARED },
   // The coach's role has no read of a list, no batch and no delete: the session record deletion (CoachReviewRepository.deleteAllOf, Query and
   // BatchWrite) and the generic repository are reachable through the barrel, but only the API function (PUT /profile, DELETE /account) calls them.

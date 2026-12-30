@@ -82,7 +82,7 @@ All three buckets: all public access blocked, object ownership `BucketOwnerEnfor
 
 | Bucket | Holds | Lifecycle |
 | --- | --- | --- |
-| `cupmark-<stage>-photos-<account>` | By prefix: `uploads/` raw label photo uploads (presigned POST, ADR 0016); `labels/` the stripped label photos of unverified beans (F1), seen only by the operator; `verified/` photos of verified beans; `catalogue/` the catalogue's copies of Open Food Facts images (ADR 0011), which never expire | Objects under `uploads/` expire 1 day after they were written, and their noncurrent versions 1 day later. Objects under `verified/` expire 90 days after they were written. Noncurrent versions elsewhere expire after 30 days. Incomplete multipart uploads are aborted after 1 day. Expired delete markers are removed. No CORS configuration for the iOS app (not a browser); the photo bucket has one rule, POST from the admin page's origin only (M11-T10). |
+| `cupmark-<stage>-photos-<account>` | By prefix: `uploads/` raw label photo uploads (presigned POST, ADR 0016); `labels/` the stripped label photos of unverified beans (F1), seen only by the operator; `verified/` photos of verified beans; `catalogue/` the catalogue's copies of Open Food Facts images (ADR 0011), which never expire; `deals/` the copies of the deal bags' pictures (ADR 0122), written and deleted by the Awin scan | Objects under `uploads/` expire 1 day after they were written, and their noncurrent versions 1 day later. Objects under `verified/` expire 90 days after they were written. Noncurrent versions under `deals/` expire after 1 day. Noncurrent versions elsewhere expire after 30 days. Incomplete multipart uploads are aborted after 1 day. Expired delete markers are removed. No CORS configuration for the iOS app (not a browser); the photo bucket has one rule, POST from the admin page's origin only (M11-T10). |
 | `cupmark-<stage>-backups-<account>` | The weekly full table export | Moves to S3 Glacier Flexible Retrieval after 30 days and expires after 365 days. Noncurrent versions expire after 30 days. Incomplete multipart uploads are aborted after 7 days. Expired delete markers are removed. |
 | `cupmark-<stage>-deletion-log-<account>` | The account deletion log (ADR 0017): one object per deleted account, `entries/<ulid>.json`, holding `sub`, `photo_ids` and `deleted_at`, plus `contribution_ids` and `contributor_code` for a trusted contributor (ids only) | Objects under `entries/` expire 400 days after they were written. Noncurrent versions expire after 30 days. Expired delete markers are removed. |
 
@@ -244,21 +244,25 @@ The coach session review is removed (ADR 0117): no route, switch, parameter or g
 
 **Owner, before the coach deploys (M15-T9):** apply `scripts/aws/apply-guardrails.sh` (dry run first, then `--apply`): the boundary gains the statement `CoachModelInvoke`; without it the role's model permission is capped away and every model call is refused. Enable model access for Claude Haiku 5.5 in the Bedrock console and confirm the profile's regions and ids (`GetInferenceProfile`). No change to the execution policies is needed.
 
-## Deals from the Awin scan (`src/awin-scan.ts`, ADR 0121)
+## Deals from the Awin scan (`src/awin-scan.ts`, ADR 0121 and 0122)
 
-`cupmark-<stage>-awin-scan` (256 MB, 90 s, no reserved concurrency, no async retry, 14-day logs) runs once a day at 04:30 UTC from a schedule of the same name in `cupmark-<stage>-jobs`: enabled in dev, disabled in prod. Publisher id, merchants and the daily counter cap are `STAGE_SETTINGS[stage].awin` in `src/config.ts` (prod: empty id, no merchant), so a new merchant needs a reviewed change. Its scheduler role is `cupmark-<stage>-awin-scheduler`.
+`cupmark-<stage>-awin-scan` (512 MB, 180 s, no reserved concurrency, no async retry, 14-day logs) runs once a day at 04:30 UTC from a schedule of the same name in `cupmark-<stage>-jobs`: enabled in dev, disabled in prod. Publisher id, merchants, the product feed id, the picture hosts and the daily counter cap are `STAGE_SETTINGS[stage].awin` in `src/config.ts` (prod: empty ids, no merchant, no picture host), so a new merchant or host needs a reviewed change. Its scheduler role is `cupmark-<stage>-awin-scheduler`.
 
 | Role | Actions | Resource |
 | --- | --- | --- |
-| awin-scan | `ssm:GetParameter` | exactly `/cupmark/<stage>/offers-enabled` and `/cupmark/<stage>/awin-api-token`; no other role names the token |
-| awin-scan | `dynamodb:PutItem` | the table, `LeadingKeys` `AWIN_DEALS` |
+| awin-scan | `ssm:GetParameter` | exactly `/cupmark/<stage>/offers-enabled`, `/cupmark/<stage>/awin-api-token` and `/cupmark/<stage>/awin-feed-key`; no other role names the token or the feed key |
+| awin-scan | `dynamodb:GetItem`, `dynamodb:PutItem` | the table, `LeadingKeys` `AWIN_DEALS` |
+| awin-scan | `s3:PutObject`, `s3:DeleteObject` | the photo bucket, `deals/*` |
+| api | `s3:GetObject` | the photo bucket, `deals/*` |
 | api | `ssm:GetParameter` | exactly the offers switch (the table statement covers the list and the counters) |
 | admin-read | read actions | `AWIN_DEALS*` added to its `LeadingKeys` |
 | admin-write | `dynamodb:GetItem`, `dynamodb:PutItem` | `LeadingKeys` `AWIN_DEALS` |
 
-The app API serves `GET /offers/status` and `GET /deals` behind the authorizer and `GET /go/{placement_id}` without one, throttled on its own (dev 2 per second, burst 5; prod 5 and 10); the API has no access log. The admin API serves `GET /admin/deals` and the removal with its dry run.
+The app API serves `GET /offers/status`, `GET /deals` and `GET /deals/pictures/{image_id}` (stage throttle only) behind the authorizer and `GET /go/{placement_id}` without one, throttled on its own (dev 2 per second, burst 5; prod 5 and 10); the API has no access log. The admin API serves `GET /admin/deals` and the removal with its dry run.
 
-The stack creates neither parameter. Missing or not `on` means off. The token is a SecureString set by hand. The switch is a plain parameter, set by hand when the deals shall run (dev; prod only when the owner says go):
+**Owner, before this deploys:** apply `scripts/aws/apply-guardrails.sh` (dry run first, then `--apply`): the boundary gains the statement `DealBagPictureDeletes`; without it the scan's delete of an unlisted picture is refused and the run fails.
+
+The stack creates none of the three parameters. Missing or not `on` means off. The token and the feed key are SecureStrings set by hand; without the feed key the deals work and there are no bags. The switch is a plain parameter, set by hand when the deals shall run (dev; prod only when the owner says go):
 
 ```sh
 aws ssm put-parameter --region eu-central-1 --name /cupmark/dev/offers-enabled \

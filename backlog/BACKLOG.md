@@ -2382,22 +2382,9 @@ Order: T85, then T86, T87, T88, then T89, T90, then T92, then T93 (before prod).
 | alone (contract) | M12-T85 | one PR: contract, register, CLAUDE.md wording |
 | alone (backend, store) | M12-T86 | changes the store, so its own batch and pull request |
 | alone (backend) | M12-T87 | serving |
-| alone (infra) | M12-T88 | |
 | ios-bagshelf | M12-T89, T90 | one macOS run |
 | alone (human) | M12-T91; M12-T92 | feed key; dev deploy and phone check |
 | alone (docs) | M12-T93 | site texts, before prod |
-
-### M12-T88 Infra: the feed step's rights and the picture route
-- status: todo
-- owner: infra-engineer
-- batch: alone (infra)
-- depends: M12-T86, M12-T87
-- implements: ADR 0122 points 3 and 9; CLAUDE.md invariants 5, 6, 8, 9
-- acceptance:
-  - Stage settings: the feed id (118039 in dev, empty in prod) and the picture hosts. Scan function: 512 MB, 180 s, `AWIN_FEED_KEY_PARAMETER`; `ssm:GetParameter` on exactly the three parameters; `GetItem` and `PutItem` with `LeadingKeys` `AWIN_DEALS`; S3 put and delete on `deals/*` only. No other role may read the feed key (template test). The stack creates no parameter.
-  - API function: `s3:GetObject` on `deals/*`; the route `GET /deals/pictures/{image_id}` behind the app authorizer only.
-  - A lifecycle rule expires noncurrent versions under `deals/` after 1 day.
-  - No new resource type and no fixed fee; `cdk synth` and `npm test` pass; docs/05 updated. Not deployed.
 
 ### M12-T89 iOS: the bags in the Deals list
 - status: todo
@@ -2438,7 +2425,7 @@ Order: T85, then T86, T87, T88, then T89, T90, then T92, then T93 (before prod).
   - An issue with the label `human` records only that the parameter exists and the date.
 
 ### M12-T92 Human: deploy the bag shelf to dev and check it on the phone
-- status: blocked (waits for M12-T88, T90, T91, T75)
+- status: blocked (waits for M12-T90, T91, T75)
 - owner: human (the lead may deploy and run the scan in dev under ADR 0054)
 - batch: alone (human)
 - depends: M12-T88, M12-T90, M12-T91, M12-T67, M12-T75

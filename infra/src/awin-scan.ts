@@ -1,11 +1,12 @@
-// The daily Awin scan (ADR 0121 points 1 and 4). One Lambda reads the offers switch, then the
-// Awin token, asks Awin for the running offers and replaces the one deal list item. An
+// The daily Awin scan (ADR 0121 points 1 and 4, ADR 0122). One Lambda reads the offers switch,
+// then the Awin token, asks Awin for the running offers and replaces the one deal list item; then
+// it reads the feed key and the product feed, keeps the bag list and copies the bags' pictures. An
 // EventBridge Scheduler schedule in the stage's jobs group starts it once a day; same shape as
 // the daily Highlight job (src/highlight-daily.ts). Its errors alarm comes from the operational
 // alarms, which cover every function of the stage (src/alarms.ts).
 //
-// Both parameters are set by hand and only named here: the stack creates neither. No other
-// role may read the token.
+// The three parameters are set by hand and only named here: the stack creates none. No other
+// role may read the token or the feed key.
 
 import { Aws, Duration, Stack } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -22,12 +23,15 @@ import {
   NIGHTLY_SCHEDULE_TIMEZONE,
 } from './config.ts';
 import type { StageName, StageSettings } from './config.ts';
+import { DEAL_PICTURE_PREFIX } from './data.ts';
 import type { CupmarkData } from './data.ts';
 import { jobsGroupName } from './export.ts';
 import { cupmarkFunction, functionName } from './functions.ts';
 
-/** The one write of the whole list. No read, no delete. */
-export const AWIN_SCAN_TABLE_ACTIONS = ['dynamodb:PutItem'] as const;
+/** The reads of the removals and the last bags, and the whole-item writes of the two lists. No delete. */
+export const AWIN_SCAN_TABLE_ACTIONS = ['dynamodb:GetItem', 'dynamodb:PutItem'] as const;
+/** The copies of the bag pictures: written and deleted, never read or listed. */
+export const AWIN_SCAN_PICTURE_ACTIONS = ['s3:PutObject', 's3:DeleteObject'] as const;
 /** The partition of the deal list (backend/src/repository/keys.ts). IAM cannot limit by sort key. */
 export const AWIN_DEAL_LEADING_KEYS = ['AWIN_DEALS'] as const;
 
@@ -39,6 +43,11 @@ export function offersSwitchParameter(stage: StageName): string {
 /** The Awin API token: a SecureString with the AWS-managed `aws/ssm` key, set by hand. */
 export function awinTokenParameter(stage: StageName): string {
   return `/cupmark/${stage}/awin-api-token`;
+}
+
+/** The product feed key (ADR 0122 point 9): a SecureString like the token, set by hand. */
+export function awinFeedKeyParameter(stage: StageName): string {
+  return `/cupmark/${stage}/awin-feed-key`;
 }
 
 export function awinScanScheduleName(stage: StageName): string {
@@ -79,18 +88,27 @@ export class CupmarkAwinScan extends Construct {
         AWIN_TOKEN_PARAMETER: awinTokenParameter(stage),
         AWIN_PUBLISHER_ID: settings.awin.publisherId,
         AWIN_MERCHANTS: JSON.stringify(settings.awin.merchants),
+        AWIN_FEED_KEY_PARAMETER: awinFeedKeyParameter(stage),
+        AWIN_FEED_ID: settings.awin.feedId,
+        AWIN_PICTURE_HOSTS: JSON.stringify(settings.awin.pictureHosts),
+        PHOTO_BUCKET: data.photoBucket.bucketName,
       },
       statements: [
         new iam.PolicyStatement({
           sid: 'Parameters',
           actions: ['ssm:GetParameter'],
-          resources: [parameterArn(offersSwitchParameter(stage)), parameterArn(awinTokenParameter(stage))],
+          resources: [offersSwitchParameter(stage), awinTokenParameter(stage), awinFeedKeyParameter(stage)].map(parameterArn),
         }),
         new iam.PolicyStatement({
           sid: 'DealList',
           actions: [...AWIN_SCAN_TABLE_ACTIONS],
           resources: [data.table.tableArn],
           conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...AWIN_DEAL_LEADING_KEYS] } },
+        }),
+        new iam.PolicyStatement({
+          sid: 'DealPictures',
+          actions: [...AWIN_SCAN_PICTURE_ACTIONS],
+          resources: [data.photoBucket.arnForObjects(`${DEAL_PICTURE_PREFIX}*`)],
         }),
       ],
     });
