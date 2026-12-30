@@ -68,6 +68,11 @@ struct DealBagShelf: View {
             .accessibilityHidden(true)
     }
 
+    /// "Werbung" first, then who and what (the merchant's own words).
+    private func spoken(_ item: DealShelfItem) -> String {
+        L10n.dealsBagSpoken(item.bag.brand, item.bag.productName)
+    }
+
     private func bag(_ item: DealShelfItem, layout: HomeShelfBoardLayout, slot: CGFloat) -> some View {
         Button {
             open(item)
@@ -93,7 +98,7 @@ struct DealBagShelf: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: L10n.dealsBagSpoken(item.bag.brand, item.bag.productName)))
+        .accessibilityLabel(Text(verbatim: spoken(item)))
         .accessibilityIdentifier("deal-bag")
         .overlay(alignment: .topLeading) {
             DealPictureMarker(picture: pictures.pictures[item.bag.imageId])

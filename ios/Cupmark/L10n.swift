@@ -458,7 +458,7 @@ enum L10n {
     static var curatedReport: LocalizedStringKey { "curated.report" }
     static var curatedReportHint: LocalizedStringKey { "curated.report.hint" }
     static var dealsBagClose: LocalizedStringKey { "deals.bag.close" }
-    static func dealsBagSpoken(_ brand: String, _ name: String) -> String { String(localized: "deals.bag.spoken \(brand) \(name)") }
+    static func dealsBagSpoken(_ maker: String, _ product: String) -> String { String(localized: "deals.bag.spoken \(maker) \(product)") }
     static var dealsCode: LocalizedStringKey { "deals.code" }
     static var dealsCodeCopied: LocalizedStringKey { "deals.code_copied" }
     static var dealsCodeCopiedSpoken: String { String(localized: "deals.code_copied.spoken") }
