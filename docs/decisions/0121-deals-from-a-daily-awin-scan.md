@@ -4,6 +4,7 @@
 - Date: 2026-12-29
 - Decided by: owner (daily scan, automatic publishing, removal only, Awin's text may be shown, "Werbung", Deals list only, build now); lead (everything else, ADR 0014)
 - Supersedes in part: ADR [0081](0081-affiliate-and-roaster-offers.md), [0093](0093-coffeedb-behind-the-subscription-and-curated-deals.md), [0110](0110-owner-answers-deals-row-founders-price-lifetime.md) point 4. Touches: ADR [0113](0113-offers-switch-and-the-deals-row.md)
+- 2026-12-30: [ADR 0122](0122-bag-shelf-for-deals.md) supersedes in part point 6 (a shelf of bags, also on the title screen for people with offers on) and extends point 7's exception (8).
 
 ## Context
 ADR 0093 planned deals that the operator types on the admin page, with an Awin link made at the admin write and no Awin API. The owner decided on 2026-12-21 that a daily job reads the offers from Awin and publishes them, that Mokiva Team types no deal links or texts and only removes a deal, and on 2026-12-22 that Awin fills only the Deals list ("Highlight of the day" stays editorial, hidden while empty). Awin accepted the owner for Roastmarket DE (advertiser 16916) on 2026-12-29 (issue #658).

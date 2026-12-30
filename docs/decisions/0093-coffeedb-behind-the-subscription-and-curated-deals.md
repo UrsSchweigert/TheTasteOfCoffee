@@ -5,6 +5,7 @@
 - Decided by: owner (CoffeeDB access only with a subscription; the CoffeeDB Pro plan of EUR 19 a month plus VAT as a fixed third-party fee the owner pays; the plan to apply at Awin for curated deals for free users); lead (everything else, ADR 0014)
 - Amends: ADR 0046 (the matrix, addendum there), ADR 0053 point 7 and point 11 (pick flow and offers no longer free), ADR 0067 (who may cause a lookup), ADR 0070 point 2.3 (browse no longer free), ADR 0072 and ADR 0076 (the coffee page, its picture and the roaster's text are paid), ADR 0073 ("Highlight of the day" is paid), ADR 0081 (offers get a source; curated deals in a list), ADR 0083 point (c) (one knowing exception to "nothing free today moves behind the paywall"). Each gets a one-line pointer.
 - 2026-12-29: [ADR 0121](0121-deals-from-a-daily-awin-scan.md) supersedes, for deals: point 6's "Deal of the day", point 7's `source`, point 8's cards on the coffee page and bag screen (parked), and points 9, 10 and 11 (deals come from a daily Awin scan; nobody types them).
+- 2026-12-30: [ADR 0122](0122-bag-shelf-for-deals.md) supersedes in part point 8: pictures of the bags on offer, also on a title-screen shelf for people with offers on.
 
 ## Context
 

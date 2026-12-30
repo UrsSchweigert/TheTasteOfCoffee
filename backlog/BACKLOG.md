@@ -1904,7 +1904,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 | alone (human) | M12-T43 to T48 | Awin, roaster talks, tax, App Privacy, switch-on gate, phone check |
 | see its own table | M12-T49 to T75 | CoffeeDB behind the subscription, curated deals (owner, 2026-12-10; ADR 0093) |
 | see its own section | M12-T77 to T82 | deals from a daily Awin scan (owner, 2026-12-21 to 29; ADR 0121). Replaces the batches backend-offers, ios-offers, backend-deals and the offers and deals infra tasks above |
-| see its own section | M12-T85 to T92 | the bag shelf for deals, also on the title screen (owner, 2026-12-30; ADR 0122) |
+| see its own section | M12-T85 to T93 | the bag shelf for deals, also on the title screen (owner, 2026-12-30; ADR 0122) |
 
 ### M12-T4 Human: lawyer check for offers (opens the lock for turning the switch on)
 - status: blocked (owner action; the offers switch stays off until this is done)
@@ -2153,7 +2153,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - status: blocked (owner decision; waits for M12-T4, M12-T46, M12-T44 and M12-T16)
 - owner: human
 - batch: alone (human)
-- depends: M12-T4, M12-T43, M12-T44, M12-T46, M12-T68
+- depends: M12-T4, M12-T43, M12-T44, M12-T46, M12-T68, M12-T92, M12-T93
 - note (2026-12-29, ADR 0121): prod also needs, by a reviewed change, the publisher id, the merchant list and the enabled schedule in the prod stage settings, the owner's prod token parameter and a way for App Store builds to have the offers switch (`lawyerPreviewConsent` is off there, so no Deals row). Open for the owner: whether "at least one signed roaster deal" (M12-T44) is still a condition now that deals come from Awin; recommendation: no.
 - needs: human. The owner says yes or no to turning the offers switch on in prod, with at least one signed roaster deal, the lawyer's check done, the public wording live and the phone check passed. A prod deploy and the switch are the owner's decision (CLAUDE.md); the lead does not turn it on alone.
 - acceptance:
@@ -2375,15 +2375,17 @@ What must exist at the end (traced):
 - Exception (8) covers product name and brand, in the register and in CLAUDE.md (point 8).
 - Dev only; prod stays off until M12-T4 and M12-T47.
 
-Order: T85, then T86, T87, T88, then T89, T90, then T92. T89 and T90 need only T85 to be written. T91 (the owner's feed key) can be done at once.
+Order: T85, then T86, T87, T88, then T89, T90, then T92, then T93 (before prod). T89 and T90 need only T85 to be written. T91 (the owner's feed key) can be done at once.
 
 | Batch | Tasks | Notes |
 | --- | --- | --- |
 | alone (contract) | M12-T85 | one PR: contract, register, CLAUDE.md wording |
-| backend-bagshelf | M12-T86, T87 | feed step, then serving |
+| alone (backend, store) | M12-T86 | changes the store, so its own batch and pull request |
+| alone (backend) | M12-T87 | serving |
 | alone (infra) | M12-T88 | |
 | ios-bagshelf | M12-T89, T90 | one macOS run |
 | alone (human) | M12-T91; M12-T92 | feed key; dev deploy and phone check |
+| alone (docs) | M12-T93 | site texts, before prod |
 
 ### M12-T85 Contract: deal bags, their pictures and exception (8)
 - status: todo
@@ -2392,17 +2394,20 @@ Order: T85, then T86, T87, T88, then T89, T90, then T92. T89 and T90 need only T
 - depends: M12-T77
 - implements: ADR 0122 points 2 to 5 and 8
 - acceptance:
-  - `contracts/openapi.yaml`: `DealBag` with exactly `placement_id` (`PlacementId`, `awinp_<digits>`), `product_name` (`DealProductName`, 1 to 100), `brand` (`DealBrandName`, 1 to 40) and `image_id`, the two texts `readOnly` with `x-free-text-from: awin`; `Deal.bags` an optional array, at most 12; `GET /deals/pictures/{image_id}` (token; JPEG body; 404 for any id not on a served bag); the descriptions of `Deal`, `/deals` and `/go/{placement_id}` say what ADR 0122 says. No price, link, target or host field. No request field anywhere. The admin contract is unchanged (test).
+  - `contracts/openapi.yaml`: `DealBag` with exactly `placement_id` (`PlacementId`, `awinp_<digits>`), `product_name` (`DealProductName`, 1 to 100), `brand` (`DealBrandName`, 1 to 40) and `image_id` (the `Id` schema, a server-generated ULID), the two texts `readOnly` with `x-free-text-from: awin`; `Deal.bags` an optional array, at most 12; `GET /deals/pictures/{image_id}` (token; JPEG body; 404 for any id not on a served bag); the descriptions of `Deal`, `/deals` and `/go/{placement_id}` say what ADR 0122 says. No price, link, target or host field. No request field anywhere. The admin contract is unchanged (test).
   - `contracts/free-text-exceptions.json`: a new entry `awin_bag_text` (exception 8, response, `in_contract`, the two schemas with their limits, `adrs` 0122 and 0121); exception (8) in CLAUDE.md gets the wording of ADR 0122 point 8 in the same pull request. The lead makes the CLAUDE.md edit, as in M12-T77, and the owner sees it in that pull request.
   - `cd contracts && npm test` passes (lint, register test, a test that the `Deal` without bags stays valid); generated types of backend and iOS regenerate without hand edits.
 
 ### M12-T86 Backend: the feed step of the daily scan
 - status: todo
 - owner: backend-engineer
-- batch: backend-bagshelf
+- batch: alone (backend, store)
 - depends: M12-T85, M12-T78
 - implements: ADR 0122 points 1, 3, 4 and 9
 - acceptance:
+  - Before the 36 are chosen, removed deals (read from `AWIN_DEALS` / `REMOVED`), ended and not yet started deals are left out (test: a removed and an ended deal take no places).
+  - A product belongs to one deal only, the oldest running deal that names its brand (table test: two deals naming one brand give its products to the older only; with the older removed or ended, the next run gives them to the newer).
+  - No redirect of the feed download is followed (test: a 3xx fails the step, and no second request is made).
   - Pure functions, table tests with made-up products: the CSV reader (quotes, commas and line breaks in fields, missing column fails the step); the candidate filter (four categories, stock, sale, required fields); brand matching ("MilleSoli" finds "Mille Soli", "Tre Forze!" finds "Tre Forze", "Kaffee Braun" in its title; a short brand inside a word does not match; "ausgenommen" gives none; a title without brand gives none); the choice (12 per deal, 36 in all, taking turns, one per picture, the same input in any order gives the same output).
   - The link keeps to the merchant's shop hosts, drops `channable`, refuses `clickref`, and is `cread.php` as in ADR 0121 (test).
   - Pictures: only the listed picture host, `https`, no redirect, JPEG, at most 500 KB, metadata stripped; a failed picture leaves that bag out; an unchanged address is not downloaded again; unlisted copies are deleted.
@@ -2413,7 +2418,7 @@ Order: T85, then T86, T87, T88, then T89, T90, then T92. T89 and T90 need only T
 ### M12-T87 Backend: serve the bags, their pictures and their links
 - status: todo
 - owner: backend-engineer
-- batch: backend-bagshelf
+- batch: alone (backend)
 - depends: M12-T86, M12-T79
 - implements: ADR 0122 points 4 and 5
 - acceptance:
@@ -2446,6 +2451,7 @@ Order: T85, then T86, T87, T88, then T89, T90, then T92. T89 and T90 need only T
   - A tap on a bag opens a sheet: "Werbung", product name, brand (verbatim, no markdown, no links), the deal's title, code with "Copy code" if any, "Valid until", the commission note and "Open product", which opens `/go/<bag placement_id>` with `openURL`. No price, no text input.
   - Pictures come only from our API (a test on the requested host); they are cut out on the phone with the existing bag-look maker, else drawn as a white card; kept in the caches folder by image id and removed when no longer listed; a failed picture shows the placeholder bag with name and brand.
   - A deal whose "Valid until" day has passed is not shown.
+  - Placement events use the deal's `awin_` id only: `shown` when a deal's card or shelf comes on screen, `tapped` on "Open product" (as "Open shop"); opening the detail records no `tapped`; no `awinp_` id reaches the batcher (test).
   - VoiceOver reads "Werbung", brand and name per bag; accessibility and colour audits pass at the largest text size. Strings en and de (du). What's new entry. `scripts/check-no-free-text.sh` and `scripts/offer-card-label.test.mjs` pass. UI test with faked deals and pictures; unit tests and the smoke set pass.
 
 ### M12-T90 iOS: the deals shelf on the title screen
@@ -2458,8 +2464,10 @@ Order: T85, then T86, T87, T88, then T89, T90, then T92. T89 and T90 need only T
   - Model table test: shelf only with build switch, sign-in, offers answer on, `deals_available` and at least one bag; otherwise the row; first run shows the row; offers off makes no `GET /deals` and no picture request from the title screen.
   - `GET /deals` is read from the title screen at most once per start and again on foreground when the answer is over an hour old; at most 12 bags, deals taking turns.
   - The shelf is labelled "Werbung" and "Deals", stands where the row stands (also while "Highlight of the day" shows nothing); a tap on a bag or the shelf opens the Deals list, never the shop. Turning offers off in Settings brings the row back on return.
-  - Loading or failing pictures never moves content (fixed board height); any error shows the row.
-  - UI tests on the smallest supported phone and at the largest text size (label and heading fully visible, nothing clipped), and with offers off (no shelf, row unchanged). Strings en and de. Placement `shown` goes through the existing batcher and its consent. Unit tests, changed UI tests and the smoke set pass.
+  - Row or shelf is decided when the title screen appears (start, return, foreground), from a kept yes or no "there were bags" (nothing about a deal is kept), and never changes while on screen: with a yes the board height is reserved from the first frame, and if the read brings no bags or fails the row is drawn at the top of that space until the next appearance; with no or unknown the row stays until the next appearance. Offers switched off in Settings gives the row at the next appearance.
+  - Loading or failing pictures never moves content (fixed board height) (model and UI tests).
+  - Placement events use the deal's `awin_` id only: `shown` per deal whose bags come on screen, through the existing batcher and its consent; a tap on a bag or the shelf records no `tapped` (test).
+  - UI tests on the smallest supported phone and at the largest text size (label and heading fully visible, nothing clipped), and with offers off (no shelf, row unchanged). Strings en and de. Unit tests, changed UI tests and the smoke set pass.
 
 ### M12-T91 Human: the Awin feed key for dev
 - status: todo
@@ -2471,13 +2479,22 @@ Order: T85, then T86, T87, T88, then T89, T90, then T92. T89 and T90 need only T
   - An issue with the label `human` records only that the parameter exists and the date.
 
 ### M12-T92 Human: deploy the bag shelf to dev and check it on the phone
-- status: blocked (waits for M12-T88, T90, T91)
+- status: blocked (waits for M12-T88, T90, T91, T75)
 - owner: human (the lead may deploy and run the scan in dev under ADR 0054)
 - batch: alone (human)
-- depends: M12-T88, M12-T90, M12-T91, M12-T67
+- depends: M12-T88, M12-T90, M12-T91, M12-T67, M12-T75
 - needs: human. The lead's dev deploy and one scan run; the owner checks the phone build and Awin's click report.
 - acceptance:
   - The issue records the number of bags per deal and pictures stored (no key, no address); each current deal's bags are of its brands; one product button lands on that product without `channable` and counts a click; the shelf stands well in Deals and on the title screen on the owner's phone; offers off shows the row only.
+
+### M12-T93 Docs: the site's Deals and privacy texts for the bag shelf (before prod)
+- status: todo
+- owner: planner
+- batch: alone (docs)
+- depends: M12-T90, M12-T65
+- implements: ADR 0122 (Gates); ADR 0093 point 15
+- acceptance:
+  - `site/index.html` and `site/de/index.html`: the "Offers and deals" and privacy text say that bags with pictures and names from the shop's Awin feed are shown, labelled "Werbung", in Deals and, with offers on, on the title screen; that our server keeps the pictures and the phone contacts the shop only after a tap; no price is shown. German with "du", "Mokiva Team"; marked "draft until the lawyer" (M12-T4). No code changes; the site's checks pass.
 
 ### M12 owner decisions that remain
 - ADR 0122 (2026-12-30): before prod, the programme terms for pictures (cut-out included), advertising pictures on the title screen, and no price (M12-T4); prod feed id, feed key and picture host by a reviewed change (M12-T47).
