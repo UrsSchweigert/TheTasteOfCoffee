@@ -126,6 +126,55 @@ final class DealBagTests: XCTestCase {
         XCTAssertEqual(turns.prefix(5).map(\.id), ["awinp_1", "awinp_21", "awinp_31", "awinp_2", "awinp_22"])
     }
 
+    func testTheSavingIsReadFromTheTitle() {
+        let savings: [(String, Double?)] = [
+            ("10% auf alles", 10), ("Spare 15 % auf Bohnen", 15), ("-20% on beans", 20), ("7,5% Rabatt", 7.5),
+            ("10% auf 100% Arabica", 10), ("10% auf Kaffee, nochmal 10% im Set", 10),
+            ("Bis zu 30% sparen", nil), ("bis -30% im Sale", nil), ("Up to 25% off", nil), ("10-20% auf alles", nil),
+            ("10% auf Bohnen, 20% ab zwei", nil), ("100% Arabica", nil), ("99,9% koffeinfrei", nil),
+            ("Gratis Versand", nil), ("5 Euro Rabatt", nil),
+        ]
+        for (title, saving) in savings {
+            XCTAssertEqual(DealShelf.saving(in: title), saving, title)
+        }
+    }
+
+    func testTheTitleShelfShowsTheThreeHighestSavings() {
+        func offer(_ id: String, _ title: String, _ numbers: [Int]) -> API.Deal {
+            var made = deal(id, bags: numbers.map { bag($0) })
+            made.title = title
+            return made
+        }
+        let none = offer("awin_1", "Made up", [1, 2])
+        let upTo = offer("awin_2", "Bis zu 50% sparen", [11])
+        let ten = offer("awin_3", "10% on beans", [21, 22])
+        let twenty = offer("awin_4", "20% on beans", [31])
+        let alsoTen = offer("awin_5", "10% on filters", [41, 42])
+        XCTAssertEqual(DealShelf.title([none, upTo, ten, twenty, alsoTen]).map(\.id), ["awinp_31", "awinp_21", "awinp_41"])
+        XCTAssertEqual(DealShelf.title([none, upTo, twenty]).map(\.id), ["awinp_31", "awinp_1", "awinp_11"])
+        XCTAssertEqual(DealShelf.title([none, upTo]).map(\.id), ["awinp_1", "awinp_11", "awinp_2"])
+        XCTAssertNil(DealShelf.title([upTo]).first?.saving)
+    }
+
+    func testTheRoasterOfTheMonthHasItsOwnShelfAndNoBagIsShownTwice() {
+        func offer(_ id: String, _ title: String, _ numbers: [Int]) -> API.Deal {
+            var made = deal(id, bags: numbers.map { bag($0) })
+            made.title = title
+            return made
+        }
+        let other = offer("awin_1", "10% on beans", [1, 2])
+        let month = offer("awin_2", "RÖSTER DES MONATS: 20% sparen", [11, 12, 13, 14])
+        let later = offer("awin_3", "Roaster of the Month 15%", [21])
+        let noBags = offer("awin_0", "Röster des Monats", [])
+        let both = DealShelf.shelves([noBags, other, month, later])
+        XCTAssertEqual(both.highlight.map(\.id), ["awinp_11", "awinp_12", "awinp_13"])
+        XCTAssertEqual(both.deals.map(\.id), ["awinp_21", "awinp_1", "awinp_2"])
+        XCTAssertTrue(DealShelf.shelves([other]).highlight.isEmpty)
+        XCTAssertTrue(DealShelf.shelves([month]).deals.isEmpty)
+        let none = DealShelf.shelves([noBags])
+        XCTAssertTrue(none.deals.isEmpty && none.highlight.isEmpty)
+    }
+
     func testADealWhoseLastDayHasPassedIsNotShown() async throws {
         let today = try XCTUnwrap(API.CalendarDate.utcDay(of: now))
         let yesterday = try XCTUnwrap(API.CalendarDate.utcDay(of: now.addingTimeInterval(-86_400)))

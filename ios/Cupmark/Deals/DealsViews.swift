@@ -136,7 +136,6 @@ struct DealsScreen: View {
                             columnWidth: columnWidth,
                             screenHeight: screenHeight,
                             bagsPerBoard: HomeShelfBoardLayout.highlightBagsPerBoard,
-                            showsNames: true,
                             pictures: pictures,
                             sideInset: 0,
                             shown: { _ in model.shown(deal) },

@@ -149,7 +149,7 @@ extension ShelfScreen {
         }
     }
 
-    /// The Deals row, or for a person with offers on the shelf of bags in its place.
+    /// The Deals row, or for a person with offers on the shelves of bags in its place.
     @ViewBuilder
     func dealsSection(screenWidth: CGFloat, screenHeight: CGFloat) -> some View {
         let slot = deals.slot
@@ -161,22 +161,36 @@ extension ShelfScreen {
                 case .row:
                     dealsRow
                         .homeRow(above: .block)
-                case .loading:
-                    dealsShelf([], screenWidth: screenWidth, screenHeight: screenHeight)
-                        .homeRow(above: .block, horizontal: 0)
-                case .shelf(let items):
-                    dealsShelf(items, screenWidth: screenWidth, screenHeight: screenHeight)
-                        .homeRow(above: .block, horizontal: 0)
-                case .rowInShelfSpace:
-                    // The hidden shelf keeps the room, so nothing below moves.
-                    ZStack(alignment: .top) {
-                        dealsShelf([], screenWidth: screenWidth, screenHeight: screenHeight)
-                            .hidden()
-                            .accessibilityHidden(true)
-                        dealsRow
-                            .padding(.horizontal, HomeColumn.inset)
+                case .loading(let shelves), .shelf(let shelves):
+                    // A row each, so a shelf counts as shown only when it is on screen.
+                    if let items = shelves.deals {
+                        dealsShelf(.deals, items, screenWidth: screenWidth, screenHeight: screenHeight)
+                            .opacity(items.isEmpty && slot != .loading(shelves) ? 0 : 1)
+                            .homeRow(above: .block, horizontal: 0)
                     }
-                    .homeRow(above: .block, horizontal: 0)
+                    if let items = shelves.highlight {
+                        dealsShelf(.roaster, items, screenWidth: screenWidth, screenHeight: screenHeight)
+                            .opacity(items.isEmpty && slot != .loading(shelves) ? 0 : 1)
+                            .homeRow(above: .block, horizontal: 0)
+                    }
+                case .rowInShelfSpace(let shelves):
+                    // The hidden shelves keep the room, so nothing below moves; the row stands at its top.
+                    if shelves.deals != nil {
+                        hiddenShelf(.deals, screenWidth: screenWidth, screenHeight: screenHeight)
+                            .overlay(alignment: .top) {
+                                dealsRow.padding(.horizontal, HomeColumn.inset)
+                            }
+                            .homeRow(above: .block, horizontal: 0)
+                    }
+                    if shelves.highlight != nil {
+                        hiddenShelf(.roaster, screenWidth: screenWidth, screenHeight: screenHeight)
+                            .overlay(alignment: .top) {
+                                if shelves.deals == nil {
+                                    dealsRow.padding(.horizontal, HomeColumn.inset)
+                                }
+                            }
+                            .homeRow(above: .block, horizontal: 0)
+                    }
                 }
             }
             .environment(\.homeRevealed, screen.groupRevealed)
@@ -187,8 +201,17 @@ extension ShelfScreen {
         DealsRow(action: openDeals)
     }
 
-    private func dealsShelf(_ items: [DealShelfItem], screenWidth: CGFloat, screenHeight: CGFloat) -> some View {
+    private func hiddenShelf(_ kind: DealTitleShelf.Kind, screenWidth: CGFloat, screenHeight: CGFloat) -> some View {
+        dealsShelf(kind, [], screenWidth: screenWidth, screenHeight: screenHeight)
+            .hidden()
+            .accessibilityHidden(true)
+    }
+
+    private func dealsShelf(
+        _ kind: DealTitleShelf.Kind, _ items: [DealShelfItem], screenWidth: CGFloat, screenHeight: CGFloat
+    ) -> some View {
         DealTitleShelf(
+            kind: kind,
             items: items,
             columnWidth: screenWidth - 2 * HomeColumn.inset,
             screenHeight: screenHeight,
@@ -198,13 +221,14 @@ extension ShelfScreen {
                     deals.batcher(client: apiClient).record(.shown, placement: item.deal.placementId)
                 }
             },
-            open: openDeals
+            openBag: { openDealBag = $0 },
+            openDeals: openDeals
         )
     }
 
     /// The tap on the row turns offers on (ADR 0113 point 3); the shelf is there only with offers on already. If the
     /// answer cannot be saved, the list shows nothing.
-    private func openDeals() {
+    func openDeals() {
         _ = try? store.turnOffersOnFromDealsRow()
         rootPath?.wrappedValue.append(DealsRoute())
     }

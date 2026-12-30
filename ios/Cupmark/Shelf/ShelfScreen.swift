@@ -60,6 +60,11 @@ struct ShelfScreen: View {
     @State var communityShelf = CommunityShelfModel()
     /// Whether the "Deals" row shows, and the counter of shown and tapped deals (ADR 0121).
     @State var deals = DealsHomeModel()
+    /// The bag whose detail the title screen shows, and whether "More deals" closed it.
+    @State var openDealBag: DealShelfItem?
+    @State var isOpeningDeals = false
+    @Environment(\.openURL) var openURL
+    @Environment(\.locale) var locale
     /// The row that opens "Help me choose": shown for paid or trial access while the coach is available.
     @State var shopEntry = ShopEntryModel()
     /// The community numbers under the shelf's bags and the open panel: in memory for the life of the title screen.

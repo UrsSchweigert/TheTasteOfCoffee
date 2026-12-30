@@ -48,34 +48,39 @@ final class DealsShelfUITests: XCTestCase {
         back(app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app, attempts: 25), "the row stays while the screen is shown")
         settingsAndBack(app)
-        let head = app.buttons["home-deals-head"]
-        XCTAssertTrue(UITestKit.scrollUntilHittable(head, in: app, attempts: 25), "no shelf")
-        XCTAssertTrue(UITestKit.scrollToMiddle(app.buttons["deal-bag"].firstMatch, in: app, band: 0.2...0.8, attempts: 25), "no bag")
+        XCTAssertTrue(UITestKit.scrollToMiddle(app.buttons["deal-bag"].firstMatch, in: app, band: 0.2...0.8, attempts: 25), "no shelf, no bag")
     }
 
     @MainActor
-    private func assertHeadIsWhole(_ app: XCUIApplication) {
-        let head = app.buttons["home-deals-head"]
-        XCTAssertTrue(head.label.hasPrefix("Werbung"), head.label)
+    private func bag(_ name: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == 'deal-bag' AND label CONTAINS %@", name)).firstMatch
+    }
+
+    /// The bag, with the label under it, lies inside the window sideways, and no head or "Werbung" stands above.
+    @MainActor
+    private func assertBagIsWhole(_ app: XCUIApplication) {
+        let first = app.buttons["deal-bag"].firstMatch
+        XCTAssertTrue(first.label.hasPrefix("Affiliate"), first.label)
         let window = app.windows.firstMatch.frame
-        XCTAssertGreaterThanOrEqual(head.frame.minX, window.minX)
-        XCTAssertLessThanOrEqual(head.frame.maxX, window.maxX + 0.5)
-        XCTAssertGreaterThanOrEqual(head.frame.height, 43.9)
+        XCTAssertGreaterThanOrEqual(first.frame.minX, window.minX - 0.5)
+        XCTAssertLessThanOrEqual(first.frame.maxX, window.maxX + 0.5)
+        XCTAssertGreaterThanOrEqual(first.frame.height, 43.9)
+        XCTAssertFalse(app.buttons["home-deals-head"].exists, "a head above the shelf")
     }
 
     @MainActor
-    func testTheShelfStandsWithOffersOnAndOpensTheListAndOffersOffBringsTheRowBack() throws {
+    func testTheShelfStandsWithOffersOnAndOffersOffBringsTheRowBack() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: arguments)
         openShelf(app)
-        assertHeadIsWhole(app)
+        assertBagIsWhole(app)
         XCTAssertFalse(app.buttons["home-deals"].exists, "the row beside the shelf")
+        XCTAssertEqual(app.buttons.matching(identifier: "deal-bag").count, 3, "at most three bags")
+        // The highest saving first.
+        XCTAssertTrue(app.buttons["deal-bag"].firstMatch.label.contains("Made-up Decaf Blue"))
+        XCTAssertTrue(app.buttons["deal-bag"].firstMatch.label.contains("15"))
+        XCTAssertTrue(bag("Made-up Espresso Red", in: app).label.contains("10"))
         XCTAssertTrue(UITestKit.element("deal-picture-cutout", in: app).waitForExistence(timeout: 15))
         attachScreenshot("title-deals-shelf", of: app)
-        app.buttons["deal-bag"].firstMatch.tap()
-        XCTAssertTrue(UITestKit.element("deals-note", in: app).waitForExistence(timeout: 15), "not the Deals list")
-        XCTAssertFalse(app.staticTexts["deal-product"].exists, "a bag of the title screen opens the list only")
-        XCTAssertFalse(UITestKit.element("ui-test-opened-url", in: app).exists, "never the shop")
-        back(app)
         settingsAndBack(app) {
             let offers = app.switches["settings-sharing-offers"]
             XCTAssertTrue(UITestKit.scrollUntilHittable(offers, in: app, attempts: 12), "the offers switch")
@@ -89,18 +94,76 @@ final class DealsShelfUITests: XCTestCase {
     }
 
     @MainActor
+    func testABagOpensItsSheetAndMoreDealsOpensTheList() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: arguments)
+        openShelf(app)
+        bag("Made-up Espresso Red", in: app).tap()
+        XCTAssertTrue(app.staticTexts["deal-product"].waitForExistence(timeout: 10), "no detail")
+        XCTAssertEqual(app.staticTexts["deal-product"].label, "Made-up Espresso Red")
+        XCTAssertTrue(app.staticTexts["offer-label-werbung"].exists)
+        XCTAssertFalse(UITestKit.element("deals-note", in: app).exists, "the list instead of the sheet")
+        let more = app.buttons["deal-more"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(more, in: app))
+        attachScreenshot("title-bag-sheet", of: app)
+        let open = app.buttons["deal-product-open"]
+        XCTAssertTrue(open.exists)
+        open.tap()
+        app.buttons["deal-bag-close"].tap()
+        let opened = UITestKit.element("ui-test-opened-url", in: app)
+        XCTAssertTrue(opened.waitForExistence(timeout: 10), "nothing was opened")
+        XCTAssertEqual(opened.label, "https://api.cupmark.test/go/awinp_2000001")
+        XCTAssertTrue(UITestKit.scrollToMiddle(app.buttons["deal-bag"].firstMatch, in: app, band: 0.2...0.8, attempts: 25))
+        bag("Made-up Espresso Red", in: app).tap()
+        XCTAssertTrue(UITestKit.scrollUntilHittable(more, in: app))
+        more.tap()
+        XCTAssertTrue(UITestKit.element("deals-note", in: app).waitForExistence(timeout: 15), "not the Deals list")
+        XCTAssertFalse(app.staticTexts["deal-product"].exists, "the sheet stayed")
+    }
+
+    /// The second shelf for a "Roaster of the month": below the deals shelf, with its head, and its bags only there.
+    @MainActor
+    func testTheRoasterOfTheMonthHasItsOwnShelfAtBothTextSizes() throws {
+        for (suffix, size) in [("", "UICTContentSizeCategoryL"), ("-largest", "UICTContentSizeCategoryAccessibilityXXXL")] {
+            let app = UITestKit.launch(
+                screen: "shelf",
+                extraArguments: arguments.dropLast() + ["roaster", "-UIPreferredContentSizeCategoryName", size]
+            )
+            openShelf(app)
+            XCTAssertTrue(UITestKit.scrollToMiddle(app.buttons["deal-bag"].firstMatch, in: app, band: 0.1...0.75, attempts: 30))
+            attachScreenshot("title-deals-and-roaster\(suffix)", of: app)
+            let head = app.staticTexts["home-roaster-head"]
+            XCTAssertTrue(UITestKit.scrollToMiddle(head, in: app, band: 0.1...0.5, attempts: 30), "no roaster shelf")
+            XCTAssertTrue(["Roaster of the month", "Röster des Monats"].contains(head.label), head.label)
+            let house = bag("Made-up Month House", in: app)
+            XCTAssertTrue(house.waitForExistence(timeout: 10))
+            XCTAssertGreaterThan(house.frame.minY, head.frame.minY)
+            XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier == 'deal-bag' AND label CONTAINS 'Month House'")).count, 1)
+            attachScreenshot("title-roaster-shelf\(suffix)", of: app)
+            XCTAssertTrue(UITestKit.scrollUntilHittable(house, in: app, attempts: 25))
+            house.tap()
+            XCTAssertTrue(app.staticTexts["deal-product"].waitForExistence(timeout: 10), "no detail")
+            XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["deal-more"], in: app, attempts: 25))
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testTheShelfAtTheLargestTextSize() throws {
         let app = UITestKit.launch(
             screen: "shelf",
             extraArguments: arguments + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         )
         openShelf(app)
-        XCTAssertTrue(UITestKit.scrollToMiddle(app.buttons["home-deals-head"], in: app, band: 0.15...0.7, attempts: 30))
-        assertHeadIsWhole(app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(app.buttons["deal-bag"].firstMatch, in: app, band: 0.1...0.75, attempts: 30))
+        assertBagIsWhole(app)
         try app.performAccessibilityAudit(for: [.contrast, .textClipped, .hitRegion, .sufficientElementDescription]) { issue in
             print("AUDIT-ISSUE deals-title type=\(issue.auditType.rawValue) \(issue.compactDescription) \(issue.element?.debugDescription.prefix(300) ?? "-")")
             return true
         }
         attachScreenshot("title-deals-shelf-largest", of: app)
+        bag("Made-up Decaf Blue", in: app).tap()
+        XCTAssertTrue(app.staticTexts["deal-product"].waitForExistence(timeout: 10), "no detail")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["deal-more"], in: app, attempts: 25))
+        attachScreenshot("title-bag-sheet-largest", of: app)
     }
 }

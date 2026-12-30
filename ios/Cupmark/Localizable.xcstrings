@@ -2701,6 +2701,42 @@
         }
       }
     },
+    "deals.affiliate.label" : {
+      "comment" : "Small label under each bag of the deals shelf on the start screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiliate-Link"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiliate link"
+          }
+        }
+      }
+    },
+    "deals.affiliate.spoken" : {
+      "comment" : "The same label as VoiceOver reads it first for a bag on the start screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiliate-Link"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiliate link"
+          }
+        }
+      }
+    },
     "deals.bag.close" : {
       "comment" : "Closes the detail of a bag of a deal (ADR 0122).",
       "extractionState" : "manual",
@@ -2715,6 +2751,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Done"
+          }
+        }
+      }
+    },
+    "deals.bag.more" : {
+      "comment" : "Button on a bag's detail, opened from the start screen, that opens the list of deals.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr Angebote"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More deals"
+          }
+        }
+      }
+    },
+    "deals.bag.saving %@" : {
+      "comment" : "Marker on a bag of the start screen's deals shelf; %@ is the percentage saved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "−%@%%"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "−%@%%"
+          }
+        }
+      }
+    },
+    "deals.bag.saving.spoken %@" : {
+      "comment" : "What VoiceOver reads for the saving marker; %@ is the percentage saved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Prozent Rabatt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ percent off"
           }
         }
       }
@@ -2931,6 +3021,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opens the shop in Safari"
+          }
+        }
+      }
+    },
+    "deals.roaster.head" : {
+      "comment" : "Head of the second shelf of bags on the start screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Röster des Monats"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roaster of the month"
           }
         }
       }
@@ -23093,6 +23201,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "With offers on, a shelf of these bags, marked Werbung, can stand on the start screen."
+          }
+        }
+      }
+    },
+    "whats_new.r101.line1" : {
+      "comment" : "What's new, release 101.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf „Start“ zeigt das Regal jetzt höchstens drei Tüten mit Name und Rabatt. Unter jeder steht „Affiliate-Link“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The shelf on the start screen now shows at most three bags with name and saving, each marked “Affiliate link”."
+          }
+        }
+      }
+    },
+    "whats_new.r101.line2" : {
+      "comment" : "What's new, release 101.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe dort auf eine Tüte, um direkt ihre Details zu sehen. „Mehr Angebote“ führt dich zur Liste."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap a bag there to see its details right away. “More deals” takes you to the list."
+          }
+        }
+      }
+    },
+    "whats_new.r101.line3" : {
+      "comment" : "What's new, release 101.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läuft ein „Röster des Monats“, steht er mit seinen Tüten auf einem eigenen Regal darunter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When there is a “Roaster of the month” deal, its bags stand on their own shelf below."
           }
         }
       }

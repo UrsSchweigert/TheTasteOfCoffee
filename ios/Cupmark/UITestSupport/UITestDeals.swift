@@ -3,8 +3,9 @@ import Foundation
 import UIKit
 
 /// The deals of a UI-test launch: `-CupmarkUITestDeals ok` says there are deals and answers two made-up ones,
-/// `empty` says there are deals and answers none; `bags` gives the two deals bags (ADR 0122) with made-up pictures, one
-/// of which does not load. Without the argument both routes are unavailable, so no other
+/// `empty` says there are deals and answers none; `bags` gives the two deals bags (ADR 0122) with made-up pictures and percentages in the titles, one
+/// of which does not load; `roaster` is `bags`
+/// with a third deal, a "Roaster of the month". Without the argument both routes are unavailable, so no other
 /// launch has the row. The launch also shows the address "Open shop" asks for (`UITestOpenedURL`).
 enum UITestDeals {
     static let argument = "-CupmarkUITestDeals"
@@ -29,20 +30,30 @@ enum UITestDeals {
             return (200, picture(colour))
         }
         if path == "/deals" {
-            let deals = arguments[index + 1] == "empty" ? [] : [
+            let mode = arguments[index + 1]
+            let hasBags = mode == "bags" || mode == "roaster"
+            var deals = mode == "empty" ? [] : [
                 API.Deal(
                     placementId: "awin_1000001", offerKind: .couponCode, code: "TESTCODE10",
                     validUntil: API.CalendarDate.utcDay(of: Date().addingTimeInterval(30 * 86_400)),
-                    shopName: "Test Bean Shop", title: "Ten percent on made-up beans",
+                    shopName: "Test Bean Shop", title: hasBags ? "10% on made-up beans" : "Ten percent on made-up beans",
                     shortText: "A made-up offer for the tests. See www.example.test for nothing.",
-                    bags: arguments[index + 1] == "bags" ? firstBags : nil
+                    bags: hasBags ? firstBags : nil
                 ),
                 API.Deal(
                     placementId: "awin_1000002", offerKind: .partnerLink,
-                    shopName: "Second Test Shop", title: "Free made-up delivery", shortText: "Another made-up offer.",
-                    bags: arguments[index + 1] == "bags" ? secondBags : nil
+                    shopName: "Second Test Shop", title: hasBags ? "15% on made-up decaf" : "Free made-up delivery", shortText: "Another made-up offer.",
+                    bags: hasBags ? secondBags : nil
                 ),
             ]
+            if mode == "roaster" {
+                deals.append(
+                    API.Deal(
+                        placementId: "awin_1000003", offerKind: .partnerLink, shopName: "Test Bean Shop",
+                        title: "Roaster of the month: 5% on made-up roasts", shortText: "A made-up pick.", bags: monthBags
+                    )
+                )
+            }
             return (try? encoder.encode(API.Deals(deals: deals))).map { (200, $0) }
         }
         return nil
@@ -63,13 +74,20 @@ enum UITestDeals {
     private static var firstBags: [API.DealBag] {
         [
             API.DealBag(placementId: "awinp_2000001", productName: "Made-up Espresso Red", brand: "Test Roaster", imageId: redPicture),
-            API.DealBag(placementId: "awinp_2000002", productName: "Made-up Filter Green", brand: "Test Roaster", imageId: greenPicture),
+            API.DealBag(placementId: "awinp_2000002", productName: "Made-up Filter Green with a very long product name", brand: "Test Roaster", imageId: greenPicture),
             API.DealBag(placementId: "awinp_2000003", productName: "Made-up Missing Picture", brand: "Test Roaster", imageId: missingPicture),
         ]
     }
 
     private static var secondBags: [API.DealBag] {
         [API.DealBag(placementId: "awinp_2000004", productName: "Made-up Decaf Blue", brand: "Other Test Roaster", imageId: bluePicture)]
+    }
+
+    private static var monthBags: [API.DealBag] {
+        [
+            API.DealBag(placementId: "awinp_2000005", productName: "Made-up Month House", brand: "Month Roaster", imageId: greenPicture),
+            API.DealBag(placementId: "awinp_2000006", productName: "Made-up Month Crema", brand: "Month Roaster", imageId: redPicture),
+        ]
     }
 
     /// A made-up product photo on white: a bag that fills the middle of the picture, where the launch's stand-in for

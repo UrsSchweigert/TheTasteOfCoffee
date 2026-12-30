@@ -128,9 +128,9 @@ final class DealsShelfSlotTests: XCTestCase {
             reader.deals = answer
             let model = home()
             model.appear(isSignedIn: true, offersOn: true, isFirstRun: false)
-            XCTAssertEqual(model.slot, .loading, "reserved from the first frame")
+            XCTAssertEqual(model.slot, .loading(DealShelves(deals: [])), "reserved from the first frame")
             await model.refresh(reader: reader, isSignedIn: true, offersOn: true, isForeground: false, pictures: nil)
-            XCTAssertEqual(model.slot, .rowInShelfSpace)
+            XCTAssertEqual(model.slot, .rowInShelfSpace(DealShelves(deals: [])))
             model.appear(isSignedIn: true, offersOn: true, isFirstRun: false)
             XCTAssertEqual(model.slot, .row)
         }
@@ -151,6 +151,25 @@ final class DealsShelfSlotTests: XCTestCase {
         XCTAssertEqual(reader.listCalls, 2)
     }
 
+    func testEachShelfKeepsItsOwnRoom() async {
+        var month = bagged[0]
+        month.title = "Roaster of the month"
+        reader.deals = .success([month])
+        let model = home()
+        await appearAndRead(model)
+        XCTAssertFalse(defaults.bool(forKey: DealsHomeModel.hadBagsKey))
+        XCTAssertTrue(defaults.bool(forKey: DealsHomeModel.hadHighlightKey))
+        model.appear(isSignedIn: true, offersOn: true, isFirstRun: false)
+        XCTAssertEqual(model.slot, .shelf(DealShelves(highlight: DealShelf.shelves([month]).highlight)))
+        model.appear(isSignedIn: true, offersOn: false, isFirstRun: false)
+        XCTAssertEqual(model.slot, .row, "offers off shows neither shelf")
+
+        // Both had bags; now only the roaster's deal is left: the deals shelf's room stays, empty.
+        defaults.set(true, forKey: DealsHomeModel.hadBagsKey)
+        model.appear(isSignedIn: true, offersOn: true, isFirstRun: false)
+        XCTAssertEqual(model.slot, .shelf(DealShelves(deals: [], highlight: DealShelf.shelves([month]).highlight)))
+    }
+
     func testAPassedDealLeavesTheShelf() async throws {
         var deals = bagged
         deals[0].validUntil = API.CalendarDate.utcDay(of: clock.date)
@@ -160,7 +179,7 @@ final class DealsShelfSlotTests: XCTestCase {
         await appearAndRead(model)
         XCTAssertTrue(isShelf(model.slot))
         clock.date += 2 * 86_400
-        XCTAssertEqual(model.slot, .rowInShelfSpace)
+        XCTAssertEqual(model.slot, .rowInShelfSpace(DealShelves(deals: [])))
     }
 
     func testAShownBagCountsForItsDealAndATapOnTheShelfCountsNothing() throws {
@@ -169,9 +188,23 @@ final class DealsShelfSlotTests: XCTestCase {
         }
         let model = home()
         let batcher = model.batcher(client: Sender())
-        let item = try XCTUnwrap(DealShelf.turns(bagged).first)
+        let item = try XCTUnwrap(DealShelf.title(bagged).first)
         batcher.record(.shown, placement: item.deal.placementId)
         XCTAssertEqual(batcher.held.events.map(\.placementID), ["awin_1"])
         XCTAssertEqual(batcher.held.events.map(\.event), [.shown])
+    }
+
+    func testOpenProductFromTheTitleScreenCountsForTheDeal() throws {
+        final class Sender: PlacementEventSending {
+            func postPlacementEvents(_ request: API.PlacementEventsRequest) async throws {}
+        }
+        let model = home()
+        let sender = Sender()
+        let base = try XCTUnwrap(URL(string: "https://api.cupmark.test"))
+        let item = try XCTUnwrap(DealShelf.title(bagged).first)
+        let url = model.tappedProduct(item, baseURL: base, client: sender)
+        XCTAssertEqual(url?.absoluteString, "https://api.cupmark.test/go/awinp_1")
+        XCTAssertEqual(model.batcher(client: sender).held.events.map(\.placementID), ["awin_1"])
+        XCTAssertEqual(model.batcher(client: sender).held.events.map(\.event), [.tapped])
     }
 }

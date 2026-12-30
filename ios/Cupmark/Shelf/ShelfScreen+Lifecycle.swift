@@ -17,6 +17,14 @@ extension ShelfScreen {
                 WelcomeScreen(model: welcome)
             }
         }
+        .sheet(item: $openDealBag, onDismiss: {
+            if isOpeningDeals {
+                isOpeningDeals = false
+                openDeals()
+            }
+        }) { item in
+            dealBagSheet(item)
+        }
         .sheet(isPresented: $isShowingWhatsNew) {
             WhatsNewSheet(lines: whatsNew?.lines ?? [], onHide: { whatsNewModel().hideForThisVersion() })
         }
@@ -424,5 +432,22 @@ extension ShelfScreen {
             screen.markAsked()
             isConfirmingBeans = true
         }
+    }
+
+    private func dealBagSheet(_ item: DealShelfItem) -> some View {
+        DealBagDetail(
+            item: item,
+            pictures: deals.pictures(reader: apiClient, vision: store.packageVision),
+            locale: locale,
+            onMore: {
+                isOpeningDeals = true
+                openDealBag = nil
+            },
+            onOpen: {
+                if let apiClient, let url = deals.tappedProduct(item, baseURL: apiClient.baseURL, client: apiClient) {
+                    openURL(url)
+                }
+            }
+        )
     }
 }
