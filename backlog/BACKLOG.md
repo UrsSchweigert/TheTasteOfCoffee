@@ -2429,7 +2429,7 @@ Order: T85, then T86, T87, T88, then T89, T90, then T92, then T93 (before prod).
 - owner: human (the lead may deploy and run the scan in dev under ADR 0054)
 - batch: alone (human)
 - depends: M12-T88, M12-T90, M12-T91, M12-T67, M12-T75
-- needs: human. The lead's dev deploy and one scan run; the owner checks the phone build and Awin's click report.
+- needs: human. The owner runs `scripts/aws/apply-guardrails.sh` (dry run, then `--apply`) for `DealBagPictureDeletes`; the lead's dev deploy and one scan run; the owner checks the phone build and Awin's click report.
 - acceptance:
   - The issue records the number of bags per deal and pictures stored (no key, no address); each current deal's bags are of its brands; one product button lands on that product without `channable` and counts a click; the shelf stands well in Deals and on the title screen on the owner's phone; offers off shows the row only.
 
