@@ -125,9 +125,12 @@ struct DealsScreen: View {
                     .onAppear {
                         model.shown(deal)
                     }
-                    .cardRow()
-                    let bags = DealShelf.bags(of: deal)
-                    if !bags.isEmpty {
+                }
+                .cardRow()
+                let bags = DealShelf.bags(of: deal)
+                if !bags.isEmpty {
+                    // A section of its own, so the card above keeps its rounded corners.
+                    Section {
                         DealBagShelf(
                             items: bags,
                             columnWidth: columnWidth,
@@ -139,7 +142,7 @@ struct DealsScreen: View {
                             shown: { _ in model.shown(deal) },
                             open: { openBag = $0 }
                         )
-                        .marbleRow(horizontal: 0, top: HomeColumn.itemGap, bottom: 0)
+                        .marbleRow(horizontal: 0, top: 0, bottom: 0)
                     }
                 }
             }
