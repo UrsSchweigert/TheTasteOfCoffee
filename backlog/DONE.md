@@ -10417,3 +10417,12 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - `shown` and `tapped` through the existing batcher and its consent only (test).
   - Strings en and de (du), VoiceOver reads "Werbung" first, Dynamic Type, light and dark; a What's new entry; `scripts/offer-card-label.test.mjs`, the string, colour and accessibility audits and `check-no-free-text.sh` pass; docs/04 and `docs/design/app-privacy-answers.md` say what is built (a manifest change only if that file and its test require it). UI test with a faked status and deals: the row, the label, the list, the opened URL. Mac: the `ios` job, smoke set and the changed UI tests.
   - done (2026-12-30): `ios/Cupmark/Deals/`, the row in the title screen's lower rows, `APIClient.getOffersStatus` and `listDeals`; tests `CupmarkTests/DealsTests.swift` and `CupmarkUITests/DealsUITests.swift`. No privacy manifest change (no new data or reason API). The phone check is M12-T68.
+
+### M12-T83 Backend: the daily scan accepts Awin's long token
+
+- status: done
+- owner: backend-engineer
+- depends: M12-T78, M12-T81
+- The first scan in dev (2026-12-30) failed with `token_invalid`: the token reader allowed 512 characters and Awin's token is 1,037. The limit is now 4096, the most a standard Parameter Store value holds; visible ASCII only, as before.
+- acceptance:
+  - Unit tests accept a long made-up token and reject one that is too long or holds whitespace, without quoting it.
