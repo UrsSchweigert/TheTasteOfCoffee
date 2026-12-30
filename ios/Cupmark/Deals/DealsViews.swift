@@ -1,0 +1,189 @@
+import SwiftUI
+import UIKit
+
+/// Pushes the Deals list.
+struct DealsRoute: Hashable {}
+
+/// The one row "Deals" of the title screen: the label "Werbung", the word and no deal content. VoiceOver reads
+/// "Werbung" first. Identifier: `home-deals`.
+struct DealsRow: View {
+    let action: () -> Void
+    @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = HomeColumn.rowMinHeight
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .center, spacing: 12) {
+                ThemeIcon(.system("tag"), family: .row)
+                VStack(alignment: .leading, spacing: 4) {
+                    WerbungLabel()
+                    Text(L10n.dealsTitle)
+                        .font(.headline)
+                        .foregroundStyle(Theme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, HomeColumn.contentPadding)
+            .padding(.vertical, 10)
+            .frame(minHeight: minHeight)
+            .homeRowPlate()
+            .homeColumnMarker("home-deals")
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: L10n.dealsRowSpoken))
+        .accessibilityIdentifier("home-deals")
+    }
+}
+
+/// The Deals list: the commission note, then one card per deal. Identifiers: `deals-note`, `deals-empty`,
+/// `deals-failed`, and per card `deal-shop`, `deal-title`, `deal-text`, `deal-code`, `deal-copy`, `deal-valid`,
+/// `deal-open`.
+struct DealsScreen: View {
+    let store: AccountStore
+    let reader: (any DealsReading)?
+    let baseURL: URL?
+    private let previewSwitch: LawyerPreviewConsent
+    @State private var model: DealsListModel
+    @Environment(\.openURL) private var openURL
+    @Environment(\.locale) private var locale
+
+    init(store: AccountStore, client: APIClient?, home: DealsHomeModel) {
+        self.store = store
+        self.reader = client
+        self.baseURL = client?.baseURL
+        previewSwitch = home.previewSwitch
+        _model = State(initialValue: DealsListModel(batcher: client.map { client in home.batcher(client: client) }))
+    }
+
+    var body: some View {
+        List {
+            Section {
+                OfferCommissionNote(identifier: "deals-note")
+            }
+            .cardRow()
+            content
+        }
+        .listSectionSpacing(.compact)
+        .marbleScreen()
+        .navigationTitle(Text(L10n.dealsTitle))
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            let profile = (try? store.profile()) ?? nil
+            await model.load(reader: reader, offers: OffersState(profile, previewSwitch: previewSwitch))
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch model.state {
+        case .idle, .loading:
+            Section {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .accessibilityLabel(Text(L10n.dealsLoading))
+            }
+            .cardRow()
+        case .empty:
+            message(L10n.dealsEmpty, identifier: "deals-empty")
+        case .failed:
+            message(L10n.dealsFailed, identifier: "deals-failed")
+        case .loaded(let deals):
+            ForEach(deals, id: \.placementId) { deal in
+                Section {
+                    DealCard(deal: deal, locale: locale) {
+                        if let url = model.tapped(deal, baseURL: baseURL) {
+                            openURL(url)
+                        }
+                    }
+                    .onAppear {
+                        model.shown(deal)
+                    }
+                }
+                .cardRow()
+            }
+        }
+    }
+
+    private func message(_ text: LocalizedStringKey, identifier: String) -> some View {
+        Section {
+            Text(text)
+                .secondaryText()
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .accessibilityIdentifier(identifier)
+        }
+        .cardRow()
+    }
+}
+
+/// One deal, labelled "Werbung". The shop name, title, short text and code are the merchant's own words and are shown
+/// verbatim: no markdown and no link detection. No picture and no price.
+struct DealCard: View {
+    let deal: API.Deal
+    let locale: Locale
+    let onOpen: () -> Void
+    @State private var isCopied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: deal.shopName)
+                .font(.subheadline.weight(.semibold))
+                .secondaryText()
+                .accessibilityIdentifier("deal-shop")
+            Text(verbatim: deal.title)
+                .font(.headline)
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("deal-title")
+            Text(verbatim: deal.shortText)
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityIdentifier("deal-text")
+            if let code = deal.code {
+                codeRows(code)
+            }
+            if let validUntil = deal.validUntil {
+                Text(verbatim: L10n.dealsValidUntil(validUntil.formatted(locale: locale)))
+                    .font(.footnote)
+                    .secondaryText()
+                    .accessibilityIdentifier("deal-valid")
+            }
+            Button(action: onOpen) {
+                Text(L10n.dealsOpenShop)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.prominent)
+            .accessibilityHint(Text(L10n.dealsOpenShopHint))
+            .accessibilityIdentifier("deal-open")
+        }
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .offerCard(.dealsEntry)
+    }
+
+    @ViewBuilder
+    private func codeRows(_ code: String) -> some View {
+        Text(L10n.dealsCode)
+            .font(.footnote)
+            .secondaryText()
+        Text(verbatim: code)
+            .font(.title3.monospaced().weight(.semibold))
+            .foregroundStyle(Theme.textPrimary)
+            .textSelection(.enabled)
+            .accessibilityIdentifier("deal-code")
+        Button {
+            UIPasteboard.general.string = code
+            isCopied = true
+            AccessibilityNotification.Announcement(L10n.dealsCodeCopiedSpoken).post()
+        } label: {
+            Text(isCopied ? L10n.dealsCodeCopied : L10n.dealsCopyCode)
+        }
+        .buttonStyle(.compactAction)
+        .accessibilityIdentifier("deal-copy")
+    }
+}

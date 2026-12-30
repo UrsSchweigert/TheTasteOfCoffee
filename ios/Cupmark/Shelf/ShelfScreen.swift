@@ -58,6 +58,8 @@ struct ShelfScreen: View {
     /// The day's counts of the Highlight's looks live in `UserDefaults`.
     let highlightLedger = HighlightDayLedger()
     @State var communityShelf = CommunityShelfModel()
+    /// Whether the "Deals" row shows, and the counter of shown and tapped deals (ADR 0121).
+    @State var deals = DealsHomeModel()
     /// The row that opens "Help me choose": shown for paid or trial access while the coach is available.
     @State var shopEntry = ShopEntryModel()
     /// The community numbers under the shelf's bags and the open panel: in memory for the life of the title screen.

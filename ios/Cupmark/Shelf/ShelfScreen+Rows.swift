@@ -113,6 +113,19 @@ extension ShelfScreen {
             showsTeaser: coffeeDB.showsHighlightTeaser
         )
         .environment(\.homeRevealed, isRevealed(.highlight))
+        // "Deals" (ADR 0121): under "Highlight of the day", and in its place while that shows nothing.
+        if deals.isRowShown {
+            Section {
+                DealsRow {
+                    // The tap on the row turns offers on (ADR 0113 point 3). If the answer cannot be saved, the list
+                    // shows nothing.
+                    _ = try? store.turnOffersOnFromDealsRow()
+                    rootPath?.wrappedValue.append(DealsRoute())
+                }
+                .homeRow(above: .block)
+            }
+            .environment(\.homeRevealed, screen.groupRevealed)
+        }
         // "Community" (M7-T124): under "New today", above the rows to the Brew Shots and all bags.
         if blocks.contains(.community) {
             CommunitySection(

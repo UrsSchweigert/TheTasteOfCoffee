@@ -419,6 +419,8 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     join('Sharing', 'ShelfStatistics.swift'),
     // The finding of the day for each of the two CoffeeDB paths a free person may ask once a day (a word and a UTC day), on this phone only (reason CA92.1).
     join('Catalogue', 'CoffeeDBAccess.swift'),
+    // The day of the last offers status read and its yes or no, on this phone only (reason CA92.1).
+    join('Deals', 'DealsHomeModel.swift'),
   ]);
   const sources = readdirSync(join(iosDir, 'Cupmark'), { recursive: true }).filter((f) => f.endsWith('.swift'));
   for (const f of sources) {

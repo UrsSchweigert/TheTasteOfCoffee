@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Every kind of card or entry the app shows as an offer (ADR 0113 point 2). Each carries the label "Werbung" through
 /// `offerCard(_:)`; a new kind must name its label here, and `scripts/offer-card-label.test.mjs` fails when a view named
-/// like an offer card does not use `offerCard(_:)`. The app has no offer card on a screen today: the Deals list and the
-/// placement cards are built later and use this label from their first day.
+/// like an offer card does not use `offerCard(_:)`. The Deals list uses it (`DealCard`); the placement cards are built
+/// later and use this label from their first day.
 enum OfferCardKind: CaseIterable, Sendable {
     /// A placement offer card on the shelf or on a bag.
     case placement

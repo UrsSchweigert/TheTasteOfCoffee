@@ -269,29 +269,11 @@ final class UITestHarness {
         case .notConfigured:
             RootView(state: vocabulary, stage: .notConfigured(.missing(.stage)))
         case .signIn, .onboarding, .shelf:
-            if let config, let auth, let sync {
-                RootView(state: vocabulary, stage: .configured(config))
-                    .environment(auth)
-                    .environment(\.apiClient, client)
-                    .environment(\.nearbyServices, nearby)
-                    // The bag screen's camera (M2-T166): the device's answer unless the launch asks otherwise.
-                    .environment(\.bagPhotoCamera, UITestBagCamera.forLaunch())
-                    .environment(\.uiTestBagCapture, UITestBagCamera.forLaunch()?.answer == .available)
-                    // Where the app makes the account's provider, not at the top: the screens get it only
-                    // through the app's own injection, so a pushed screen that misses it fails a UI test (M4-T22).
-                    .environment(\.entitlementProviderOverride, launch.entitlementProvider)
-                    // Whether CoffeeDB may be asked: a paid person's, except in the locked pick mode (ADR 0093).
-                    .environment(\.coffeeDBProviderOverride, launch.coffeeDBProvider)
-                    .environment(\.subscriptionStore, subscriptions)
-                    // The welcome only for the UI tests that ask for it (M2-T124).
-                    .environment(\.welcomeSetting, welcomeSetting)
-                    // "What's new" only for the UI tests that ask for it (M7-T136).
-                    .environment(\.whatsNewSetting, UITestWhatsNew.setting())
-                    .environment(\.explainerVideoURL, UITestWelcome.videoURL())
-                    .environment(sync)
-                    .syncHost(sync, auth: auth)
+            if UITestDeals.isOn() {
+                // "Open shop" shows the address it would open; nothing leaves the app.
+                UITestOpenedURL { signedInRoot }
             } else {
-                NotConfiguredView()
+                signedInRoot
             }
         case .scannerFallback, .lookupResult, .beanEntry, .beanDetail, .brewForm, .timer, .rating, .ratingLater, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings, .beanRating, .explore:
             if case .loaded(let store, let language) = vocabulary, let seeded, let client {
@@ -314,6 +296,34 @@ final class UITestHarness {
             } else {
                 RootView(state: vocabulary, stage: .notConfigured(.missing(.stage)))
             }
+        }
+    }
+
+    @ViewBuilder
+    private var signedInRoot: some View {
+        if let config, let auth, let sync {
+            RootView(state: vocabulary, stage: .configured(config))
+                .environment(auth)
+                .environment(\.apiClient, client)
+                .environment(\.nearbyServices, nearby)
+                // The bag screen's camera (M2-T166): the device's answer unless the launch asks otherwise.
+                .environment(\.bagPhotoCamera, UITestBagCamera.forLaunch())
+                .environment(\.uiTestBagCapture, UITestBagCamera.forLaunch()?.answer == .available)
+                // Where the app makes the account's provider, not at the top: the screens get it only
+                // through the app's own injection, so a pushed screen that misses it fails a UI test (M4-T22).
+                .environment(\.entitlementProviderOverride, launch.entitlementProvider)
+                // Whether CoffeeDB may be asked: a paid person's, except in the locked pick mode (ADR 0093).
+                .environment(\.coffeeDBProviderOverride, launch.coffeeDBProvider)
+                .environment(\.subscriptionStore, subscriptions)
+                // The welcome only for the UI tests that ask for it (M2-T124).
+                .environment(\.welcomeSetting, welcomeSetting)
+                // "What's new" only for the UI tests that ask for it (M7-T136).
+                .environment(\.whatsNewSetting, UITestWhatsNew.setting())
+                .environment(\.explainerVideoURL, UITestWelcome.videoURL())
+                .environment(sync)
+                .syncHost(sync, auth: auth)
+        } else {
+            NotConfiguredView()
         }
     }
 

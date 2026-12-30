@@ -618,6 +618,13 @@
       "date": "2026-12-27",
       "tasks": ["M6-T10"],
       "lines": ["whats_new.r97.line1", "whats_new.r97.line2"]
+    },
+    {
+      "release": 98,
+      "date": "2026-12-30",
+      "requires": "lawyer_preview",
+      "tasks": ["M12-T82"],
+      "lines": ["whats_new.r98.line1", "whats_new.r98.line2", "whats_new.r98.line3"]
     }
   ]
 }
