@@ -473,6 +473,11 @@ export function awinDealListKey(): Key {
   return { pk: PREFIX.awinDeals, sk: 'LIST' };
 }
 
+/** `AWIN_DEALS` / `BAGS`: the one item with the bags of the deals and their picture copies. Only the scan writes it (ADR 0122 point 9). */
+export function awinBagsKey(): Key {
+  return { pk: PREFIX.awinDeals, sk: 'BAGS' };
+}
+
 /** `AWIN_DEALS` / `REMOVED`: the deals Mokiva Team removed. The scan never writes it, so a removal lasts (ADR 0121 point 5). */
 export function awinRemovedDealsKey(): Key {
   return { pk: PREFIX.awinDeals, sk: 'REMOVED' };

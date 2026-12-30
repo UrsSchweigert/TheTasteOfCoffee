@@ -10447,3 +10447,21 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - `contracts/free-text-exceptions.json`: a new entry `awin_bag_text` (exception 8, response, `in_contract`, the two schemas with their limits, `adrs` 0122 and 0121); exception (8) in CLAUDE.md gets the wording of ADR 0122 point 8 in the same pull request. The lead makes the CLAUDE.md edit, as in M12-T77, and the owner sees it in that pull request.
   - `cd contracts && npm test` passes (lint, register test, a test that the `Deal` without bags stays valid); generated types of backend and iOS regenerate without hand edits.
   - done (2026-12-30): contract 0.60.0, register entry `awin_bag_text`, generated backend and iOS types; `GET /deals/pictures/{image_id}` stays contract-only until the handler and the route exist. The admin contract is unchanged.
+
+### M12-T86 Backend: the feed step of the daily scan
+- status: done
+- owner: backend-engineer
+- batch: alone (backend, store)
+- depends: M12-T85, M12-T78
+- implements: ADR 0122 points 1, 3, 4 and 9
+- acceptance:
+  - Before the 36 are chosen, removed deals (read from `AWIN_DEALS` / `REMOVED`), ended and not yet started deals are left out (test: a removed and an ended deal take no places).
+  - A product belongs to one deal only, the oldest running deal that names its brand (table test: two deals naming one brand give its products to the older only; with the older removed or ended, the next run gives them to the newer).
+  - No redirect of the feed download is followed (test: a 3xx fails the step, and no second request is made).
+  - Pure functions, table tests with made-up products: the CSV reader (quotes, commas and line breaks in fields, missing column fails the step); the candidate filter (four categories, stock, sale, required fields); brand matching ("MilleSoli" finds "Mille Soli", "Tre Forze!" finds "Tre Forze", "Kaffee Braun" in its title; a short brand inside a word does not match; "ausgenommen" gives none; a title without brand gives none); the choice (12 per deal, 36 in all, taking turns, one per picture, the same input in any order gives the same output).
+  - The link keeps to the merchant's shop hosts, drops `channable`, refuses `clickref`, and is `cread.php` as in ADR 0121 (test).
+  - Pictures: only the listed picture host, `https`, no redirect, JPEG, at most 500 KB, metadata stripped; a failed picture leaves that bag out; an unchanged address is not downloaded again; unlisted copies are deleted.
+  - The bag list is one item `AWIN_DEALS` / `BAGS`, written after the deal list. Missing key or feed id: deals are written, no bags, one log line. A feed that fails, is over 5 MB packed or 30 MB unpacked: the last bag list stays, the run fails after the deals were written.
+  - No test or log output holds the feed key, the feed address, a product name or a link (test with a marker key). The offers switch off: no parameter read, no call.
+  - `npm test` passes in `backend/`.
+  - done (2026-12-30): `backend/src/awin/` (feed step `bags.ts`), item `AWIN_DEALS` / `BAGS`, picture copies under `deals/`; tested with made-up data only, no call to Awin or the shop. The function's feed settings and rights are M12-T88; until then the scan writes the deals and logs that bags are not configured.

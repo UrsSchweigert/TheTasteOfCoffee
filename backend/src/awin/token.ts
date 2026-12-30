@@ -17,6 +17,32 @@ const PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/awin-api-token$/;
  */
 const TOKEN = /^[\x21-\x7e]{8,4096}$/;
 
+/** The product feed key of ADR 0122, the same way: it goes into a path, so only letters, digits, `_` and `-`. */
+const FEED_KEY_NAME = /^\/cupmark\/(?:dev|prod)\/awin-feed-key$/;
+const FEED_KEY = /^[A-Za-z0-9_-]{8,256}$/;
+export const AWIN_FEED_KEY_PARAMETER_ENV = 'AWIN_FEED_KEY_PARAMETER';
+
+/**
+ * A reader of the feed key; undefined when no parameter is named or it does not
+ * exist, which means there are no bags. The key is never part of an error.
+ */
+export function awinFeedKeyFromParameterStore(parameterName: string | undefined, client: Pick<SSMClient, 'send'>): () => Promise<string | undefined> {
+  return async () => {
+    if (parameterName === undefined || parameterName === '') return undefined;
+    if (!FEED_KEY_NAME.test(parameterName)) throw new AwinScanError('feed_key_unreadable');
+    let result;
+    try {
+      result = await client.send(new GetParameterCommand({ Name: parameterName, WithDecryption: true }));
+    } catch (error) {
+      if (error instanceof Error && error.name === 'ParameterNotFound') return undefined;
+      throw new AwinScanError('feed_key_unreadable');
+    }
+    const parameter = result.Parameter;
+    if (parameter?.Type !== 'SecureString' || parameter.Value === undefined || !FEED_KEY.test(parameter.Value)) throw new AwinScanError('feed_key_invalid');
+    return parameter.Value;
+  };
+}
+
 /** A reader of the token; undefined when the parameter does not exist. */
 export function awinTokenFromParameterStore(parameterName: string | undefined, client: Pick<SSMClient, 'send'>): () => Promise<string | undefined> {
   return async () => {

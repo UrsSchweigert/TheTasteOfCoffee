@@ -54,10 +54,16 @@ function instantOf(value: string): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
-/** Plain text on one line, cut at a word; undefined when nothing is left. */
-function textOf(value: unknown, max: number): string | undefined {
+/** Plain text on one line; undefined when nothing is left. */
+export function plainLine(value: unknown): string | undefined {
   const cleaned = cleanDescription(value)?.replace(/\s+/gu, ' ').trim();
-  return cleaned === undefined || cleaned === '' ? undefined : cutAtWord(cleaned, max);
+  return cleaned === undefined || cleaned === '' ? undefined : cleaned;
+}
+
+/** plainLine, cut at a word. */
+function textOf(value: unknown, max: number): string | undefined {
+  const line = plainLine(value);
+  return line === undefined ? undefined : cutAtWord(line, max);
 }
 
 const HTTPS = 'https://';
