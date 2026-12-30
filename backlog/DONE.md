@@ -10435,3 +10435,15 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - Owner report from the phone (2026-12-30): the merchant sent the same sentence as title and short text, and the list showed both. The short text is now left out when it says no more than the title; letter case, spaces and closing punctuation are ignored. No server or contract change.
 - acceptance:
   - Unit tests for the comparison; the list's UI tests pass; a What's new entry.
+
+### M12-T85 Contract: deal bags, their pictures and exception (8)
+- status: done
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M12-T77
+- implements: ADR 0122 points 2 to 5 and 8
+- acceptance:
+  - `contracts/openapi.yaml`: `DealBag` with exactly `placement_id` (`PlacementId`, `awinp_<digits>`), `product_name` (`DealProductName`, 1 to 100), `brand` (`DealBrandName`, 1 to 40) and `image_id` (the `Id` schema, a server-generated ULID), the two texts `readOnly` with `x-free-text-from: awin`; `Deal.bags` an optional array, at most 12; `GET /deals/pictures/{image_id}` (token; JPEG body; 404 for any id not on a served bag); the descriptions of `Deal`, `/deals` and `/go/{placement_id}` say what ADR 0122 says. No price, link, target or host field. No request field anywhere. The admin contract is unchanged (test).
+  - `contracts/free-text-exceptions.json`: a new entry `awin_bag_text` (exception 8, response, `in_contract`, the two schemas with their limits, `adrs` 0122 and 0121); exception (8) in CLAUDE.md gets the wording of ADR 0122 point 8 in the same pull request. The lead makes the CLAUDE.md edit, as in M12-T77, and the owner sees it in that pull request.
+  - `cd contracts && npm test` passes (lint, register test, a test that the `Deal` without bags stays valid); generated types of backend and iOS regenerate without hand edits.
+  - done (2026-12-30): contract 0.60.0, register entry `awin_bag_text`, generated backend and iOS types; `GET /deals/pictures/{image_id}` stays contract-only until the handler and the route exist. The admin contract is unchanged.

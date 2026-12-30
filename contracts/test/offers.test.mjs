@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
   OPERATOR_TEXT, UNAUTHENTICATED_ROUTES, checkOpenApi, checkOperatorText, compileComponentSchemas, findRequestFreeText, forEachSchema,
-  loadOpenApi, loadVocabularyContext, lintSchemas, AWIN_TEXT, checkAwinText,
+  loadOpenApi, loadVocabularyContext, lintSchemas, AWIN_BAG_TEXT, AWIN_TEXT, checkAwinText,
 } from '../lib/openapi.mjs';
 import { checkFreeTextRegister, loadRegister } from '../lib/free-text-register.mjs';
 import { ADMIN_ENUMS, checkAdminAwinText, loadAdminOpenApi } from '../lib/admin.mjs';
@@ -321,7 +321,7 @@ test('GET /deals: authenticated, no parameter and no body, one 200 of Deals, at 
 
 test('Deal: the named fields only, no source and no discount, texts bounded 40, 120 and 500', () => {
   const deal = schemas().Deal;
-  assert.deepEqual(Object.keys(deal.properties).sort(), ['code', 'offer_kind', 'placement_id', 'shop_name', 'short_text', 'title', 'valid_until']);
+  assert.deepEqual(Object.keys(deal.properties).sort(), ['bags', 'code', 'offer_kind', 'placement_id', 'shop_name', 'short_text', 'title', 'valid_until']);
   assert.deepEqual([...deal.required].sort(), ['offer_kind', 'placement_id', 'shop_name', 'short_text', 'title']);
   assert.equal(deal.additionalProperties, false);
   assert.equal(deal.properties.placement_id.$ref, '#/components/schemas/PlacementId');
@@ -343,12 +343,13 @@ test('every deal string carries the marker awin, in both contracts, and the lint
   }
   // Every string a deal holds is one of the four, an enum, a date or the placement id.
   for (const [name, child] of Object.entries(schemas().Deal.properties)) {
+    if (name === 'bags') continue; // The bag's own strings are pinned below.
     const ref = child.$ref.split('/').pop();
     const target = schemas()[ref];
     if (name === 'placement_id' || target.enum !== undefined || ref === 'CalendarDate') continue;
     assert.equal(target['x-free-text-from'], 'awin', name);
   }
-  assert.deepEqual(checkAwinText(app), []);
+  assert.deepEqual(checkAwinText(app, [...AWIN_TEXT, ...AWIN_BAG_TEXT]), []);
   assert.deepEqual(checkAdminAwinText(admin), []);
   for (const { schema } of AWIN_TEXT) {
     assertProblem(checkAwinText(broken((d) => { delete schemas(d)[schema]['x-free-text-from']; })), 'x-free-text-from must be "awin"');
@@ -365,16 +366,71 @@ test('a deal has no picture, CoffeeDB id, catalogue coffee id, bean, price, disc
     if (seen.has(name)) return;
     seen.add(name);
     for (const [prop, child] of Object.entries(schemas()[name].properties ?? {})) {
-      names.push(prop);
+      // The id of a bag's picture copy (ADR 0122) is the one picture field; a deal still has none of its own.
+      if (!(name === 'DealBag' && prop === 'image_id')) names.push(prop);
       if (child.$ref) walk(child.$ref.split('/').pop());
       if (child.items?.$ref) walk(child.items.$ref.split('/').pop());
     }
   };
   walk('Deals');
-  assert.deepEqual([...seen].sort(), ['AwinCode', 'CalendarDate', 'Deal', 'DealShopName', 'DealShortText', 'DealTitle', 'Deals', 'OfferKind', 'PlacementId']);
+  assert.deepEqual([...seen].sort(), ['AwinCode', 'CalendarDate', 'Deal', 'DealBag', 'DealBrandName', 'DealProductName', 'DealShopName', 'DealShortText', 'DealTitle', 'Deals', 'Id', 'OfferKind', 'PlacementId']);
   for (const name of names) {
     assert.doesNotMatch(name, /(^|_)(count|sum|price|discount|source|cost|rank|ranking|score|rating|raters|url|link|target|href|picture|photo|image|bean|coffee|coffeedb|catalogue|roaster|user|owner|device)(_|$)/, name);
   }
+});
+
+// ---- The bags of a deal (ADR 0122; openapi.yaml 0.60.0) ----
+
+const PLAIN_DEAL = { placement_id: 'awin_123456', offer_kind: 'partner_link', shop_name: 'Shop', title: 'Deal', short_text: 'Text' };
+const BAG = { placement_id: 'awinp_987654321', product_name: 'x'.repeat(100), brand: 'x'.repeat(40), image_id: '01ARZ3NDEKTSV4RRFFQ69G5FAV' };
+
+test('a Deal without bags stays valid; bags is optional and holds at most 12', () => {
+  assert.deepEqual(validate('Deal', PLAIN_DEAL), []);
+  assert.ok(!schemas().Deal.required.includes('bags'));
+  assert.equal(schemas().Deal.properties.bags.maxItems, 12);
+  assert.deepEqual(validate('Deal', { ...PLAIN_DEAL, bags: Array(12).fill(BAG) }), []);
+  assert.notDeepEqual(validate('Deal', { ...PLAIN_DEAL, bags: Array(13).fill(BAG) }), []);
+});
+
+test('DealBag: exactly the four fields, bounded texts, no price, link, target or host', () => {
+  const bag = schemas().DealBag;
+  const fields = ['brand', 'image_id', 'placement_id', 'product_name'];
+  assert.deepEqual(Object.keys(bag.properties).sort(), fields);
+  assert.deepEqual([...bag.required].sort(), fields);
+  assert.equal(bag.additionalProperties, false);
+  assert.equal(bag.properties.placement_id.$ref, '#/components/schemas/PlacementId');
+  assert.equal(bag.properties.image_id.$ref, '#/components/schemas/Id');
+  assert.deepEqual(validate('DealBag', BAG), []);
+  for (const bad of [{ price: 1 }, { url: 'https://shop.example/' }, { target: 'x' }, { host: 'x' }, { product_name: '' }, { product_name: 'x'.repeat(101) }, { brand: 'x'.repeat(41) }, { image_id: 'abc' }]) {
+    assert.notDeepEqual(validate('DealBag', { ...BAG, ...bad }), [], JSON.stringify(bad));
+  }
+});
+
+test('the bag texts are marked awin, response only, in the app contract and not in the admin contract', () => {
+  assert.deepEqual(AWIN_BAG_TEXT.map((f) => f.schema), ['DealProductName', 'DealBrandName']);
+  const table = [...AWIN_TEXT, ...AWIN_BAG_TEXT];
+  for (const { schema, maxLength } of AWIN_BAG_TEXT) {
+    const node = schemas()[schema];
+    assert.deepEqual([node['x-free-text-from'], node.readOnly, node.maxLength], ['awin', true, maxLength], schema);
+    assert.equal(schemas(admin)[schema], undefined, schema);
+  }
+  assert.deepEqual(checkAwinText(app, table), []);
+  assertProblem(checkAwinText(broken((d) => { delete schemas(d).DealBrandName['x-free-text-from']; }), table), 'x-free-text-from must be "awin"');
+  assertProblem(checkAwinText(broken((d) => { schemas(d).DealProductName.maxLength = 200; }), table), 'maxLength must be 100');
+  assert.equal(schemas(admin).DealBag, undefined);
+  assert.equal(admin.paths['/deals/pictures/{image_id}'], undefined);
+  assert.equal(JSON.stringify(admin).includes('awinp_'), false);
+});
+
+test('GET /deals/pictures/{image_id}: behind the token, one id in, a JPEG or 404 out, no body', () => {
+  const op = app.paths['/deals/pictures/{image_id}'].get;
+  assert.deepEqual(Object.keys(app.paths['/deals/pictures/{image_id}']), ['get']);
+  assert.equal(op.operationId, 'getDealPicture');
+  assert.equal(op.security, undefined);
+  assert.equal(op.requestBody, undefined);
+  assert.deepEqual(op.parameters, [{ $ref: '#/components/parameters/ImageIdPath' }]);
+  assert.deepEqual(Object.keys(op.responses).sort(), ['200', '400', '401', '404', '429']);
+  assert.deepEqual(op.responses['200'].content, { 'image/jpeg': { schema: { type: 'string', contentMediaType: 'image/jpeg' } } });
 });
 
 // ---- The admin deal list and removal (M12-T77, ADR 0121 point 5; admin 0.22.0) ----
@@ -410,7 +466,7 @@ test('the redirect target and the deal texts appear in no request and no other r
 
 test('the README names 0.49.0, GET /deals, deals_available and the Awin deals of 0.59.0', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  for (const needle of ['0.49.0', '/deals', 'deals_available', 'DealShopName', '0.59.0', '0.22.0', 'audit/v11', 'x-free-text-from: awin', 'deal_removed']) assert.ok(readme.includes(needle), needle);
+  for (const needle of ['0.49.0', '/deals', 'deals_available', 'DealShopName', '0.59.0', '0.22.0', 'audit/v11', 'x-free-text-from: awin', 'deal_removed', '0.60.0', 'DealBag', '/deals/pictures/{image_id}']) assert.ok(readme.includes(needle), needle);
 });
 
 // ---- Editorial lists (M12-T30, ADR 0081, ADR 0084; openapi.yaml 0.50.0) ----

@@ -2387,17 +2387,6 @@ Order: T85, then T86, T87, T88, then T89, T90, then T92, then T93 (before prod).
 | alone (human) | M12-T91; M12-T92 | feed key; dev deploy and phone check |
 | alone (docs) | M12-T93 | site texts, before prod |
 
-### M12-T85 Contract: deal bags, their pictures and exception (8)
-- status: todo
-- owner: contract-keeper
-- batch: alone (contract)
-- depends: M12-T77
-- implements: ADR 0122 points 2 to 5 and 8
-- acceptance:
-  - `contracts/openapi.yaml`: `DealBag` with exactly `placement_id` (`PlacementId`, `awinp_<digits>`), `product_name` (`DealProductName`, 1 to 100), `brand` (`DealBrandName`, 1 to 40) and `image_id` (the `Id` schema, a server-generated ULID), the two texts `readOnly` with `x-free-text-from: awin`; `Deal.bags` an optional array, at most 12; `GET /deals/pictures/{image_id}` (token; JPEG body; 404 for any id not on a served bag); the descriptions of `Deal`, `/deals` and `/go/{placement_id}` say what ADR 0122 says. No price, link, target or host field. No request field anywhere. The admin contract is unchanged (test).
-  - `contracts/free-text-exceptions.json`: a new entry `awin_bag_text` (exception 8, response, `in_contract`, the two schemas with their limits, `adrs` 0122 and 0121); exception (8) in CLAUDE.md gets the wording of ADR 0122 point 8 in the same pull request. The lead makes the CLAUDE.md edit, as in M12-T77, and the owner sees it in that pull request.
-  - `cd contracts && npm test` passes (lint, register test, a test that the `Deal` without bags stays valid); generated types of backend and iOS regenerate without hand edits.
-
 ### M12-T86 Backend: the feed step of the daily scan
 - status: todo
 - owner: backend-engineer
