@@ -123,6 +123,8 @@ Added 2026-12-19. Nothing is switched on before the answers (M12-T4); the offers
 8. Apple 3.2.2(iii) and 2.5.18 (no ads in widgets or notifications): is "never in a widget, a notification or a Live Activity" enough, and is the feedback screen enough as the way to report an ad?
 9. The coupon-code deal as a written agreement (one page, the owner's M12-T44): may the lawyer look at one before the first deal?
 10. For M13: does a first contact with a roaster by email or phone need prior consent (UWG section 7), or must it go by letter, a contact form the owner fills in, or a personal introduction? (The outreach file holds business data only, ADR 0106.)
+11. Bag shelf (ADR 0122, planned): may we show Roastmarket's product pictures and names from the Awin feed, keep copies on our server and cut out the white background on the phone, under the programme terms and trade mark law?
+12. Bag shelf on the title screen (ADR 0122): is product advertising with pictures there, labelled "Werbung", acceptable for people who switched offers on, also when one tap on the "Deals" row without a confirm sheet switched them on, and is showing products without a price acceptable (PAngV)?
 
 ### B. App Privacy answers and privacy manifest: re-check before the switch is turned on
 
