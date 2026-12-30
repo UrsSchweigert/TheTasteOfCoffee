@@ -53,10 +53,10 @@ final class DealsShelfSlotTests: XCTestCase {
     }
 
     private func appearAndRead(
-        _ model: DealsHomeModel, signedIn: Bool = true, offersOn: Bool = true, firstRun: Bool = false, foreground: Bool = false
+        _ model: DealsHomeModel, signedIn: Bool = true, paid: Bool = false, firstRun: Bool = false, foreground: Bool = false
     ) async {
-        model.appear(isSignedIn: signedIn, offersOn: offersOn, isFirstRun: firstRun)
-        await model.refresh(reader: reader, isSignedIn: signedIn, offersOn: offersOn, isForeground: foreground, pictures: nil)
+        model.appear(isSignedIn: signedIn, isFirstRun: firstRun)
+        await model.refresh(reader: reader, isSignedIn: signedIn, isPaid: paid, isForeground: foreground, pictures: nil)
     }
 
     private func isShelf(_ slot: DealsSlot) -> Bool {
@@ -64,50 +64,57 @@ final class DealsShelfSlotTests: XCTestCase {
         return false
     }
 
-    func testTheShelfNeedsTheSwitchASignInOffersOnDealsAndABag() async {
+    func testTheShelfNeedsTheSwitchASignInDealsAndABagAndNoOffersSwitch() async {
         struct Case {
-            var build = true, signedIn = true, offers = true, available = true, bags = true, firstRun = false
+            var build = true, signedIn = true, available = true, bags = true, firstRun = false, paid = false, off = false
             let expected: String
         }
         let cases = [
             Case(expected: "shelf"),
+            Case(paid: true, expected: "shelf"),
+            Case(off: true, expected: "shelf"),
+            Case(paid: true, off: true, expected: "nothing"),
             Case(build: false, expected: "nothing"),
             Case(signedIn: false, expected: "nothing"),
-            Case(offers: false, expected: "row"),
             Case(available: false, expected: "nothing"),
             Case(bags: false, expected: "row"),
             Case(firstRun: true, expected: "row"),
         ]
         for (index, test) in cases.enumerated() {
             UserDefaults().removePersistentDomain(forName: suite)
+            defaults.set(test.off, forKey: DealsShelfSetting.offKey)
             reader.available = test.available
             reader.deals = .success(test.bags ? bagged : [])
             let model = home(on: test.build)
             // Twice: the first appearance learns that there are bags.
             for _ in 0..<2 {
-                await appearAndRead(model, signedIn: test.signedIn, offersOn: test.offers, firstRun: test.firstRun)
+                await appearAndRead(model, signedIn: test.signedIn, paid: test.paid, firstRun: test.firstRun)
             }
             let slot = isShelf(model.slot) ? "shelf" : "\(model.slot)"
             XCTAssertEqual(slot, test.expected, "case \(index)")
         }
     }
 
-    func testWithOffersOffNothingIsReadFromTheTitleScreen() async {
+    func testASubscriberWhoTurnedTheDealsOffGetsNothingReadAndALapseBringsThemBack() async {
         reader.deals = .success(bagged)
+        DealsShelfSetting.set(shown: false, in: defaults)
         let model = home()
-        await appearAndRead(model, offersOn: false)
-        XCTAssertEqual(model.slot, .row)
+        await appearAndRead(model, paid: true)
+        await appearAndRead(model, paid: true, foreground: true)
+        XCTAssertEqual(model.slot, .nothing)
         XCTAssertEqual(reader.listCalls, 0)
         XCTAssertEqual(reader.pictureCalls, 0)
-    }
 
-    /// Offers switched off in Settings, then the foreground while the title screen is not on view: it has not appeared again.
-    func testOffersTurnedOffAfterTheAppearanceStopTheForegroundRead() async {
-        reader.deals = .success(bagged)
-        let model = home()
-        model.appear(isSignedIn: true, offersOn: true, isFirstRun: false)
-        await model.refresh(reader: reader, isSignedIn: true, offersOn: false, isForeground: true, pictures: nil)
-        XCTAssertEqual(reader.listCalls, 0)
+        // The subscription lapses: the next read sees it, the appearance after that has the shelf.
+        await appearAndRead(model, paid: false)
+        XCTAssertEqual(model.slot, .row)
+        model.appear(isSignedIn: true, isFirstRun: false)
+        XCTAssertTrue(isShelf(model.slot))
+        XCTAssertEqual(reader.listCalls, 1)
+
+        DealsShelfSetting.set(shown: true, in: defaults)
+        model.appear(isSignedIn: true, isFirstRun: false)
+        XCTAssertTrue(isShelf(model.slot))
     }
 
     func testTheFirstReadKeepsTheRowUntilTheNextAppearance() async {
@@ -115,10 +122,8 @@ final class DealsShelfSlotTests: XCTestCase {
         let model = home()
         await appearAndRead(model)
         XCTAssertEqual(model.slot, .row, "nothing was known when the screen appeared")
-        model.appear(isSignedIn: true, offersOn: true, isFirstRun: false)
+        model.appear(isSignedIn: true, isFirstRun: false)
         XCTAssertTrue(isShelf(model.slot))
-        model.appear(isSignedIn: true, offersOn: false, isFirstRun: false)
-        XCTAssertEqual(model.slot, .row, "offers switched off gives the row at the next appearance")
     }
 
     func testWithBagsKnownTheRoomIsReservedAndNoBagsPutTheRowInIt() async {
@@ -127,11 +132,11 @@ final class DealsShelfSlotTests: XCTestCase {
             DealsHomeModel.forgetDay(in: defaults)
             reader.deals = answer
             let model = home()
-            model.appear(isSignedIn: true, offersOn: true, isFirstRun: false)
+            model.appear(isSignedIn: true, isFirstRun: false)
             XCTAssertEqual(model.slot, .loading(DealShelves(deals: [])), "reserved from the first frame")
-            await model.refresh(reader: reader, isSignedIn: true, offersOn: true, isForeground: false, pictures: nil)
+            await model.refresh(reader: reader, isSignedIn: true, isPaid: false, isForeground: false, pictures: nil)
             XCTAssertEqual(model.slot, .rowInShelfSpace(DealShelves(deals: [])))
-            model.appear(isSignedIn: true, offersOn: true, isFirstRun: false)
+            model.appear(isSignedIn: true, isFirstRun: false)
             XCTAssertEqual(model.slot, .row)
         }
     }
@@ -159,14 +164,12 @@ final class DealsShelfSlotTests: XCTestCase {
         await appearAndRead(model)
         XCTAssertFalse(defaults.bool(forKey: DealsHomeModel.hadBagsKey))
         XCTAssertTrue(defaults.bool(forKey: DealsHomeModel.hadHighlightKey))
-        model.appear(isSignedIn: true, offersOn: true, isFirstRun: false)
+        model.appear(isSignedIn: true, isFirstRun: false)
         XCTAssertEqual(model.slot, .shelf(DealShelves(highlight: DealShelf.shelves([month]).highlight)))
-        model.appear(isSignedIn: true, offersOn: false, isFirstRun: false)
-        XCTAssertEqual(model.slot, .row, "offers off shows neither shelf")
 
         // Both had bags; now only the roaster's deal is left: the deals shelf's room stays, empty.
         defaults.set(true, forKey: DealsHomeModel.hadBagsKey)
-        model.appear(isSignedIn: true, offersOn: true, isFirstRun: false)
+        model.appear(isSignedIn: true, isFirstRun: false)
         XCTAssertEqual(model.slot, .shelf(DealShelves(deals: [], highlight: DealShelf.shelves([month]).highlight)))
     }
 

@@ -141,26 +141,21 @@ final class DealsTests: XCTestCase {
     func testTheListIsReadOncePerOpening() async {
         reader.deals = .success([deal(), deal("Not an id")])
         let model = DealsListModel(batcher: nil)
-        await model.load(reader: reader, offers: .on)
-        await model.load(reader: reader, offers: .on)
+        await model.load(reader: reader)
+        await model.load(reader: reader)
         XCTAssertEqual(model.state, .loaded([deal()]))
         XCTAssertEqual(reader.listCalls, 1)
     }
 
-    func testAnEmptyAnswerAFailureAndOffersOff() async {
+    func testAnEmptyAnswerAndAFailure() async {
         let empty = DealsListModel(batcher: nil)
-        await empty.load(reader: reader, offers: .on)
+        await empty.load(reader: reader)
         XCTAssertEqual(empty.state, .empty)
 
         reader.deals = .failure(.server(status: 500))
         let failed = DealsListModel(batcher: nil)
-        await failed.load(reader: reader, offers: .on)
+        await failed.load(reader: reader)
         XCTAssertEqual(failed.state, .failed)
-
-        let off = DealsListModel(batcher: nil)
-        await off.load(reader: reader, offers: .off)
-        XCTAssertEqual(off.state, .empty)
-        XCTAssertEqual(reader.listCalls, 2, "nothing is asked with offers off")
     }
 
     func testOpenShopGoesThroughTheRedirectAndNothingElse() throws {

@@ -184,7 +184,7 @@ final class DealBagTests: XCTestCase {
         reader.deals = [deal("awin_1", validUntil: yesterday), deal("awin_2", validUntil: today)]
         let clock = now
         let model = DealsListModel(batcher: nil, now: { clock })
-        await model.load(reader: reader, offers: .on)
+        await model.load(reader: reader)
         XCTAssertEqual(model.state, .loaded([reader.deals[1]]))
     }
 
@@ -290,7 +290,7 @@ final class DealBagTests: XCTestCase {
         await store.load(Self.imageID(2))
         reader.deals = [deal(bags: [bag(2)])]
         let model = DealsListModel(batcher: nil, pictures: store)
-        await model.load(reader: reader, offers: .on)
+        await model.load(reader: reader)
         XCTAssertNil(store.pictures[Self.imageID(1)])
         XCTAssertNotNil(store.pictures[Self.imageID(2)])
         let files = try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))

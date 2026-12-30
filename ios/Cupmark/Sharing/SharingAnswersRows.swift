@@ -45,6 +45,11 @@ struct SharingAnswersRows: View {
                 .accessibilityIdentifier("settings-sharing-date")
             }
             switchRow(.offers)
+            Text(L10n.consentOffersDealsNote)
+                .font(.footnote)
+                .secondaryText()
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("settings-offers-deals-note")
             OfferCommissionNote(identifier: "settings-offers-note")
             if model.loadFailed {
                 Text(L10n.settingsLoadFailed)

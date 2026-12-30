@@ -226,10 +226,8 @@ extension ShelfScreen {
         )
     }
 
-    /// The tap on the row turns offers on (ADR 0113 point 3); the shelf is there only with offers on already. If the
-    /// answer cannot be saved, the list shows nothing.
+    /// Opening the Deals list changes no offers answer (ADR 0123).
     func openDeals() {
-        _ = try? store.turnOffersOnFromDealsRow()
         rootPath?.wrappedValue.append(DealsRoute())
     }
 

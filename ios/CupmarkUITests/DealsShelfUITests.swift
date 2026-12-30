@@ -35,20 +35,28 @@ final class DealsShelfUITests: XCTestCase {
         XCTAssertTrue(gear.waitForExistence(timeout: 15))
     }
 
-    /// Offers off: the row, no shelf. The tap on the row turns offers on; the next appearance after the read has the shelf.
+    /// The first appearance has the row and reads the deals; the next one has the shelves. The offers switch is off.
     @MainActor
     private func openShelf(_ app: XCUIApplication) {
         XCTAssertTrue(app.buttons["home-add-brew"].waitForExistence(timeout: 30), "the home screen did not appear")
         let row = app.buttons["home-deals"]
         XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app, attempts: 25), "no Deals row")
-        XCTAssertFalse(UITestKit.element("home-deals-shelf", in: app).exists, "a shelf with offers off")
-        XCTAssertFalse(app.buttons["deal-bag"].exists, "a bag with offers off")
         row.tap()
         XCTAssertTrue(UITestKit.element("deals-note", in: app).waitForExistence(timeout: 15))
+        // Below the note on a small phone with large text, where the lazy list has not built it yet.
+        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["deal-open"].firstMatch, in: app, attempts: 12), "no deal with offers off")
         back(app)
-        XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app, attempts: 25), "the row stays while the screen is shown")
-        settingsAndBack(app)
         XCTAssertTrue(UITestKit.scrollToMiddle(app.buttons["deal-bag"].firstMatch, in: app, band: 0.2...0.8, attempts: 25), "no shelf, no bag")
+    }
+
+    @MainActor
+    private func turn(_ identifier: String, to value: String, in app: XCUIApplication) {
+        let toggle = app.switches[identifier]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(toggle, in: app, attempts: 20), identifier)
+        _ = UITestKit.settledFrame(of: toggle)
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let done = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: toggle)
+        XCTAssertEqual(XCTWaiter().wait(for: [done], timeout: 10), .completed)
     }
 
     @MainActor
@@ -68,8 +76,9 @@ final class DealsShelfUITests: XCTestCase {
         XCTAssertFalse(app.buttons["home-deals-head"].exists, "a head above the shelf")
     }
 
+    /// A free person with offers off has the shelves, cannot turn them off and keeps the offers answer.
     @MainActor
-    func testTheShelfStandsWithOffersOnAndOffersOffBringsTheRowBack() throws {
+    func testAFreePersonHasTheShelfWithOffersOffAndCannotTurnItOff() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: arguments)
         openShelf(app)
         assertBagIsWhole(app)
@@ -82,15 +91,35 @@ final class DealsShelfUITests: XCTestCase {
         XCTAssertTrue(UITestKit.element("deal-picture-cutout", in: app).waitForExistence(timeout: 15))
         attachScreenshot("title-deals-shelf", of: app)
         settingsAndBack(app) {
-            let offers = app.switches["settings-sharing-offers"]
-            XCTAssertTrue(UITestKit.scrollUntilHittable(offers, in: app, attempts: 12), "the offers switch")
-            _ = UITestKit.settledFrame(of: offers)
-            offers.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-            let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: offers)
-            XCTAssertEqual(XCTWaiter().wait(for: [off], timeout: 10), .completed)
+            let deals = app.switches["settings-deals"]
+            XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["settings-deals-plans"], in: app, attempts: 20))
+            XCTAssertFalse(deals.isEnabled, "a free person cannot turn the deals off")
+            XCTAssertEqual(deals.value as? String, "1")
+            XCTAssertTrue(deals.label.contains("Werbung"), deals.label)
+            XCTAssertEqual(app.switches["settings-sharing-offers"].value as? String, "0", "opening Deals changed the offers answer")
+            attachScreenshot("settings-deals-free", of: app)
+            app.buttons["settings-deals-plans"].tap()
+            let notNow = app.buttons["paywall-not-now"]
+            XCTAssertTrue(notNow.waitForExistence(timeout: 15), "no plans")
+            notNow.tap()
         }
-        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["home-deals"], in: app, attempts: 25), "no row again")
-        XCTAssertFalse(app.buttons["deal-bag"].exists, "a bag with offers off")
+    }
+
+    @MainActor
+    func testASubscriberTurnsTheDealsOffAndOnAgain() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: arguments + ["-CupmarkUITestEntitlement", "subscribed"])
+        openShelf(app)
+        settingsAndBack(app) {
+            turn("settings-deals", to: "0", in: app)
+            XCTAssertFalse(app.buttons["settings-deals-plans"].exists)
+            attachScreenshot("settings-deals-subscriber", of: app)
+        }
+        XCTAssertFalse(app.buttons["deal-bag"].exists, "a bag while turned off")
+        XCTAssertFalse(UITestKit.scrollUntilHittable(app.buttons["home-deals"], in: app, attempts: 8), "a row while turned off")
+        settingsAndBack(app) {
+            turn("settings-deals", to: "1", in: app)
+        }
+        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["deal-bag"].firstMatch, in: app, attempts: 25), "no shelf again")
     }
 
     @MainActor

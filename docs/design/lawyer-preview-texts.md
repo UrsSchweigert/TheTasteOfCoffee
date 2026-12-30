@@ -42,10 +42,13 @@ The Continue button is always enabled. Fewer than three ticked boxes is local-on
 | Key | English | German |
 | --- | --- | --- |
 | `consent.offers.switch` | Special offers and curated discounts | Sonderangebote und ausgewählte Rabatte |
-| `consent.offers.note` | Offers are marked Werbung (advertising). Mokiva may earn a commission if you buy. This never changes a rating or a ranking. | Angebote sind als Werbung gekennzeichnet. Mokiva kann eine Provision erhalten, wenn du kaufst. Das ändert nie eine Bewertung oder eine Rangliste. |
+| `consent.offers.note` | Offers are marked Werbung (advertising) or Affiliate link. Mokiva may earn a commission if you buy. This never changes a rating or a ranking. | Angebote sind als Werbung oder Affiliate-Link gekennzeichnet. Mokiva kann eine Provision erhalten, wenn du kaufst. Das ändert nie eine Bewertung oder eine Rangliste. |
 | `offers.label.werbung` | Werbung | Werbung |
+| `consent.offers.deals_note` | Deals and Roaster of the month show without this switch. With a subscription you can turn them off in Settings. | Deals und Röster des Monats siehst du auch ohne diesen Schalter. Mit Abo kannst du sie in den Einstellungen ausschalten. |
+| `settings.deals.switch` | Deals and Roaster of the month | Deals und Röster des Monats |
+| `settings.deals.subscription` | You can turn this off with a subscription. | Ausschalten kannst du das mit einem Abo. |
 
-The switch is off and never pre-set. A tap on the Deals row turns it on directly, with no confirm sheet.
+The switch is off and never pre-set. The Deals row, the Deals list and the title screen shelves do not need it and never change it (ADR 0123).
 
 ## Local-only mode and turning a choice on again (ADR 0112)
 

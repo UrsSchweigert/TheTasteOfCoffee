@@ -1585,6 +1585,24 @@
         }
       }
     },
+    "consent.offers.deals_note" : {
+      "comment" : "Under the offers switch: what the switch does not govern.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deals und Röster des Monats siehst du auch ohne diesen Schalter. Mit Abo kannst du sie in den Einstellungen ausschalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deals and Roaster of the month show without this switch. With a subscription you can turn them off in Settings."
+          }
+        }
+      }
+    },
     "contributor.code.label" : {
       "comment" : "Label above the account's contributor code.",
       "extractionState" : "manual",
@@ -11103,6 +11121,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Share Ratings Anonymously"
+          }
+        }
+      }
+    },
+    "settings.deals.subscription" : {
+      "comment" : "Under the disabled switch for a free person; opens the plans.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausschalten kannst du das mit einem Abo."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can turn this off with a subscription."
+          }
+        }
+      }
+    },
+    "settings.deals.switch" : {
+      "comment" : "Settings switch for the deals shelves and list; only a subscriber can turn it off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deals und Röster des Monats"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deals and Roaster of the month"
           }
         }
       }
@@ -23259,6 +23313,24 @@
         }
       }
     },
+    "whats_new.r101.line4" : {
+      "comment" : "What's new, release 101.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deals siehst du jetzt auch ohne den Angebote-Schalter. Mit Abo kannst du sie in den Einstellungen ausschalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deals now show without the offers switch. With a subscription you can turn them off in Settings."
+          }
+        }
+      }
+    },
     "whats_new.r4.line1" : {
       "comment" : "What's new, line 1 of release 4 (M14-T57): the Highlight of the day and the shelf bags get their package look and name again, even while a picture loads.",
       "extractionState" : "manual",
@@ -29296,13 +29368,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Angebote sind als Werbung gekennzeichnet. Mokiva kann eine Provision erhalten, wenn du kaufst. Das ändert nie eine Bewertung oder eine Rangliste."
+            "value" : "Angebote sind als Werbung oder Affiliate-Link gekennzeichnet. Mokiva kann eine Provision erhalten, wenn du kaufst. Das ändert nie eine Bewertung oder eine Rangliste."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Offers are marked Werbung (advertising). Mokiva may earn a commission if you buy. This never changes a rating or a ranking."
+            "value" : "Offers are marked Werbung (advertising) or Affiliate link. Mokiva may earn a commission if you buy. This never changes a rating or a ranking."
           }
         }
       }

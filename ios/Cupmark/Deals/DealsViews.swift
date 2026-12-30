@@ -47,7 +47,6 @@ struct DealsScreen: View {
     let store: AccountStore
     let reader: (any DealsReading)?
     let baseURL: URL?
-    private let previewSwitch: LawyerPreviewConsent
     private let pictures: DealPictures
     @State private var model: DealsListModel
     @State private var openBag: DealShelfItem?
@@ -58,7 +57,6 @@ struct DealsScreen: View {
         self.store = store
         self.reader = client
         self.baseURL = client?.baseURL
-        previewSwitch = home.previewSwitch
         let pictures = home.pictures(reader: client, vision: store.packageVision)
         self.pictures = pictures
         _model = State(initialValue: DealsListModel(batcher: client.map { client in home.batcher(client: client) }, pictures: pictures))
@@ -88,8 +86,7 @@ struct DealsScreen: View {
         .navigationTitle(Text(L10n.dealsTitle))
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            let profile = (try? store.profile()) ?? nil
-            await model.load(reader: reader, offers: OffersState(profile, previewSwitch: previewSwitch))
+            await model.load(reader: reader)
         }
         .sheet(item: $openBag) { item in
             DealBagDetail(item: item, pictures: pictures, locale: locale) {

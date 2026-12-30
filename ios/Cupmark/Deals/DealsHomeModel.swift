@@ -1,8 +1,9 @@
 import Foundation
 import Observation
 
-// The "Deals" row and list (ADR 0121 point 6) and the shelf of bags in its place (ADR 0122 point 7). Both exist only
+// The "Deals" row and list (ADR 0121 point 6) and the shelves of bags in its place (ADR 0122 point 7). All exist only
 // behind the lawyer preview's build switch, for a signed-in person, and only while the server says there are deals.
+// They need no offers switch; a subscriber can turn them off (ADR 0123).
 // Nothing about a deal is kept on the phone, only a yes or no "there were bags" per shelf.
 
 /// What stands where the Deals row is. The shelves that have room are decided with the screen's appearance.
@@ -15,6 +16,32 @@ enum DealsSlot: Equatable {
     case shelf(DealShelves)
     /// Room was reserved and no bags came: the row at its top until the next appearance.
     case rowInShelfSpace(DealShelves)
+}
+
+/// "Deals and Roaster of the month" in Settings (ADR 0123): on for everyone, and only a person with a subscription can
+/// turn it off. Kept on the phone, with the last known yes or no "has paid access" so the title screen can decide as it
+/// appears; after a subscription lapses the deals show again.
+enum DealsShelfSetting {
+    static let offKey = "dealsShelvesOff"
+    static let paidKey = "dealsShelvesPaid"
+
+    static func isTurnedOff(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: offKey)
+    }
+
+    static func isHidden(in defaults: UserDefaults = .standard) -> Bool {
+        isTurnedOff(in: defaults) && defaults.bool(forKey: paidKey)
+    }
+
+    /// The switch, which only a person with paid access can move.
+    static func set(shown: Bool, in defaults: UserDefaults = .standard) {
+        defaults.set(!shown, forKey: offKey)
+        keep(paid: true, in: defaults)
+    }
+
+    static func keep(paid: Bool, in defaults: UserDefaults = .standard) {
+        defaults.set(paid, forKey: paidKey)
+    }
 }
 
 /// The two reads of the deals; a fake in the tests.
@@ -42,6 +69,8 @@ final class DealsHomeModel {
     nonisolated static let readLifetime: TimeInterval = 3_600
 
     private(set) var isRowShown = false
+    /// A subscriber turned the deals off: no shelf, no row, nothing read.
+    private(set) var isHidden = false
     /// Decided when the title screen appears and kept while it is on view: each shelf's room.
     private(set) var reserved = DealShelves()
     /// The deals of the last read; nil before one. Held in memory only; empty after a failed read.
@@ -70,6 +99,9 @@ final class DealsHomeModel {
     }
 
     var slot: DealsSlot {
+        guard !isHidden else {
+            return .nothing
+        }
         guard reserved != DealShelves() else {
             return isRowShown ? .row : .nothing
         }
@@ -84,23 +116,33 @@ final class DealsHomeModel {
 
     /// The title screen appears (start, return, foreground): row or shelf is decided here and nowhere else. On a first
     /// run (no bags and no brews of the person's own) it is the row.
-    func appear(isSignedIn: Bool, offersOn: Bool, isFirstRun: Bool) {
-        isEligible = previewSwitch.isOn && isSignedIn && offersOn && !isFirstRun
+    func appear(isSignedIn: Bool, isFirstRun: Bool) {
+        isEligible = previewSwitch.isOn && isSignedIn && !isFirstRun
+        isHidden = DealsShelfSetting.isHidden(in: defaults)
+        let hasRoom = isEligible && !isHidden
         reserved = DealShelves(
-            deals: isEligible && defaults.bool(forKey: Self.hadBagsKey) ? [] : nil,
-            highlight: isEligible && defaults.bool(forKey: Self.hadHighlightKey) ? [] : nil
+            deals: hasRoom && defaults.bool(forKey: Self.hadBagsKey) ? [] : nil,
+            highlight: hasRoom && defaults.bool(forKey: Self.hadHighlightKey) ? [] : nil
         )
     }
 
     /// After `appear`: the day's status, then `GET /deals` when a shelf is possible: once a start, and again on the
     /// foreground when the answer is over an hour old. It changes what is in the reserved room, never row or shelf.
-    /// `offersOn` is the answer now: the foreground also comes while the screen is not on view, so it may have changed
-    /// since the last appearance, and with offers off nothing is read.
+    /// `isPaid` is the entitlement now: it is kept for the next appearance, and a subscriber who turned the deals off
+    /// gets nothing read.
     func refresh(
-        reader: (any DealsReading)?, isSignedIn: Bool, offersOn: Bool, isForeground: Bool, pictures: DealPictures?
+        reader: (any DealsReading)?, isSignedIn: Bool, isPaid: Bool, isForeground: Bool, pictures: DealPictures?
     ) async {
+        DealsShelfSetting.keep(paid: isPaid, in: defaults)
+        isHidden = DealsShelfSetting.isHidden(in: defaults)
+        guard !isHidden else {
+            reserved = DealShelves()
+            listed = nil
+            readAt = nil
+            return
+        }
         await load(reader: reader, isSignedIn: isSignedIn)
-        guard isEligible, offersOn, let reader else {
+        guard isEligible, let reader else {
             return
         }
         guard isRowShown else {
@@ -200,6 +242,8 @@ final class DealsHomeModel {
         forgetDay(in: defaults)
         defaults.removeObject(forKey: hadBagsKey)
         defaults.removeObject(forKey: hadHighlightKey)
+        defaults.removeObject(forKey: DealsShelfSetting.offKey)
+        defaults.removeObject(forKey: DealsShelfSetting.paidKey)
     }
 
     nonisolated static func forgetDay(in defaults: UserDefaults) {

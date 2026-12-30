@@ -387,6 +387,7 @@ enum L10n {
     static var consentLocalonlyNote: LocalizedStringKey { "consent.localonly.note" }
     static var consentMission: LocalizedStringKey { "consent.mission" }
     static var consentNoteAllThree: LocalizedStringKey { "consent.note.all_three" }
+    static var consentOffersDealsNote: LocalizedStringKey { "consent.offers.deals_note" }
     static var consentOffersNote: LocalizedStringKey { "consent.offers.note" }
     static var consentOffersSwitch: LocalizedStringKey { "consent.offers.switch" }
     static var consentSaveFailed: LocalizedStringKey { "consent.save_failed" }
@@ -1057,6 +1058,8 @@ enum L10n {
     static var settingsConsentSaveFailed: LocalizedStringKey { "settings.consent.save_failed" }
     static var settingsConsentSummary: LocalizedStringKey { "settings.consent.summary" }
     static var settingsConsentToggle: LocalizedStringKey { "settings.consent.toggle" }
+    static var settingsDealsSubscription: LocalizedStringKey { "settings.deals.subscription" }
+    static var settingsDealsSwitch: LocalizedStringKey { "settings.deals.switch" }
     static var settingsFeedbackFooter: LocalizedStringKey { "settings.feedback.footer" }
     static var settingsFeedbackRow: LocalizedStringKey { "settings.feedback.row" }
     static var settingsFreshnessDays: LocalizedStringKey { "settings.freshness.days" }
@@ -1405,6 +1408,7 @@ enum L10n {
     static var whatsNewR101Line1: LocalizedStringKey { "whats_new.r101.line1" }
     static var whatsNewR101Line2: LocalizedStringKey { "whats_new.r101.line2" }
     static var whatsNewR101Line3: LocalizedStringKey { "whats_new.r101.line3" }
+    static var whatsNewR101Line4: LocalizedStringKey { "whats_new.r101.line4" }
     static var whatsNewR11Line1: LocalizedStringKey { "whats_new.r11.line1" }
     static var whatsNewR11Line2: LocalizedStringKey { "whats_new.r11.line2" }
     static var whatsNewR12Line1: LocalizedStringKey { "whats_new.r12.line1" }
