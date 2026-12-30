@@ -87,11 +87,13 @@ final class DealsHomeModel {
 
     /// After `appear`: the day's status, then `GET /deals` when a shelf is possible: once a start, and again on the
     /// foreground when the answer is over an hour old. It changes what is in the reserved room, never row or shelf.
+    /// `offersOn` is the answer now: the foreground also comes while the screen is not on view, so it may have changed
+    /// since the last appearance, and with offers off nothing is read.
     func refresh(
-        reader: (any DealsReading)?, isSignedIn: Bool, isForeground: Bool, pictures: DealPictures?
+        reader: (any DealsReading)?, isSignedIn: Bool, offersOn: Bool, isForeground: Bool, pictures: DealPictures?
     ) async {
         await load(reader: reader, isSignedIn: isSignedIn)
-        guard isEligible, let reader else {
+        guard isEligible, offersOn, let reader else {
             return
         }
         guard isRowShown else {

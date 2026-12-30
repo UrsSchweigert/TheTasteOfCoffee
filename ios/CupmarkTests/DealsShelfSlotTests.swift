@@ -56,7 +56,7 @@ final class DealsShelfSlotTests: XCTestCase {
         _ model: DealsHomeModel, signedIn: Bool = true, offersOn: Bool = true, firstRun: Bool = false, foreground: Bool = false
     ) async {
         model.appear(isSignedIn: signedIn, offersOn: offersOn, isFirstRun: firstRun)
-        await model.refresh(reader: reader, isSignedIn: signedIn, isForeground: foreground, pictures: nil)
+        await model.refresh(reader: reader, isSignedIn: signedIn, offersOn: offersOn, isForeground: foreground, pictures: nil)
     }
 
     private func isShelf(_ slot: DealsSlot) -> Bool {
@@ -101,6 +101,15 @@ final class DealsShelfSlotTests: XCTestCase {
         XCTAssertEqual(reader.pictureCalls, 0)
     }
 
+    /// Offers switched off in Settings, then the foreground while the title screen is not on view: it has not appeared again.
+    func testOffersTurnedOffAfterTheAppearanceStopTheForegroundRead() async {
+        reader.deals = .success(bagged)
+        let model = home()
+        model.appear(isSignedIn: true, offersOn: true, isFirstRun: false)
+        await model.refresh(reader: reader, isSignedIn: true, offersOn: false, isForeground: true, pictures: nil)
+        XCTAssertEqual(reader.listCalls, 0)
+    }
+
     func testTheFirstReadKeepsTheRowUntilTheNextAppearance() async {
         reader.deals = .success(bagged)
         let model = home()
@@ -120,7 +129,7 @@ final class DealsShelfSlotTests: XCTestCase {
             let model = home()
             model.appear(isSignedIn: true, offersOn: true, isFirstRun: false)
             XCTAssertEqual(model.slot, .loading, "reserved from the first frame")
-            await model.refresh(reader: reader, isSignedIn: true, isForeground: false, pictures: nil)
+            await model.refresh(reader: reader, isSignedIn: true, offersOn: true, isForeground: false, pictures: nil)
             XCTAssertEqual(model.slot, .rowInShelfSpace)
             model.appear(isSignedIn: true, offersOn: true, isFirstRun: false)
             XCTAssertEqual(model.slot, .row)

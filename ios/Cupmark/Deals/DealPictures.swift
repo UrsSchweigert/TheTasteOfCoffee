@@ -118,7 +118,14 @@ final class DealPictures {
     @ObservationIgnored private let gate = DealPictureGate(limit: DealPictures.requestLimit)
     @ObservationIgnored private let retryDelay: Duration
 
-    static var cacheDirectory: URL? {
+    /// Deletes the whole folder (sign-out, remove local data, account deletion).
+    nonisolated static func removeCache(at directory: URL? = DealPictures.cacheDirectory) {
+        if let directory {
+            try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    nonisolated static var cacheDirectory: URL? {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
             .appending(path: "DealPictures", directoryHint: .isDirectory)
     }

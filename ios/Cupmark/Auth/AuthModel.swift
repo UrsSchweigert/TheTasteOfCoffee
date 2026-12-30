@@ -79,6 +79,7 @@ final class AuthModel {
     private let forgetEntitlement: @Sendable () -> Void
     /// Deletes the kept looks of CoffeeDB pictures at sign-out (M14-T59).
     private let forgetCatalogueBagLooks: @Sendable () -> Void
+    private let forgetDealPictures: @Sendable () -> Void
     /// Removes the freshness reminders and forgets their setting at sign-out (M12-T26), so no reminder of this account's
     /// bags stays on the phone.
     private let forgetFreshnessReminders: @Sendable () -> Void
@@ -93,6 +94,7 @@ final class AuthModel {
         makeRequest: @escaping @Sendable (HostedUI) throws -> AuthorizationRequest = { try AuthorizationRequest.make(hostedUI: $0) },
         forgetEntitlement: @escaping @Sendable () -> Void = { ServerEntitlementProvider.forgetCachedEntitlement() },
         forgetCatalogueBagLooks: @escaping @Sendable () -> Void = { CatalogueBagLookCache.removeAll() },
+        forgetDealPictures: @escaping @Sendable () -> Void = { DealPictures.removeCache() },
         forgetFreshnessReminders: @escaping @Sendable () -> Void = { FreshnessReminderService.forgetAll() }
     ) {
         self.hostedUI = hostedUI
@@ -101,6 +103,7 @@ final class AuthModel {
         self.makeRequest = makeRequest
         self.forgetEntitlement = forgetEntitlement
         self.forgetCatalogueBagLooks = forgetCatalogueBagLooks
+        self.forgetDealPictures = forgetDealPictures
         self.forgetFreshnessReminders = forgetFreshnessReminders
     }
 
@@ -199,6 +202,7 @@ final class AuthModel {
         await session.signOut()
         forgetEntitlement()
         forgetCatalogueBagLooks()
+        forgetDealPictures()
         forgetFreshnessReminders()
         if phase != .signingIn {
             phase = .signedOut

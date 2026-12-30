@@ -29,6 +29,8 @@ struct AccountLocalData: Sendable {
     let catalogueImages: URL?
     /// The kept looks of CoffeeDB pictures (M14-T59), a folder in Caches, nil when the system has none.
     let catalogueBagLooks: URL?
+    /// The pictures of the deals' bags (ADR 0122), a folder in Caches, nil when the system has none.
+    let dealPictures: URL?
     let exports: ExportFileStore
     /// Forgets the cached entitlement; the app's defaults in the app, a recorder in tests.
     let forgetEntitlement: @Sendable () -> Void
@@ -51,6 +53,7 @@ struct AccountLocalData: Sendable {
         brewPhotos: BrewPhotoFolders = .standard,
         catalogueImages: URL? = CatalogueImageCache.standardDirectory,
         catalogueBagLooks: URL? = CatalogueBagLookCache.standardDirectory,
+        dealPictures: URL? = DealPictures.cacheDirectory,
         exports: ExportFileStore = ExportFileStore(),
         forgetEntitlement: @escaping @Sendable () -> Void = { ServerEntitlementProvider.forgetCachedEntitlement() },
         welcome: WelcomeSetting = .standard,
@@ -65,6 +68,7 @@ struct AccountLocalData: Sendable {
         self.brewPhotos = brewPhotos
         self.catalogueImages = catalogueImages
         self.catalogueBagLooks = catalogueBagLooks
+        self.dealPictures = dealPictures
         self.exports = exports
         self.forgetEntitlement = forgetEntitlement
         self.welcome = welcome
@@ -132,6 +136,7 @@ struct AccountLocalData: Sendable {
         if let catalogueBagLooks {
             try? FileManager.default.removeItem(at: catalogueBagLooks)
         }
+        DealPictures.removeCache(at: dealPictures)
         HighlightKeeper.standard?.remove()
         exports.removeAll()
         forgetEntitlement()

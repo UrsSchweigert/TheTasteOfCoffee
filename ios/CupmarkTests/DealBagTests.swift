@@ -248,6 +248,46 @@ final class DealBagTests: XCTestCase {
         XCTAssertEqual(files, ["\(Self.imageID(2)).jpg"])
     }
 
+    func testSignOutRemoveLocalDataAndAccountDeletionClearTheKeptPictures() async throws {
+        let cache = CatalogueImageCache(directory: folder)
+        let id = try XCTUnwrap(ResourceID(Self.imageID(1)))
+        await cache.store(try photo(), for: id)
+        let local = AccountLocalData(
+            storesDirectory: folder.appending(path: "Stores"),
+            labelPhotos: LabelPhotoFolders(root: folder.appending(path: "Labels")),
+            brewPhotos: BrewPhotoFolders(root: folder.appending(path: "Brews")),
+            catalogueImages: nil, catalogueBagLooks: nil, dealPictures: folder,
+            forgetEntitlement: {}, forgetPlacementEvents: {}, forgetSharingNotice: {}, forgetFreshnessReminders: {}
+        )
+        local.removeCaches()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)), "account deletion")
+
+        final class Count: @unchecked Sendable {
+            var value = 0
+        }
+        let calls = Count()
+        let remover = LocalDataRemover(
+            storesDirectory: folder.appending(path: "Stores"),
+            labelPhotos: LabelPhotoFolders(root: folder.appending(path: "Labels")),
+            brewPhotos: BrewPhotoFolders(root: folder.appending(path: "Brews")),
+            forgetPlacementEvents: {}, forgetSharingNotice: {}, cancelFreshnessReminders: {},
+            forgetDealPictures: { calls.value += 1 }
+        )
+        let account = try XCTUnwrap(AccountID(rawValue: String(repeating: "a", count: 64)))
+        try remover.removeOtherAccounts(keeping: account)
+        XCTAssertEqual(calls.value, 1, "remove local data")
+
+        let auth = AuthModel(
+            hostedUI: try AuthFixtures.devHostedUI(),
+            session: AuthSession(endpoint: FakeTokenEndpoint(), store: FakeCredentialStore()),
+            authenticator: FakeWebAuthenticator(respond: FakeWebAuthenticator.returningCode("code-1")),
+            forgetEntitlement: {}, forgetCatalogueBagLooks: {}, forgetDealPictures: { calls.value += 1 },
+            forgetFreshnessReminders: {}
+        )
+        await auth.signOut()
+        XCTAssertEqual(calls.value, 2, "sign-out")
+    }
+
     func testEventsUseTheDealsIdAndNeverABags() async throws {
         let base = try XCTUnwrap(URL(string: "https://api.cupmark.test"))
         let name = "DealBagTests-\(UUID().uuidString)"

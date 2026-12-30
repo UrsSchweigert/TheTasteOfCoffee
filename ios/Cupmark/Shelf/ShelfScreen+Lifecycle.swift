@@ -194,12 +194,16 @@ extension ShelfScreen {
         }
     }
 
+    /// The offers answer as stored now.
+    var isOffersAnswerOn: Bool {
+        OffersState((try? store.profile()) ?? nil, previewSwitch: deals.previewSwitch) == .on
+    }
+
     /// Row or shelf for this appearance (ADR 0122 point 7), from what the phone holds.
     func decideDeals() {
-        let offers = OffersState((try? store.profile()) ?? nil, previewSwitch: deals.previewSwitch)
         deals.appear(
             isSignedIn: sync?.account != nil,
-            offersOn: offers == .on,
+            offersOn: isOffersAnswerOn,
             isFirstRun: !model.hasLoaded || blocks.contains(.firstBagInvitation)
         )
     }
@@ -208,6 +212,7 @@ extension ShelfScreen {
         await deals.refresh(
             reader: apiClient,
             isSignedIn: sync?.account != nil,
+            offersOn: isOffersAnswerOn,
             isForeground: isForeground,
             pictures: deals.pictures(reader: apiClient, vision: store.packageVision)
         )
