@@ -1,12 +1,15 @@
-// The offers reads and the redirect (ADR 0121 point 4; ADR 0081 points g, h, j).
+// The offers reads, the bag pictures and the redirect (ADR 0121 point 4; ADR 0122
+// points 4 and 5; ADR 0081 points g, h, j).
 // Everything answers its "nothing" while the offers switch is off or unset, and
 // the list is not read then. Nothing here takes or returns a user id.
 import { parseMerchants } from '../awin/config.ts';
 import type { AwinMerchants } from '../awin/config.ts';
+import type { AwinDeal } from '../awin/deal.ts';
 import type { Deal, OffersStatus } from '../generated/contract.ts';
 import { DealPlacementIdSchema } from '../generated/admin.ts';
-import { currentDeals, publicDeal, redirectLocation } from '../offers/deals.ts';
-import type { DealReader } from '../offers/deals.ts';
+import type { AwinPictureReader } from '../images/awin-picture-reader.ts';
+import { currentBags, currentDeals, publicDeal, redirectLocation } from '../offers/deals.ts';
+import type { BagReader, DealReader } from '../offers/deals.ts';
 import type { Repository } from '../repository/index.ts';
 import { empty } from './http.ts';
 import type { ApiResult } from './http.ts';
@@ -15,6 +18,9 @@ export interface OffersDependencies {
   /** True only while the stage's offers switch is exactly `on`; a failed read is off. */
   readonly switchOn: () => Promise<boolean>;
   readonly deals: DealReader;
+  readonly bags: BagReader;
+  /** The copies of the bag pictures; absent without a usable PHOTO_BUCKET (the picture route is 404). */
+  readonly pictures?: AwinPictureReader;
   /** The merchants of AWIN_MERCHANTS; empty when unset or invalid, so the redirect refuses everything. */
   readonly merchants: AwinMerchants;
   readonly counter: Pick<Repository, 'countRedirect'>;
@@ -43,9 +49,10 @@ export function goMerchantsFromEnv(value: string | undefined): AwinMerchants {
   }
 }
 
-async function served(offers: OffersDependencies | undefined, now: Date): Promise<readonly Deal[]> {
+/** The deals that may be served now: none while the switch is off, and then nothing is read. */
+async function served(offers: OffersDependencies | undefined, now: Date): Promise<readonly AwinDeal[]> {
   if (offers === undefined || !(await offers.switchOn())) return [];
-  return (await currentDeals(offers.deals, now)).map(publicDeal);
+  return currentDeals(offers.deals, now);
 }
 
 /** `available` stays false: an offer for one coffee has no source (ADR 0121, parked). */
@@ -53,13 +60,60 @@ export async function offersStatus(offers: OffersDependencies | undefined, now: 
   return { available: false, deals_available: (await served(offers, now)).length > 0 };
 }
 
-export async function listDeals(offers: OffersDependencies | undefined, now: Date): Promise<{ deals: Deal[] }> {
-  return { deals: [...(await served(offers, now))] };
+export interface DealList {
+  readonly body: { readonly deals: readonly Deal[] };
+  readonly error?: string;
+}
+
+/** The current deals with their bags. A bag list that cannot be read leaves the deals as they are. */
+export async function listDeals(offers: OffersDependencies | undefined, now: Date): Promise<DealList> {
+  const deals = await served(offers, now);
+  let bags: Awaited<ReturnType<typeof currentBags>> = new Map();
+  let error: string | undefined;
+  if (offers !== undefined) {
+    try {
+      bags = await currentBags(offers.bags, deals, now);
+    } catch {
+      // The store's error is dropped: only a fixed word is logged.
+      error = 'DealBagsUnread';
+    }
+  }
+  const body = { deals: deals.map((deal) => publicDeal(deal, bags.get(deal.placementId))) };
+  return error === undefined ? { body } : { body, error };
+}
+
+export interface DealPictureOutcome {
+  readonly result: ApiResult;
+  readonly error?: string;
+}
+
+/**
+ * The stored copy of the picture of a bag that GET /deals would answer now;
+ * anything else is 404. Not cacheable over HTTP: the app keeps its own copy
+ * and drops it when the list does.
+ */
+export async function getDealPicture(offers: OffersDependencies | undefined, imageId: string, now: Date): Promise<DealPictureOutcome> {
+  const notFound: DealPictureOutcome = { result: empty(404) };
+  if (offers === undefined) return notFound;
+  const bags = await currentBags(offers.bags, await served(offers, now), now);
+  if (![...bags.values()].some((list) => list.some((bag) => bag.imageId === imageId))) return notFound;
+  if (offers.pictures === undefined) return { result: empty(404), error: 'PhotoBucketNotConfigured' };
+  const bytes = await offers.pictures.get(imageId);
+  if (bytes === undefined) return { result: empty(404), error: 'DealPictureMissing' };
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return { result: empty(500), error: 'DealPictureNotJpeg' };
+  return {
+    result: {
+      statusCode: 200,
+      headers: { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' },
+      body: Buffer.from(bytes).toString('base64'),
+      isBase64Encoded: true,
+    },
+  };
 }
 
 /** The ids of the deals the app can have been shown, for POST /placement_events. */
 export async function currentDealIds(offers: OffersDependencies, now: Date): Promise<ReadonlySet<string>> {
-  return new Set((await served(offers, now)).map((deal) => deal.placement_id));
+  return new Set((await served(offers, now)).map((deal) => deal.placementId));
 }
 
 export interface GoOutcome {
@@ -67,20 +121,36 @@ export interface GoOutcome {
   readonly error?: string;
 }
 
+const BAG_PLACEMENT_ID = /^awinp_[0-9]{1,20}$/;
+
+/** The stored link to follow and the deal whose counter it counts on; undefined for anything that is not current. */
+async function targetOf(offers: OffersDependencies, placementId: string, now: Date): Promise<{ readonly link: string; readonly dealId: string } | undefined> {
+  const isBag = BAG_PLACEMENT_ID.test(placementId);
+  if ((!isBag && !DealPlacementIdSchema.safeParse(placementId).success) || !(await offers.switchOn())) return undefined;
+  const deals = await currentDeals(offers.deals, now);
+  if (!isBag) {
+    const deal = deals.find((entry) => entry.placementId === placementId);
+    return deal === undefined ? undefined : { link: deal.link, dealId: deal.placementId };
+  }
+  const bag = [...(await currentBags(offers.bags, deals, now)).values()].flat().find((entry) => entry.placementId === placementId);
+  return bag === undefined ? undefined : { link: bag.link, dealId: bag.dealId };
+}
+
 /**
- * 302 to the stored link of a current deal, counted up to the daily cap; else
- * 404 with no write. A counter that cannot be written never stops the redirect.
+ * 302 to the stored link of a current deal or bag, counted on the deal up to the
+ * daily cap; else 404 with no write. A counter that cannot be written never
+ * stops the redirect.
  */
 export async function goToPlacement(offers: OffersDependencies | undefined, placementId: string, now: Date): Promise<GoOutcome> {
   const notFound: GoOutcome = { result: empty(404) };
-  if (offers === undefined || !DealPlacementIdSchema.safeParse(placementId).success || !(await offers.switchOn())) return notFound;
-  const deal = (await currentDeals(offers.deals, now)).find((entry) => entry.placementId === placementId);
-  const location = deal === undefined ? undefined : redirectLocation(deal.link, offers.merchants);
-  if (location === undefined) return notFound;
+  if (offers === undefined) return notFound;
+  const target = await targetOf(offers, placementId, now);
+  const location = target === undefined ? undefined : redirectLocation(target.link, offers.merchants);
+  if (target === undefined || location === undefined) return notFound;
   const redirect = empty(302);
   const result = { ...redirect, headers: { ...redirect.headers, location } };
   try {
-    await offers.counter.countRedirect(placementId, offers.dailyCap);
+    await offers.counter.countRedirect(target.dealId, offers.dailyCap);
   } catch {
     // The store's error is dropped: only a fixed word is logged.
     return { result, error: 'RedirectCountFailed' };

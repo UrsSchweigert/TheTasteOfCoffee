@@ -3,16 +3,11 @@
 // versioned; a lifecycle rule (infra) expires what a delete leaves behind.
 import { DeleteObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import type { S3Client } from '@aws-sdk/client-s3';
-import { IdSchema } from '../generated/contract.ts';
+import { awinPictureKey } from './awin-picture-key.ts';
 
-export const AWIN_PICTURE_PREFIX = 'deals/';
 const TIMEOUT_MS = 5_000;
 /** A bucket of this project (CLAUDE.md, invariant 9). */
 const BUCKET = /^cupmark-[a-z0-9.-]{3,55}$/;
-
-export function awinPictureKey(imageId: string): string {
-  return `${AWIN_PICTURE_PREFIX}${IdSchema.parse(imageId)}.jpg`;
-}
 
 export interface AwinPictureStore {
   /** Writes a stripped JPEG under a new id. Throws on any failure. */

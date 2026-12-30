@@ -1,6 +1,7 @@
-// The offers reads (token, free) and the redirect (no token, ADR 0081 point g).
+// The offers reads and the bag pictures (token, free) and the redirect (no token, ADR 0081 point g).
+import { IdSchema } from '../../generated/contract.ts';
 import { json } from '../http.ts';
-import { goToPlacement, listDeals, offersStatus } from '../offers.ts';
+import { getDealPicture, goToPlacement, listDeals, offersStatus } from '../offers.ts';
 import { defaultNow, run } from './kit.ts';
 import type { RouteDef } from './kit.ts';
 import type { PublicRouteDef } from './subscription.ts';
@@ -21,7 +22,20 @@ const offerRoutesTable: RouteDef[] = [
     parameters: {},
     operation: 'listDeals',
     guard: 'bare',
-    handle: ({ deps }) => run(async () => json(200, await listDeals(deps.offers, (deps.now ?? defaultNow)()))),
+    handle: async ({ deps }) => {
+      const { body, error } = await listDeals(deps.offers, (deps.now ?? defaultNow)());
+      return { result: json(200, body), ...(error === undefined ? {} : { error }) };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/deals/pictures/{image_id}',
+    // ImageIdPath: the contract's `Id`.
+    parameters: { image_id: IdSchema },
+    operation: 'getDealPicture',
+    guard: 'bare',
+    // As above: the user is not read, stored or logged.
+    handle: ({ params, deps }) => getDealPicture(deps.offers, params.image_id ?? '', (deps.now ?? defaultNow)()),
   },
 ];
 
