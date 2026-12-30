@@ -424,6 +424,7 @@ final class APITypesTests: XCTestCase {
         let offerPlain = API.Offer(placementId: "roaster_two", offerKind: .ownShopLink, source: .coffeedb)
         let beanOffers = API.BeanOffers(offers: [offerWithCode, offerPlain])
         // Deals (ADR 0121): one deal with every optional set, one without.
+        let dealBag = API.DealBag(placementId: "awinp_1", productName: "Example coffee", brand: "Example brand", imageId: id(2))
         let dealFull = API.Deal(
             placementId: "roaster_one",
             offerKind: .couponCode,
@@ -431,7 +432,8 @@ final class APITypesTests: XCTestCase {
             validUntil: API.CalendarDate(year: 2026, month: 12, day: 31),
             shopName: "Example shop",
             title: "Example deal",
-            shortText: "Example short text."
+            shortText: "Example short text.",
+            bags: [dealBag]
         )
         let dealPlain = API.Deal(placementId: "roaster_two", offerKind: .partnerLink, shopName: "Other shop", title: "Other deal", shortText: "Other text.")
         let deals = API.Deals(deals: [dealFull, dealPlain])
@@ -542,6 +544,7 @@ final class APITypesTests: XCTestCase {
         all.append(editorialListPage)
         all.append(editorialListCoffees)
         all.append(deals)
+        all.append(dealBag)
         all.append(dealFull)
         all.append(dealPlain)
         all.append(shelfCommunity)
@@ -673,7 +676,7 @@ final class APITypesTests: XCTestCase {
             API.MethodOverall.self, API.Community.self, API.RankingItem.self, API.RankingPage.self,
             API.ShelfCommunityItem.self, API.ShelfCommunity.self,
             API.Offer.self, API.BeanOffers.self, API.OffersStatus.self,
-            API.Deal.self, API.Deals.self,
+            API.DealBag.self, API.Deal.self, API.Deals.self,
             API.EditorialList.self, API.EditorialListPage.self, API.EditorialListCoffees.self,
             API.RatioRange.self, API.TemperatureRange.self, API.GrindRange.self, API.BrewTimeRange.self, API.TopRecipes.self,
             API.FeedbackRequest.self, API.PlacementEventItem.self, API.PlacementEventsRequest.self,

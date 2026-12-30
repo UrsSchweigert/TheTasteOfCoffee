@@ -3706,6 +3706,24 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
   "DealShopName": {},
   "DealTitle": {},
   "DealShortText": {},
+  "DealProductName": {},
+  "DealBrandName": {},
+  "DealBag": {
+    "properties": {
+      "placement_id": {
+        "ref": "PlacementId"
+      },
+      "product_name": {
+        "ref": "DealProductName"
+      },
+      "brand": {
+        "ref": "DealBrandName"
+      },
+      "image_id": {
+        "ref": "Id"
+      }
+    }
+  },
   "AwinCode": {},
   "Deal": {
     "properties": {
@@ -3729,6 +3747,11 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "short_text": {
         "ref": "DealShortText"
+      },
+      "bags": {
+        "items": {
+          "ref": "DealBag"
+        }
       }
     }
   },

@@ -82,6 +82,20 @@ export type DealTitle = z.infer<typeof DealTitleSchema>;
 export const DealShortTextSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 500, { error: 'Too long' });
 export type DealShortText = z.infer<typeof DealShortTextSchema>;
 
+export const DealProductNameSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 100, { error: 'Too long' });
+export type DealProductName = z.infer<typeof DealProductNameSchema>;
+
+export const DealBrandNameSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 40, { error: 'Too long' });
+export type DealBrandName = z.infer<typeof DealBrandNameSchema>;
+
+export const DealBagSchema = z.strictObject({
+  placement_id: PlacementIdSchema,
+  product_name: DealProductNameSchema,
+  brand: DealBrandNameSchema,
+  image_id: IdSchema,
+});
+export type DealBag = z.infer<typeof DealBagSchema>;
+
 export const AwinCodeSchema = z.string().regex(new RegExp('^[A-Z0-9]{4,20}$', 'u')).refine((value) => codePointLength(value) >= 4, { error: 'Too short' }).refine((value) => codePointLength(value) <= 20, { error: 'Too long' });
 export type AwinCode = z.infer<typeof AwinCodeSchema>;
 
@@ -93,6 +107,7 @@ export const DealSchema = z.strictObject({
   shop_name: DealShopNameSchema,
   title: DealTitleSchema,
   short_text: DealShortTextSchema,
+  bags: z.array(DealBagSchema).max(12).optional(),
 });
 export type Deal = z.infer<typeof DealSchema>;
 
@@ -1425,6 +1440,9 @@ export const componentSchemas = {
   DealShopName: DealShopNameSchema,
   DealTitle: DealTitleSchema,
   DealShortText: DealShortTextSchema,
+  DealProductName: DealProductNameSchema,
+  DealBrandName: DealBrandNameSchema,
+  DealBag: DealBagSchema,
   AwinCode: AwinCodeSchema,
   Deal: DealSchema,
   Deals: DealsSchema,

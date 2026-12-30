@@ -398,6 +398,35 @@
       "visible_to": "People who switched offers on or opened the Deals list; never typed by anyone here, never accepted from any client, never in an aggregate"
     },
     {
+      "id": "awin_bag_text",
+      "adrs": [
+        "0122",
+        "0121"
+      ],
+      "exception_number": 8,
+      "direction": "response",
+      "status": "in_contract",
+      "subject": "The product name and brand of each bag of a deal as written in the merchant's Awin product feed, read by the daily scan (GET /deals)",
+      "limit": {
+        "max_characters": 100,
+        "note": "Product name at most 100, brand at most 40 characters (longer text is cut at a word); response only, marked x-free-text-from: awin on DealProductName and DealBrandName (ADR 0122)."
+      },
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/DealProductName",
+          "max_length": 100
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/DealBrandName",
+          "max_length": 40
+        }
+      ],
+      "files": [],
+      "visible_to": "People who switched offers on or opened the Deals list; shown only, never typed by anyone here, never accepted from any client, never in an aggregate"
+    },
+    {
       "id": "awin_deal_text_admin_view",
       "adrs": [
         "0121",

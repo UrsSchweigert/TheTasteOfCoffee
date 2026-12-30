@@ -37,6 +37,8 @@ async function newShelf(h: Harness, sub = ALICE_SUB): Promise<string> {
 const CONTRACT_ONLY_PATHS: string[] = [
   // In the contract (0.48.0) but not served: an offer for one coffee has no source (ADR 0121).
   '/beans/{bean_id}/offers',
+  // ADR 0122: contract only until its handler exists.
+  '/deals/pictures/{image_id}',
 ];
 
 describe('routes', () => {

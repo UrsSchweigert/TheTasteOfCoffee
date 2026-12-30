@@ -97,6 +97,14 @@ export const AWIN_TEXT = [
   { schema: 'DealShortText', minLength: 1, maxLength: 500 },
   { schema: 'AwinCode', minLength: 4, maxLength: 20, pattern: '^[A-Z0-9]{4,20}$' },
 ];
+/**
+ * The product name and brand of a deal's bag (ADR 0122, since 0.60.0): the same exception and marker, from the
+ * merchant's Awin product feed. In the app contract only; the admin page shows no bags.
+ */
+export const AWIN_BAG_TEXT = [
+  { schema: 'DealProductName', minLength: 1, maxLength: 100 },
+  { schema: 'DealBrandName', minLength: 1, maxLength: 40 },
+];
 /** The pinned field of operator or Awin text at this pointer, if the source is one of the two. */
 const markedTextField = (source, pointer) => {
   const table = source === OPERATOR_SOURCE ? OPERATOR_TEXT : source === AWIN_SOURCE ? AWIN_TEXT : [];
@@ -2760,7 +2768,7 @@ export function checkOpenApi(doc, context) {
     ...checkFeedbackText(doc),
     ...checkCuratedText(doc),
     ...checkOperatorText(doc),
-    ...checkAwinText(doc),
+    ...checkAwinText(doc, [...AWIN_TEXT, ...AWIN_BAG_TEXT]),
     ...checkBrewQuestion(doc),
     ...checkBrewMemory(doc),
     ...checkCoachRating(doc),

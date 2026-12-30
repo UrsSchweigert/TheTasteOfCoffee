@@ -95,7 +95,9 @@ for (const [path, item] of Object.entries(contract.paths)) {
 const NOT_SERVED_HERE = (path: string): boolean =>
   path === '/health' ||
   // In the contract (0.48.0) but not served: an offer for one coffee has no source (ADR 0121).
-  path === '/beans/{bean_id}/offers';
+  path === '/beans/{bean_id}/offers' ||
+  // ADR 0122: contract only until its handler exists.
+  path === '/deals/pictures/{image_id}';
 
 describe('the app route table against contracts/openapi.yaml', () => {
   const served = new Map<string, PathRoute & { readonly operation: string; readonly guard?: InputGuard | undefined; readonly paid?: true }>();
