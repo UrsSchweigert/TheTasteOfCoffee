@@ -48,6 +48,8 @@ export const ALLOWED_HOSTS = new Set([
   'www.awin1.com',
   // Awin's publisher API, called by the daily scan of deals (ADR 0121 point 1).
   'api.awin.com',
+  // Awin's product feed, downloaded by the daily scan for the deal bags (ADR 0122 point 1).
+  'productdata.awin.com',
   'amazonaws.com',
   'amazoncognito.com',
   'cloudfront.net',
