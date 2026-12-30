@@ -42,6 +42,8 @@ enum Theme {
     /// of the title screen and on the calm dark pill, and the title bar's text. The marble is dark in
     /// both appearances, so this does not follow the appearance (M2-T59).
     static let cream = Color("Cream")
+    /// The white card behind a product photo that could not be cut out: the photos are on white.
+    static let pictureCard = Color.white
     /// Dark espresso (`#2A1810`, the same in both appearances): text on the amber pill and on the
     /// bag labels, and the opaque plate and title bar that cream text sits on (M2-T59).
     static let espresso = Color("Espresso")

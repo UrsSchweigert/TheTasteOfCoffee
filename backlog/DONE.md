@@ -10436,6 +10436,21 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - acceptance:
   - Unit tests for the comparison; the list's UI tests pass; a What's new entry.
 
+### M12-T89 iOS: the bags in the Deals list
+- status: done
+- owner: ios-engineer
+- batch: ios-bagshelf
+- depends: M12-T85, M12-T82
+- implements: ADR 0122 points 2, 3, 5 and 6
+- acceptance:
+  - A deal with bags shows them on a shelf of `TitleShelfBack`, `TitleShelfFront` and `TitleBagShadow` (reuse the existing shelf board); a deal without bags looks as today (model tests).
+  - A tap on a bag opens a sheet: "Werbung", product name, brand (verbatim, no markdown, no links), the deal's title, code with "Copy code" if any, "Valid until", the commission note and "Open product", which opens `/go/<bag placement_id>` with `openURL`. No price, no text input.
+  - Pictures come only from our API (a test on the requested host); they are cut out on the phone with the existing bag-look maker, else drawn as a white card; kept in the caches folder by image id and removed when no longer listed; a failed picture shows the placeholder bag with name and brand.
+  - A deal whose "Valid until" day has passed is not shown.
+  - Placement events use the deal's `awin_` id only: `shown` when a deal's card or shelf comes on screen, `tapped` on "Open product" (as "Open shop"); opening the detail records no `tapped`; no `awinp_` id reaches the batcher (test).
+  - VoiceOver reads "Werbung", brand and name per bag; accessibility and colour audits pass at the largest text size. Strings en and de (du). What's new entry. `scripts/check-no-free-text.sh` and `scripts/offer-card-label.test.mjs` pass. UI test with faked deals and pictures; unit tests and the smoke set pass.
+  - done (2026-12-30): bags in the Deals list (`ios/Cupmark/Deals/`, `APIClient.dealPicture`, at most three picture reads at a time, one retry on 429 or 5xx, 404 final); tests `CupmarkTests/DealBagTests.swift` and `CupmarkUITests/DealBagUITests.swift`. What's new release 100. The server does not serve bags yet; the phone check is M12-T92.
+
 ### M12-T85 Contract: deal bags, their pictures and exception (8)
 - status: done
 - owner: contract-keeper

@@ -526,6 +526,11 @@ final class APIClient: Sendable {
         return try decode(API.Deals.self, from: data)
     }
 
+    /// `GET /deals/pictures/{image_id}`: our copy of a bag's picture, a JPEG (ADR 0122).
+    func dealPicture(_ imageID: ResourceID) async throws -> Data {
+        try await send(.getDealPicture, path: ["image_id": imageID])
+    }
+
     /// `POST /placement_events`: a batch of at most 20 anonymous placement events (ADR 0043). The
     /// token is for the server's rate limit only; the counter stores no user. Answers 204.
     func postPlacementEvents(_ request: API.PlacementEventsRequest) async throws {
@@ -920,7 +925,7 @@ final class APIClient: Sendable {
         var request = URLRequest(url: url)
         request.httpMethod = endpoint.method.rawValue
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        if endpoint == .getCataloguePicture || endpoint == .getTutorialPicture {
+        if endpoint == .getCataloguePicture || endpoint == .getTutorialPicture || endpoint == .getDealPicture {
             // Pictures are decoration: none is loaded in Low Data Mode (ADR 0072 point 2).
             request.allowsConstrainedNetworkAccess = false
             // A slow picture shows the placeholder after 8 seconds (ADR 0072 point 5).

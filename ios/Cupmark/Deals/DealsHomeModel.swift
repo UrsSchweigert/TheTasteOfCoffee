@@ -30,6 +30,7 @@ final class DealsHomeModel {
     @ObservationIgnored private let consent: @MainActor () -> PlacementCountingConsent
     @ObservationIgnored private var isAsking = false
     @ObservationIgnored private var keptBatcher: PlacementEventBatcher?
+    @ObservationIgnored private var keptPictures: DealPictures?
 
     init(
         previewSwitch: LawyerPreviewConsent = .live,
@@ -69,6 +70,16 @@ final class DealsHomeModel {
         } catch {
             keep(false, day: today)
         }
+    }
+
+    /// The bags' pictures, made once and shared by the list and the title screen.
+    func pictures(reader: (any DealPictureReading)?, vision: PackageVision) -> DealPictures {
+        if let keptPictures {
+            return keptPictures
+        }
+        let made = DealPictures(reader: reader, vision: vision)
+        keptPictures = made
+        return made
     }
 
     /// The batcher of placement events, made once; it records nothing without the counting consent.

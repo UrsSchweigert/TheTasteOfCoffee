@@ -2412,20 +2412,6 @@ Order: T85, then T86, T87, T88, then T89, T90, then T92, then T93 (before prod).
   - A lifecycle rule expires noncurrent versions under `deals/` after 1 day.
   - No new resource type and no fixed fee; `cdk synth` and `npm test` pass; docs/05 updated. Not deployed.
 
-### M12-T89 iOS: the bags in the Deals list
-- status: todo
-- owner: ios-engineer
-- batch: ios-bagshelf
-- depends: M12-T85, M12-T82
-- implements: ADR 0122 points 2, 3, 5 and 6
-- acceptance:
-  - A deal with bags shows them on a shelf of `TitleShelfBack`, `TitleShelfFront` and `TitleBagShadow` (reuse the existing shelf board); a deal without bags looks as today (model tests).
-  - A tap on a bag opens a sheet: "Werbung", product name, brand (verbatim, no markdown, no links), the deal's title, code with "Copy code" if any, "Valid until", the commission note and "Open product", which opens `/go/<bag placement_id>` with `openURL`. No price, no text input.
-  - Pictures come only from our API (a test on the requested host); they are cut out on the phone with the existing bag-look maker, else drawn as a white card; kept in the caches folder by image id and removed when no longer listed; a failed picture shows the placeholder bag with name and brand.
-  - A deal whose "Valid until" day has passed is not shown.
-  - Placement events use the deal's `awin_` id only: `shown` when a deal's card or shelf comes on screen, `tapped` on "Open product" (as "Open shop"); opening the detail records no `tapped`; no `awinp_` id reaches the batcher (test).
-  - VoiceOver reads "Werbung", brand and name per bag; accessibility and colour audits pass at the largest text size. Strings en and de (du). What's new entry. `scripts/check-no-free-text.sh` and `scripts/offer-card-label.test.mjs` pass. UI test with faked deals and pictures; unit tests and the smoke set pass.
-
 ### M12-T90 iOS: the deals shelf on the title screen
 - status: todo
 - owner: ios-engineer

@@ -48,7 +48,9 @@ struct DealsScreen: View {
     let reader: (any DealsReading)?
     let baseURL: URL?
     private let previewSwitch: LawyerPreviewConsent
+    private let pictures: DealPictures
     @State private var model: DealsListModel
+    @State private var openBag: DealShelfItem?
     @Environment(\.openURL) private var openURL
     @Environment(\.locale) private var locale
 
@@ -57,18 +59,31 @@ struct DealsScreen: View {
         self.reader = client
         self.baseURL = client?.baseURL
         previewSwitch = home.previewSwitch
-        _model = State(initialValue: DealsListModel(batcher: client.map { client in home.batcher(client: client) }))
+        let pictures = home.pictures(reader: client, vision: store.packageVision)
+        self.pictures = pictures
+        _model = State(initialValue: DealsListModel(batcher: client.map { client in home.batcher(client: client) }, pictures: pictures))
     }
 
     var body: some View {
+        GeometryReader { proxy in
+            list(
+                columnWidth: proxy.size.width - 2 * HomeColumn.inset,
+                screenHeight: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
+            )
+        }
+    }
+
+    private func list(columnWidth: CGFloat, screenHeight: CGFloat) -> some View {
         List {
             Section {
                 OfferCommissionNote(identifier: "deals-note")
             }
             .cardRow()
-            content
+            content(columnWidth: columnWidth, screenHeight: screenHeight)
         }
         .listSectionSpacing(.compact)
+        // The column of the title screen, so the shelf's width is known.
+        .contentMargins(.horizontal, HomeColumn.inset, for: .scrollContent)
         .marbleScreen()
         .navigationTitle(Text(L10n.dealsTitle))
         .navigationBarTitleDisplayMode(.inline)
@@ -76,10 +91,17 @@ struct DealsScreen: View {
             let profile = (try? store.profile()) ?? nil
             await model.load(reader: reader, offers: OffersState(profile, previewSwitch: previewSwitch))
         }
+        .sheet(item: $openBag) { item in
+            DealBagDetail(item: item, pictures: pictures, locale: locale) {
+                if let url = model.tappedProduct(item, baseURL: baseURL) {
+                    openURL(url)
+                }
+            }
+        }
     }
 
     @ViewBuilder
-    private var content: some View {
+    private func content(columnWidth: CGFloat, screenHeight: CGFloat) -> some View {
         switch model.state {
         case .idle, .loading:
             Section {
@@ -103,8 +125,23 @@ struct DealsScreen: View {
                     .onAppear {
                         model.shown(deal)
                     }
+                    .cardRow()
+                    let bags = DealShelf.bags(of: deal)
+                    if !bags.isEmpty {
+                        DealBagShelf(
+                            items: bags,
+                            columnWidth: columnWidth,
+                            screenHeight: screenHeight,
+                            bagsPerBoard: HomeShelfBoardLayout.highlightBagsPerBoard,
+                            showsNames: true,
+                            pictures: pictures,
+                            sideInset: 0,
+                            shown: { _ in model.shown(deal) },
+                            open: { openBag = $0 }
+                        )
+                        .marbleRow(horizontal: 0, top: HomeColumn.itemGap, bottom: 0)
+                    }
                 }
-                .cardRow()
             }
         }
     }
@@ -127,7 +164,6 @@ struct DealCard: View {
     let deal: API.Deal
     let locale: Locale
     let onOpen: () -> Void
-    @State private var isCopied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -145,15 +181,7 @@ struct DealCard: View {
                     .foregroundStyle(Theme.textPrimary)
                     .accessibilityIdentifier("deal-text")
             }
-            if let code = deal.code {
-                codeRows(code)
-            }
-            if let validUntil = deal.validUntil {
-                Text(verbatim: L10n.dealsValidUntil(validUntil.formatted(locale: locale)))
-                    .font(.footnote)
-                    .secondaryText()
-                    .accessibilityIdentifier("deal-valid")
-            }
+            DealTerms(deal: deal, locale: locale)
             Button(action: onOpen) {
                 Text(L10n.dealsOpenShop)
                     .frame(maxWidth: .infinity)
@@ -166,6 +194,25 @@ struct DealCard: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .offerCard(.dealsEntry)
+    }
+}
+
+/// The code with "Copy code", if any, and "Valid until", if any: the same on a deal's card and in a bag's detail.
+struct DealTerms: View {
+    let deal: API.Deal
+    let locale: Locale
+    @State private var isCopied = false
+
+    var body: some View {
+        if let code = deal.code {
+            codeRows(code)
+        }
+        if let validUntil = deal.validUntil {
+            Text(verbatim: L10n.dealsValidUntil(validUntil.formatted(locale: locale)))
+                .font(.footnote)
+                .secondaryText()
+                .accessibilityIdentifier("deal-valid")
+        }
     }
 
     @ViewBuilder

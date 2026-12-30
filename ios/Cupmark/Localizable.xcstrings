@@ -2701,6 +2701,42 @@
         }
       }
     },
+    "deals.bag.close" : {
+      "comment" : "Closes the detail of a bag of a deal (ADR 0122).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "deals.bag.spoken %@ %@" : {
+      "comment" : "What VoiceOver reads for a bag on the deals shelf: the advertising label, the brand, the product name (ADR 0122).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werbung, %1$@, %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werbung, %1$@, %2$@"
+          }
+        }
+      }
+    },
     "deals.code" : {
       "comment" : "The Deals row and list (ADR 0121).",
       "extractionState" : "manual",
@@ -2847,6 +2883,42 @@
     },
     "deals.open_shop.hint" : {
       "comment" : "The Deals row and list (ADR 0121).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet den Shop in Safari"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the shop in Safari"
+          }
+        }
+      }
+    },
+    "deals.product.open" : {
+      "comment" : "The button in the detail of a bag that opens the product in the shop (ADR 0122).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Produkt öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open product"
+          }
+        }
+      }
+    },
+    "deals.product.open.hint" : {
+      "comment" : "The hint of the button Open product (ADR 0122).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -22985,6 +23057,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "About"
+          }
+        }
+      }
+    },
+    "whats_new.r100.line1" : {
+      "comment" : "What's new.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angebote zeigen jetzt die Tüten auf einem Holzregal. Tippe auf eine Tüte für Details und um das Produkt zu öffnen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deals now show the bags on offer on a wooden shelf. Tap a bag for details and to open the product."
+          }
+        }
+      }
+    },
+    "whats_new.r100.line2" : {
+      "comment" : "What's new.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sind Angebote an, kann ein Regal mit diesen Tüten, als Werbung gekennzeichnet, auf dem Startbildschirm stehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With offers on, a shelf of these bags, marked Werbung, can stand on the start screen."
           }
         }
       }
