@@ -1,6 +1,7 @@
 // One run of the daily Awin scan (ADR 0121 points 1 to 4): switch,
-// settings, token, read, check, one write of the whole list. A failed run
-// writes nothing and throws. Log lines hold fixed words and counts only: never
+// settings, token, read, check, one write of the whole list, then the bags of
+// the deals (bags.ts). A run that fails before that write writes nothing; a
+// failed feed leaves the deals written and the last bags. Both throw. Log lines hold fixed words and counts only: never
 // the token, a text, a code or an address.
 import type { SwitchReading } from '../coffeedb/switch.ts';
 import { DealDropReasonSchema } from '../generated/admin.ts';
@@ -9,6 +10,7 @@ import type { Fetch } from '../openfoodfacts/fetching.ts';
 import type { AwinDealStore } from '../repository/awin-deal-store.ts';
 import { fetchPromotions } from './client.ts';
 import { parseMerchants, parsePublisherId } from './config.ts';
+import type { AwinFeedStep } from './bags.ts';
 import { dealFromItem } from './deal.ts';
 import type { AwinDeal, DealContext } from './deal.ts';
 import { AwinScanError } from './errors.ts';
@@ -70,6 +72,8 @@ export interface AwinScanRun {
   readonly now: () => Date;
   readonly log: (line: object) => void;
   readonly timeoutMs?: number;
+  /** The bags of the deals (ADR 0122), run after the deals were written. */
+  readonly feed?: AwinFeedStep;
 }
 
 export async function runAwinScan(run: AwinScanRun): Promise<AwinScanLogLine> {
@@ -97,11 +101,14 @@ export async function runAwinScan(run: AwinScanRun): Promise<AwinScanLogLine> {
     // The store's error is dropped: it may quote the item.
     throw new AwinScanError('store');
   }
-  return done({
+  const line = done({
     operation: 'awin-scan',
     outcome: 'done',
     published: checked.deals.length,
     repaired: checked.repaired,
     dropped: Object.fromEntries(checked.dropped.map(({ reason, count }) => [reason, count])),
   });
+  // After the deals: whatever the feed does, they are already written.
+  await run.feed?.({ deals: checked.deals, merchants, publisherId, now: at });
+  return line;
 }

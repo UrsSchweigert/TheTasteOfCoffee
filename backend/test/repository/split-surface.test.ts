@@ -202,6 +202,7 @@ const INDEX_EXPORTS: readonly string[] = [
   'auditLogKey',
   'auditLogPartition',
   'auditOnceKey',
+  'awinBagsKey',
   'awinDealListKey',
   'awinRemovedDealsKey',
   'barcodeKey',

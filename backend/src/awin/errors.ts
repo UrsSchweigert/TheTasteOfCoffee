@@ -16,6 +16,20 @@ export type AwinScanFailure =
   | 'status'
   | 'bad_body'
   | 'store'
+  | 'feed_id'
+  | 'picture_hosts'
+  | 'photo_bucket'
+  | 'feed_key_unreadable'
+  | 'feed_key_invalid'
+  | 'feed_network'
+  | 'feed_timeout'
+  | 'feed_redirect'
+  | 'feed_status'
+  | 'feed_too_large'
+  | 'feed_body'
+  | 'feed_columns'
+  | 'picture_store'
+  | 'picture_delete'
   | 'unexpected';
 
 export class AwinScanError extends Error {

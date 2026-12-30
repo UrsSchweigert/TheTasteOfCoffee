@@ -2387,23 +2387,6 @@ Order: T85, then T86, T87, T88, then T89, T90, then T92, then T93 (before prod).
 | alone (human) | M12-T91; M12-T92 | feed key; dev deploy and phone check |
 | alone (docs) | M12-T93 | site texts, before prod |
 
-### M12-T86 Backend: the feed step of the daily scan
-- status: todo
-- owner: backend-engineer
-- batch: alone (backend, store)
-- depends: M12-T85, M12-T78
-- implements: ADR 0122 points 1, 3, 4 and 9
-- acceptance:
-  - Before the 36 are chosen, removed deals (read from `AWIN_DEALS` / `REMOVED`), ended and not yet started deals are left out (test: a removed and an ended deal take no places).
-  - A product belongs to one deal only, the oldest running deal that names its brand (table test: two deals naming one brand give its products to the older only; with the older removed or ended, the next run gives them to the newer).
-  - No redirect of the feed download is followed (test: a 3xx fails the step, and no second request is made).
-  - Pure functions, table tests with made-up products: the CSV reader (quotes, commas and line breaks in fields, missing column fails the step); the candidate filter (four categories, stock, sale, required fields); brand matching ("MilleSoli" finds "Mille Soli", "Tre Forze!" finds "Tre Forze", "Kaffee Braun" in its title; a short brand inside a word does not match; "ausgenommen" gives none; a title without brand gives none); the choice (12 per deal, 36 in all, taking turns, one per picture, the same input in any order gives the same output).
-  - The link keeps to the merchant's shop hosts, drops `channable`, refuses `clickref`, and is `cread.php` as in ADR 0121 (test).
-  - Pictures: only the listed picture host, `https`, no redirect, JPEG, at most 500 KB, metadata stripped; a failed picture leaves that bag out; an unchanged address is not downloaded again; unlisted copies are deleted.
-  - The bag list is one item `AWIN_DEALS` / `BAGS`, written after the deal list. Missing key or feed id: deals are written, no bags, one log line. A feed that fails, is over 5 MB packed or 30 MB unpacked: the last bag list stays, the run fails after the deals were written.
-  - No test or log output holds the feed key, the feed address, a product name or a link (test with a marker key). The offers switch off: no parameter read, no call.
-  - `npm test` passes in `backend/`.
-
 ### M12-T87 Backend: serve the bags, their pictures and their links
 - status: todo
 - owner: backend-engineer
