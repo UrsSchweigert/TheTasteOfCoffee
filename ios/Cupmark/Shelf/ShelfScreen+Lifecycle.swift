@@ -37,6 +37,7 @@ extension ShelfScreen {
             offerWelcomeIfDue()
             askForConfirmationIfDue()
             offerWhatsNewIfDue()
+            decideDeals()
             // The nearby strips know the entitlement before they read the CoffeeDB lists.
             Task {
                 await startNearby()
@@ -80,10 +81,11 @@ extension ShelfScreen {
             await checkExploreSection()
             screen.gate.report(.lookup, .ready)
         }
-        // The "Deals" row (ADR 0121): asked at most once a day, only with the build switch on.
+        // The "Deals" row or shelf (ADR 0121, ADR 0122), only with the build switch on: which of the two is decided as
+        // the screen appears, then the server is asked.
         .task(id: sync?.account) {
-            await deals.load(reader: apiClient, isSignedIn: sync?.account != nil)
-            await deals.sendEvents(client: apiClient)
+            decideDeals()
+            await refreshDeals(isForeground: false)
         }
         // "New today" (M7-T102): one read per sign-in and day; the held answer is used when the screen is shown again.
         .task {
@@ -168,6 +170,9 @@ extension ShelfScreen {
         .onChange(of: scenePhase) { _, phase in
             // Days since roast move on with the calendar day.
             if phase == .active {
+                if screen.isOnScreen {
+                    decideDeals()
+                }
                 // A bag's look that could not be made or loaded gets another try (M2-T156).
                 store.bagLookLibrary.retryFailed()
                 reloadHome()
@@ -178,8 +183,7 @@ extension ShelfScreen {
                     // Only a day that has passed asks again (the held answer is current until `next_change_at`).
                     await loadHighlight()
                     await loadCommunity()
-                    await deals.load(reader: apiClient, isSignedIn: sync?.account != nil)
-                    await deals.sendEvents(client: apiClient)
+                    await refreshDeals(isForeground: true)
                 }
             } else if phase == .background {
                 // The next opening asks again.
@@ -188,6 +192,26 @@ extension ShelfScreen {
                 store.bagLookLibrary.pauseWork()
             }
         }
+    }
+
+    /// Row or shelf for this appearance (ADR 0122 point 7), from what the phone holds.
+    func decideDeals() {
+        let offers = OffersState((try? store.profile()) ?? nil, previewSwitch: deals.previewSwitch)
+        deals.appear(
+            isSignedIn: sync?.account != nil,
+            offersOn: offers == .on,
+            isFirstRun: !model.hasLoaded || blocks.contains(.firstBagInvitation)
+        )
+    }
+
+    func refreshDeals(isForeground: Bool) async {
+        await deals.refresh(
+            reader: apiClient,
+            isSignedIn: sync?.account != nil,
+            isForeground: isForeground,
+            pictures: deals.pictures(reader: apiClient, vision: store.packageVision)
+        )
+        await deals.sendEvents(client: apiClient)
     }
 
     /// Whether the rows of a held section are on screen (M14-T48): with the group, or, for a section that came after

@@ -107,6 +107,61 @@ struct DealBagShelf: View {
     }
 }
 
+/// The shelf where the title screen's Deals row stands: "Werbung" and "Deals" above at most twelve bags. A tap on a
+/// bag or the shelf opens the Deals list, never the shop. Identifiers: `home-deals-shelf`, `home-deals-head`.
+struct DealTitleShelf: View {
+    /// Empty while the bags are read: the board keeps its height.
+    let items: [DealShelfItem]
+    let columnWidth: CGFloat
+    let screenHeight: CGFloat
+    let pictures: DealPictures
+    let shown: (DealShelfItem) -> Void
+    let open: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: HomeColumn.itemGap) {
+            Button(action: open) {
+                head
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, HomeColumn.inset)
+            .accessibilityLabel(Text(verbatim: L10n.dealsRowSpoken))
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("home-deals-head")
+            DealBagShelf(
+                items: items,
+                columnWidth: columnWidth,
+                screenHeight: screenHeight,
+                bagsPerBoard: HomeShelfBoardLayout.communityBagsPerBoard,
+                showsNames: false,
+                pictures: pictures,
+                shown: shown,
+                open: { _ in open() }
+            )
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: open)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home-deals-shelf")
+    }
+
+    private var head: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            WerbungLabel()
+            Text(L10n.dealsTitle)
+                .font(.headline)
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, HomeColumn.contentPadding)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, minHeight: HomeColumn.rowMinHeight, alignment: .leading)
+        .homeRowPlate()
+        .homeColumnMarker("home-deals-head")
+        .contentShape(Rectangle())
+    }
+}
+
 /// One bag's picture: cut out it stands on the shelf; else a small white card; while it loads or when it failed, the
 /// stock bag. Decoration: the control around it speaks.
 struct DealBagPicture: View {

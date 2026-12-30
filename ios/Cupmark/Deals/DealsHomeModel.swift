@@ -1,8 +1,20 @@
 import Foundation
 import Observation
 
-// The "Deals" row and list (ADR 0121 point 6). The row exists only behind the lawyer preview's build switch, for a
-// signed-in person, and only while the server says there are deals. Nothing about a deal is kept on the phone.
+// The "Deals" row and list (ADR 0121 point 6) and the shelf of bags in its place (ADR 0122 point 7). Both exist only
+// behind the lawyer preview's build switch, for a signed-in person, and only while the server says there are deals.
+// Nothing about a deal is kept on the phone, only a yes or no "there were bags".
+
+/// What stands where the Deals row is.
+enum DealsSlot: Equatable {
+    case nothing
+    case row
+    /// The shelf's room, reserved while the first read is out.
+    case loading
+    case shelf([DealShelfItem])
+    /// The room was reserved and no bags came: the row at its top until the next appearance.
+    case rowInShelfSpace
+}
 
 /// The two reads of the deals; a fake in the tests.
 protocol DealsReading: Sendable {
@@ -23,7 +35,18 @@ final class DealsHomeModel {
     nonisolated static let dayKey = "dealsStatusDay"
     nonisolated static let answerKey = "dealsStatusAvailable"
 
+    nonisolated static let hadBagsKey = "dealsHadBags"
+    /// An answer of `GET /deals` older than this is read again when the app comes to the foreground.
+    nonisolated static let readLifetime: TimeInterval = 3_600
+
     private(set) var isRowShown = false
+    /// Decided when the title screen appears and kept while it is on view: the shelf's room, or the row.
+    private(set) var isShelfReserved = false
+    /// The deals of the last read; nil before one. Held in memory only; empty after a failed read.
+    private(set) var listed: [API.Deal]?
+    @ObservationIgnored private var readAt: Date?
+    @ObservationIgnored private var isReading = false
+    @ObservationIgnored private var isEligible = false
     @ObservationIgnored let previewSwitch: LawyerPreviewConsent
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: @Sendable () -> Date
@@ -42,6 +65,64 @@ final class DealsHomeModel {
         self.defaults = defaults
         self.now = now
         self.consent = consent
+    }
+
+    var slot: DealsSlot {
+        guard isShelfReserved else {
+            return isRowShown ? .row : .nothing
+        }
+        guard let listed else {
+            return .loading
+        }
+        let items = DealShelf.turns(listed.filter { deal in DealShelf.isCurrent(deal, at: now()) })
+        return items.isEmpty ? .rowInShelfSpace : .shelf(items)
+    }
+
+    /// The title screen appears (start, return, foreground): row or shelf is decided here and nowhere else. On a first
+    /// run (no bags and no brews of the person's own) it is the row.
+    func appear(isSignedIn: Bool, offersOn: Bool, isFirstRun: Bool) {
+        isEligible = previewSwitch.isOn && isSignedIn && offersOn && !isFirstRun
+        isShelfReserved = isEligible && defaults.bool(forKey: Self.hadBagsKey)
+    }
+
+    /// After `appear`: the day's status, then `GET /deals` when a shelf is possible: once a start, and again on the
+    /// foreground when the answer is over an hour old. It changes what is in the reserved room, never row or shelf.
+    func refresh(
+        reader: (any DealsReading)?, isSignedIn: Bool, isForeground: Bool, pictures: DealPictures?
+    ) async {
+        await load(reader: reader, isSignedIn: isSignedIn)
+        guard isEligible, let reader else {
+            return
+        }
+        guard isRowShown else {
+            // No deals, or no answer.
+            listed = []
+            readAt = nil
+            defaults.set(false, forKey: Self.hadBagsKey)
+            return
+        }
+        let isStale = readAt.map { isForeground && now().timeIntervalSince($0) > Self.readLifetime } ?? true
+        guard isStale, !isReading else {
+            return
+        }
+        isReading = true
+        defer { isReading = false }
+        do {
+            let deals = try await reader.listDeals().deals.filter { deal in PlacementEventBatcher.isPlacementID(deal.placementId) }
+            listed = deals
+            readAt = now()
+            await pictures?.keepOnly(DealShelf.imageIDs(of: deals))
+            defaults.set(!DealShelf.turns(deals.filter { deal in DealShelf.isCurrent(deal, at: now()) }).isEmpty, forKey: Self.hadBagsKey)
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else {
+                return
+            }
+            listed = []
+            readAt = now()
+            defaults.set(false, forKey: Self.hadBagsKey)
+        }
     }
 
     /// Sets `isRowShown`, asking the server only when nothing was answered today. Any error hides the row.
@@ -100,8 +181,13 @@ final class DealsHomeModel {
         await batcher(client: client).sendIfDue()
     }
 
-    /// Forgets the day's answer (UI-test launches).
+    /// Forgets the day's answer and whether there were bags (UI-test launches).
     nonisolated static func forget(in defaults: UserDefaults = .standard) {
+        forgetDay(in: defaults)
+        defaults.removeObject(forKey: hadBagsKey)
+    }
+
+    nonisolated static func forgetDay(in defaults: UserDefaults) {
         defaults.removeObject(forKey: dayKey)
         defaults.removeObject(forKey: answerKey)
     }

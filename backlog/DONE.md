@@ -10451,6 +10451,22 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - VoiceOver reads "Werbung", brand and name per bag; accessibility and colour audits pass at the largest text size. Strings en and de (du). What's new entry. `scripts/check-no-free-text.sh` and `scripts/offer-card-label.test.mjs` pass. UI test with faked deals and pictures; unit tests and the smoke set pass.
   - done (2026-12-30): bags in the Deals list (`ios/Cupmark/Deals/`, `APIClient.dealPicture`, at most three picture reads at a time, one retry on 429 or 5xx, 404 final); tests `CupmarkTests/DealBagTests.swift` and `CupmarkUITests/DealBagUITests.swift`. What's new release 100. The server does not serve bags yet; the phone check is M12-T92.
 
+### M12-T90 iOS: the deals shelf on the title screen
+- status: done
+- owner: ios-engineer
+- batch: ios-bagshelf
+- depends: M12-T89
+- implements: ADR 0122 point 7
+- acceptance:
+  - Model table test: shelf only with build switch, sign-in, offers answer on, `deals_available` and at least one bag; otherwise the row; first run shows the row; offers off makes no `GET /deals` and no picture request from the title screen.
+  - `GET /deals` is read from the title screen at most once per start and again on foreground when the answer is over an hour old; at most 12 bags, deals taking turns.
+  - The shelf is labelled "Werbung" and "Deals", stands where the row stands (also while "Highlight of the day" shows nothing); a tap on a bag or the shelf opens the Deals list, never the shop. Turning offers off in Settings brings the row back on return.
+  - Row or shelf is decided when the title screen appears (start, return, foreground), from a kept yes or no "there were bags" (nothing about a deal is kept), and never changes while on screen: with a yes the board height is reserved from the first frame, and if the read brings no bags or fails the row is drawn at the top of that space until the next appearance; with no or unknown the row stays until the next appearance. Offers switched off in Settings gives the row at the next appearance.
+  - Loading or failing pictures never moves content (fixed board height) (model and UI tests).
+  - Placement events use the deal's `awin_` id only: `shown` per deal whose bags come on screen, through the existing batcher and its consent; a tap on a bag or the shelf records no `tapped` (test).
+  - UI tests on the smallest supported phone and at the largest text size (label and heading fully visible, nothing clipped), and with offers off (no shelf, row unchanged). Strings en and de. Unit tests, changed UI tests and the smoke set pass.
+  - done (2026-12-30): row or shelf is `DealsSlot` of `DealsHomeModel`; `DealTitleShelf` in `ios/Cupmark/Deals/`; tests `CupmarkTests/DealsShelfSlotTests.swift` and `CupmarkUITests/DealsShelfUITests.swift` (also run on an iPhone SE). The phone check is M12-T92.
+
 ### M12-T85 Contract: deal bags, their pictures and exception (8)
 - status: done
 - owner: contract-keeper
