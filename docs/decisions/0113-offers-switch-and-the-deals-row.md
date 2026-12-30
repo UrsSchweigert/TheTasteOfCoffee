@@ -25,3 +25,5 @@ Offers need no personal data. The only record is the person's own yes with a dat
 One more profile field and one more Settings row. No cloud cost, no invariant changed.
 
 2026-12-29: [ADR 0121](0121-deals-from-a-daily-awin-scan.md) changes the author of text exception (8) (point 5): a deal's text and code come from Awin. The Deals row exists only while the build switch is on.
+
+2026-12-30: [ADR 0122](0122-bag-shelf-for-deals.md) supersedes in part point 3: with offers on, a shelf of the bags on offer, labelled "Werbung", stands on the title screen in place of the row.
