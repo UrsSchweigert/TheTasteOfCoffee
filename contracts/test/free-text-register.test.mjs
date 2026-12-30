@@ -81,7 +81,7 @@ test('the operator offer text is in the contract since 0.48.0 (the code) and the
 
 test('the bag texts of ADR 0122 are an entry of the eighth exception, response only', () => {
   const bags = find(register, 'awin_bag_text');
-  assert.deepEqual([bags.status, bags.direction, bags.exception_number, bags.adrs], ['in_contract', 'response', 8, ['0122', '0121']]);
+  assert.deepEqual([bags.status, bags.direction, bags.exception_number, bags.adrs], ['in_contract', 'response', 8, ['0122', '0121', '0123']]);
   assert.deepEqual(bags.contract_paths, [
     { contract: 'openapi', pointer: '#/components/schemas/DealProductName', max_length: 100 },
     { contract: 'openapi', pointer: '#/components/schemas/DealBrandName', max_length: 40 },
