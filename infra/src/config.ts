@@ -234,6 +234,10 @@ export interface AwinSettings {
   readonly publisherId: string;
   /** AWIN_MERCHANTS of the scan and the API function. A new merchant needs a reviewed change here. */
   readonly merchants: readonly AwinMerchantSetting[];
+  /** AWIN_FEED_ID of the scan: the merchant's product feed for the deal bags (ADR 0122); '' means no bags. */
+  readonly feedId: string;
+  /** AWIN_PICTURE_HOSTS of the scan: the hosts a bag picture may be downloaded from. A new host needs a reviewed change here. */
+  readonly pictureHosts: readonly string[];
   /** Whether the scan's schedule is ENABLED. */
   readonly scanScheduleEnabled: boolean;
   /** GO_DAILY_CAP: counted redirects per deal and UTC day; the redirect still works past it. */
@@ -266,8 +270,8 @@ export const OVERPASS_HOST_CONTEXT_KEY = 'cupmark:overpassHost';
 export const DEFAULT_OVERPASS_HOST = 'overpass.openstreetmap.fr';
 
 export const STAGE_SETTINGS: Readonly<Record<StageName, StageSettings>> = {
-  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', pictureDailyCap: '1000', lookReportDailyCap: '1000', dailyJobCallCap: '40', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v2', coffeeDbHourlyBudget: 800, awin: { publisherId: '3187858', merchants: [{ id: 16916, hosts: ['www.roastmarket.de'] }], scanScheduleEnabled: true, goDailyCap: '1000' } },
-  prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox,Production', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v1', coffeeDbHourlyBudget: 800, awin: { publisherId: '', merchants: [], scanScheduleEnabled: false, goDailyCap: '1000' } },
+  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', pictureDailyCap: '1000', lookReportDailyCap: '1000', dailyJobCallCap: '40', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v2', coffeeDbHourlyBudget: 800, awin: { publisherId: '3187858', merchants: [{ id: 16916, hosts: ['www.roastmarket.de'] }], feedId: '118039', pictureHosts: ['s.roastmarket.de'], scanScheduleEnabled: true, goDailyCap: '1000' } },
+  prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox,Production', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v1', coffeeDbHourlyBudget: 800, awin: { publisherId: '', merchants: [], feedId: '', pictureHosts: [], scanScheduleEnabled: false, goDailyCap: '1000' } },
 };
 
 // Daily Highlight list (ADR 0095, M7-T146)
@@ -279,8 +283,9 @@ export const HIGHLIGHT_DAILY_TIMEOUT_SECONDS = 120;
 // Daily Awin scan (ADR 0121)
 /** Once a day at 04:30 UTC, after the other night jobs. */
 export const AWIN_SCAN_SCHEDULE = 'cron(30 4 * * ? *)';
-export const AWIN_SCAN_MEMORY_MB = 256;
-/** At most 5 Awin calls of 10 s each, plus the parameter reads and one write. */
-export const AWIN_SCAN_TIMEOUT_SECONDS = 90;
+/** The product feed is up to 30 MB unpacked, and the pictures are held while they are copied (ADR 0122). */
+export const AWIN_SCAN_MEMORY_MB = 512;
+/** At most 5 Awin calls of 10 s each, the feed (30 s), up to 36 pictures (6 at a time, 5 s each) and the writes. */
+export const AWIN_SCAN_TIMEOUT_SECONDS = 180;
 /** Requests to GET /go within 5 minutes at or above which its alarm raises (flag-gated like the other alarms). */
 export const GO_REQUESTS_ALARM_THRESHOLD = 300;

@@ -21,7 +21,7 @@ import { offersSwitchParameter } from './awin-scan.ts';
 import { NAME_PREFIX, STAGE_SETTINGS, WRITE_RATE_LIMIT } from './config.ts';
 import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
-import { CONTRIBUTION_PHOTO_PREFIX, DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, OPERATOR_UPLOAD_PREFIX, REVIEW_QUEUE_INDEX, UPLOAD_PHOTO_PREFIX } from './data.ts';
+import { CONTRIBUTION_PHOTO_PREFIX, DEAL_PICTURE_PREFIX, DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, OPERATOR_UPLOAD_PREFIX, REVIEW_QUEUE_INDEX, UPLOAD_PHOTO_PREFIX } from './data.ts';
 import { COACH_LIMITS, COACH_SWITCH_ENV, coachFunction, coachSwitchParameter, createCoachSwitch } from './coach.ts';
 import { cupmarkFunction } from './functions.ts';
 import { APPLE_SIGN_IN, APP_BUNDLE_ID, applePrivateKeyParameter } from './identity.ts';
@@ -412,6 +412,12 @@ export class CupmarkApi extends Construct {
           sid: 'ContributionPhotos',
           actions: ['s3:PutObject'],
           resources: [data.photoBucket.arnForObjects(`${CONTRIBUTION_PHOTO_PREFIX}*`)],
+        }),
+        // ADR 0122 point 3: the stored copy of a bag's picture, read only; the scan function writes them.
+        new iam.PolicyStatement({
+          sid: 'DealPictures',
+          actions: ['s3:GetObject'],
+          resources: [data.photoBucket.arnForObjects(`${DEAL_PICTURE_PREFIX}*`)],
         }),
         // Account deletion (ADR 0017). Every version and delete marker of the user's
         // photos goes, so only these prefixes; catalogue/ and verified/ are not the

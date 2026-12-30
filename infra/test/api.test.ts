@@ -48,8 +48,6 @@ interface ContractOperation {
 const CONTRACT_ONLY: string[] = [
   // The offer for one coffee has no source (ADR 0121, parked).
   'GET /beans/{bean_id}/offers',
-  // ADR 0122: the bag picture waits for its handler and route.
-  'GET /deals/pictures/{image_id}',
 ];
 
 function contractOperations(): ContractOperation[] {
@@ -362,7 +360,7 @@ describe.each(STAGES)('stage %s', (stage) => {
   const [, apiRole] = byName(template, 'AWS::IAM::Role', 'RoleName', `cupmark-${stage}-api`);
   const allowsOf = (r: Resource): Stmt[] => statementsOf(r).filter((st) => st.Effect !== 'Deny');
 
-  it('lets the API role touch the photo bucket only under catalogue/, uploads/, labels/ and contributions/ (ADR 0016, ADR 0017, ADR 0069)', () => {
+  it('lets the API role touch the photo bucket only under catalogue/, uploads/, labels/, contributions/ and, to read, deals/ (ADR 0016, ADR 0017, ADR 0069, ADR 0122)', () => {
     const s3 = allowsOf(apiRole)
       .filter((st) => actionsOf(st).some((a) => a.startsWith('s3:')))
       .map((st) => ({ actions: st.Action, resource: st.Resource, condition: st.Condition }));
@@ -374,6 +372,8 @@ describe.each(STAGES)('stage %s', (stage) => {
       { actions: 's3:PutObject', resource: photoObjects(LABEL_PHOTO_PREFIX), condition: undefined },
       // ADR 0069: the stripped photo of a contributor's submission, write only.
       { actions: 's3:PutObject', resource: photoObjects(CONTRIBUTION_PHOTO_PREFIX), condition: undefined },
+      // ADR 0122: the stored copies of the deal bags' pictures, read only.
+      { actions: 's3:GetObject', resource: photoObjects('deals/'), condition: undefined },
       {
         actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
         resource: [photoObjects(CONTRIBUTION_PHOTO_PREFIX), photoObjects(LABEL_PHOTO_PREFIX), photoObjects(UPLOAD_PHOTO_PREFIX)],
@@ -410,13 +410,17 @@ describe.each(STAGES)('stage %s', (stage) => {
     expect([...API_COGNITO_ACTIONS]).toEqual(['cognito-idp:AdminDeleteUser']);
   });
 
-  it('allows S3 deletes and version listing only under labels/, uploads/ and contributions/ of the photo bucket', () => {
+  it('allows S3 deletes and version listing only under labels/, uploads/ and contributions/ of the photo bucket, and the scan deletes under deals/', () => {
     const allowed = [photoObjects('labels/'), photoObjects('uploads/'), photoObjects('contributions/')].map((r) => JSON.stringify(r));
     for (const [, r] of resources(template, 'AWS::IAM::Role')) {
       for (const st of allowsOf(r)) {
         if (String(r.Properties.RoleName) === `cupmark-${stage}-admin-capture`) continue; // test/admin-capture.test.ts
         const deletes = actionsOf(st).filter((a) => /^s3:.*delete/i.test(a));
-        if (deletes.length > 0) {
+        if (String(r.Properties.RoleName) === `cupmark-${stage}-awin-scan` && deletes.length > 0) {
+          // ADR 0122: the copies of the bags no longer listed; no delete of a version.
+          expect(deletes).toEqual(['s3:DeleteObject']);
+          expect(resourcesOf(st)).toEqual([photoObjects('deals/')]);
+        } else if (deletes.length > 0) {
           expect(String(r.Properties.RoleName)).toBe(`cupmark-${stage}-api`);
           expect(resourcesOf(st).map((x) => JSON.stringify(x)).sort()).toEqual([...allowed].sort());
         }
@@ -456,7 +460,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       // ADR 0092 (M10-T18): read only (the admin tutorial role is in the admin construct, admin-tutorials.test.ts).
       [`cupmark-${stage}-tutorials-read`]: [],
       [`cupmark-${stage}-export-scheduler`]: [],
-      [`cupmark-${stage}-awin-scan`]: [],
+      [`cupmark-${stage}-awin-scan`]: ['s3:DeleteObject'],
       [`cupmark-${stage}-awin-scheduler`]: [],
       [`cupmark-${stage}-nightly-aggregates`]: ['dynamodb:DeleteItem'],
       [`cupmark-${stage}-nightly-scheduler`]: [],
@@ -761,7 +765,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::SQS::QueuePolicy': 2,
         'AWS::Lambda::EventSourceMapping': 1,
       });
-      expect(API_ROUTES).toHaveLength(62);
+      expect(API_ROUTES).toHaveLength(63);
     });
 
     it('runs the lookup outside any VPC (no NAT gateway; the outbound host is documented only)', () => {
