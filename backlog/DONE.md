@@ -10496,3 +10496,17 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - No test or log output holds the feed key, the feed address, a product name or a link (test with a marker key). The offers switch off: no parameter read, no call.
   - `npm test` passes in `backend/`.
   - done (2026-12-30): `backend/src/awin/` (feed step `bags.ts`), item `AWIN_DEALS` / `BAGS`, picture copies under `deals/`; tested with made-up data only, no call to Awin or the shop. The function's feed settings and rights are M12-T88; until then the scan writes the deals and logs that bags are not configured.
+
+### M12-T87 Backend: serve the bags, their pictures and their links
+- status: done
+- owner: backend-engineer
+- batch: alone (backend)
+- depends: M12-T86, M12-T79
+- implements: ADR 0122 points 4 and 5
+- acceptance:
+  - `GET /deals` adds `bags` only to a served deal, from a bag list at most 72 hours old; an old, missing or corrupt bag list leaves the deals unchanged.
+  - `GET /deals/pictures/{image_id}` answers the stored bytes only for an image on a bag that `/deals` would answer now, else 404; switch off: 404; the caller is not read or logged.
+  - `GET /go/awinp_<id>` redirects only while that bag's deal is served and its destination passes the host check again, and counts `opened_in_store` on the deal's counter under the same daily cap; else 404 with no write. A removed deal's bags answer 404 at the next request (test).
+  - `POST /placement_events` is unchanged (no `awinp_` id is counted there). No aggregate, ranking, rebuild or search module imports the bag modules (the existing test covers them).
+  - `npm test` passes in `backend/`.
+  - done (2026-12-30): `GET /deals` bags, `GET /deals/pictures/{image_id}` and `GET /go/awinp_<id>` in `backend/`; tested with made-up data only. The picture route in API Gateway and `s3:GetObject` on `deals/*` are M12-T88.
