@@ -69,11 +69,11 @@ const PARTS: readonly BackendHandler[] = [
   'admin-write',
   'tutorials-read',
   'coach',
+  'awin-scan',
 ];
 
 /** Handler files that no function deploys yet. A handler that is in neither list fails the test. */
 const NOT_DEPLOYED: Readonly<Record<string, string>> = {
-  'awin-scan': 'the daily Awin scan (ADR 0121): its function, schedule and role are not in the stack yet',
 };
 
 const SHARED = 'reachable through a shared repository or store file, but not called by this handler; not granted on purpose';
@@ -113,6 +113,7 @@ const NOT_CALLED: Readonly<Partial<Record<BackendHandler, Readonly<Record<string
   'highlight-daily': { DeleteCommand: 'the dev wipe of the look flags (M7-T153) grants DeleteItem on the dev stage only, so prod does not have it' },
   'admin-highlight': { DeleteCommand: SHARED },
   'admin-tutorials': { DeleteObjectCommand: SHARED, ListObjectVersionsCommand: SHARED },
+  'awin-scan': { GetCommand: `${SHARED} (the deal store's reads are the API and admin functions'; the scan only replaces the list)` },
   'tutorials-read': { PutCommand: SHARED, PutObjectCommand: SHARED, TransactWriteCommand: SHARED },
   // The coach's role has no read of a list, no batch and no delete: the session record deletion (CoachReviewRepository.deleteAllOf, Query and
   // BatchWrite) and the generic repository are reachable through the barrel, but only the API function (PUT /profile, DELETE /account) calls them.

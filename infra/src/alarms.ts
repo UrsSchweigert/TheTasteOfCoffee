@@ -7,6 +7,8 @@
 //   - the capture analysis dead-letter queue: any message waiting;
 //   - the coach's spend: the coach logs `spend_warning: true` once the month's spend reaches 80 percent of the global cap
 //     (20 USD prod, 2 USD dev; backend/src/coach/limits.ts), a metric filter counts those lines and one alarm tells the topic.
+//   - requests to the public redirect GET /go (ADR 0121): a metric filter counts the API function's log lines of that route
+//     into one custom metric (about 0.30 USD a month in a month with a request, ESTIMATE), one alarm.
 //   - a failed audit write (M4-T40e): the writer logs one line {operation: audit, status: FAILED}; one metric filter on the log group of each
 //     function that builds the writer, all into ONE custom metric (about 0.30 USD a month, ESTIMATE; owner approved 2026-12-20), one alarm.
 // A standard alarm is about 0.10 USD a month beyond the free 10 (ESTIMATE, docs/06); the coach's filter metric is a custom metric,
@@ -27,6 +29,7 @@ import {
   DEAD_LETTER_ALARM_THRESHOLD,
   FUNCTION_ERRORS_ALARM_THRESHOLD,
   FUNCTION_THROTTLES_ALARM_THRESHOLD,
+  GO_REQUESTS_ALARM_THRESHOLD,
   NAME_PREFIX,
   OPS_ALARM_PERIOD_SECONDS,
 } from './config.ts';
@@ -48,6 +51,8 @@ export interface CupmarkOperationalAlarmsProps {
   readonly deadLetterQueue: sqs.IQueue;
   /** The coach function's log group: its `spend_warning` lines are counted. */
   readonly coachLogGroup: logs.ILogGroup;
+  /** The API function's log group: its GET /go lines are counted. */
+  readonly apiLogGroup: logs.ILogGroup;
   /**
    * The log groups of the functions whose handler builds an audit writer with `log` going to its own log group
    * (M4-T40e): one metric filter each, all into the one audit metric. `part` is the function's name part.
@@ -69,6 +74,13 @@ export function coachSpendMetric(stage: StageName): { readonly namespace: string
 export const COACH_SPEND_FILTER_PATTERN = '"\\"spend_warning\\":true"';
 /** One day: the alarm stays raised while the warning keeps coming and tells the topic once, not every 5 minutes. */
 export const COACH_SPEND_ALARM_PERIOD_SECONDS = 86_400;
+
+/** The metric of the requests to GET /go: one per stage, as the coach's. */
+export function goRequestMetric(stage: StageName): { readonly namespace: string; readonly name: string } {
+  return { namespace: `Cupmark/${stage}/Offers`, name: 'GoRequest' };
+}
+/** The API function's log line of the redirect names only the operation, the status and the request id. */
+export const GO_REQUEST_FILTER_PATTERN = '"\\"operation\\":\\"goToPlacement\\""';
 
 /**
  * The metric of a failed audit write (M4-T40e, ADR 0048 addendum): ONE custom metric for the stage, written by one filter per
@@ -172,6 +184,21 @@ export class CupmarkOperationalAlarms extends Construct {
       dimensions: [],
       threshold: 1,
       period: COACH_SPEND_ALARM_PERIOD_SECONDS,
+    });
+
+    const goMetric = goRequestMetric(stage);
+    new logs.CfnMetricFilter(this, 'GoRequestFilter', {
+      filterName: `${prefix}go-requests`,
+      logGroupName: props.apiLogGroup.logGroupName,
+      filterPattern: GO_REQUEST_FILTER_PATTERN,
+      metricTransformations: [{ metricNamespace: goMetric.namespace, metricName: goMetric.name, metricValue: '1' }],
+    });
+    this.add(topic, 'go-requests', `${prefix}go-requests`, {
+      description: `GET /go had ${String(GO_REQUESTS_ALARM_THRESHOLD)} or more requests in 5 minutes (ADR 0121)`,
+      namespace: goMetric.namespace,
+      metricName: goMetric.name,
+      dimensions: [],
+      threshold: GO_REQUESTS_ALARM_THRESHOLD,
     });
 
     const auditMetric = auditFailureMetric(stage);

@@ -23,9 +23,12 @@ export interface ApiRoute {
  * The only routes without the authorizer. ADR 0007: `GET /health`. ADR 0049: the App
  * Store notifications route, which carries no token and is verified by Apple's signed
  * payload (docs/05 Subscriptions); it has its own, tighter route throttle (api.ts).
+ * ADR 0121 and ADR 0081 point g: `GET /go/{placement_id}` is opened in the browser, which has
+ * no token; it reads the path only and has its own route throttle too.
  */
 export const NOTIFICATIONS_ROUTE = 'POST /apple/notifications';
-export const UNAUTHENTICATED_ROUTES: readonly string[] = ['GET /health', NOTIFICATIONS_ROUTE];
+export const GO_ROUTE = 'GET /go/{placement_id}';
+export const UNAUTHENTICATED_ROUTES: readonly string[] = ['GET /health', NOTIFICATIONS_ROUTE, GO_ROUTE];
 
 const api = (method: RouteMethod, path: string): ApiRoute => ({ method, path, target: 'api', auth: 'jwt' });
 
@@ -95,6 +98,10 @@ export const API_ROUTES: readonly ApiRoute[] = [
   // ADR 0117: the coach rating calls no model, so the API function serves it.
   api('POST', '/coach/ratings'),
   api('POST', '/placement_events'),
+  // ADR 0121: the deals of the daily Awin scan. The offer for one coffee stays contract-only.
+  api('GET', '/offers/status'),
+  api('GET', '/deals'),
+  { method: 'GET', path: '/go/{placement_id}', target: 'api', auth: 'none' },
   { method: 'GET', path: '/health', target: 'health', auth: 'none' },
   api('GET', '/export'),
   api('DELETE', '/account'),

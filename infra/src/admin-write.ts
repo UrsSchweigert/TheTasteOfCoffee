@@ -60,6 +60,9 @@ export const ADMIN_WRITE_CONTRIBUTION_KEYS: readonly string[] = ['CONTRIBUTION#*
 /** The editorial lists (ADR 0083 point j): one list read, the lists counted, one list saved or published. No delete. */
 export const ADMIN_WRITE_LIST_KEYS: readonly string[] = ['EDITORIAL_LISTS'];
 
+/** The removal of a deal (ADR 0121 point 5): the list is read and the separate item of removed ids is read and written. */
+export const ADMIN_WRITE_DEAL_KEYS: readonly string[] = ['AWIN_DEALS'];
+
 const onKeys = (keys: readonly string[]): Record<string, Record<string, string[]>> => ({
   'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...keys] },
 });
@@ -81,6 +84,8 @@ export const ADMIN_WRITE_ROUTES: readonly string[] = [
   // ADR 0083 point j: an editorial list saved, and published or unpublished.
   '/admin/lists',
   '/admin/list_publications',
+  // ADR 0121 point 5: a deal removed.
+  '/admin/deals/{placement_id}/removal',
 ].flatMap((path) => [path, `${path}/dry_run`]);
 
 /** The package photo upload of a curated entry (ADR 0118 point 13): own-record writes, so no `/dry_run` twin. */
@@ -203,6 +208,12 @@ export class CupmarkAdminWrite extends Construct {
           actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem'],
           resources: [tableArn],
           conditions: onKeys(ADMIN_WRITE_LIST_KEYS),
+        }),
+        new iam.PolicyStatement({
+          sid: 'AwinDeals',
+          actions: ['dynamodb:GetItem', 'dynamodb:PutItem'],
+          resources: [tableArn],
+          conditions: onKeys(ADMIN_WRITE_DEAL_KEYS),
         }),
         // The pending count of a contributor and the lookup of a photo id.
         new iam.PolicyStatement({

@@ -2298,7 +2298,7 @@ Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once
   - `cdk diff` of dev shows only `cupmark-` changes (an IAM statement, a setting, code). After the deploy, with a free test account `GET /roaster_countries` answers 403 and with a trial or sandbox-subscribed account 200 (or `not_available` with the switch off); results and the commit noted in the task. Prod untouched.
 
 ### M12-T67 Dev: deploy the deals server with the switch off
-- status: blocked (waits for M12-T81)
+- status: blocked (needs the lead's dev deploy)
 - owner: human (the lead may approve and run the dev deploy under ADR 0054)
 - batch: alone (deploy)
 - depends: M12-T81
@@ -2364,18 +2364,6 @@ What must exist at the end (traced):
 
 Order: T77, then T78, T79, T80, then T81, then T82 (T82 needs only T77 and may be written beside them), then M12-T67, T75, T68.
 
-### M12-T81 Infra: the scan job, the routes and the settings
-- status: todo
-- owner: infra-engineer
-- batch: alone (infra)
-- depends: M12-T78, M12-T79, M12-T80
-- implements: ADR 0121 points 1 and 4; ADR 0081 point (h); CLAUDE.md invariants 5, 6, 8, 9
-- acceptance:
-  - `cupmark-<stage>-awin-scan` with a Scheduler schedule once a day in the jobs group (as `highlight-daily.ts`), enabled in dev and disabled in prod; its role has `ssm:GetParameter` on exactly the token and the switch parameters and the table actions it uses, limited to the deal keys; no other function can read the token (template tests). The stack creates neither parameter.
-  - The admin deals routes work: `handlers/admin-read.ts` passes `deals: new AwinDealStore({ client, tableName })` to `createAdminReadApi` (until then `GET /admin/deals` is 404), with `AWIN_DEALS*` in `ADMIN_READ_LEADING_KEYS` and in that list's test (`awin-deal-store.ts` moves from `NOT_READ` to the read modules); the admin write role gets `GetItem` and `PutItem` on `AWIN_DEALS`; the three routes are in `ADMIN_READ_ROUTES` and `ADMIN_WRITE_ROUTES` (template tests).
-  - Stage settings: publisher id `3187858` and the merchant 16916 with `www.roastmarket.de` in dev; publisher id empty and no merchant in prod; the daily counter cap.
-  - `GET /offers/status` and `GET /deals` on the app authorizer; `GET /go/{placement_id}` without one (the test names it; no other route lost its authorizer), with route throttling, no source IP or user agent in its access log, a log retention and least privilege; the admin routes on the operator authorizer only; the four `CONTRACT_ONLY` lines and the admin ones are removed except `GET /beans/{bean_id}/offers`.
-  - The job's error alarm and a request alarm on `/go` follow the existing `failureAlarms` setting (the pull request states the alarm cost). No Secrets Manager, WAF, VPC or provisioned concurrency; `cupmark-` names and `project=cupmark` tags. `npm test` and `cdk synth` pass; docs/05 and docs/06 (estimates) updated. If a file under `scripts/aws/` must change, say so: the owner applies it. Not deployed.
 
 ### M12 owner decisions that remain
 - Report decision 3 (direct roaster deals first, Awin second, Amazon not now): the plan assumes yes (Amazon excluded in M12-T1).

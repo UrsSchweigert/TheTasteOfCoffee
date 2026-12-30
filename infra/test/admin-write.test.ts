@@ -34,9 +34,9 @@ const contract = yaml.parse(readFileSync(fileURLToPath(new URL('../../contracts/
 const FIXED_FEE_TYPES = /WAF|NatGateway|VPCEndpoint|RDS|OpenSearch|Elasticsearch|ElastiCache|KMS::Key|SecretsManager|ProvisionedConcurrency/i;
 
 describe('the admin write routes and the contract', () => {
-  it('are the twelve actions with their dry runs, 24 POST routes, each in contracts/admin.openapi.yaml', () => {
-    expect(ADMIN_WRITE_ROUTES).toHaveLength(24);
-    expect(new Set(ADMIN_WRITE_ROUTES).size).toBe(24);
+  it('are the thirteen actions with their dry runs, 26 POST routes, each in contracts/admin.openapi.yaml', () => {
+    expect(ADMIN_WRITE_ROUTES).toHaveLength(26);
+    expect(new Set(ADMIN_WRITE_ROUTES).size).toBe(26);
     for (const path of ['/admin/contributors', '/admin/contribution_rejections']) expect(ADMIN_WRITE_ROUTES).toEqual(expect.arrayContaining([path, `${path}/dry_run`]));
     for (const path of ADMIN_WRITE_ROUTES) expect(contract.paths[path]?.post, `POST ${path}`).toBeDefined();
   });
@@ -199,6 +199,7 @@ describe.each(STAGES)('stage %s', (stage: StageName) => {
       ['ContributorUpdate', ['dynamodb:UpdateItem']],
       ['Contributions', ['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem']],
       ['EditorialLists', ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query']],
+      ['AwinDeals', ['dynamodb:GetItem', 'dynamodb:PutItem']],
       ['ReviewQueueIndex', ['dynamodb:Query']],
     ]);
     for (const s of own) {

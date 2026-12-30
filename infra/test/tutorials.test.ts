@@ -188,9 +188,9 @@ describe.each(STAGES)('stage %s', (stage) => {
       }
     });
 
-    it('leave the unauthenticated routes as they were: health and the App Store notifications only', () => {
+    it('leave the unauthenticated routes as they were: health, the App Store notifications and the deal redirect only', () => {
       const open = routes.filter(([, r]) => r.Properties.AuthorizationType === 'NONE').map(([, r]) => r.Properties.RouteKey);
-      expect(open.sort()).toEqual(['GET /health', 'POST /apple/notifications']);
+      expect(open.sort()).toEqual(['GET /go/{placement_id}', 'GET /health', 'POST /apple/notifications']);
     });
   });
 
