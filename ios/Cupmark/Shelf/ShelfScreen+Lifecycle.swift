@@ -80,6 +80,11 @@ extension ShelfScreen {
             await checkExploreSection()
             screen.gate.report(.lookup, .ready)
         }
+        // The "Deals" row (ADR 0121): asked at most once a day, only with the build switch on.
+        .task(id: sync?.account) {
+            await deals.load(reader: apiClient, isSignedIn: sync?.account != nil)
+            await deals.sendEvents(client: apiClient)
+        }
         // "New today" (M7-T102): one read per sign-in and day; the held answer is used when the screen is shown again.
         .task {
             await loadHighlight()
@@ -173,6 +178,8 @@ extension ShelfScreen {
                     // Only a day that has passed asks again (the held answer is current until `next_change_at`).
                     await loadHighlight()
                     await loadCommunity()
+                    await deals.load(reader: apiClient, isSignedIn: sync?.account != nil)
+                    await deals.sendEvents(client: apiClient)
                 }
             } else if phase == .background {
                 // The next opening asks again.

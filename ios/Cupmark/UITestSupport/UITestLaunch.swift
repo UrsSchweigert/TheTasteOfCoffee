@@ -151,6 +151,7 @@ struct UITestLaunch: Equatable, Sendable {
     @MainActor
     func forgetCachedEntitlement() {
         ServerEntitlementProvider.forgetCachedEntitlement()
+        DealsHomeModel.forget()
     }
 
     /// Turns the UIKit animations off when the launch asked for it (the SwiftUI ones are turned

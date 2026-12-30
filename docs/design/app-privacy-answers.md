@@ -117,7 +117,7 @@ The server switches for the coach, CoffeeDB, offers and shelf statistics stay of
 | Shelf statistics for Mokiva Team (server switch) | Not calculated. The app does show the opt-in and stores the choice | Add purpose **Analytics** to Other User Content |
 | Combined numbers for talks with roasters | Preview only | Ask the lawyer whether "Other Purposes" or "Developer's Advertising or Marketing" is needed |
 | CoffeeDB screens (server switches; paid) | Off | No new type: CoffeeDB receives ids and a country filter from our server, nothing about the person. We count lookups per person for about 2 days (limit). The app also reports whether a coffee's bag picture works (`putCatalogueCoffeeLookResult`), covered by Other User Content |
-| Offers, Deals, Highlights with ads (server switch) | Off. The app calls no offer route. No Awin code in app or server | Turning the switch on changes nothing with this build. A later build with offer lists and ad counters: likely **Usage Data: Advertising Data**, not linked, purpose Developer's or Third-Party Advertising (lawyer). Tracking stays No as long as nothing about the person goes to Awin or a shop |
+| Offers, Deals, Highlights with ads (server switch) | Off. An App Store build has no Deals row and calls no offer route (the build switch is off). A debug or dev TestFlight build has the row and list (ADR 0121); it asks for the status and the deals and opens our own redirect, and keeps only the day's yes or no. No Awin code in the app | Turning the switch on changes nothing with this build. A later build with offer lists and ad counters: likely **Usage Data: Advertising Data**, not linked, purpose Developer's or Third-Party Advertising (lawyer). Tracking stays No as long as nothing about the person goes to Awin or a shop |
 | Contributors (own coffee database) | The Settings row is hidden in App Store builds | M6-T12 shows it to role holders: typed names and photos are Other User Content and Photos, linked (already in the table) |
 | Shop capture photos, admin page | Mokiva Team tool, not part of the app | Not app user data; no answer changes |
 | Tutorials from the server | Off (app uses its built-in texts) | No change: download only |
@@ -137,7 +137,7 @@ Public privacy page (`site/privacy`, version of 21 December 2026) against the co
 
 5. It says the released app shows **three unticked sharing boxes**, an offers switch, local-only mode and an AI terms box ("from the first release"). As coded, an App Store build shows none of these; the switch is off for App Store builds.
 6. It says **more coaching credits can be bought**. The app has only the monthly and yearly subscription products.
-7. It describes **offers from a daily Awin scan**. No such scan or offer list is built.
+7. It describes **offers from a daily Awin scan**. The scan and the list are built, but the list is in no App Store build and the server switch is off in prod.
 8. It announces **anonymous ad counters** "from the first release". The app never records them today.
 9. It says nothing about Sign in with Apple being revoked at account deletion (ADR 0119). The server can do this; the app does not send Apple's one-time code yet.
 10. The page and this draft agree on: location not collected, notes and own names on the phone only, feedback linked to the account for 12 months, logs without IP or account for 2 weeks, no tracking, no third-party SDKs.

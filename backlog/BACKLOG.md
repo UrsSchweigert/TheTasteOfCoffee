@@ -2377,18 +2377,6 @@ Order: T77, then T78, T79, T80, then T81, then T82 (T82 needs only T77 and may b
   - `GET /offers/status` and `GET /deals` on the app authorizer; `GET /go/{placement_id}` without one (the test names it; no other route lost its authorizer), with route throttling, no source IP or user agent in its access log, a log retention and least privilege; the admin routes on the operator authorizer only; the four `CONTRACT_ONLY` lines and the admin ones are removed except `GET /beans/{bean_id}/offers`.
   - The job's error alarm and a request alarm on `/go` follow the existing `failureAlarms` setting (the pull request states the alarm cost). No Secrets Manager, WAF, VPC or provisioned concurrency; `cupmark-` names and `project=cupmark` tags. `npm test` and `cdk synth` pass; docs/05 and docs/06 (estimates) updated. If a file under `scripts/aws/` must change, say so: the owner applies it. Not deployed.
 
-### M12-T82 iOS: the "Deals" row and list
-- status: todo
-- owner: ios-engineer
-- batch: alone (iOS deals)
-- depends: M12-T77
-- implements: ADR 0121 point 6; ADR 0113; ADR 0081 points (j), (l)
-- acceptance:
-  - One row "Deals" / "Angebote" with "Werbung" and no deal content, under "Highlight of the day" and in its place when that is hidden (also on the empty shelf), only when the build switch `lawyerPreviewConsent` is on, the person is signed in and `GET /offers/status` (at most once a day) says `deals_available`; absent with the switch off, in local-only mode without a sign-in, and on any error (model tests, and no request with the build switch off).
-  - A tap calls `turnOffersOnFromDealsRow()`, then opens the list: `GET /deals` once per opening, each entry with `.offerCard(.dealsEntry)`: shop name, title, short text (all `Text(verbatim:)`, no link detection), code as selectable text with "Copy code", "valid until" date, "Open shop" (at least 44 pt) opening `/go/<placement_id>` with `openURL`; `OfferCommissionNote` on the list; an empty answer says "No deals right now". No picture, price or text field. Nothing is kept beyond the session.
-  - `shown` and `tapped` through the existing batcher and its consent only (test).
-  - Strings en and de (du), VoiceOver reads "Werbung" first, Dynamic Type, light and dark; a What's new entry; `scripts/offer-card-label.test.mjs`, the string, colour and accessibility audits and `check-no-free-text.sh` pass; docs/04 and `docs/design/app-privacy-answers.md` say what is built (a manifest change only if that file and its test require it). UI test with a faked status and deals: the row, the label, the list, the opened URL. Mac: the `ios` job, smoke set and the changed UI tests.
-
 ### M12 owner decisions that remain
 - Report decision 3 (direct roaster deals first, Awin second, Amazon not now): the plan assumes yes (Amazon excluded in M12-T1).
 - Report decision 4 (which new features are paid; "statistics stay free" final): the lead decides in M12-T17 under ADR 0014 unless the owner changes it; no cost.

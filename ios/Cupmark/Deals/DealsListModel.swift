@@ -1,0 +1,71 @@
+import Foundation
+import Observation
+
+/// One opening of the Deals list: `GET /deals` once, held only as long as the screen.
+@MainActor
+@Observable
+final class DealsListModel {
+    enum State: Equatable {
+        case idle
+        case loading
+        case loaded([API.Deal])
+        case empty
+        case failed
+    }
+
+    private(set) var state = State.idle
+    @ObservationIgnored private let batcher: PlacementEventBatcher?
+
+    init(batcher: PlacementEventBatcher?) {
+        self.batcher = batcher
+    }
+
+    /// Reads the list, once. While the offers answer does not allow offers (ADR 0113) nothing is asked and nothing
+    /// shows. A deal whose id breaks the contract's pattern is left out, since no address is built from it.
+    func load(reader: (any DealsReading)?, offers: OffersState) async {
+        guard state == .idle else {
+            return
+        }
+        guard OfferCardKind.dealsEntry.isShown(in: offers) else {
+            state = .empty
+            return
+        }
+        guard let reader else {
+            state = .failed
+            return
+        }
+        state = .loading
+        do {
+            let deals = try await reader.listDeals().deals.filter { deal in
+                PlacementEventBatcher.isPlacementID(deal.placementId)
+            }
+            state = deals.isEmpty ? .empty : .loaded(deals)
+        } catch is CancellationError {
+            state = .idle
+        } catch {
+            state = Task.isCancelled ? .idle : .failed
+        }
+    }
+
+    /// A card came on screen.
+    func shown(_ deal: API.Deal) {
+        batcher?.record(.shown, placement: deal.placementId)
+    }
+
+    /// "Open shop" was tapped: counts it and gives the address to open, the server's counted redirect
+    /// (`GET /go/{placement_id}`). The app never learns the shop's own address. Nil without a server address.
+    func tapped(_ deal: API.Deal, baseURL: URL?) -> URL? {
+        guard let url = DealsListModel.shopURL(placement: deal.placementId, baseURL: baseURL) else {
+            return nil
+        }
+        batcher?.record(.tapped, placement: deal.placementId)
+        return url
+    }
+
+    nonisolated static func shopURL(placement: API.PlacementId, baseURL: URL?) -> URL? {
+        guard let baseURL, PlacementEventBatcher.isPlacementID(placement) else {
+            return nil
+        }
+        return baseURL.appendingPathComponent("go").appendingPathComponent(placement)
+    }
+}

@@ -457,6 +457,18 @@ enum L10n {
     static var curatedPickTitle: LocalizedStringKey { "curated.pick.title" }
     static var curatedReport: LocalizedStringKey { "curated.report" }
     static var curatedReportHint: LocalizedStringKey { "curated.report.hint" }
+    static var dealsCode: LocalizedStringKey { "deals.code" }
+    static var dealsCodeCopied: LocalizedStringKey { "deals.code_copied" }
+    static var dealsCodeCopiedSpoken: String { String(localized: "deals.code_copied.spoken") }
+    static var dealsCopyCode: LocalizedStringKey { "deals.copy_code" }
+    static var dealsEmpty: LocalizedStringKey { "deals.empty" }
+    static var dealsFailed: LocalizedStringKey { "deals.failed" }
+    static var dealsLoading: LocalizedStringKey { "deals.loading" }
+    static var dealsOpenShop: LocalizedStringKey { "deals.open_shop" }
+    static var dealsOpenShopHint: LocalizedStringKey { "deals.open_shop.hint" }
+    static var dealsRowSpoken: String { String(localized: "deals.row.spoken") }
+    static var dealsTitle: LocalizedStringKey { "deals.title" }
+    static func dealsValidUntil(_ day: String) -> String { String(localized: "deals.valid_until \(day)") }
     static var dialInNextTimeLocked: LocalizedStringKey { "dial_in.next_time.locked" }
     static var dialInNextTimeNote: LocalizedStringKey { "dial_in.next_time.note" }
     static var dialInNextTimeTitle: LocalizedStringKey { "dial_in.next_time.title" }
@@ -1583,5 +1595,8 @@ enum L10n {
     static var whatsNewR96Line2: LocalizedStringKey { "whats_new.r96.line2" }
     static var whatsNewR97Line1: LocalizedStringKey { "whats_new.r97.line1" }
     static var whatsNewR97Line2: LocalizedStringKey { "whats_new.r97.line2" }
+    static var whatsNewR98Line1: LocalizedStringKey { "whats_new.r98.line1" }
+    static var whatsNewR98Line2: LocalizedStringKey { "whats_new.r98.line2" }
+    static var whatsNewR98Line3: LocalizedStringKey { "whats_new.r98.line3" }
     static var whatsNewTitle: LocalizedStringKey { "whats_new.title" }
 }

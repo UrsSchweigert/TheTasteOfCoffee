@@ -48,6 +48,9 @@ extension ShelfScreen {
         .navigationDestination(for: ShopRoute.self) { _ in
             ShopScreen(store: store, client: apiClient, coachService: coachService, vocabulary: vocabulary, language: language)
         }
+        .navigationDestination(for: DealsRoute.self) { _ in
+            DealsScreen(store: store, client: apiClient, home: deals)
+        }
         .navigationDestination(for: StatisticsRoute.self) { _ in
             StatisticsScreen(store: store, vocabulary: vocabulary, language: language)
         }

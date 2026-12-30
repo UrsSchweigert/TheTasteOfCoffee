@@ -2701,6 +2701,222 @@
         }
       }
     },
+    "deals.code" : {
+      "comment" : "The Deals row and list (ADR 0121).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code"
+          }
+        }
+      }
+    },
+    "deals.code_copied" : {
+      "comment" : "The Deals row and list (ADR 0121).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code kopiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code copied"
+          }
+        }
+      }
+    },
+    "deals.code_copied.spoken" : {
+      "comment" : "The Deals row and list (ADR 0121).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code kopiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code copied"
+          }
+        }
+      }
+    },
+    "deals.copy_code" : {
+      "comment" : "The Deals row and list (ADR 0121).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code kopieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy code"
+          }
+        }
+      }
+    },
+    "deals.empty" : {
+      "comment" : "The Deals row and list (ADR 0121).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurzeit gibt es keine Angebote"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No deals right now"
+          }
+        }
+      }
+    },
+    "deals.failed" : {
+      "comment" : "The Deals row and list (ADR 0121).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Angebote können gerade nicht geladen werden. Versuch es später noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The deals cannot be loaded right now. Try again later."
+          }
+        }
+      }
+    },
+    "deals.loading" : {
+      "comment" : "The Deals row and list (ADR 0121).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angebote werden geladen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading deals"
+          }
+        }
+      }
+    },
+    "deals.open_shop" : {
+      "comment" : "The Deals row and list (ADR 0121).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Shop"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open shop"
+          }
+        }
+      }
+    },
+    "deals.open_shop.hint" : {
+      "comment" : "The Deals row and list (ADR 0121).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet den Shop in Safari"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the shop in Safari"
+          }
+        }
+      }
+    },
+    "deals.row.spoken" : {
+      "comment" : "The Deals row and list (ADR 0121).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werbung, Angebote"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werbung, Deals"
+          }
+        }
+      }
+    },
+    "deals.title" : {
+      "comment" : "The Deals row and list (ADR 0121).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angebote"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deals"
+          }
+        }
+      }
+    },
+    "deals.valid_until %@" : {
+      "comment" : "The Deals row and list (ADR 0121).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gültig bis %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valid until %@"
+          }
+        }
+      }
+    },
     "explore.bean.on_shelf" : {
       "comment" : "Community page of a coffee that has a current bag on the shelf, in place of Add to shelf.",
       "extractionState" : "manual",
@@ -23543,6 +23759,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The app now has the version number 1.0."
+          }
+        }
+      }
+    },
+    "whats_new.r98.line1" : {
+      "comment" : "What's new.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu auf Start: eine Zeile „Angebote“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New: a Deals row on the home screen."
+          }
+        }
+      }
+    },
+    "whats_new.r98.line2" : {
+      "comment" : "What's new.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie ist als Werbung gekennzeichnet und erscheint nur, wenn es Angebote gibt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is marked Werbung (advertising) and shows only while there are deals."
+          }
+        }
+      }
+    },
+    "whats_new.r98.line3" : {
+      "comment" : "What's new.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipp darauf, um die Angebote zu sehen und den Shop zu öffnen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap it to see the deals and open the shop."
           }
         }
       }

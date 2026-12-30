@@ -512,6 +512,20 @@ final class APIClient: Sendable {
         throw APIError(status: response.status)
     }
 
+    // MARK: - Deals (ADR 0121)
+
+    /// `GET /offers/status`: whether there is anything to show.
+    func getOffersStatus() async throws -> API.OffersStatus {
+        let data = try await send(.getOffersStatus)
+        return try decode(API.OffersStatus.self, from: data)
+    }
+
+    /// `GET /deals`: the current deals. The merchant's texts are shown as plain text only.
+    func listDeals() async throws -> API.Deals {
+        let data = try await send(.listDeals)
+        return try decode(API.Deals.self, from: data)
+    }
+
     /// `POST /placement_events`: a batch of at most 20 anonymous placement events (ADR 0043). The
     /// token is for the server's rate limit only; the counter stores no user. Answers 204.
     func postPlacementEvents(_ request: API.PlacementEventsRequest) async throws {
