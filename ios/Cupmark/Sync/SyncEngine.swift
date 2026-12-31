@@ -43,9 +43,10 @@ extension StoredRecipe: ServerIdentified {}
 ///
 /// - When the outbox is empty the run loop runs `onIdle` in the drain's slot: `SyncHost`
 ///   pulls there, so a pull never overlaps a drain and local writes go out first.
-/// - The lawyer preview (ADR 0112, `OutboxGate`): in local-only mode only the profile write goes and every other
+/// - The consent screens (ADR 0112, 0124, `OutboxGate`): in local-only mode only the profile write goes and every other
 ///   operation stays queued, in its order, until the mode is community; in community mode a waiting profile write goes
-///   first and holds the rest while it backs off. With either switch off the order is as above.
+///   first and holds the rest while it backs off. The server's sharing switch opens nothing. With the build switch off
+///   (a UI-test launch only) the order is as above.
 /// - A 403 `consent_required` (ADR 0120), whatever the switches: the operation is neither parked nor counted as sent and
 ///   stays queued as it was; uploads are held (only the profile write and deletes go) and the profile is read again,
 ///   until a profile answer of the server has all three sharing answers true (`AgreementsSyncState`). So one refused

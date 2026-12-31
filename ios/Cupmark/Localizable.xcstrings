@@ -23331,6 +23331,42 @@
         }
       }
     },
+    "whats_new.r102.line1" : {
+      "comment" : "What's new, release 102.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hast du noch nicht gewählt, was du teilst, fragt dich die App jetzt einmal, auch wenn du schon angemeldet bist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you have not chosen yet what you share, the app now asks you once, even if you signed in earlier."
+          }
+        }
+      }
+    },
+    "whats_new.r102.line2" : {
+      "comment" : "What's new, release 102.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis du alle drei Kästchen ankreuzt, bleiben deine Kaffees, Bewertungen und dein Regal auf deinem Handy."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until you tick all three boxes, your coffees, ratings and shelf stay on your phone."
+          }
+        }
+      }
+    },
     "whats_new.r4.line1" : {
       "comment" : "What's new, line 1 of release 4 (M14-T57): the Highlight of the day and the shelf bags get their package look and name again, even while a picture loads.",
       "extractionState" : "manual",

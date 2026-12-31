@@ -9,16 +9,15 @@ import Foundation
 /// it says nothing, because the server leaves it out of that answer when its read before the write failed. Until the
 /// first answer, and after every restart, the switch is `unknown`.
 ///
-/// The rules (ADR 0112 point 8, "with either switch off nothing changes"; ADR 0025 addendum 2026-12-22):
-/// - Build switch off: everything as before. The profile write carries no new field, the pull takes none, the outbox
-///   sends as it always did.
-/// - Build switch on, server switch known off, and the person never answered in this store: the outbox sends as before
-///   (`community`), but the profile write still carries the answers, so the server keeps what the person said.
-/// - Build switch on and the person has answered (`StoredProfile.hasGivenSharingAnswer`): the server's "off" is not
-///   believed. The server answers without `agreements` also when its own read of the switch failed, so an "off" could
-///   open uploads the person said no to, which cannot be undone. Only the person's own three answers open them.
-/// - Build switch on, server switch on or not known yet: the answers decide. Unknown counts as on, the private side: a
-///   restart must not send what the person keeps on the phone before the first pull has answered.
+/// The rules (ADR 0112 point 8 as narrowed by ADR 0124; ADR 0025 addendum 2026-12-22):
+/// - Build switch off (only a UI-test launch can have it): everything as before. The profile write carries no new
+///   field, the pull takes none, the outbox sends as it always did.
+/// - Build switch on, as in every build: the person's own three answers decide, whatever the server says about its
+///   switch. The server's "off" opens nothing, also for a person who never answered: the server answers without
+///   `agreements` also when its own read of the switch failed, an upload cannot be taken back, and the public privacy
+///   page says nothing leaves the phone before the three answers (ADR 0124). What the server's switch is still learned
+///   for: the consent screen waits for the first pull of a profile on the phone (`ConsentFlowRules.step`), so an answer
+///   given on another phone arrives before the screen asks again.
 /// - The server refused an upload or a community read with 403 `consent_required` (ADR 0120), whatever the build switch:
 ///   the mode is local-only and the outbox sends only the profile write and deletes (`OutboxGate.profileAndDeletes`),
 ///   until a profile answer of the server has all three sharing answers true. The refusal is kept in memory only, like
@@ -122,32 +121,21 @@ final class AgreementsSyncState: @unchecked Sendable {
         guard !isRefusedByServer else {
             return .localOnly
         }
-        return SharingMode(
-            answers: SharingAnswers(profile),
-            previewSwitch: previewSwitch,
-            serverSwitch: serverSwitch,
-            hasAnswered: profile?.hasGivenSharingAnswer ?? false
-        )
+        return SharingMode(answers: SharingAnswers(profile), previewSwitch: previewSwitch)
     }
 
     /// What the outbox may send for `profile` now.
     func outboxGate(for profile: StoredProfile?) -> OutboxGate {
-        OutboxGate(
-            answers: SharingAnswers(profile),
-            previewSwitch: previewSwitch,
-            serverSwitch: serverSwitch,
-            hasAnswered: profile?.hasGivenSharingAnswer ?? false,
-            refusedByServer: isRefusedByServer
-        )
+        OutboxGate(answers: SharingAnswers(profile), previewSwitch: previewSwitch, refusedByServer: isRefusedByServer)
     }
 }
 
 /// What the outbox sends now (ADR 0112 point 3, ADR 0025 addendum 2026-12-22). The engine asks again before every
 /// operation, so a change of an answer holds or frees the next one at once; an operation already on its way finishes.
 enum OutboxGate: Equatable, Sendable {
-    /// Either switch is off: every operation in its order, as before the preview.
+    /// The build switch is off (a UI-test launch only): every operation in its order, as before the preview.
     case asBefore
-    /// Community mode in the preview: a waiting profile write goes before everything else, and while it waits (a retry
+    /// Community mode: a waiting profile write goes before everything else, and while it waits (a retry
     /// after a failure) nothing else goes, so no upload ever overtakes the answers the person just gave. Then every
     /// other operation in its order.
     case profileFirst
@@ -161,18 +149,12 @@ enum OutboxGate: Equatable, Sendable {
     /// operation waits stays queued too (`AccountStore.nextOutboxOperation`).
     case profileAndDeletes
 
-    /// `hasAnswered` as in `SharingMode`: once the person answered, the server's "off" does not open the outbox.
-    /// `refusedByServer` (`AgreementsSyncState.isRefusedByServer`) holds uploads whatever the switches say; it never opens
-    /// what local-only mode holds.
-    init(
-        answers: SharingAnswers,
-        previewSwitch: LawyerPreviewConsent,
-        serverSwitch: AgreementsSyncState.ServerSwitch,
-        hasAnswered: Bool = false,
-        refusedByServer: Bool = false
-    ) {
+    /// The server's sharing switch has no say, as in `SharingMode` (ADR 0124). `refusedByServer`
+    /// (`AgreementsSyncState.isRefusedByServer`) holds uploads whatever the build switch says; it never opens what
+    /// local-only mode holds.
+    init(answers: SharingAnswers, previewSwitch: LawyerPreviewConsent, refusedByServer: Bool = false) {
         let base: OutboxGate
-        if previewSwitch.isOn, !(serverSwitch == .off && !hasAnswered) {
+        if previewSwitch.isOn {
             base = answers.areAllGiven ? .profileFirst : .profileOnly
         } else {
             base = .asBefore
@@ -185,17 +167,9 @@ enum OutboxGate: Equatable, Sendable {
 }
 
 extension StoredProfile {
-    /// Whether the person has answered the consent screen: the version of its text is stored. Narrower than
-    /// `hasGivenSharingAnswer`, and only for deciding what to ask; it never opens or closes the outbox.
+    /// Whether the person has answered the consent screen: the version of its text is stored. Only for deciding what to
+    /// ask; it never opens or closes the outbox (the three answers do, `OutboxGate`).
     var hasAnsweredConsentScreen: Bool { agreementsVersion != nil }
-
-    /// Whether the person has given a sharing or offers answer in this store: a stored text version, a stored
-    /// roaster-talks, offers or shelf-statistics answer (true or false), or a yes to the community numbers. A profile
-    /// with none of these never answered, and only for it does the server's "off" mean "as before".
-    var hasGivenSharingAnswer: Bool {
-        agreementsVersion != nil || contributeRoasterTalks != nil || offers != nil || contributeShelfStatistics != nil
-            || contributeToAggregates
-    }
 }
 
 extension AccountStore {

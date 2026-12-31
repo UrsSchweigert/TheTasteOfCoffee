@@ -3739,6 +3739,28 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - A list in `docs/design/` names every data type the store build sends (read from `contracts/openapi.yaml`, including purchases, feedback, the coach question and the coach rating reason) with its App Privacy answer, and every required-reason API the app uses.
   - A test fails if `PrivacyInfo.xcprivacy` and that list differ.
 
+### M6-T3 iOS: a store build has no hidden test tools
+- status: done (2026-12-31: the decision was taken in M6-T12, ADR 0124: neither switch reads the receipt any more, and the guard's exception list is empty)
+- note (2026-12-31): the open decision (two switches that opened screens by the receipt) is answered by M6-T12 and ADR 0124.
+- owner: ios-engineer
+- depends: M2-T176, M7-T145
+- implements: ADR 0091; guidelines 2.2 and 2.3.1 as recorded in M2-T176 and M7-T145
+- note: App Review's install has a sandbox receipt, like TestFlight's, so the receipt cannot separate them: the tools must be absent from the submitted binary. M2-T176 removes the offer preview and M7-T145 the Test data row; this task is the guard that keeps them out. `ios/Cupmark/BagLook/CatalogueBagLookCache.swift` also asks `TestDataGate` whether to keep its cache; M7-T145 must decide what that does in a store build.
+- acceptance:
+  - A script test fails if Swift code outside `#if DEBUG` reads the receipt name (`sandboxReceipt`, `appStoreReceiptURL`) to open a feature, shown failing on a fixture.
+  - A Release build contains no Test data row, no offer preview and no triple-tap switch (the script test checks that any tool the owner keeps for test builds is behind a compile flag that the App Store archive does not set).
+
+### M6-T12 iOS: the store build shows the screens the lawyer accepted
+- status: done (2026-12-31: unit tests and the consent UI tests passed on the Mac; ADR 0124)
+- owner: ios-engineer
+- batch: alone (release gates)
+- depends: M6-T3
+- note (2026-12-31): `LawyerPreviewConsent` is on in every build and reads no receipt; `SharingAlwaysOn` is off in every build (superseded, code removal stays M22-F3); the server's sharing switch opens no upload in the app, so an existing install without answers is asked once and uploads nothing before the three answers. The Deals places follow the same switch (ADR 0123) and are in the store build too; the prod offers switch decides what has data. What's new release 102.
+- implements: owner report of 2026-12-26 (the lawyer accepted sharing, AI coach, privacy policy and terms, offers, shop photos and the contributor consent); ADR 0102 and its successors
+- acceptance:
+  - An App Store build shows what `LawyerPreviewConsent` holds back today: the three sharing questions, local-only mode, the offers switch, the AI terms box and the contributor row for role holders. Server switches stay as they are. Tests cover the store-build case.
+  - Nothing is uploaded from a store build before the sharing answers allow it (test), so the public privacy page is true.
+
 ## M7 CoffeeDB catalogue
 
 ### M7-T1 ADR: CoffeeDB as a second catalogue source

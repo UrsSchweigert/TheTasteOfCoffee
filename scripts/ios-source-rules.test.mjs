@@ -820,10 +820,10 @@ test('the sync engine and the pull are actors of their own, not on the main acto
 const RECEIPT_READ = /sandboxReceipt|appStoreReceiptURL|\bAppTransaction\b/;
 const TEST_TOOL = /\bTestData(?:Gate|Screen|Model|Plan)\b|OfferPreview|\bofferPreview\b|PreviewEntitlementProvider|MarketingBags|HighlightBulkTest|BagLookLog|BagLookDiagnostics|TapGesture\s*\(\s*count:\s*3\b/;
 
-// The two build switches of the sharing screens read the receipt and are not test tools; whether they may stay in the
-// submitted binary is open (M6-T3). Nothing may be added here without that decision, and a file that stops reading the
-// receipt leaves the list.
-const RECEIPT_READERS = ['ios/Cupmark/Sharing/LawyerPreviewConsent.swift', 'ios/Cupmark/Sharing/SharingAlwaysOn.swift'];
+// No file may read the receipt to open a feature. The two build switches of the sharing screens did until M6-T12
+// (ADR 0124): `LawyerPreviewConsent` is now on and `SharingAlwaysOn` off in every build, so App Review's install sees what
+// TestFlight and the App Store see. A new entry here needs a decision recorded in an ADR.
+const RECEIPT_READERS = [];
 
 /** The lines of `source` that a Release build compiles (not inside `#if DEBUG`), without comments; strings stay. */
 function releaseLines(source) {
@@ -850,6 +850,19 @@ const read = (file) => readFileSync(join(repoRoot, file), 'utf8');
 
 test('no code of a Release build reads the receipt to open a feature', () => {
   assert.deepEqual(appSwift().filter((file) => inRelease(read(file), RECEIPT_READ)).sort(), RECEIPT_READERS);
+});
+
+// The store the app opens for an account takes the build switch of the running app (ADR 0124): `AccountStore.open`
+// defaults to the switch off for tests, and a store opened that way would let the outbox send before the person's three
+// sharing answers. So every call in the app names `previewSwitch: .live`.
+test('every account store the app opens takes the live consent switch', () => {
+  const calls = [];
+  for (const file of appSwift()) {
+    const code = releaseLines(read(file)).join('\n');
+    for (const match of code.matchAll(/AccountStore\.open\(([^)]*)\)/g)) calls.push({ file, args: match[1] });
+  }
+  assert.ok(calls.length > 0, 'the app opens a store somewhere');
+  for (const { file, args } of calls) assert.match(args, /previewSwitch:\s*\.live\b/, `${file}: AccountStore.open without previewSwitch: .live`);
 });
 
 test('a Release build has no Test data row, no offer preview and no triple-tap switch', () => {

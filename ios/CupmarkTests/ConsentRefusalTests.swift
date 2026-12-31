@@ -172,13 +172,11 @@ final class ConsentRefusalTests: XCTestCase {
 
     func testARefusalNeverOpensWhatLocalOnlyHolds() {
         for answers in [SharingAnswers.none, twoOfThree, allThree] {
-            for server in [AgreementsSyncState.ServerSwitch.unknown, .on, .off] {
-                for preview in [on, off] {
-                    let base = OutboxGate(answers: answers, previewSwitch: preview, serverSwitch: server, hasAnswered: true)
-                    let refused = OutboxGate(answers: answers, previewSwitch: preview, serverSwitch: server, hasAnswered: true, refusedByServer: true)
-                    XCTAssertTrue(refused.holdsUploads)
-                    XCTAssertEqual(refused, base == .profileOnly ? .profileOnly : .profileAndDeletes)
-                }
+            for preview in [on, off] {
+                let base = OutboxGate(answers: answers, previewSwitch: preview)
+                let refused = OutboxGate(answers: answers, previewSwitch: preview, refusedByServer: true)
+                XCTAssertTrue(refused.holdsUploads)
+                XCTAssertEqual(refused, base == .profileOnly ? .profileOnly : .profileAndDeletes)
             }
         }
     }

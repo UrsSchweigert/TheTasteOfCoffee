@@ -168,6 +168,25 @@ final class WhatsNewTests: XCTestCase {
         }
     }
 
+    /// ADR 0124: the App Store build has the consent screens' feature and not the superseded sharing rule, so it shows the
+    /// newest release about the screens (this task's release) and never the "sharing always on" words.
+    func testTheStoreBuildShowsTheConsentReleasesAndNotTheSupersededSharingRule() throws {
+        // This test process is not a UI-test launch: `features` is what every build outside one has.
+        XCTAssertEqual(WhatsNewLines.features, [WhatsNewLines.lawyerPreviewFeature])
+        let releases = WhatsNewLines.releases(bundle: appBundle)
+        let shown = try XCTUnwrap(WhatsNewLines.newest(bundle: appBundle))
+        XCTAssertEqual(shown.release, try XCTUnwrap(releases.last).release, "the newest release is shown")
+        XCTAssertTrue(shown.tasks.contains("M6-T12"))
+        for language in ["en", "de"] {
+            let strings = try XCTUnwrap(appBundle.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
+            for line in WhatsNewLines.lines(keys: shown.lines, strings: strings) {
+                for word in ["Subscribers can switch sharing off", "always", "immer", "stop", "only works", "funktioniert nur"] {
+                    XCTAssertFalse(line.contains(word), "\(line): \(word)")
+                }
+            }
+        }
+    }
+
     /// What only a build with the preview has (the three-box screen, the Settings choices, the AI terms,
     /// "Turn this on?") is in gated releases; the hidden Highlight is told in every build.
     func testPreviewOnlyLinesAreGatedAndTheHighlightLineIsNot() throws {

@@ -177,7 +177,8 @@ final class ConsentScreensTests: XCTestCase {
         XCTAssertEqual(step(profile: true, serverSwitch: .unknown), .checking, "the server's switch is not known yet")
         XCTAssertEqual(step(profile: true, serverSwitch: .unknown, waited: true), .ask(createsProfile: false))
         XCTAssertNil(step(profile: true, answered: true, serverSwitch: .on), "once answered, never again")
-        XCTAssertNil(step(profile: true, serverSwitch: .off), "the server's switch is off and the person never answered: nothing changes")
+        // ADR 0124: a person signed in before the screen existed is asked too, also with the server's switch off (prod).
+        XCTAssertEqual(step(profile: true, serverSwitch: .off), .ask(createsProfile: false), "the server's off keeps nobody from the screen")
         let chosen = ConsentChoice(answers: allThree, offers: false)
         XCTAssertEqual(step(profile: true, pending: chosen, serverSwitch: .unknown), .apply(chosen))
     }
@@ -199,7 +200,7 @@ final class ConsentScreensTests: XCTestCase {
         XCTAssertFalse(profile.isContributingRoasterTalks)
         XCTAssertFalse(profile.isReceivingOffers)
         XCTAssertEqual(profile.agreementsVersion, ConsentTextVersion.current)
-        XCTAssertTrue(profile.hasGivenSharingAnswer, "a no with a version is an answer")
+        XCTAssertTrue(profile.hasAnsweredConsentScreen, "a no with a version is an answer")
         XCTAssertEqual(store.sharingMode(), .localOnly)
         XCTAssertEqual(try store.outboxOperations().filter { $0.resourceRaw == OutboxResource.profile.rawValue }.count, 1, "one profile write is queued")
         XCTAssertNil(gate.consentStep(server: .missing), "answered: the screen does not come back")
@@ -299,7 +300,6 @@ final class ConsentScreensTests: XCTestCase {
         let store = try storeWithOldAnswers(previewSwitch: on)
         let gate = try gate(store: store, pending: try pendingStore())
         let profile = try XCTUnwrap(try store.profile())
-        XCTAssertTrue(profile.hasGivenSharingAnswer)
         XCTAssertFalse(profile.hasAnsweredConsentScreen)
         XCTAssertEqual(store.outboxGate(), .profileOnly, "nothing goes before the server's switch is known")
         XCTAssertEqual(gate.consentStep(server: .found), .checking)
@@ -313,12 +313,31 @@ final class ConsentScreensTests: XCTestCase {
         XCTAssertEqual(store.outboxGate(), .profileFirst)
     }
 
-    func testOldAnswersWithTheServerSwitchOffAreNotAskedAndStillHoldUploads() throws {
+    func testOldAnswersWithTheServerSwitchOffAreAskedAndStillHoldUploads() throws {
         let store = try storeWithOldAnswers(previewSwitch: on)
         let gate = try gate(store: store, pending: try pendingStore())
         learnServerSwitch(on: false, in: store)
-        XCTAssertNil(gate.consentStep(server: .found))
+        XCTAssertEqual(gate.consentStep(server: .found), .ask(createsProfile: false), "ADR 0124: the server's off keeps nobody from the screen")
         XCTAssertEqual(store.outboxGate(), .profileOnly, "a server off never releases what an answer holds")
+    }
+
+    /// An existing install in a store build (ADR 0124): signed in before the screen, a profile with no answer at all.
+    /// Whatever the server says about its switch, the screen is asked and nothing but the profile write goes before it.
+    func testAStoreBuildAsksAPersonWithNoAnswerAndHoldsUploadsWhateverTheServerSays() throws {
+        for serverOn in [false, true] {
+            let store = try AccountStore.inMemory(previewSwitch: .builtIn)
+            try store.addSyncedProfile(API.Profile(locale: .en, consent: API.Consent(contributeToAggregates: false)))
+            let gate = try gate(store: store, pending: try pendingStore())
+            XCTAssertEqual(store.outboxGate(), .profileOnly, "before the first pull")
+            XCTAssertEqual(gate.consentStep(server: .found), .checking, "a moment's wait for the first pull")
+            learnServerSwitch(on: serverOn, in: store)
+            XCTAssertEqual(gate.consentStep(server: .found), .ask(createsProfile: false), "server \(serverOn)")
+            XCTAssertEqual(store.outboxGate(), .profileOnly, "server \(serverOn)")
+            XCTAssertEqual(store.sharingMode(), .localOnly, "server \(serverOn)")
+            gate.commit(ConsentChoice(answers: allThree, offers: false))
+            XCTAssertNil(gate.consentStep(server: .found))
+            XCTAssertEqual(store.outboxGate(), .profileFirst, "server \(serverOn): the three answers open it")
+        }
     }
 
     func testTheChoiceMadeBeforeSignInReplacesOldAnswers() throws {
@@ -362,11 +381,12 @@ final class ConsentScreensTests: XCTestCase {
         XCTAssertFalse(try shelfChoice(store: store).isShowing, "answered on the screen")
     }
 
-    func testTheShelfStatisticsSheetIsAsBeforeWithEitherSwitchOff() throws {
+    func testTheShelfStatisticsSheetIsAsBeforeOnlyWithTheBuildSwitchOff() throws {
         XCTAssertTrue(try shelfChoice(store: try storeWithOldAnswers(previewSwitch: off)).isShowing)
+        // ADR 0124: the server's off no longer brings the older sheet back; the consent screen asks instead.
         let serverOff = try storeWithOldAnswers(previewSwitch: on)
         learnServerSwitch(on: false, in: serverOff)
-        XCTAssertTrue(try shelfChoice(store: serverOff).isShowing)
+        XCTAssertFalse(try shelfChoice(store: serverOff).isShowing)
     }
 
     func testWithTheSwitchOffTheGateHasNoConsentStep() throws {

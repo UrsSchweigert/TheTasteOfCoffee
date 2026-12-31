@@ -646,6 +646,13 @@
       "requires": "lawyer_preview",
       "tasks": ["M12-T94", "M12-T95"],
       "lines": ["whats_new.r101.line1", "whats_new.r101.line2", "whats_new.r101.line3", "whats_new.r101.line4"]
+    },
+    {
+      "release": 102,
+      "date": "2026-12-31",
+      "requires": "lawyer_preview",
+      "tasks": ["M6-T12"],
+      "lines": ["whats_new.r102.line1", "whats_new.r102.line2"]
     }
   ]
 }
