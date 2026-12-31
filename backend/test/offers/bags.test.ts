@@ -125,6 +125,25 @@ describe('GET /deals with bags', () => {
     expect((await get('/deals')).result.body).not.toContain('http');
   });
 
+  it('serves the barcode on the bags that have one only', async () => {
+    const { listed } = await setup({ bags: [{ ...bag(1), barcode: '4000000000013' }, bag(2)] });
+    const bags = (await listed())[0]?.bags;
+    expect(bags?.[0]?.barcode).toBe('4000000000013');
+    expect(bags?.[1]).not.toHaveProperty('barcode');
+  });
+
+  it('reads a bag list stored before the barcode', async () => {
+    const s = await setup();
+    const link = awinLink(16916, PUBLISHER_ID, ADDRESS);
+    s.table.raw = {
+      type: 'awin_bags',
+      scanned_at: new Date(NOW.getTime() - HOUR).toISOString(),
+      bags: [{ placement_id: 'awinp_1', deal_id: DEAL, product_name: 'Synthetic Blend 1', brand: 'Madeup', image_id: imageId(1), image_source: 'https://pictures.example.org/1.jpg', link }],
+      retired_image_ids: [],
+    };
+    expect((await s.listed())[0]?.bags).toEqual([{ placement_id: 'awinp_1', product_name: 'Synthetic Blend 1', brand: 'Madeup', image_id: imageId(1) }]);
+  });
+
   it('answers at most 12 bags of a deal', async () => {
     const { listed } = await setup({ bags: Array.from({ length: 14 }, (_, n) => bag(n)) });
     expect((await listed())[0]?.bags).toHaveLength(12);

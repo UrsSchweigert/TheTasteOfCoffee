@@ -1,6 +1,6 @@
 # 0122 A shelf of bags for the deals, inside Deals and on the title screen
 
-- Status: accepted for the design (owner decisions of 2026-12-30); not built; dev stage first; prod stays off until M12-T4 and M12-T47
+- Status: accepted for the design (owner decisions of 2026-12-30); not built; dev stage first; prod stays off until M12-T4 and M12-T47; points 2 and 8 ("shown only") superseded in part by ADR [0124](0124-a-deals-coffee-on-the-shelf.md)
 - Date: 2026-12-30
 - Decided by: owner (bags of the coffees of brands on offer, real product pictures on the app's wooden shelf, the detail with a button to the product, "Werbung", text exception (8) extended to product name and brand, no daily picks, the shelf also on the title screen for people with offers on, the estimated cost accepted: under 0.10 USD a month now, about 1 USD a month at 1,000 active users); lead (everything else, ADR 0014)
 - Supersedes in part: ADR [0121](0121-deals-from-a-daily-awin-scan.md) point 6 (no deal content on the title screen); [0113](0113-offers-switch-and-the-deals-row.md) point 3 (nothing paid outside the Deals list and the offer cards); [0093](0093-coffeedb-behind-the-subscription-and-curated-deals.md) point 8 (no picture in a deal, and "no card on the shelf until the lawyer has answered and the owner has decided": the owner has now decided the title-screen shelf for people with offers on, built dark in dev; the lawyer's answer still comes before prod)

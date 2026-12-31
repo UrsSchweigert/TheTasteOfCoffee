@@ -15,7 +15,7 @@ import { readCsv } from './csv.ts';
 import type { AwinDeal } from './deal.ts';
 import { fetchFeed, fetchPicture } from './download.ts';
 import { AwinScanError } from './errors.ts';
-import { FEED_COLUMNS, productFromRow } from './product.ts';
+import { FEED_COLUMNS, OPTIONAL_FEED_COLUMNS, productFromRow, sharedBarcodes } from './product.ts';
 import { chooseBags, runningDeals } from './selection.ts';
 import type { ChosenBag } from './selection.ts';
 
@@ -86,8 +86,9 @@ export function awinFeedStep(settings: AwinFeedSettings): AwinFeedStep {
 
     const removed = await stored(settings.removals.readRemoved());
     const text = await fetchFeed({ feedKey, feedId, fetch: settings.fetch, ...(settings.timeoutMs === undefined ? {} : { timeoutMs: settings.timeoutMs }) });
-    const rows = readCsv(text, FEED_COLUMNS);
+    const rows = readCsv(text, FEED_COLUMNS, OPTIONAL_FEED_COLUMNS);
     const products = rows.flatMap((row) => productFromRow(row, { merchants, pictureHosts, publisherId }) ?? []);
+    const shared = sharedBarcodes(rows);
     const chosen = chooseBags(runningDeals(deals, removed, merchants, now), products);
 
     const previous = await stored(settings.bags.read());
@@ -111,7 +112,8 @@ export function awinFeedStep(settings: AwinFeedSettings): AwinFeedStep {
         await pictures.put(imageId, jpeg);
       }
       const { placementId, productName, brand, imageSource, link } = product;
-      return { placementId, dealId, productName, brand, imageId, imageSource, link };
+      const barcode = product.barcode === undefined || shared.has(product.barcode) ? undefined : product.barcode;
+      return { placementId, dealId, productName, brand, imageId, imageSource, link, ...(barcode === undefined ? {} : { barcode }) };
     };
 
     let next = 0;

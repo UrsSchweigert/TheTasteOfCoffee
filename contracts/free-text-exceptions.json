@@ -80,7 +80,8 @@
     {
       "id": "own_bag_name_and_maker",
       "adrs": [
-        "0058"
+        "0058",
+        "0124"
       ],
       "exception_number": 3,
       "direction": "local only",
@@ -88,7 +89,7 @@
       "subject": "A person's own name and own maker (roaster) for a bag, short single lines",
       "limit": {
         "max_characters": 40,
-        "note": "40 characters each, one line."
+        "note": "40 characters each, one line. For a bag added from a deal where the coffee has no name or maker of its own they start as the shop's product name and brand (awin_bag_text), cut to 40 characters; the person can change them (ADR 0124)."
       },
       "contract_paths": [],
       "files": [
@@ -403,7 +404,8 @@
       "adrs": [
         "0122",
         "0121",
-        "0123"
+        "0123",
+        "0124"
       ],
       "exception_number": 8,
       "direction": "response",
@@ -411,7 +413,7 @@
       "subject": "The product name and brand of each bag of a deal as written in the merchant's Awin product feed, read by the daily scan (GET /deals)",
       "limit": {
         "max_characters": 100,
-        "note": "Product name at most 100, brand at most 40 characters (longer text is cut at a word); response only, marked x-free-text-from: awin on DealProductName and DealBrandName (ADR 0122)."
+        "note": "Product name at most 100, brand at most 40 characters (longer text is cut at a word); response only, marked x-free-text-from: awin on DealProductName and DealBrandName (ADR 0122). The app may keep the name, brand and picture on the phone for a bag the person adds to their shelf from a deal (ADR 0124; see own_bag_name_and_maker)."
       },
       "contract_paths": [
         {
@@ -426,7 +428,7 @@
         }
       ],
       "files": [],
-      "visible_to": "Signed-in people on the deals shelves and the Deals list (except subscribers who switched Deals off); shown only, never typed by anyone here, never accepted from any client, never in an aggregate"
+      "visible_to": "Signed-in people on the deals shelves and the Deals list (except subscribers who switched Deals off); shown, and kept on the phone only for a bag the person adds from a deal (ADR 0124); never typed by anyone here, never accepted from any client, never in an aggregate"
     },
     {
       "id": "awin_deal_text_admin_view",

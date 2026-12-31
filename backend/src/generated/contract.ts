@@ -93,6 +93,7 @@ export const DealBagSchema = z.strictObject({
   product_name: DealProductNameSchema,
   brand: DealBrandNameSchema,
   image_id: IdSchema,
+  barcode: BarcodeSchema.optional(),
 });
 export type DealBag = z.infer<typeof DealBagSchema>;
 

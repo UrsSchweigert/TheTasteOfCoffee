@@ -89,6 +89,38 @@ describe('the candidate filter', () => {
     expect(productFromRow(row(1, 'Brand', overrides), context)).toBeUndefined();
   });
 
+  // Invented values with computed check digits.
+  it.each([
+    ['13 digits', '4000000000013', '4000000000013'],
+    ['12 digits', '400000000015', '0400000000015'],
+    ['14 digits starting with 0', '04000000000013', '4000000000013'],
+  ])('takes a barcode of %s in its 13-digit form', (_name, ean, barcode) => {
+    expect(productFromRow(row(1, 'Brand', { ean }), context)?.barcode).toBe(barcode);
+  });
+
+  it.each([
+    ['nothing', ''],
+    ['13 zeros', '0000000000000'],
+    ['12 zeros', '000000000000'],
+    ['14 zeros', '00000000000000'],
+    ['EAN-8', '40000006'],
+    ['11 digits', '40000000001'],
+    ['15 digits', '004000000000013'],
+    ['14 digits not starting with 0', '14000000000010'],
+    ['a wrong check digit', '4000000000014'],
+    ['a wrong check digit in 12 digits', '400000000016'],
+    ['a wrong check digit in 14 digits', '04000000000014'],
+    ['a letter', '400000000001a'],
+    ['a space', ' 4000000000013'],
+    ['other digits', '٤000000000013'],
+    ['a spreadsheet number', '4.00000000001E+12'],
+    ['two values', '4000000000013,4000000000013'],
+  ])('leaves out a barcode of %s and keeps the bag', (_name, ean) => {
+    const found = productFromRow(row(1, 'Brand', { ean }), context);
+    expect(found?.placementId).toBe('awinp_1');
+    expect(found).not.toHaveProperty('barcode');
+  });
+
   it('cleans and cuts the texts', () => {
     const found = product(1, `<i>${'Brand '.repeat(20)}</i>`, { product_name: `Fine &amp; <b>dark</b> ${'bean '.repeat(40)}` });
     expect(found.productName.startsWith('Fine & dark bean')).toBe(true);

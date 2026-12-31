@@ -10573,3 +10573,27 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - acceptance:
   - `site/index.html` and `site/de/index.html`: the "Offers and deals" and privacy text say that bags with pictures and names from the shop's Awin feed are shown, labelled "Werbung", in Deals and, with offers on, on the title screen; that our server keeps the pictures and the phone contacts the shop only after a tap; no price is shown. German with "du", "Mokiva Team"; marked "draft until the lawyer" (M12-T4). No code changes; the site's checks pass.
   - Since ADR 0123 (M12-T95) these say offers are opt-in or wait for a switch and must change for the deals: `site/index.html`, `site/de/index.html`; `site/offers/index.html`, `site/de/offers/index.html` ("Your switch. Offers are off until ..."); `site/privacy/index.html`, `site/de/privacy/index.html` ("Offers and ads"); `site/terms/index.html`, `site/de/terms/index.html`; the public promise in `docs/08` and the App Store wording (ADR 0081, M12-T46): "Clearly labelled offers only if you switch them on". The title screen label there is "Affiliate-Link", not "Werbung".
+
+### M12-T96 Contract: the barcode of a deal's bag and exception (8) for the shelf
+- status: done
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M12-T85
+- implements: ADR 0124 points 1, 4 and 5
+- acceptance:
+  - `contracts/openapi.yaml` 0.61.0: optional `DealBag.barcode` with the `Barcode` schema, not required; no request field, no admin or vocabulary change (tests).
+  - Register: `awin_bag_text` and `own_bag_name_and_maker` name ADR 0124. CLAUDE.md exceptions (3) and (8) take the wording of `docs/design/claude-md-proposed-changes.md` section 5 (the lead's edit, same pull request).
+  - `cd contracts && npm test` passes; backend and iOS types regenerate without hand edits.
+  - done (2026-12-31): contract, register, generated types, ADR 0124, docs/04 and 05, lawyer question 15. The iOS type test sample carries a barcode.
+
+### M12-T97 Backend: the barcode of a deal's bag
+- status: done
+- owner: backend-engineer
+- batch: alone (changes the stored bag list)
+- depends: M12-T96
+- implements: ADR 0124 point 1
+- acceptance:
+  - The feed download asks for the column `ean`. A value of 12 or 13 digits with a correct check digit, or of 14 digits starting with 0, is stored on the bag in its 13-digit form; a missing column, EAN-8, another length, a wrong check digit or a non-digit leaves the barcode out and the bag stays (tests with invented values).
+  - `GET /deals` serves `barcode` on such bags only; a bag list stored before this change is still read (tests). The response passes the contract schema.
+  - The feed key and address are still in no log or error; no right, route or resource changes (`infra` unchanged).
+  - done (2026-12-31): `backend/src/awin/` (`ean` asked and checked), the stored bag list and `GET /deals`; a feed without the column is still read. No infra change. Not deployed.
