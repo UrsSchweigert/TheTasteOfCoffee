@@ -30704,6 +30704,114 @@
           }
         }
       }
+    },
+    "deals.bag.add" : {
+      "comment" : "On a deal's bag detail: puts this coffee on the person's shelf.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ins Regal legen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to Shelf"
+          }
+        }
+      }
+    },
+    "deals.bag.add.hint" : {
+      "comment" : "VoiceOver hint of Add to Shelf on a deal's bag detail.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legt diesen Kaffee in dein Regal, damit du ihn bewerten kannst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puts this coffee on your shelf, so you can rate it"
+          }
+        }
+      }
+    },
+    "deals.bag.on_shelf" : {
+      "comment" : "On a deal's bag detail, instead of Add to Shelf, while a bag of this coffee is on the person's shelf.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In deinem Regal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On your shelf"
+          }
+        }
+      }
+    },
+    "deals.bag.on_shelf.hint" : {
+      "comment" : "VoiceOver hint of On your shelf on a deal's bag detail.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet deine Packung dieses Kaffees"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens your bag of this coffee"
+          }
+        }
+      }
+    },
+    "whats_new.r103.line1" : {
+      "comment" : "What's new, release 103.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leg einen Kaffee aus den Deals ins Regal: Öffne eine Packung und tippe auf „Ins Regal legen“. Du musst sie nicht in der Hand haben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put a coffee from the deals on your shelf: open a bag and tap Add to Shelf. No need to hold the bag."
+          }
+        }
+      }
+    },
+    "whats_new.r103.line2" : {
+      "comment" : "What's new, release 103.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewerte ihn wie jeden Kaffee. Kennt ihn noch niemand, bleiben Name und Bild aus dem Shop auf deinem Handy."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rate it like any other coffee. Where nobody knows it yet, the shop's name and picture stay on your phone."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

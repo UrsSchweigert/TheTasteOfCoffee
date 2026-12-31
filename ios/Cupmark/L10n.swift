@@ -462,8 +462,12 @@ enum L10n {
     static var curatedReportHint: LocalizedStringKey { "curated.report.hint" }
     static var dealsAffiliateLabel: LocalizedStringKey { "deals.affiliate.label" }
     static var dealsAffiliateSpoken: String { String(localized: "deals.affiliate.spoken") }
+    static var dealsBagAdd: LocalizedStringKey { "deals.bag.add" }
+    static var dealsBagAddHint: LocalizedStringKey { "deals.bag.add.hint" }
     static var dealsBagClose: LocalizedStringKey { "deals.bag.close" }
     static var dealsBagMore: LocalizedStringKey { "deals.bag.more" }
+    static var dealsBagOnShelf: LocalizedStringKey { "deals.bag.on_shelf" }
+    static var dealsBagOnShelfHint: LocalizedStringKey { "deals.bag.on_shelf.hint" }
     static func dealsBagSaving(_ percent: String) -> String { String(localized: "deals.bag.saving \(percent)") }
     static func dealsBagSavingSpoken(_ percent: String) -> String { String(localized: "deals.bag.saving.spoken \(percent)") }
     static func dealsBagSpoken(_ maker: String, _ product: String) -> String { String(localized: "deals.bag.spoken \(maker) \(product)") }
@@ -1413,6 +1417,8 @@ enum L10n {
     static var whatsNewR101Line4: LocalizedStringKey { "whats_new.r101.line4" }
     static var whatsNewR102Line1: LocalizedStringKey { "whats_new.r102.line1" }
     static var whatsNewR102Line2: LocalizedStringKey { "whats_new.r102.line2" }
+    static var whatsNewR103Line1: LocalizedStringKey { "whats_new.r103.line1" }
+    static var whatsNewR103Line2: LocalizedStringKey { "whats_new.r103.line2" }
     static var whatsNewR11Line1: LocalizedStringKey { "whats_new.r11.line1" }
     static var whatsNewR11Line2: LocalizedStringKey { "whats_new.r11.line2" }
     static var whatsNewR12Line1: LocalizedStringKey { "whats_new.r12.line1" }

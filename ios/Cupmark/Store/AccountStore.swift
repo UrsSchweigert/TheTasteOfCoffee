@@ -100,6 +100,9 @@ final class AccountStore {
     /// How often each bag's own photo went with a saved change (its coffee changed, or it was removed), counted from
     /// the store's opening; a photo written meanwhile is not kept (`BagLabelPhotoKeeper`).
     var bagLabelPhotoRemovalCounts: [UUID: Int] = [:]
+    /// The pictures of the shop kept for bags added from a deal (ADR 0124 point 4, `AccountStore+BagShopPictures.swift`),
+    /// nil for a store that has none. They go with their bag exactly as the own photos do.
+    let bagShopPictures: BagLabelPhotoStore?
     /// The cache of the pictures made from the bags' photos (`BagLookStore`), nil for a store that has none.
     /// Without it every bag looks as without a photo.
     let bagLooks: BagLookStore?
@@ -122,6 +125,7 @@ final class AccountStore {
         brewPhotoFiles: BrewPhotoFileStore? = nil,
         bagLabelPhotos: BagLabelPhotoStore? = nil,
         bagLooks: BagLookStore? = nil,
+        bagShopPictures: BagLabelPhotoStore? = nil,
         shared: StoreShared = StoreShared(),
         follower: StoreFollower? = nil
     ) {
@@ -130,6 +134,7 @@ final class AccountStore {
         self.mainContext.autosaveEnabled = false
         self.brewPhotoFiles = brewPhotoFiles
         self.bagLabelPhotos = bagLabelPhotos
+        self.bagShopPictures = bagShopPictures
         self.bagLooks = bagLooks
         self.shared = shared
         self.follower = follower
@@ -172,8 +177,9 @@ final class AccountStore {
         // The bags' own label photos are in the account's label photo folder.
         let bagPhotos = accountID.map { id in labelPhotos.bags(for: id) }
         let looks = accountID.map { id in labelPhotos.looks(for: id) }
+        let shopPictures = accountID.map { id in labelPhotos.shopPictures(for: id) }
         let sharing = SharingSyncState(lapseFlag: accountID.map { id in SharingLapseFlag(account: id) })
-        let store = AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos, bagLooks: looks, shared: StoreShared(sharing: sharing, agreements: AgreementsSyncState(previewSwitch: previewSwitch), accountID: accountID))
+        let store = AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos, bagLooks: looks, bagShopPictures: shopPictures, shared: StoreShared(sharing: sharing, agreements: AgreementsSyncState(previewSwitch: previewSwitch), accountID: accountID))
         store.openOutcome = outcome
         return store
     }
@@ -185,6 +191,7 @@ final class AccountStore {
         brewPhotoFiles: BrewPhotoFileStore? = nil,
         bagLabelPhotos: BagLabelPhotoStore? = nil,
         bagLooks: BagLookStore? = nil,
+        bagShopPictures: BagLabelPhotoStore? = nil,
         sharing: SharingSyncState = SharingSyncState(),
         previewSwitch: LawyerPreviewConsent = LawyerPreviewConsent(isOn: false),
         accountID: AccountID? = nil
@@ -198,7 +205,7 @@ final class AccountStore {
             cloudKitDatabase: .none
         )
         let container = try ModelContainer(for: schema, configurations: configuration)
-        return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles, bagLabelPhotos: bagLabelPhotos, bagLooks: bagLooks, shared: StoreShared(sharing: sharing, agreements: AgreementsSyncState(previewSwitch: previewSwitch), accountID: accountID))
+        return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles, bagLabelPhotos: bagLabelPhotos, bagLooks: bagLooks, bagShopPictures: bagShopPictures, shared: StoreShared(sharing: sharing, agreements: AgreementsSyncState(previewSwitch: previewSwitch), accountID: accountID))
     }
 
     // MARK: - Writes

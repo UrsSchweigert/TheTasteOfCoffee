@@ -15,6 +15,10 @@ enum BagLookSource {
             return "own:\(hex)"
         case .catalogue(let id):
             return "catalogue:\(id.rawValue)"
+        case .shop:
+            let digest = SHA256.hash(data: ownData ?? Data())
+            let hex: String = digest.map { byte in String(format: "%02x", byte) }.joined()
+            return "shop:\(hex)"
         }
     }
 }
@@ -361,8 +365,14 @@ final class BagLookLibrary {
             await settleCatalogueCoffee(entry, in: store)
             return
         }
+        await settle(entry, source: source, files: files)
+    }
+
+    /// Makes or reads the look of `entry` from `source`: the first source of the bag, or the shop's picture a catalogue
+    /// coffee without a picture falls back to (ADR 0124 point 4).
+    private func settle(_ entry: UUID, source: BagPackagePhotoSource, files: BagLookStore) async {
         var ownData: Data?
-        if case .own(let url) = source {
+        if let url = source.file {
             ownData = await Task.detached(priority: .utility) { try? Data(contentsOf: url) }.value
         }
         let key = BagLookSource.key(of: source, ownData: ownData)
@@ -477,8 +487,11 @@ final class BagLookLibrary {
             return
         }
         if let isOpen = coffeeDBIsOpen, await !isOpen() {
-            // No paid access: the stock bag, with nothing of CoffeeDB on it. A later refresh asks again.
-            forget(entry)
+            // No paid access: the stock bag, with nothing of CoffeeDB on it (or the shop's picture of a bag added from a
+            // deal, ADR 0124). A later refresh asks again.
+            if await !settleShopFallback(entry, in: store) {
+                forget(entry)
+            }
             return
         }
         let key = "coffee:\(coffeeID)"
@@ -521,8 +534,11 @@ final class BagLookLibrary {
         }
         loadRetries[key] = nil
         guard var imageID = detail?.imageId else {
-            // The coffee has no picture: the stock bag, settled until the next start.
-            publish(nil, key: key, for: entry)
+            // The coffee has no picture: the shop's picture of a bag added from a deal (ADR 0124), else the stock bag,
+            // settled until the next start.
+            if await !settleShopFallback(entry, in: store) {
+                publish(nil, key: key, for: entry)
+            }
             return
         }
         // The look the coffee page or a "New today" card made for this picture in this session is the bag's
@@ -627,6 +643,16 @@ final class BagLookLibrary {
         publish(look, key: key, for: entry, popKey: "picture:\(imageID)")
     }
 
+    /// A bag of a catalogue coffee that shows no picture of the coffee takes the shop's picture it was added with from a
+    /// deal (ADR 0124 point 4). False when it has none.
+    private func settleShopFallback(_ entry: UUID, in store: AccountStore) async -> Bool {
+        guard let files, let shop = BagPackagePhotoSource.shopFallback(ofShelfEntry: entry, in: store) else {
+            return false
+        }
+        await settle(entry, source: shop, files: files)
+        return true
+    }
+
     /// The kept look of a catalogue coffee, read off the main actor. Nil when none is kept (or the switch is off).
     private func keptCatalogueLook(coffeeID: String) async -> (look: BagLook?, photo: CGImage?, imageID: String)? {
         guard let cache = catalogueCache else {
@@ -645,11 +671,12 @@ final class BagLookLibrary {
     /// Whether `key` still names the bag's photo. The own photo is read again, as another photo keeps the file name;
     /// on the main actor (a small file), so nothing changes between this and the write.
     private func isCurrent(_ key: String, of entry: UUID) -> Bool {
-        guard let store, let source = BagPackagePhotoSource.candidates(ofShelfEntry: entry, in: store).first else {
+        guard let store, let source = BagPackagePhotoSource.candidates(ofShelfEntry: entry, in: store).first
+            ?? BagPackagePhotoSource.shopFallback(ofShelfEntry: entry, in: store) else {
             return false
         }
         var ownData: Data?
-        if case .own(let url) = source {
+        if let url = source.file {
             ownData = try? Data(contentsOf: url)
         }
         return BagLookSource.key(of: source, ownData: ownData) == key

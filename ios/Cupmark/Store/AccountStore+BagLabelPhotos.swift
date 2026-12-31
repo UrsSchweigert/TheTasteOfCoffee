@@ -43,6 +43,8 @@ extension AccountStore {
         bagLabelPhotosToRemove.removeAll()
         for entry in entries {
             bagLabelPhotos?.remove(entry)
+            // The shop's picture of a bag added from a deal (ADR 0124) goes the same way.
+            bagShopPictures?.remove(entry)
             // The pictures made from the bag's photo (M2-T156) go with it.
             bagLooks?.remove(entry)
             bagLabelPhotoRemovalCounts[entry, default: 0] += 1
@@ -72,7 +74,7 @@ extension AccountStore {
     /// open, `SyncHost`). If the bags cannot be read, nothing is deleted. Returns how many files went.
     @discardableResult
     func sweepBagLabelPhotos() -> Int {
-        guard bagLabelPhotos != nil || bagLooks != nil else {
+        guard bagLabelPhotos != nil || bagLooks != nil || bagShopPictures != nil else {
             return 0
         }
         let live: Set<UUID>
@@ -83,7 +85,8 @@ extension AccountStore {
             return 0
         }
         bagLooks?.removeAll(except: live)
-        return bagLabelPhotos?.removeAll(except: live) ?? 0
+        let shopPictures = bagShopPictures?.removeAll(except: live) ?? 0
+        return (bagLabelPhotos?.removeAll(except: live) ?? 0) + shopPictures
     }
 }
 

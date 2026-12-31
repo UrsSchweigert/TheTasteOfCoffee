@@ -2385,7 +2385,7 @@ What must exist at the end (traced):
 Order: T96 and T97 (done), then T98.
 
 ### M12-T98 iOS: "Add to shelf" on a deal's bag
-- status: todo
+- status: in-review (2026-12-31: unit tests pass on the Mac; the UI test of the unknown barcode path still to run green once, see the pull request)
 - owner: ios-engineer
 - batch: alone (changes what the store keeps on the phone)
 - depends: M12-T96, M12-T97, M6-T12

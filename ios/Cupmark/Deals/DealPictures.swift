@@ -208,6 +208,18 @@ final class DealPictures {
         }
     }
 
+    /// The bytes of `imageID`'s picture, for a bag added to the shelf from a deal (ADR 0124 point 4): the kept copy, else
+    /// one read. Nil when there is none or it cannot be read now.
+    func data(for imageID: String) async -> Data? {
+        guard let id = ResourceID(imageID), !missing.contains(imageID) else {
+            return nil
+        }
+        if let kept = await cache?.data(for: id) {
+            return kept
+        }
+        return (try? await read(id)) ?? nil
+    }
+
     /// Forgets every picture the server no longer lists.
     func keepOnly(_ imageIDs: Set<String>) async {
         pictures = pictures.filter { imageIDs.contains($0.key) }

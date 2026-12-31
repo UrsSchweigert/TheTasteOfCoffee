@@ -90,6 +90,8 @@ final class ShelfEntryEditorModel {
     private(set) var ownMaker: String?
     /// The product of the one confirm screen (`addConfirming`), once it is known.
     private var confirmingProduct: ShelfBeanSummary?
+    /// The shop's name, maker and picture of a bag added from a deal (ADR 0124 point 4); nil for every other add.
+    private(set) var dealFill: DealBagFill?
     /// The stored bag's coffee, by local id; nil when adding (the bean is the mode's).
     private(set) var beanLocalID: UUID?
     private(set) var bean: ShelfBeanSummary
@@ -358,13 +360,53 @@ final class ShelfEntryEditorModel {
     /// Tells the one confirm screen's bag which product it confirms.
     func setConfirmingProduct(name: String?, brand: String?) {
         confirmingProduct = ShelfBeanSummary(name: name, brand: brand, attributes: [])
+        prefillDealName()
+    }
+
+    // MARK: - A bag added from a deal (ADR 0124 point 4)
+
+    /// The bag being added comes from a deal: the shop's product name and brand fill what the coffee lacks, field by
+    /// field. A bag that must be named starts with the shop's name in the field, which the person can change. Ignored on
+    /// a stored bag and once a fill is set.
+    func applyDealFill(_ fill: DealBagFill?) {
+        guard isAdding, dealFill == nil, let fill else {
+            return
+        }
+        dealFill = fill
+        prefillDealName()
+    }
+
+    /// The coffee the fill is measured against: the product of the one confirm screen, else the mode's bean.
+    private var fillCoffee: ShelfBeanSummary {
+        if case .addConfirming = mode {
+            return confirmingProduct ?? bean
+        }
+        return bean
+    }
+
+    /// Puts the shop's name in the empty name field of a bag that must be named.
+    private func prefillDealName() {
+        guard let dealFill, isAdding, needsName, BagTextRules.value(from: nameInput) == nil,
+              let line = dealFill.ownName(for: fillCoffee) else {
+            return
+        }
+        nameInput = line
+    }
+
+    /// The own name and maker a bag being added is saved with: the typed name of a bag that must be named, else the
+    /// shop's where the coffee has none; the shop's maker where the coffee has none.
+    private var addedOwnTexts: (name: String?, maker: String?) {
+        let coffee = fillCoffee
+        let name = needsName ? BagTextRules.value(from: nameInput) : dealFill?.ownName(for: coffee)
+        return (name, dealFill?.ownMaker(for: coffee))
     }
 
     /// What the top of the bag screen shows: the bean under the bag's own name and maker, and
     /// while a bag that needs a name is added, what is typed.
     var titleSummary: ShelfBeanSummary {
         if isAdding {
-            return bean.named(needsName ? BagTextRules.value(from: nameInput) : nil)
+            let added = addedOwnTexts
+            return bean.named(added.name, maker: added.maker)
         }
         return bean.named(ownName, maker: ownMaker)
     }
@@ -837,9 +879,13 @@ final class ShelfEntryEditorModel {
         }
         let entry = StoredShelfEntry(purchaseDate: purchaseDate)
         draft.apply(to: entry)
-        // The name goes into the context first, so the one save of `addEntry` writes both or neither.
+        // The name goes into the context first, so the one save of `addEntry` writes both or neither. A bag from a deal
+        // takes the shop's name and maker where the coffee has none (ADR 0124 point 4).
+        let added = addedOwnTexts
         if needsName {
-            try store.stageOwnTexts(name: nameInput, maker: nil, ofShelfEntry: entry.localID)
+            try store.stageOwnTexts(name: nameInput, maker: added.maker, ofShelfEntry: entry.localID)
+        } else if added.name != nil || added.maker != nil {
+            try store.stageOwnTexts(name: added.name, maker: added.maker, ofShelfEntry: entry.localID)
         }
         try addEntry(store, entry, bean)
         return entry.localID
