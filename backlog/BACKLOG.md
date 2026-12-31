@@ -2387,15 +2387,6 @@ Order: T85, then T86, T87, T88, then T89, T90, then T92, then T93 (before prod).
 | alone (docs) | M12-T93 | site texts, before prod |
 
 
-### M12-T91 Human: the Awin feed key for dev
-- status: todo
-- owner: human
-- batch: alone (human)
-- depends: M12-T70
-- needs: human. The owner creates the SecureString `/cupmark/dev/awin-feed-key` (standard tier, the AWS-managed `aws/ssm` key) in eu-central-1 with the feed key from the Awin website, the way the API token was set. The key goes nowhere else (no chat, repo or issue).
-- acceptance:
-  - An issue with the label `human` records only that the parameter exists and the date.
-
 ### M12-T92 Human: deploy the bag shelf to dev and check it on the phone
 - status: blocked (waits for M12-T90, T91, T75)
 - owner: human (the lead may deploy and run the scan in dev under ADR 0054)
@@ -2404,16 +2395,6 @@ Order: T85, then T86, T87, T88, then T89, T90, then T92, then T93 (before prod).
 - needs: human. The owner runs `scripts/aws/apply-guardrails.sh` (dry run, then `--apply`) for `DealBagPictureDeletes`; the lead's dev deploy and one scan run; the owner checks the phone build and Awin's click report.
 - acceptance:
   - The issue records the number of bags per deal and pictures stored (no key, no address); each current deal's bags are of its brands; one product button lands on that product without `channable` and counts a click; the shelf stands well in Deals and on the title screen on the owner's phone; offers off shows the row only.
-
-### M12-T93 Docs: the site's Deals and privacy texts for the bag shelf (before prod)
-- status: todo
-- owner: planner
-- batch: alone (docs)
-- depends: M12-T90, M12-T65
-- implements: ADR 0122 (Gates); ADR 0093 point 15
-- acceptance:
-  - `site/index.html` and `site/de/index.html`: the "Offers and deals" and privacy text say that bags with pictures and names from the shop's Awin feed are shown, labelled "Werbung", in Deals and, with offers on, on the title screen; that our server keeps the pictures and the phone contacts the shop only after a tap; no price is shown. German with "du", "Mokiva Team"; marked "draft until the lawyer" (M12-T4). No code changes; the site's checks pass.
-  - Since ADR 0123 (M12-T95) these say offers are opt-in or wait for a switch and must change for the deals: `site/index.html`, `site/de/index.html`; `site/offers/index.html`, `site/de/offers/index.html` ("Your switch. Offers are off until ..."); `site/privacy/index.html`, `site/de/privacy/index.html` ("Offers and ads"); `site/terms/index.html`, `site/de/terms/index.html`; the public promise in `docs/08` and the App Store wording (ADR 0081, M12-T46): "Clearly labelled offers only if you switch them on". The title screen label there is "Affiliate-Link", not "Werbung".
 
 ### M12 owner decisions that remain
 - ADR 0122 (2026-12-30): before prod, the programme terms for pictures (cut-out included), advertising pictures on the title screen, and no price (M12-T4); prod feed id, feed key and picture host by a reviewed change (M12-T47).

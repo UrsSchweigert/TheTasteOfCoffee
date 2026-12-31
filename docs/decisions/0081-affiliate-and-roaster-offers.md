@@ -38,6 +38,8 @@ The owner reopened the scope of version 1 for affiliate links and roaster deals 
 
 **Public promise.** The line "no ads" is replaced in the drafts the repo holds (docs/08) by: en "No ads, no tracking. Clearly labelled offers only if you switch them on." de "Keine Werbung, kein Tracking. Klar gekennzeichnete Angebote nur, wenn du sie einschaltest." The companion page, the privacy policy and the App Store description are the owner's offline stream (M12-T46) and take exactly this sentence unless the lawyer changes it.
 
+*Note, 2026-12-31 (M12-T93):* since ADR [0123](0123-deals-without-the-offers-switch.md) the Deals row, list and shelves show without the offers switch, so the sentence above is no longer true and is not used on the public pages or the App Store listing. The decision text above is left as it was.
+
 **Built dark.** Three locks must all be open before anything paid is seen: the "Show offers" setting (off by default), a server switch per stage (off when unset, like ADR 0067's switch), and the lawyer check plus the owner's go (M12-T47).
 
 ## Invariant checks
