@@ -1,6 +1,6 @@
 # 0124 A deal's coffee can go on the person's shelf
 
-- Status: accepted (owner decisions of 2026-12-31); contract and server done (not deployed), app not built; dev first, prod stays off with Deals
+- Status: accepted (owner decisions of 2026-12-31); contract and server done (not deployed), app built (M12-T98); dev first, prod stays off with Deals
 - Date: 2026-12-31
 - Decided by: owner (add the coffee to the shelf from the bag's detail sheet; keep the shop's name and picture for that bag on the phone, used where the coffee has none of its own; rate it with the same options as any shelf coffee, community numbers included; "shown only" of text exception (8) widened for this); lead (everything else, ADR 0014)
 - Supersedes in part: ADR [0122](0122-bag-shelf-for-deals.md) points 2 and 8 ("shown only")
@@ -65,3 +65,7 @@ No new resource and no fixed fee. A few more lookups and beans.
 
 ## Gates
 Built dark with Deals. The lawyer is asked about keeping the shop's picture and name on the phone under the affiliate terms (checklist) before prod. Tasks M12-T96 to T98.
+
+
+## Note 2026-12-31 (M12-T98)
+The shop picture also goes when the bag is put on another coffee, as the own photo does.
