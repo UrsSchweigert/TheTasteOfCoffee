@@ -25,7 +25,7 @@ const NAMES_STATS = /shelf-stats\/|ADMIN#SHELFSTATS|SHELF_STATS_PARTITION|SHELF_
 
 describe('who may touch the statistics module and its key prefix', () => {
   it('has the module this test is about', () => {
-    expect(MODULE.map(rel).sort()).toEqual(['shelf-stats/compute.ts', 'shelf-stats/layout.ts', 'shelf-stats/read.ts', 'shelf-stats/schema.ts', 'shelf-stats/store.ts']);
+    expect(MODULE.map(rel).sort()).toEqual(['shelf-stats/compute.ts', 'shelf-stats/layout.ts', 'shelf-stats/minimum.ts', 'shelf-stats/read.ts', 'shelf-stats/schema.ts', 'shelf-stats/store.ts']);
   });
 
   it('only the nightly job, the admin read function and its route name it; no app handler, the export, readAggregate or a paid route does', () => {
@@ -109,17 +109,15 @@ describe('no app response schema has the shape of the statistics item', () => {
   const BOX_FIELDS = Object.keys(admin.components.schemas.ShelfDaysBoxplot?.properties ?? {});
 
   it('reads the field sets from the contract', () => {
-    expect(ITEM_FIELDS.sort()).toEqual(['bags', 'bean_id', 'days_until_finished', 'finished_bags', 'finished_with_date', 'left_out', 'name', 'people']);
+    expect(ITEM_FIELDS.sort()).toEqual(['bean_id', 'days_until_finished', 'name', 'people']);
     expect(BOX_FIELDS.sort()).toEqual(['n', 'p25', 'p5', 'p50', 'p75', 'p95']);
   });
 
   it('no schema of the app contract holds the distinctive fields of the item, or the five percentiles together', () => {
     const app = schemaProperties(join(REPO, 'contracts', 'openapi.yaml'));
     expect(app.size).toBeGreaterThan(100);
-    const distinctive = ITEM_FIELDS.filter((field) => field !== 'bean_id' && field !== 'name' && field !== 'people' && field !== 'bags');
     for (const [name, properties] of app) {
-      // Any two of the distinctive fields together is the item's shape; so is the whole boxplot.
-      expect(distinctive.filter((field) => properties.has(field)).length, `${name} has fields of the statistics item`).toBeLessThan(2);
+      // Neither the whole boxplot nor the field that holds it.
       expect(BOX_FIELDS.filter((field) => field !== 'n').every((field) => properties.has(field)), `${name} has the five percentiles`).toBe(false);
       expect(properties.has('days_until_finished'), name).toBe(false);
     }

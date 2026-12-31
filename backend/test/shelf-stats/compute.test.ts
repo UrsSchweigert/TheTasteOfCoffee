@@ -1,7 +1,9 @@
 // The per-coffee shelf statistics maths (ADR 0086 points 1, 3 and 5): percentiles by linear interpolation against
 // values worked out by hand, the counts, the left-out bags and the people count.
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { AdminShelfStatsItemSchema } from '../../src/generated/admin.ts';
+import { SHELF_STATS_MIN_PEOPLE } from '../../src/shelf-stats/minimum.ts';
 import { ShelfStatsAccumulator, boxplotOf, daysOnShelf, percentile } from '../../src/shelf-stats/compute.ts';
 import type { ShelfBag } from '../../src/shelf-stats/compute.ts';
 import { ulid } from '../repository/aggregate-fixtures.ts';
@@ -71,69 +73,63 @@ describe('daysOnShelf: the UTC day of the creation to the finished date', () => 
   });
 });
 
-describe('ShelfStatsAccumulator', () => {
-  it('one person with one bag is exact and not suppressed', () => {
-    const acc = new ShelfStatsAccumulator();
-    acc.addUser({ consent: true, bags: [bag(14)] });
-    expect(acc.items()).toEqual([
-      { bean_id: BEAN, people: 1, bags: 1, finished_bags: 1, finished_with_date: 1, left_out: 0, days_until_finished: { p5: 14, p25: 14, p50: 14, p75: 14, p95: 14, n: 1 } },
-    ]);
+/** An accumulator of one person per argument, each with these bags. */
+function accumulate(...people: ShelfBag[][]): ShelfStatsAccumulator {
+  const acc = new ShelfStatsAccumulator();
+  for (const bags of people) acc.addUser({ consent: true, bags });
+  return acc;
+}
+
+const unfinished = bag(undefined, { finished: false });
+
+describe('ShelfStatsAccumulator and the minimum of people (ADR 0125)', () => {
+  it('is 3, the same number the contract states', () => {
+    expect(SHELF_STATS_MIN_PEOPLE).toBe(3);
+    const contract = readFileSync(new URL('../../../contracts/admin.openapi.yaml', import.meta.url), 'utf8');
+    expect(contract).toMatch(new RegExp(`never below 3 \\(ADR 0125\\)\\.\\s+type: integer\\s+minimum: ${String(SHELF_STATS_MIN_PEOPLE)}\\b`));
   });
 
-  it('a person without the opt-in adds nothing, not even a bag', () => {
-    const acc = new ShelfStatsAccumulator();
-    acc.addUser({ consent: false, bags: [bag(14), bag(3)] });
+  it('gives no item for one or two people, however many bags they have', () => {
+    expect(accumulate([bag(14)]).items()).toEqual([]);
+    expect(accumulate([bag(1), bag(2), bag(3)], [bag(4), bag(5)]).items()).toEqual([]);
+  });
+
+  it('gives the item at three people, with only the people and the days', () => {
+    expect(accumulate([bag(10)], [bag(20)], [bag(40)]).items()).toEqual([{ bean_id: BEAN, people: 3, days_until_finished: { p5: 11, p25: 15, p50: 20, p75: 30, p95: 38, n: 3 } }]);
+  });
+
+  it('a person without the opt-in does not count to the three', () => {
+    const acc = accumulate([bag(1)], [bag(2)]);
+    acc.addUser({ consent: false, bags: [bag(3)] });
     expect(acc.items()).toEqual([]);
   });
 
-  it('one person with two bags of a coffee is one person and two bags', () => {
-    const acc = new ShelfStatsAccumulator();
-    acc.addUser({ consent: true, bags: [bag(10), bag(20, { finished: false, finishedDate: undefined }), bag(30, { beanId: OTHER })] });
-    const [first, second] = acc.items();
-    expect(first).toMatchObject({ bean_id: BEAN, people: 1, bags: 2, finished_bags: 1, finished_with_date: 1 });
-    expect(second).toMatchObject({ bean_id: OTHER, people: 1, bags: 1 });
+  it('gives no days when the dated finished bags come from fewer than three people, whatever the number of bags', () => {
+    expect(accumulate([bag(1), bag(2), bag(3)], [bag(4)], [unfinished]).items()).toEqual([{ bean_id: BEAN, people: 3, days_until_finished: { n: 0 } }]);
   });
 
-  it('counts people over persons, and the days over all of their finished bags', () => {
-    const acc = new ShelfStatsAccumulator();
-    acc.addUser({ consent: true, bags: [bag(10), bag(20)] });
-    acc.addUser({ consent: true, bags: [bag(40)] });
-    acc.addUser({ consent: true, bags: [bag(undefined, { finished: false })] });
-    const [item] = acc.items();
-    expect(item).toMatchObject({ people: 3, bags: 4, finished_bags: 3, finished_with_date: 3, left_out: 0 });
-    expect(item?.days_until_finished).toEqual({ p5: 11, p25: 15, p50: 20, p75: 30, p95: 38, n: 3 });
+  it('the same answer for no dated bag and for too few people with one', () => {
+    expect(accumulate([unfinished], [unfinished], [unfinished]).items()).toEqual(accumulate([bag(9)], [unfinished], [unfinished]).items());
   });
 
-  it('a finished bag without a date is a bag and finished but has no duration; an unfinished bag is neither', () => {
-    const acc = new ShelfStatsAccumulator();
-    acc.addUser({ consent: true, bags: [bag(undefined), bag(5, { finished: false })] });
-    const [item] = acc.items();
-    expect(item).toMatchObject({ people: 1, bags: 2, finished_bags: 1, finished_with_date: 0, left_out: 0, days_until_finished: { n: 0 } });
-    expect(Object.keys(item?.days_until_finished ?? {})).toEqual(['n']);
+  it('counts a person once towards the days, and all their dated bags into n once three people are there', () => {
+    const [item] = accumulate([bag(10), bag(20)], [bag(30)], [bag(40)]).items();
+    expect(item).toMatchObject({ people: 3, days_until_finished: { n: 4 } });
   });
 
-  it('a finished date before the day the bag was added is left out of the days and counted', () => {
-    const acc = new ShelfStatsAccumulator();
-    acc.addUser({ consent: true, bags: [bag(-3), bag(6)] });
-    const [item] = acc.items();
-    expect(item).toMatchObject({ finished_bags: 2, finished_with_date: 2, left_out: 1, days_until_finished: { p50: 6, n: 1 } });
+  it('a bag without a date, with a date before the start or without a creation time counts towards neither n nor the three', () => {
+    for (const useless of [bag(undefined), bag(-3), bag(5, { createdAt: undefined }), bag(5, { finished: false })]) {
+      expect(accumulate([bag(1)], [bag(2)], [useless]).items()[0]?.days_until_finished).toEqual({ n: 0 });
+    }
   });
 
-  it('a finished bag with no creation time has no start: finished with a date, but neither a duration nor left out', () => {
-    const acc = new ShelfStatsAccumulator();
-    acc.addUser({ consent: true, bags: [bag(5, { createdAt: undefined })] });
-    const [item] = acc.items();
-    expect(item).toMatchObject({ finished_with_date: 1, left_out: 0, days_until_finished: { n: 0 } });
-  });
-
-  it('gives items in bean id order that fit the contract schema, with no mean and no id of a person', () => {
-    const acc = new ShelfStatsAccumulator();
-    acc.addUser({ consent: true, bags: [bag(1, { beanId: OTHER }), bag(2), bag(4)] });
-    const items = acc.items();
+  it('counts each coffee on its own, in bean id order, in the contract shape, with no mean and no id of a person', () => {
+    const other = (days: number): ShelfBag => bag(days, { beanId: OTHER });
+    const items = accumulate([other(1), bag(2)], [other(1), bag(4)], [other(1), bag(6)], [bag(8, { beanId: ulid(3) })]).items();
     expect(items.map((item) => item.bean_id)).toEqual([BEAN, OTHER]);
     for (const item of items) {
       expect(AdminShelfStatsItemSchema.safeParse(item).success).toBe(true);
-      expect(JSON.stringify(item)).not.toMatch(/mean|average|user|shelf_entry/i);
+      expect(Object.keys(item).sort()).toEqual(['bean_id', 'days_until_finished', 'people']);
     }
   });
 });

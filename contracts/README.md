@@ -764,3 +764,8 @@ Register: `coach_rating_reason` and `coach_rating_reason_admin_view` (exception 
 ### The free list and the empty list, app 0.58.1, admin 0.21.1 (M12-T34; descriptions only, not breaking)
 
 The descriptions of `GET /lists`, `GET /lists/{list_id}`, `GET /admin/lists`, `POST /admin/list_publications` and the admin `free` field now say what the server does (ADR 0083, addendum of 2026-12-26): the free list is the newest published list that still has a coffee to show, a list whose coffees are all gone is left out of the app index, and publishing a list with no listable coffee is 400. No field, status, schema or route changes.
+
+### The minimum of the shelf statistics, admin 0.23.0 (ADR 0125)
+
+- `GET /admin/shelf_stats` lists a coffee only when at least 3 different people have it on a shelf (`people` has `minimum: 3`). `days_until_finished` is given only when the dated finished bags come from at least 3 different people, else `{ "n": 0 }`.
+- **Breaking for the operator page only** (no app route): `bags`, `finished_bags`, `finished_with_date` and `left_out` are removed from `AdminShelfStatsItem`. Server and admin page are updated together. The community numbers and their minimum of 5 are unchanged.

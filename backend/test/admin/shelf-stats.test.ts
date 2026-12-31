@@ -20,12 +20,9 @@ function statsItem(n: number, over: Record<string, unknown> = {}): Record<string
     pk: SHELF_STATS_PARTITION,
     sk: `BEAN#${bean}`,
     bean_id: bean,
-    people: 1,
-    bags: 2,
-    finished_bags: 1,
-    finished_with_date: 1,
-    left_out: 0,
-    days_until_finished: { p5: 9, p25: 9, p50: 9, p75: 9, p95: 9, n: 1 },
+    people: 3,
+    days_until_finished: { p5: 9, p25: 9, p50: 9, p75: 9, p95: 9, n: 3 },
+    min_people: 3,
     ...over,
   };
 }
@@ -49,7 +46,7 @@ function setup(o: { on?: boolean; configured?: boolean; items?: number } = {}) {
 }
 
 describe('GET /admin/shelf_stats', () => {
-  it('serves the exact numbers to the operator, below 3 people too, with the time of the last run', async () => {
+  it('serves the exact numbers to the operator, with the time of the last run', async () => {
     const { call } = setup({ items: 2 });
     const { status, body } = await call();
     expect(status).toBe(200);
@@ -57,7 +54,7 @@ describe('GET /admin/shelf_stats', () => {
     expect(body).toEqual({
       enabled: true,
       computed_at: COMPUTED_AT,
-      items: [statsItem(1), statsItem(2)].map(({ pk: _pk, sk: _sk, ...item }) => item),
+      items: [statsItem(1), statsItem(2)].map(({ pk: _pk, sk: _sk, min_people: _min, ...item }) => item),
     });
   });
 
@@ -163,6 +160,26 @@ describe('GET /admin/shelf_stats', () => {
     expect((await call('user_id=x')).status).toBe(400);
   });
 
+  it('never returns a coffee of fewer than 3 people or an item stored before ADR 0125', async () => {
+    const { call, table } = setup({ items: 1 });
+    table.put({ ...statsItem(2), min_people: undefined, people: 1, bags: 1, finished_bags: 0, finished_with_date: 0, left_out: 0, days_until_finished: { n: 0 } });
+    // Old shape with enough people: its days may still be one person's, so it is not served either.
+    table.put({ ...statsItem(3), min_people: undefined, bags: 9, finished_bags: 1, finished_with_date: 1, left_out: 0 });
+    const { status, body } = await call();
+    expect(status).toBe(200);
+    expect((body?.items as { bean_id: string }[]).map((item) => item.bean_id)).toEqual([ulid(1)]);
+  });
+
+  it('is 500, and sends nothing, for a current item below the minimum or with days of fewer than 3 bags', async () => {
+    for (const over of [{ people: 2 }, { days_until_finished: { p5: 9, p25: 9, p50: 9, p75: 9, p95: 9, n: 1 } }]) {
+      const { call, table } = setup();
+      table.put(statsItem(9, over));
+      const { status, raw } = await call();
+      expect(status).toBe(500);
+      expect(raw).toBeUndefined();
+    }
+  });
+
   it('is 500, and sends nothing, for a stored item that does not fit its schema', async () => {
     const { call, table } = setup();
     table.put(statsItem(9, { people: 'many' }));
@@ -200,7 +217,7 @@ describe('the coffee name on GET /admin/shelf_stats', () => {
     expect(AdminShelfStatsPageSchema.safeParse(body).success).toBe(true);
     expect(names(body)).toEqual(['Kuchen Blend', 'Espresso Classico', undefined]);
     const plain = ((body?.items ?? []) as Record<string, unknown>[]).map(({ name: _name, ...item }) => item);
-    expect(plain).toEqual([statsItem(1), statsItem(2), statsItem(3)].map(({ pk: _pk, sk: _sk, ...item }) => item));
+    expect(plain).toEqual([statsItem(1), statsItem(2), statsItem(3)].map(({ pk: _pk, sk: _sk, min_people: _min, ...item }) => item));
   });
 
   it('has no name key for a missing bean item, a bean without a name, a CoffeeDB catalogue bean and a name outside the contract', async () => {
@@ -240,7 +257,7 @@ describe('the coffee name on GET /admin/shelf_stats', () => {
     const reader = new ShelfStatsReader({ client: failing as never, tableName: TABLE, log: (entry) => logged.push(entry) });
     const page = await reader.readPage({ limit: 10 });
     expect(page.items.map((item) => item.name)).toEqual(['One', undefined, 'Three']);
-    expect(page.items[1]?.people).toBe(1);
+    expect(page.items[1]?.people).toBe(3);
     expect(logged).toEqual([{ operation: 'adminListShelfStats', error: 'ShelfStatsNameUnread', bean_id: ulid(2) }]);
   });
 

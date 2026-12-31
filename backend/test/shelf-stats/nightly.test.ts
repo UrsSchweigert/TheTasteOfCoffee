@@ -73,22 +73,34 @@ const statsItems = (table: FakeTable): Item[] => [...table.items.values()].filte
 const beanItems = (table: FakeTable): Item[] => statsItems(table).filter((item) => String(item.sk).startsWith('BEAN#'));
 const statsOf = (table: FakeTable, bean: string): Item | undefined => beanItems(table).find((item) => item.sk === `BEAN#${bean}`);
 
+/** Three further people (subjects 20 to 22) who have `bean` on their shelf, so that the coffee reaches the minimum. */
+function threeOthers(table: FakeTable, bean: string, from = 20): void {
+  for (let i = from; i < from + 3; i += 1) {
+    table.put(profile(sub(i), { shelfStats: true }));
+    table.put(bag(sub(i), i, bean, '2026-11-01'));
+  }
+}
+
 describe('who is counted', () => {
-  it('one person with the flag is counted exactly, below any minimum, with the numbers of the bag', async () => {
+  it('nothing is stored for a coffee of one or two people, and it is stored at three (ADR 0125)', async () => {
     const table = new FakeTable();
-    table.put(profile(sub(1), { shelfStats: true }));
-    table.put(bag(sub(1), 1, BEAN, '2026-11-01', { finishedDate: '2026-11-11' }));
-    await night(table).run();
+    for (const i of [1, 2]) {
+      table.put(profile(sub(i), { shelfStats: true }));
+      table.put(bag(sub(i), i, BEAN, '2026-11-01', { finishedDate: '2026-11-11' }));
+    }
+    const job = night(table);
+    await job.run();
+    expect(beanItems(table)).toEqual([]);
+    table.put(profile(sub(3), { shelfStats: true }));
+    table.put(bag(sub(3), 3, BEAN, '2026-11-01', { finishedDate: '2026-11-11' }));
+    await job.run(NEXT_RUN_MS);
     expect(statsOf(table, BEAN)).toEqual({
       pk: SHELF_STATS_PARTITION,
       sk: `BEAN#${BEAN}`,
       bean_id: BEAN,
-      people: 1,
-      bags: 1,
-      finished_bags: 1,
-      finished_with_date: 1,
-      left_out: 0,
-      days_until_finished: { p5: 10, p25: 10, p50: 10, p75: 10, p95: 10, n: 1 },
+      people: 3,
+      days_until_finished: { p5: 10, p25: 10, p50: 10, p75: 10, p95: 10, n: 3 },
+      min_people: 3,
     });
   });
 
@@ -98,59 +110,37 @@ describe('who is counted', () => {
     table.put(bag(sub(1), 1, BEAN, '2026-11-01'));
     table.put(profile(sub(2), { aggregates: true, shelfStats: false }));
     table.put(bag(sub(2), 2, BEAN, '2026-11-01'));
-    table.put(profile(sub(3), { aggregates: false, shelfStats: true }));
-    table.put(bag(sub(3), 3, BEAN, '2026-11-01'));
     table.put(bag(sub(4), 4, BEAN, '2026-11-01'));
+    threeOthers(table, BEAN);
     await night(table).run();
-    expect(statsOf(table, BEAN)).toMatchObject({ people: 1, bags: 1 });
+    expect(statsOf(table, BEAN)).toMatchObject({ people: 3 });
   });
 
-  it('a person with two bags of one coffee is one person and two bags', async () => {
+  it('a person with two bags of one coffee is one person, and the days need three different people', async () => {
     const table = new FakeTable();
     table.put(profile(sub(1), { shelfStats: true }));
     table.put(bag(sub(1), 1, BEAN, '2026-11-01', { finishedDate: '2026-11-04' }));
     table.put(bag(sub(1), 2, BEAN, '2026-11-02', { finishedDate: '2026-11-12' }));
-    table.put(bag(sub(1), 3, OTHER_BEAN, '2026-11-02'));
+    table.put(profile(sub(2), { shelfStats: true }));
+    table.put(bag(sub(2), 3, BEAN, '2026-11-02', { finishedDate: '2026-11-04' }));
+    table.put(profile(sub(3), { shelfStats: true }));
+    table.put(bag(sub(3), 4, BEAN, '2026-11-02'));
     await night(table).run();
-    expect(statsOf(table, BEAN)).toMatchObject({ people: 1, bags: 2, finished_bags: 2, finished_with_date: 2, days_until_finished: { p50: 6.5, n: 2 } });
-    expect(statsOf(table, OTHER_BEAN)).toMatchObject({ people: 1, bags: 1, finished_bags: 0, days_until_finished: { n: 0 } });
+    expect(statsOf(table, BEAN)).toMatchObject({ people: 3, days_until_finished: { n: 0 } });
+    expect(statsOf(table, BEAN)?.days_until_finished).toStrictEqual({ n: 0 });
   });
 
-  it('a withdrawn flag and a deleted account vanish at the next run', async () => {
+  it('a withdrawn flag and a deleted account take the coffee below three and remove it at the next run', async () => {
     const table = new FakeTable();
-    table.put(profile(sub(1), { shelfStats: true }));
-    table.put(bag(sub(1), 1, BEAN, '2026-11-01'));
-    table.put(profile(sub(2), { shelfStats: true }));
-    table.put(bag(sub(2), 2, BEAN, '2026-11-01'));
-    table.put(bag(sub(2), 3, OTHER_BEAN, '2026-11-01'));
+    threeOthers(table, BEAN);
+    threeOthers(table, OTHER_BEAN, 30);
     const job = night(table);
     await job.run();
-    expect(statsOf(table, BEAN)).toMatchObject({ people: 2 });
-    expect(statsOf(table, OTHER_BEAN)).toMatchObject({ people: 1 });
-    // Person 2 withdraws the flag; person 1's account is deleted (partition gone).
-    table.put(profile(sub(2), { shelfStats: false }));
-    for (const item of [...table.items.values()]) if (String(item.pk) === `USER#${sub(1)}`) table.remove(String(item.pk), String(item.sk));
+    expect(beanItems(table)).toHaveLength(2);
+    table.put(profile(sub(20), { shelfStats: false }));
+    for (const item of [...table.items.values()]) if (String(item.pk) === `USER#${sub(30)}`) table.remove(String(item.pk), String(item.sk));
     await job.run(NEXT_RUN_MS);
     expect(beanItems(table)).toEqual([]);
-  });
-
-  it('a finished bag without a date and an old bag without a creation time have no duration', async () => {
-    const table = new FakeTable();
-    table.put(profile(sub(1), { shelfStats: true }));
-    table.put(bag(sub(1), 1, BEAN, '2026-11-01', { finished: true }));
-    const old = bag(sub(1), 2, BEAN, '2026-11-01', { finishedDate: '2026-11-20' });
-    table.put({ ...old, createdAt: undefined });
-    await night(table).run();
-    expect(statsOf(table, BEAN)).toMatchObject({ bags: 2, finished_bags: 2, finished_with_date: 1, left_out: 0, days_until_finished: { n: 0 } });
-  });
-
-  it('a finished date before the day the bag was added is left out and counted', async () => {
-    const table = new FakeTable();
-    table.put(profile(sub(1), { shelfStats: true }));
-    table.put(bag(sub(1), 1, BEAN, '2026-11-10', { finishedDate: '2026-11-09' }));
-    table.put(bag(sub(1), 2, BEAN, '2026-11-10', { finishedDate: '2026-11-10' }));
-    await night(table).run();
-    expect(statsOf(table, BEAN)).toMatchObject({ finished_with_date: 2, left_out: 1, days_until_finished: { p50: 0, n: 1 } });
   });
 
   it('percentiles over five finished bags match the hand-computed values, and no item holds a mean, a user id or a shelf entry id', async () => {
@@ -162,7 +152,7 @@ describe('who is counted', () => {
     });
     await night(table).run();
     const item = statsOf(table, BEAN);
-    expect(item).toMatchObject({ people: 5, bags: 5, days_until_finished: { p5: 1.2, p25: 2, p50: 3, p75: 4, p95: 80.8, n: 5 } });
+    expect(item).toMatchObject({ people: 5, days_until_finished: { p5: 1.2, p25: 2, p50: 3, p75: 4, p95: 80.8, n: 5 } });
     const text = JSON.stringify(statsItems(table));
     expect(text).not.toMatch(/mean|average|USER#|[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}/);
     for (let i = 0; i < 5; i += 1) expect(text).not.toContain(ulid(510 + i));
@@ -174,6 +164,7 @@ describe('the run', () => {
     const table = new FakeTable();
     table.put(profile(sub(1), { shelfStats: true }));
     table.put(bag(sub(1), 1, BEAN, '2026-11-01'));
+    threeOthers(table, BEAN);
     const job = night(table);
     await job.run();
     expect(statsItems(table).map((item) => item.sk)).toEqual([`BEAN#${BEAN}`, 'META']);
@@ -185,9 +176,8 @@ describe('the run', () => {
 
   it('replaces the set: a coffee that has no counted bag any more disappears, and a second run on the same input changes only the run time', async () => {
     const table = new FakeTable();
-    table.put(profile(sub(1), { shelfStats: true }));
-    table.put(bag(sub(1), 1, BEAN, '2026-11-01'));
-    table.put(bag(sub(1), 2, OTHER_BEAN, '2026-11-01'));
+    threeOthers(table, BEAN);
+    threeOthers(table, OTHER_BEAN, 30);
     const job = night(table);
     await job.run();
     const statsWrites = (): number => table.writes.filter((w) => w.pk === SHELF_STATS_PARTITION).length;
@@ -197,7 +187,7 @@ describe('the run', () => {
     // Only the meta item is written again; the two unchanged coffee items are left alone.
     expect(table.writes.filter((w) => w.pk === SHELF_STATS_PARTITION).slice(first)).toEqual([{ op: 'put', pk: SHELF_STATS_PARTITION, sk: 'META' }]);
     expect(beanItems(table)).toHaveLength(2);
-    table.remove(`USER#${sub(1)}`, `SHELF#${ulid(502)}`);
+    table.remove(`USER#${sub(30)}`, `SHELF#${ulid(530)}`);
     await job.run(NEXT_RUN_MS);
     expect(beanItems(table).map((item) => item.sk)).toEqual([`BEAN#${BEAN}`]);
     expect(table.get(SHELF_STATS_PARTITION, 'META')).toMatchObject({ computed_at: new Date(NEXT_RUN_MS).toISOString() });
@@ -244,12 +234,11 @@ describe('the run', () => {
 });
 
 describe('the order of the write and a failure of it', () => {
+  // Two coffees of three people each: subjects 20 to 22 have BEAN, 30 to 32 OTHER_BEAN.
   function seeded(): FakeTable {
     const table = new FakeTable();
-    table.put(profile(sub(1), { shelfStats: true }));
-    table.put(bag(sub(1), 1, BEAN, '2026-11-01'));
-    table.put(profile(sub(2), { shelfStats: true }));
-    table.put(bag(sub(2), 2, OTHER_BEAN, '2026-11-01'));
+    threeOthers(table, BEAN);
+    threeOthers(table, OTHER_BEAN, 30);
     return table;
   }
   const OLD = new Date(RUN_MS).toISOString();
@@ -258,7 +247,7 @@ describe('the order of the write and a failure of it', () => {
     const table = seeded();
     const job = night(table);
     await job.run();
-    table.put(profile(sub(2), { shelfStats: false }));
+    table.put(profile(sub(30), { shelfStats: false }));
     const from = table.writes.length;
     await job.run(NEXT_RUN_MS);
     const stats = table.writes.slice(from).filter((w) => w.pk === SHELF_STATS_PARTITION);
@@ -269,7 +258,7 @@ describe('the order of the write and a failure of it', () => {
     const table = seeded();
     const job = night(table);
     await job.run();
-    table.put(profile(sub(2), { shelfStats: false }));
+    table.put(profile(sub(30), { shelfStats: false }));
     // The aggregate write of this run has nothing to write; the statistics delete is the next batch call.
     table.failBatchOnCall = table.batchCalls + 1;
     await expect(job.run(NEXT_RUN_MS)).rejects.toThrow();
@@ -281,7 +270,8 @@ describe('the order of the write and a failure of it', () => {
     const table = seeded();
     const job = night(table);
     await job.run();
-    table.put(bag(sub(1), 3, OTHER_BEAN, '2026-11-01'));
+    table.put(profile(sub(40), { shelfStats: true }));
+    table.put(bag(sub(40), 40, OTHER_BEAN, '2026-11-01'));
     table.failBatchOnCall = table.batchCalls + 1;
     await expect(job.run(NEXT_RUN_MS)).rejects.toThrow();
     expect(table.get(SHELF_STATS_PARTITION, 'META')).toMatchObject({ computed_at: OLD });
@@ -305,6 +295,7 @@ describe('the switch', () => {
     const table = new FakeTable();
     table.put(profile(sub(1), { shelfStats: true }));
     table.put(bag(sub(1), 1, BEAN, '2026-11-01'));
+    threeOthers(table, BEAN);
     const job = night(table);
     await job.run();
     expect(statsItems(table)).toHaveLength(2);
@@ -318,6 +309,7 @@ describe('the switch', () => {
     const table = new FakeTable();
     table.put(profile(sub(1), { shelfStats: true }));
     table.put(bag(sub(1), 1, BEAN, '2026-11-01'));
+    threeOthers(table, BEAN);
     const job = night(table, { on: false });
     await job.run();
     expect(statsItems(table)).toEqual([]);
@@ -329,6 +321,7 @@ describe('the switch', () => {
     const table = new FakeTable();
     table.put(profile(sub(1), { shelfStats: true }));
     table.put(bag(sub(1), 1, BEAN, '2026-11-01'));
+    threeOthers(table, BEAN);
     const job = night(table);
     await job.run();
     expect(statsItems(table)).toHaveLength(2);
@@ -343,18 +336,31 @@ describe('the switch', () => {
     const table = new FakeTable();
     table.put(profile(sub(1), { shelfStats: true }));
     table.put(bag(sub(1), 1, BEAN, '2026-11-01'));
+    threeOthers(table, BEAN);
     table.put({ pk: SHELF_STATS_PARTITION, sk: `BEAN:${BEAN}`, junk: 1 });
     table.put({ pk: SHELF_STATS_PARTITION, sk: `BEAN#${BEAN}`, bean_id: BEAN, people: 'many' });
     const job = night(table);
     await job.run();
     expect(statsItems(table).map((item) => item.sk)).toEqual([`BEAN#${BEAN}`, 'META']);
-    expect(statsOf(table, BEAN)).toMatchObject({ people: 1 });
+    expect(statsOf(table, BEAN)).toMatchObject({ people: 4 });
+  });
+
+  it('an item stored before ADR 0125 is rewritten at three people and deleted below, even with numbers that look right', async () => {
+    const table = new FakeTable();
+    threeOthers(table, BEAN);
+    const old = { people: 1, bags: 1, finished_bags: 1, finished_with_date: 1, left_out: 0, days_until_finished: { p5: 1, p25: 1, p50: 1, p75: 1, p95: 1, n: 1 } };
+    for (const bean of [BEAN, OTHER_BEAN]) table.put({ pk: SHELF_STATS_PARTITION, sk: `BEAN#${bean}`, bean_id: bean, ...old });
+    await night(table).run();
+    expect(beanItems(table).map((item) => item.sk)).toEqual([`BEAN#${BEAN}`]);
+    expect(statsOf(table, BEAN)).toMatchObject({ people: 3, min_people: 3, days_until_finished: { n: 0 } });
+    expect(statsOf(table, BEAN)).not.toHaveProperty('bags');
   });
 
   it('a dry run computes and writes nothing about the statistics, whatever the switch', async () => {
     const table = new FakeTable();
     table.put(profile(sub(1), { shelfStats: true }));
     table.put(bag(sub(1), 1, BEAN, '2026-11-01'));
+    threeOthers(table, BEAN);
     table.put({ pk: SHELF_STATS_PARTITION, sk: 'META', computed_at: '2026-11-01T00:00:00.000Z' });
     const job = night(table);
     await job.run(RUN_MS, { dry_run: true });
@@ -368,6 +374,7 @@ describe('fail closed', () => {
     const table = new FakeTable();
     table.put(profile(sub(1), { shelfStats: true }));
     table.put(bag(sub(1), 1, BEAN, '2026-11-01'));
+    threeOthers(table, BEAN);
     const job = night(table);
     await job.run();
     const before = statsItems(table);
@@ -383,6 +390,7 @@ describe('fail closed', () => {
     const table = new FakeTable();
     table.put(profile(sub(1), { shelfStats: true }));
     table.put(bag(sub(1), 1, BEAN, '2026-11-01'));
+    threeOthers(table, BEAN);
     const job = night(table);
     await job.run();
     job.setSwitch(false);

@@ -15,9 +15,9 @@ const empty = { n: 0 };
 const few = { n: 3, p5: 4, p25: 6, p50: 9, p75: 12.5, p95: 20 };
 const solid = { n: 7, p5: 5, p25: 10, p50: 14, p75: 25, p95: 40 };
 
-const itemA = { bean_id: A, people: 1, bags: 1, finished_bags: 0, finished_with_date: 0, left_out: 0, days_until_finished: empty };
-const itemB = { bean_id: B, people: 3, bags: 4, finished_bags: 3, finished_with_date: 3, left_out: 1, days_until_finished: few };
-const itemC = { bean_id: C, people: 9, bags: 12, finished_bags: 7, finished_with_date: 7, left_out: 0, days_until_finished: solid };
+const itemA = { bean_id: A, people: 3, days_until_finished: empty };
+const itemB = { bean_id: B, people: 4, days_until_finished: few };
+const itemC = { bean_id: C, people: 9, days_until_finished: solid };
 
 beforeEach(() => {
   setLanguage('en');
@@ -42,7 +42,7 @@ describe('the shelf statistics view', () => {
     const rows = root.querySelectorAll('ul.cards > li');
     expect(rows).toHaveLength(3);
     expect(rows[2]?.textContent).toContain('People9');
-    expect(rows[2]?.textContent).toContain('Finished7');
+    expect(rows[2]?.textContent).not.toMatch(/Bags|Finished\d/);
     expect(rows[2]?.querySelector('.boxplot-text')?.textContent).toBe('Days on the shelf: p5 5, p25 10, p50 14, p75 25, p95 40; n 7');
     expect(rows[1]?.querySelector('.boxplot-text')?.textContent).toContain('p75 12.5');
     expect(root.textContent).toContain('Last computed 2026-12-09 03:14 UTC');
@@ -53,7 +53,7 @@ describe('the shelf statistics view', () => {
     const { root } = await open(routes(() => page));
     const rows = root.querySelectorAll('ul.cards > li');
     expect(rows[0]?.querySelector('svg')).toBeNull();
-    expect(rows[0]?.textContent).toContain('No finished bags with a date yet');
+    expect(rows[0]?.textContent).toContain('No day numbers: they need finished bags with a date from at least 3 people');
     expect(rows[0]?.textContent).not.toContain('Few bags');
     const dashed = rows[1]?.querySelector('svg rect.box');
     expect(dashed?.getAttribute('stroke-dasharray')).toBe('4 3');
@@ -74,11 +74,14 @@ describe('the shelf statistics view', () => {
     expect(svg?.querySelectorAll('line.whisker, line.median, rect.box')).toHaveLength(3);
   });
 
-  it('says that below 3 people the numbers describe real people', async () => {
+  it('says that only coffees of at least 3 people are listed', async () => {
     const { root } = await open(routes(() => page));
-    expect(root.querySelector('.privacy')?.textContent).toContain('Below 3 people the numbers describe real people');
-    expect(root.querySelector('li[data-bean="' + A + '"] article')?.getAttribute('data-few-people')).toBe('true');
-    expect(root.querySelector('li[data-bean="' + C + '"] article')?.getAttribute('data-few-people')).toBe('false');
+    expect(root.querySelector('.privacy')?.textContent).toContain('Only coffees that at least 3 people have are listed');
+  });
+
+  it('refuses a coffee of fewer than 3 people', () => {
+    for (const people of [0, 1, 2]) expect(parseShelfStatsItem({ ...itemA, people })).toBeUndefined();
+    expect(parseShelfStatsItem({ ...itemA, people: 3 })).toBeDefined();
   });
 
   it('sorts the loaded rows with buttons and flips the direction on a second tap', async () => {
@@ -100,7 +103,7 @@ describe('the shelf statistics view', () => {
     button('Median days').click();
     expect(order()).toEqual([C, B, A]);
     const before = calls.length;
-    button('Bags').click();
+    button('n').click();
     expect(calls.length).toBe(before);
     expect(root.querySelectorAll('input, textarea')).toHaveLength(0);
   });

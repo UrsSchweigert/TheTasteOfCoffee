@@ -87,8 +87,7 @@ test('the profile export has the contribute_shelf_statistics column after sharin
 // ---- M16-T4: GET /admin/shelf_stats ----
 
 const stats = (extra) => ({
-  bean_id: ID, people: 2, bags: 3, finished_bags: 2, finished_with_date: 2, left_out: 0,
-  days_until_finished: { p5: 10, p25: 12.5, p50: 15, p75: 17.5, p95: 20, n: 2 }, ...extra,
+  bean_id: ID, people: 3, days_until_finished: { p5: 10, p25: 12.5, p50: 15, p75: 17.5, p95: 20, n: 3 }, ...extra,
 });
 const page = (items, extra) => ({ enabled: true, computed_at: '2026-12-18T02:00:00Z', items, ...extra });
 
@@ -105,8 +104,8 @@ test('GET /admin/shelf_stats is an admin read route and not in the app contract'
 test('the shelf statistics schemas accept the documented shapes', () => {
   assert.deepEqual(adminValidate('AdminShelfStatsPage', page([stats()], { next_cursor: 'abc_-1' })), []);
   assert.deepEqual(adminValidate('AdminShelfStatsPage', { enabled: false, items: [] }), []);
-  assert.deepEqual(adminValidate('AdminShelfStatsPage', page([stats({ finished_bags: 0, finished_with_date: 0, days_until_finished: { n: 0 } })])), []);
-  assert.deepEqual(adminValidate('AdminShelfStatsPage', page([stats({ days_until_finished: { p5: 4, p25: 4, p50: 4, p75: 4, p95: 4, n: 1 } })])), []);
+  assert.deepEqual(adminValidate('AdminShelfStatsPage', page([stats({ days_until_finished: { n: 0 } })])), []);
+  assert.deepEqual(adminValidate('AdminShelfStatsPage', page([stats({ days_until_finished: { p5: 4, p25: 4, p50: 4, p75: 4, p95: 4, n: 3 } })])), []);
 });
 
 test('the shelf statistics schemas refuse a mean, a median, a person, an entry id, a name and out-of-range numbers', () => {
@@ -123,9 +122,11 @@ test('the shelf statistics schemas refuse a mean, a median, a person, an entry i
   bad(stats({ days_until_finished: { p5: -1, p25: 2, p50: 3, p75: 4, p95: 5, n: 2 } }));
   bad(stats({ days_until_finished: { p5: 1, p25: 2, p50: 3, p75: 4, p95: 5 } }));
   bad(stats({ people: -1 }));
-  bad(stats({ people: 1.5 }));
+  bad(stats({ people: 3.5 }));
+  for (const people of [0, 1, 2]) bad(stats({ people }));
+  for (const field of ['bags', 'finished_bags', 'finished_with_date', 'left_out']) bad(stats({ [field]: 3 }));
   bad(stats({ bean_id: 'ethiopia' }));
-  const { left_out, ...missing } = stats();
+  const { days_until_finished, ...missing } = stats();
   bad(missing);
   assert.notDeepEqual(adminValidate('AdminShelfStatsPage', page([stats()], { total: 3 })), []);
   assert.notDeepEqual(adminValidate('AdminShelfStatsPage', { items: [] }), [], 'enabled is required');
@@ -173,7 +174,9 @@ test('the route description says the percentile method, no mean, exact numbers a
   assert.match(text, /rank = 1 \+ p \/ 100 x \(n - 1\)/);
   assert.match(text, /PERCENTILE\.INC/);
   assert.match(text, /no mean field/);
-  assert.match(text, /exact, also below 5 people/);
+  assert.match(text, /fewer than 3 different people have on a shelf is not listed/);
+  assert.match(text, /only when those bags come from at least 3 different people/);
+  assert.equal(admin.components.schemas.AdminShelfStatsItem.properties.people.minimum, 3);
   assert.match(text, /enabled is false/);
   assert.match(text, /contribute_shelf_statistics/);
   assert.match(flat(admin.components.schemas.ShelfDaysBoxplot.description), /linear interpolation between the closest ranks/);
