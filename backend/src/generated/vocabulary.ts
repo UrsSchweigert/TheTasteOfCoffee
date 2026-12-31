@@ -3721,6 +3721,9 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "image_id": {
         "ref": "Id"
+      },
+      "barcode": {
+        "ref": "Barcode"
       }
     }
   },
