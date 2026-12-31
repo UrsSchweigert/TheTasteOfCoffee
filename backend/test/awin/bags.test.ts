@@ -9,6 +9,7 @@ import type { SSMClient } from '@aws-sdk/client-ssm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { awinFeedStep } from '../../src/awin/bags.ts';
 import { feedAddress, fetchFeed, MAX_FEED_BYTES } from '../../src/awin/download.ts';
+import { FEED_COLUMNS } from '../../src/awin/product.ts';
 import type { FeedRow } from '../../src/awin/product.ts';
 import type { AwinScanRun } from '../../src/awin/scan.ts';
 import { awinFeedKeyFromParameterStore } from '../../src/awin/token.ts';
@@ -151,6 +152,25 @@ describe('the feed step', () => {
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
     expectClean(text);
     expect(made.feedCalls().map((call) => [call.url, call.init.redirect, call.init.method])).toEqual([[feedAddress(FEED_KEY, FEED_ID), 'manual', 'GET']]);
+  });
+
+  it('asks the feed for ean and stores it on the bags that have a valid one', async () => {
+    const made = setup([row(1, 'Mille Soli', { ean: '400000000015' }), row(2, 'Mille Soli', { ean: '4000000000014' })]);
+    expect(feedAddress(FEED_KEY, FEED_ID)).toContain(',ean/format/');
+    const text = await output(made, made.run());
+    const stored = (await made.bags.read()).bags;
+    expect(stored.map((bag) => [bag.placementId, bag.barcode])).toEqual([['awinp_1', '0400000000015'], ['awinp_2', undefined]]);
+    expect(made.bagItem()).toMatchObject({ bags: [{ barcode: '0400000000015' }, { placement_id: 'awinp_2' }] });
+    expect(text).not.toContain('400000000015');
+  });
+
+  it('a feed without the ean column still lists its bags, without barcodes', async () => {
+    const made = setup();
+    made.world.feed = () => feedAnswer(csv([row(1, 'Mille Soli', { ean: '4000000000013' })], FEED_COLUMNS.filter((column) => column !== 'ean')));
+    await made.run();
+    const stored = (await made.bags.read()).bags;
+    expect(stored.map((bag) => bag.placementId)).toEqual(['awinp_1']);
+    expect(stored[0]).not.toHaveProperty('barcode');
   });
 
   it('leaves a removed deal without bags and copies nothing', async () => {

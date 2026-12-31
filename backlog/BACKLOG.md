@@ -2403,18 +2403,7 @@ What must exist at the end (traced):
 - "Add to shelf" on the bag's detail runs the steps of a scan, also for a barcode nobody knows, without holding the bag (ADR 0124 points 2 and 3; M12-T98).
 - The shop's name, brand and picture fill what the coffee lacks, on the phone only (point 4; M12-T98).
 
-Order: T96 (done), then T97 and T98. T98 can be written beside T97.
-
-### M12-T97 Backend: the barcode of a deal's bag
-- status: todo
-- owner: backend-engineer
-- batch: alone (changes the stored bag list)
-- depends: M12-T96
-- implements: ADR 0124 point 1
-- acceptance:
-  - The feed download asks for the column `ean`. A value of 12 or 13 digits with a correct check digit, or of 14 digits starting with 0, is stored on the bag in its 13-digit form; a missing column, EAN-8, another length, a wrong check digit or a non-digit leaves the barcode out and the bag stays (tests with invented values).
-  - `GET /deals` serves `barcode` on such bags only; a bag list stored before this change is still read (tests). The response passes the contract schema.
-  - The feed key and address are still in no log or error; no right, route or resource changes (`infra` unchanged).
+Order: T96 and T97 (done), then T98.
 
 ### M12-T98 iOS: "Add to shelf" on a deal's bag
 - status: todo

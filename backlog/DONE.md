@@ -10578,3 +10578,14 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - `cd contracts && npm test` passes; backend and iOS types regenerate without hand edits.
   - done (2026-12-31): contract, register, generated types, ADR 0124, docs/04 and 05, lawyer question 15. The iOS type test sample carries a barcode.
 
+### M12-T97 Backend: the barcode of a deal's bag
+- status: done
+- owner: backend-engineer
+- batch: alone (changes the stored bag list)
+- depends: M12-T96
+- implements: ADR 0124 point 1
+- acceptance:
+  - The feed download asks for the column `ean`. A value of 12 or 13 digits with a correct check digit, or of 14 digits starting with 0, is stored on the bag in its 13-digit form; a missing column, EAN-8, another length, a wrong check digit or a non-digit leaves the barcode out and the bag stays (tests with invented values).
+  - `GET /deals` serves `barcode` on such bags only; a bag list stored before this change is still read (tests). The response passes the contract schema.
+  - The feed key and address are still in no log or error; no right, route or resource changes (`infra` unchanged).
+  - done (2026-12-31): `backend/src/awin/` (`ean` asked and checked), the stored bag list and `GET /deals`; a feed without the column is still read. No infra change. Not deployed.

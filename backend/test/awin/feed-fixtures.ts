@@ -18,6 +18,7 @@ export function row(id: number, brand: string, overrides: Partial<FeedRow> = {})
     is_for_sale: '1',
     merchant_deep_link: `https://${SHOP}/synthetic-product-${String(id)}?channable=abc`,
     merchant_image_url: `https://${PICTURE_HOST}/synthetic-${String(id)}.jpg`,
+    ean: '',
     ...overrides,
   };
 }

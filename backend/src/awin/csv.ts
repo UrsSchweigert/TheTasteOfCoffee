@@ -51,16 +51,17 @@ function* records(text: string): Generator<string[]> {
 
 /**
  * One object per data line with the asked columns. A missing column or a broken
- * quote fails the whole file; a line with another number of fields than the
- * header is skipped, since its values cannot be told apart.
+ * quote fails the whole file, except that a missing column named in `optional`
+ * reads as empty; a line with another number of fields than the header is
+ * skipped, since its values cannot be told apart.
  */
-export function readCsv<const Column extends string>(text: string, columns: readonly Column[]): Record<Column, string>[] {
+export function readCsv<const Column extends string>(text: string, columns: readonly Column[], optional: readonly Column[] = []): Record<Column, string>[] {
   const all = records(text);
   const first = all.next();
   const header = first.done === true ? [] : first.value.map((name) => name.trim());
   const places = columns.map((column) => {
     const place = header.indexOf(column);
-    if (place === -1) throw new AwinScanError('feed_columns');
+    if (place === -1 && !optional.includes(column)) throw new AwinScanError('feed_columns');
     return [column, place] as const;
   });
   const rows: Record<Column, string>[] = [];
