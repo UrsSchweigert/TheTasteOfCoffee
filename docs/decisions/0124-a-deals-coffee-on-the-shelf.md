@@ -69,3 +69,6 @@ Built dark with Deals. The lawyer is asked about keeping the shop's picture and 
 
 ## Note 2026-12-31 (M12-T98)
 The shop picture also goes when the bag is put on another coffee, as the own photo does.
+
+## Note 2026-12-31 (M12-T99)
+The shop's picture is a complete studio photo of the product, so its look skips the camera checks for cut-off words. Without a front the label is the whole picture around the package: a bag with a shop picture is never bare. A catalogue coffee's bag shows the shop's look whenever the coffee's picture cannot be had (read refused or failed, no connection), until a later refresh gets it.
