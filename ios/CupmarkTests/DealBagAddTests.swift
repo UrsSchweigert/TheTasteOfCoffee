@@ -417,40 +417,97 @@ final class DealBagAddTests: XCTestCase {
 
     // MARK: - The look of a shop picture
 
-    /// A made-up product photo in the maker's fixtures: a bag on white, with the words the test places on it.
-    private func shopRecord(words: [CGRect], complete: Bool, jpeg: Data? = nil) throws -> BagLookRecord {
-        let maker = BagLookFixtures.maker(BagLookFixtures.vision(words: words))
-        return try XCTUnwrap(maker.make(from: try jpeg ?? BagLookFixtures.jpeg(), source: "a", completePicture: complete))
-    }
-
-    func testAShopPictureKeepsItsFrontWhereACameraPhotoWouldBeCutOff() throws {
-        // A brand near the top and a name near the bottom (`wordsCut`), and a large word at the border (`cutOff`).
-        let wordsCut = [CGRect(x: 0.2, y: 0.1, width: 0.6, height: 0.08), CGRect(x: 0.2, y: 0.82, width: 0.6, height: 0.08)]
-        let cutOff = [CGRect(x: 0.0, y: 0.4, width: 0.4, height: 0.08), BagLookFixtures.words[1]]
-        for words in [wordsCut, cutOff] {
-            XCTAssertNil(try shopRecord(words: words, complete: false).label, "an own or catalogue picture as before")
-            let record = try shopRecord(words: words, complete: true)
-            XCTAssertNotNil(record.label)
-            XCTAssertNotNil(record.bag)
-            XCTAssertNil(record.fallback, "a front, not the whole picture")
+    /// A made-up product photo: a cream product on a near-white studio background, with a flat drop shadow beside it.
+    private func studioPicture(
+        product: CGRect = CGRect(x: 0.25, y: 0.15, width: 0.5, height: 0.75),
+        shadow: CGRect = CGRect(x: 0.05, y: 0.86, width: 0.2, height: 0.02)
+    ) throws -> CGImage {
+        let width = 600, height = 800
+        var picture = PixelImage(width: width, height: height)
+        for y in 0..<height {
+            for x in 0..<width {
+                let point = CGPoint(x: CGFloat(x) / CGFloat(width), y: CGFloat(y) / CGFloat(height))
+                let colour = product.contains(point) ? Self.cream : shadow.contains(point) ? Self.shade : Self.studio
+                picture.set(x, y, colour, alpha: 1)
+            }
         }
+        return try XCTUnwrap(picture.cgImage)
     }
 
-    func testAShopPictureWithoutAFrontIsTheWholePictureAroundThePackage() throws {
-        XCTAssertNil(try shopRecord(words: [], complete: false).label)
-        let record = try shopRecord(words: [], complete: true)
-        XCTAssertNotNil(record.label)
-        XCTAssertNotNil(record.bag)
-        XCTAssertEqual(record.fallback, true)
+    private static let cream = PackageRGB(r: 0.95, g: 0.89, b: 0.81)
+    private static let studio = PackageRGB(r: 0.97, g: 0.97, b: 0.98)
+    private static let shade = PackageRGB(r: 0.86, g: 0.86, b: 0.86)
+
+    /// A shop look made with a mask request that must not be asked.
+    private func shopRecord(of image: CGImage, words: [CGRect] = []) throws -> BagLookRecord {
+        let asked = Locked(0)
+        let maker = BagLookFixtures.maker(BagLookFixtures.vision(maskRect: nil, words: words, onMask: { asked.change { $0 += 1 } }))
+        let jpeg = try XCTUnwrap(BagLookMaker.encode(image, as: .jpeg))
+        let record = try XCTUnwrap(maker.make(from: jpeg, source: "a", shopPicture: true))
+        XCTAssertEqual(asked.value, 0, "no foreground mask")
+        return record
+    }
+
+    /// How many sampled pixels of the label have the studio's colour, and the label's mean colour.
+    private func studioPixels(of record: BagLookRecord) throws -> (studio: Int, mean: PackageRGB) {
+        let label = try XCTUnwrap(record.label.flatMap { BagLookMaker.decode($0, maxPixelSize: 1024) })
+        XCTAssertEqual(CGFloat(label.width) / CGFloat(label.height), HomeSceneLayout.photoLabelAspect, accuracy: 0.02)
+        let pixels = try XCTUnwrap(PixelImage(label, width: 50, height: 50))
+        let colours = (0..<50).flatMap { y in (0..<50).map { x in pixels.colour(x, y).0 } }
+        return (colours.filter { $0.distance(Self.studio) < 0.03 }.count, PackageRGB.mean(colours))
+    }
+
+    func testAShopPictureOfAProductOnWhiteGivesALabelWithoutBackground() throws {
+        let record = try shopRecord(of: studioPicture())
+        let label = try studioPixels(of: record)
+        XCTAssertEqual(label.studio, 0)
+        XCTAssertLessThan(label.mean.distance(Self.cream), 0.03)
+        let picture = try studioPicture()
+        let product = try XCTUnwrap(ShopFront.product(of: picture))
+        let main = try XCTUnwrap(ShopFront.palette(of: picture, product: product).first?.colour)
+        XCTAssertLessThan(main.distance(Self.cream), 0.02, "the bag is cream, not the background's grey")
+        XCTAssertNotNil(BagLook(record)?.label)
+    }
+
+    func testTheProductBoxIgnoresTheDropShadow() throws {
+        let product = try XCTUnwrap(ShopFront.product(of: studioPicture()))
+        XCTAssertNotNil(product.background)
+        XCTAssertEqual(product.box.minX, 0.25, accuracy: 0.01)
+        XCTAssertEqual(product.box.maxX, 0.75, accuracy: 0.01)
+        XCTAssertEqual(product.box.minY, 0.15, accuracy: 0.01)
+        XCTAssertEqual(product.box.maxY, 0.9, accuracy: 0.01)
+    }
+
+    func testTheWordsPlaceTheShopsLabelInsideTheProduct() {
+        let box = CGRect(x: 0.25, y: 0.15, width: 0.5, height: 0.75)
+        let low = CGRect(x: 0.35, y: 0.7, width: 0.3, height: 0.05)
+        let placed = ShopFront.window(in: box, words: [low], aspect: 1.2, pictureAspect: 0.75)
+        XCTAssertTrue(placed.contains(low), "\(placed)")
+        XCTAssertTrue(box.contains(placed))
+        XCTAssertEqual(placed.width, box.width * ShopFront.widthShare, accuracy: 0.001)
+        // A large name further down does not pull the label away from the brand.
+        let brand = [CGRect(x: 0.35, y: 0.3, width: 0.3, height: 0.05), CGRect(x: 0.35, y: 0.355, width: 0.3, height: 0.05)]
+        let name = CGRect(x: 0.4, y: 0.75, width: 0.2, height: 0.045)
+        XCTAssertEqual(
+            ShopFront.window(in: box, words: brand + [name], aspect: 1.2, pictureAspect: 0.75),
+            ShopFront.window(in: box, words: brand, aspect: 1.2, pictureAspect: 0.75)
+        )
+        let plain = ShopFront.window(in: box, words: [], aspect: 1.2, pictureAspect: 0.75)
+        XCTAssertEqual(plain.midY, box.minY + box.height * ShopFront.middle, accuracy: 0.001)
+    }
+
+    func testAPictureWithoutAnEvenBorderGivesItsCentre() throws {
+        let lifestyle = try XCTUnwrap(BagLookFixtures.image(
+            rect: CGRect(x: 0, y: 0, width: 0.5, height: 1), colour: BagLookFixtures.blue, band: nil, background: BagLookFixtures.red
+        ))
+        XCTAssertEqual(ShopFront.product(of: lifestyle), ShopFront.Product(box: ShopFront.centre, background: nil))
+        XCTAssertNotNil(try shopRecord(of: lifestyle).label)
     }
 
     func testAUniformShopPictureIsNeverABareBag() throws {
-        let uniform = try BagLookFixtures.uniformJpeg()
-        let maker = BagLookFixtures.maker(BagLookFixtures.vision(maskRect: nil))
-        XCTAssertNil(maker.make(from: uniform, source: "a")?.bag, "other pictures as before")
-        let record = try XCTUnwrap(maker.make(from: uniform, source: "a", completePicture: true))
+        let uniform = try XCTUnwrap(BagLookFixtures.image(rect: .zero))
+        let record = try shopRecord(of: uniform)
         XCTAssertNotNil(record.bag)
-        XCTAssertNotNil(record.label)
         XCTAssertNotNil(BagLook(record)?.label)
     }
 
@@ -559,9 +616,9 @@ final class DealBagAddTests: XCTestCase {
         await DealBagPictureKeeper.keep(fill(), forShelfEntry: id, in: store) { _ in shop }
         let file = try XCTUnwrap(store.bagShopPictureFile(ofShelfEntry: id))
         let key = BagLookSource.key(of: .shop(file), ownData: try Data(contentsOf: file))
-        XCTAssertTrue(key.hasPrefix("shop:v2:"))
+        XCTAssertTrue(key.hasPrefix("shop:v3:"))
         // What the earlier build kept: the same photo under the old key, without a front.
-        looks.write(BagLookRecord(source: key.replacingOccurrences(of: "shop:v2:", with: "shop:")), for: id)
+        looks.write(BagLookRecord(source: key.replacingOccurrences(of: "shop:v3:", with: "shop:v2:")), for: id)
 
         await refresh(store.bagLookLibrary, id, client: nil)
         XCTAssertNotNil(store.bagLookLibrary.look(of: id)?.label)

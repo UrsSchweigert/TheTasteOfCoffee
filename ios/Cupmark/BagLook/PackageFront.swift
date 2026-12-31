@@ -48,23 +48,15 @@ enum PackageFront {
     /// The least width of the cut, in pixels of the photo.
     static let minimumWidth = 180
 
-    /// `aspect` is the label's width over its height. A `completePicture` (the shop's studio photo, ADR 0124) is not
-    /// checked for words the camera cut off: the window is cut as usual.
-    static func make(
-        image: CGImage,
-        mask: CGImage,
-        shape: PackageShape,
-        vision: PackageVision,
-        aspect: CGFloat,
-        completePicture: Bool = false
-    ) -> Result {
+    /// `aspect` is the label's width over its height.
+    static func make(image: CGImage, mask: CGImage, shape: PackageShape, vision: PackageVision, aspect: CGFloat) -> Result {
         guard areaRange.contains(shape.area) else {
             return .rejected(.size)
         }
         guard let words = try? vision.textBoxes(image) else {
             return .rejected(.failed)
         }
-        guard completePicture || !isCutOff(words.map(\.boundingBox), contact: shape.contact) else {
+        guard !isCutOff(words.map(\.boundingBox), contact: shape.contact) else {
             return .rejected(.cutOff)
         }
         guard let straight = straightened(image: image, mask: mask, shape: shape, words: words, vision: vision),
@@ -100,7 +92,7 @@ enum PackageFront {
         let window = window(in: inset, around: lines, keeping: large, aspect: fractionAspect)
         // A little room, since a word's box and the cut are both measured coarsely.
         let allowed = window.insetBy(dx: -0.01, dy: -0.005)
-        guard completePicture || large.allSatisfy({ allowed.contains($0) }) else {
+        guard large.allSatisfy({ allowed.contains($0) }) else {
             return .rejected(.wordsCut)
         }
         guard window.width * imageWidth >= CGFloat(minimumWidth) else {

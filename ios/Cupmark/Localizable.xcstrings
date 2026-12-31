@@ -30848,6 +30848,42 @@
           }
         }
       }
+    },
+    "whats_new.r105.line1" : {
+      "comment" : "What's new, release 105.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Packungen aus den Deals haben jetzt die Farbe der echten Packung und zeigen ihre Vorderseite."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bags added from the deals now have the colour of the real bag and show its front."
+          }
+        }
+      }
+    },
+    "whats_new.r105.line2" : {
+      "comment" : "What's new, release 105.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der weiße Hintergrund vom Shop-Foto kommt nicht mehr mit ins Regal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The white background of the shop’s photo no longer ends up on your shelf."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
