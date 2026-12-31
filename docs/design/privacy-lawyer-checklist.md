@@ -126,6 +126,7 @@ Added 2026-12-19. Nothing is switched on before the answers (M12-T4); the offers
 11. Bag shelf (ADR 0122, planned): may we show Roastmarket's product pictures and names from the Awin feed, keep copies on our server and cut out the white background on the phone, under the programme terms and trade mark law?
 12. Bag shelf on the title screen (ADR 0122): is product advertising with pictures there, labelled "Werbung", acceptable for people who switched offers on, also when one tap on the "Deals" row without a confirm sheet switched them on, and is showing products without a price acceptable (PAngV)?
 13. Deals on the title screen (ADR 0122 addendum, ADR 0123; owner's position: a free app may show labelled advertising without opt-in, only subscribers can turn it off): is "Affiliate-Link" / "Affiliate link" alone a sufficient advertising label under the bags on the title screen, also for the shelf headed "Roaster of the month"? Please also check the changed offer texts (the offers note, the line under the offers switch, the Settings switch). Before real users.
+14. Public texts for the bag shelf (M12-T93, changed 2026-12-31): please check the changed passages on the companion site (home, offers, roasters, privacy "Offers and ads", terms clause 4; both languages), including the shop's product names and pictures from the Awin feed without a price. Which legal basis does the privacy page need to name for showing Deals to signed-in people without consent, and is an objection right needed for free users, who cannot turn them off? Is "Affiliate link" enough in the English pages and app, next to "Werbung" elsewhere?
 
 ### B. App Privacy answers and privacy manifest: re-check before the switch is turned on
 
@@ -143,6 +144,8 @@ The current manifest (`ios/Cupmark/PrivacyInfo.xcprivacy`) declares what the lis
 ### C. Public sentences to change (draft, for the owner's offline stream, M12-T46; the lawyer's wording wins)
 
 The companion page (`site/index.html`, `site/de/index.html`), the privacy policy and the App Store description take exactly these sentences unless the lawyer changes them.
+
+Since ADR 0123 (2026-12-31 note): items 1, 3 and 5 below are out of date, because Deals show without the offers switch and are labelled "Werbung" or "Affiliate link". Do not use them as written; the current drafts are on the site, in `docs/08` and in `docs/design/store-listing.md`.
 
 1. **The promise.** en: "No ads, no tracking. Clearly labelled offers only if you switch them on." de: "Keine Werbung, kein Tracking. Klar gekennzeichnete Angebote nur, wenn du sie einschaltest." With the "Deals" list (ADR 0093 point 8) the lawyer may prefer: en "... only if you switch them on or open the Deals list." de "... nur, wenn du sie einschaltest oder die Liste „Angebote“ öffnest."
 2. **Under every card** (the app strings; the lawyer confirms the label and the sentence). en: "Ad. Mokiva may earn a commission. It never changes a rating or a ranking." de: "Anzeige. Mokiva kann eine Provision erhalten. Sie ändert nie eine Bewertung oder ein Ranking."

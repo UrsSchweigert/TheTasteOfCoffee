@@ -15,7 +15,7 @@ This section is the current plan. The rest of the document is the research of 20
 | Roaster insight report | Roasters | Proposed, later (section 3) |
 | Curated deals through Awin (Tchibo and other coffee sellers) for free users | Shops, by commission | Decided 2026-12-10 (owner, ADR 0093); built dark, waits for Awin's acceptance and the lawyer |
 
-Planned, not built (owner, 2026-12-30, ADR 0122): a shelf with the bags of the brands on offer, in Deals and, for people with offers on, on the title screen; no prices, no daily picks.
+Built in dev, off in prod (owner, 2026-12-30, ADR 0122 and 0123): shelves with the bags of the brands on offer, in Deals and on the title screen, for every signed-in person without the offers switch; subscribers can turn them off; no prices, no daily picks.
 
 **CoffeeDB is paid (owner, 2026-12-10, ADR 0093).** Everything that reads CoffeeDB (browse, the pick flow from CoffeeDB, the coffee page, "Highlight of the day", CoffeeDB roasters near you) needs the subscription; free users get Apple Maps and locked teasers, and keep saved coffees by name. The CoffeeDB Pro plan (EUR 19 a month plus VAT, not yet buyable) is a fixed third-party fee the owner pays; about 7 monthly subscribers cover it (estimate).
 
@@ -68,10 +68,10 @@ Not pursued: ad networks, paid ranking positions, selling individual ratings or 
 - **Reach:** the app is not released; a chain buys little today. Cheaper first test: describe the 50 most common supermarket coffees and see whether testers scan and rate them.
 - **Trust:** a paying retailer beside independent ratings is the main danger. Ratings cannot be bought, hidden or reordered; say so publicly.
 - **Law (for a lawyer):** labelling of paid listings and ads, price statements (PAngV section 11, UWG), consent for averages (GDPR), Open Food Facts share-alike (D5), rights to pack photos, business registration and tax.
-- **Promises to change before shipping:** the companion page says "no ads" (new sentence: ADR 0081, "No ads, no tracking. Clearly labelled offers only if you switch them on."); privacy text and App Privacy answers.
+- **Promises to change before shipping:** the companion page says "no ads" (ADR 0081 proposed "No ads, no tracking. Clearly labelled offers only if you switch them on."; since ADR 0123 that sentence is false for Deals and must not be used. Draft until the lawyer: en "No tracking. Offers and deals are always clearly labelled." de "Kein Tracking. Angebote und Deals sind immer klar gekennzeichnet."); privacy text and App Privacy answers.
 - **Scope:** docs/03 has no business tier in version 1; this work is after version 1 unless the owner changes that.
 - **Effort:** weekly offers are manual work for one person.
-- **Decided:** the opt-in rule covers everything paid, roaster placements and affiliate links included.
+- **Decided:** the opt-in rule covers everything paid, roaster placements and affiliate links included. Exception since ADR 0123 (owner, 2026-12-30): the Deals row, list and shelves show without the switch.
 - **Open:** Is paid product information an "Anzeige"? Is the goal first revenue or first reach with the pilot merchant?
 - Alternatives kept in mind: sell to coffee brands and own-label roasters; or an independent "which supermarket coffee is good" guide.
 

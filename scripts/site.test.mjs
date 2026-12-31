@@ -275,7 +275,7 @@ test('site: the legal pages are final: no TODO, no draft, no planned headings, t
     const html = read(url);
     for (const h of html.matchAll(/<h[12][^>]*>(.*?)<\/h[12]>/g)) assert.doesNotMatch(h[1], /planned|geplant|coming|kommt|draft|entwurf/i, `${url}: heading ${h[1]}`);
     assert.doesNotMatch(html.slice(html.indexOf('<main'), html.indexOf('</main>')).replace(/<[^>]*>/g, ' '), /operator|Betreiber|\bdraft\b|Entwurf/i, url);
-    if (!/imprint|impressum/.test(url)) assert.match(html, /21 December 2026|21\. Dezember 2026/, `${url}: version date`);
+    if (!/imprint|impressum/.test(url)) assert.match(html, /31 December 2026|31\. Dezember 2026/, `${url}: version date`);
   }
   const imprint = read('/imprint/') + read('/de/impressum/');
   assert.match(imprint, /hello@derschweigert\.de/);
@@ -700,15 +700,15 @@ test('site: the offers page is honest in both languages: Deals marked Werbung, n
   assert.match(de, /keine gemeinsame Verantwortung/);
   assert.match(en, /Special offers and curated discounts/);
   assert.match(de, /Sonderangebote und ausgewählte Rabatte/);
-  assert.match(en, /tapping the Deals row also turns offers on/);
-  assert.match(de, /Tipp auf die Zeile Deals schaltet Angebote ein/);
+  assert.match(en, /Deals need no switch\./);
+  assert.match(de, /Deals brauchen keinen Schalter\./);
   assert.match(en, /never in widgets or notifications/);
   assert.match(de, /nie in Widgets oder Benachrichtigungen/);
   // No page claims a setting named Offers (the app has none).
   // The one exception: the tester sign-up buttons say it (owner, 2026-12-27).
   const buttons = /<a class="button[^"]*" href="\/(de\/)?tester\/">[^<]*<span class="tag">(coming soon|bald verfügbar)<\/span><\/a>/g;
   for (const [url] of all) assert.doesNotMatch(read(url).replace(buttons, ''), /setting named|Einstellung namens/, url);
-  // Offers are off until switched on (owner, 2026-12-21): the pages that explain offers say so.
+  // Deals need no offers switch (ADR 0123); no page names a "Show offers" setting.
   for (const [url] of all) {
     if (/privacy|terms/.test(url)) continue; // the legal pages are checked on their own
     const text = read(url).replace(/<[^>]*>/g, ' ');

@@ -113,8 +113,41 @@ The app has no posts or messages between users. A new user can meet these typed 
 
 The camera is used to scan barcodes and photograph bags and cups. Location is optional and only used to search Apple Maps for roasters and coffee shops nearby.
 
+## Sentences for Deals (ADR 0122, 0123; draft until the lawyer, M12-T4)
+
+**Which text to use when.**
+- **Deals are not in the App Store build** (today, and at the first launch as planned: the build switch `lawyerPreviewConsent` is off in every App Store build and the prod server switch is off): use the texts above as they are and add nothing from this section.
+- **A submitted build shows Deals and the prod switch goes on** (only after M12-T4 and M12-T47, with a build that opens the build switch): before that build is submitted, add the description block below to both descriptions, after "YOUR DATA" / "DEINE DATEN", and the review note to the review notes.
+
+In neither case may any listing text say "no ads" or that offers show only if you switch them on. "No ad tracking" / "Kein Werbe-Tracking" stays true and stays.
+
+Description block, en:
+
+```
+DEALS
+Signed-in users see coffee deals from shops, marked as advertising or affiliate links. Mokiva may earn a commission. This never changes a rating or a ranking. With a subscription you can turn Deals off.
+```
+
+Description block, de:
+
+```
+DEALS
+Wer angemeldet ist, sieht Kaffee-Angebote aus Shops, als Werbung oder Affiliate-Link gekennzeichnet. Mokiva kann eine Provision erhalten. Das ändert nie eine Bewertung oder Rangliste. Mit Abo kannst du die Deals ausschalten.
+```
+
+Each block is roughly 210 to 230 characters. Each description stays well under the 4000 limit (check the count in App Store Connect). The promotional text, subtitle and keywords need no change.
+
+Review note (English), to add:
+
+```
+Signed-in users see coffee deals: a "Deals" list marked "Werbung" (German for advertising) and, on the title screen, bags marked "Affiliate link". A tap on a bag opens its details; "Open product" or "Open shop" then opens the shop's website in Safari (physical goods only). When there are no bags, the title screen shows a "Deals" row marked "Werbung". Subscribers can turn Deals off in Settings.
+```
+
+With this note, the age-rating and content questions about advertising must be answered again.
+
 ## Check before entering
 
 1. The description must match the build: the "Roasters near you" row, the free month and each paid feature.
 2. Replace `[Terms address]` in both descriptions with the address of the terms page. Apple requires a working link for subscriptions.
 3. Screenshots (owner): without test data and hidden tools.
+4. Deals: does the submitted build show them? See "Sentences for Deals".
