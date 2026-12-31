@@ -122,7 +122,7 @@ The server switches for the coach, CoffeeDB, offers and shelf statistics stay of
 | Shop capture photos, admin page | Mokiva Team tool, not part of the app | Not app user data; no answer changes |
 | Tutorials from the server | Off (app uses its built-in texts) | No change: download only |
 
-Since M6-T12 (ADR 0126) an App Store build asks for the AI terms box before the first coach use (the coach's server switch is off in prod), and it uploads shelf, brews and ratings only after all three sharing answers are yes; deletes go at once in every mode. The public page's "with no box ticked the app works only on your phone" is true for the store build.
+Since M6-T12 (ADR 0126) an App Store build asks for the AI terms box before the first coach use (the coach's server switch is off in prod), and it uploads shelf, brews and ratings only after all three sharing answers are yes; deletes go in every mode, without waiting for the answers (after the earlier changes to the same item). The public page's "with no box ticked the app works only on your phone" is true for the store build.
 
 ## 4. Differences found
 
