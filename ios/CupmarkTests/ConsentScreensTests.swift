@@ -177,7 +177,7 @@ final class ConsentScreensTests: XCTestCase {
         XCTAssertEqual(step(profile: true, serverSwitch: .unknown), .checking, "the server's switch is not known yet")
         XCTAssertEqual(step(profile: true, serverSwitch: .unknown, waited: true), .ask(createsProfile: false))
         XCTAssertNil(step(profile: true, answered: true, serverSwitch: .on), "once answered, never again")
-        // ADR 0124: a person signed in before the screen existed is asked too, also with the server's switch off (prod).
+        // ADR 0126: a person signed in before the screen existed is asked too, also with the server's switch off (prod).
         XCTAssertEqual(step(profile: true, serverSwitch: .off), .ask(createsProfile: false), "the server's off keeps nobody from the screen")
         let chosen = ConsentChoice(answers: allThree, offers: false)
         XCTAssertEqual(step(profile: true, pending: chosen, serverSwitch: .unknown), .apply(chosen))
@@ -317,11 +317,11 @@ final class ConsentScreensTests: XCTestCase {
         let store = try storeWithOldAnswers(previewSwitch: on)
         let gate = try gate(store: store, pending: try pendingStore())
         learnServerSwitch(on: false, in: store)
-        XCTAssertEqual(gate.consentStep(server: .found), .ask(createsProfile: false), "ADR 0124: the server's off keeps nobody from the screen")
+        XCTAssertEqual(gate.consentStep(server: .found), .ask(createsProfile: false), "ADR 0126: the server's off keeps nobody from the screen")
         XCTAssertEqual(store.outboxGate(), .profileOnly, "a server off never releases what an answer holds")
     }
 
-    /// An existing install in a store build (ADR 0124): signed in before the screen, a profile with no answer at all.
+    /// An existing install in a store build (ADR 0126): signed in before the screen, a profile with no answer at all.
     /// Whatever the server says about its switch, the screen is asked and nothing but the profile write goes before it.
     func testAStoreBuildAsksAPersonWithNoAnswerAndHoldsUploadsWhateverTheServerSays() throws {
         for serverOn in [false, true] {
@@ -383,7 +383,7 @@ final class ConsentScreensTests: XCTestCase {
 
     func testTheShelfStatisticsSheetIsAsBeforeOnlyWithTheBuildSwitchOff() throws {
         XCTAssertTrue(try shelfChoice(store: try storeWithOldAnswers(previewSwitch: off)).isShowing)
-        // ADR 0124: the server's off no longer brings the older sheet back; the consent screen asks instead.
+        // ADR 0126: the server's off no longer brings the older sheet back; the consent screen asks instead.
         let serverOff = try storeWithOldAnswers(previewSwitch: on)
         learnServerSwitch(on: false, in: serverOff)
         XCTAssertFalse(try shelfChoice(store: serverOff).isShowing)

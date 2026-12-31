@@ -1,6 +1,6 @@
 # 0112 Voluntary sharing: three separate answers and a local-only mode
 
-- Status: accepted; lawyer accepted (owner report 2026-12-26); in every app build since ADR 0124; the prod server switch stays off until the owner's go (M20-T11, M20-T13)
+- Status: accepted; lawyer accepted (owner report 2026-12-26); in every app build since ADR 0126; the prod server switch stays off until the owner's go (M20-T11, M20-T13)
 - Date: 2026-12-21
 - Decided by: owner (2026-12-21); enforcement split and the held-ratings rule are the lead's recommendation under ADR 0014, the second open for the owner
 - Supersedes: ADR [0102](0102-sharing-always-on-with-paid-opt-out.md) in the preview (the always-on and paid opt-out model), the shelf opt-in switch of ADR [0086](0086-operator-shelf-statistics.md) point 4 in the preview, and the "mandatory sharing, no opt-out" idea of the same day. The mandatory-agreement ideas of 2026-12-21 are dead and are not built.
@@ -46,5 +46,5 @@ Some people will tick nothing and the community numbers will grow more slowly; t
 - **Picks of a confirmed scan in local-only mode.** The picks made on the confirm screen are not kept: the barcode is kept for later and the person confirms again once sharing is on or the coffee is saved by hand. No data leaves the phone. Making it like the entry form is a small follow-up, not a blocker.
 - **Answers from before the screen.** Whether the screen is asked depends only on a stored text version (an older shelf statistics answer or a yes to the community numbers does not count), and while the screen covers it the older shelf statistics sheet stays away; what may be uploaded still depends on `hasGivenSharingAnswer` and the three answers, so nothing more is sent until the screen is answered.
 
-## Addendum 2026-12-31: the store build (ADR 0124, M6-T12)
-The lawyer accepted the texts (owner report of 2026-12-26). The build switch of point 8 is on in every build, the App Store build included, and reads no receipt or stage. The server's sharing switch no longer changes what the app shows or sends: point 8's "with either off nothing changes" and the 2026-12-22 addendum "the server switch joins the mode" are replaced, for the app, by ADR 0124 point 3 (only the person's three answers open uploads; a person who never answered is asked once, whatever the server says). On the server the switch keeps its meaning. The `sharingAlwaysOn` switch of point 10 is off in every build until M22-F3 removes it.
+## Addendum 2026-12-31: the store build (ADR 0126, M6-T12)
+The lawyer accepted the texts (owner report of 2026-12-26). The build switch of point 8 is on in every build, the App Store build included, and reads no receipt or stage. The server's sharing switch no longer changes what the app shows or sends: point 8's "with either off nothing changes" and the 2026-12-22 addendum "the server switch joins the mode" are replaced, for the app, by ADR 0126 point 3 (only the person's three answers open uploads; a person who never answered is asked once, whatever the server says). On the server the switch keeps its meaning. The `sharingAlwaysOn` switch of point 10 is off in every build until M22-F3 removes it.

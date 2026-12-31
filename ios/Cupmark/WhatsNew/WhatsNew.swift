@@ -49,11 +49,11 @@ enum WhatsNewLines {
     }
 
     /// The `requires` value of a release that is about the sharing rule (ADR 0102): shown only while the build switch is on,
-    /// which is no build since ADR 0124 (the rule is superseded by ADR 0112).
+    /// which is no build since ADR 0126 (the rule is superseded by ADR 0112).
     static let sharingAlwaysOnFeature = "sharing_always_on"
 
     /// The `requires` value of a release about the consent screens (ADR 0112 to 0114) and what follows their switch: shown
-    /// while `LawyerPreviewConsent` is on, which is every build since ADR 0124, the App Store build included (a UI-test
+    /// while `LawyerPreviewConsent` is on, which is every build since ADR 0126, the App Store build included (a UI-test
     /// launch without the switch skips them).
     static let lawyerPreviewFeature = "lawyer_preview"
 

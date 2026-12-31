@@ -803,4 +803,4 @@ The audits run in `.github/workflows/ios-audits.yml` (workflow "iOS accessibilit
 
 ## No hidden test tools (ADR 0091)
 
-App Review's install has a sandbox receipt like TestFlight's, so no build may open a tool by the receipt: there is no Test data screen, offer preview or triple-tap switch. A tool that only tests need goes into `UITestSupport/` (`#if DEBUG`). `scripts/ios-source-rules.test.mjs` checks this, with no exception: since M6-T12 (ADR 0124) `LawyerPreviewConsent` is on and `SharingAlwaysOn` off in every build, and neither reads the receipt.
+App Review's install has a sandbox receipt like TestFlight's, so no build may open a tool by the receipt: there is no Test data screen, offer preview or triple-tap switch. A tool that only tests need goes into `UITestSupport/` (`#if DEBUG`). `scripts/ios-source-rules.test.mjs` checks this, with no exception: since M6-T12 (ADR 0126) `LawyerPreviewConsent` is on and `SharingAlwaysOn` off in every build, and neither reads the receipt.

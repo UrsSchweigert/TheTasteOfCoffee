@@ -377,7 +377,8 @@ struct ScanFlowView: View {
                     lookup = LookupModel(
                         barcode: barcode,
                         client: client,
-                        isLocalOnly: { shelf?.store.sharingMode().isLocalOnly ?? false },
+                        // Without a store nothing is known about the answers: held while the consent switch is on.
+                        isLocalOnly: { shelf?.store.sharingMode().isLocalOnly ?? LawyerPreviewConsent.live.isOn },
                         onConsentRefused: { shelf?.store.noteConsentRefusal() }
                     )
                 },
@@ -415,6 +416,8 @@ struct ScanFlowView: View {
         let labelPhotos = auth.flatMap { auth in
             auth.accountID.map { LabelPhotoAccount.live(account: $0, session: auth.session) }
         }
-        return BeanEntryModel(barcode: barcode, client: client, picks: picks, labelPhotos: labelPhotos, offlineStore: shelf?.store)
+        return BeanEntryModel(
+            barcode: barcode, client: client, picks: picks, labelPhotos: labelPhotos, offlineStore: shelf?.store, previewSwitch: .live
+        )
     }
 }

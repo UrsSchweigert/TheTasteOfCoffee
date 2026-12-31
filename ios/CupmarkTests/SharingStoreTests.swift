@@ -109,7 +109,7 @@ final class SharingStoreTests: XCTestCase {
     // MARK: - The build switch
 
     func testTheSupersededSwitchIsOffInEveryBuild() {
-        // ADR 0112 superseded the always-on rule and ADR 0124 turned its switch off everywhere: no receipt is read.
+        // ADR 0112 superseded the always-on rule and ADR 0126 turned its switch off everywhere: no receipt is read.
         XCTAssertFalse(SharingAlwaysOn.builtIn.isOn)
         // This test process is not a UI-test launch, so `live` is what a store build and a TestFlight build have.
         XCTAssertEqual(SharingAlwaysOn.live, SharingAlwaysOn.builtIn)

@@ -9,13 +9,13 @@ import Foundation
 /// it says nothing, because the server leaves it out of that answer when its read before the write failed. Until the
 /// first answer, and after every restart, the switch is `unknown`.
 ///
-/// The rules (ADR 0112 point 8 as narrowed by ADR 0124; ADR 0025 addendum 2026-12-22):
+/// The rules (ADR 0112 point 8 as narrowed by ADR 0126; ADR 0025 addendum 2026-12-22):
 /// - Build switch off (only a UI-test launch can have it): everything as before. The profile write carries no new
 ///   field, the pull takes none, the outbox sends as it always did.
 /// - Build switch on, as in every build: the person's own three answers decide, whatever the server says about its
 ///   switch. The server's "off" opens nothing, also for a person who never answered: the server answers without
 ///   `agreements` also when its own read of the switch failed, an upload cannot be taken back, and the public privacy
-///   page says nothing leaves the phone before the three answers (ADR 0124). What the server's switch is still learned
+///   page says nothing leaves the phone before the three answers (ADR 0126). What the server's switch is still learned
 ///   for: the consent screen waits for the first pull of a profile on the phone (`ConsentFlowRules.step`), so an answer
 ///   given on another phone arrives before the screen asks again.
 /// - The server refused an upload or a community read with 403 `consent_required` (ADR 0120), whatever the build switch:
@@ -139,9 +139,10 @@ enum OutboxGate: Equatable, Sendable {
     /// after a failure) nothing else goes, so no upload ever overtakes the answers the person just gave. Then every
     /// other operation in its order.
     case profileFirst
-    /// Local-only mode: only the profile write goes. Every other operation (coffees, bags, brews and ratings, recipes,
-    /// the look-up of a scanned coffee) stays in the outbox, in its order, and goes once the mode is community again;
-    /// the label photo queue waits too.
+    /// Local-only mode: a waiting profile write goes first, then deletes (taking data back is never held, ADR 0126), with
+    /// the same safeguards as `profileAndDeletes`. Every other operation (creates, edits and moves of coffees, bags,
+    /// brews and ratings, recipes, the look-up of a scanned coffee) stays in the outbox, in its order, and goes once the
+    /// mode is community again; the label photo queue waits too.
     case profileOnly
     /// The server refused an upload for missing sharing answers (ADR 0120) and no profile answer with all three true came
     /// since: a waiting profile write goes first, then deletes (taking data back is never refused), in their order. Every
@@ -149,7 +150,7 @@ enum OutboxGate: Equatable, Sendable {
     /// operation waits stays queued too (`AccountStore.nextOutboxOperation`).
     case profileAndDeletes
 
-    /// The server's sharing switch has no say, as in `SharingMode` (ADR 0124). `refusedByServer`
+    /// The server's sharing switch has no say, as in `SharingMode` (ADR 0126). `refusedByServer`
     /// (`AgreementsSyncState.isRefusedByServer`) holds uploads whatever the build switch says; it never opens what
     /// local-only mode holds.
     init(answers: SharingAnswers, previewSwitch: LawyerPreviewConsent, refusedByServer: Bool = false) {
@@ -162,7 +163,7 @@ enum OutboxGate: Equatable, Sendable {
         self = refusedByServer && base != .profileOnly ? .profileAndDeletes : base
     }
 
-    /// True while no upload but the profile write (and, after a refusal, deletes) may go; the label photo queue waits.
+    /// True while no upload but the profile write and deletes may go; the label photo queue waits.
     var holdsUploads: Bool { self == .profileOnly || self == .profileAndDeletes }
 }
 

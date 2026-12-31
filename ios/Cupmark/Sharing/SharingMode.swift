@@ -46,7 +46,7 @@ struct SharingAnswers: Equatable, Sendable {
 /// reads. With the build switch (`LawyerPreviewConsent`) off, which only a UI-test launch can have, it is always
 /// `community`: the app is as it was before the consent screens. With it on, as in every build, it is `community` only
 /// when all three sharing answers are true and `localOnly` with 0, 1 or 2. The server's sharing switch has no say here
-/// (ADR 0124): its "off" never opens what the person keeps on the phone, also for a person who never answered. The store's
+/// (ADR 0126): its "off" never opens what the person keeps on the phone, also for a person who never answered. The store's
 /// own value, with a refusal the sync learned, is `AccountStore.sharingMode()`.
 enum SharingMode: Equatable, Sendable {
     /// No upload of coffees, ratings or shelf, no community numbers, no rankings, no community on your bags. Logging,

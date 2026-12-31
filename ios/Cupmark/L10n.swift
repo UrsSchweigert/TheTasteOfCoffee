@@ -109,6 +109,8 @@ enum L10n {
     static var beanEntryFailedMessage: LocalizedStringKey { "bean_entry.failed.message" }
     static var beanEntryFailedTitle: LocalizedStringKey { "bean_entry.failed.title" }
     static var beanEntryNext: LocalizedStringKey { "bean_entry.next" }
+    static var beanEntryNoAnswersMessage: LocalizedStringKey { "bean_entry.no_answers.message" }
+    static var beanEntryNoAnswersTitle: LocalizedStringKey { "bean_entry.no_answers.title" }
     static var beanEntryNoStoreMessage: LocalizedStringKey { "bean_entry.no_store.message" }
     static var beanEntryNoStoreTitle: LocalizedStringKey { "bean_entry.no_store.title" }
     static var beanEntryPhotoNotSavedMessage: LocalizedStringKey { "bean_entry.photo_not_saved.message" }

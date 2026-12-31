@@ -55,6 +55,6 @@ Decided by the owner: remove the tools now, as folders, not behind a build flag.
 - The kept bag looks of CoffeeDB pictures used the Test data gate. They are now off in every build, as in the App Store build before (ADR 0072 addendum).
 - Guard: `scripts/ios-source-rules.test.mjs` fails when a Release build reads the receipt name or holds one of the tools. Two files are listed as exceptions because they are not test tools but build switches of the sharing screens (`LawyerPreviewConsent`, `SharingAlwaysOn`); whether they may stay in the submitted binary is open (backlog M6-T3).
 
-## Addendum 2026-12-31: no receipt reader left (ADR 0124, M6-T12)
+## Addendum 2026-12-31: no receipt reader left (ADR 0126, M6-T12)
 
 The two listed exceptions are gone: `LawyerPreviewConsent` is on and `SharingAlwaysOn` off in every build, neither reads the receipt. The guard's exception list is empty, and App Review's install sees what TestFlight and the App Store see.

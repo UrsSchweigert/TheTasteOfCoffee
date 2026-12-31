@@ -159,7 +159,7 @@ final class LocalOnlySyncTests: XCTestCase {
             // The build switch off (a UI-test launch only): as before.
             XCTAssertEqual(SharingMode(answers: answers, previewSwitch: off), .community)
             XCTAssertEqual(OutboxGate(answers: answers, previewSwitch: off), .asBefore)
-            // On, as in every build: the answers decide (ADR 0124).
+            // On, as in every build: the answers decide (ADR 0126).
             let community = answers.areAllGiven
             XCTAssertEqual(SharingMode(answers: answers, previewSwitch: on), community ? .community : .localOnly)
             XCTAssertEqual(OutboxGate(answers: answers, previewSwitch: on), community ? .profileFirst : .profileOnly)
@@ -167,7 +167,7 @@ final class LocalOnlySyncTests: XCTestCase {
         }
     }
 
-    /// ADR 0124: whatever the server said about its switch, and whether or not the person ever answered, the server's
+    /// ADR 0126: whatever the server said about its switch, and whether or not the person ever answered, the server's
     /// "off" opens nothing in a store build. Only the person's own three answers do.
     func testTheServersOffNeverOpensTheOutboxInAStoreBuild() {
         let store = LawyerPreviewConsent.builtIn
@@ -228,6 +228,41 @@ final class LocalOnlySyncTests: XCTestCase {
         try store.writeAndSave { try store.removeOutboxOperations(for: profileID) }
         XCTAssertEqual(try store.nextOutboxOperation(at: now, gate: .profileFirst)?.resource, .recipe)
         XCTAssertNil(try store.nextOutboxOperation(at: now, gate: .profileOnly))
+    }
+
+    /// ADR 0126: in local-only mode a delete still goes, so a rating the person deleted leaves the numbers also where the
+    /// server's sharing switch is off and its nightly rule counts answer 1 alone. A person with only answer 1 (or who
+    /// unticked box 2 or 3) is local-only. An edit stays held, nothing goes with the delete, and a delete of something the
+    /// server never had is never sent.
+    func testADeleteGoesInLocalOnlyModeAndAnEditStaysHeld() async throws {
+        let server = try FakeSyncServer()
+        server.backend.setAgreements(switchOn: false)
+        let phone = try device(server: server, store: try AccountStore.inMemory(previewSwitch: .builtIn))
+        let answerOne = SharingAnswers(communityNumbers: true, shelfStatistics: false, roasterTalks: false)
+        try syncedProfile(phone, answerOne)
+        XCTAssertEqual(phone.store.sharingMode(), .localOnly)
+        let entry = try StoreFixtures.syncedShelfEntry(in: phone.store)
+        let values = try StoreFixtures.brewInput()
+        server.backend.seed(brew: id(800), values)
+        server.backend.seed(brew: id(801), values)
+        var deleted = try StoredBrew(values, serverID: id(800))
+        try phone.store.addBrew(&deleted, shelfEntry: entry, syncState: .synced)
+        var edited = try StoredBrew(values, serverID: id(801))
+        try phone.store.addBrew(&edited, shelfEntry: entry, syncState: .synced)
+        // A new recipe made and deleted on the phone: the server never had it.
+        let recipeID = try phone.store.addRecipe { StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())) }
+        try phone.store.update(edited) { _ in }
+        try phone.store.markDeleted(deleted)
+        try phone.store.markDeleted(try XCTUnwrap(try phone.store.recipe(localID: recipeID)))
+        try await pull(phone)
+        XCTAssertEqual(phone.store.shared.agreements.serverSwitch, .off)
+
+        let result = await phone.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(uploads(server).filter { !$0.hasPrefix("GET") }, ["DELETE /brews/\(id(800))"], "the delete goes, nothing else")
+        XCTAssertEqual(try queue(phone.store), ["update brew"], "the edit stays held")
+        XCTAssertEqual(phone.store.outboxGate(), .profileOnly)
     }
 
     // MARK: - The build switch off
@@ -342,16 +377,17 @@ final class LocalOnlySyncTests: XCTestCase {
 
         let held = await phone.engine.drain()
         XCTAssertEqual(held, .idle)
-        XCTAssertTrue(phone.server.log.isEmpty, "local-only: nothing goes, also no update or delete")
+        XCTAssertEqual(phone.server.log, ["DELETE /recipes/\(id(701))"], "local-only: only the delete goes, no create or update (ADR 0126)")
 
         try phone.store.setSharingAnswers(allThree, version: 1)
         let result = await phone.engine.drain()
 
         XCTAssertEqual(result, .idle)
         XCTAssertEqual(phone.server.log, [
+            "DELETE /recipes/\(id(701))",
             "PUT /profile",
             "POST /beans", "POST /shelf", "POST /brews", "POST /recipes",
-            "PUT /recipes/\(id(700))", "DELETE /recipes/\(id(701))",
+            "PUT /recipes/\(id(700))",
         ])
         XCTAssertEqual(try profileWrites(phone.server).first?.consent.contributeRoasterTalks, true)
         XCTAssertTrue(try phone.store.outboxOperations().isEmpty)
@@ -475,7 +511,7 @@ final class LocalOnlySyncTests: XCTestCase {
         XCTAssertTrue(try reopened.outboxOperations().isEmpty)
     }
 
-    /// An existing install that gets this update (ADR 0124): the person signed in before the consent screen existed, has
+    /// An existing install that gets this update (ADR 0126): the person signed in before the consent screen existed, has
     /// a profile with no answer and entries still waiting in the outbox. In a store build nothing of it goes, before or
     /// after the first pull, after a restart, whether the server's switch is on or off (prod keeps it off), until the
     /// person's own three answers allow it; only the profile write may go meanwhile.

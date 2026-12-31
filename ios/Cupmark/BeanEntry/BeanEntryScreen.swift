@@ -151,7 +151,7 @@ struct BeanEntryScreen: View {
                                 .font(.footnote)
                         }
                     } icon: {
-                        ThemeGlyph(failure == .rejected || failure == .noStore ? Theme.Icon.warning : Theme.Icon.cloudSlash)
+                        ThemeGlyph(failure == .rejected || failure == .noStore || failure == .noAnswers ? Theme.Icon.warning : Theme.Icon.cloudSlash)
                             .accessibilityHidden(true)
                     }
                     .accessibilityElement(children: .combine)
@@ -186,7 +186,7 @@ struct BeanEntryScreen: View {
         switch model.state {
         case .saving: L10n.lookupSaving
         case .failed(.retryable), .failed(.photoNotSaved): L10n.lookupRetry
-        case .editing, .saved, .savedOffline, .failed(.rejected), .failed(.signInRequired), .failed(.noStore): shelf == nil ? L10n.beanEntrySave : L10n.beanEntryNext
+        case .editing, .saved, .savedOffline, .failed(.rejected), .failed(.signInRequired), .failed(.noStore), .failed(.noAnswers): shelf == nil ? L10n.beanEntrySave : L10n.beanEntryNext
         }
     }
 
@@ -206,6 +206,7 @@ struct BeanEntryScreen: View {
         case .rejected: L10n.beanEntryRejectedTitle
         case .photoNotSaved: L10n.beanEntryPhotoNotSavedTitle
         case .noStore: L10n.beanEntryNoStoreTitle
+        case .noAnswers: L10n.beanEntryNoAnswersTitle
         case .retryable: L10n.beanEntryFailedTitle
         case .signInRequired: L10n.signInAgainTitle
         }
@@ -216,6 +217,7 @@ struct BeanEntryScreen: View {
         case .rejected: L10n.beanEntryRejectedMessage
         case .photoNotSaved: L10n.beanEntryPhotoNotSavedMessage
         case .noStore: L10n.beanEntryNoStoreMessage
+        case .noAnswers: L10n.beanEntryNoAnswersMessage
         case .retryable: L10n.beanEntryFailedMessage
         case .signInRequired: L10n.signInAgainMessage
         }

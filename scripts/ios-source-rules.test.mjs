@@ -821,7 +821,7 @@ const RECEIPT_READ = /sandboxReceipt|appStoreReceiptURL|\bAppTransaction\b/;
 const TEST_TOOL = /\bTestData(?:Gate|Screen|Model|Plan)\b|OfferPreview|\bofferPreview\b|PreviewEntitlementProvider|MarketingBags|HighlightBulkTest|BagLookLog|BagLookDiagnostics|TapGesture\s*\(\s*count:\s*3\b/;
 
 // No file may read the receipt to open a feature. The two build switches of the sharing screens did until M6-T12
-// (ADR 0124): `LawyerPreviewConsent` is now on and `SharingAlwaysOn` off in every build, so App Review's install sees what
+// (ADR 0126): `LawyerPreviewConsent` is now on and `SharingAlwaysOn` off in every build, so App Review's install sees what
 // TestFlight and the App Store see. A new entry here needs a decision recorded in an ADR.
 const RECEIPT_READERS = [];
 
@@ -852,7 +852,7 @@ test('no code of a Release build reads the receipt to open a feature', () => {
   assert.deepEqual(appSwift().filter((file) => inRelease(read(file), RECEIPT_READ)).sort(), RECEIPT_READERS);
 });
 
-// The store the app opens for an account takes the build switch of the running app (ADR 0124): `AccountStore.open`
+// The store the app opens for an account takes the build switch of the running app (ADR 0126): `AccountStore.open`
 // defaults to the switch off for tests, and a store opened that way would let the outbox send before the person's three
 // sharing answers. So every call in the app names `previewSwitch: .live`.
 test('every account store the app opens takes the live consent switch', () => {
@@ -863,6 +863,14 @@ test('every account store the app opens takes the live consent switch', () => {
   }
   assert.ok(calls.length > 0, 'the app opens a store somewhere');
   for (const { file, args } of calls) assert.match(args, /previewSwitch:\s*\.live\b/, `${file}: AccountStore.open without previewSwitch: .live`);
+  // The entry form of a new coffee sends `POST /beans` itself; without a store it holds only with the live switch.
+  const entries = [];
+  for (const file of appSwift().filter((f) => !f.endsWith('BeanEntry/BeanEntryModel.swift'))) {
+    const code = releaseLines(read(file)).join('\n');
+    for (const match of code.matchAll(/BeanEntryModel\(([^)]*)\)/g)) if (!/describing:/.test(match[1])) entries.push({ file, args: match[1] });
+  }
+  assert.ok(entries.length > 0, 'the app makes an entry form somewhere');
+  for (const { file, args } of entries) assert.match(args, /previewSwitch:\s*\.live\b/, `${file}: BeanEntryModel without previewSwitch: .live`);
 });
 
 test('a Release build has no Test data row, no offer preview and no triple-tap switch', () => {

@@ -23,7 +23,7 @@ enum ConsentFlowRules {
     }
 
     /// Whether the consent screen stands in for the older one-time choice about the shelf statistics: whenever the build
-    /// switch is on, because the person has answered the screen or is going to see it (ADR 0124: the server's switch no
+    /// switch is on, because the person has answered the screen or is going to see it (ADR 0126: the server's switch no
     /// longer keeps it away).
     static func coversShelfChoice(previewSwitch: LawyerPreviewConsent) -> Bool {
         previewSwitch.isOn
@@ -37,7 +37,7 @@ enum ConsentFlowRules {
     ///
     /// - With the profile on the phone and an answer to the screen on it: nothing.
     /// - A choice made before sign-in and waiting: it goes onto the profile (or makes it) without asking again.
-    /// - Otherwise the screen is asked once, "Continue" always possible, whatever the server's switch says (ADR 0124: a
+    /// - Otherwise the screen is asked once, "Continue" always possible, whatever the server's switch says (ADR 0126: a
     ///   person who signed in before the screen existed is asked too, and nothing is uploaded until the answers allow it).
     ///   A profile that is on the phone waits a moment for the first pull (`OnboardingRules.serverWait`), so an answer
     ///   given on another phone arrives first; the pull's answer, on or off, ends the wait.

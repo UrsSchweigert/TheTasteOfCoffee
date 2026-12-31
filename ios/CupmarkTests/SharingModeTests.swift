@@ -11,7 +11,7 @@ final class SharingModeTests: XCTestCase {
     // MARK: - The build switch
 
     func testEveryBuildHasTheSwitchOnTheAppStoreBuildIncluded() {
-        // The App Store build is the same code without the `#if DEBUG` part: what is left is `builtIn` (ADR 0124).
+        // The App Store build is the same code without the `#if DEBUG` part: what is left is `builtIn` (ADR 0126).
         XCTAssertTrue(LawyerPreviewConsent.builtIn.isOn)
         // This test process is not a UI-test launch, so `live` is what a store build has: no receipt, no stage is read.
         XCTAssertEqual(LawyerPreviewConsent.live, LawyerPreviewConsent.builtIn)

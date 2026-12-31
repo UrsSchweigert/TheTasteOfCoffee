@@ -3740,8 +3740,8 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - A test fails if `PrivacyInfo.xcprivacy` and that list differ.
 
 ### M6-T3 iOS: a store build has no hidden test tools
-- status: done (2026-12-31: the decision was taken in M6-T12, ADR 0124: neither switch reads the receipt any more, and the guard's exception list is empty)
-- note (2026-12-31): the open decision (two switches that opened screens by the receipt) is answered by M6-T12 and ADR 0124.
+- status: done (2026-12-31: the decision was taken in M6-T12, ADR 0126: neither switch reads the receipt any more, and the guard's exception list is empty)
+- note (2026-12-31): the open decision (two switches that opened screens by the receipt) is answered by M6-T12 and ADR 0126.
 - owner: ios-engineer
 - depends: M2-T176, M7-T145
 - implements: ADR 0091; guidelines 2.2 and 2.3.1 as recorded in M2-T176 and M7-T145
@@ -3751,7 +3751,7 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - A Release build contains no Test data row, no offer preview and no triple-tap switch (the script test checks that any tool the owner keeps for test builds is behind a compile flag that the App Store archive does not set).
 
 ### M6-T12 iOS: the store build shows the screens the lawyer accepted
-- status: done (2026-12-31: unit tests and the consent UI tests passed on the Mac; ADR 0124)
+- status: done (2026-12-31: unit tests and the consent UI tests passed on the Mac; ADR 0126)
 - owner: ios-engineer
 - batch: alone (release gates)
 - depends: M6-T3
