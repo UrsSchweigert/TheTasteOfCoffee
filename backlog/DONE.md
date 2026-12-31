@@ -4910,6 +4910,14 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - `npm test` and `npm run lint` in backend pass.
 - invoke (dev): `aws lambda invoke --function-name cupmark-dev-highlight-daily --cli-binary-format raw-in-base64-out --payload '{"replace":true}' --profile cupmark-operator out.json`
 
+### M16-T23 Contract, backend, admin, site: a minimum of 3 people for the shelf statistics
+- status: done
+- owner: backend-engineer
+- depends: M16-T13
+- implements: ADR 0125 (owner, 2026-12-31)
+- acceptance:
+  - A coffee of fewer than 3 people is neither stored nor served (also old stored items); days only when the dated finished bags come from at least 3 people; no bag counts (admin 0.23.0; unit and handler tests); the admin page, the privacy pages and the docs say so.
+
 ## M8 Own coffee database
 
 ### M8-T0 Review: what of M7 (CoffeeDB) is still wanted beside the own database

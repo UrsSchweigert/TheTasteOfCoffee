@@ -160,7 +160,7 @@ Since ADR 0123 (2026-12-31 note): items 1, 3 and 5 below are out of date, becaus
 ## Shelf statistics (M16-T14, ADR 0086; wording approved by the owner 2026-12-19; for the one letter, #466 and M16-T15)
 Questions for the lawyer, one line each. The approved wording is in the ADR 0086 addendum of 2026-12-19.
 1. Is a separate opt-in, off by default, the right basis for counting a person's shelf (which coffees, finished or not, days a bag lasted) in per-coffee statistics that only the operator sees?
-2. The numbers are exact also for a coffee that only one or two people have, so an operator who knows a person may infer who it is. Is the plain sentence in the full text enough, or must it be stronger, or the statistics held back below a number of people?
+2. Answered (owner, 2026-12-31, "lawyer said needs to be 3"): a coffee shows only when at least 3 people have it, and its days only when finished bags of at least 3 people stand behind them (ADR 0125). The app sentence that a few people's numbers are exact changes with M16-T24. For information, what remains: with 3 people the days are close to the real three values, and two nights compared can show one person's days.
 3. Every admin of the operator group sees the numbers. May the group stay, or must the route be limited to the owner?
 4. After a person withdraws, their shelf is no longer counted from then on. Numbers already counted stay in combined form. May they stay, or must they be recomputed without that person? Which sentence belongs in the privacy text?
 5. Is naming the commercial purpose ("negotiate deals and discounts with roasters") enough, and is "roasters get nothing about you personally" a promise we may make?

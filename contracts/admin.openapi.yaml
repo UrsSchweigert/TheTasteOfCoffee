@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.22.0
+  version: 0.23.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -35,7 +35,7 @@ info:
     pair under /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal), so GET
     /tutorial_pictures/{picture_id} answers 404 for it; audit/v7 adds its decision id. Since 0.12.0
     (M19-T96) each item of GET /admin/highlight_pool that has a country_id also carries country_code, so the page can show the country's name in the page's language.
-    Since 0.13.0 (M16-T4, ADR 0086) GET /admin/shelf_stats gives the operator, per coffee, how many people have it on a shelf and a boxplot of the days bags stayed on the shelf: counts and numbers only, no name, no user id, no shelf entry id, no mean. Since 0.14.0 (M16-T22) each item may also carry the coffee's catalogue name (response only, operator only, marked x-free-text-from, absent when the bean has none). Since 0.16.0 (M12-T30, ADR 0081, ADR 0084) GET /admin/lists and the dry-run-then-confirm writes POST /admin/lists and POST /admin/list_publications make, change, publish and unpublish the editorial lists: a title and a blurb (operator text, marked x-free-text: operator, at most 60 and 140 characters) and the ordered bean ids of published catalogue coffees; audit/v8 adds the subject kind editorial_list and the decisions editorial_list_saved, editorial_list_published and editorial_list_unpublished. 0.17.0 (M22-T22, ADR 0117) removes the coach session list GET /admin/coach_sessions and its schemas; no route of this contract carries model-generated text. 0.18.0 (M22-T25, ADR 0117) adds GET /admin/coach_ratings, read only: its reason is the eleventh exception of invariant 1, marked x-free-text: coach_rating_reason on CoachRatingItem only. Since 0.19.0
+    Since 0.13.0 (M16-T4, ADR 0086) GET /admin/shelf_stats gives the operator, per coffee, how many people have it on a shelf and a boxplot of the days bags stayed on the shelf: counts and numbers only, no name, no user id, no shelf entry id, no mean (since 0.23.0, ADR 0125, only for coffees at least 3 people have, and without the bag counts). Since 0.14.0 (M16-T22) each item may also carry the coffee's catalogue name (response only, operator only, marked x-free-text-from, absent when the bean has none). Since 0.16.0 (M12-T30, ADR 0081, ADR 0084) GET /admin/lists and the dry-run-then-confirm writes POST /admin/lists and POST /admin/list_publications make, change, publish and unpublish the editorial lists: a title and a blurb (operator text, marked x-free-text: operator, at most 60 and 140 characters) and the ordered bean ids of published catalogue coffees; audit/v8 adds the subject kind editorial_list and the decisions editorial_list_saved, editorial_list_published and editorial_list_unpublished. 0.17.0 (M22-T22, ADR 0117) removes the coach session list GET /admin/coach_sessions and its schemas; no route of this contract carries model-generated text. 0.18.0 (M22-T25, ADR 0117) adds GET /admin/coach_ratings, read only: its reason is the eleventh exception of invariant 1, marked x-free-text: coach_rating_reason on CoachRatingItem only. Since 0.19.0
     (M8-T30, ADR 0118) GET /admin/coffees lists all coffees, one page at a time, for the screen
     "Coffees": it takes a cursor only; brew and tester counts appear only from 5 distinct raters
     (invariant 4), else the server leaves both out; its free text is the curated text and catalogue
@@ -1171,29 +1171,30 @@ paths:
   /admin/shelf_stats:
     get:
       operationId: adminListShelfStats
-      summary: Per coffee, how many people have it on a shelf and how long bags lasted (ADR 0086).
+      summary: Per coffee, how many people have it on a shelf and how long bags lasted (ADR 0086, ADR 0125).
       description: >-
         Since 0.13.0 (M16-T4, ADR 0086). Operator only; there is no route of
         the app API for it and no field of the app contract carries it. One
         page of coffees, in bean id order (paging by bean id). Only people who
-        switched on contribute_shelf_statistics are counted. The numbers are
-        exact, also below 5 people (the one exception to the minimum of 5
-        raters, ADR 0086), and carry no name, user id or shelf entry id.
-        people is the number of different people with at least one bag of the
-        coffee, bags the number of their bags, finished_bags the bags marked
-        finished, finished_with_date those with a finished date. A
-        finished_with_date bag whose finished date is before the day it was
-        added is not used in the days and is counted in left_out.
-        days_until_finished is a boxplot of the whole days between the day a
-        bag was added to the shelf (the server's creation day, UTC) and its
-        finished date, over the finished_with_date bags that are not left
-        out: n is their count. The percentile method is linear interpolation
-        between the closest ranks: on the sorted days, rank = 1 + p / 100 x
-        (n - 1) for p = 5, 25, 50, 75 and 95, the same as the spreadsheet
-        function PERCENTILE.INC; with n = 1 all five equal that day, with
-        n = 2 they lie between the two. With n = 0 the five are absent. There
-        is no mean field; p50 is the median. The numbers are computed by the
-        nightly run; computed_at is the time of the last successful run. While
+        switched on contribute_shelf_statistics are counted. Since 0.23.0
+        (ADR 0125) a coffee that fewer than 3 different people have on a shelf
+        is not listed at all (a page may then hold fewer than limit items, or
+        none, and still have next_cursor). The numbers of a listed coffee are
+        exact (the one exception to the minimum of 5 raters, ADR 0086, with
+        its own minimum of 3 people) and carry no name, user id or shelf entry
+        id. people is the number of different people with at least one bag of
+        the coffee. days_until_finished is a boxplot of the whole days between
+        the day a bag was added to the shelf (the server's creation day, UTC)
+        and its finished date, over the finished bags that have a finished
+        date not before that day; n is their count. It is given only when those
+        bags come from at least 3 different people; otherwise it is n = 0 with
+        no percentiles, the same answer as for no such bag. There is no count
+        of bags, of finished bags or of bags left out. The percentile method is
+        linear interpolation between the closest ranks: on the sorted days,
+        rank = 1 + p / 100 x (n - 1) for p = 5, 25, 50, 75 and 95, the same as
+        the spreadsheet function PERCENTILE.INC. There is no mean field; p50 is
+        the median. The numbers are computed by the nightly run; computed_at is
+        the time of the last successful run. While
         the stage switch is off, enabled is false and items is empty.
       parameters:
         - $ref: '#/components/parameters/Cursor'
@@ -4594,13 +4595,17 @@ components:
 
     AdminShelfStatsItem:
       description: >-
-        The shelf statistics of one coffee (ADR 0086). Counts and numbers
-        only: no mean, no user id, no shelf entry id. Since 0.14.0 the item
-        may carry the coffee's catalogue name, so the operator sees which
-        coffee a bean id is; it is the catalogue's text and never a person's.
+        The shelf statistics of one coffee (ADR 0086, ADR 0125). Counts and
+        numbers only: no mean, no user id, no shelf entry id. Given only for a
+        coffee that at least 3 different people have on a shelf. Since 0.14.0
+        the item may carry the coffee's catalogue name, so the operator sees
+        which coffee a bean id is; it is the catalogue's text and never a
+        person's. Since 0.23.0 bags, finished_bags, finished_with_date and
+        left_out are removed, because their differences could describe one
+        person.
       type: object
       additionalProperties: false
-      required: [bean_id, people, bags, finished_bags, finished_with_date, left_out, days_until_finished]
+      required: [bean_id, people, days_until_finished]
       properties:
         bean_id:
           $ref: '#/components/schemas/Id'
@@ -4619,20 +4624,10 @@ components:
           readOnly: true
           x-free-text-from: open_food_facts
         people:
-          description: Different people with at least one bag of this coffee.
-          $ref: '#/components/schemas/Counter'
-        bags:
-          description: Their bags of this coffee.
-          $ref: '#/components/schemas/Counter'
-        finished_bags:
-          description: Bags marked finished.
-          $ref: '#/components/schemas/Counter'
-        finished_with_date:
-          description: Finished bags that have a finished date.
-          $ref: '#/components/schemas/Counter'
-        left_out:
-          description: Finished bags whose finished date is before the day they were added; not used in the days.
-          $ref: '#/components/schemas/Counter'
+          description: Different people with at least one bag of this coffee; never below 3 (ADR 0125).
+          type: integer
+          minimum: 3
+          maximum: 1000000000
         days_until_finished:
           $ref: '#/components/schemas/ShelfDaysBoxplot'
 
@@ -4643,6 +4638,8 @@ components:
         interpolation between the closest ranks (rank = 1 + p / 100 x (n - 1)
         on the sorted days, as PERCENTILE.INC). The five percentiles are
         absent when n is 0 and present together otherwise. There is no mean.
+        n is 0 also when the finished bags with a date come from fewer than 3
+        different people (ADR 0125).
       type: object
       additionalProperties: false
       required: [n]
@@ -4665,7 +4662,7 @@ components:
         p95:
           $ref: '#/components/schemas/ShelfDays'
         n:
-          description: Finished bags with a finished date that are used in the days.
+          description: Finished bags with a finished date that are used in the days; 0 when they come from fewer than 3 people.
           $ref: '#/components/schemas/Counter'
 
     ShelfDays:
