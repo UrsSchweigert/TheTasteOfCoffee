@@ -415,6 +415,159 @@ final class DealBagAddTests: XCTestCase {
         XCTAssertEqual(BagPackagePhotoSource.shopFallback(ofShelfEntry: id, in: store), .shop(file))
     }
 
+    // MARK: - The look of a shop picture
+
+    /// A made-up product photo in the maker's fixtures: a bag on white, with the words the test places on it.
+    private func shopRecord(words: [CGRect], complete: Bool, jpeg: Data? = nil) throws -> BagLookRecord {
+        let maker = BagLookFixtures.maker(BagLookFixtures.vision(words: words))
+        return try XCTUnwrap(maker.make(from: try jpeg ?? BagLookFixtures.jpeg(), source: "a", completePicture: complete))
+    }
+
+    func testAShopPictureKeepsItsFrontWhereACameraPhotoWouldBeCutOff() throws {
+        // A brand near the top and a name near the bottom (`wordsCut`), and a large word at the border (`cutOff`).
+        let wordsCut = [CGRect(x: 0.2, y: 0.1, width: 0.6, height: 0.08), CGRect(x: 0.2, y: 0.82, width: 0.6, height: 0.08)]
+        let cutOff = [CGRect(x: 0.0, y: 0.4, width: 0.4, height: 0.08), BagLookFixtures.words[1]]
+        for words in [wordsCut, cutOff] {
+            XCTAssertNil(try shopRecord(words: words, complete: false).label, "an own or catalogue picture as before")
+            let record = try shopRecord(words: words, complete: true)
+            XCTAssertNotNil(record.label)
+            XCTAssertNotNil(record.bag)
+            XCTAssertNil(record.fallback, "a front, not the whole picture")
+        }
+    }
+
+    func testAShopPictureWithoutAFrontIsTheWholePictureAroundThePackage() throws {
+        XCTAssertNil(try shopRecord(words: [], complete: false).label)
+        let record = try shopRecord(words: [], complete: true)
+        XCTAssertNotNil(record.label)
+        XCTAssertNotNil(record.bag)
+        XCTAssertEqual(record.fallback, true)
+    }
+
+    func testAUniformShopPictureIsNeverABareBag() throws {
+        let uniform = try BagLookFixtures.uniformJpeg()
+        let maker = BagLookFixtures.maker(BagLookFixtures.vision(maskRect: nil))
+        XCTAssertNil(maker.make(from: uniform, source: "a")?.bag, "other pictures as before")
+        let record = try XCTUnwrap(maker.make(from: uniform, source: "a", completePicture: true))
+        XCTAssertNotNil(record.bag)
+        XCTAssertNotNil(record.label)
+        XCTAssertNotNil(BagLook(record)?.label)
+    }
+
+    /// A synced bag of a CoffeeDB coffee with a kept shop picture; the words on it would be cut.
+    private func dealBagOfCatalogueCoffee(in store: AccountStore) async throws -> UUID {
+        store.packageVision = BagLookFixtures.vision(words: [])
+        var api = try StoreFixtures.bean()
+        api.barcode = nil
+        api.openFoodFacts = nil
+        api.openFoodFactsMatch = false
+        api.catalogueCoffee = API.BeanCatalogueCoffee(
+            catalogueCoffeeId: Self.coffeeID,
+            name: "Picked Lot",
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
+        )
+        var bean = StoredBean(api)
+        try store.addBean(&bean, syncState: .synced)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
+        try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
+        let shop = picture()
+        let kept = await DealBagPictureKeeper.keep(fill(), forShelfEntry: entry.localID, in: store) { _ in shop }
+        XCTAssertTrue(kept)
+        return entry.localID
+    }
+
+    private static let coffeeID = "01JD0000000000000000000CF1"
+    private static let coffeePictureID = "01JD0000000000000000000PC1"
+
+    private func refresh(_ library: BagLookLibrary, _ entry: UUID, client: APIClient?) async {
+        library.refresh([entry], client: client)
+        await library.waitUntilIdle()
+    }
+
+    /// The coffee read and its picture read, each answering `status` until `recovered` is set.
+    private func coffeeServer(failingCoffee: Int?, failingPicture: Int?, recovered: Locked<Bool>, requests: Locked<Int>) throws -> APIClient {
+        let detail = try JSONEncoder().encode(API.CatalogueCoffeeDetail(
+            catalogueCoffeeId: Self.coffeeID,
+            name: "Picked Lot",
+            available: true,
+            vocabularyVersion: Vocabulary.version,
+            prefillAttributes: API.BeanAttributes(),
+            imageId: Self.coffeePictureID,
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
+        ))
+        let coffeePicture = try BagLookFixtures.jpeg()
+        let server = try StubServer { request in
+            requests.change { $0 += 1 }
+            let isPicture = request.path.contains("/catalogue_pictures/")
+            if !recovered.value, let status = isPicture ? failingPicture : failingCoffee {
+                return StubResponse(status: status)
+            }
+            return StubResponse(status: 200, body: isPicture ? coffeePicture : detail)
+        }
+        servers.append(server)
+        return APIClient(baseURL: server.baseURL, tokenProvider: FakeTokenProvider(), session: server.makeSession(), imageCache: nil)
+    }
+
+    func testACatalogueCoffeeThatCannotBeShownWearsTheShopsLookUntilItCan() async throws {
+        let cases: [(coffee: Int?, picture: Int?)] = [(404, nil), (403, nil), (503, nil), (nil, 404), (nil, 503)]
+        for failing in cases {
+            let store = try storeWithFiles()
+            let id = try await dealBagOfCatalogueCoffee(in: store)
+            let recovered = Locked(false)
+            let requests = Locked(0)
+            let client = try coffeeServer(failingCoffee: failing.coffee, failingPicture: failing.picture, recovered: recovered, requests: requests)
+            let library = store.bagLookLibrary
+
+            await refresh(library, id, client: client)
+            XCTAssertNotNil(library.look(of: id)?.label, "\(failing): the shop's picture")
+            let asked = requests.value
+            await refresh(library, id, client: client)
+            XCTAssertNotNil(library.look(of: id)?.label, "\(failing): it stays")
+            XCTAssertEqual(requests.value, asked, "\(failing): nothing is asked again before the pause")
+
+            recovered.value = true
+            library.retryFailed()
+            // The picture loader leaves a failed picture alone itself (an unknown id for the session, a 5xx for 10 minutes).
+            guard failing.picture == nil else {
+                continue
+            }
+            await refresh(library, id, client: client)
+            XCTAssertEqual(library.popKey(of: id), "picture:\(Self.coffeePictureID)", "\(failing): the coffee's picture takes over")
+        }
+    }
+
+    func testWithoutAClientACatalogueCoffeesBagWearsTheShopsLook() async throws {
+        let store = try storeWithFiles()
+        let id = try await dealBagOfCatalogueCoffee(in: store)
+        await refresh(store.bagLookLibrary, id, client: nil)
+        XCTAssertNotNil(store.bagLookLibrary.look(of: id)?.label)
+    }
+
+    func testAKeptShopLookOfAnEarlierBuildIsMadeAgain() async throws {
+        let root = folder()
+        let looks = BagLookStore(directory: root.appending(path: "Looks", directoryHint: .isDirectory))
+        let store = try AccountStore.inMemory(
+            bagLooks: looks,
+            bagShopPictures: BagLabelPhotoStore(directory: root.appending(path: "ShopPictures", directoryHint: .isDirectory))
+        )
+        store.packageVision = BagLookFixtures.vision(words: [])
+        let bean = try describedBean(in: store)
+        let editor = ShelfEntryEditorModel(mode: .addStored(bean.localID), store: store)
+        editor.applyDealFill(fill())
+        let id = try XCTUnwrap(editor.save())
+        let shop = picture()
+        await DealBagPictureKeeper.keep(fill(), forShelfEntry: id, in: store) { _ in shop }
+        let file = try XCTUnwrap(store.bagShopPictureFile(ofShelfEntry: id))
+        let key = BagLookSource.key(of: .shop(file), ownData: try Data(contentsOf: file))
+        XCTAssertTrue(key.hasPrefix("shop:v2:"))
+        // What the earlier build kept: the same photo under the old key, without a front.
+        looks.write(BagLookRecord(source: key.replacingOccurrences(of: "shop:v2:", with: "shop:")), for: id)
+
+        await refresh(store.bagLookLibrary, id, client: nil)
+        XCTAssertNotNil(store.bagLookLibrary.look(of: id)?.label)
+        XCTAssertEqual(looks.record(of: id)?.source, key)
+    }
+
     func testAPictureThatCannotBeHadLeavesTheBagWithoutOne() async throws {
         let store = try storeWithFiles()
         let bean = try describedBean(in: store)

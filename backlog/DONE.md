@@ -10635,3 +10635,15 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The file goes on every path that removes the bag or the account's data, and the file sweep handles it (tests).
   - None of the three reaches a request, the label photo queue, a contribution, a coach request, the export, a shared image or a log: a test adds a deal bag and checks every request body and the queue; the contribution screen for that bag prefills none of them.
   - Adding records no placement event and no `tapped`. New strings in English and German (du), a What's new entry, VoiceOver labels, a UI test of the unknown barcode path.
+
+### M12-T99 iOS: a shop picture always gives the bag a front
+- status: done (2026-12-31: built; unit tests, DealBagUITests and the smoke set passed; phone check by the owner)
+- owner: ios-engineer
+- batch: alone (bug fix)
+- depends: M12-T98
+- implements: ADR 0124 point 4 and its note of 2026-12-31 (M12-T99)
+- acceptance:
+  - A shop picture's look is not refused for cut-off words; own and catalogue pictures are read as before (tests).
+  - Without a front, a shop picture gives the whole picture around the package as the label, never a bare bag (tests).
+  - Shop looks kept by an earlier build are made again (tests).
+  - A catalogue coffee's deal bag shows the shop's look while the coffee or its picture cannot be read, and takes the coffee's picture later without repeated requests (tests).

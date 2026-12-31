@@ -30812,6 +30812,42 @@
           }
         }
       }
+    },
+    "whats_new.r104.line1" : {
+      "comment" : "What's new, release 104.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Packungen aus den Deals zeigen in deinem Regal jetzt das Bild aus dem Shop und bleiben nicht mehr leer."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bags added from the deals now show the shop’s picture on your shelf instead of staying blank."
+          }
+        }
+      }
+    },
+    "whats_new.r104.line2" : {
+      "comment" : "What's new, release 104.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das gilt auch für Packungen, die schon im Regal stehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This also fixes bags already on your shelf."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

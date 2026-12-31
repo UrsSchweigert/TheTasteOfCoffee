@@ -18,7 +18,8 @@ enum BagLookSource {
         case .shop:
             let digest = SHA256.hash(data: ownData ?? Data())
             let hex: String = digest.map { byte in String(format: "%02x", byte) }.joined()
-            return "shop:\(hex)"
+            // Shop pictures are read as complete product photos; "v2" makes earlier looks again.
+            return "shop:v2:\(hex)"
         }
     }
 }
@@ -168,8 +169,9 @@ final class BagLookLibrary {
         paused = false
         for entry in entries where !queue.contains(entry) {
             queue.append(entry)
-            // A bag with a picture to read or make is being made from now; a bag without one never shows a ghost.
-            guard hasPicture(entry) else {
+            // A bag with a picture to read or make is being made from now; a bag without one never shows a ghost, and
+            // one that shows the shop's picture keeps it while its coffee's picture is asked for again.
+            guard hasPicture(entry), !keepsShopLook(entry) else {
                 continue
             }
             // A look the session already made for the bag's picture is shown at once: the bag is drawn finished
@@ -361,7 +363,10 @@ final class BagLookLibrary {
         }
         // Only the first source, as the bag screen shows it: a poor own photo does not fall back to another picture.
         guard let source = BagPackagePhotoSource.candidates(ofShelfEntry: entry, in: store).first else {
-            files.remove(entry)
+            // The kept look of a shop picture stays for a catalogue coffee's bag that falls back to it.
+            if BagPackagePhotoSource.shopFallback(ofShelfEntry: entry, in: store) == nil {
+                files.remove(entry)
+            }
             await settleCatalogueCoffee(entry, in: store)
             return
         }
@@ -417,12 +422,13 @@ final class BagLookLibrary {
             return
         }
         let maker = maker
+        let completePicture = if case .shop = source { true } else { false }
         // UI tests only: the pause runs before the work gate, per picture, in parallel with other pictures' pauses.
         #if DEBUG
         await BagLookUITestPause.pause()
         #endif
         let made = await BagLookWorkGate.shared.run { () -> (run: BagLookRun, look: BagLook?) in
-            let run = maker.run(from: data, source: key)
+            let run = maker.run(from: data, source: key, completePicture: completePicture)
             guard let record = run.record else {
                 return (run, nil)
             }
@@ -481,10 +487,20 @@ final class BagLookLibrary {
     /// off or a poor look leave the stock bag; a failed read is asked again after the pause, a refusal (no access, the
     /// coffee gone) and a poor look only after `retryFailed()`. A good look the coffee page or a card made for the same
     /// picture in this session is taken over first, with no read.
+    ///
+    /// A bag added from a deal wears the shop's picture instead of the stock bag whenever the coffee's cannot be shown
+    /// (ADR 0124 point 4); a later refresh that gets the coffee's picture takes over.
     private func settleCatalogueCoffee(_ entry: UUID, in store: AccountStore) async {
+        if await !showCatalogueCoffee(entry, in: store), !Task.isCancelled, !isStopped {
+            _ = await settleShopFallback(entry, in: store)
+        }
+    }
+
+    /// False when the coffee's picture cannot be shown now.
+    private func showCatalogueCoffee(_ entry: UUID, in store: AccountStore) async -> Bool {
         guard let coffeeID = BagLookLibrary.catalogueCoffeeID(of: entry, in: store) else {
             forget(entry)
-            return
+            return true
         }
         if let isOpen = coffeeDBIsOpen, await !isOpen() {
             // No paid access: the stock bag, with nothing of CoffeeDB on it (or the shop's picture of a bag added from a
@@ -492,29 +508,32 @@ final class BagLookLibrary {
             if await !settleShopFallback(entry, in: store) {
                 forget(entry)
             }
-            return
+            return true
         }
         let key = "coffee:\(coffeeID)"
         if keys[entry] == key {
-            return
+            return true
         }
         // The look kept from the last 24 hours is shown at once, before any network read.
         if let kept = await keptCatalogueLook(coffeeID: coffeeID) {
             forget(entry)
             // Shown in this frame: a kept look is finished at first draw, with no ghost and no pop.
             publish(kept.look, photo: kept.photo, key: key, for: entry, popKey: "picture:\(kept.imageID)", immediately: true)
-            return
+            return true
         }
-        forget(entry)
+        // The shop's picture, once shown, stays until the coffee's is there.
+        if !showsShopLook(entry) || BagPackagePhotoSource.shopFallback(ofShelfEntry: entry, in: store) == nil {
+            forget(entry)
+        }
         if failed.contains(key) || gaveUp(key) {
-            return
+            return false
         }
         if let retryAt = loadRetries[key], now() < retryAt {
-            return
+            return false
         }
         guard let client, let coffeeResource = ResourceID(coffeeID) else {
             // Nothing was asked: a later refresh with a client does.
-            return
+            return false
         }
         let session = store.catalogueSession
         var detail = session.coffee(coffeeID)
@@ -526,10 +545,10 @@ final class BagLookLibrary {
             } catch APIError.notFound, APIError.entitlementRequired, APIError.unauthorized {
                 // Not for this session: the coffee is gone, or the account has no access to the catalogue.
                 failed.insert(key)
-                return
+                return false
             } catch {
                 loadRetries[key] = now().addingTimeInterval(BagLookLibrary.loadRetryPause)
-                return
+                return false
             }
         }
         loadRetries[key] = nil
@@ -539,7 +558,7 @@ final class BagLookLibrary {
             if await !settleShopFallback(entry, in: store) {
                 publish(nil, key: key, for: entry)
             }
-            return
+            return true
         }
         // The look the coffee page or a "New today" card made for this picture in this session is the bag's
         // look: the same package, with no second read of the picture. A second read can fail where the first did not
@@ -548,11 +567,11 @@ final class BagLookLibrary {
         // when there is one, else the stock bag.
         if let madeOnPage = session.madeLook(pictureID: imageID) {
             publish(madeOnPage, key: key, for: entry, popKey: "picture:\(imageID)")
-            return
+            return true
         }
         if let pagePhoto = session.madePhoto(pictureID: imageID) {
             publish(nil, photo: pagePhoto, key: key, for: entry, popKey: "picture:\(imageID)")
-            return
+            return true
         }
         let loader = session.pictures(reading: client)
         var data = await loader.data(for: imageID)
@@ -571,7 +590,7 @@ final class BagLookLibrary {
             } catch APIError.notFound, APIError.entitlementRequired, APIError.unauthorized {
                 // Refused as a first read is: not for this session.
                 failed.insert(key)
-                return
+                return false
             } catch {
                 // The re-read did not run to an answer (cancelled, or the network): it does not count, so the next try reads
                 // again.
@@ -579,7 +598,7 @@ final class BagLookLibrary {
                 if !Task.isCancelled {
                     loadRetries[key] = now().addingTimeInterval(BagLookLibrary.loadRetryPause)
                 }
-                return
+                return false
             }
         }
         guard let data else {
@@ -587,7 +606,7 @@ final class BagLookLibrary {
             if !Task.isCancelled {
                 loadRetries[key] = now().addingTimeInterval(BagLookLibrary.loadRetryPause)
             }
-            return
+            return false
         }
         let maker = maker
         let pixels = BagLookLibrary.shelfPhotoPixelSize
@@ -614,11 +633,11 @@ final class BagLookLibrary {
         }
         guard made.run.record != nil else {
             noteCouldNotRun(key)
-            return
+            return false
         }
         // Only while the bag is still this coffee's and has no own photo: never after it was removed or the store closed.
         guard !isStopped, BagLookLibrary.catalogueCoffeeID(of: entry, in: store) == coffeeID else {
-            return
+            return true
         }
         // Kept for 24 hours: the next start shows it at once. Written only while the bag is still this coffee's.
         if let catalogueCache, let record = made.run.record {
@@ -638,9 +657,10 @@ final class BagLookLibrary {
             if made.look == nil {
                 failed.insert(key)
             }
-            return
+            return true
         }
         publish(look, key: key, for: entry, popKey: "picture:\(imageID)")
+        return true
     }
 
     /// A bag of a catalogue coffee that shows no picture of the coffee takes the shop's picture it was added with from a
@@ -651,6 +671,18 @@ final class BagLookLibrary {
         }
         await settle(entry, source: shop, files: files)
         return true
+    }
+
+    /// A catalogue coffee's bag that wears the shop's picture while the coffee's cannot be shown.
+    private func keepsShopLook(_ entry: UUID) -> Bool {
+        guard showsShopLook(entry), let store else {
+            return false
+        }
+        return BagLookLibrary.catalogueCoffeeID(of: entry, in: store) != nil
+    }
+
+    private func showsShopLook(_ entry: UUID) -> Bool {
+        keys[entry]?.hasPrefix("shop:") == true
     }
 
     /// The kept look of a catalogue coffee, read off the main actor. Nil when none is kept (or the switch is off).
