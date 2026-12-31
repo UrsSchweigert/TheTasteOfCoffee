@@ -1,6 +1,6 @@
 # 0086 Operator-only shelf statistics per coffee
 
-- Status: accepted for planning; the build waits for the consent wording and the owner's go (M16-T15)
+- Status: accepted for planning; the build waits for the consent wording and the owner's go (M16-T15). Superseded in part by [ADR 0125](0125-shelf-statistics-minimum-of-three-people.md) (2026-12-31): a minimum of 3 distinct people, no bag counts; the sentences below about exact numbers for one or two people no longer hold
 - Date: 2026-12-09
 - Decided by: owner (request of 2026-12-09, exact numbers and no minimum chosen by the owner)
 - Exception to: invariant 4 (minimum of 3 distinct raters, ADR 0079), for this one operator-only view. `CLAUDE.md` is changed by the lead after the owner approves the wording; this ADR does not edit it.

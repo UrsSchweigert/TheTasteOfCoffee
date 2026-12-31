@@ -2813,6 +2813,17 @@ Owner decisions, 2026-12-22: (1) the person may ask up to 2 follow-up questions 
 - acceptance:
   - Answers and the go are recorded in the issue; each required change is a task.
 
+### M16-T24 iOS: the texts say the shelf statistics need 3 people
+- status: todo
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: M6-T12
+- implements: ADR 0125
+- acceptance:
+  - `consent.line.shelf.body` en "Exact numbers about which coffees are on your shelf and how long a bag lasts. Only the Mokiva Team sees them, and only for coffees at least three people have. No names." de "Genaue Zahlen dazu, welche Kaffees in deinem Regal stehen und wie lange eine Packung hält. Nur das Mokiva Team sieht sie, und nur bei Kaffees, die mindestens drei Menschen haben. Keine Namen."
+  - `shelf_stats.full`: the sentence "For a coffee that only a few people have, the numbers are exact and describe those few people." becomes "A coffee shows up in these statistics only once at least three people have it on their shelf." (de: "Bei einem Kaffee, den nur wenige Menschen haben, sind die Zahlen genau und beschreiben genau diese wenigen Menschen." becomes "Ein Kaffee erscheint in diesen Statistiken erst, wenn ihn mindestens drei Menschen im Regal haben.").
+  - `docs/design/lawyer-preview-texts.md` says the same word for word; the "old number" rule of `scripts/lawyer-preview-texts.test.mjs` allows three for this one key; the note above its Offers section is removed. `ConsentTextVersion` stays 1 (ADR 0125 point 7). What's new entry; unit tests.
+
 ### M16-T16 Contract: the default of the sharing consent (built dark)
 - status: dropped (superseded by ADR 0102, owner 2026-12-16; replaced by M20-T1; ADR 0087 is superseded)
 - owner: contract-keeper

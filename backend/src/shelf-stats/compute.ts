@@ -1,14 +1,18 @@
 // The per-coffee shelf statistics (ADR 0086 points 1, 3 and 5): pure, no I/O, no clock.
 //
-// Per coffee: the distinct people, their bags, the finished bags, the finished bags that have a finished date,
-// the ones left out (finished date before the day the bag was added), and the days from the UTC day of the
-// shelf entry's `createdAt` to the finished date as five percentiles plus n, by linear interpolation between the
-// closest ranks (rank = 1 + p / 100 x (n - 1) on the sorted days; PERCENTILE.INC). No mean anywhere.
+// Per coffee: the distinct people, and the days from the UTC day of the shelf entry's `createdAt` to the finished
+// date (a finished date before that day is not used) as five percentiles plus n, by linear interpolation between
+// the closest ranks (rank = 1 + p / 100 x (n - 1) on the sorted days; PERCENTILE.INC). No mean anywhere.
+//
+// ADR 0125: a coffee with fewer than SHELF_STATS_MIN_PEOPLE people gives no item; the days are given only when the
+// bags they come from belong to at least that many people, otherwise `{ n: 0 }`. No bag counts are given, because
+// their differences could describe one person.
 //
 // People are counted by the user id the job already holds for the partition it is reading: a user is added once
 // (the Scan guarantees one partition once), so a person counts once per coffee without any set of ids. Nothing
 // here keeps a user id or a shelf entry id.
 import type { AdminShelfStatsItem, ShelfDaysBoxplot } from '../generated/admin.ts';
+import { SHELF_STATS_MIN_PEOPLE } from './minimum.ts';
 
 /** The five percentiles of the boxplot, in order. */
 export const PERCENTILES = [5, 25, 50, 75, 95] as const;
@@ -76,10 +80,8 @@ export function daysOnShelf(createdAt: string | undefined, finishedDate: string)
 
 interface Tally {
   people: number;
-  bags: number;
-  finishedBags: number;
-  finishedWithDate: number;
-  leftOut: number;
+  /** Distinct people with at least one bag among `days`. */
+  daysPeople: number;
   days: number[];
 }
 
@@ -95,41 +97,39 @@ export class ShelfStatsAccumulator {
   /** Adds one person. Someone who has not opted in adds nothing. A person must be added once. */
   public addUser(user: ShelfStatsUser): void {
     if (!user.consent) return;
+    // Both sets live for this one person only: each person counts once per coffee.
     const seen = new Set<string>();
+    const seenWithDays = new Set<string>();
     for (const bag of user.bags) {
       let tally = this.#beans.get(bag.beanId);
       if (tally === undefined) {
-        tally = { people: 0, bags: 0, finishedBags: 0, finishedWithDate: 0, leftOut: 0, days: [] };
+        tally = { people: 0, daysPeople: 0, days: [] };
         this.#beans.set(bag.beanId, tally);
       }
       if (!seen.has(bag.beanId)) {
         seen.add(bag.beanId);
         tally.people += 1;
       }
-      tally.bags += 1;
-      if (!bag.finished) continue;
-      tally.finishedBags += 1;
-      if (bag.finishedDate === undefined) continue;
-      tally.finishedWithDate += 1;
+      if (!bag.finished || bag.finishedDate === undefined) continue;
       const days = daysOnShelf(bag.createdAt, bag.finishedDate);
-      if (days === undefined) continue;
-      if (days < 0) tally.leftOut += 1;
-      else tally.days.push(days);
+      if (days === undefined || days < 0) continue;
+      tally.days.push(days);
+      if (!seenWithDays.has(bag.beanId)) {
+        seenWithDays.add(bag.beanId);
+        tally.daysPeople += 1;
+      }
     }
   }
 
-  /** The items in bean id order. */
+  /** The items of the coffees enough people have, in bean id order. */
   public items(): AdminShelfStatsItem[] {
     return [...this.#beans.entries()]
+      .filter(([, tally]) => tally.people >= SHELF_STATS_MIN_PEOPLE)
       .sort(([a], [b]) => compareText(a, b))
       .map(([beanId, tally]) => ({
         bean_id: beanId,
         people: tally.people,
-        bags: tally.bags,
-        finished_bags: tally.finishedBags,
-        finished_with_date: tally.finishedWithDate,
-        left_out: tally.leftOut,
-        days_until_finished: boxplotOf(tally.days),
+        days_until_finished: tally.daysPeople >= SHELF_STATS_MIN_PEOPLE ? boxplotOf(tally.days) : { n: 0 },
       }));
   }
 }

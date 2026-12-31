@@ -37,6 +37,8 @@ Each row has a stable key. M22-T9 to T15 use the key as the string catalogue key
 
 The Continue button is always enabled. Fewer than three ticked boxes is local-only mode.
 
+Since ADR 0125 (2026-12-31) the shelf statistics list a coffee only when at least three people have it. `consent.line.shelf.body` still says "also for coffees few people have" because this table mirrors the app word for word; M16-T24 changes the app and this table together.
+
 ## Offers (ADR 0113)
 
 | Key | English | German |

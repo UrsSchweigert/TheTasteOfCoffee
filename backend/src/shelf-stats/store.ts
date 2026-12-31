@@ -15,8 +15,8 @@ import { ShelfStatsAccumulator } from './compute.ts';
 import type { ShelfStatsUser } from './compute.ts';
 import { SHELF_STATS_META_SORT_KEY, SHELF_STATS_PARTITION, shelfStatsBeanKey, shelfStatsMetaKey } from './layout.ts';
 import type { ShelfStatsKey } from './layout.ts';
+import { SHELF_STATS_MIN_PEOPLE } from './minimum.ts';
 import { StoredBeanItem, itemOf } from './schema.ts';
-
 
 /** The numbers of two items of one coffee are the same. */
 function sameNumbers(a: AdminShelfStatsItem, b: AdminShelfStatsItem): boolean {
@@ -25,10 +25,6 @@ function sameNumbers(a: AdminShelfStatsItem, b: AdminShelfStatsItem): boolean {
   return (
     a.bean_id === b.bean_id &&
     a.people === b.people &&
-    a.bags === b.bags &&
-    a.finished_bags === b.finished_bags &&
-    a.finished_with_date === b.finished_with_date &&
-    a.left_out === b.left_out &&
     x.n === y.n &&
     x.p5 === y.p5 &&
     x.p25 === y.p25 &&
@@ -133,7 +129,7 @@ export class ShelfStatsStore {
       const key = shelfStatsBeanKey(item.bean_id);
       const before = run.existingItem(key.sk);
       if (before !== undefined && sameNumbers(before, item)) unchanged += 1;
-      else puts.push({ PutRequest: { Item: { ...key, ...item } } });
+      else puts.push({ PutRequest: { Item: { ...key, ...item, min_people: SHELF_STATS_MIN_PEOPLE } } });
     }
     const keep = new Set<string>([SHELF_STATS_META_SORT_KEY, ...next.map((item) => shelfStatsBeanKey(item.bean_id).sk)]);
     const deletes = found.filter((sk) => !keep.has(sk)).map((sk) => deleteOf({ pk: SHELF_STATS_PARTITION, sk }));

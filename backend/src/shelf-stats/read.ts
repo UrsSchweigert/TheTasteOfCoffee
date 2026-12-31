@@ -10,6 +10,7 @@ import { CorruptItemError } from '../repository/errors.ts';
 import { beanMetaKey } from '../repository/keys.ts';
 import { SHELF_STATS_BEAN_PREFIX, SHELF_STATS_PARTITION, parseShelfStatsBeanSortKey, shelfStatsMetaKey } from './layout.ts';
 import type { ShelfStatsKey } from './layout.ts';
+import { SHELF_STATS_MIN_PEOPLE } from './minimum.ts';
 import { StoredBeanItem, StoredMetaItem, itemOf } from './schema.ts';
 
 const MAX_PAGE = 100;
@@ -118,7 +119,9 @@ export class ShelfStatsReader {
       computedAt = parsed.data.computed_at;
     }
     const rows = (page.Items ?? []).filter((item) => typeof item.sk === 'string' && item.sk.startsWith(SHELF_STATS_BEAN_PREFIX));
-    const stored = rows.slice(0, limit).map((row) => {
+    // An item of an older rule (no or another `min_people`, ADR 0125) is never served; the next run removes it.
+    const current = rows.slice(0, limit).filter((row) => row.min_people === SHELF_STATS_MIN_PEOPLE);
+    const stored = current.map((row) => {
       const parsed = StoredBeanItem.safeParse(row);
       if (!parsed.success) throw new CorruptItemError('a statistics item does not match its schema');
       return parsed.data;
