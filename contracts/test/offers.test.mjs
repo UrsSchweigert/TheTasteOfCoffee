@@ -373,7 +373,7 @@ test('a deal has no picture, CoffeeDB id, catalogue coffee id, bean, price, disc
     }
   };
   walk('Deals');
-  assert.deepEqual([...seen].sort(), ['AwinCode', 'CalendarDate', 'Deal', 'DealBag', 'DealBrandName', 'DealProductName', 'DealShopName', 'DealShortText', 'DealTitle', 'Deals', 'Id', 'OfferKind', 'PlacementId']);
+  assert.deepEqual([...seen].sort(), ['AwinCode', 'Barcode', 'CalendarDate', 'Deal', 'DealBag', 'DealBrandName', 'DealProductName', 'DealShopName', 'DealShortText', 'DealTitle', 'Deals', 'Id', 'OfferKind', 'PlacementId']);
   for (const name of names) {
     assert.doesNotMatch(name, /(^|_)(count|sum|price|discount|source|cost|rank|ranking|score|rating|raters|url|link|target|href|picture|photo|image|bean|coffee|coffeedb|catalogue|roaster|user|owner|device)(_|$)/, name);
   }
@@ -392,16 +392,19 @@ test('a Deal without bags stays valid; bags is optional and holds at most 12', (
   assert.notDeepEqual(validate('Deal', { ...PLAIN_DEAL, bags: Array(13).fill(BAG) }), []);
 });
 
-test('DealBag: exactly the four fields, bounded texts, no price, link, target or host', () => {
+test('DealBag: exactly the four required fields and the optional barcode, bounded texts, no price, link, target or host', () => {
   const bag = schemas().DealBag;
   const fields = ['brand', 'image_id', 'placement_id', 'product_name'];
-  assert.deepEqual(Object.keys(bag.properties).sort(), fields);
+  assert.deepEqual(Object.keys(bag.properties).sort(), ['barcode', ...fields]);
   assert.deepEqual([...bag.required].sort(), fields);
+  // ADR 0124: the barcode of a scan, digits only, optional.
+  assert.equal(bag.properties.barcode.$ref, '#/components/schemas/Barcode');
   assert.equal(bag.additionalProperties, false);
   assert.equal(bag.properties.placement_id.$ref, '#/components/schemas/PlacementId');
   assert.equal(bag.properties.image_id.$ref, '#/components/schemas/Id');
   assert.deepEqual(validate('DealBag', BAG), []);
-  for (const bad of [{ price: 1 }, { url: 'https://shop.example/' }, { target: 'x' }, { host: 'x' }, { product_name: '' }, { product_name: 'x'.repeat(101) }, { brand: 'x'.repeat(41) }, { image_id: 'abc' }]) {
+  assert.deepEqual(validate('DealBag', { ...BAG, barcode: '4006381333931' }), []);
+  for (const bad of [{ price: 1 }, { url: 'https://shop.example/' }, { target: 'x' }, { host: 'x' }, { product_name: '' }, { product_name: 'x'.repeat(101) }, { brand: 'x'.repeat(41) }, { image_id: 'abc' }, { barcode: '12345678' }, { barcode: '12345678901234' }, { barcode: '400000000000x' }, { barcode: '' }]) {
     assert.notDeepEqual(validate('DealBag', { ...BAG, ...bad }), [], JSON.stringify(bad));
   }
 });
@@ -466,7 +469,7 @@ test('the redirect target and the deal texts appear in no request and no other r
 
 test('the README names 0.49.0, GET /deals, deals_available and the Awin deals of 0.59.0', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  for (const needle of ['0.49.0', '/deals', 'deals_available', 'DealShopName', '0.59.0', '0.22.0', 'audit/v11', 'x-free-text-from: awin', 'deal_removed', '0.60.0', 'DealBag', '/deals/pictures/{image_id}']) assert.ok(readme.includes(needle), needle);
+  for (const needle of ['0.49.0', '/deals', 'deals_available', 'DealShopName', '0.59.0', '0.22.0', 'audit/v11', 'x-free-text-from: awin', 'deal_removed', '0.60.0', 'DealBag', '/deals/pictures/{image_id}', '0.61.0']) assert.ok(readme.includes(needle), needle);
 });
 
 // ---- Editorial lists (M12-T30, ADR 0081, ADR 0084; openapi.yaml 0.50.0) ----

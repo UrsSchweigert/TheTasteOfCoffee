@@ -23,6 +23,8 @@ export interface AwinBag {
   /** The merchant's picture address: an unchanged one keeps its copy. */
   readonly imageSource: string;
   readonly link: string;
+  /** 13 digits (ADR 0124); absent when the feed had no usable one. */
+  readonly barcode?: string;
 }
 
 export interface AwinBagList {
@@ -41,6 +43,8 @@ const storedBag = z.strictObject({
   image_id: IdSchema,
   image_source: z.string().startsWith('https://').max(2000),
   link: AwinDealLinkSchema,
+  // Optional: lists written before ADR 0124 have none.
+  barcode: z.string().regex(/^[0-9]{13}$/).optional(),
 });
 
 const storedList = z.object({
@@ -71,6 +75,7 @@ export class AwinBagStore {
         image_id: bag.imageId,
         image_source: bag.imageSource,
         link: bag.link,
+        ...(bag.barcode === undefined ? {} : { barcode: bag.barcode }),
       })),
       // The newest last; a list this long means deletes have failed for weeks.
       retired_image_ids: list.retiredImageIds.slice(-1000),
@@ -97,6 +102,7 @@ export class AwinBagStore {
         imageId: bag.image_id,
         imageSource: bag.image_source,
         link: bag.link,
+        ...(bag.barcode === undefined ? {} : { barcode: bag.barcode }),
       })),
       retiredImageIds: parsed.data.retired_image_ids,
     };

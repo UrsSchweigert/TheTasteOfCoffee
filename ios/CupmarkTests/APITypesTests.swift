@@ -424,7 +424,7 @@ final class APITypesTests: XCTestCase {
         let offerPlain = API.Offer(placementId: "roaster_two", offerKind: .ownShopLink, source: .coffeedb)
         let beanOffers = API.BeanOffers(offers: [offerWithCode, offerPlain])
         // Deals (ADR 0121): one deal with every optional set, one without.
-        let dealBag = API.DealBag(placementId: "awinp_1", productName: "Example coffee", brand: "Example brand", imageId: id(2))
+        let dealBag = API.DealBag(placementId: "awinp_1", productName: "Example coffee", brand: "Example brand", imageId: id(2), barcode: "4006381333931")
         let dealFull = API.Deal(
             placementId: "roaster_one",
             offerKind: .couponCode,

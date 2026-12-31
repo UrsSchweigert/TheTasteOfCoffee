@@ -207,6 +207,9 @@ export function parseHighlightPage(value: unknown): HighlightPage | undefined {
 
 // ---- Shelf statistics (GET /admin/shelf_stats, ADR 0086) ----
 
+/** Fewer distinct people than this and a coffee is not listed (ADR 0125; contracts/admin.openapi.yaml `people`). */
+export const SHELF_STATS_MIN_PEOPLE = 3;
+
 export interface ShelfDaysBoxplot {
   readonly n: number;
   readonly p5?: number;
@@ -221,10 +224,6 @@ export interface ShelfStatsItem {
   /** The coffee's catalogue name (plain text, 1 to 150 characters); absent when the bean has none. */
   readonly name?: string;
   readonly people: number;
-  readonly bags: number;
-  readonly finished_bags: number;
-  readonly finished_with_date: number;
-  readonly left_out: number;
   readonly days_until_finished: ShelfDaysBoxplot;
 }
 
@@ -243,7 +242,7 @@ export function parseShelfStatsItem(value: unknown): ShelfStatsItem | undefined 
   const v = value;
   if (typeof v.bean_id !== 'string' || !ULID.test(v.bean_id)) return undefined;
   if (v.name !== undefined && (typeof v.name !== 'string' || Array.from(v.name).length < 1 || Array.from(v.name).length > 150)) return undefined;
-  if (!isCount(v.people) || !isCount(v.bags) || !isCount(v.finished_bags) || !isCount(v.finished_with_date) || !isCount(v.left_out)) return undefined;
+  if (!isCount(v.people) || v.people < SHELF_STATS_MIN_PEOPLE) return undefined;
   const box = v.days_until_finished;
   if (!isObj(box) || !isCount(box.n)) return undefined;
   const present = PERCENTILES.filter((key) => box[key] !== undefined);
@@ -258,10 +257,6 @@ export function parseShelfStatsItem(value: unknown): ShelfStatsItem | undefined 
     bean_id: v.bean_id,
     ...(typeof v.name === 'string' ? { name: v.name } : {}),
     people: v.people,
-    bags: v.bags,
-    finished_bags: v.finished_bags,
-    finished_with_date: v.finished_with_date,
-    left_out: v.left_out,
     days_until_finished: days,
   };
 }

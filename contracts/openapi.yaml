@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.60.0
+  version: 0.61.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). Since 0.47.0 (ADR 0109, the tenth free-text
     exception) the question of CoachBrewStepRequest is the one more typed request text, marked
@@ -3492,6 +3492,11 @@ components:
         awinp_<the feed's product id>, opened through GET /go/{placement_id};
         it is never sent to POST /placement_events. image_id is the server's
         id of the picture copy, read through GET /deals/pictures/{image_id}.
+        barcode (since 0.61.0, ADR 0124) is the feed's `ean` as a 13-digit
+        barcode with a correct check digit, machine data and not text; it is
+        left out when the feed has none the server accepts. The app uses it
+        as it uses a scanned barcode (GET /barcodes/{barcode} and the routes
+        after it) when the person adds the coffee to their shelf.
         No price, discount, link, target, host, catalogue coffee, count or
         ranking field.
       type: object
@@ -3506,6 +3511,8 @@ components:
           $ref: '#/components/schemas/DealBrandName'
         image_id:
           $ref: '#/components/schemas/Id'
+        barcode:
+          $ref: '#/components/schemas/Barcode'
 
     AwinCode:
       description: >-

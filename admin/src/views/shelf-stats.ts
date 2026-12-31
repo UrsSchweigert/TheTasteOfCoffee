@@ -3,6 +3,7 @@
 // rows already loaded, and more rows come with the server's cursor. The page shows nothing
 // while the stage switch is off (the menu entry stays hidden). The coffee is shown by its
 // catalogue name when the answer has one (set as text, never parsed), with its id under it.
+import { SHELF_STATS_MIN_PEOPLE } from '../api.ts';
 import type { AdminApi, ReadResult, ShelfDaysBoxplot, ShelfStatsItem, ShelfStatsPage } from '../api.ts';
 import { el } from '../dom.ts';
 import { formatTime } from '../labels.ts';
@@ -11,15 +12,11 @@ import { problemText } from './health.ts';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Below this many bags the box is only indicative (ADR 0086 point 1). */
 export const FEW_BAGS = 5;
-/** Below this many people the numbers describe real people (ADR 0086). */
-export const FEW_PEOPLE = 3;
 
-export type SortKey = 'bean' | 'people' | 'bags' | 'finished' | 'median' | 'n';
+export type SortKey = 'bean' | 'people' | 'median' | 'n';
 const SORTS: readonly { readonly key: SortKey; readonly name: string }[] = [
   { key: 'bean', name: 'Coffee' },
   { key: 'people', name: 'People' },
-  { key: 'bags', name: 'Bags' },
-  { key: 'finished', name: 'Finished' },
   { key: 'median', name: 'Median days' },
   { key: 'n', name: 'n' },
 ];
@@ -30,7 +27,7 @@ export function days(value: number): string {
 }
 
 export function boxplotText(box: ShelfDaysBoxplot): string {
-  if (box.n === 0 || box.p50 === undefined) return 'No finished bags with a date yet';
+  if (box.n === 0 || box.p50 === undefined) return `No day numbers: they need finished bags with a date from at least ${String(SHELF_STATS_MIN_PEOPLE)} people`;
   const parts = [
     `p5 ${days(box.p5 ?? 0)}`,
     `p25 ${days(box.p25 ?? 0)}`,
@@ -89,13 +86,9 @@ export function renderStatsRow(item: ShelfStatsItem, max: number): HTMLElement {
     facts.append(el('div', { class: 'fact' }, el('dt', {}, name), el('dd', {}, value)));
   };
   add('People', String(item.people));
-  add('Bags', String(item.bags));
-  add('Finished', String(item.finished_bags));
-  add('Finished with a date', String(item.finished_with_date));
-  if (item.left_out > 0) add('Left out (date before the day added)', String(item.left_out));
   const card = el(
     'article',
-    { class: 'card', 'data-few-people': String(item.people < FEW_PEOPLE) },
+    { class: 'card' },
     ...(item.name === undefined ? [el('h3', {}, item.bean_id)] : [el('h3', {}, item.name), el('p', { class: 'note bean-id' }, item.bean_id)]),
     facts,
   );
@@ -113,10 +106,6 @@ function sortValue(item: ShelfStatsItem, key: SortKey): number | string | undefi
       return item.name?.toLowerCase();
     case 'people':
       return item.people;
-    case 'bags':
-      return item.bags;
-    case 'finished':
-      return item.finished_bags;
     case 'median':
       return item.days_until_finished.p50;
     case 'n':
@@ -224,7 +213,7 @@ export function showShelfStats(api: AdminApi, into: HTMLElement, onUnauthorized:
     el(
       'p',
       { class: 'note privacy' },
-      'Below 3 people the numbers describe real people. Read them as personal data, and do not share or export them.',
+      `Only coffees that at least ${String(SHELF_STATS_MIN_PEOPLE)} people have are listed. These are still exact numbers about small groups: read them as personal data, and do not share or export them.`,
     ),
     el(
       'p',

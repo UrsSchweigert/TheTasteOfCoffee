@@ -54,7 +54,7 @@ export async function currentBags(store: BagReader, deals: readonly AwinDeal[], 
 
 /** The contract's `DealBag`: never the link or the merchant's picture address. */
 function publicBag(bag: AwinBag): DealBag {
-  return DealBagSchema.parse({ placement_id: bag.placementId, product_name: bag.productName, brand: bag.brand, image_id: bag.imageId });
+  return DealBagSchema.parse({ placement_id: bag.placementId, product_name: bag.productName, brand: bag.brand, image_id: bag.imageId, ...(bag.barcode === undefined ? {} : { barcode: bag.barcode }) });
 }
 
 /** The contract's `Deal`: never the link, the instants or anything else of the stored deal. */

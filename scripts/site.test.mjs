@@ -147,11 +147,19 @@ test('site: the home page carries the claim, the tester page invites by email', 
   for (const [url] of all) assert.doesNotMatch(read(url).replace(buttons, ''), /TESTFLIGHT-CODE|href="#"/, url);
 });
 
+const SHELF_MINIMUM = {
+  '/privacy/': 'A coffee appears there only if at least three people have it on their shelf, and the days only if finished bags from at least three people stand behind them.',
+  '/de/privacy/': 'Ein Kaffee erscheint dort nur, wenn ihn mindestens drei Menschen im Regal haben, und die Tage nur, wenn leere Packungen von mindestens drei Menschen dahinterstehen.',
+};
+
 test('site: the app is named Mokiva everywhere, offers are labelled Werbung in both languages (ADR 0113)', () => {
   for (const [url] of all) {
     const html = read(url);
     assert.doesNotMatch(html, /Cupmark|Sponsored/, url);
-    assert.doesNotMatch(html, /three (different )?(people|raters)|drei (verschiedene )?(Personen|Bewertende)|at least 3 |mindestens 3 |at least 5 (different )?(people|raters)|mindestens 5 (verschiedene )?(Personen|Bewertende)/i, url);
+    // The one "three" on the site is the minimum of the shelf statistics (ADR 0125), not of the community numbers.
+    const rest = html.replace(SHELF_MINIMUM[url] ?? '', '');
+    if (SHELF_MINIMUM[url]) assert.notEqual(rest, html, `${url}: the shelf statistics minimum`);
+    assert.doesNotMatch(rest, /three (different )?(people|raters)|drei (verschiedene )?(Personen|Bewertende)|at least 3 |mindestens 3 |at least 5 (different )?(people|raters)|mindestens 5 (verschiedene )?(Personen|Bewertende)/i, url);
   }
   assert.match(read('/offers/'), /<strong>Werbung<\/strong>/);
   assert.match(read('/de/offers/'), /<strong>Werbung<\/strong>/);

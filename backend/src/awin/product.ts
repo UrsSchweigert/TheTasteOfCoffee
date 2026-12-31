@@ -3,6 +3,7 @@
 // addresses are checked against the stage's hosts and nothing of it is logged.
 import { cutAtWord } from '../coffeedb/description.ts';
 import { AwinDealLinkSchema } from '../generated/admin.ts';
+import { canonicalBarcode } from '../repository/keys.ts';
 import type { AwinMerchants } from './config.ts';
 import { awinLink, destinationFault, plainLine } from './deal.ts';
 
@@ -23,7 +24,11 @@ export const FEED_COLUMNS = [
   'is_for_sale',
   'merchant_deep_link',
   'merchant_image_url',
+  'ean',
 ] as const;
+
+/** Asked for, but a feed without them is still read (ADR 0124 point 1). */
+export const OPTIONAL_FEED_COLUMNS = ['ean'] as const;
 
 export type FeedRow = Readonly<Record<(typeof FEED_COLUMNS)[number], string>>;
 
@@ -41,6 +46,8 @@ export interface Product {
   readonly imageSource: string;
   /** Our link to the product. */
   readonly link: string;
+  /** The 13-digit barcode, when the feed's `ean` is one (ADR 0124 point 1). */
+  readonly barcode?: string;
 }
 
 export interface ProductContext {
@@ -63,6 +70,37 @@ export function withoutChannable(address: string): string {
   return kept.length === 0 ? address.slice(0, start) : `${address.slice(0, start)}?${kept.join('&')}`;
 }
 
+/**
+ * The feed's `ean` as a 13-digit barcode, or undefined: 12 or 13 digits with a
+ * correct check digit, or 14 digits starting with 0, which is dropped. All zeros
+ * passes the check digit but is a placeholder, so it is none.
+ */
+export function barcodeFromEan(ean: string): string | undefined {
+  try {
+    const barcode = canonicalBarcode(ean.length === 14 && ean.startsWith('0') ? ean.slice(1) : ean);
+    return /^0+$/.test(barcode) ? undefined : barcode;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The barcodes that two or more products of the feed carry, shown or not: such
+ * a barcode does not say which coffee it is.
+ */
+export function sharedBarcodes(rows: readonly FeedRow[]): ReadonlySet<string> {
+  const owners = new Map<string, string>();
+  const shared = new Set<string>();
+  for (const row of rows) {
+    const barcode = barcodeFromEan(row.ean);
+    if (barcode === undefined) continue;
+    const owner = owners.get(barcode);
+    if (owner === undefined) owners.set(barcode, row.aw_product_id);
+    else if (owner !== row.aw_product_id) shared.add(barcode);
+  }
+  return shared;
+}
+
 /** The product of a feed line, or undefined when the line may not be shown. */
 export function productFromRow(row: FeedRow, context: ProductContext): Product | undefined {
   if (!COFFEE_CATEGORIES.has(row.merchant_category) || row.in_stock !== '1' || row.is_for_sale !== '1') return undefined;
@@ -82,6 +120,7 @@ export function productFromRow(row: FeedRow, context: ProductContext): Product |
   const name = plainLine(row.product_name);
   const fullBrand = plainLine(row.brand_name);
   if (name === undefined || fullBrand === undefined) return undefined;
+  const barcode = barcodeFromEan(row.ean);
 
   return {
     placementId: `awinp_${row.aw_product_id}`,
@@ -92,5 +131,6 @@ export function productFromRow(row: FeedRow, context: ProductContext): Product |
     fullBrand,
     imageSource,
     link: link.data,
+    ...(barcode === undefined ? {} : { barcode }),
   };
 }
