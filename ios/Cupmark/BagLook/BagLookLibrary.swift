@@ -18,8 +18,8 @@ enum BagLookSource {
         case .shop:
             let digest = SHA256.hash(data: ownData ?? Data())
             let hex: String = digest.map { byte in String(format: "%02x", byte) }.joined()
-            // Shop pictures are read as complete product photos; "v2" makes earlier looks again.
-            return "shop:v2:\(hex)"
+            // Raised when `ShopFront` changes, so earlier looks of shop pictures are made again.
+            return "shop:v3:\(hex)"
         }
     }
 }
@@ -422,13 +422,13 @@ final class BagLookLibrary {
             return
         }
         let maker = maker
-        let completePicture = if case .shop = source { true } else { false }
+        let shopPicture = if case .shop = source { true } else { false }
         // UI tests only: the pause runs before the work gate, per picture, in parallel with other pictures' pauses.
         #if DEBUG
         await BagLookUITestPause.pause()
         #endif
         let made = await BagLookWorkGate.shared.run { () -> (run: BagLookRun, look: BagLook?) in
-            let run = maker.run(from: data, source: key, completePicture: completePicture)
+            let run = maker.run(from: data, source: key, shopPicture: shopPicture)
             guard let record = run.record else {
                 return (run, nil)
             }

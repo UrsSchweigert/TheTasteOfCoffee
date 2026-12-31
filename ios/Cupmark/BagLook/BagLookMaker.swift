@@ -89,22 +89,24 @@ struct BagLookMaker: Sendable {
     var labelAspect: CGFloat
 
     /// The record of `data`, nil when the work could not run (`run`). A picture that gives no look gives the empty record.
-    /// `completePicture`: the picture is a whole studio photo of the product (the shop's picture, ADR 0124), so no word
-    /// can be cut off by a camera, and the bag it gives is never bare.
-    func make(from data: Data, source: String, completePicture: Bool = false) -> BagLookRecord? {
-        run(from: data, source: source, completePicture: completePicture).record
+    /// `shopPicture`: the picture is the shop's (ADR 0124), read by `ShopFront` and never bare.
+    func make(from data: Data, source: String, shopPicture: Bool = false) -> BagLookRecord? {
+        run(from: data, source: source, shopPicture: shopPicture).record
     }
 
     /// The same as `make`, with the stage that went wrong on the way (M7-T154). A failed outline request is no outline:
     /// the picture gets the fallback look, with the stage `visionError`. Nil only for a failure that is not about the
     /// picture (the picture does not decode) or the bag art (missing).
-    func run(from data: Data, source: String, completePicture: Bool = false) -> BagLookRun {
-        work(from: data, source: source, completePicture: completePicture)
+    func run(from data: Data, source: String, shopPicture: Bool = false) -> BagLookRun {
+        work(from: data, source: source, shopPicture: shopPicture)
     }
 
-    private func work(from data: Data, source: String, completePicture: Bool) -> BagLookRun {
+    private func work(from data: Data, source: String, shopPicture: Bool) -> BagLookRun {
         guard let image = BagLookMaker.decode(data, maxPixelSize: BagLookMaker.workingPixelSize) else {
             return BagLookRun(record: nil, stage: .decode)
+        }
+        if shopPicture {
+            return shopLook(of: image, source: source)
         }
         let mask: CGImage?
         let problem: BagLookStage?
@@ -120,17 +122,14 @@ struct BagLookMaker: Sendable {
         }
         let none = BagLookRecord(source: source)
         guard let mask, let shape = PackageShape(mask: mask) else {
-            return fallback(of: image, source: source, stage: problem == nil ? "no outline" : "vision error", area: nil, problem: problem, completePicture: completePicture)
+            return fallback(of: image, source: source, stage: problem == nil ? "no outline" : "vision error", area: nil, problem: problem)
         }
         guard BagLookMaker.packageAreaRange.contains(shape.area) else {
-            return fallback(of: image, source: source, stage: "outline area", area: shape.area, problem: problem, completePicture: completePicture)
+            return fallback(of: image, source: source, stage: "outline area", area: shape.area, problem: problem)
         }
         let palette = PackageColours.palette(of: image, mask: mask)
         guard let main = palette.first?.colour, let accent = PackageColours.accent(of: palette) else {
-            guard completePicture else {
-                return BagLookRun(record: none, stage: problem)
-            }
-            return fallback(of: image, source: source, stage: "no colours", area: shape.area, problem: problem, completePicture: true)
+            return BagLookRun(record: none, stage: problem)
         }
         let bagData: Data
         switch bagPicture(main: main) {
@@ -142,10 +141,7 @@ struct BagLookMaker: Sendable {
         var record = none
         record.bag = bagData
         record.accent = accent
-        let front = PackageFront.make(
-            image: image, mask: mask, shape: shape, vision: vision, aspect: labelAspect, completePicture: completePicture
-        )
-        switch front {
+        switch PackageFront.make(image: image, mask: mask, shape: shape, vision: vision, aspect: labelAspect) {
         case .label(let front):
             record.label = BagLookMaker.encode(front, as: .jpeg).flatMap { full in
                 guard max(front.width, front.height) > BagLookMaker.labelPixelSize,
@@ -157,13 +153,38 @@ struct BagLookMaker: Sendable {
         case .rejected:
             break
         }
-        // A shop picture without a front: the whole picture around the package, as the fallback look has it.
-        if completePicture, record.label == nil, let box = shape.core(borderShare: 0)?.rect,
-           case .success(let whole) = fallbackLabel(of: image, around: box) {
-            record.label = whole
-            record.fallback = true
-        }
         return BagLookRun(record: record, stage: problem)
+    }
+
+    /// The look of a shop's picture: the bag in the product's colour and the label cut from inside the product.
+    private func shopLook(of image: CGImage, source: String) -> BagLookRun {
+        let empty = BagLookRecord(source: source)
+        guard let product = ShopFront.product(of: image) else {
+            return BagLookRun(record: empty, stage: .pixels)
+        }
+        let palette = ShopFront.palette(of: image, product: product)
+        guard let main = palette.first?.colour, let accent = PackageColours.accent(of: palette) else {
+            return BagLookRun(record: empty, stage: .pixels)
+        }
+        let bagData: Data
+        switch bagPicture(main: main) {
+        case .success(let data):
+            bagData = data
+        case .failure(let stage):
+            return BagLookMaker.bagFailure(stage, source: source)
+        }
+        // Without an answer about the text the label sits a little above the middle.
+        let words = (try? vision.textBoxes(image))?.map(\.boundingBox) ?? []
+        let pictureAspect = CGFloat(image.width) / CGFloat(image.height)
+        let window = ShopFront.window(
+            in: product.box, words: words, aspect: labelAspect / pictureAspect, pictureAspect: pictureAspect
+        )
+        switch BagLookMaker.cutLabel(of: image, window: window, labelAspect: labelAspect) {
+        case .success(let label):
+            return BagLookRun(record: BagLookRecord(source: source, bag: bagData, label: label, accent: accent), stage: nil)
+        case .failure(let stage):
+            return BagLookRun(record: empty, stage: stage)
+        }
     }
 
     /// The shelf bag in the colour `main`, the art the colour calls for. A missing art is `.art` (work that could not
@@ -196,14 +217,7 @@ struct BagLookMaker: Sendable {
     /// border colour; a uniform picture gives the empty record. A picture the cut or the bitmaps fail on gives the empty
     /// record too, a poor one (M7-T154): only the bag art missing gives no record (could not run). Logs a fixed message
     /// with the failing stage and the package share, never the picture.
-    private func fallback(
-        of image: CGImage,
-        source: String,
-        stage: String,
-        area: Double?,
-        problem: BagLookStage?,
-        completePicture: Bool
-    ) -> BagLookRun {
+    private func fallback(of image: CGImage, source: String, stage: String, area: Double?, problem: BagLookStage?) -> BagLookRun {
         let side = PackageColours.sampleSide
         let share = area.map { String(Int(($0 * 100).rounded())) } ?? "none"
         guard let pixels = PixelImage(image, width: side, height: side) else {
@@ -222,13 +236,6 @@ struct BagLookMaker: Sendable {
                 least = pointwiseMin(least, SIMD2(x, y))
                 most = pointwiseMax(most, SIMD2(x, y))
             }
-        }
-        if completePicture, Double(count) < BagLookMaker.farShare * Double(side * side) {
-            // A pale package on white: the whole picture is the label, in its own colours.
-            far = [Bool](repeating: true, count: side * side)
-            count = side * side
-            least = SIMD2(0, 0)
-            most = SIMD2(side - 1, side - 1)
         }
         guard Double(count) >= BagLookMaker.farShare * Double(side * side) else {
             BagLookMaker.logger.info("A bag look found no package: \(stage, privacy: .public), package share \(share, privacy: .public) percent, uniform picture")

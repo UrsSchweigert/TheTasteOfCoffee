@@ -10647,3 +10647,16 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - Without a front, a shop picture gives the whole picture around the package as the label, never a bare bag (tests).
   - Shop looks kept by an earlier build are made again (tests).
   - A catalogue coffee's deal bag shows the shop's look while the coffee or its picture cannot be read, and takes the coffee's picture later without repeated requests (tests).
+
+### M12-T100 iOS: no studio background on a shop picture's bag
+- status: done (2026-12-31: built; unit tests passed; phone check by the owner)
+- owner: ios-engineer
+- batch: alone (bug fix)
+- depends: M12-T99
+- implements: ADR 0124 point 4 and its note of 2026-12-31
+- acceptance:
+  - The look of a shop picture asks for no foreground mask; own and catalogue pictures are read as before (tests).
+  - A product on white gives a label without background pixels and a bag in the product's colour; a drop shadow does not widen the product (tests).
+  - The words place the label inside the product, a large name further down does not pull it off the brand; without words it sits above the middle (tests).
+  - Without an even border the picture's centre is used; a uniform picture is never a bare bag (tests).
+  - Shop looks kept by an earlier build are made again (tests).
