@@ -1,6 +1,6 @@
 # 0124 A deal's coffee can go on the person's shelf
 
-- Status: accepted (owner decisions of 2026-12-31); contract done, server and app not built; dev first, prod stays off with Deals
+- Status: accepted (owner decisions of 2026-12-31); contract and server done (not deployed), app not built; dev first, prod stays off with Deals
 - Date: 2026-12-31
 - Decided by: owner (add the coffee to the shelf from the bag's detail sheet; keep the shop's name and picture for that bag on the phone, used where the coffee has none of its own; rate it with the same options as any shelf coffee, community numbers included; "shown only" of text exception (8) widened for this); lead (everything else, ADR 0014)
 - Supersedes in part: ADR [0122](0122-bag-shelf-for-deals.md) points 2 and 8 ("shown only")
@@ -11,7 +11,7 @@ ADR 0122 shows bags of the coffees on offer. A person who buys one should be abl
 ## Decision
 
 ### 1. The barcode
-`DealBag.barcode` (optional, contract 0.61.0), the same `Barcode` schema as everywhere: digits only, machine data. The server takes the feed's `ean` when it is 12 or 13 digits with a correct check digit, or 14 digits starting with 0 (the 0 is dropped), and serves the 13-digit form. Anything else (EAN-8 included, which the app does not read either) is left out and the bag is served without it.
+`DealBag.barcode` (optional, contract 0.61.0), the same `Barcode` schema as everywhere: digits only, machine data. The server takes the feed's `ean` when it is 12 or 13 digits with a correct check digit, or 14 digits starting with 0 (the 0 is dropped), and serves the 13-digit form. Anything else (EAN-8 included, which the app does not read either) is left out and the bag is served without it. So are a barcode of all zeros and one that two or more products of the same feed carry, shown or not: neither says which coffee it is.
 
 ### 2. Adding it
 The bag's detail sheet has "Add to shelf". If a bag that is not finished on the person's shelf has the same barcode, the button reads "On your shelf" and opens that bag.

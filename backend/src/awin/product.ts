@@ -72,14 +72,33 @@ export function withoutChannable(address: string): string {
 
 /**
  * The feed's `ean` as a 13-digit barcode, or undefined: 12 or 13 digits with a
- * correct check digit, or 14 digits starting with 0, which is dropped.
+ * correct check digit, or 14 digits starting with 0, which is dropped. All zeros
+ * passes the check digit but is a placeholder, so it is none.
  */
 export function barcodeFromEan(ean: string): string | undefined {
   try {
-    return canonicalBarcode(ean.length === 14 && ean.startsWith('0') ? ean.slice(1) : ean);
+    const barcode = canonicalBarcode(ean.length === 14 && ean.startsWith('0') ? ean.slice(1) : ean);
+    return /^0+$/.test(barcode) ? undefined : barcode;
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The barcodes that two or more products of the feed carry, shown or not: such
+ * a barcode does not say which coffee it is.
+ */
+export function sharedBarcodes(rows: readonly FeedRow[]): ReadonlySet<string> {
+  const owners = new Map<string, string>();
+  const shared = new Set<string>();
+  for (const row of rows) {
+    const barcode = barcodeFromEan(row.ean);
+    if (barcode === undefined) continue;
+    const owner = owners.get(barcode);
+    if (owner === undefined) owners.set(barcode, row.aw_product_id);
+    else if (owner !== row.aw_product_id) shared.add(barcode);
+  }
+  return shared;
 }
 
 /** The product of a feed line, or undefined when the line may not be shown. */

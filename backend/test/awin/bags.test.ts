@@ -164,6 +164,22 @@ describe('the feed step', () => {
     expect(text).not.toContain('400000000015');
   });
 
+  it('drops a barcode that two products of the feed share, also one that is not shown', async () => {
+    const made = setup([
+      row(1, 'Mille Soli', { ean: '400000000015' }),
+      row(2, 'Mille Soli', { ean: '0400000000015' }),
+      row(3, 'Mille Soli', { ean: '4000000000013' }),
+      row(4, 'Mille Soli', { ean: '04000000000013', in_stock: '0' }),
+      row(5, 'Mille Soli', { ean: '40000000000020' }),
+      row(6, 'Mille Soli', { ean: '4000000000020' }),
+      row(6, 'Mille Soli', { ean: '4000000000020' }),
+    ]);
+    await made.run();
+    const stored = new Map((await made.bags.read()).bags.map((bag) => [bag.placementId, bag.barcode]));
+    expect([...stored.keys()].sort()).toEqual(['awinp_1', 'awinp_2', 'awinp_3', 'awinp_5', 'awinp_6']);
+    expect(Object.fromEntries(stored)).toEqual({ awinp_6: '4000000000020' });
+  });
+
   it('a feed without the ean column still lists its bags, without barcodes', async () => {
     const made = setup();
     made.world.feed = () => feedAnswer(csv([row(1, 'Mille Soli', { ean: '4000000000013' })], FEED_COLUMNS.filter((column) => column !== 'ean')));

@@ -726,7 +726,7 @@ This replaces the deal fields of 0.49.0; no server had served them and no app ha
 
 ### Barcode of a deal bag, app 0.61.0 (ADR 0124)
 
-- `DealBag.barcode` (optional, the `Barcode` schema): the feed's `ean`, served as the 13-digit form with a correct check digit; left out otherwise. Digits only, machine data, no register entry. The app looks it up like a scanned barcode when the person adds the coffee to their shelf.
+- `DealBag.barcode` (optional, the `Barcode` schema): the feed's `ean`, served as the 13-digit form with a correct check digit; left out otherwise. Digits only, machine data, no register entry. The app looks it up like a scanned barcode when the person adds the coffee to their shelf. The server serves it (M12-T97, not deployed); the app's part is M12-T98.
 - Keeping the shop's name, brand and picture on the phone (used where the coffee has none) changes no schema: nothing of them is ever in a request. Register: `awin_bag_text`, `own_bag_name_and_maker`.
 - Additive and not breaking: an older app ignores the key. Contract only until the server serves it (M12-T97). No admin change, no vocabulary change. Tests: `test/offers.test.mjs`.
 
