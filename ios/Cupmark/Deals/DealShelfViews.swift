@@ -333,16 +333,38 @@ private struct DealPictureMarker: View {
     }
 }
 
+/// What "Add to Shelf" on a bag's detail ends with (ADR 0124 point 2). The caller closes the sheet, then shows the bag.
+enum DealBagAddResult: Equatable, Sendable {
+    /// The bag was saved: the title screen shows it with the effect of a new bag.
+    case added(UUID)
+    /// "On your shelf": the person's current bag of the same barcode is opened.
+    case opened(UUID)
+}
+
+/// "Add to Shelf" on a bag's detail: where the bag goes and what the caller does once it is there.
+struct DealBagAdd {
+    let context: DealAddContext
+    let finish: @MainActor (DealBagAddResult) -> Void
+}
+
 /// The detail of a tapped bag: "Werbung", the merchant's product name and brand (verbatim, no markdown, no links), the
-/// deal and "Open product". No price. Identifiers: `deal-product`, `deal-brand`, `deal-product-open`, `deal-bag-close`.
+/// deal, "Open product" and "Add to Shelf" (ADR 0124), which reads "On your shelf" while a current bag of the same barcode
+/// is on the shelf. No price. Identifiers: `deal-product`, `deal-brand`, `deal-product-open`, `deal-bag-add`,
+/// `deal-bag-on-shelf`, `deal-bag-close`.
 struct DealBagDetail: View {
     let item: DealShelfItem
     let pictures: DealPictures
     let locale: Locale
     /// "More deals", only on the sheet the title screen opens.
     var onMore: (() -> Void)?
+    /// "Add to Shelf"; nil hides it (no account's store or no API).
+    var add: DealBagAdd?
     let onOpen: () -> Void
     @Environment(\.dismiss) private var dismiss
+    /// The current bag of the same barcode, for "On your shelf".
+    @State private var shelfBag: UUID?
+    /// The add flow is pushed.
+    @State private var isAdding = false
 
     var body: some View {
         NavigationStack {
@@ -372,6 +394,9 @@ struct DealBagDetail: View {
                         .buttonStyle(.prominent)
                         .accessibilityHint(Text(L10n.dealsProductOpenHint))
                         .accessibilityIdentifier("deal-product-open")
+                        if let add {
+                            shelfButton(add)
+                        }
                     }
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -399,6 +424,10 @@ struct DealBagDetail: View {
             .marbleScreen()
             .navigationTitle(Text(L10n.dealsTitle))
             .navigationBarTitleDisplayMode(.inline)
+            // Not inside the list: a destination in a lazy container is not always found.
+            .navigationDestination(isPresented: $isAdding) {
+                addFlow
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
@@ -413,5 +442,58 @@ struct DealBagDetail: View {
         .task(id: item.bag.imageId) {
             await pictures.load(item.bag.imageId)
         }
+        .onAppear {
+            readShelfBag()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: add?.context.store)) { _ in
+            readShelfBag()
+        }
+    }
+
+    @ViewBuilder
+    private func shelfButton(_ add: DealBagAdd) -> some View {
+        if let shelfBag {
+            Button {
+                add.finish(.opened(shelfBag))
+            } label: {
+                Label {
+                    Text(L10n.dealsBagOnShelf)
+                } icon: {
+                    Image(systemName: "checkmark.circle")
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.compactAction)
+            .accessibilityHint(Text(L10n.dealsBagOnShelfHint))
+            .accessibilityIdentifier("deal-bag-on-shelf")
+        } else {
+            Button {
+                isAdding = true
+            } label: {
+                Text(L10n.dealsBagAdd)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.compactAction)
+            .accessibilityHint(Text(L10n.dealsBagAddHint))
+            .accessibilityIdentifier("deal-bag-add")
+        }
+    }
+
+    @ViewBuilder
+    private var addFlow: some View {
+        if let add {
+            DealAddFlowView(
+                fill: DealBagFill(bag: item.bag),
+                barcode: item.bag.barcode.flatMap(CanonicalBarcode.init),
+                context: add.context,
+                pictures: pictures,
+                onSaved: { localID in add.finish(.added(localID)) }
+            )
+        }
+    }
+
+    private func readShelfBag() {
+        shelfBag = add?.context.store.currentBag(barcode: item.bag.barcode)
     }
 }

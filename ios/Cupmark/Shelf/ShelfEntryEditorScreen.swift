@@ -84,6 +84,8 @@ struct ShelfEntryEditorScreen: View {
     @Environment(\.sharingMode) var sharingMode
     @Environment(\.entitlementProvider) var entitlementProvider
     @Environment(\.coffeeDBProvider) var coffeeDBProvider
+    /// The shop's name and maker of a bag added from a deal (ADR 0124); nil for every other add.
+    @Environment(\.dealBagFill) var dealBagFill
 
     init(
         store: AccountStore,
@@ -231,6 +233,8 @@ struct ShelfEntryEditorScreen: View {
             screenSize = measured
         }
         .onAppear {
+            // A bag added from a deal takes the shop's name and maker where the coffee has none (ADR 0124).
+            model.applyDealFill(dealBagFill)
             // The action row and the photos group are there before their own group is opened.
             repeats?.reload()
             photos?.reload()

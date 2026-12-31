@@ -24,8 +24,8 @@ import os
 /// `removeFolder(of:)` (account deletion) and `removeFolders(exceptOf:)` ("Remove Data of Other Accounts") delete it
 /// with everything else of the account.
 ///
-/// The `Looks` subfolder (M2-T156, `BagLookStore`) holds the pictures made from the bags' photos and is kept and
-/// removed in the same way as `Bags`.
+/// The `Looks` subfolder (M2-T156, `BagLookStore`) holds the pictures made from the bags' photos, and the `ShopPictures`
+/// subfolder (ADR 0124) the shop's pictures of bags added from a deal; both are kept and removed in the same way as `Bags`.
 struct LabelPhotoFolders: Sendable {
     /// The subfolder of an account's folder that holds its queued photos.
     static let queueFolderName = "Queued"
@@ -33,8 +33,10 @@ struct LabelPhotoFolders: Sendable {
     static let bagFolderName = "Bags"
     /// The subfolder with the pictures made from the bags' photos (M2-T156).
     static let lookFolderName = "Looks"
+    /// The subfolder with the shop's pictures of bags added from a deal (ADR 0124 point 4).
+    static let shopPictureFolderName = "ShopPictures"
     /// The subfolders that stay with the account's store across a sign-out.
-    static let keptFolderNames: Set<String> = [queueFolderName, bagFolderName, lookFolderName]
+    static let keptFolderNames: Set<String> = [queueFolderName, bagFolderName, lookFolderName, shopPictureFolderName]
 
     let root: URL
 
@@ -67,6 +69,11 @@ struct LabelPhotoFolders: Sendable {
         BagLookStore(directory: store(for: account).directory.appending(path: LabelPhotoFolders.lookFolderName, directoryHint: .isDirectory))
     }
 
+    /// The shop's pictures of `account`'s bags added from a deal (ADR 0124 point 4): kept and removed like `bags`.
+    func shopPictures(for account: AccountID) -> BagLabelPhotoStore {
+        BagLabelPhotoStore(directory: store(for: account).directory.appending(path: LabelPhotoFolders.shopPictureFolderName, directoryHint: .isDirectory))
+    }
+
     /// Deletes the folder of `account` and every photo in it, queued ones included.
     func removeFolder(of account: AccountID) {
         try? FileManager.default.removeItem(at: store(for: account).directory)
@@ -87,6 +94,7 @@ struct LabelPhotoFolders: Sendable {
         LabelPhotoFolders.removeIfEmpty(queue(for: account).directory)
         LabelPhotoFolders.removeIfEmpty(bags(for: account).directory)
         LabelPhotoFolders.removeIfEmpty(looks(for: account).directory)
+        LabelPhotoFolders.removeIfEmpty(shopPictures(for: account).directory)
         LabelPhotoFolders.removeIfEmpty(folder)
     }
 
@@ -106,6 +114,7 @@ struct LabelPhotoFolders: Sendable {
             LabelPhotoFolders.removeIfEmpty(queue(for: other).directory)
             LabelPhotoFolders.removeIfEmpty(bags(for: other).directory)
             LabelPhotoFolders.removeIfEmpty(looks(for: other).directory)
+            LabelPhotoFolders.removeIfEmpty(shopPictures(for: other).directory)
             LabelPhotoFolders.removeIfEmpty(entry)
         }
         store(for: account).removeStale(now: now)

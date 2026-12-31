@@ -278,6 +278,7 @@ struct SyncStoreSource: Sendable {
     let brewPhotoFiles: BrewPhotoFileStore?
     let bagLabelPhotos: BagLabelPhotoStore?
     let bagLooks: BagLookStore?
+    let bagShopPictures: BagLabelPhotoStore?
     let shared: StoreShared
     let follower: StoreFollower
 }
@@ -291,6 +292,7 @@ extension AccountStore {
             brewPhotoFiles: brewPhotoFiles,
             bagLabelPhotos: bagLabelPhotos,
             bagLooks: bagLooks,
+            bagShopPictures: bagShopPictures,
             shared: shared,
             follower: StoreFollower(store: self)
         )
@@ -304,6 +306,7 @@ extension AccountStore {
             brewPhotoFiles: source.brewPhotoFiles,
             bagLabelPhotos: source.bagLabelPhotos,
             bagLooks: source.bagLooks,
+            bagShopPictures: source.bagShopPictures,
             shared: source.shared,
             follower: source.follower
         )

@@ -63,6 +63,8 @@ struct ShelfScreen: View {
     /// The bag whose detail the title screen shows, and whether "More deals" closed it.
     @State var openDealBag: DealShelfItem?
     @State var isOpeningDeals = false
+    /// What "Add to Shelf" of the open bag ended with (ADR 0124): shown once its sheet has closed.
+    @State var dealBagResult: DealBagAddResult?
     @Environment(\.openURL) var openURL
     @Environment(\.locale) var locale
     /// The row that opens "Help me choose": shown for paid or trial access while the coach is available.

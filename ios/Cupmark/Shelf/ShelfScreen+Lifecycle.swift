@@ -22,6 +22,10 @@ extension ShelfScreen {
                 isOpeningDeals = false
                 openDeals()
             }
+            if let result = dealBagResult {
+                dealBagResult = nil
+                showDealBag(result)
+            }
         }) { item in
             dealBagSheet(item)
         }
@@ -439,11 +443,31 @@ extension ShelfScreen {
                 isOpeningDeals = true
                 openDealBag = nil
             },
+            add: apiClient.map { client in
+                DealBagAdd(
+                    context: DealAddContext(store: store, client: client, vocabulary: vocabulary, language: language),
+                    finish: { result in
+                        dealBagResult = result
+                        openDealBag = nil
+                    }
+                )
+            },
             onOpen: {
                 if let apiClient, let url = deals.tappedProduct(item, baseURL: apiClient.baseURL, client: apiClient) {
                     openURL(url)
                 }
             }
         )
+    }
+
+    /// After the sheet of a deal's bag closed (ADR 0124): a bag just added shows with the effect of a new bag, "On your
+    /// shelf" opens the bag.
+    func showDealBag(_ result: DealBagAddResult) {
+        switch result {
+        case .added(let localID):
+            addedBag = BagBurst.starting(for: localID)
+        case .opened(let localID):
+            rootPath?.wrappedValue.append(ShelfEntryRoute(localID: localID))
+        }
     }
 }

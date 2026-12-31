@@ -49,7 +49,15 @@ extension ShelfScreen {
             ShopScreen(store: store, client: apiClient, coachService: coachService, vocabulary: vocabulary, language: language)
         }
         .navigationDestination(for: DealsRoute.self) { _ in
-            DealsScreen(store: store, client: apiClient, home: deals)
+            DealsScreen(store: store, client: apiClient, home: deals, vocabulary: vocabulary, language: language) { result in
+                switch result {
+                case .added(let localID):
+                    // Back to the title screen, where the new bag shows with the effect of a new bag.
+                    addFromPushedScreen.onSaved(localID)
+                case .opened(let localID):
+                    rootPath?.wrappedValue.append(ShelfEntryRoute(localID: localID))
+                }
+            }
         }
         .navigationDestination(for: StatisticsRoute.self) { _ in
             StatisticsScreen(store: store, vocabulary: vocabulary, language: language)

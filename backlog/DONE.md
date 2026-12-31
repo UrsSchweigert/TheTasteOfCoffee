@@ -10619,3 +10619,19 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - `GET /deals` serves `barcode` on such bags only; a bag list stored before this change is still read (tests). The response passes the contract schema.
   - The feed key and address are still in no log or error; no right, route or resource changes (`infra` unchanged).
   - done (2026-12-31): `backend/src/awin/` (`ean` asked and checked), the stored bag list and `GET /deals`; a feed without the column is still read. No infra change. Not deployed.
+
+### M12-T98 iOS: "Add to shelf" on a deal's bag
+- status: done (2026-12-31: built; unit tests, DealBagUITests and the smoke set passed; phone check by the owner)
+- owner: ios-engineer
+- batch: alone (changes what the store keeps on the phone)
+- depends: M12-T96, M12-T97, M6-T12
+- implements: ADR 0124 points 2 to 4
+- acceptance:
+  - The bag detail, opened from the Deals list and from the title screen shelves, has "Add to shelf"; with a current bag of the same barcode it reads "On your shelf" and opens that bag; a finished bag does not count (tests).
+  - With a barcode the flow of a scan runs: catalogue bean, Open Food Facts hit, unknown, and no answer or local only (tests for each). Unknown opens the describe screen without the label photo section and without the "nothing found" card; Save with no pick sends `POST /beans` with the barcode and empty attributes and puts the bag on the shelf.
+  - Without a barcode the "no barcode" add opens, with no label photo section.
+  - Field by field: the shop's product name is stored as the own name only when the coffee has no name, its brand as the own maker only when the coffee has no brand or maker, both cut at a word to 40 characters; a coffee with a name and maker gets neither (tests, a 100-character name and a 41-character single word included).
+  - The deal's picture is kept as its own file for the bag (not as the own photo), protected and excluded from backup like it, and is the last source of the bag's look: own photo, curated, Open Food Facts or other catalogue picture, then the shop's (tests for each order, also a catalogue picture that arrives after saving). Unknown barcode or a coffee without a picture shows the shop's. A picture that cannot be loaded does not block saving.
+  - The file goes on every path that removes the bag or the account's data, and the file sweep handles it (tests).
+  - None of the three reaches a request, the label photo queue, a contribution, a coach request, the export, a shared image or a log: a test adds a deal bag and checks every request body and the queue; the contribution screen for that bag prefills none of them.
+  - Adding records no placement event and no `tapped`. New strings in English and German (du), a What's new entry, VoiceOver labels, a UI test of the unknown barcode path.

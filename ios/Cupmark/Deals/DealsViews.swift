@@ -48,15 +48,31 @@ struct DealsScreen: View {
     let reader: (any DealsReading)?
     let baseURL: URL?
     private let pictures: DealPictures
+    /// "Add to Shelf" of a bag's detail (ADR 0124); nil without our API.
+    private let addContext: DealAddContext?
+    /// What the caller does once the bag's sheet has closed after "Add to Shelf" or "On your shelf".
+    private let onBagResult: @MainActor (DealBagAddResult) -> Void
     @State private var model: DealsListModel
     @State private var openBag: DealShelfItem?
+    @State private var bagResult: DealBagAddResult?
     @Environment(\.openURL) private var openURL
     @Environment(\.locale) private var locale
 
-    init(store: AccountStore, client: APIClient?, home: DealsHomeModel) {
+    init(
+        store: AccountStore,
+        client: APIClient?,
+        home: DealsHomeModel,
+        vocabulary: VocabularyStore,
+        language: VocabularyLanguage,
+        onBagResult: @escaping @MainActor (DealBagAddResult) -> Void = { _ in }
+    ) {
         self.store = store
         self.reader = client
         self.baseURL = client?.baseURL
+        self.addContext = client.map { client in
+            DealAddContext(store: store, client: client, vocabulary: vocabulary, language: language)
+        }
+        self.onBagResult = onBagResult
         let pictures = home.pictures(reader: client, vision: store.packageVision)
         self.pictures = pictures
         _model = State(initialValue: DealsListModel(batcher: client.map { client in home.batcher(client: client) }, pictures: pictures))
@@ -88,8 +104,23 @@ struct DealsScreen: View {
         .task {
             await model.load(reader: reader)
         }
-        .sheet(item: $openBag) { item in
-            DealBagDetail(item: item, pictures: pictures, locale: locale) {
+        .sheet(item: $openBag, onDismiss: {
+            if let result = bagResult {
+                bagResult = nil
+                onBagResult(result)
+            }
+        }) { item in
+            DealBagDetail(
+                item: item,
+                pictures: pictures,
+                locale: locale,
+                add: addContext.map { context in
+                    DealBagAdd(context: context) { result in
+                        bagResult = result
+                        openBag = nil
+                    }
+                }
+            ) {
                 if let url = model.tappedProduct(item, baseURL: baseURL) {
                     openURL(url)
                 }

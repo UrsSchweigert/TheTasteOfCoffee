@@ -25,6 +25,8 @@ struct BeanEntryScreen: View {
     /// Whether the label photo step is offered (M2-T23). Read on appear and on return to the
     /// foreground, since camera access may have been changed in Settings.
     let camera: any LabelPhotoCameraEnvironment
+    /// False for a bag added from a deal (ADR 0124 point 2): nobody needs to hold the bag, so no label photo is asked.
+    let showsLabelPhoto: Bool
 
     @State private var cameraAvailability: LabelPhotoCameraAvailability = .unavailable
     @Environment(\.scenePhase) private var scenePhase
@@ -35,13 +37,15 @@ struct BeanEntryScreen: View {
         vocabulary: VocabularyStore,
         language: VocabularyLanguage,
         shelf: ShelfAddContext? = nil,
-        camera: any LabelPhotoCameraEnvironment = LiveLabelPhotoCameraEnvironment()
+        camera: any LabelPhotoCameraEnvironment = LiveLabelPhotoCameraEnvironment(),
+        showsLabelPhoto: Bool = true
     ) {
         self.model = model
         self.vocabulary = vocabulary
         self.language = language
         self.shelf = shelf
         self.camera = camera
+        self.showsLabelPhoto = showsLabelPhoto
     }
 
     var body: some View {
@@ -116,8 +120,10 @@ struct BeanEntryScreen: View {
     private var form: some View {
         Form {
             // The two ways to describe the bag lead, without headers (M2-T117): the label photo, then the picks.
-            LabelPhotoSection(draft: model.labelPhoto, availability: cameraAvailability)
-                .disabled(!model.isEditable)
+            if showsLabelPhoto {
+                LabelPhotoSection(draft: model.labelPhoto, availability: cameraAvailability)
+                    .disabled(!model.isEditable)
+            }
 
             Section {
                 BeanPicksRows(picks: $model.picks, vocabulary: vocabulary, language: language)

@@ -22,6 +22,8 @@ struct AddToShelfBar: View {
     @State private var isAdding = false
     @State private var savedID: UUID?
     @State private var didPresentAtOnce = false
+    /// Passed into the sheet: a bag added from a deal takes the shop's name and maker there (ADR 0124).
+    @Environment(\.dealBagFill) private var dealBagFill
 
     /// A barcode the lookup could not answer (M2-T25): the form saves the pending bean with the
     /// entry, so cancelling it stores nothing.
@@ -75,6 +77,7 @@ struct AddToShelfBar: View {
                     }
                 )
             }
+            .environment(\.dealBagFill, dealBagFill)
         }
     }
 }

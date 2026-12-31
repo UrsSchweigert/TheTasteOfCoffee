@@ -11,13 +11,29 @@ enum BagPackagePhotoSource: Equatable, Hashable, Sendable {
     /// picture of its published curated entry (ADR 0069), or the Open Food Facts picture, credited on the Sources page of
     /// Settings (M2-T146). A new picture always has a new id, so another id is another source and its look is made again.
     case catalogue(ResourceID)
+    /// The shop's picture of a bag added from a deal (ADR 0124 point 4), kept on the device only (`bagShopPictures`):
+    /// the last source, so any picture of the bag's own or of the catalogue wins over it.
+    case shop(URL)
 
-    /// The sources to try, in this order (ADR 0069 point 2): the own photo, then the curated picture, then the Open Food
-    /// Facts picture. Empty: the bag has no photo. `catalogueImageID` is only passed for a bean whose Open Food Facts
-    /// data is shown (a pending hit that waits for the user's confirmation is not, `StoredBean.showsOpenFoodFactsText`);
-    /// `curatedImageID` is the picture of the bean's published curated entry. An id that is not a contract id is
-    /// never used.
-    static func candidates(ownPhoto: URL?, curatedImageID: String? = nil, catalogueImageID: String?) -> [BagPackagePhotoSource] {
+    /// The file a look is made from, for the own photo and the shop's picture; nil for a catalogue picture.
+    var file: URL? {
+        switch self {
+        case .own(let url), .shop(let url): url
+        case .catalogue: nil
+        }
+    }
+
+    /// The sources to try, in this order (ADR 0069 point 2, ADR 0124 point 4): the own photo, then the curated picture,
+    /// then the Open Food Facts picture, then the shop's picture. Empty: the bag has no photo. `catalogueImageID` is only
+    /// passed for a bean whose Open Food Facts data is shown (a pending hit that waits for the user's confirmation is
+    /// not, `StoredBean.showsOpenFoodFactsText`); `curatedImageID` is the picture of the bean's published curated entry.
+    /// An id that is not a contract id is never used.
+    static func candidates(
+        ownPhoto: URL?,
+        curatedImageID: String? = nil,
+        catalogueImageID: String?,
+        shopPicture: URL? = nil
+    ) -> [BagPackagePhotoSource] {
         var sources: [BagPackagePhotoSource] = []
         if let ownPhoto {
             sources.append(.own(ownPhoto))
@@ -27,6 +43,9 @@ enum BagPackagePhotoSource: Equatable, Hashable, Sendable {
         }
         if let catalogueImageID, let id = ResourceID(catalogueImageID), !sources.contains(.catalogue(id)) {
             sources.append(.catalogue(id))
+        }
+        if let shopPicture {
+            sources.append(.shop(shopPicture))
         }
         return sources
     }
@@ -38,11 +57,26 @@ enum BagPackagePhotoSource: Equatable, Hashable, Sendable {
             return []
         }
         let bean = entry.bean
+        let isCatalogueCoffee = bean?.isFromCatalogueCoffee == true
         return candidates(
             ownPhoto: store.bagLabelPhotoFile(ofShelfEntry: entryLocalID),
-            curatedImageID: bean?.isFromCatalogueCoffee == true ? nil : bean?.curated?.imageId,
-            catalogueImageID: bean?.showsOpenFoodFactsText == true ? bean?.openFoodFactsImageID : nil
+            curatedImageID: isCatalogueCoffee ? nil : bean?.curated?.imageId,
+            catalogueImageID: bean?.showsOpenFoodFactsText == true ? bean?.openFoodFactsImageID : nil,
+            // A catalogue coffee's picture is read on its own path (`BagLookLibrary`), which falls back to the shop's.
+            shopPicture: isCatalogueCoffee ? nil : store.bagShopPictureFile(ofShelfEntry: entryLocalID)
         )
+    }
+
+    /// The shop's picture of a bag of a catalogue coffee (ADR 0124 point 4), for when the coffee shows no picture of its
+    /// own; nil for any other bag, and for one with an own photo.
+    @MainActor
+    static func shopFallback(ofShelfEntry entryLocalID: UUID, in store: AccountStore) -> BagPackagePhotoSource? {
+        guard let entry = try? store.shelfEntry(localID: entryLocalID), entry.syncState != .pendingDelete,
+              entry.bean?.isFromCatalogueCoffee == true, store.bagLabelPhotoFile(ofShelfEntry: entryLocalID) == nil,
+              let file = store.bagShopPictureFile(ofShelfEntry: entryLocalID) else {
+            return nil
+        }
+        return .shop(file)
     }
 }
 

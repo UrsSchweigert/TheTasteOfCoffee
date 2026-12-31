@@ -21,6 +21,8 @@ struct LookupScreen: View {
     /// The one button is working (the bean, then the bag): a second tap does nothing.
     @State private var isWorking = false
     @Environment(\.dismiss) private var dismiss
+    /// The shop's name and maker of a bag added from a deal (ADR 0124); nil for a scan.
+    @Environment(\.dealBagFill) private var dealBagFill
 
     var body: some View {
         content
@@ -28,7 +30,9 @@ struct LookupScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 if bag == nil, let shelf {
-                    bag = ShelfEntryEditorModel(mode: .addConfirming, store: shelf.store)
+                    let made = ShelfEntryEditorModel(mode: .addConfirming, store: shelf.store)
+                    made.applyDealFill(dealBagFill)
+                    bag = made
                 }
                 // Not `.task`: leaving the screen must not cancel a lookup or a confirmation
                 // the server may already be acting on. The model ignores a second start.
