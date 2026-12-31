@@ -4915,6 +4915,42 @@
         }
       }
     },
+    "bean_entry.no_answers.message" : {
+      "comment" : "Coffee entry: a new coffee cannot be saved here because the sharing choices are kept with the shelf, which is not open (ADR 0126).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Auswahl zum Teilen liegt bei deinem Regal, das hier nicht offen ist. Schließ diesen Bildschirm und füge den Kaffee über dein Regal hinzu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your sharing choices are kept with your shelf, which is not open here. Close this screen and add the coffee from your shelf."
+          }
+        }
+      }
+    },
+    "bean_entry.no_answers.title" : {
+      "comment" : "Coffee entry: title of the message when a new coffee cannot be saved here (ADR 0126).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über dein Regal hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add It From Your Shelf"
+          }
+        }
+      }
+    },
     "bean_entry.no_store.message" : {
       "comment" : "Message when a scanned bag's description was made where it cannot be saved; saving again is not offered.",
       "extractionState" : "manual",
@@ -23327,6 +23363,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deals now show without the offers switch. With a subscription you can turn them off in Settings."
+          }
+        }
+      }
+    },
+    "whats_new.r102.line1" : {
+      "comment" : "What's new, release 102.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hast du noch nicht gewählt, was du teilst, fragt dich die App jetzt einmal, auch wenn du schon angemeldet bist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you have not chosen yet what you share, the app now asks you once, even if you signed in earlier."
+          }
+        }
+      }
+    },
+    "whats_new.r102.line2" : {
+      "comment" : "What's new, release 102.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis du alle drei Kästchen ankreuzt, bleiben deine neuen Kaffees und Bewertungen auf deinem Handy."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until you tick all three boxes, your new coffees and ratings stay on your phone."
           }
         }
       }

@@ -38,6 +38,9 @@ final class BeanEntryModel {
         /// to the local store, never sent, so saving again cannot help and is not offered. The
         /// bean is described from the shelf, whose screen has the store.
         case noStore
+        /// A new bean without a store while the consent switch is on (ADR 0126): the sharing answers live in the store,
+        /// so nothing is sent. Saving again cannot help and is not offered; the coffee is added from the shelf.
+        case noAnswers
     }
 
     enum State: Equatable, Sendable {
@@ -82,6 +85,9 @@ final class BeanEntryModel {
     private let client: APIClient
     /// Where the bean is saved when the API cannot answer now (M2-T25); nil keeps "Try again".
     private let offlineStore: AccountStore?
+    /// The consent switch (ADR 0126): with it on and no store, nothing is known about the sharing answers, so the bean is
+    /// not sent. The app passes `.live`; off unless given, so a test without a store sends as before.
+    private let previewSwitch: LawyerPreviewConsent
     /// Whose label photos these are; nil while nobody is signed in, and then none is uploaded.
     private let photoAccount: LabelPhotoAccount?
     private let photoUploader: (any LabelPhotoUploading)?
@@ -93,11 +99,13 @@ final class BeanEntryModel {
         labelPhotos: LabelPhotoAccount? = nil,
         photoUploader: (any LabelPhotoUploading)? = nil,
         offlineStore: AccountStore? = nil,
-        describing: UUID? = nil
+        describing: UUID? = nil,
+        previewSwitch: LawyerPreviewConsent = LawyerPreviewConsent(isOn: false)
     ) {
         self.barcode = barcode
         self.client = client
         self.offlineStore = offlineStore
+        self.previewSwitch = previewSwitch
         self.describing = describing
         self.picks = picks
         self.photoAccount = labelPhotos
@@ -140,6 +148,7 @@ final class BeanEntryModel {
     /// while the label photo is being encoded, and not the body a 400 answered.
     var canSave: Bool {
         isEditable && request != rejectedRequest && state != .failed(.signInRequired) && state != .failed(.noStore)
+            && state != .failed(.noAnswers)
             && !labelPhoto.isPreparing
     }
 
@@ -166,6 +175,11 @@ final class BeanEntryModel {
         // which the outbox holds until all three sharing answers are on; the bag goes on it as for any bean saved offline.
         if let offlineStore, offlineStore.sharingMode().isLocalOnly {
             await saveOffline(body, in: offlineStore)
+            return
+        }
+        // No store and the consent switch on: the answers cannot be read, so nothing is sent (ADR 0126).
+        if offlineStore == nil, previewSwitch.isOn {
+            state = .failed(.noAnswers)
             return
         }
         do {

@@ -363,16 +363,6 @@ Privacy wording (from M3, 2026-11-26): the privacy policy, the App Privacy answe
 
 Scope: App Store listing, screenshots, privacy nutrition labels, privacy policy and terms (with the sentence above: "If you withdraw sharing, your ratings are removed from the community numbers at the next successful nightly update. Your own log is not changed."), TestFlight round with the persona interviews, production deployment, launch checklist.
 
-### M6-T12 iOS: the store build shows the screens the lawyer accepted
-- status: todo
-- owner: ios-engineer
-- batch: alone (release gates)
-- depends: M6-T3
-- implements: owner report of 2026-12-26 (the lawyer accepted sharing, AI coach, privacy policy and terms, offers, shop photos and the contributor consent); ADR 0102 and its successors
-- acceptance:
-  - An App Store build shows what `LawyerPreviewConsent` holds back today: the three sharing questions, local-only mode, the offers switch, the AI terms box and the contributor row for role holders. Server switches stay as they are. Tests cover the store-build case.
-  - Nothing is uploaded from a store build before the sharing answers allow it (test), so the public privacy page is true.
-
 ### M6-T13 iOS: the plans screen shows the founders' price
 - status: todo
 - owner: ios-engineer
@@ -399,17 +389,6 @@ Order: M6-T4 (contract, done), M6-T5 and M6-T6 (backend, infra), then the iOS ta
   - Deleting the account asks Apple for an authorization and sends the code with the deletion request; tests with a fake authorizer show the code sent, and that a cancelled or failed Apple sheet follows the ADR's rule.
   - The unit tests, the deletion UI test and the smoke set pass; the PR carries a What's new entry.
   - `docs/design/app-privacy-answers.md` table 1a is updated: the deletion request then carries Apple's one-time code (machine data).
-
-### M6-T3 iOS: a store build has no hidden test tools
-- status: blocked (2026-12-25: the guard is built and the tools are gone; needs a decision, see needs)
-- needs: decision (lead): `LawyerPreviewConsent` (dev-stage sandbox receipt) and `SharingAlwaysOn` (any sandbox receipt) also open screens by the receipt, so App Review's install would see them. They are not test tools, and TestFlight uses them; the guard lists exactly these two files as exceptions. Decide whether they get another switch before the first submission.
-- owner: ios-engineer
-- depends: M2-T176, M7-T145
-- implements: ADR 0091; guidelines 2.2 and 2.3.1 as recorded in M2-T176 and M7-T145
-- note: App Review's install has a sandbox receipt, like TestFlight's, so the receipt cannot separate them: the tools must be absent from the submitted binary. M2-T176 removes the offer preview and M7-T145 the Test data row; this task is the guard that keeps them out. `ios/Cupmark/BagLook/CatalogueBagLookCache.swift` also asks `TestDataGate` whether to keep its cache; M7-T145 must decide what that does in a store build.
-- acceptance:
-  - A script test fails if Swift code outside `#if DEBUG` reads the receipt name (`sandboxReceipt`, `appStoreReceiptURL`) to open a feature, shown failing on a fixture.
-  - A Release build contains no Test data row, no offer preview and no triple-tap switch (the script test checks that any tool the owner keeps for test builds is behind a compile flag that the App Store archive does not set).
 
 ### M6-T2 iOS: privacy and terms links point at the companion site
 - status: in-progress (owner, 2026-12-24: the two links are written in ios/Config; set; done when the final legal texts, M18-T10, are live)

@@ -108,20 +108,12 @@ final class SharingStoreTests: XCTestCase {
 
     // MARK: - The build switch
 
-    func testTheSwitchIsOnInADebugBuild() {
-        XCTAssertTrue(SharingAlwaysOn(.init(isDebugBuild: true, receiptFileName: nil)).isOn)
-        XCTAssertTrue(SharingAlwaysOn(.init(isDebugBuild: true, receiptFileName: "receipt")).isOn)
-    }
-
-    func testTheSwitchIsOnInATestFlightBuild() {
-        XCTAssertTrue(SharingAlwaysOn(.init(isDebugBuild: false, receiptFileName: "sandboxReceipt")).isOn)
-    }
-
-    func testTheSwitchIsOffInAnAppStoreBuildAndForAnythingUnknown() {
-        XCTAssertFalse(SharingAlwaysOn(.init(isDebugBuild: false, receiptFileName: "receipt")).isOn)
-        XCTAssertFalse(SharingAlwaysOn(.init(isDebugBuild: false, receiptFileName: nil)).isOn)
-        XCTAssertFalse(SharingAlwaysOn(.init(isDebugBuild: false, receiptFileName: "")).isOn)
-        XCTAssertFalse(SharingAlwaysOn(.init(isDebugBuild: false, receiptFileName: "SandboxReceipt")).isOn)
+    func testTheSupersededSwitchIsOffInEveryBuild() {
+        // ADR 0112 superseded the always-on rule and ADR 0126 turned its switch off everywhere: no receipt is read.
+        XCTAssertFalse(SharingAlwaysOn.builtIn.isOn)
+        // This test process is not a UI-test launch, so `live` is what a store build and a TestFlight build have.
+        XCTAssertEqual(SharingAlwaysOn.live, SharingAlwaysOn.builtIn)
+        XCTAssertFalse(SharingSyncState().isSwitchOn, "a store's sharing state takes the switch of the build")
     }
 
     // MARK: - The notice marker

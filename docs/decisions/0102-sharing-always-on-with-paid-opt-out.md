@@ -60,3 +60,6 @@ More ratings in the community numbers from day one, which helps the cold start (
 
 ## Addendum (2026-12-21): ADR 0111 and ADR 0112
 The number is 5 since ADR 0111 (where this ADR says 3, read 5). Superseded in the preview by ADR 0112 (three separate answers, voluntary, local-only mode); the always-on and paid opt-out model is not built further, and its removal is follow-up M22-F3.
+
+## Addendum (2026-12-31): the build switch is off everywhere (ADR 0126)
+The app's build switch of point 8 (`SharingAlwaysOn`) no longer reads the receipt and is off in every build, TestFlight included; only a UI-test launch can turn it on. The code and the contract fields are removed in M22-F3.

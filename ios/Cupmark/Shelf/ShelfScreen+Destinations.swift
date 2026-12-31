@@ -13,7 +13,7 @@ extension ShelfScreen {
             let labelPhotos = auth.flatMap { auth in
                 auth.accountID.map { LabelPhotoAccount.live(account: $0, session: auth.session) }
             }
-            return BeanEntryModel(barcode: nil, client: client, picks: picks, labelPhotos: labelPhotos, offlineStore: store)
+            return BeanEntryModel(barcode: nil, client: client, picks: picks, labelPhotos: labelPhotos, offlineStore: store, previewSwitch: .live)
         }
         return CatalogueListContext.browsing(client: client, store: store, vocabulary: vocabulary, language: language, addToShelf: flow)
     }

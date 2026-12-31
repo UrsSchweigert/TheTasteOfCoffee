@@ -43,9 +43,10 @@ extension StoredRecipe: ServerIdentified {}
 ///
 /// - When the outbox is empty the run loop runs `onIdle` in the drain's slot: `SyncHost`
 ///   pulls there, so a pull never overlaps a drain and local writes go out first.
-/// - The lawyer preview (ADR 0112, `OutboxGate`): in local-only mode only the profile write goes and every other
-///   operation stays queued, in its order, until the mode is community; in community mode a waiting profile write goes
-///   first and holds the rest while it backs off. With either switch off the order is as above.
+/// - The consent screens (ADR 0112, 0126, `OutboxGate`): in local-only mode only the profile write and deletes go and
+///   every other operation stays queued, in its order, until the mode is community; in community mode a waiting profile write goes
+///   first and holds the rest while it backs off. The server's sharing switch opens nothing. With the build switch off
+///   (a UI-test launch only) the order is as above.
 /// - A 403 `consent_required` (ADR 0120), whatever the switches: the operation is neither parked nor counted as sent and
 ///   stays queued as it was; uploads are held (only the profile write and deletes go) and the profile is read again,
 ///   until a profile answer of the server has all three sharing answers true (`AgreementsSyncState`). So one refused
@@ -264,8 +265,8 @@ actor SyncEngine {
                 guard await runIdleWork() else {
                     return
                 }
-                // The idle work (the pull) may have freed what the outbox held: another device's answers, or the
-                // server's word that its switch is off. Then the outbox goes at once, not after the rest.
+                // The idle work (the pull) may have freed what the outbox held: another device's answers, or the end
+                // of a refusal. Then the outbox goes at once, not after the rest.
                 let stillHeld = holdsUploads()
                 if held, !stillHeld {
                     continue
@@ -296,7 +297,7 @@ actor SyncEngine {
         return true
     }
 
-    /// True while the outbox sends nothing but a profile write (`OutboxGate.profileOnly`, local-only mode). Read from a
+    /// True while the outbox sends nothing but a profile write and deletes (`OutboxGate.holdsUploads`). Read from a
     /// new context: a pull's save does not count as a write of the main store, and must be seen here.
     func holdsUploads() -> Bool {
         if isDraining {

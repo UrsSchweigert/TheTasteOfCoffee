@@ -167,10 +167,12 @@ extension AccountStore {
     /// - `skipping` lists sequences the caller already deferred in this pass (the engine's
     ///   drain), treated as waiting, so a deferred operation is never picked twice in a row.
     /// - `gate` (ADR 0112, `OutboxGate`): `asBefore` is all of the above. `profileFirst` returns a waiting profile write
-    ///   first, also while it backs off (the caller then waits for it, so nothing overtakes it). `profileOnly` returns
-    ///   only a profile write, nil when there is none: every other operation stays queued in its order. The profile
-    ///   needs no other operation first, so taking it out of order changes no reference. `profileAndDeletes` (after a
-    ///   403 `consent_required`) returns a waiting profile write first, then the first delete (`firstDelete`).
+    ///   first, also while it backs off (the caller then waits for it, so nothing overtakes it). `profileOnly`
+    ///   (local-only mode) and `profileAndDeletes` (after a 403 `consent_required`) return a waiting profile write first,
+    ///   then the first delete that may go (`firstDelete`), nil when there is neither: every create, edit, move and
+    ///   look-up stays queued in its order. Deletes go in local-only mode too (ADR 0126): taking data back is never
+    ///   held, and with the server's sharing switch off its nightly rule still counts a rating the person deleted until
+    ///   the delete arrives. The profile needs no other operation first, so taking it out of order changes no reference.
     func nextOutboxOperation(at now: Date = Date(), skipping: Set<Int> = [], gate: OutboxGate = .asBefore) throws -> OutboxOperation? {
         let descriptor = FetchDescriptor<OutboxOperation>(
             predicate: #Predicate<OutboxOperation> { operation in operation.parked == false },
@@ -184,10 +186,7 @@ extension AccountStore {
             if let profileWrite {
                 return profileWrite
             }
-            if gate == .profileOnly {
-                return nil
-            }
-            if gate == .profileAndDeletes {
+            if gate == .profileOnly || gate == .profileAndDeletes {
                 return firstDelete(in: candidates, skipping: skipping)
             }
         }
@@ -208,8 +207,8 @@ extension AccountStore {
         return nil
     }
 
-    /// The first delete in sequence order, for `OutboxGate.profileAndDeletes`: deletes are never refused (ADR 0120 point
-    /// 7). Two kinds stay queued behind held operations:
+    /// The first delete in sequence order, for `OutboxGate.profileOnly` and `.profileAndDeletes`: deletes are never
+    /// refused (ADR 0120 point 7) and never held (ADR 0126). Two kinds stay queued behind held operations:
     /// - A delete of an item that has an earlier operation of its own still queued (its create, an edit): the engine
     ///   would remove an item without a server id on the phone only, and a create that went out without an answer may
     ///   have made it on the server, which would then keep it for ever. The delete goes after its own operations.

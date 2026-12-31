@@ -1,32 +1,20 @@
 import Foundation
 
-/// The build switch of ADR 0112 point 8: whether the lawyer preview of the three sharing answers, the offers answer and
-/// the AI usage terms (ADR 0112, 0113, 0114) is built into this build. It is on in a Debug build (which also covers every
-/// UI-test build, Debug only) and in a TestFlight build of the dev stage (the sandbox receipt, and `CupmarkStage` says
-/// `dev`); it is off in every App Store build (the App Store gives the receipt `receipt`, never `sandboxReceipt`) and in a
-/// TestFlight build of any other stage. Closed is the default: no receipt, an unknown name, a missing stage or anything
-/// else is off. This is the one place the switch is read; the code that needs it asks `LawyerPreviewConsent.live` (or
-/// takes a value, in tests). With the switch off nothing in the app changes.
+/// The build switch of the consent screens of ADR 0112, 0113 and 0114: the three sharing answers, local-only mode, the
+/// offers switch, the AI usage terms, the contributor row and the Deals places that follow it (ADR 0123). It began as the
+/// lawyer preview's switch (ADR 0112 point 8) and kept its name; since the lawyer accepted the texts (owner report of
+/// 2026-12-26, ADR 0126) it is on in every build: Debug, TestFlight, App Review and the App Store alike. It reads no
+/// receipt and no stage, so App Review's install sees exactly what a TestFlight tester and a person from the App Store
+/// see. The server's switches are not read here; they decide on the server what has data.
+///
+/// Off only in a UI-test launch (Debug only) that does not ask for it, so the UI tests of the screens as they were before
+/// the preview keep running. The UI tests of the store case ask for it with their launch argument. Tests and
+/// previews take a value (`init(isOn:)`). This is the one place the switch is read.
 struct LawyerPreviewConsent: Equatable, Sendable {
-    /// What the running build says about itself. Injected in tests.
-    struct Environment: Equatable, Sendable {
-        /// True only when compiled with `DEBUG`.
-        var isDebugBuild: Bool
-        /// The file name of `Bundle.main.appStoreReceiptURL`, nil when there is none.
-        var receiptFileName: String?
-        /// The `CupmarkStage` value of the Info.plist, nil when there is none.
-        var stage: String?
-    }
-
-    /// The receipt file name of TestFlight and StoreKit sandbox builds.
-    static let sandboxReceiptFileName = "sandboxReceipt"
-
     let isOn: Bool
 
-    init(_ environment: Environment) {
-        let isDevTestFlight = environment.receiptFileName == Self.sandboxReceiptFileName && environment.stage == Stage.dev.rawValue
-        isOn = environment.isDebugBuild || isDevTestFlight
-    }
+    /// What every build has outside a UI-test launch, the App Store build included.
+    static let builtIn = LawyerPreviewConsent(isOn: true)
 
     /// A switch with a fixed state, for tests and previews.
     init(isOn: Bool) {
@@ -36,18 +24,11 @@ struct LawyerPreviewConsent: Equatable, Sendable {
     /// The switch of the running app.
     static var live: LawyerPreviewConsent {
         #if DEBUG
-        // A UI-test launch has the switch off unless it asks for it, so every other test sees the app as it was.
+        // A UI-test launch has the switch off unless it asks for it, so the older UI tests see the app as it was.
         if let launched = UITestLawyerPreview.buildSwitch(arguments: ProcessInfo.processInfo.arguments) {
             return LawyerPreviewConsent(isOn: launched)
         }
-        let isDebug = true
-        #else
-        let isDebug = false
         #endif
-        return LawyerPreviewConsent(Environment(
-            isDebugBuild: isDebug,
-            receiptFileName: Bundle.main.appStoreReceiptURL?.lastPathComponent,
-            stage: Bundle.main.object(forInfoDictionaryKey: StageConfig.InfoKey.stage.rawValue) as? String
-        ))
+        return builtIn
     }
 }

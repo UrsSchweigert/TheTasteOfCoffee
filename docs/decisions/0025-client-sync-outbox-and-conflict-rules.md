@@ -306,3 +306,7 @@ The pull follows a curator's publish (ADR 0069 point 7).
 - **What is never touched.** The person's own name and maker (ADR 0058) live apart (`OwnBagText`) and no bean read changes them. Nothing is queued: a pull never writes to the server.
 - **No schema change.** Local schema version 19 (M7-T167) already keeps the group; the revision on the shelf entry is compared and never stored.
 - **Tests.** `CuratedBeanSyncTests` against `FakeSyncBackend`, which joins `curated_revision` to every shelf entry it answers as the server does: present, absent and higher read the bean; equal and lower read nothing; the own name and maker stay; a new picture id replaces the bag's picture and the look is made again.
+
+## Addendum (2026-12-31, ADR 0126, M6-T12)
+
+The build switch `LawyerPreviewConsent` is now on in every build, and the server's sharing switch no longer opens the outbox: `SharingMode` and `OutboxGate` depend only on the build switch, the person's three answers and a refusal (ADR 0120). The rule "the server's off means as before for a person who never answered" and `StoredProfile.hasGivenSharingAnswer` are gone. The server's switch is still learned from the profile answers; the consent screen uses it only to wait for the first pull. In local-only mode (`profileOnly`) deletes now go too, after a waiting profile write and with the safeguards of `profileAndDeletes` (`firstDelete`); creates, edits, moves and look-ups stay held.

@@ -2,8 +2,9 @@ import Observation
 import SwiftUI
 
 /// Keeps the account's `SharingMode` for the screens (ADR 0112 point 3), read from the open store: its profile's answers
-/// under the build switch and the server's switch. It reads again when the store saves (an answer changed) and when the
-/// sync learns the server's switch. With the build switch off the mode is always `community`, so nothing changes.
+/// under the build switch, and a refusal the sync learned (ADR 0120). It reads again when the store saves (an answer
+/// changed) and when the sync's state changes. With the build switch off (a UI-test launch only) the mode is always
+/// `community`, so nothing changes.
 @MainActor
 @Observable
 final class SharingModeModel {

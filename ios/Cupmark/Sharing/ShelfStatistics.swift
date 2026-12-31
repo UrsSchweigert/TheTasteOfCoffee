@@ -237,12 +237,7 @@ final class ShelfStatisticsChoiceModel {
             storedContribution: ((try? store.profile()) ?? nil)?.contributeToAggregates ?? false,
             hasSeenNotice: SharingNoticeMarker.standard.hasSeen(SharingNotice.version, account: store.shared.accountID)
         )) != nil
-        let agreements = store.shared.agreements
-        let covered = ConsentFlowRules.coversShelfChoice(
-            previewSwitch: agreements.previewSwitch,
-            serverSwitch: agreements.serverSwitch,
-            hasAnsweredScreen: ((try? store.profile()) ?? nil)?.hasAnsweredConsentScreen ?? false
-        )
+        let covered = ConsentFlowRules.coversShelfChoice(previewSwitch: store.shared.agreements.previewSwitch)
         if ShelfStatisticsChoiceRules.isDue(isBuildOn: isBuildOn, hasProfile: hasProfile, hasSeen: seen, otherSheetIsDue: noticeDue, consentScreenCovers: covered) {
             switchModel.reload()
             isShowing = true
@@ -277,7 +272,7 @@ private struct ShelfStatisticsChoiceModifier: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: SharingNoticeModel.didConfirmNotification)) { _ in
                 model.refresh()
             }
-            // With the lawyer preview on, the choice waits until the server's switch is known to be off.
+            // The sync's state changed: read again whether a sheet is due.
             .onReceive(NotificationCenter.default.publisher(for: AgreementsSyncState.didChangeNotification, object: model.store.shared.agreements).receive(on: DispatchQueue.main)) { _ in
                 model.refresh()
             }

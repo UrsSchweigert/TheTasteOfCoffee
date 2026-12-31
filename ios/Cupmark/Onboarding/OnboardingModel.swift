@@ -157,7 +157,8 @@ final class OnboardingGateModel {
     }
 
     /// What the consent screen does now, nil when it has nothing to do (the build switch is off, or the person answered
-    /// the screen already, or the server's switch is off): then `decision(server:)` is the whole flow, as before the preview.
+    /// the screen already, or the account is not new and has no profile here yet): then `decision(server:)` is the whole
+    /// flow, as before the preview.
     func consentStep(server: ServerProfileAnswer) -> ConsentStep? {
         _ = revision
         if readFailed {

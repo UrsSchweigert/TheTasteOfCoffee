@@ -10,38 +10,16 @@ final class SharingModeTests: XCTestCase {
 
     // MARK: - The build switch
 
-    func testTheSwitchIsOnInADebugBuildWhateverTheReceiptOrStage() {
-        for receipt in [nil, "receipt", "sandboxReceipt"] {
-            for stage in [nil, "dev", "prod"] {
-                let environment = LawyerPreviewConsent.Environment(isDebugBuild: true, receiptFileName: receipt, stage: stage)
-                XCTAssertTrue(LawyerPreviewConsent(environment).isOn, "\(String(describing: receipt)) \(String(describing: stage))")
-            }
-        }
-    }
-
-    func testTheSwitchIsOnInATestFlightBuildOfTheDevStage() {
-        XCTAssertTrue(LawyerPreviewConsent(.init(isDebugBuild: false, receiptFileName: "sandboxReceipt", stage: "dev")).isOn)
-    }
-
-    func testTheSwitchIsOffInAnAppStoreBuildAndForAnythingUnknown() {
-        let closed: [LawyerPreviewConsent.Environment] = [
-            .init(isDebugBuild: false, receiptFileName: "receipt", stage: "dev"),
-            .init(isDebugBuild: false, receiptFileName: "receipt", stage: "prod"),
-            .init(isDebugBuild: false, receiptFileName: "sandboxReceipt", stage: "prod"),
-            .init(isDebugBuild: false, receiptFileName: "sandboxReceipt", stage: nil),
-            .init(isDebugBuild: false, receiptFileName: "sandboxReceipt", stage: "Dev"),
-            .init(isDebugBuild: false, receiptFileName: nil, stage: "dev"),
-            .init(isDebugBuild: false, receiptFileName: "", stage: "dev"),
-            .init(isDebugBuild: false, receiptFileName: "SandboxReceipt", stage: "dev"),
-        ]
-        for environment in closed {
-            XCTAssertFalse(LawyerPreviewConsent(environment).isOn, "\(environment)")
-        }
+    func testEveryBuildHasTheSwitchOnTheAppStoreBuildIncluded() {
+        // The App Store build is the same code without the `#if DEBUG` part: what is left is `builtIn` (ADR 0126).
+        XCTAssertTrue(LawyerPreviewConsent.builtIn.isOn)
+        // This test process is not a UI-test launch, so `live` is what a store build has: no receipt, no stage is read.
+        XCTAssertEqual(LawyerPreviewConsent.live, LawyerPreviewConsent.builtIn)
     }
 
     #if DEBUG
     func testAUITestLaunchHasTheSwitchOffUnlessItAsks() {
-        XCTAssertNil(UITestLawyerPreview.buildSwitch(arguments: ["Cupmark"]), "outside a UI-test launch the build decides")
+        XCTAssertNil(UITestLawyerPreview.buildSwitch(arguments: ["Cupmark"]), "outside a UI-test launch the build decides: on")
         XCTAssertEqual(UITestLawyerPreview.buildSwitch(arguments: ["Cupmark", UITestLaunch.argument, "shelf"]), false)
         XCTAssertEqual(
             UITestLawyerPreview.buildSwitch(arguments: [UITestLaunch.argument, "shelf", UITestLawyerPreview.buildSwitchArgument, "on"]),

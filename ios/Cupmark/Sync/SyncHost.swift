@@ -322,10 +322,11 @@ final class SyncHost {
         }
     }
 
-    /// True while the account's outbox sends nothing but its profile write (local-only mode, ADR 0112; `OutboxGate`).
-    /// The label photo queue waits then too.
+    /// True while the account's outbox sends nothing but its profile write and deletes (local-only mode, ADR 0112;
+    /// `OutboxGate`). The label photo queue waits then too. Without a store it holds while the consent switch is on
+    /// (ADR 0126): nothing is known about the answers, so nothing is uploaded.
     var holdsUploads: Bool {
-        store?.outboxGate().holdsUploads ?? false
+        store?.outboxGate().holdsUploads ?? LawyerPreviewConsent.live.isOn
     }
 
     /// When the pull a refusal asked for may run (`pullIfDue`), nil when none is due.
