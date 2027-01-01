@@ -73,7 +73,6 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - Branch protection on `main` requires `ci-ok` (done).
   - Repository secrets set for the Claude GitHub workflow.
 
-
 ### M0-T8 Harden the existing workflows
 - status: done
 - owner: infra-engineer
@@ -85,7 +84,6 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
     - the ci.yml concurrency comment, or the push group, matches GitHub's single-pending-run behaviour.
   - A Dependabot config for `github-actions` keeps the pinned SHAs current.
 
-
 ### M0-T9 Harden the iOS checks
 - status: done
 - owner: ios-engineer
@@ -95,7 +93,6 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - The generator renames the milk id `none` to a Swift case that cannot be confused with `Optional.none`, for example `noMilk`, while the raw value stays `none`.
   - `Localizable.xcstrings` entries carry `extractionState: manual`, so Xcode does not mark them stale.
   - The `ios` CI job is skipped on changes that cannot affect the app, and `ci-ok` still passes when it is skipped.
-
 
 ### M0-T10 Licence allowlist in CI
 - status: done
@@ -275,7 +272,6 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - `scripts/aws/apply-guardrails.sh` step 3 (`put-role-policy` on `CupmarkGitHubDeploy`) is reconciled with ADR 0009, because the stack owns the role and the script must no longer write its policy.
   - The stack deploys with the caller's credentials, not through `CupmarkCfnExecution`. The README gives the one-time manual deploy steps, including how to check whether a provider or a role named `CupmarkGitHubDeploy` already exists.
   - The guards add the M0-T4 review findings: IAM policies with `*` actions or resources, or with ARNs outside `cupmark-`, fail, and so do stateful resources without RETAIN. Tests show each guard failing.
-
 
 ### M1-T10 Block changing the bean of a shelf entry that has brews
 - status: done
@@ -1842,7 +1838,6 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
 - **Done (2026-12-01, needs a Mac run):** the merge above; `ShelfEntryEditorModel.Mode.addConfirming` and `save(confirmedBean:)` (one write, the old `save()` path unchanged); the dates and the bag size and price band moved to `ShelfEntryDatesSection` and `ShelfEntryBagSection` (`Shelf/ShelfEntryBagFields.swift`), used by the bag screen and by `OpenFoodFactsConfirmView(bag:)`; `ShelfEntryEditorScreen(isEmbedded:)` pushed in place by `LookupScreen` and `BeanEntryScreen` (no Cancel, no dismiss; the save calls `ShelfAddContext.onSaved`); the bean section now stands above the reference card on the bag screen (layout half of M2-T96); the describe screen's button reads "Next" in the add flow. The effect: `Home/BagAddedBurst.swift` (72 drawn beans and sparkles in a `Canvas` in a `TimelineView`, 1.7 s, from the new bag's tile in `HomeCarouselView`; Reduce Motion a fading outline; `-CupmarkNoParticles` skips it, and `UITestKit.launch` passes it; VoiceOver focus moves to the tile through `@AccessibilityFocusState` and `ShelfScreen` announces "Bag added, <name>"; no hit testing). Not kept in the add flow: the extra label photos of the saved bean screen after a description (the form's own photo still uploads) and the "picks not kept" note after an offline description. Tests: `AddBagFlowTests` (the mode, the one write, the particle maths), `AddBagFlowUITests` (the three flows, failing if the old bean screen or a second Save shows up; `UITestAddFlowHost` marks the save), the audit tests use `shelf-entry-save`; stub API: `POST /beans` answers 201 under `-CupmarkUITestBeanCreated` or the Open Food Facts hit.
 - Device check (owner): (1) scan a bag Open Food Facts knows: one screen with the picks, the swatches, the reference, dates, size and price band; one tap on "Ins Regal legen" and the shelf shows the bag with a burst of beans and sparkles from its tile; (2) scan a bag already in the catalogue: the bag screen, Save; (3) "Describe instead": swatches, Next, the confirm screen, Save; (4) Reduce Motion on: an outline fades, no particles; (5) VoiceOver: focus lands on the new bag, "Bag added, <name>" is read; touching the shelf during the burst still works; (6) offline: describe and add still work; (7) the burst is not clipped by the shelf row and VoiceOver focus lands on the new tile before the announcement (timing).
 
-
 ### M2-T112 iOS: a removed row animates, the rows below move up (a rule for every list)
 - status: done (2026-12-02: Opus review, changes fixed; local Mac run green on iOS 27.2 incl. UI suite; owner to see the animation and icons on the phone)
 - owner: ios-engineer
@@ -2526,7 +2521,6 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - Added 2026-12-03 (leftovers of M2-T122): the paywall's cancellation text (`paywall.terms`, en and de) and the pages in `site/` name the row "Manage subscription" / "Abo verwalten" (files only, nothing deployed). The "Delete Account" row of Settings, which shares its line with the info icon, has a full-width label of at least 44 points, so a tap on its blank part opens it and not the explanation; a UI test covers it.
 - note (2026-12-03, ios-engineer, branch `task/m2-t125-describe-polish`): built. With a photo attached the first card is one row: a small preview, "Retake Photo" and "Remove Photo" one above the other, the info icon at the right. The reference shows directly on the describe screen (the confirm and bag screens still have it as a closed group); the card's own word "Reference" stays, because its info icon sits there: please confirm on the phone. It does not draw the roast scale again. The Origin row lost its icon and explanation. "Delete Account" opens from the blank part of its row too. The paywall text and both pages in `site/` name "Manage subscription" / "Abo verwalten" (nothing deployed). Wording note: the owner's message said "entwerfen", which was read as "entfernen" (remove). Run on the Mac (iOS 27.2): unit tests 1501 run, 5 skipped, 0 failures; script tests 408, 0 failures; SmallPhoneLayout 13 of 13 on an iPhone SE (3rd generation) clone and on the large phone; AddBagFlow, ReferenceConfirm, Paywall, BrewPhotoBackup, Feedback and four accessibility tests (pick list, paywall, Settings, pick-list label), 0 failures. After a last text-alignment change the photo card test was run again on both phones; the unit tests were not. Still to do: the `ios` CI job on the pushed head and the owner's look on the phone (a real photo: the simulator has no camera).
 
-
 ### M2-T127 Reference recipes for espresso (Siebträger)
 - status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: ios-engineer (research of the numbers first)
@@ -2553,7 +2547,6 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - 244: 18/18 ristretto (~94, ~18 of 15-20; the page's worked example uses 14 g) https://coffeebros.com/blogs/coffee/most-popular-espresso-shot-ratios-or-recipes
   - Espresso now has typical ranges too, and is the first group of the list (vocabulary order). The "Estimated" explanation text (de, en) now covers the middle of a published span.
   - Open: the rights confirmation of ADR 0034 point 3 also covers these numbers (human step before a release). Xcode tests not run here.
-
 
 ### M2-T128 iOS: your own name and roaster for a bag, kept on the phone only (ADR 0058)
 - status: done (2026-12-04: merged, `ios` job green, confirmed by the owner's phone checks, #310)
@@ -5131,7 +5124,6 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - A UI test flicks quickly (1,500 points a second and faster) and slowly from the title area: the screen scrolls, and a sideways swipe still moves to the neighbouring bag. Passes 20 runs in a row (`-test-iterations 20`). No other test is weakened.
   - The script guard pins the design, as the M2-T78 guard does for the shelf.
   - Mac: the `ios` job and the UI run.
-
 
 ### M2-T172 iOS: the "limit reached" text of cup photos shows on a tap of the inactive button
 - status: done
@@ -8772,7 +8764,6 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - The entitlement is learned only from an answer that carries one (GET /profile); a PUT answer updates the `sharing` state only. A subscriber with a stored opt-out keeps sending `true` on later profile writes; a replay test (pull, PUT, second PUT) proves it and fails on the old code.
   - The wrong comment about the PUT answer carrying the entitlement is corrected; docs 05 ("The sharing opt-out in sync") says where each value comes from. Dark: no visible change. After this, M19-T98 changes the contract sentence (the response is the stored profile plus `sharing`, no entitlement).
 
-
 ## M16 Operator shelf statistics
 
 ### M16-T1 Contract: `finished_date` on a shelf entry
@@ -10691,3 +10682,13 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - acceptance:
   - The own name taken from a shop has no pack size, no part that only says whole or ground, and no leftover separators or empty brackets; words of a name stay; the line stays if nothing else is left (tests).
   - The maker, the deals list and names already stored are unchanged.
+
+### M12-T104 Backend: only coffee in a bag or tin on the deal shelves
+- status: done (2027-01-01: built; not deployed)
+- owner: backend-engineer
+- batch: alone (bug fix)
+- depends: M12-T97
+- implements: ADR 0122 point 1 and its note of 2027-01-01 (owner, 2027-01-01)
+- acceptance:
+  - A feed product whose name has a whole word for pads, capsules, instant coffee or drip-coffee bags is no candidate; tins and words that only contain the letters stay (tests).
+  - Other products take the places; a published bag of such a product and its picture copy go at the next scan (tests).
