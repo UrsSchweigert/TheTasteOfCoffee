@@ -17,6 +17,8 @@ const ITEM_TYPE = 'awin_offers';
 /** Room below DynamoDB's 400 KB item limit for the other attributes. */
 export const MAX_PACKED_BYTES = 390_000;
 const MAX_UNPACKED_BYTES = 16 * 1024 * 1024;
+/** How long one Lambda instance answers from the list it read: the redirect needs no token. */
+export const OFFER_CACHE_MS = 60_000;
 
 export interface AwinOfferList {
   readonly scannedAt: Date;
@@ -34,10 +36,13 @@ const storedList = z.object({ type: z.literal(ITEM_TYPE), scanned_at: TimestampS
 export class AwinOfferStore {
   readonly #client: DynamoDBDocumentClient;
   readonly #table: string;
+  readonly #now: () => number;
+  #cached: { readonly at: number; readonly list: AwinOfferList } | undefined;
 
-  public constructor(options: { readonly client: DynamoDBDocumentClient; readonly tableName: string }) {
+  public constructor(options: { readonly client: DynamoDBDocumentClient; readonly tableName: string; readonly now?: () => number }) {
     this.#client = options.client;
     this.#table = options.tableName;
+    this.#now = options.now ?? Date.now;
   }
 
   /**
@@ -55,11 +60,24 @@ export class AwinOfferStore {
     }
     const item = { type: ITEM_TYPE, scanned_at: list.scannedAt.toISOString(), coffees: new Uint8Array(packed) };
     await this.#client.send(new PutCommand({ TableName: this.#table, Item: { ...awinOffersKey(), ...item } }));
+    this.#cached = undefined;
     return { coffees: kept, bytes: packed.byteLength };
   }
 
-  /** The list of the last successful feed step; empty before the first one and for an invalid item. */
+  /**
+   * The list of the last successful feed step; empty before the first one and
+   * for an invalid item. Kept for 60 seconds, the empty answer too; a failed
+   * read is not kept. The caller still checks the list's age and the switch.
+   */
   public async read(): Promise<AwinOfferList> {
+    const at = this.#now();
+    if (this.#cached !== undefined && at - this.#cached.at < OFFER_CACHE_MS) return this.#cached.list;
+    const list = await this.#load();
+    this.#cached = { at, list };
+    return list;
+  }
+
+  async #load(): Promise<AwinOfferList> {
     const none: AwinOfferList = { scannedAt: new Date(0), coffees: [] };
     // Not consistent: the list changes once a day and is the largest item a reader gets.
     const { Item: raw } = await this.#client.send(new GetCommand({ TableName: this.#table, Key: awinOffersKey() }));

@@ -1,6 +1,6 @@
 # 0127 An offer for one coffee on the bag screen, from the shop feed
 
-- Status: accepted for the design (owner decision of 2027-01-01); contract done, server and app not built; dev first; prod stays off with Deals
+- Status: accepted (owner decision of 2027-01-01); contract, server and app built; not deployed; dev first; prod stays off with Deals
 - Date: 2027-01-01
 - Decided by: owner (build the parked offer for one coffee as a card on the bag screen from the Awin feed we already scan; barcode match only, never by name; "Werbung"; a button "Buy again at <shop>"; the current deal's text and code where one applies; no price; only with the offers switch, signed in and the server switch on; no effect on ratings, rankings or aggregates; no CoffeeDB; a small pay-per-use cost, no fixed fee); lead (everything else, ADR 0014)
 - Supersedes in part: ADR [0121](0121-deals-from-a-daily-awin-scan.md) ("the one offer per coffee is parked"); ADR [0081](0081-affiliate-and-roaster-offers.md) for this card: (e) "one neutral rule" (one shop only today), (k) is untouched, (l) no `shown` or `tapped` events
@@ -38,7 +38,7 @@ The subscriber's switch "Deals and Roaster of the month" (ADR 0123) does not gov
 `GET /go/awino_<id>` (no token, no user id) redirects to the stored link while the server switch is on, the list is at most 72 hours old and the address passes the host check. All such taps count `opened_in_store` on one counter, `awin_offers`, per UTC day, under `GO_DAILY_CAP`: not on a coffee, so no count says which coffee was opened. The app sends no `shown` or `tapped` for this card. A removed deal takes its text off the card at the next request but not the coffee's link, which is not part of the deal.
 
 ### 7. Cost
-No new resource and no fixed fee. One write of well under 200 KB a day (under 0.01 USD a month). The list is about 120 KB per read, which the app does at most once a day and only for a person with offers on who opens a bag with a barcode: under 0.01 USD a month now, about 0.20 USD a month if 1,000 people do so on 10 days each.
+No new resource and no fixed fee. Each server instance keeps the list it read for 60 seconds (unknown ids of the redirect, which needs no token, included), so repeated calls do not read and unpack it again; the switch is checked as before. One write of well under 200 KB a day (under 0.01 USD a month). The list is about 120 KB per read, which the app does at most once a day and only for a person with offers on who opens a bag with a barcode: under 0.01 USD a month now, about 0.20 USD a month if 1,000 people do so on 10 days each.
 
 ## Alternatives
 - Ask the server per barcode: smaller answers, but the server would be told which coffees a person looks at, and local-only mode could not use it.
@@ -48,7 +48,7 @@ No new resource and no fixed fee. One write of well under 200 KB a day (under 0.
 - Match by name: the owner said barcode only.
 
 ## Consequences
-A wrong `ean` in the feed offers the wrong coffee. No admin action removes one coffee; only the server's offers switch stops the cards. A coffee sold out during the day is still offered until the next scan. Signed-in people can read the list of the shop's barcodes. Only the pack size with that barcode matches.
+A wrong `ean` in the feed offers the wrong coffee. No admin action removes one coffee; only the server's offers switch stops the cards. The app keeps the list for the rest of the UTC day, so the switch reaches a phone's kept list within a day; until then a card may still show, and its button answers 404. A coffee sold out during the day is still offered until the next scan. Signed-in people can read the list of the shop's barcodes. Only the pack size with that barcode matches.
 
 ## Gates and lawyer questions
 Prod has no feed, so nothing shows there. Before prod: may the feed's barcodes and links be used for a card on a person's own coffee (M12-T4); the companion site's texts name the card (M12-T93). Tasks M12-T105 to T107.

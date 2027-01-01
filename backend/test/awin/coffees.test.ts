@@ -9,7 +9,7 @@ import { productFromRow, sharedBarcodes } from '../../src/awin/product.ts';
 import type { FeedRow } from '../../src/awin/product.ts';
 import { checkPromotions } from '../../src/awin/scan.ts';
 import { runningDeals } from '../../src/awin/selection.ts';
-import { AwinOfferStore, MAX_PACKED_BYTES } from '../../src/repository/awin-offer-store.ts';
+import { AwinOfferStore, MAX_PACKED_BYTES, OFFER_CACHE_MS } from '../../src/repository/awin-offer-store.ts';
 import { awinOffersKey, canonicalBarcode } from '../../src/repository/keys.ts';
 import { DealTable } from './deal-table.ts';
 import { PICTURE_HOST, row } from './feed-fixtures.ts';
@@ -113,6 +113,19 @@ describe('the offer item', () => {
     const { table, store } = made();
     expect((await store.read()).coffees).toEqual([]);
     table.put({ ...awinOffersKey(), type: 'awin_offers', scanned_at: NOW.toISOString(), coffees: new Uint8Array([1, 2, 3]) });
-    expect((await store.read()).coffees).toEqual([]);
+    expect((await new AwinOfferStore({ client: table.client, tableName: 'table' }).read()).coffees).toEqual([]);
+  });
+
+  it('answers from what it read for 60 seconds, the empty answer too', async () => {
+    const table = new DealTable();
+    const writer = new AwinOfferStore({ client: table.client, tableName: 'table' });
+    let clock = 0;
+    const reader = new AwinOfferStore({ client: table.client, tableName: 'table', now: () => clock });
+    expect((await reader.read()).coffees).toEqual([]);
+    await writer.write({ scannedAt: NOW, coffees: full.slice(0, 1) });
+    clock = OFFER_CACHE_MS - 1;
+    expect((await reader.read()).coffees).toEqual([]);
+    clock = OFFER_CACHE_MS;
+    expect((await reader.read()).coffees).toHaveLength(1);
   });
 });

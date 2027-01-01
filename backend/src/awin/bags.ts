@@ -94,8 +94,15 @@ export function awinFeedStep(settings: AwinFeedSettings): AwinFeedStep {
     const shared = sharedBarcodes(rows);
     const running = runningDeals(deals, removed, merchants, now);
     // Before the pictures: a run that stops at a copy has still replaced the list.
-    const offered = await stored(settings.offers.write({ scannedAt: now, coffees: offeredCoffees(running, products, shared) }));
-    settings.log({ operation: 'awin-offers', outcome: 'done', coffees: offered.coffees, bytes: offered.bytes });
+    // A failed list does not stop the bags; the run fails after them.
+    let offersFailed = false;
+    try {
+      const offered = await settings.offers.write({ scannedAt: now, coffees: offeredCoffees(running, products, shared) });
+      settings.log({ operation: 'awin-offers', outcome: 'done', coffees: offered.coffees, bytes: offered.bytes });
+    } catch {
+      offersFailed = true;
+      settings.log({ operation: 'awin-offers', outcome: 'failed' });
+    }
     const chosen = chooseBags(running, products);
 
     const previous = await stored(settings.bags.read());
@@ -171,5 +178,6 @@ export function awinFeedStep(settings: AwinFeedSettings): AwinFeedStep {
       pictures_deleted: retired.length - kept.length,
     });
     if (kept.length > 0) throw new AwinScanError('picture_delete');
+    if (offersFailed) throw new AwinScanError('offer_store');
   };
 }

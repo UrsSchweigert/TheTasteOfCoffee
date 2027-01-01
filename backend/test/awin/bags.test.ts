@@ -156,6 +156,15 @@ describe('the feed step', () => {
     expect(made.feedCalls().map((call) => [call.url, call.init.redirect, call.init.method])).toEqual([[feedAddress(FEED_KEY, FEED_ID), 'manual', 'GET']]);
   });
 
+  it('a failed offer list still writes the bags, then fails the run', async () => {
+    const made = setup();
+    const text = await output(made, made.run({}, { offers: { write: () => Promise.reject(new Error('SYNTHETIC-PRODUCT store message')) } }));
+    expect((await made.bags.read()).bags).toHaveLength(2);
+    expect(made.lines).toContainEqual({ operation: 'awin-offers', outcome: 'failed' });
+    expect(made.lines.at(-1)).toEqual({ operation: 'awin-scan', outcome: 'failed', error: 'offer_store' });
+    expectClean(text);
+  });
+
   it('asks the feed for ean and stores it on the bags that have a valid one', async () => {
     const made = setup([row(1, 'Mille Soli', { ean: '400000000015' }), row(2, 'Mille Soli', { ean: '4000000000014' })]);
     expect(feedAddress(FEED_KEY, FEED_ID)).toContain(',ean/format/');
