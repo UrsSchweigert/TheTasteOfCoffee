@@ -18,6 +18,13 @@ enum ShopFront {
     static let widthShare: CGFloat = 0.72
     /// The tallest line and the lines next to it of at least this share of its height place the label: the brand.
     static let namingShare: CGFloat = 0.75
+    /// Lines at least this share of the tallest line's height are not cut by the label: it grows, up to the box.
+    static let wholeShare: CGFloat = 0.4
+    /// Room beside such a line, as a share of the box: a line's box is measured tightly.
+    static let padding: CGFloat = 0.02
+    /// The pack's own colour is read at its edges, beside the print: this far in from the box's sides, over this width.
+    static let edgeInset: CGFloat = 0.04
+    static let edgeWidth: CGFloat = 0.12
     /// How far above the placing words the label's middle is, over its height: a logo sits above the name.
     static let logoRoom: CGFloat = 0.1
     /// Where the middle of a label without words is, from the product's top: above its middle, where a bag has its brand.
@@ -77,27 +84,77 @@ enum ShopFront {
         box.insetBy(dx: box.width * (1 - coreWidthShare) / 2, dy: box.height * heightMargin)
     }
 
-    /// The label's window inside the core of `box`: around the largest level lines of text on it, else above the
-    /// middle. `aspect` is width over height in fractions of the picture, `pictureAspect` the picture's width over
-    /// its height.
+    /// The label's window in `box`: around the largest level lines of text on it, else above the middle. It keeps to
+    /// the core of the box and grows beyond it, never beyond the box, where a large line would be cut. `aspect` is width
+    /// over height in fractions of the picture, `pictureAspect` the picture's width over its height.
     static func window(in box: CGRect, words: [CGRect], aspect: CGFloat, pictureAspect: CGFloat) -> CGRect {
         let core = core(of: box)
         var width = min(box.width * widthShare, core.width)
-        var height = width / aspect
-        if height > core.height {
-            height = core.height
-            width = height * aspect
+        if width / aspect > core.height {
+            width = core.height * aspect
         }
         let lines = words.filter { line in
-            core.contains(CGPoint(x: line.midX, y: line.midY)) && line.width * pictureAspect > line.height * 1.5
+            box.contains(CGPoint(x: line.midX, y: line.midY)) && line.width * pictureAspect > line.height * 1.5
         }
-        var centre = CGPoint(x: box.midX, y: box.minY + box.height * middle)
-        if let words = naming(lines) {
-            centre = CGPoint(x: words.midX, y: words.midY - height * logoRoom)
+        // The brand or name is looked for well inside the product.
+        let inner = lines.filter { core.contains(CGPoint(x: $0.midX, y: $0.midY)) }
+        guard let naming = naming(inner), let tallest = inner.map(\.height).max() else {
+            let height = width / aspect
+            let wanted: CGFloat = box.minY + box.height * middle - height / 2
+            let top = min(max(wanted, core.minY), core.maxY - height)
+            return CGRect(x: box.midX - width / 2, y: top, width: width, height: height)
         }
-        let left = min(max(centre.x - width / 2, core.minX), core.maxX - width)
-        let top = min(max(centre.y - height / 2, core.minY), core.maxY - height)
-        return CGRect(x: left, y: top, width: width, height: height)
+        let pad = CGSize(width: box.width * padding, height: box.height * padding / 2)
+        func padded(_ rect: CGRect) -> CGRect {
+            rect.insetBy(dx: -pad.width, dy: -pad.height).intersection(box)
+        }
+        /// The width of a window that holds `rect`, nil when no window in the box does.
+        func holding(_ rect: CGRect) -> CGFloat? {
+            let needed = max(width, padded(rect).width, padded(rect).height * aspect)
+            return needed <= box.width && needed / aspect <= box.height ? needed : nil
+        }
+        func placed(_ required: CGRect, _ width: CGFloat) -> CGRect {
+            let height = width / aspect
+            let room = padded(required)
+            let bounds = core.union(room).intersection(box)
+            /// Centred on `wanted`, holding `low...high` where it can, and inside `least...most`.
+            func start(_ wanted: CGFloat, _ length: CGFloat, _ low: CGFloat, _ high: CGFloat, _ least: CGFloat, _ most: CGFloat) -> CGFloat {
+                let holding = min(max(wanted - length / 2, high - length), low)
+                return length > most - least ? min(max(holding, most - length), least) : min(max(holding, least), most - length)
+            }
+            // A window wider or higher than the core may use the whole box.
+            let across = width > bounds.width ? box : bounds
+            let down = height > bounds.height ? box : bounds
+            let x = start(required.midX, width, room.minX, room.maxX, across.minX, across.maxX)
+            let y = start(naming.midY - height * logoRoom, height, room.minY, room.maxY, down.minY, down.maxY)
+            return CGRect(x: x, y: y, width: width, height: height)
+        }
+        let large = lines.filter { $0.height >= tallest * wholeShare }.sorted { $0.height > $1.height }
+        // A naming block that no window holds: its tallest line, as wide as the box at most.
+        var required = naming
+        if holding(required) == nil, let first = large.first {
+            required = first
+        }
+        // No window holds it: the widest one that stays on the product, also for a box flatter than the label.
+        var window = placed(required, holding(required) ?? min(box.width, box.height * aspect))
+        var grown = true
+        // A line is taken once: a union can come out a rounding step short of a line's end, and a line reaching past
+        // the product is never held, so without this the same line would be taken for ever.
+        var taken = 0
+        while grown, taken < large.count {
+            grown = false
+            for line in large where window.intersects(line) && !window.insetBy(dx: -0.002, dy: -0.002).contains(line) {
+                let both = required.union(line)
+                if let wider = holding(both), !required.insetBy(dx: -1e-9, dy: -1e-9).contains(line) {
+                    taken += 1
+                    required = both
+                    window = placed(both, wider)
+                    grown = true
+                    break
+                }
+            }
+        }
+        return window
     }
 
     /// The box of the tallest line and its neighbours of about its size; a large name further down is another block.
@@ -113,31 +170,42 @@ enum ShopFront {
         return block
     }
 
-    /// The colours of the product: those of the cells well inside the box that are not background, or of all of them
-    /// for a product as pale as its background.
+    /// The colours of the product. The first is the pack's own, read at the edges of the box beside the print; the
+    /// others are those of the cells well inside it, for the second colour.
     static func palette(of image: CGImage, product: Product) -> [PackageColours.Share] {
+        let box = product.box
+        let core = core(of: box)
+        let edges = box.insetBy(dx: box.width * edgeInset, dy: box.height * heightMargin)
+        let print = edges.insetBy(dx: box.width * edgeWidth, dy: 0)
+        let pack = palette(of: image, background: product.background) { edges.contains($0) && !print.contains($0) }
+        let inside = palette(of: image, background: product.background) { core.contains($0) }
+        return Array(pack.prefix(1)) + inside
+    }
+
+    /// The colours of the cells in `area` that are not background, or of all of them for a pack as pale as its
+    /// background.
+    private static func palette(of image: CGImage, background: PackageRGB?, area: (CGPoint) -> Bool) -> [PackageColours.Share] {
         let side = PackageColours.sampleSide
         guard let pixels = PixelImage(image, width: side, height: side) else {
             return []
         }
-        let core = core(of: product.box)
-        func inCore(_ x: Int, _ y: Int) -> Bool {
-            core.contains(CGPoint(x: (CGFloat(x) + 0.5) / CGFloat(side), y: (CGFloat(y) + 0.5) / CGFloat(side)))
+        func inArea(_ x: Int, _ y: Int) -> Bool {
+            area(CGPoint(x: (CGFloat(x) + 0.5) / CGFloat(side), y: (CGFloat(y) + 0.5) / CGFloat(side)))
         }
-        if let background = product.background {
+        if let background {
             var all = 0, differing = 0
             for y in 0..<side {
-                for x in 0..<side where inCore(x, y) {
+                for x in 0..<side where inArea(x, y) {
                     all += 1
                     differing += pixels.colour(x, y).0.distance(background) > threshold ? 1 : 0
                 }
             }
             if differing * 2 >= all {
                 return PackageColours.palette(of: image) { x, y in
-                    inCore(x, y) && pixels.colour(x, y).0.distance(background) > threshold
+                    inArea(x, y) && pixels.colour(x, y).0.distance(background) > threshold
                 }
             }
         }
-        return PackageColours.palette(of: image, include: inCore)
+        return PackageColours.palette(of: image, include: inArea)
     }
 }

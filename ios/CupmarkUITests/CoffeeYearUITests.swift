@@ -31,6 +31,7 @@ final class CoffeeYearUITests: XCTestCase {
         entry.tap()
         let cups = UITestKit.element("coffee-year-cups", in: app)
         XCTAssertTrue(cups.waitForExistence(timeout: 10), "the coffee year did not open")
+        pickTheYearOfTheRatedBrews(in: app)
         let cupsChart = UITestKit.element("coffee-year-cups-chart", in: app)
         XCTAssertTrue(cupsChart.waitForExistence(timeout: 10), "no cups chart")
         XCTAssertFalse(cupsChart.label.isEmpty, "the cups chart has no VoiceOver summary")
@@ -44,5 +45,17 @@ final class CoffeeYearUITests: XCTestCase {
         // The yearly review image (M12-T25): the share button is offered once the image is made on the phone.
         let share = UITestKit.element("coffee-year-share", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(share, in: app), "no share button for the yearly review")
+    }
+
+    /// The fixture's rated brews are two to four days old, so from 1 to 4 January they are in the year before,
+    /// and the screen opens on a year with nothing rated to chart.
+    @MainActor
+    private func pickTheYearOfTheRatedBrews(in app: XCUIApplication) {
+        let today = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        guard today.month == 1, let day = today.day, day <= 4, let year = today.year else { return }
+        UITestKit.element("coffee-year-picker", in: app).tap()
+        let previous = app.buttons[String(year - 1)]
+        XCTAssertTrue(previous.waitForExistence(timeout: 10), "the year before is not offered")
+        previous.tap()
     }
 }

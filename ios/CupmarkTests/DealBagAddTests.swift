@@ -103,6 +103,62 @@ final class DealBagAddTests: XCTestCase {
         XCTAssertEqual(DealBagFill.cut(String(repeating: "a", count: 40) + " more"), String(repeating: "a", count: 40))
     }
 
+    // MARK: - Shortening the shop's name
+
+    func testTheShopsNameLosesPackSizesAndTheForm() {
+        let cases: [(String, String)] = [
+            ("Kaffee Braun Rialto 1 kg | Ganze Bohne |", "Kaffee Braun Rialto"),
+            ("Rialto 1000g", "Rialto"),
+            ("Rialto 250 g gemahlen", "Rialto"),
+            ("Rialto 2x500g", "Rialto"),
+            ("Rialto 0,5 kg", "Rialto"),
+            ("1 kg Rialto", "Rialto"),
+            ("Rialto (1 kg)", "Rialto"),
+            ("Rialto (Ganze Bohnen)", "Rialto"),
+            ("Rialto - ganze Bohne - 1kg", "Rialto"),
+            ("Rialto, GEMAHLEN, 250g", "Rialto"),
+            ("Rialto Bohnen", "Rialto Bohnen"),
+            ("Rialto | Bohnen", "Rialto"),
+            ("Rialto Kaffeebohnen", "Rialto"),
+            ("Rialto whole beans", "Rialto"),
+            ("Rialto | Whole Bean", "Rialto"),
+            ("Rialto Ground 250g", "Rialto Ground"),
+            ("Rialto, Ground, 250g", "Rialto"),
+            ("Rialto Ganze Kaffeebohnen 1 kg", "Rialto"),
+            ("Rialto ganze Espressobohne", "Rialto"),
+            ("Rialto in ganzen Bohnen", "Rialto"),
+            ("Rialto als ganze Bohne", "Rialto"),
+            ("Rialto, gemahlen oder ganze Bohne", "Rialto"),
+            ("Higher Ground", "Higher Ground"),
+            ("Holy Ground 250g", "Holy Ground"),
+            ("Drei Bohnen", "Drei Bohnen"),
+            ("Die Blaue Bohne | Blaue Bohnen 1kg", "Die Blaue Bohne | Blaue Bohnen"),
+            ("Rialto 250 g.", "Rialto"),
+            ("Rialto ca. 250 g", "Rialto"),
+            ("Rialto 1kg-Beutel", "Rialto"),
+            ("5G Blend", "5G Blend"),
+            ("Rösterei - Rialto | 500 g", "Rösterei - Rialto"),
+            ("Brasil, Santos, 250 g", "Brasil, Santos"),
+            ("Bohnenmischung Gold Espresso No. 3 seit 1882", "Bohnenmischung Gold Espresso No. 3 seit 1882"),
+            ("Goldene Bohne", "Goldene Bohne"),
+            ("Background Blend", "Background Blend"),
+            ("Caffè Nr. 100 Espresso", "Caffè Nr. 100 Espresso"),
+            ("Ganze Bohnen 1 kg", "Ganze Bohnen 1 kg"),
+            ("250g", "250g"),
+        ]
+        for (shop, short) in cases {
+            XCTAssertEqual(DealBagFill.shortName(shop), short, shop)
+        }
+    }
+
+    func testOnlyTheOwnNameIsShortenedNotTheMaker() {
+        let fill = DealBagFill(bag: API.DealBag(
+            placementId: "awinp_2000001", productName: "Made-up Rialto 1 kg | Ganze Bohne", brand: "Bohnen, 250 g", imageId: imageID
+        ))
+        XCTAssertEqual(fill.productLine, "Made-up Rialto")
+        XCTAssertEqual(fill.makerLine, "Bohnen, 250 g")
+    }
+
     // MARK: - Field by field
 
     func testACoffeeWithANameAndMakerGetsNeitherOfTheShops() throws {
@@ -496,6 +552,79 @@ final class DealBagAddTests: XCTestCase {
         XCTAssertEqual(plain.midY, box.minY + box.height * ShopFront.middle, accuracy: 0.001)
     }
 
+    func testTheBagsColourIsThePacksNotItsPrints() throws {
+        // A white pack, most of whose middle is a purple print.
+        let width = 600, height = 800
+        let pack = CGRect(x: 0.25, y: 0.15, width: 0.5, height: 0.75)
+        let printed = pack.insetBy(dx: 0.09, dy: 0.06)
+        let white = PackageRGB(r: 0.9, g: 0.9, b: 0.9), purple = PackageRGB(r: 0.55, g: 0.2, b: 0.45)
+        var picture = PixelImage(width: width, height: height)
+        for y in 0..<height {
+            for x in 0..<width {
+                let point = CGPoint(x: CGFloat(x) / CGFloat(width), y: CGFloat(y) / CGFloat(height))
+                picture.set(x, y, printed.contains(point) ? purple : pack.contains(point) ? white : Self.studio, alpha: 1)
+            }
+        }
+        let image = try XCTUnwrap(picture.cgImage)
+        let product = try XCTUnwrap(ShopFront.product(of: image))
+        let palette = ShopFront.palette(of: image, product: product)
+        XCTAssertLessThan(try XCTUnwrap(palette.first?.colour).distance(white), 0.03)
+        XCTAssertLessThan(try XCTUnwrap(PackageColours.accent(of: palette)).distance(purple), 0.05)
+    }
+
+    func testTheLabelGrowsSoThatNoLargeLineIsCut() {
+        let box = CGRect(x: 0.2, y: 0.1, width: 0.6, height: 0.8)
+        func window(_ words: [CGRect]) -> CGRect {
+            ShopFront.window(in: box, words: words, aspect: 1.2, pictureAspect: 0.75)
+        }
+        let plain = window([])
+        // A name wider than the label.
+        let wide = CGRect(x: 0.23, y: 0.4, width: 0.54, height: 0.06)
+        XCTAssertTrue(window([wide]).contains(wide), "\(window([wide]))")
+        XCTAssertGreaterThan(window([wide]).width, plain.width)
+        XCTAssertTrue(box.insetBy(dx: -0.001, dy: -0.001).contains(window([wide])))
+        // A title below the brand that the label would cut through.
+        let brand = CGRect(x: 0.35, y: 0.3, width: 0.3, height: 0.08)
+        let title = CGRect(x: 0.3, y: 0.5, width: 0.4, height: 0.06)
+        let both = window([brand, title])
+        XCTAssertTrue(both.contains(brand) && both.contains(title), "\(both)")
+        XCTAssertTrue(box.insetBy(dx: -0.001, dy: -0.001).contains(both))
+        XCTAssertEqual(both.width / both.height, 1.2, accuracy: 0.001)
+        // Small print does not make it grow.
+        let small = CGRect(x: 0.23, y: 0.53, width: 0.54, height: 0.02)
+        XCTAssertEqual(window([brand, small]).width, window([brand]).width, accuracy: 0.001)
+    }
+
+    /// A line that reaches past the product, with a union a rounding step short of its end, once looped for ever.
+    func testALineReachingPastTheProductDoesNotHangTheWindow() {
+        let box = CGRect(x: 0.08369840089051604, y: 0.2320830944937675, width: 0.8002531163745898, height: 0.5611074776794538)
+        let words = [
+            CGRect(x: 0.32213748989823904, y: 0.3724860683209498, width: 0.5951739076900259, height: 0.026259150210475427),
+            CGRect(x: 0.3945277067401681, y: 0.25155533719094586, width: 0.5388699515558775, height: 0.05976548251124231),
+        ]
+        let window = ShopFront.window(in: box, words: words, aspect: 1.1133987826828862, pictureAspect: 1.077780952039876)
+        XCTAssertTrue(box.insetBy(dx: -1e-9, dy: -1e-9).contains(window), "\(window)")
+    }
+
+    func testAFlatProductsLabelNeverLeavesIt() {
+        // Flatter than the label, with a line no window in it holds.
+        let box = CGRect(x: 0.1, y: 0.35, width: 0.8, height: 0.3)
+        let line = CGRect(x: 0.14, y: 0.46, width: 0.72, height: 0.06)
+        let window = ShopFront.window(in: box, words: [line], aspect: 1.2, pictureAspect: 0.75)
+        XCTAssertTrue(box.insetBy(dx: -0.001, dy: -0.001).contains(window), "\(window)")
+        XCTAssertEqual(window.width / window.height, 1.2, accuracy: 0.001)
+    }
+
+    func testLinesThatNoLabelHoldsTogetherKeepTheTallestWhole() {
+        // A wide, flat label: the two lines of the block do not both fit in its height.
+        let box = CGRect(x: 0.2, y: 0.1, width: 0.6, height: 0.8)
+        let first = CGRect(x: 0.3, y: 0.4, width: 0.4, height: 0.09)
+        let second = CGRect(x: 0.3, y: 0.52, width: 0.4, height: 0.085)
+        let window = ShopFront.window(in: box, words: [first, second], aspect: 4, pictureAspect: 0.75)
+        XCTAssertTrue(window.insetBy(dx: -0.001, dy: -0.001).contains(first), "\(window)")
+        XCTAssertTrue(box.insetBy(dx: -0.001, dy: -0.001).contains(window))
+    }
+
     func testAPictureWithoutAnEvenBorderGivesItsCentre() throws {
         let lifestyle = try XCTUnwrap(BagLookFixtures.image(
             rect: CGRect(x: 0, y: 0, width: 0.5, height: 1), colour: BagLookFixtures.blue, band: nil, background: BagLookFixtures.red
@@ -616,9 +745,9 @@ final class DealBagAddTests: XCTestCase {
         await DealBagPictureKeeper.keep(fill(), forShelfEntry: id, in: store) { _ in shop }
         let file = try XCTUnwrap(store.bagShopPictureFile(ofShelfEntry: id))
         let key = BagLookSource.key(of: .shop(file), ownData: try Data(contentsOf: file))
-        XCTAssertTrue(key.hasPrefix("shop:v3:"))
+        XCTAssertTrue(key.hasPrefix("shop:v4:"))
         // What the earlier build kept: the same photo under the old key, without a front.
-        looks.write(BagLookRecord(source: key.replacingOccurrences(of: "shop:v3:", with: "shop:v2:")), for: id)
+        looks.write(BagLookRecord(source: key.replacingOccurrences(of: "shop:v4:", with: "shop:v3:")), for: id)
 
         await refresh(store.bagLookLibrary, id, client: nil)
         XCTAssertNotNil(store.bagLookLibrary.look(of: id)?.label)

@@ -30884,6 +30884,78 @@
           }
         }
       }
+    },
+    "whats_new.r106.line1" : {
+      "comment" : "What's new, release 106.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legst du eine Packung aus den Deals ins Regal, bekommt sie einen kürzeren Namen ohne Gewicht und Mahlgrad."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A bag you add from the deals now gets a shorter name, without weight or grind."
+          }
+        }
+      }
+    },
+    "whats_new.r106.line2" : {
+      "comment" : "What's new, release 106.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Packungen, die schon in deinem Regal stehen, behalten ihren Namen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bags already on your shelf keep their names."
+          }
+        }
+      }
+    },
+    "whats_new.r106.line3" : {
+      "comment" : "What's new, release 106.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf „Start“ steht über den Packungen wieder „Deals“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bags on Home have their “Deals” heading again."
+          }
+        }
+      }
+    },
+    "whats_new.r106.line4" : {
+      "comment" : "What's new, release 106.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Packungen aus den Deals treffen Farbe und Schriftzug der echten Packung jetzt besser."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bags from the deals now match the real bag’s colour and lettering better."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
