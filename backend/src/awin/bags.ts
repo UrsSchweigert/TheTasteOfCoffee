@@ -1,5 +1,5 @@
 // The bags of the deals (ADR 0122 points 1, 3, 4 and 9), after the deals were
-// written: feed key, feed, choice, picture copies, one write of the whole bag
+// written: feed key, feed, the offered coffees (ADR 0127 point 2), choice, picture copies, one write of the whole bag
 // list, then the copies no longer listed are deleted. A failed step throws and
 // keeps the last bag list, which the readers drop after 72 hours. Log lines
 // hold fixed words, deal ids and counts: never the key, an address, a name or a
@@ -9,6 +9,8 @@ import { newUlid } from '../ids/ulid.ts';
 import type { Fetch } from '../openfoodfacts/fetching.ts';
 import type { AwinBag, AwinBagStore } from '../repository/awin-bag-store.ts';
 import type { AwinDealStore } from '../repository/awin-deal-store.ts';
+import type { AwinOfferStore } from '../repository/awin-offer-store.ts';
+import { offeredCoffees } from './coffees.ts';
 import { parseFeedId, parsePictureHosts } from './config.ts';
 import type { AwinMerchants } from './config.ts';
 import { readCsv } from './csv.ts';
@@ -38,6 +40,7 @@ export interface AwinFeedSettings {
   readonly fetch: Fetch;
   readonly removals: Pick<AwinDealStore, 'readRemoved'>;
   readonly bags: Pick<AwinBagStore, 'read' | 'write'>;
+  readonly offers: Pick<AwinOfferStore, 'write'>;
   readonly pictures: AwinPictureStore | undefined;
   readonly log: (line: object) => void;
   readonly newId?: () => string;
@@ -89,7 +92,18 @@ export function awinFeedStep(settings: AwinFeedSettings): AwinFeedStep {
     const rows = readCsv(text, FEED_COLUMNS, OPTIONAL_FEED_COLUMNS);
     const products = rows.flatMap((row) => productFromRow(row, { merchants, pictureHosts, publisherId }) ?? []);
     const shared = sharedBarcodes(rows);
-    const chosen = chooseBags(runningDeals(deals, removed, merchants, now), products);
+    const running = runningDeals(deals, removed, merchants, now);
+    // Before the pictures: a run that stops at a copy has still replaced the list.
+    // A failed list does not stop the bags; the run fails after them.
+    let offersFailed = false;
+    try {
+      const offered = await settings.offers.write({ scannedAt: now, coffees: offeredCoffees(running, products, shared) });
+      settings.log({ operation: 'awin-offers', outcome: 'done', coffees: offered.coffees, bytes: offered.bytes });
+    } catch {
+      offersFailed = true;
+      settings.log({ operation: 'awin-offers', outcome: 'failed' });
+    }
+    const chosen = chooseBags(running, products);
 
     const previous = await stored(settings.bags.read());
     // An unchanged address keeps its copy.
@@ -164,5 +178,6 @@ export function awinFeedStep(settings: AwinFeedSettings): AwinFeedStep {
       pictures_deleted: retired.length - kept.length,
     });
     if (kept.length > 0) throw new AwinScanError('picture_delete');
+    if (offersFailed) throw new AwinScanError('offer_store');
   };
 }

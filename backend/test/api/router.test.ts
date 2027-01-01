@@ -92,6 +92,7 @@ describe('routes', () => {
       '/lists',
       '/lists/{list_id}',
       '/offers/status',
+      '/offers/coffees',
       '/deals',
       '/deals/pictures/{image_id}',
       '/go/{placement_id}',
@@ -101,7 +102,7 @@ describe('routes', () => {
       }
     }
     expect(served).toEqual(expected.sort());
-    expect(served).toHaveLength(62);
+    expect(served).toHaveLength(63);
     for (const path of CONTRACT_ONLY_PATHS) expect(contract.paths).toHaveProperty([path]);
     expect(Object.keys(contract.paths).filter((path) => path !== '/health' && !CONTRACT_ONLY_PATHS.includes(path)).sort()).toEqual(
       [...new Set([...ROUTES, ...PUBLIC_ROUTES].map((route) => route.segments.join('/')))].sort(),

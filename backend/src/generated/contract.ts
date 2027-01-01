@@ -73,6 +73,22 @@ export const OffersStatusSchema = z.strictObject({
 });
 export type OffersStatus = z.infer<typeof OffersStatusSchema>;
 
+export const OfferShopSchema = z.enum(['roastmarket']);
+export type OfferShop = z.infer<typeof OfferShopSchema>;
+
+export const OfferCoffeeSchema = z.strictObject({
+  barcode: BarcodeSchema,
+  placement_id: PlacementIdSchema,
+  shop: OfferShopSchema,
+  deal_id: PlacementIdSchema.optional(),
+});
+export type OfferCoffee = z.infer<typeof OfferCoffeeSchema>;
+
+export const OfferCoffeesSchema = z.strictObject({
+  coffees: z.array(OfferCoffeeSchema).max(5000),
+});
+export type OfferCoffees = z.infer<typeof OfferCoffeesSchema>;
+
 export const DealShopNameSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 40, { error: 'Too long' });
 export type DealShopName = z.infer<typeof DealShopNameSchema>;
 
@@ -1438,6 +1454,9 @@ export const componentSchemas = {
   Offer: OfferSchema,
   BeanOffers: BeanOffersSchema,
   OffersStatus: OffersStatusSchema,
+  OfferShop: OfferShopSchema,
+  OfferCoffee: OfferCoffeeSchema,
+  OfferCoffees: OfferCoffeesSchema,
   DealShopName: DealShopNameSchema,
   DealTitle: DealTitleSchema,
   DealShortText: DealShortTextSchema,

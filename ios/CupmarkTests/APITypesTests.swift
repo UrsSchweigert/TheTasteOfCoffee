@@ -437,6 +437,10 @@ final class APITypesTests: XCTestCase {
         )
         let dealPlain = API.Deal(placementId: "roaster_two", offerKind: .partnerLink, shopName: "Other shop", title: "Other deal", shortText: "Other text.")
         let deals = API.Deals(deals: [dealFull, dealPlain])
+        // The offer for one coffee (ADR 0127): one entry with a deal, one without.
+        let offerCoffee = API.OfferCoffee(barcode: "4006381333931", placementId: "awino_1", shop: .roastmarket, dealId: "awin_1")
+        let offerCoffeePlain = API.OfferCoffee(barcode: "4006381333948", placementId: "awino_2", shop: .roastmarket)
+        let offerCoffees = API.OfferCoffees(coffees: [offerCoffee, offerCoffeePlain])
         // Editorial lists (ADR 0081): a page with a cursor and the coffees of one list.
         let editorialList = API.EditorialList(listId: id(9), title: "Example list", blurb: "Example blurb.", coffeeTotal: 12, free: true, editorial: true)
         let editorialListPage = API.EditorialListPage(items: [editorialList], nextCursor: "page_8")
@@ -540,6 +544,9 @@ final class APITypesTests: XCTestCase {
         all.append(offerWithCode)
         all.append(offerPlain)
         all.append(offersStatus)
+        all.append(offerCoffee)
+        all.append(offerCoffeePlain)
+        all.append(offerCoffees)
         all.append(editorialList)
         all.append(editorialListPage)
         all.append(editorialListCoffees)
@@ -676,6 +683,7 @@ final class APITypesTests: XCTestCase {
             API.MethodOverall.self, API.Community.self, API.RankingItem.self, API.RankingPage.self,
             API.ShelfCommunityItem.self, API.ShelfCommunity.self,
             API.Offer.self, API.BeanOffers.self, API.OffersStatus.self,
+            API.OfferCoffee.self, API.OfferCoffees.self,
             API.DealBag.self, API.Deal.self, API.Deals.self,
             API.EditorialList.self, API.EditorialListPage.self, API.EditorialListCoffees.self,
             API.RatioRange.self, API.TemperatureRange.self, API.GrindRange.self, API.BrewTimeRange.self, API.TopRecipes.self,

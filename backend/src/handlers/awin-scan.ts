@@ -25,6 +25,7 @@ import { OFFERS_SWITCH_PARAMETER_ENV, offersSwitchReading } from '../coffeedb/sw
 import { awinPictureStore } from '../images/awin-picture-store.ts';
 import { AwinBagStore } from '../repository/awin-bag-store.ts';
 import { AwinDealStore } from '../repository/awin-deal-store.ts';
+import { AwinOfferStore } from '../repository/awin-offer-store.ts';
 
 const TABLE_NAME_VARIABLE = 'TABLE_NAME';
 
@@ -64,6 +65,7 @@ export async function handler(): Promise<AwinScanLogLine> {
       fetch: request,
       removals: store,
       bags: new AwinBagStore(table),
+      offers: new AwinOfferStore(table),
       pictures: awinPictureStore(process.env.PHOTO_BUCKET, new S3Client({})),
       log,
     }),

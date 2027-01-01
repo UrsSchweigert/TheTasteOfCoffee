@@ -1977,7 +1977,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - Tests: pure model tests (default off, availability false hides the row, the ask-once and 90-day rules with a fake clock, switching off clears state); a UI test with the launch argument that fakes the server's status; strings en and de through the catalogue; no network call to the offers route while the setting is off (fake client test).
 
 ### M12-T13 iOS: the labelled offer card and the coffee page
-- status: blocked (parked 2026-12-29, ADR 0121: Awin fills only the Deals list and nobody types offers, so one coffee has no offer; unparks only by an owner decision on another source)
+- status: dropped (2027-01-01, ADR 0127: the offer for one coffee is built as M12-T105 to T107, the bag screen only; no card on the coffee page)
 - owner: ios-engineer
 - batch: ios-offers
 - depends: M12-T12, M7-T91 (done), M4-T28 (done)
@@ -1991,7 +1991,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - Tests: model tests (every visibility rule above), snapshot-free UI test with a faked offer: the tag is inside the card; tapping "Open shop" asks the URL opener with the expected URL; with the setting off no card exists.
 
 ### M12-T14 iOS: the offer card on the bag screen
-- status: blocked (parked with M12-T13, ADR 0121)
+- status: dropped (2027-01-01, ADR 0127: replaced by M12-T107)
 - owner: ios-engineer
 - batch: ios-offers
 - depends: M12-T13

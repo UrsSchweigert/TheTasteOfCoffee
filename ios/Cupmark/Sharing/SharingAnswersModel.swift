@@ -119,6 +119,9 @@ final class SharingAnswersModel {
             let stored: Bool
             if item == .offers {
                 stored = try store.setOffersAnswer(value, version: ConsentTextVersion.current)
+                if stored, !value {
+                    OfferCoffeesList.shared.forget()
+                }
             } else {
                 var next = answers
                 switch item {

@@ -46,6 +46,7 @@ function setup(change: (world: World) => void = () => undefined, overrides: Part
       readRemoved: () => Promise.resolve(world.removed),
     },
     bags: { read: () => Promise.resolve({ scannedAt: NOW, bags: [], retiredImageIds: [] }) },
+    coffees: { read: () => Promise.resolve({ scannedAt: NOW, coffees: [] }) },
     merchants: MERCHANTS,
     counter: {
       countRedirect: (id, cap) => {

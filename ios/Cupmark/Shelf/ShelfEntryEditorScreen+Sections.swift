@@ -58,6 +58,10 @@ extension ShelfEntryEditorScreen {
                 if model.canEditAttributes {
                     ShelfEntryCharacteristicsSection(model: model, vocabulary: vocabulary, language: language, startsOpen: true)
                 }
+                // "Buy again" (ADR 0127): nothing and no space without an offer.
+                if offersState == .on, let offer = bagOffer.offer {
+                    bagOfferSection(offer)
+                }
                 // The coffee picked from CoffeeDB and its roaster, with the credits (M7-T16).
                 CatalogueRecordSection(record: catalogueRecord)
                 // The recipes, one tap from a brew once open (M2-T27).
@@ -116,6 +120,18 @@ extension ShelfEntryEditorScreen {
             }
             ShelfEntryBagSection(model: model, vocabulary: vocabulary, language: language)
         }
+    }
+
+    /// The card's button opens the server's redirect in Safari; no placement event is recorded (ADR 0127 point 6).
+    func bagOfferSection(_ offer: BagOffer) -> some View {
+        Section {
+            BagOfferCard(offer: offer, locale: locale) {
+                if let url = DealsListModel.shopURL(placement: offer.coffee.placementId, baseURL: apiClient?.baseURL) {
+                    openURL(url)
+                }
+            }
+        }
+        .surfaceRow()
     }
 
     /// "Report a problem with this entry" of a curated coffee: opens the feedback screen with the topic `problem` and a

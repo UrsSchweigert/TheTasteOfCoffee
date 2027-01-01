@@ -765,7 +765,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::SQS::QueuePolicy': 2,
         'AWS::Lambda::EventSourceMapping': 1,
       });
-      expect(API_ROUTES).toHaveLength(63);
+      expect(API_ROUTES).toHaveLength(64);
     });
 
     it('runs the lookup outside any VPC (no NAT gateway; the outbound host is documented only)', () => {

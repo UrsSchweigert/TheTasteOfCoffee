@@ -163,7 +163,7 @@ describe('the removal of a deal', () => {
     await w.scan([1000001, 1000002]);
     const app = harness({
       now: () => NOW,
-      offers: { switchOn: () => Promise.resolve(true), deals: w.deals, bags: { read: () => Promise.resolve({ scannedAt: NOW, bags: [], retiredImageIds: [] }) }, merchants: MERCHANTS, counter: { countRedirect: () => Promise.resolve() }, dailyCap: 10 },
+      offers: { switchOn: () => Promise.resolve(true), deals: w.deals, bags: { read: () => Promise.resolve({ scannedAt: NOW, bags: [], retiredImageIds: [] }) }, coffees: { read: () => Promise.resolve({ scannedAt: NOW, coffees: [] }) }, merchants: MERCHANTS, counter: { countRedirect: () => Promise.resolve() }, dailyCap: 10 },
     });
     const shown = async (): Promise<string[]> => DealsSchema.parse((await app.call('GET', '/deals')).body).deals.map((deal) => deal.placement_id);
     const go = async (): Promise<number> => (await app.call('GET', `/go/${ONE}`, { sub: null })).status;

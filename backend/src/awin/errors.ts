@@ -16,6 +16,7 @@ export type AwinScanFailure =
   | 'status'
   | 'bad_body'
   | 'store'
+  | 'offer_store'
   | 'feed_id'
   | 'picture_hosts'
   | 'photo_bucket'

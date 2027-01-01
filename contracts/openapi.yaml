@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.61.0
+  version: 0.62.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). Since 0.47.0 (ADR 0109, the tenth free-text
     exception) the question of CoachBrewStepRequest is the one more typed request text, marked
@@ -382,8 +382,10 @@ paths:
       description: >-
         Since 0.48.0 (M12-T5, ADR 0081; 0.59.0, ADR 0121). Free; the token
         only rate-limits. Two booleans, both false while the server's offers
-        switch is off for the stage. available says whether an offer for one
-        coffee exists; that has no source today (parked, ADR 0121).
+        switch is off for the stage. available says whether GET
+        /beans/{bean_id}/offers has an offer; that has no source (parked), and
+        it says nothing about GET /offers/coffees (ADR 0127), which the app
+        reads without asking here.
         deals_available is true only when GET /deals would answer at least one
         deal. The answer says nothing about which or how many. The app asks at
         most once a day. A request for an offer for a bean still waits for the
@@ -440,6 +442,37 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /offers/coffees:
+    get:
+      operationId: listOfferCoffees
+      summary: The barcodes of the coffees a listed shop sells, for the offer on a person's own bag (ADR 0127).
+      description: >-
+        Since 0.62.0 (M12-T105, ADR 0127). Authenticated, free; the token only
+        rate-limits, and the caller is neither read nor logged. No request
+        field: the answer is the same for everyone and the server never learns
+        which coffees a person has. The app matches the barcodes of its own
+        bags on the phone, by barcode only, never by a name. One entry per
+        barcode that exactly one product in stock of a listed shop carries, from
+        a list at most 72 hours old, made by the daily Awin scan. An entry has
+        no product name, brand, price, picture or link: the shop is a closed
+        id, deal_id names a deal of GET /deals that applies to the product (for
+        its title and code), and placement_id is opened through GET
+        /go/{placement_id}. The list is empty when the server's offers switch is
+        off. The app shows an offer only to a signed-in person who switched
+        offers on, labelled Werbung; no aggregate, ranking, rating or search
+        result reads this list.
+      responses:
+        '200':
+          description: The list, empty when nothing applies.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferCoffees'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -2407,7 +2440,8 @@ paths:
         bearer token, so no user id can reach it (invariant 3 by
         construction). The path names only the placement id that GET /deals or
         the offers answer gave, or a bag of a deal in GET /deals
-        (awinp_<digits>, since 0.60.0). A current placement with the offers switch on
+        (awinp_<digits>, since 0.60.0), or an entry of GET /offers/coffees
+        (awino_<digits>, since 0.62.0). A current placement with the offers switch on
         answers 302 with a Location header (always https, built or registered
         on the server and checked against its host allow-list, never from the
         request) and no body, and adds one to the anonymous counter of
@@ -2420,7 +2454,12 @@ paths:
         the host check again; the Location is the Awin link the server built
         to that product, and the tap counts opened_in_store on the deal's
         counter, under the same daily cap. A removed deal's bags answer 404 at
-        the next request. Every other case, an unknown or inactive
+        the next request. For a coffee of GET /offers/coffees (awino_<digits>,
+        ADR 0127) current means it is on a list at most 72 hours old and its
+        product address passes the host check again; the Location is the Awin
+        link the server built to that product, and the tap counts
+        opened_in_store on the one counter awin_offers, under the same daily
+        cap. Every other case, an unknown or inactive
         placement, an ended or removed deal, an old list, an unlisted host,
         the switch off, a malformed id, answers 404 with no body and writes
         nothing. The route sets no cookie (no Set-Cookie header), takes no
@@ -3334,8 +3373,9 @@ components:
     PlacementId:
       description: >-
         A placement id (lowercase snake_case): one the operator registers,
-        awin_<promotion id> for a deal of the Awin scan (ADR 0121), or
-        awinp_<product id> for a bag of a deal (ADR 0122).
+        awin_<promotion id> for a deal of the Awin scan (ADR 0121),
+        awinp_<product id> for a bag of a deal (ADR 0122), or awino_<product
+        id> for a coffee of GET /offers/coffees (ADR 0127).
       type: string
       pattern: '^[a-z][a-z0-9_]{2,39}$'
 
@@ -3429,6 +3469,49 @@ components:
         deals_available:
           description: True only when the switch is on and at least one deal is current (ADR 0121).
           type: boolean
+
+    OfferShop:
+      description: >-
+        A shop whose product list the server reads (ADR 0127), a closed list of
+        the protocol and no text: the app shows its name from its own string
+        catalogue. A new merchant is a contract change.
+      type: string
+      enum: [roastmarket]
+      x-api-enum: offer_shop
+
+    OfferCoffee:
+      description: >-
+        One coffee a listed shop sells (ADR 0127). barcode is the product
+        feed's `ean` as DealBag.barcode. placement_id (awino_<the feed's product
+        id>) is opened through GET /go/{placement_id}; it is never sent to POST
+        /placement_events. deal_id is the placement id (awin_<promotion id>) of
+        a deal of GET /deals whose title names the product's brand, left out
+        when none does. No name, brand, price, picture, link, count or ranking
+        field.
+      type: object
+      additionalProperties: false
+      required: [barcode, placement_id, shop]
+      properties:
+        barcode:
+          $ref: '#/components/schemas/Barcode'
+        placement_id:
+          $ref: '#/components/schemas/PlacementId'
+        shop:
+          $ref: '#/components/schemas/OfferShop'
+        deal_id:
+          $ref: '#/components/schemas/PlacementId'
+
+    OfferCoffees:
+      description: The coffees the listed shops sell, one entry per barcode, an empty list when nothing applies.
+      type: object
+      additionalProperties: false
+      required: [coffees]
+      properties:
+        coffees:
+          type: array
+          maxItems: 5000
+          items:
+            $ref: '#/components/schemas/OfferCoffee'
 
     DealShopName:
       description: >-

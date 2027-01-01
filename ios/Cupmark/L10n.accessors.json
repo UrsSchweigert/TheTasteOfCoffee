@@ -56,6 +56,8 @@
   {"key":"deals.bag.saving %@","name":"dealsBagSaving","kind":"function","params":"_ percent: String","args":["percent"]},
   {"key":"deals.bag.saving.spoken %@","name":"dealsBagSavingSpoken","kind":"function","params":"_ percent: String","args":["percent"]},
   {"key":"deals.row.spoken","name":"dealsRowSpoken","kind":"string"},
+  {"key":"offers.buy_again_at %@","name":"offersBuyAgainAt","kind":"function","params":"_ shop: String","args":["shop"]},
+  {"key":"offers.shop.roastmarket","name":"offersShopRoastmarket","kind":"string"},
   {"key":"deals.valid_until %@","name":"dealsValidUntil","kind":"function","params":"_ day: String","args":["day"]},
   {"key":"explore.coffee_fallback","name":"exploreCoffeeFallback","kind":"string"},
   {"key":"explore.level_share %@ %@","name":"exploreLevelShare","kind":"function","params":"_ level: String, _ share: String, bundle: Bundle = .main","args":["level","share"]},

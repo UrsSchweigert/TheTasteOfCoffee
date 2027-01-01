@@ -469,7 +469,7 @@ test('the redirect target and the deal texts appear in no request and no other r
 
 test('the README names 0.49.0, GET /deals, deals_available and the Awin deals of 0.59.0', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  for (const needle of ['0.49.0', '/deals', 'deals_available', 'DealShopName', '0.59.0', '0.22.0', 'audit/v11', 'x-free-text-from: awin', 'deal_removed', '0.60.0', 'DealBag', '/deals/pictures/{image_id}', '0.61.0']) assert.ok(readme.includes(needle), needle);
+  for (const needle of ['0.49.0', '/deals', 'deals_available', 'DealShopName', '0.59.0', '0.22.0', 'audit/v11', 'x-free-text-from: awin', 'deal_removed', '0.60.0', 'DealBag', '/deals/pictures/{image_id}', '0.61.0', '0.62.0']) assert.ok(readme.includes(needle), needle);
 });
 
 // ---- Editorial lists (M12-T30, ADR 0081, ADR 0084; openapi.yaml 0.50.0) ----
@@ -561,4 +561,28 @@ test('the register lists the list texts in both contracts and the README names l
   }
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   for (const needle of ['0.50.0', '0.16.0', '/lists', 'audit/v8', 'editorial_list_published', 'ListTitle']) assert.ok(readme.includes(needle), needle);
+});
+
+// ---- The offer for one coffee (M12-T105, ADR 0127; openapi.yaml 0.62.0) ----
+
+test('GET /offers/coffees: authenticated, free, no input, so no coffee of a person reaches the server', () => {
+  const op = app.paths['/offers/coffees'].get;
+  assert.equal(op.operationId, 'listOfferCoffees');
+  assert.equal(op.security, undefined);
+  assert.equal(op.parameters, undefined);
+  assert.equal(op.requestBody, undefined);
+  assert.equal(op['x-cupmark-entitlement'], undefined);
+  assert.deepEqual(Object.keys(op.responses).sort(), ['200', '401', '429']);
+  assert.equal(op.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/OfferCoffees');
+});
+
+test('an offer coffee is barcode, placement id, closed shop id and an optional deal id, with no text and no price', () => {
+  const entry = { barcode: '4006381333931', placement_id: 'awino_123', shop: 'roastmarket', deal_id: 'awin_45' };
+  assert.deepEqual(validate('OfferCoffees', { coffees: [entry] }), []);
+  assert.deepEqual(validate('OfferCoffee', { barcode: entry.barcode, placement_id: entry.placement_id, shop: entry.shop }), []);
+  assert.notDeepEqual(validate('OfferCoffee', { ...entry, shop: 'amazon' }), []);
+  assert.notDeepEqual(validate('OfferCoffee', { ...entry, barcode: 'abc' }), []);
+  assert.notDeepEqual(validate('OfferCoffee', { ...entry, product_name: 'x' }), []);
+  assert.deepEqual(Object.keys(schemas().OfferCoffee.properties), ['barcode', 'placement_id', 'shop', 'deal_id']);
+  assert.equal(schemas().OfferCoffees.properties.coffees.maxItems, 5000);
 });

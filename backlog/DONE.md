@@ -10692,3 +10692,37 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - acceptance:
   - A feed product whose name has a whole word for pads, capsules, instant coffee or drip-coffee bags is no candidate; tins and words that only contain the letters stay (tests).
   - Other products take the places; a published bag of such a product and its picture copy go at the next scan (tests).
+
+### M12-T105 Contract: the offer for one coffee
+- status: done (2027-01-01; contract 0.62.0)
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M12-T97
+- implements: ADR 0127
+- acceptance:
+  - `GET /offers/coffees`, `OfferCoffee`, `OfferCoffees`, the API enum `offer_shop` and the `awino_` placement ids are in `contracts/openapi.yaml`; no string without enum or pattern; generated backend and Swift types match; contract tests and `scripts/check-no-free-text.sh` pass.
+
+### M12-T106 Backend and infra: the offer list and its redirect
+- status: done (2027-01-01: built and reviewed; full UI run pending; not deployed, the dev deploy and one scan by the lead are open)
+- owner: backend-engineer, infra-engineer for the route
+- batch: alone (backend)
+- depends: M12-T105
+- implements: ADR 0127 points 2, 3, 4 and 6
+- acceptance:
+  - The scan writes `AWIN_DEALS` / `OFFERS` from the feed it already reads, before the pictures: only lines that pass the bag filter, with a usable `ean` that no other product shares, of a merchant with a shop id (16916 is `roastmarket`); link and `deal_id` by ADR 0127 point 2; gzip; at most 5,000. Tests for the shared barcode, the pads filter, a brand with and without a deal, more coffees than the bag caps, and an item under 400 KB at 5,000 entries.
+  - `GET /offers/coffees` answers only with the switch on (off: empty, no read), from a list at most 72 hours old, with `deal_id` only for a deal served now (removed and ended ones left out); never the link; the user is not read.
+  - `GET /go/awino_<id>` redirects after the host check, counts on `awin_offers` under the daily cap, else 404 with no write; `GET /admin/placement_counters?placement_id=awin_offers` reads the count. `GET /offers/status` is unchanged.
+  - The route is in the route table and in `infra/src/routes.ts`, and removed from the "contract only" lists of the backend and infra tests; no new resource and no wider grant than needed (tests). No aggregate or ranking module imports the new code. `npm test` in both and `cdk synth` pass.
+  - Dev deploy and one scan (lead, ADR 0054): the item's size and the number of coffees are noted here.
+
+### M12-T107 iOS: the "Buy again" card on the bag screen
+- status: done (2027-01-01: built and reviewed; full UI run pending; phone check by the owner)
+- owner: ios-engineer
+- batch: alone (iOS; can be built against fakes before M12-T106 is deployed)
+- depends: M12-T105
+- implements: ADR 0127 points 1, 3 and 5; ADR 0113
+- acceptance:
+  - The card is on the person's own bag screen (finished bags too) only when signed in, `OffersState` is `.on` (not `.asBefore`) and the bag's 13-digit barcode equals a list entry's; never by name; otherwise nothing is drawn and no space is kept. Not on the shelf, a list, Explore, search or a widget. Also in local-only mode.
+  - `offerCard(.placement)` with "Werbung", the commission note, "Buy again at Roastmarket" (de "Bei Roastmarket nachkaufen"; the name from the string catalogue by the `shop` id), opening `/go/<placement_id>` with `openURL` in Safari. With a `deal_id` that `GET /deals` answers and whose day has not passed: title, code with "Copy code", "Valid until". No price, picture or product name; no placement events.
+  - `GET /offers/coffees` is not requested while the conditions (switch, sign-in) do not hold or for a bag without a barcode; at most once a UTC day; kept outside the store, dropped when offers are switched off and with the account's local data; an error shows no card.
+  - Tests: every visibility rule with a fake client, the request counts, the URL opened; one UI test with a faked list; VoiceOver reads "Werbung" first; Dynamic Type; strings en and de; a What's new entry; `scripts/offer-card-label.test.mjs` passes; no existing UI test needs an edit. Mac: unit tests, the changed UI test and the smoke set.

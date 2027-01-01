@@ -86,6 +86,12 @@ struct ShelfEntryEditorScreen: View {
     @Environment(\.coffeeDBProvider) var coffeeDBProvider
     /// The shop's name and maker of a bag added from a deal (ADR 0124); nil for every other add.
     @Environment(\.dealBagFill) var dealBagFill
+    /// "Buy again" of a stored bag (ADR 0127).
+    @State var bagOffer = BagOfferModel()
+    /// The offers answer as the store holds it, read when the screen appears and on each save.
+    @State var offersState = OffersState.off
+    @Environment(SyncHost.self) var sync: SyncHost?
+    @Environment(\.openURL) var openURL
 
     init(
         store: AccountStore,
@@ -203,6 +209,7 @@ struct ShelfEntryEditorScreen: View {
             photos?.reload()
             ownPhoto?.reload()
             refreshLook()
+            readOffersState()
         }
         // A bag's own photo is written after the bag was saved, off the main actor (M2-T129), and taken or removed
         // on its screen (M2-T166).
@@ -240,6 +247,13 @@ struct ShelfEntryEditorScreen: View {
             photos?.reload()
             readCamera()
             refreshLook()
+            readOffersState()
+        }
+        .task(id: bagOfferKey) {
+            guard !model.isAdding else {
+                return
+            }
+            await bagOffer.load(barcode: bagBarcode, state: offersState, isSignedIn: sync?.account != nil, reader: apiClient)
         }
         // The bean's community numbers (M4-T23), for a stored bag only: asked of the server, kept for the session,
         // hidden while offline or on a failed read. Again when the entitlement changes (a purchase).
@@ -261,6 +275,22 @@ struct ShelfEntryEditorScreen: View {
     }
 
     // MARK: - Bindings and actions
+
+    func readOffersState() {
+        offersState = OffersState(try? model.store.profile())
+    }
+
+    /// The barcode of a stored bag's coffee; nil while adding.
+    var bagBarcode: String? {
+        guard case .edit(let localID) = model.mode else {
+            return nil
+        }
+        return (try? model.store.shelfEntry(localID: localID))?.bean?.barcode
+    }
+
+    private var bagOfferKey: String {
+        "\(bagBarcode ?? "")#\(offersState)#\(sync?.account != nil)"
+    }
 
     /// The brew form of a stored entry that still exists; nil while adding (M2-T19).
     var brewRoute: BrewRoute? {

@@ -842,7 +842,10 @@ enum L10n {
     static func noteTooLong(_ over: String) -> String { String(localized: "note.too_long \(over)") }
     static var noteUpgrade: LocalizedStringKey { "note.upgrade" }
     static var noteValueNone: LocalizedStringKey { "note.value.none" }
+    static var offersBuyAgain: LocalizedStringKey { "offers.buy_again" }
+    static func offersBuyAgainAt(_ shop: String) -> String { String(localized: "offers.buy_again_at \(shop)") }
     static var offersLabelWerbung: LocalizedStringKey { "offers.label.werbung" }
+    static var offersShopRoastmarket: String { String(localized: "offers.shop.roastmarket") }
     static var onboardingChecking: LocalizedStringKey { "onboarding.checking" }
     static var onboardingConsentAgree: LocalizedStringKey { "onboarding.consent.agree" }
     static var onboardingConsentChangeLater: LocalizedStringKey { "onboarding.consent.change_later" }
@@ -1427,6 +1430,8 @@ enum L10n {
     static var whatsNewR106Line2: LocalizedStringKey { "whats_new.r106.line2" }
     static var whatsNewR106Line3: LocalizedStringKey { "whats_new.r106.line3" }
     static var whatsNewR106Line4: LocalizedStringKey { "whats_new.r106.line4" }
+    static var whatsNewR107Line1: LocalizedStringKey { "whats_new.r107.line1" }
+    static var whatsNewR107Line2: LocalizedStringKey { "whats_new.r107.line2" }
     static var whatsNewR11Line1: LocalizedStringKey { "whats_new.r11.line1" }
     static var whatsNewR11Line2: LocalizedStringKey { "whats_new.r11.line2" }
     static var whatsNewR12Line1: LocalizedStringKey { "whats_new.r12.line1" }

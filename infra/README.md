@@ -258,7 +258,7 @@ The coach session review is removed (ADR 0117): no route, switch, parameter or g
 | admin-read | read actions | `AWIN_DEALS*` added to its `LeadingKeys` |
 | admin-write | `dynamodb:GetItem`, `dynamodb:PutItem` | `LeadingKeys` `AWIN_DEALS` |
 
-The app API serves `GET /offers/status`, `GET /deals` and `GET /deals/pictures/{image_id}` (stage throttle only) behind the authorizer and `GET /go/{placement_id}` without one, throttled on its own (dev 2 per second, burst 5; prod 5 and 10); the API has no access log. The admin API serves `GET /admin/deals` and the removal with its dry run.
+The app API serves `GET /offers/status`, `GET /offers/coffees` (ADR 0127), `GET /deals` and `GET /deals/pictures/{image_id}` (stage throttle only) behind the authorizer and `GET /go/{placement_id}` without one, throttled on its own (dev 2 per second, burst 5; prod 5 and 10); the API has no access log. The admin API serves `GET /admin/deals` and the removal with its dry run.
 
 **Owner, before this deploys:** apply `scripts/aws/apply-guardrails.sh` (dry run first, then `--apply`): the boundary gains the statement `DealBagPictureDeletes`; without it the scan's delete of an unlisted picture is refused and the run fails.
 
