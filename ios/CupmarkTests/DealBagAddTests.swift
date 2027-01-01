@@ -595,6 +595,17 @@ final class DealBagAddTests: XCTestCase {
         XCTAssertEqual(window([brand, small]).width, window([brand]).width, accuracy: 0.001)
     }
 
+    /// A line that reaches past the product, with a union a rounding step short of its end, once looped for ever.
+    func testALineReachingPastTheProductDoesNotHangTheWindow() {
+        let box = CGRect(x: 0.08369840089051604, y: 0.2320830944937675, width: 0.8002531163745898, height: 0.5611074776794538)
+        let words = [
+            CGRect(x: 0.32213748989823904, y: 0.3724860683209498, width: 0.5951739076900259, height: 0.026259150210475427),
+            CGRect(x: 0.3945277067401681, y: 0.25155533719094586, width: 0.5388699515558775, height: 0.05976548251124231),
+        ]
+        let window = ShopFront.window(in: box, words: words, aspect: 1.1133987826828862, pictureAspect: 1.077780952039876)
+        XCTAssertTrue(box.insetBy(dx: -1e-9, dy: -1e-9).contains(window), "\(window)")
+    }
+
     func testAFlatProductsLabelNeverLeavesIt() {
         // Flatter than the label, with a line no window in it holds.
         let box = CGRect(x: 0.1, y: 0.35, width: 0.8, height: 0.3)

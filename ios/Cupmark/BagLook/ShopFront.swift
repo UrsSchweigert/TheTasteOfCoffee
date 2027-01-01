@@ -138,11 +138,15 @@ enum ShopFront {
         // No window holds it: the widest one that stays on the product, also for a box flatter than the label.
         var window = placed(required, holding(required) ?? min(box.width, box.height * aspect))
         var grown = true
-        while grown {
+        // A line is taken once: a union can come out a rounding step short of a line's end, and a line reaching past
+        // the product is never held, so without this the same line would be taken for ever.
+        var taken = 0
+        while grown, taken < large.count {
             grown = false
             for line in large where window.intersects(line) && !window.insetBy(dx: -0.002, dy: -0.002).contains(line) {
                 let both = required.union(line)
-                if let wider = holding(both), !required.contains(line) {
+                if let wider = holding(both), !required.insetBy(dx: -1e-9, dy: -1e-9).contains(line) {
+                    taken += 1
                     required = both
                     window = placed(both, wider)
                     grown = true
