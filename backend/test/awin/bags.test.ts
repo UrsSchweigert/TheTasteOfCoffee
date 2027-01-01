@@ -189,6 +189,16 @@ describe('the feed step', () => {
     expect(stored[0]).not.toHaveProperty('barcode');
   });
 
+  it('takes a published bag of pads off at the next scan and deletes its picture copy', async () => {
+    const made = setup();
+    await made.run();
+    made.world.feed = () => feedAnswer(csv([row(1, 'Mille Soli'), row(2, 'Mille Soli', { product_name: 'SYNTHETIC-PRODUCT 2 18 Pads' })]));
+    await made.run();
+    expect((await made.bags.read()).bags.map((bag) => bag.placementId)).toEqual(['awinp_1']);
+    expect([...made.objects.keys()]).toEqual(['deals/01J00000000000000000000001.jpg']);
+    expect(made.deleted).toEqual(['deals/01J00000000000000000000002.jpg']);
+  });
+
   it('leaves a removed deal without bags and copies nothing', async () => {
     const made = setup();
     made.table.put({ pk: 'AWIN_DEALS', sk: 'REMOVED', type: 'awin_removed_deals', placement_ids: ['awin_1000001'] });
