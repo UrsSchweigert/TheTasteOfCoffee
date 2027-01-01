@@ -15,10 +15,11 @@ export const COFFEE_CATEGORIES: ReadonlySet<string> = new Set(['Retail Kaffee', 
 
 /**
  * Words in a product name that say it is not coffee for a bag or tin: pads,
- * capsules, instant coffee (owner, 2027-01-01). The feed's categories hold these
- * too, so only the name tells. Whole words only: "Padre" is no pad.
+ * capsules, instant coffee, drip-coffee bags (owner, 2027-01-01). The feed's categories hold these
+ * too, so only the name tells. Whole words only, the named compounds
+ * included: "Padre" is no pad.
  */
-const NOT_BAG_OR_TIN = /(?<![\p{L}\p{N}])(?:pads?|kapseln?|capsules?|e\.s\.e|instant|lösliche[mnrs]?|löslich|solubile)(?![\p{L}\p{N}])/iu;
+const NOT_BAG_OR_TIN = /(?<![\p{L}\p{N}])(?:(?:kaffee)?(?:pads?|kapseln?)|instant(?:kaffee|coffee)|drip[\s-]*(?:coffee|bags?)|capsules?|e\.s\.e|instant|lösliche[mnrs]?|löslich|solubile)(?![\p{L}\p{N}])/iu;
 
 /** The columns asked of the feed. */
 export const FEED_COLUMNS = [

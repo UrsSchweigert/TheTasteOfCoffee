@@ -169,6 +169,16 @@ describe('only coffee in a bag or tin (M12-T104)', () => {
     'SYNTHETIC LÖSLICH',
     'SYNTHETIC Löslicher Bohnenkaffee',
     'SYNTHETIC lo\u0308slich',
+    "Little's Maple Walnut Instantkaffee 50 g",
+    'SYNTHETIC Instantcoffee 100 g',
+    'SYNTHETIC Kaffeepads 36',
+    'SYNTHETIC Kaffeepad',
+    'SYNTHETIC Kaffeekapseln 10',
+    'SYNTHETIC Kaffeekapsel',
+    'Hannoversche Kaffeemanufaktur Drip Coffee Box 10 Port.',
+    'SYNTHETIC Drip Bag',
+    'SYNTHETIC drip bags 5 x 10 g',
+    'SYNTHETIC Drip-Bags',
   ])('leaves out %s', (name) => {
     expect(named(name)).toBeUndefined();
   });
@@ -181,6 +191,10 @@ describe('only coffee in a bag or tin (M12-T104)', () => {
     'SYNTHETIC Launchpad Espresso',
     'SYNTHETIC Rese. 250 g',
     'SYNTHETIC Solubilissimo',
+    'SYNTHETIC Espresso Milanese',
+    'SYNTHETIC Coloniese 1 kg',
+    'SYNTHETIC Drip Roast 250 g',
+    'SYNTHETIC Filterkaffee für Drip',
   ])('keeps %s', (name) => {
     expect(named(name)).toBeDefined();
   });

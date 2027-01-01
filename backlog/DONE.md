@@ -10668,5 +10668,5 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - depends: M12-T97
 - implements: ADR 0122 point 1 and its note of 2027-01-01 (owner, 2027-01-01)
 - acceptance:
-  - A feed product whose name has a whole word for pads, capsules or instant coffee is no candidate; tins and words that only contain the letters stay (tests).
+  - A feed product whose name has a whole word for pads, capsules, instant coffee or drip-coffee bags is no candidate; tins and words that only contain the letters stay (tests).
   - Other products take the places; a published bag of such a product and its picture copy go at the next scan (tests).
