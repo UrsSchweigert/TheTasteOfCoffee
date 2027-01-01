@@ -21,6 +21,8 @@ enum UITestLawyerPreview {
     /// `-CupmarkUITestSharingAnswers all|none`: the answers the seeded store of a screen shown on its own holds (the
     /// launches through `RootView` ask the person instead). Without it the store has no answer.
     static let answersArgument = "-CupmarkUITestSharingAnswers"
+    /// `-CupmarkUITestOffers on`: the seeded store also holds a yes to offers (ADR 0113).
+    static let offersArgument = "-CupmarkUITestOffers"
     /// `-CupmarkUITestExploreBean on`: the Explore launch opens the bean page of the first fixture bean at once.
     static let exploreBeanArgument = "-CupmarkUITestExploreBean"
 
@@ -33,6 +35,9 @@ enum UITestLawyerPreview {
         let given = arguments[index + 1] == "all"
         let answers = SharingAnswers(communityNumbers: given, shelfStatistics: given, roasterTalks: given)
         _ = try? store.setSharingAnswers(answers, version: ConsentTextVersion.current)
+        if let offers = arguments.firstIndex(of: offersArgument), offers + 1 < arguments.endIndex, arguments[offers + 1] == "on" {
+            _ = try? store.setOffersAnswer(true, version: ConsentTextVersion.current)
+        }
     }
 
     /// `-CupmarkUITestCoachConsent on` seeds the person's yes to the coach; while the lawyer preview is on that yes is also a

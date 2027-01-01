@@ -526,6 +526,12 @@ final class APIClient: Sendable {
         return try decode(API.Deals.self, from: data)
     }
 
+    /// `GET /offers/coffees`: the barcodes the listed shops sell (ADR 0127). The request says nothing about the person.
+    func listOfferCoffees() async throws -> API.OfferCoffees {
+        let data = try await send(.listOfferCoffees)
+        return try decode(API.OfferCoffees.self, from: data)
+    }
+
     /// `GET /deals/pictures/{image_id}`: our copy of a bag's picture, a JPEG (ADR 0122).
     func dealPicture(_ imageID: ResourceID) async throws -> Data {
         try await send(.getDealPicture, path: ["image_id": imageID])

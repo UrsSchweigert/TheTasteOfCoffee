@@ -6,7 +6,8 @@ import UIKit
 /// `empty` says there are deals and answers none; `bags` gives the two deals bags (ADR 0122) with made-up pictures and percentages in the titles, one
 /// of which does not load; `roaster` is `bags`
 /// with a third deal, a "Roaster of the month"; `barcode` is `bags` with a barcode nobody knows on the red bag (ADR
-/// 0124): both lookups answer 404 and `POST /beans` answers a new bean without a name for it. Without the argument both
+/// 0124): both lookups answer 404 and `POST /beans` answers a new bean without a name for it; `bagoffer` also says that
+/// the shop sells the fixture bag's barcode, with the first deal (ADR 0127). Without the argument both
 /// routes are unavailable, so no other launch has the row. The launch also shows the address "Open shop" asks for
 /// (`UITestOpenedURL`).
 enum UITestDeals {
@@ -42,6 +43,12 @@ enum UITestDeals {
         }
         if path == "/offers/status" {
             return (try? encoder.encode(API.OffersStatus(available: false, dealsAvailable: true))).map { (200, $0) }
+        }
+        if path == "/offers/coffees", mode == "bagoffer" {
+            let coffee = API.OfferCoffee(
+                barcode: UITestFixtures.barcode, placementId: "awino_3000001", shop: .roastmarket, dealId: "awin_1000001"
+            )
+            return (try? encoder.encode(API.OfferCoffees(coffees: [coffee]))).map { (200, $0) }
         }
         if path.hasPrefix("/deals/pictures/") {
             let imageID = String(path.dropFirst("/deals/pictures/".count))

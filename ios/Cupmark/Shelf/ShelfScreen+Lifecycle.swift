@@ -210,6 +210,10 @@ extension ShelfScreen {
 
     /// Row or shelf for this appearance (ADR 0122 point 7), from what the phone holds.
     func decideDeals() {
+        // Offers switched off elsewhere (a pull): the kept list goes (ADR 0127).
+        if OffersState(try? store.profile()) == .off {
+            OfferCoffeesList.shared.forget()
+        }
         deals.appear(
             isSignedIn: sync?.account != nil,
             isFirstRun: !model.hasLoaded || blocks.contains(.firstBagInvitation)

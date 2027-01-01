@@ -30956,6 +30956,96 @@
           }
         }
       }
+    },
+    "offers.buy_again" : {
+      "comment" : "The \"Buy again\" card on the bag screen (ADR 0127).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachkaufen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buy again"
+          }
+        }
+      }
+    },
+    "offers.buy_again_at %@" : {
+      "comment" : "The \"Buy again\" card on the bag screen (ADR 0127).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei %@ nachkaufen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buy again at %@"
+          }
+        }
+      }
+    },
+    "offers.shop.roastmarket" : {
+      "comment" : "The \"Buy again\" card on the bag screen (ADR 0127).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roastmarket"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roastmarket"
+          }
+        }
+      }
+    },
+    "whats_new.r107.line1" : {
+      "comment" : "What's new, release 107.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verkauft Roastmarket den Kaffee einer deiner Packungen, kannst du ihn auf dem Packungsbildschirm nachkaufen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When Roastmarket sells the coffee of one of your bags, you can buy it again from the bag’s screen."
+          }
+        }
+      }
+    },
+    "whats_new.r107.line2" : {
+      "comment" : "What's new, release 107.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Karte ist als Werbung gekennzeichnet und erscheint nur, wenn du Angebote eingeschaltet hast."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The card is marked Werbung (advertising) and only shows with offers switched on."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
