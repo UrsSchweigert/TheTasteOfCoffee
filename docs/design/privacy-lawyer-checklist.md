@@ -251,3 +251,6 @@ The text shown once before the first submission (English): "What you send (a nam
 2. Is a licence to publish the text and the photos needed in words (terms), in addition to the consent?
 3. Must the text link the privacy page, name AWS, Frankfurt and the retention times (30 to 180 days, ADR 0069 point 10)?
 4. Photos of a brand's package design shown to all users: acceptable, and what must the contributor confirm?
+
+## Offer for one coffee (ADR 0127, 2027-01-01; before prod)
+1. May the barcodes and product links of Roastmarket's Awin feed be used for a "Werbung" card on a person's own bag of that coffee ("Buy again at Roastmarket"), under the programme terms? The phone matches; no coffee of the person is sent.

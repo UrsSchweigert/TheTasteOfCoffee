@@ -48,6 +48,8 @@ interface ContractOperation {
 const CONTRACT_ONLY: string[] = [
   // The offer for one coffee has no source (ADR 0121, parked).
   'GET /beans/{bean_id}/offers',
+  // ADR 0127: the offer list waits for its handler and route (M12-T106).
+  'GET /offers/coffees',
 ];
 
 function contractOperations(): ContractOperation[] {

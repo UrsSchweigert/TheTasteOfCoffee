@@ -730,6 +730,12 @@ This replaces the deal fields of 0.49.0; no server had served them and no app ha
 - Keeping the shop's name, brand and picture on the phone (used where the coffee has none) changes no schema: nothing of them is ever in a request. Register: `awin_bag_text`, `own_bag_name_and_maker`.
 - Additive and not breaking: an older app ignores the key. Contract only until the server serves it (M12-T97). No admin change, no vocabulary change. Tests: `test/offers.test.mjs`.
 
+### Offer for one coffee, app 0.62.0 (ADR 0127)
+
+- `GET /offers/coffees` (`listOfferCoffees`; token; no request field): `OfferCoffees` with at most 5000 `OfferCoffee` entries (`barcode`, `placement_id` `awino_<product id>`, `shop` from the API enum `offer_shop`, optional `deal_id`). No product name, brand, price, picture or link, so no free text. The same answer for everyone; the app matches barcodes on the phone.
+- `GET /go/{placement_id}` also takes an `awino_` id and counts it on the one counter `awin_offers`. `GET /offers/status` and `GET /beans/{bean_id}/offers` are unchanged; the latter stays parked.
+- Additive, not breaking. No vocabulary and no admin change. Contract only until the server serves it (M12-T106). Tests: `test/offers.test.mjs`.
+
 ### Editorial lists, app 0.50.0, admin 0.16.0, audit/v8 (M12-T30, ADR 0081, ADR 0084)
 
 App: `GET /lists` (authenticated, paged with the usual cursor and limit) answers `EditorialListPage`: per list the server id `list_id`, `title` (`ListTitle`, 1 to 60) and `blurb` (`ListBlurb`, 1 to 140) as response-only operator text (`x-free-text-from: operator`, the fourth exception of invariant 1, register entry `editorial_list_text`), `coffee_total` (1 to 50), `free` (the newest published list is free, the server decides) and `editorial`, which is the constant `true` (`const: true`; the lint allows `const` only as a boolean that is true). `GET /lists/{list_id}` answers `EditorialListCoffees`: the list id and the ordered catalogue `bean_ids` (at most 50), nothing else; the app resolves each through `GET /beans/{bean_id}`. No score, rater count, average, rank, price or coffee text is on either answer. `GET /lists` is free to read. `GET /lists/{list_id}` is marked `x-cupmark-entitlement: paid` and declares the 403 `entitlement_required` (ADR 0083 points c and j, ADR 0046, ADR 0093): only the newest published list is free, the older ones are paid, and the server refuses a non-free list to a caller whose entitlement is not trial or subscribed, so the app is never the only gate. 404 comes before the 403.

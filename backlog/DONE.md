@@ -10692,3 +10692,12 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - acceptance:
   - A feed product whose name has a whole word for pads, capsules, instant coffee or drip-coffee bags is no candidate; tins and words that only contain the letters stay (tests).
   - Other products take the places; a published bag of such a product and its picture copy go at the next scan (tests).
+
+### M12-T105 Contract: the offer for one coffee
+- status: done (2027-01-01; contract 0.62.0)
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M12-T97
+- implements: ADR 0127
+- acceptance:
+  - `GET /offers/coffees`, `OfferCoffee`, `OfferCoffees`, the API enum `offer_shop` and the `awino_` placement ids are in `contracts/openapi.yaml`; no string without enum or pattern; generated backend and Swift types match; contract tests and `scripts/check-no-free-text.sh` pass.

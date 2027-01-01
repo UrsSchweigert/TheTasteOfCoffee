@@ -341,6 +341,8 @@ final class APIClientTests: XCTestCase {
         .getBeanOffers,
         // Contract 0.49.0: the curated deals list, used by the app from the Deals list on.
         .listDeals,
+        // Contract 0.62.0 (ADR 0127): the offer list, used by the app from M12-T107 on.
+        .listOfferCoffees,
         // Contract 0.60.0 (ADR 0122): the picture of a deal's bag, used by the app from the deals shelf on.
         .getDealPicture,
         // Contract 0.50.0: the editorial lists, used by the app from the Lists screens on.

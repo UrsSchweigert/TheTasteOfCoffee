@@ -324,6 +324,8 @@ export const API_ENUMS = {
   // The AI coach (M15-T4, ADR 0078). The topic of an answer (addendum section 6).
   coach_topic: ['preparation', 'process', 'tasting', 'not_coffee'],
   // The coach rating (M22-T25, ADR 0117): where the conversation was and how it was rated.
+  // The shops whose product list is read for the offer on a bag (M12-T105, ADR 0127).
+  offer_shop: ['roastmarket'],
   coach_surface: ['brew_guide', 'explain', 'shop'],
   coach_rating: ['helpful', 'not_helpful'],
   // Why a coach request got no answer. One code each; none says which global reason applied (addendum section 5).
