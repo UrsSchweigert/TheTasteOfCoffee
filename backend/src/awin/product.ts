@@ -13,6 +13,14 @@ export const BRAND_NAME_MAX = 40;
 
 export const COFFEE_CATEGORIES: ReadonlySet<string> = new Set(['Retail Kaffee', 'Speciality Coffee', 'Retail Eigenmarke', 'Specialty Eigenmarke']);
 
+/**
+ * Words in a product name that say it is not coffee for a bag or tin: pads,
+ * capsules, instant coffee, drip-coffee bags (owner, 2027-01-01). The feed's categories hold these
+ * too, so only the name tells. Whole words only, the named compounds
+ * included: "Padre" is no pad.
+ */
+const NOT_BAG_OR_TIN = /(?<![\p{L}\p{N}])(?:(?:kaffee)?(?:pads?|kapseln?)|instant(?:kaffee|coffee)|drip[\s-]*(?:coffee|bags?)|capsules?|e\.s\.e|instant|lösliche[mnrs]?|löslich|solubile)(?![\p{L}\p{N}])/iu;
+
 /** The columns asked of the feed. */
 export const FEED_COLUMNS = [
   'aw_product_id',
@@ -119,7 +127,7 @@ export function productFromRow(row: FeedRow, context: ProductContext): Product |
 
   const name = plainLine(row.product_name);
   const fullBrand = plainLine(row.brand_name);
-  if (name === undefined || fullBrand === undefined) return undefined;
+  if (name === undefined || fullBrand === undefined || NOT_BAG_OR_TIN.test(name.normalize('NFC'))) return undefined;
   const barcode = barcodeFromEan(row.ean);
 
   return {

@@ -145,6 +145,70 @@ describe('the candidate filter', () => {
   });
 });
 
+describe('only coffee in a bag or tin (M12-T104)', () => {
+  const named = (product_name: string) => productFromRow(row(1, 'Brand', { product_name }), context);
+
+  it.each([
+    'Hausbrandt Espresso 18 E.S.E. Pads | SYNTHETIC',
+    'GEPA Bio Crema Pads 18 Stück',
+    'Lavazza Classico 18 Pads',
+    'Café Royal Lungo 10 Kapseln | 55 g',
+    "Miscela D'Oro Black 10 Kapseln | SYNTHETIC Nespresso",
+    'Hausbrandt Caffè Solubile 200 g | Instant Kaffee',
+    'Julius Meinl Instant Coffee 100 g',
+    'Cellini Instant Espresso Classico 100 g',
+    'Izzo Caffè Arabians 150 Pads | SYNTHETIC E.S.E. Kaffee',
+    'SYNTHETIC 1 PAD',
+    'SYNTHETIC Kapsel',
+    'SYNTHETIC Capsule',
+    'SYNTHETIC capsules, 10',
+    'SYNTHETIC ESE-Pads',
+    'SYNTHETIC E.S.E.',
+    'SYNTHETIC (e.s.e) 44 mm',
+    'SYNTHETIC löslich',
+    'SYNTHETIC LÖSLICH',
+    'SYNTHETIC Löslicher Bohnenkaffee',
+    'SYNTHETIC lo\u0308slich',
+    "Little's Maple Walnut Instantkaffee 50 g",
+    'SYNTHETIC Instantcoffee 100 g',
+    'SYNTHETIC Kaffeepads 36',
+    'SYNTHETIC Kaffeepad',
+    'SYNTHETIC Kaffeekapseln 10',
+    'SYNTHETIC Kaffeekapsel',
+    'Hannoversche Kaffeemanufaktur Drip Coffee Box 10 Port.',
+    'SYNTHETIC Drip Bag',
+    'SYNTHETIC drip bags 5 x 10 g',
+    'SYNTHETIC Drip-Bags',
+  ])('leaves out %s', (name) => {
+    expect(named(name)).toBeUndefined();
+  });
+
+  it.each([
+    'Lucaffé Classic 250 g Dose | Ganze Bohne',
+    'SYNTHETIC Padre 250 g',
+    'SYNTHETIC Paderborn Röstung',
+    'SYNTHETIC Instantanea 1 kg',
+    'SYNTHETIC Launchpad Espresso',
+    'SYNTHETIC Rese. 250 g',
+    'SYNTHETIC Solubilissimo',
+    'SYNTHETIC Espresso Milanese',
+    'SYNTHETIC Coloniese 1 kg',
+    'SYNTHETIC Drip Roast 250 g',
+    'SYNTHETIC Filterkaffee für Drip',
+  ])('keeps %s', (name) => {
+    expect(named(name)).toBeDefined();
+  });
+
+  it('gives the places of the excluded products to other products', () => {
+    const products = [
+      ...Array.from({ length: 20 }, (_, index) => row(index + 1, 'Tre Forze', { product_name: `SYNTHETIC ${String(index + 1)} 18 Pads` })),
+      ...Array.from({ length: 20 }, (_, index) => row(index + 21, 'Tre Forze')),
+    ].flatMap((line) => productFromRow(line, context) ?? []);
+    const chosen = chooseBags(runningDeals([deal(1, 'Tre Forze Wochen')], new Set(), MERCHANTS, NOW), products);
+    expect(chosen.map((bag) => bag.product.productId)).toEqual(Array.from({ length: 12 }, (_, index) => BigInt(index + 21)));
+  });
+});
+
 describe('brand matching', () => {
   it.each<[string, string, boolean]>([
     ['10% auf Mille Soli', 'MilleSoli', true],

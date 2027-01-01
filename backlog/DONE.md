@@ -10660,3 +10660,13 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The words place the label inside the product, a large name further down does not pull it off the brand; without words it sits above the middle (tests).
   - Without an even border the picture's centre is used; a uniform picture is never a bare bag (tests).
   - Shop looks kept by an earlier build are made again (tests).
+
+### M12-T104 Backend: only coffee in a bag or tin on the deal shelves
+- status: done (2027-01-01: built; not deployed)
+- owner: backend-engineer
+- batch: alone (bug fix)
+- depends: M12-T97
+- implements: ADR 0122 point 1 and its note of 2027-01-01 (owner, 2027-01-01)
+- acceptance:
+  - A feed product whose name has a whole word for pads, capsules, instant coffee or drip-coffee bags is no candidate; tins and words that only contain the letters stay (tests).
+  - Other products take the places; a published bag of such a product and its picture copy go at the next scan (tests).
