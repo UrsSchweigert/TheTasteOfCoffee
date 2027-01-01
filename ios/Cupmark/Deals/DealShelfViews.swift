@@ -168,9 +168,9 @@ struct DealBagShelf: View {
     }
 }
 
-/// One shelf where the title screen's Deals row stands: at most three bags, for the "Roaster of the month" under a
-/// head of its own. A tap on a bag opens its detail, a tap elsewhere on the shelf the Deals list;
-/// neither opens the shop. Identifiers: `home-deals-shelf`, or `home-roaster-shelf` with `home-roaster-head`.
+/// One shelf where the title screen's Deals row stands: at most three bags under a head, "Deals" or "Roaster of the
+/// month". A tap on a bag opens its detail, a tap elsewhere on the shelf the Deals list;
+/// neither opens the shop. Identifiers: `home-deals-shelf` with `home-deals-head`, or `home-roaster-shelf` with `home-roaster-head`.
 struct DealTitleShelf: View {
     enum Kind {
         case deals
@@ -188,9 +188,7 @@ struct DealTitleShelf: View {
     let openDeals: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: HomeColumn.itemGap) {
-            if kind == .roaster {
-                head
-            }
+            head
             DealBagShelf(
                 items: items,
                 columnWidth: columnWidth,
@@ -205,19 +203,23 @@ struct DealTitleShelf: View {
         .contentShape(Rectangle())
         .onTapGesture(perform: openDeals)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(kind == .roaster ? L10n.dealsRoasterHead : L10n.dealsTitle))
+        .accessibilityLabel(Text(title))
         .accessibilityIdentifier(kind == .roaster ? "home-roaster-shelf" : "home-deals-shelf")
     }
 
+    private var title: LocalizedStringKey {
+        kind == .roaster ? L10n.dealsRoasterHead : L10n.dealsTitle
+    }
+
     private var head: some View {
-        Text(L10n.dealsRoasterHead)
+        Text(title)
             .font(.headline)
             .foregroundStyle(Theme.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, HomeColumn.inset + HomeColumn.contentPadding)
             .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier("home-roaster-head")
+            .accessibilityIdentifier(kind == .roaster ? "home-roaster-head" : "home-deals-head")
     }
 }
 

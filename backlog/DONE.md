@@ -10660,3 +10660,34 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The words place the label inside the product, a large name further down does not pull it off the brand; without words it sits above the middle (tests).
   - Without an even border the picture's centre is used; a uniform picture is never a bare bag (tests).
   - Shop looks kept by an earlier build are made again (tests).
+
+### M12-T103 iOS: the shop picture's bag colour and lettering
+- status: done (2027-01-01: built; unit tests passed; phone check by the owner)
+- owner: ios-engineer
+- batch: with M12-T101
+- depends: M12-T100
+- implements: ADR 0124 point 4 and its note of 2026-12-31
+- acceptance:
+  - The bag's colour is the pack's, read beside the print: a white pack with a coloured print gives a white bag (tests).
+  - Large lines of text that the label would cut make it grow, inside the product box; where they cannot all fit, the most prominent one is whole (tests).
+  - Shop looks kept by an earlier build are made again (tests).
+
+### M12-T102 iOS: the head "Deals" above the title screen's deals shelf
+- status: done (2027-01-01: built; unit tests and the deals UI tests passed; phone check by the owner)
+- owner: ios-engineer
+- batch: with M12-T101
+- depends: M12-T94
+- implements: ADR 0122 addendum point 1 as changed on 2027-01-01 (reverses "No head above the shelf" of M12-T94)
+- acceptance:
+  - The deals shelf has the head "Deals" (`home-deals-head`), styled and spaced like the "Roaster of the month" head, with the header trait; it stays while loading and is part of the hidden reserved room (UI tests, largest text size).
+  - The Deals row shown in the reserved room has no second visible head; the "Affiliate link" labels stay.
+
+### M12-T101 iOS: a short name for a bag added from a deal
+- status: done (2027-01-01: built; unit tests and DealBagUITests passed; phone check by the owner)
+- owner: ios-engineer
+- batch: alone
+- depends: M12-T98
+- implements: ADR 0124 point 4 and its note of 2027-01-01
+- acceptance:
+  - The own name taken from a shop has no pack size, no part that only says whole or ground, and no leftover separators or empty brackets; words of a name stay; the line stays if nothing else is left (tests).
+  - The maker, the deals list and names already stored are unchanged.

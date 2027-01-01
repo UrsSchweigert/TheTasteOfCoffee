@@ -64,7 +64,7 @@ final class DealsShelfUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "identifier == 'deal-bag' AND label CONTAINS %@", name)).firstMatch
     }
 
-    /// The bag, with the label under it, lies inside the window sideways, and no head or "Werbung" stands above.
+    /// The head "Deals" stands above the bag; the bag, with the label under it, lies inside the window sideways.
     @MainActor
     private func assertBagIsWhole(_ app: XCUIApplication) {
         let first = app.buttons["deal-bag"].firstMatch
@@ -73,7 +73,10 @@ final class DealsShelfUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(first.frame.minX, window.minX - 0.5)
         XCTAssertLessThanOrEqual(first.frame.maxX, window.maxX + 0.5)
         XCTAssertGreaterThanOrEqual(first.frame.height, 43.9)
-        XCTAssertFalse(app.buttons["home-deals-head"].exists, "a head above the shelf")
+        let head = app.staticTexts["home-deals-head"]
+        XCTAssertTrue(head.exists, "no head above the shelf")
+        XCTAssertEqual(head.label, "Deals")
+        XCTAssertLessThanOrEqual(head.frame.maxY, first.frame.minY + 0.5)
     }
 
     /// A free person with offers off has the shelves, cannot turn them off and keeps the offers answer.
@@ -160,6 +163,7 @@ final class DealsShelfUITests: XCTestCase {
             openShelf(app)
             XCTAssertTrue(UITestKit.scrollToMiddle(app.buttons["deal-bag"].firstMatch, in: app, band: 0.1...0.75, attempts: 30))
             attachScreenshot("title-deals-and-roaster\(suffix)", of: app)
+            XCTAssertTrue(app.staticTexts["home-deals-head"].exists, "no head above the deals shelf")
             let head = app.staticTexts["home-roaster-head"]
             XCTAssertTrue(UITestKit.scrollToMiddle(head, in: app, band: 0.1...0.5, attempts: 30), "no roaster shelf")
             XCTAssertTrue(["Roaster of the month", "Röster des Monats"].contains(head.label), head.label)

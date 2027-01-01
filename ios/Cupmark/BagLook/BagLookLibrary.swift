@@ -19,7 +19,7 @@ enum BagLookSource {
             let digest = SHA256.hash(data: ownData ?? Data())
             let hex: String = digest.map { byte in String(format: "%02x", byte) }.joined()
             // Raised when `ShopFront` changes, so earlier looks of shop pictures are made again.
-            return "shop:v3:\(hex)"
+            return "shop:v4:\(hex)"
         }
     }
 }
