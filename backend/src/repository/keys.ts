@@ -478,6 +478,11 @@ export function awinBagsKey(): Key {
   return { pk: PREFIX.awinDeals, sk: 'BAGS' };
 }
 
+/** `AWIN_DEALS` / `OFFERS`: the one item with the coffees the listed shops sell. Only the scan writes it (ADR 0127 point 2). */
+export function awinOffersKey(): Key {
+  return { pk: PREFIX.awinDeals, sk: 'OFFERS' };
+}
+
 /** `AWIN_DEALS` / `REMOVED`: the deals Mokiva Team removed. The scan never writes it, so a removal lasts (ADR 0121 point 5). */
 export function awinRemovedDealsKey(): Key {
   return { pk: PREFIX.awinDeals, sk: 'REMOVED' };

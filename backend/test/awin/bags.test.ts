@@ -19,7 +19,8 @@ import { awinPictureStore } from '../../src/images/awin-picture-store.ts';
 import type { Fetch } from '../../src/openfoodfacts/fetching.ts';
 import { AwinBagStore } from '../../src/repository/awin-bag-store.ts';
 import { AwinDealStore } from '../../src/repository/awin-deal-store.ts';
-import { awinBagsKey, awinDealListKey } from '../../src/repository/keys.ts';
+import { AwinOfferStore } from '../../src/repository/awin-offer-store.ts';
+import { awinBagsKey, awinDealListKey, awinOffersKey } from '../../src/repository/keys.ts';
 import { DealTable } from './deal-table.ts';
 import { csv, FEED_ID, feedAnswer, jpeg, PICTURE_HOST, pictureAnswer, row } from './feed-fixtures.ts';
 import { answer, item, MERCHANTS_SETTING, NOW, PUBLISHER_ID, TOKEN } from './fixtures.ts';
@@ -91,6 +92,7 @@ function setup(rows: readonly FeedRow[] = [row(1, 'Mille Soli'), row(2, 'Mille S
         fetch,
         removals: deals,
         bags,
+        offers: new AwinOfferStore({ client: table.client, tableName: 'table' }),
         pictures: awinPictureStore('cupmark-test-photos', s3),
         log: (line) => lines.push(line),
         newId: () => `01J${String((ids += 1)).padStart(23, '0')}`,
@@ -126,7 +128,7 @@ describe('the feed step', () => {
     const made = setup();
     const spies = [vi.spyOn(console, 'log'), vi.spyOn(console, 'error'), vi.spyOn(console, 'warn')];
     const text = await output(made, made.run());
-    expect(made.table.writes).toEqual([awinDealListKey(), awinBagsKey()]);
+    expect(made.table.writes).toEqual([awinDealListKey(), awinOffersKey(), awinBagsKey()]);
     expect(made.bagItem()).toMatchObject({
       type: 'awin_bags',
       scanned_at: NOW.toISOString(),

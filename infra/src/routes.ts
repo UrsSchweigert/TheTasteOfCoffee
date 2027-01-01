@@ -98,8 +98,10 @@ export const API_ROUTES: readonly ApiRoute[] = [
   // ADR 0117: the coach rating calls no model, so the API function serves it.
   api('POST', '/coach/ratings'),
   api('POST', '/placement_events'),
-  // ADR 0121: the deals of the daily Awin scan. The offer for one coffee stays contract-only.
+  // ADR 0121: the deals of the daily Awin scan. The per-bean offers route stays contract-only.
   api('GET', '/offers/status'),
+  // ADR 0127: the coffees the shop sells, matched to a person's bags on the phone.
+  api('GET', '/offers/coffees'),
   api('GET', '/deals'),
   // ADR 0122: the pictures of the deals' bags. Only the stage's throttle: one open list asks for up to 36 at once.
   api('GET', '/deals/pictures/{image_id}'),

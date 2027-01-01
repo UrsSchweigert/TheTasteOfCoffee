@@ -2000,7 +2000,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - The same card below the facts on the bag screen of a bag whose coffee has an offer, with the same rules and tests; it never appears on a finished-bag row or on the shelf tile; the repeat-brew path and the screen's scroll behaviour are unchanged (the existing UI tests pass without edits).
 
 ### M12-T106 Backend and infra: the offer list and its redirect
-- status: todo
+- status: in-review (built with tests, 2027-01-01, not deployed; open: review, then the dev deploy and one scan by the lead)
 - owner: backend-engineer, infra-engineer for the route
 - batch: alone (backend)
 - depends: M12-T105

@@ -1,15 +1,15 @@
 // The offers reads, the bag pictures and the redirect (ADR 0121 point 4; ADR 0122
-// points 4 and 5; ADR 0081 points g, h, j).
+// points 4 and 5; ADR 0127; ADR 0081 points g, h, j).
 // Everything answers its "nothing" while the offers switch is off or unset, and
 // the list is not read then. Nothing here takes or returns a user id.
 import { parseMerchants } from '../awin/config.ts';
 import type { AwinMerchants } from '../awin/config.ts';
 import type { AwinDeal } from '../awin/deal.ts';
-import type { Deal, OffersStatus } from '../generated/contract.ts';
+import type { Deal, OfferCoffees, OffersStatus } from '../generated/contract.ts';
 import { DealPlacementIdSchema } from '../generated/admin.ts';
 import type { AwinPictureReader } from '../images/awin-picture-reader.ts';
-import { currentBags, currentDeals, publicDeal, redirectLocation } from '../offers/deals.ts';
-import type { BagReader, DealReader } from '../offers/deals.ts';
+import { currentBags, currentCoffees, currentDeals, publicCoffee, publicDeal, redirectLocation } from '../offers/deals.ts';
+import type { BagReader, CoffeeReader, DealReader } from '../offers/deals.ts';
 import type { Repository } from '../repository/index.ts';
 import { empty } from './http.ts';
 import type { ApiResult } from './http.ts';
@@ -19,12 +19,14 @@ export interface OffersDependencies {
   readonly switchOn: () => Promise<boolean>;
   readonly deals: DealReader;
   readonly bags: BagReader;
+  /** The coffees the listed shops sell (ADR 0127). */
+  readonly coffees: CoffeeReader;
   /** The copies of the bag pictures; absent without a usable PHOTO_BUCKET (the picture route is 404). */
   readonly pictures?: AwinPictureReader;
   /** The merchants of AWIN_MERCHANTS; empty when unset or invalid, so the redirect refuses everything. */
   readonly merchants: AwinMerchants;
   readonly counter: Pick<Repository, 'countRedirect'>;
-  /** Counted redirects per deal and UTC day; 0 counts nothing. */
+  /** Counted redirects per counter (a deal, or all offered coffees) and UTC day; 0 counts nothing. */
   readonly dailyCap: number;
 }
 
@@ -82,6 +84,18 @@ export async function listDeals(offers: OffersDependencies | undefined, now: Dat
   return error === undefined ? { body } : { body, error };
 }
 
+/**
+ * Every offered coffee, the same for every caller (ADR 0127). A deal that is
+ * removed or over is left off its coffees; the deals are read only if a coffee names one.
+ */
+export async function listOfferCoffees(offers: OffersDependencies | undefined, now: Date): Promise<OfferCoffees> {
+  if (offers === undefined || !(await offers.switchOn())) return { coffees: [] };
+  const coffees = await currentCoffees(offers.coffees, now);
+  const deals = coffees.some((coffee) => coffee.dealId !== undefined) ? await currentDeals(offers.deals, now) : [];
+  const ids = new Set(deals.map((deal) => deal.placementId));
+  return { coffees: coffees.map((coffee) => publicCoffee(coffee, ids)) };
+}
+
 export interface DealPictureOutcome {
   readonly result: ApiResult;
   readonly error?: string;
@@ -122,23 +136,37 @@ export interface GoOutcome {
 }
 
 const BAG_PLACEMENT_ID = /^awinp_[0-9]{1,20}$/;
+const COFFEE_PLACEMENT_ID = /^awino_([0-9]{1,20})$/;
+/** The one counter of all offered coffees: no count says which coffee was opened (ADR 0127 point 6). */
+export const COFFEE_COUNTER_ID = 'awin_offers';
 
-/** The stored link to follow and the deal whose counter it counts on; undefined for anything that is not current. */
-async function targetOf(offers: OffersDependencies, placementId: string, now: Date): Promise<{ readonly link: string; readonly dealId: string } | undefined> {
+interface Target {
+  readonly link: string;
+  readonly counterId: string;
+}
+
+/** The stored link to follow and the counter it counts on; undefined for anything that is not current. */
+async function targetOf(offers: OffersDependencies, placementId: string, now: Date): Promise<Target | undefined> {
   const isBag = BAG_PLACEMENT_ID.test(placementId);
-  if ((!isBag && !DealPlacementIdSchema.safeParse(placementId).success) || !(await offers.switchOn())) return undefined;
+  const productId = COFFEE_PLACEMENT_ID.exec(placementId)?.[1];
+  if ((!isBag && productId === undefined && !DealPlacementIdSchema.safeParse(placementId).success) || !(await offers.switchOn())) return undefined;
+  if (productId !== undefined) {
+    // No deal is read: the coffee's link is not part of a deal.
+    const coffee = (await currentCoffees(offers.coffees, now)).find((entry) => entry.productId === productId);
+    return coffee === undefined ? undefined : { link: coffee.link, counterId: COFFEE_COUNTER_ID };
+  }
   const deals = await currentDeals(offers.deals, now);
   if (!isBag) {
     const deal = deals.find((entry) => entry.placementId === placementId);
-    return deal === undefined ? undefined : { link: deal.link, dealId: deal.placementId };
+    return deal === undefined ? undefined : { link: deal.link, counterId: deal.placementId };
   }
   const bag = [...(await currentBags(offers.bags, deals, now)).values()].flat().find((entry) => entry.placementId === placementId);
-  return bag === undefined ? undefined : { link: bag.link, dealId: bag.dealId };
+  return bag === undefined ? undefined : { link: bag.link, counterId: bag.dealId };
 }
 
 /**
- * 302 to the stored link of a current deal or bag, counted on the deal up to the
- * daily cap; else 404 with no write. A counter that cannot be written never
+ * 302 to the stored link of a current deal, bag or offered coffee, counted up to
+ * the daily cap; else 404 with no write. A counter that cannot be written never
  * stops the redirect.
  */
 export async function goToPlacement(offers: OffersDependencies | undefined, placementId: string, now: Date): Promise<GoOutcome> {
@@ -150,7 +178,7 @@ export async function goToPlacement(offers: OffersDependencies | undefined, plac
   const redirect = empty(302);
   const result = { ...redirect, headers: { ...redirect.headers, location } };
   try {
-    await offers.counter.countRedirect(target.dealId, offers.dailyCap);
+    await offers.counter.countRedirect(target.counterId, offers.dailyCap);
   } catch {
     // The store's error is dropped: only a fixed word is logged.
     return { result, error: 'RedirectCountFailed' };

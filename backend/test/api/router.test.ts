@@ -37,8 +37,6 @@ async function newShelf(h: Harness, sub = ALICE_SUB): Promise<string> {
 const CONTRACT_ONLY_PATHS: string[] = [
   // In the contract (0.48.0) but not served: an offer for one coffee has no source (ADR 0121).
   '/beans/{bean_id}/offers',
-  // In the contract (0.62.0, ADR 0127) but not served yet: M12-T106.
-  '/offers/coffees',
 ];
 
 describe('routes', () => {
@@ -94,6 +92,7 @@ describe('routes', () => {
       '/lists',
       '/lists/{list_id}',
       '/offers/status',
+      '/offers/coffees',
       '/deals',
       '/deals/pictures/{image_id}',
       '/go/{placement_id}',
@@ -103,7 +102,7 @@ describe('routes', () => {
       }
     }
     expect(served).toEqual(expected.sort());
-    expect(served).toHaveLength(62);
+    expect(served).toHaveLength(63);
     for (const path of CONTRACT_ONLY_PATHS) expect(contract.paths).toHaveProperty([path]);
     expect(Object.keys(contract.paths).filter((path) => path !== '/health' && !CONTRACT_ONLY_PATHS.includes(path)).sort()).toEqual(
       [...new Set([...ROUTES, ...PUBLIC_ROUTES].map((route) => route.segments.join('/')))].sort(),

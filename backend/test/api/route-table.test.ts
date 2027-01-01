@@ -91,13 +91,11 @@ for (const [path, item] of Object.entries(contract.paths)) {
   for (const [verb, operation] of Object.entries(item)) if (VERBS.has(verb)) declared.set(`${verb.toUpperCase()} ${path}`, operation);
 }
 
-/** Routes served by other Lambdas or not built yet (their own routers and tests): the health check, the parked bean offers and the offer list of M12-T106. */
+/** Routes served by other Lambdas or not built yet (their own routers and tests): the health check and the parked bean offers. */
 const NOT_SERVED_HERE = (path: string): boolean =>
   path === '/health' ||
   // In the contract (0.48.0) but not served: an offer for one coffee has no source (ADR 0121).
-  path === '/beans/{bean_id}/offers' ||
-  // In the contract (0.62.0, ADR 0127) but not served yet: M12-T106.
-  path === '/offers/coffees';
+  path === '/beans/{bean_id}/offers';
 
 describe('the app route table against contracts/openapi.yaml', () => {
   const served = new Map<string, PathRoute & { readonly operation: string; readonly guard?: InputGuard | undefined; readonly paid?: true }>();

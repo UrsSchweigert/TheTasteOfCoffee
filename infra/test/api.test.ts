@@ -48,8 +48,6 @@ interface ContractOperation {
 const CONTRACT_ONLY: string[] = [
   // The offer for one coffee has no source (ADR 0121, parked).
   'GET /beans/{bean_id}/offers',
-  // ADR 0127: the offer list waits for its handler and route (M12-T106).
-  'GET /offers/coffees',
 ];
 
 function contractOperations(): ContractOperation[] {
@@ -767,7 +765,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::SQS::QueuePolicy': 2,
         'AWS::Lambda::EventSourceMapping': 1,
       });
-      expect(API_ROUTES).toHaveLength(63);
+      expect(API_ROUTES).toHaveLength(64);
     });
 
     it('runs the lookup outside any VPC (no NAT gateway; the outbound host is documented only)', () => {

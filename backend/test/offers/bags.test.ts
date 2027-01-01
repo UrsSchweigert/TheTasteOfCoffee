@@ -86,6 +86,7 @@ async function setup({ bags = [bag(1), bag(2), bag(3, OTHER_DEAL)], age = HOUR, 
       readRemoved: () => Promise.resolve(world.removed),
     },
     bags: store,
+    coffees: { read: () => Promise.resolve({ scannedAt: new Date(0), coffees: [] }) },
     ...(pictures && reader !== undefined ? { pictures: reader } : {}),
     merchants: MERCHANTS,
     counter: {

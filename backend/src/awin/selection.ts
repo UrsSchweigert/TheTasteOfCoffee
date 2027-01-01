@@ -73,6 +73,11 @@ function owns(deal: RunningDeal, product: Product): boolean {
   return deal.merchantId === product.merchantId && Array.from(brand).length >= MIN_BRAND_LENGTH && !deal.ownNames.has(brand) && deal.names.has(brand);
 }
 
+/** The deal a product belongs to: the first of the given ones (oldest first) that names its brand. */
+export function dealNaming(deals: readonly RunningDeal[], product: Product): RunningDeal | undefined {
+  return deals.find((deal) => owns(deal, product));
+}
+
 /** Takes one item of each list in turn until all are empty. */
 function takingTurns<T>(lists: readonly (readonly T[])[]): T[] {
   const taken: T[] = [];
@@ -107,7 +112,8 @@ export function chooseBags(deals: readonly RunningDeal[], products: readonly Pro
   for (const product of sorted) {
     if (seen.has(product.placementId)) continue;
     seen.add(product.placementId);
-    const brands = owned[deals.findIndex((deal) => owns(deal, product))];
+    const owner = dealNaming(deals, product);
+    const brands = owner === undefined ? undefined : owned[deals.indexOf(owner)];
     if (brands === undefined) continue;
     const brand = normalised(product.fullBrand);
     const list = brands.get(brand);

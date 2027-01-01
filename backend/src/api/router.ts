@@ -15,7 +15,7 @@
 // route without a token besides GET /go, PUBLIC_ROUTES: matched before the caller is read, the authorizer is never used;
 // Apple's signature is the check).
 //
-// GET /offers/status, GET /deals (token, free; the user is not read) and GET /go/{placement_id} (no token; reads only the
+// GET /offers/status, GET /offers/coffees, GET /deals (token, free; the user is not read) and GET /go/{placement_id} (no token; reads only the
 // path): the deals of the daily Awin scan (offers.ts, ADR 0121).
 //
 // GET /lists and GET /lists/{list_id} (routes/lists.ts, ADR 0083 point j): the operator's editorial lists; one list is paid

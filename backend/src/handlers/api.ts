@@ -48,6 +48,7 @@ import { AWIN_MERCHANTS_ENV } from '../awin/config.ts';
 import { awinPictureReader } from '../images/awin-picture-reader.ts';
 import { AwinBagStore } from '../repository/awin-bag-store.ts';
 import { AwinDealStore } from '../repository/awin-deal-store.ts';
+import { AwinOfferStore } from '../repository/awin-offer-store.ts';
 import { ENV, brewKeyLayoutFromEnv, cursorSignerFromParameterStore, lookReportCapFromEnv, lookupCapFromEnv, pictureCapFromEnv } from '../api/config.ts';
 import { empty } from '../api/http.ts';
 import { createApi } from '../api/router.ts';
@@ -186,6 +187,7 @@ function build(overrides: PictureOverrides): Api | undefined {
       switchOn: offersSwitch({ parameterName: process.env[OFFERS_SWITCH_PARAMETER_ENV], client: ssm }),
       deals: new AwinDealStore({ client, tableName }),
       bags: new AwinBagStore({ client, tableName }),
+      coffees: new AwinOfferStore({ client, tableName }),
       ...(dealPictures === undefined ? {} : { pictures: dealPictures }),
       merchants: goMerchantsFromEnv(process.env[AWIN_MERCHANTS_ENV]),
       counter: repository,
