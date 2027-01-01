@@ -117,11 +117,26 @@ final class DealBagAddTests: XCTestCase {
             ("Rialto (Ganze Bohnen)", "Rialto"),
             ("Rialto - ganze Bohne - 1kg", "Rialto"),
             ("Rialto, GEMAHLEN, 250g", "Rialto"),
-            ("Rialto Bohnen", "Rialto"),
+            ("Rialto Bohnen", "Rialto Bohnen"),
+            ("Rialto | Bohnen", "Rialto"),
             ("Rialto Kaffeebohnen", "Rialto"),
             ("Rialto whole beans", "Rialto"),
             ("Rialto | Whole Bean", "Rialto"),
-            ("Rialto Ground 250g", "Rialto"),
+            ("Rialto Ground 250g", "Rialto Ground"),
+            ("Rialto, Ground, 250g", "Rialto"),
+            ("Rialto Ganze Kaffeebohnen 1 kg", "Rialto"),
+            ("Rialto ganze Espressobohne", "Rialto"),
+            ("Rialto in ganzen Bohnen", "Rialto"),
+            ("Rialto als ganze Bohne", "Rialto"),
+            ("Rialto, gemahlen oder ganze Bohne", "Rialto"),
+            ("Higher Ground", "Higher Ground"),
+            ("Holy Ground 250g", "Holy Ground"),
+            ("Drei Bohnen", "Drei Bohnen"),
+            ("Die Blaue Bohne | Blaue Bohnen 1kg", "Die Blaue Bohne | Blaue Bohnen"),
+            ("Rialto 250 g.", "Rialto"),
+            ("Rialto ca. 250 g", "Rialto"),
+            ("Rialto 1kg-Beutel", "Rialto"),
+            ("5G Blend", "5G Blend"),
             ("Rösterei - Rialto | 500 g", "Rösterei - Rialto"),
             ("Brasil, Santos, 250 g", "Brasil, Santos"),
             ("Bohnenmischung Gold Espresso No. 3 seit 1882", "Bohnenmischung Gold Espresso No. 3 seit 1882"),
@@ -578,6 +593,15 @@ final class DealBagAddTests: XCTestCase {
         // Small print does not make it grow.
         let small = CGRect(x: 0.23, y: 0.53, width: 0.54, height: 0.02)
         XCTAssertEqual(window([brand, small]).width, window([brand]).width, accuracy: 0.001)
+    }
+
+    func testAFlatProductsLabelNeverLeavesIt() {
+        // Flatter than the label, with a line no window in it holds.
+        let box = CGRect(x: 0.1, y: 0.35, width: 0.8, height: 0.3)
+        let line = CGRect(x: 0.14, y: 0.46, width: 0.72, height: 0.06)
+        let window = ShopFront.window(in: box, words: [line], aspect: 1.2, pictureAspect: 0.75)
+        XCTAssertTrue(box.insetBy(dx: -0.001, dy: -0.001).contains(window), "\(window)")
+        XCTAssertEqual(window.width / window.height, 1.2, accuracy: 0.001)
     }
 
     func testLinesThatNoLabelHoldsTogetherKeepTheTallestWhole() {

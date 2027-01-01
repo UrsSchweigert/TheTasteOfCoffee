@@ -22,8 +22,17 @@ struct DealBagFill: Equatable, Sendable {
         self.imageID = imageID
     }
 
-    private static let size = #"(?<![\p{L}\p{N}])(?:\d+\s*[x×]\s*)?\d+(?:[.,]\d+)?\s*(?:kg|gramm|gr|g)(?![\p{L}\p{N}])"#
-    private static let form = "(?:ganze[ ]+bohnen?|whole[ ]+beans?|kaffeebohnen|bohnen|gemahlen|ground)"
+    /// A pack size with what belongs to it: "ca.", a multiplier, a full stop, "-Beutel". One digit and a capital "G"
+    /// is a name ("5G").
+    private static let size = #"(?<![\p{L}\p{N}])(?!\d(?-i:G)(?![\p{L}\p{N}]))(?:(?:ca|circa)\.?\s*)?(?:\d+\s*[x×]\s*)?"#
+        + #"\d+(?:[.,]\d+)?\s*(?:kg|gramm|gr|g)(?![\p{L}\p{N}])\.?"#
+        + #"(?:-(?:beutel|packung|pack|dose|tüte)|\s+(?:beutel|packung|tüte))?(?![\p{L}\p{N}])"#
+    /// Words that say the form wherever a part ends with them.
+    private static let form = #"(?:ganze[nr]?\s+(?:(?:kaffee|espresso)[- ]?)?bohnen?|whole\s+(?:coffee\s+)?beans?|kaffeebohnen|gemahlen)"#
+    /// "ground", "Bohne" and "Bohnen" end names too ("Higher Ground"): they say the form only in a part of their own.
+    private static let bare = "(?:\(form)|ground|bohnen?)"
+    private static let joined = #"\s*(?:oder|or|und|/|&)\s*"#
+    private static let lead = #"(?:(?:in|als)\s+)?"#
     private static let separator = #"\s*\|\s*|\s+[-–—]\s+|\s*,\s*"#
     private static let edges = CharacterSet(charactersIn: "-–—|,;/·").union(.whitespaces)
 
@@ -40,16 +49,15 @@ struct DealBagFill: Equatable, Sendable {
                 .joined(separator: " ")
                 .trimmingCharacters(in: edges)
         }
-        /// The part without the form words at its end, or as a whole.
+        /// The part without the form words at its end; nothing for a part that only says the form.
         func withoutForm(_ part: String) -> String {
-            var part = tidy(part)
-            while true {
-                let shorter = tidy(remove("(?:^|[\\s(\\[]+)\(form)[)\\]]?$", from: part))
-                if shorter == part {
-                    return part
-                }
-                part = shorter
+            let part = tidy(part)
+            let only = "^[(\\[]?\(lead)\(bare)(?:\(joined)\(lead)\(bare))*[)\\]]?$"
+            if part.range(of: only, options: [.regularExpression, .caseInsensitive]) != nil {
+                return ""
             }
+            let end = "(?:^|[\\s(\\[]+)\(lead)\(form)(?:\(joined)\(lead)\(bare))*[)\\]]?$"
+            return tidy(remove(end, from: part))
         }
         // Sizes first: "0,5 kg" has a comma that is no separator.
         var rest = remove(size, from: line)

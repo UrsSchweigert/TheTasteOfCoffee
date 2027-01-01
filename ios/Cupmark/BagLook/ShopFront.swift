@@ -135,7 +135,8 @@ enum ShopFront {
         if holding(required) == nil, let first = large.first {
             required = first
         }
-        var window = placed(required, holding(required) ?? box.width)
+        // No window holds it: the widest one that stays on the product, also for a box flatter than the label.
+        var window = placed(required, holding(required) ?? min(box.width, box.height * aspect))
         var grown = true
         while grown {
             grown = false
