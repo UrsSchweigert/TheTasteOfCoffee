@@ -131,6 +131,16 @@ extension CoffeeYear {
         return years.sorted(by: >)
     }
 
+    /// The year the screen opens on: the current one when it has brews, else the newest that has, else the current one.
+    static func openingYear(of brews: [CoffeeYearBrew], now: Date, calendar: Calendar) -> Int {
+        let current = calendar.component(.year, from: now)
+        let withBrews = Set(brews.filter { !$0.isRemoved }.map { calendar.component(.year, from: $0.brewedAt) })
+        if withBrews.contains(current) {
+            return current
+        }
+        return withBrews.max() ?? current
+    }
+
     /// The cost of one cup in euros from its band and dose, nil without both (or with a dose of 0).
     static func cost(of brew: CoffeeYearBrew) -> CostPerCup? {
         guard let band = brew.priceBand, let dose = brew.doseDg, dose > 0 else { return nil }

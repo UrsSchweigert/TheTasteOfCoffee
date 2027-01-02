@@ -95,7 +95,8 @@ final class HomeShelfBoardUITests: XCTestCase {
         let gap = found[1].frame.minX - found[0].frame.maxX
         let four = 2 * end + 4 * found[0].frame.width + 3 * gap
         XCTAssertEqual(four, shelf.frame.width, accuracy: 1.5, "four bags fill the board")
-        XCTAssertLessThan(shelf.frame.maxY, app.buttons["home-explore-community"].frame.minY, "the shelf stands above the row")
+        // The two frames may touch; half a point absorbs the rounding of the scroll position.
+        XCTAssertLessThanOrEqual(shelf.frame.maxY, app.buttons["home-explore-community"].frame.minY + 0.5, "the shelf stands above the row")
     }
 
     /// M14-T54 (owner, 2026-12-10: "a paginated swipe shelf"): five community coffees are two pages, four bags on the

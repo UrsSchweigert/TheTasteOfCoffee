@@ -351,7 +351,11 @@ extension ShelfScreen {
             .accessibilityIdentifier("shelf-settings")
         }
         .frame(minHeight: HomeSceneLayout.gearRowHeight)
+        // Keeps the name plate off the bar's lower edge.
+        .padding(.bottom, HomeColumn.itemGap / 2)
         .padding(.horizontal, HomeColumn.inset)
+        // A solid bar, as the other screens have, reaching up under the status bar: the page scrolls away under it.
+        .background(Theme.listBackground)
         // VoiceOver finds this row first because it is the top inset; no sort priority is needed.
     }
 }

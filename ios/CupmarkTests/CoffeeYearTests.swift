@@ -100,6 +100,18 @@ final class CoffeeYearTests: XCTestCase {
 
     // MARK: - Best bag per method
 
+    func testTheScreenOpensOnTheNewestYearWithBrews() throws {
+        let method = try method(0)
+        let old = CoffeeYearBrew(brewedAt: try date("2024-03-01T08:00:00Z"), method: method)
+        let last = CoffeeYearBrew(brewedAt: try date("2025-12-31T08:00:00Z"), method: method)
+        let now = try date("2027-01-02T08:00:00Z")
+        let calendar = try calendar()
+        XCTAssertEqual(CoffeeYear.openingYear(of: [old, last], now: now, calendar: calendar), 2025)
+        XCTAssertEqual(CoffeeYear.openingYear(of: [last, CoffeeYearBrew(brewedAt: now, method: method)], now: now, calendar: calendar), 2027)
+        XCTAssertEqual(CoffeeYear.openingYear(of: [], now: now, calendar: calendar), 2027)
+        XCTAssertTrue(CoffeeYear.years(of: [last], now: now, calendar: calendar).contains(2027), "the current year stays selectable")
+    }
+
     func testTheBestBagOfEachMethodNeedsTwoRatedBrews() throws {
         let first = try method(0)
         let second = try method(1)

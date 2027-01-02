@@ -104,48 +104,61 @@ struct TrialBannerSection: View {
                 .secondaryText()
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("trial-banner-features")
-            layout {
-                if case .trialEnding = current {
-                    Button {
-                        model.stayFree()
-                    } label: {
-                        Text(L10n.trialBannerStayFree)
-                            .frame(maxWidth: .infinity)
-                            .minimumTapTarget()
+            // Side by side only while every label fits on one line, else one under the other, so none is cut.
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    buttons(current)
+                }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        buttons(current, oneLine: true)
                     }
-                    .buttonStyle(.bordered)
-                    .accessibilityHint(Text(L10n.trialBannerStayFreeHint))
-                    .accessibilityIdentifier("trial-banner-stay-free")
+                    VStack(spacing: 8) {
+                        buttons(current)
+                    }
                 }
-                Button {
-                    isShowingPaywall = true
-                } label: {
-                    Text(L10n.trialBannerViewPlans)
-                        .frame(maxWidth: .infinity)
-                        .minimumTapTarget()
-                }
-                .buttonStyle(.prominent)
-                .accessibilityHint(Text(L10n.trialBannerViewPlansHint))
-                .accessibilityIdentifier("trial-banner-view-plans")
-                Button {
-                    hide()
-                } label: {
-                    Text(L10n.trialBannerHide)
-                        .frame(maxWidth: .infinity)
-                        .minimumTapTarget()
-                }
-                .buttonStyle(.bordered)
-                .accessibilityHint(Text(L10n.trialBannerHideHint))
-                .accessibilityIdentifier("trial-banner-hide")
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("trial-banner")
     }
 
-    /// Side by side; stacked at the accessibility text sizes, so a button's label never truncates.
-    private var layout: AnyLayout {
-        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+    @ViewBuilder
+    private func buttons(_ current: TrialBannerState, oneLine: Bool = false) -> some View {
+        if case .trialEnding = current {
+            Button {
+                model.stayFree()
+            } label: {
+                buttonLabel(L10n.trialBannerStayFree, oneLine: oneLine)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityHint(Text(L10n.trialBannerStayFreeHint))
+            .accessibilityIdentifier("trial-banner-stay-free")
+        }
+        Button {
+            isShowingPaywall = true
+        } label: {
+            buttonLabel(L10n.trialBannerViewPlans, oneLine: oneLine)
+        }
+        .buttonStyle(.prominent)
+        .accessibilityHint(Text(L10n.trialBannerViewPlansHint))
+        .accessibilityIdentifier("trial-banner-view-plans")
+        Button {
+            hide()
+        } label: {
+            buttonLabel(L10n.trialBannerHide, oneLine: oneLine)
+        }
+        .buttonStyle(.bordered)
+        .accessibilityHint(Text(L10n.trialBannerHideHint))
+        .accessibilityIdentifier("trial-banner-hide")
+    }
+
+    private func buttonLabel(_ title: LocalizedStringKey, oneLine: Bool) -> some View {
+        Text(title)
+            .fixedSize(horizontal: oneLine, vertical: false)
+            .frame(maxWidth: .infinity)
+            .minimumTapTarget()
     }
 
     private func hide() {

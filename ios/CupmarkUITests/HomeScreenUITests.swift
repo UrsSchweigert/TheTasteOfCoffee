@@ -402,8 +402,10 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 15), "Settings did not show its first group")
         XCTAssertTrue(UITestKit.scrollUntilHittable(app.switches["settings-consent"], in: app), "Settings did not show its consent switch")
         XCTAssertFalse(UITestKit.element("shelf-statistics", in: app).exists, "Statistics is not a row of Settings any more (M14-T20)")
-        // M2-T64: the list's own first-section gap is gone (at most 4 points of rounding and margin).
-        XCTAssertLessThanOrEqual(listGap, 4, report)
+        // The list's own first-section gap is gone: 4 points of the top bar and one 8-point gap stay under the gear
+        // (and at most 4 points of rounding and margin).
+        XCTAssertGreaterThanOrEqual(listGap, 12 - 0.5, report)
+        XCTAssertLessThanOrEqual(listGap, 16, report)
     }
 
     /// M2-T60: the outline of both arrows is not cut off: each arrow lies completely inside the window,

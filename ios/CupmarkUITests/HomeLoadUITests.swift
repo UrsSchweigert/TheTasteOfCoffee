@@ -61,7 +61,13 @@ final class HomeLoadUITests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "the shelf did not appear")
         let lookup = element("home-explore-near", in: app)
+        // On the smallest phone the roaster row starts below the window, where the lazy list has not built it: scroll
+        // it in once, and watch the frames from where the list then stands.
+        if !lookup.waitForExistence(timeout: 5) {
+            UITestKit.scrollUp(app, velocity: .slow)
+        }
         XCTAssertTrue(lookup.waitForExistence(timeout: 15), "the held group did not appear")
+        UITestKit.waitUntilSettled(timeout: 4) { frames(["home-explore-near"], in: app) }
         // In the same step as the roaster row: the nearby head and its tiles.
         let head = element("nearby-roasters-header", in: app)
         let tiles = app.buttons.matching(NSPredicate(format: "identifier == 'nearby-tile' OR (identifier BEGINSWITH 'nearby-roaster-' AND NOT identifier ENDSWITH '-credit')"))
