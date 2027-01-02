@@ -6,8 +6,7 @@ import UIKit
 /// calm dark pill (Cup Shot), dark espresso on the bright amber pill (Add Brew).
 ///
 /// - "Cup Shot" (shown as "Brew Shot") exists only while a brew of the last 20 minutes exists (M14-T3, ADR 0074 b,
-///   `CupShotModel.showsBrewShot`): otherwise neither the pill nor a note about it is in the layout and Add Brew takes
-///   the full width. The layout follows while the screen is open: a saved brew reloads the model, and the brews are
+///   `CupShotModel.showsBrewShot`): otherwise neither the pill nor a note about it is in the layout. The layout follows while the screen is open: a saved brew reloads the model, and the brews are
 ///   read again every 30 seconds, so the pill goes when the last brew is too old. It opens the camera flow of
 ///   M2-T42b first; the brew the photo belongs to is asked for after the picture, and only among the brews of the
 ///   last 20 minutes (`CupShotModel`). While it is shown it is dimmed, with the reason as its hint, when there is no
@@ -15,9 +14,9 @@ import UIKit
 /// - "Add Brew" is the existing brew sheet (`BrewRoute`) for `brewBag`, the bag the carousel is on (the primary bag
 ///   while the scan tile is selected); dimmed without a bag. Its second line is that bag's name (the person's own
 ///   name, else the catalogue's): shown on the phone only, never sent, logged or put in a share image (ADR 0058).
-///   VoiceOver reads "Add Brew, <bag>"; without a bag there is no second line.
+///   VoiceOver reads "Add Brew, <bag>"; without a bag the second line is blank, so the pill keeps its height.
 ///
-/// - "Same again" sits next to Add Brew while the target bag has an earlier brew: it saves a brew with that brew's
+/// - "Same again" sits under Add Brew while the target bag has an earlier brew: it saves a brew with that brew's
 ///   numbers and the current time and opens its rating (`UsualBrew`). The Add Brew pill carries the same action for VoiceOver.
 ///
 /// Identifiers: `home-cup-shot`, `home-add-brew`, `home-same-again`, `home-cup-shot-saved`,
@@ -54,33 +53,22 @@ struct HomeActionsView: View {
         }
     }
 
-    @ViewBuilder
+    /// Add Brew is always first, as wide as the column and equally high, so it never moves; "Same again" and Brew Shot
+    /// stand in a second row under it while they exist, side by side and equally high (stacked at accessibility sizes).
     private var pills: some View {
-        if sameAgain, brewBag != nil, !cupShot.hasRecentBrew {
-            // Add Brew has "Same again" next to it.
-            EqualHeightPills(stacked: dynamicTypeSize.isAccessibilitySize, spacing: 12) {
-                addBrewPill
-                sameAgainPill
-            }
-        } else if sameAgain, brewBag != nil {
-            // Three pills would not fit one row: Brew Shot and Add Brew keep their row, equally high, and "Same again"
-            // stands under them while a brew of the last 20 minutes exists.
-            VStack(spacing: 12) {
+        let showsSameAgain = sameAgain && brewBag != nil
+        return VStack(spacing: 12) {
+            EqualHeightPills(stacked: true, spacing: 12) { addBrewPill }
+            if showsSameAgain || cupShot.hasRecentBrew {
                 EqualHeightPills(stacked: dynamicTypeSize.isAccessibilitySize, spacing: 12) {
-                    brewShotPill
-                    addBrewPill
+                    if showsSameAgain {
+                        sameAgainPill
+                    }
+                    // Only while a brew of the last 20 minutes exists (M14-T3).
+                    if cupShot.hasRecentBrew {
+                        brewShotPill
+                    }
                 }
-                EqualHeightPills(stacked: true, spacing: 12) { sameAgainPill }
-            }
-        } else {
-            // Both pills are equally high whenever both are shown (M14-T35): Add Brew's second line must not make it
-            // higher than Brew Shot.
-            EqualHeightPills(stacked: dynamicTypeSize.isAccessibilitySize, spacing: 12) {
-                // Only while a brew of the last 20 minutes exists (M14-T3); otherwise Add Brew has the row to itself.
-                if cupShot.hasRecentBrew {
-                    brewShotPill
-                }
-                addBrewPill
             }
         }
     }
@@ -103,7 +91,7 @@ struct HomeActionsView: View {
                 onAddBrew(brewBag.id)
             }
         } label: {
-            TitlePillLabel(kind: .amber, icon: Theme.Icon.addBrew, title: L10n.homeAddBrew, detail: HomeAddBrewLabel.secondLine(bag: brewBag?.title))
+            TitlePillLabel(kind: .amber, icon: Theme.Icon.addBrew, title: L10n.homeAddBrew, detail: HomeAddBrewLabel.secondLine(bag: brewBag?.title) ?? " ")
         }
         .buttonStyle(.titlePill(.amber, fillsHeight: true))
         .disabled(brewBag == nil)

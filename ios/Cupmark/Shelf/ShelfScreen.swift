@@ -187,9 +187,9 @@ struct ShelfScreen: View {
         // A bag that is marked finished or put back changes group at once, with no row animation (M2-T68); a bag that
         // is removed goes and the cards below move up (M2-T112).
         .animatesRemovals(whenRemoved: model.removals.removedLast, value: model.rows)
-        // M2-T64: takes the list's own first-section gap away (the scene starts right under the gear's
-        // row); the gear's 44 pt row is reserved by the inset below, so nothing is ever under the gear.
-        .contentMargins(.top, 0, for: .scrollContent)
+        // M2-T64: the list's own first-section gap is replaced by one item gap, so the shelf stands clear of the top
+        // row's bar; that row is reserved by the inset below, so nothing is ever under the gear at rest.
+        .contentMargins(.top, HomeColumn.itemGap, for: .scrollContent)
         // Rows carry their gap above only (M14-T45): the end of the list gets one block gap.
         .contentMargins(.bottom, HomeColumn.blockGap, for: .scrollContent)
         .safeAreaInset(edge: .top, spacing: 0) {

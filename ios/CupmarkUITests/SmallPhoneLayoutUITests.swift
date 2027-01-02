@@ -57,11 +57,9 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         XCTAssertLessThanOrEqual(app.descendants(matching: .any).matching(identifier: "header-frame").count, 4, "more than four header plates")
     }
 
-    /// Brew Shot and Add Brew are equally high whenever both are shown (M14-T35, owner 2026-12-08: on the small
-    /// phone Add Brew, with the bag's name as its second line, was higher than Brew Shot). At the default size and
-    /// at a large one they stand side by side, at an accessibility size one under the other; a long own name of the
-    /// bag is cut or shrunk in its line and does not make its pill higher than the other. Both are at least 44
-    /// points high and inside the window.
+    /// Add Brew is the first pill; "Same again" and Brew Shot stand under it, equally high: side by side at the default
+    /// size and at a large one, one under the other at an accessibility size; a long own name of the bag is cut or
+    /// shrunk in its line. Every pill is at least 44 points high and inside the window.
     @MainActor
     func testTheBrewShotAndAddBrewPillsAreEquallyHigh() throws {
         let sizes = ["UICTContentSizeCategoryL", "UICTContentSizeCategoryXXXL", "UICTContentSizeCategoryAccessibilityL"]
@@ -80,21 +78,24 @@ final class SmallPhoneLayoutUITests: XCTestCase {
                 XCTAssertTrue(addBrew.waitForExistence(timeout: 30), "\(context): the shelf did not appear")
                 XCTAssertTrue(cupShot.waitForExistence(timeout: 10), "\(context): a recent brew exists, the Brew Shot pill is missing")
                 XCTAssertTrue(UITestKit.scrollUntilHittable(addBrew, in: app), "\(context): Add Brew did not come into view")
+                let sameAgain = app.buttons["home-same-again"]
+                XCTAssertTrue(sameAgain.exists, "\(context): Same again is missing")
                 let window = app.windows.firstMatch.frame
-                let first = cupShot.frame
-                let second = addBrew.frame
-                XCTAssertEqual(first.height, second.height, accuracy: 0.5, "\(context): the pills differ in height: \(first) and \(second)")
-                for frame in [first, second] {
+                let main = addBrew.frame
+                let first = sameAgain.frame
+                let second = cupShot.frame
+                XCTAssertEqual(first.height, second.height, accuracy: 0.5, "\(context): the second row's pills differ in height: \(first) and \(second)")
+                XCTAssertEqual(first.width, second.width, accuracy: 0.5, "\(context): equal widths")
+                for frame in [main, first, second] {
                     XCTAssertGreaterThanOrEqual(frame.height, 44 - 0.01, context)
                     XCTAssertGreaterThanOrEqual(frame.minX, window.minX, context)
                     XCTAssertLessThanOrEqual(frame.maxX, window.maxX, context)
                 }
+                XCTAssertGreaterThanOrEqual(first.minY, main.maxY, "\(context): Add Brew is first")
                 if size == "UICTContentSizeCategoryAccessibilityL" {
                     XCTAssertGreaterThanOrEqual(second.minY, first.maxY, "\(context): one under the other")
-                    XCTAssertEqual(first.width, second.width, accuracy: 0.5, context)
                 } else {
                     XCTAssertEqual(first.minY, second.minY, accuracy: 0.5, "\(context): side by side on one line")
-                    XCTAssertEqual(first.width, second.width, accuracy: 0.5, "\(context): equal widths")
                     XCTAssertLessThanOrEqual(first.maxX, second.minX, context)
                 }
                 let screenshot = XCTAttachment(screenshot: app.screenshot())

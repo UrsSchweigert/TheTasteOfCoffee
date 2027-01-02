@@ -31,3 +31,19 @@ extension ToolbarContent {
         #endif
     }
 }
+
+/// The title of the drawer's bar: one line at its own width, small enough to stand between the bar's buttons on a small
+/// phone with the German words, so it is not cut.
+struct DrawerTitle: View {
+    let title: LocalizedStringKey
+
+    var body: some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(1)
+            .fixedSize()
+            // As a bar title of the system, it does not grow without end.
+            .dynamicTypeSize(...DynamicTypeSize.large)
+            .accessibilityAddTraits(.isHeader)
+    }
+}

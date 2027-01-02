@@ -123,6 +123,40 @@ final class BrewNumberSheetUITests: XCTestCase {
         app.buttons["brew-number-done"].tap()
     }
 
+    /// A set value is cleared in the sheet; the row then reads "Not set".
+    @MainActor
+    func testAValueIsClearedInTheSheet() throws {
+        let app = try openEspressoForm()
+        let stepper = app.steppers["brew-dose"]
+        XCTAssertTrue(stepper.waitForExistence(timeout: 15))
+        XCTAssertTrue(UITestKit.scrollUntilHittable(stepper, in: app))
+        stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+        let clear = app.buttons["brew-number-clear"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 10), "no clear button in the sheet")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(clear, in: app))
+        clear.tap()
+        XCTAssertTrue(stepper.waitForExistence(timeout: 10))
+        XCTAssertEqual(stepper.value as? String, "Not set")
+    }
+
+    /// No value of a number row wraps: every value pill is one line high, in German too.
+    @MainActor
+    func testNoValueWraps() throws {
+        for language in ["en", "de"] {
+            let app = UITestKit.launch(screen: "shelf", language: language, locale: language == "de" ? "de_DE" : "en_US")
+            let addBrew = app.buttons["home-add-brew"]
+            XCTAssertTrue(addBrew.waitForExistence(timeout: 30))
+            addBrew.tap()
+            XCTAssertTrue(app.buttons["brew-save"].waitForExistence(timeout: 15))
+            let pills = app.descendants(matching: .any).matching(identifier: "brew-number-pill")
+            XCTAssertTrue(pills.firstMatch.waitForExistence(timeout: 10))
+            for pill in pills.allElementsBoundByIndex {
+                XCTAssertLessThan(pill.frame.height, 44, "\(language): a value wraps: \(pill.frame)")
+                XCTAssertLessThanOrEqual(pill.frame.maxX, app.windows.firstMatch.frame.maxX)
+            }
+        }
+    }
+
     /// M14-T46: the value of a number row sits in a pill with up and down chevrons, and the label opens the sheet as
     /// well as the value.
     @MainActor

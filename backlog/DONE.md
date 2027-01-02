@@ -7007,6 +7007,69 @@ Finished tasks, moved out of `BACKLOG.md` (M19-T85), unchanged in order and word
   - a contrast check or test pins that no non-destructive `.borderedProminent` is left in `ios/Cupmark` (an existing script check may be extended).
   - a What's new entry (next free release number).
 
+## UX first package (design review of 2027-01-02, approved by the owner)
+
+### M14-T93 iOS: the Home top row has a solid bar, nothing slides under the logo, the gear or the status bar
+- status: done (2027-01-02: built; full UI run and review pending; phone check by the owner)
+- owner: ios-engineer
+- batch: ux-first-package (M14-T93 to M14-T98)
+- depends: M14-T86
+- implements: design review of 2027-01-02, problem 1
+- acceptance:
+  - The top row of Home (logo, word, gear) stands on a solid bar that reaches up under the status bar; content disappears behind it while scrolling; there is a small gap between the row and the shelf.
+  - Gear and title keep their identifiers, labels and 44 pt targets.
+
+### M14-T94 iOS: Add Brew number rows never cut or wrap a value
+- status: done (2027-01-02: built; full UI run and review pending; phone check by the owner)
+- owner: ios-engineer
+- batch: ux-first-package (M14-T93 to M14-T98)
+- depends: M14-T86
+- implements: design review of 2027-01-02, problem 3
+- acceptance:
+  - On an iPhone SE width, English and German, a value of the brew form is on one line and complete, and a label does not hyphenate.
+  - A set value can still be cleared (a button in the number sheet; the grind setting keeps one too); the repeat-brew path has no extra tap.
+  - UI tests: no value pill wraps in English or German; the number sheet clears a value.
+
+### M14-T95 iOS: Add Brew keeps its place and size on Home
+- status: done (2027-01-02: built; full UI run and review pending; phone check by the owner)
+- owner: ios-engineer
+- batch: ux-first-package (M14-T93 to M14-T98)
+- depends: M14-T86
+- implements: design review of 2027-01-02, problem 4
+- acceptance:
+  - Add Brew is the first, full-width pill with the same height in every Home state; "Same again" and "Brew Shot" stand in a second row under it.
+  - `HomeActionsLayoutTests` prove the equal frame across the states.
+
+### M14-T96 iOS: German on a small phone, the trial note's buttons and the brew form title are not cut
+- status: done (2027-01-02: built; full UI run and review pending; phone check by the owner)
+- owner: ios-engineer
+- batch: ux-first-package (M14-T93 to M14-T98)
+- depends: M14-T86
+- implements: design review of 2027-01-02, section 4
+- acceptance:
+  - The trial note's buttons stand side by side only when every label fits on one line, else under one another.
+  - The title "Brew hinzufügen" of the brew form is complete at iPhone SE width.
+
+### M14-T97 iOS: "Mokiva Team" in place of "operator", "bag" in place of "pack"
+- status: done (2027-01-02: built; full UI run and review pending; phone check by the owner)
+- owner: ios-engineer
+- batch: ux-first-package (M14-T93 to M14-T98)
+- depends: M14-T86
+- implements: design review of 2027-01-02, problem 10 (wording only)
+- acceptance:
+  - No user-visible app string says "operator" (German "Betreiber"); the feedback notice names Mokiva Team; coffee year texts say "bag".
+  - Consent, terms and privacy texts and `contracts/` are not changed.
+
+### M14-T98 iOS: the coffee year opens on the newest year that has brews
+- status: done (2027-01-02: built; full UI run and review pending; phone check by the owner)
+- owner: ios-engineer
+- batch: ux-first-package (M14-T93 to M14-T98)
+- depends: M14-T86
+- implements: design review of 2027-01-02, section 3, coffee year
+- acceptance:
+  - With no brew in the current year the screen opens on the newest year that has brews; with no brew at all, on the current year; the current year stays selectable.
+  - Unit tests of both cases.
+
 ## Quick wins, batch ios-design-1: the brew path and the home pill
 
 ### M14-T2 iOS: "Add Brew" repeats the last brew of the target bag

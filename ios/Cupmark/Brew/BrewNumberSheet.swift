@@ -4,6 +4,7 @@ import SwiftUI
 struct BrewNumberSheetRoute: Identifiable, Equatable {
     let field: BrewNumberField
     let title: LocalizedStringKey
+    let clearLabel: LocalizedStringKey
     var id: String { String(describing: field) }
 
     static func == (left: BrewNumberSheetRoute, right: BrewNumberSheetRoute) -> Bool {
@@ -13,22 +14,28 @@ struct BrewNumberSheetRoute: Identifiable, Equatable {
 
 /// A tall sheet (M14-T46: the large detent, so the value, the chips and the wheel are in view together) to set a number of the brew form (M14-T15): chips of values that the published recipes of the method
 /// use (for example 15, 18 and 20 g), and a wheel over the steps of the field's range. A chip or the wheel sets the
-/// value at once; "Done" closes the sheet. The stepper of the row stays for fine changes. Nothing is typed.
+/// value at once; "Done" closes the sheet. A set value can be cleared here. The stepper of the row stays for fine changes.
+/// Nothing is typed.
 struct BrewNumberSheet: View {
     let field: BrewNumberField
     let title: LocalizedStringKey
     let chips: [Double]
     let onChange: @MainActor (Double) -> Void
+    let clearLabel: LocalizedStringKey
+    /// Clears the value; nil while the field is not set.
+    let onClear: (@MainActor () -> Void)?
     @State private var selection: Double
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(field: BrewNumberField, title: LocalizedStringKey, start: Double, chips: [Double], onChange: @escaping @MainActor (Double) -> Void) {
+    init(field: BrewNumberField, title: LocalizedStringKey, start: Double, chips: [Double], onChange: @escaping @MainActor (Double) -> Void, clearLabel: LocalizedStringKey, onClear: (@MainActor () -> Void)?) {
         self.field = field
         self.title = title
         self.chips = chips
         self.onChange = onChange
+        self.clearLabel = clearLabel
+        self.onClear = onClear
         _selection = State(initialValue: field.range.snapped(start) ?? field.range.middle)
     }
 
@@ -56,6 +63,9 @@ struct BrewNumberSheet: View {
                         }
                         wheelView
                     }
+                    if let onClear {
+                        clearButton(onClear)
+                    }
                 }
                 .padding()
             }
@@ -77,6 +87,19 @@ struct BrewNumberSheet: View {
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+    }
+
+    private func clearButton(_ onClear: @escaping @MainActor () -> Void) -> some View {
+        Button {
+            onClear()
+            dismiss()
+        } label: {
+            Text(clearLabel)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.bordered)
+        .tint(Theme.textSecondary)
+        .accessibilityIdentifier("brew-number-clear")
     }
 
     private var chipGrid: some View {

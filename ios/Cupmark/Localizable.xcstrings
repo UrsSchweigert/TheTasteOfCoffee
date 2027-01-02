@@ -12248,13 +12248,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zählt dein Regal in gemeinsamen Statistiken, die nur der Betreiber sieht."
+            "value" : "Zählt dein Regal in gemeinsamen Statistiken, die nur das Mokiva Team sieht."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Counts your shelf in combined statistics that only the operator sees."
+            "value" : "Counts your shelf in combined statistics that only Mokiva Team sees."
           }
         }
       }
@@ -17731,13 +17731,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Nachricht geht nur an den Betreiber von Mokiva, nie an andere Personen."
+            "value" : "Deine Nachricht geht nur an das Mokiva Team, nie an andere Personen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your message goes to the operator of Mokiva only, never to other people."
+            "value" : "Your message goes to Mokiva Team only, never to other people."
           }
         }
       }
@@ -17803,13 +17803,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schreibe keine persönlichen Daten, die ich nicht lesen soll."
+            "value" : "Schreibe keine persönlichen Daten, die das Mokiva Team nicht lesen soll."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Do not write personal data you do not want me to read."
+            "value" : "Do not write personal data you do not want Mokiva Team to read."
           }
         }
       }
@@ -17821,13 +17821,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Betreiber von Mokiva liest deine Nachricht. Sie wird mit deinem Konto gespeichert und anderen Personen nie angezeigt."
+            "value" : "Das Mokiva Team liest deine Nachricht. Sie wird mit deinem Konto gespeichert und anderen Personen nie angezeigt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The operator of Mokiva reads your message. It is stored with your account and is never shown to other people."
+            "value" : "Mokiva Team reads your message. It is stored with your account and is never shown to other people."
           }
         }
       }
@@ -25756,7 +25756,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Taste over the months, best packs and cost per cup."
+            "value" : "Taste over the months, best bags and cost per cup."
           }
         }
       }
@@ -25774,7 +25774,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your coffee year: taste over the months, best packs and cost per cup"
+            "value" : "Your coffee year: taste over the months, best bags and cost per cup"
           }
         }
       }
@@ -26044,7 +26044,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Best pack per method"
+            "value" : "Best bag per method"
           }
         }
       }
@@ -26098,7 +26098,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add a price to a pack to see the cost per cup."
+            "value" : "Add a price to a bag to see the cost per cup."
           }
         }
       }
@@ -26116,7 +26116,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "From the pack's price range and each brew's dose. Only brews with both count."
+            "value" : "From the bag's price range and each brew's dose. Only brews with both count."
           }
         }
       }
@@ -26368,7 +26368,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your coffee year in Statistics: taste over the months, best pack per method and cost per cup. In the free month and the plans."
+            "value" : "Your coffee year in Statistics: taste over the months, best bag per method and cost per cup. In the free month and the plans."
           }
         }
       }
@@ -31043,6 +31043,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The card is marked Werbung (advertising) and only shows with offers switched on."
+          }
+        }
+      }
+    },
+    "whats_new.r108.line1" : {
+      "comment" : "What's new, release 108.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Brew hinzufügen“ bleibt auf Home jetzt immer am selben Platz, und nichts rutscht mehr unter das Logo."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Brew now stays in the same place on Home, and nothing slides under the logo."
+          }
+        }
+      }
+    },
+    "whats_new.r108.line2" : {
+      "comment" : "What's new, release 108.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werte bei „Brew hinzufügen“ werden nicht mehr abgeschnitten. Zum Löschen tippst du den Wert an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Values in Add Brew are no longer cut off. To clear one, tap it."
+          }
+        }
+      }
+    },
+    "whats_new.r108.line3" : {
+      "comment" : "What's new, release 108.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Kaffeejahr öffnet sich mit dem neuesten Jahr, in dem du Brews hast."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coffee year opens on your latest year with brews."
           }
         }
       }

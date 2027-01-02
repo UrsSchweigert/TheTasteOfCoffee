@@ -98,3 +98,7 @@ No cost: no backend, no cloud resource, no store schema, no contract change.
 - Owner's phone check, 2026-12-12: the bag the carousel was scrolled to won over the primary one. Owner's decision, 2026-12-13: "Add Brew" always brews on the primary bag, the first bag of the shelf (the one "Set as primary" makes first). Scrolling the carousel moves the tiles only.
 - This supersedes the rule "the bag the carousel is on, else the primary bag" in (a) above and the M2-T70 rule in ADR 0041. The pill's second line and its VoiceOver label name the same bag. The repeat-brew path keeps its four taps.
 - Backlog: M14-T66 (batch ios-brew-1).
+
+## Addendum 2027-01-02: Add Brew keeps its place (design review, approved by the owner)
+
+Add Brew is the first pill, full width and equally high in every state of Home. "Same again" and "Brew Shot" stand in a row under it. This replaces "side by side with Add Brew" in (b) and the rule of M14-T35 that Add Brew and Brew Shot are equally high: the two pills of the second row are.

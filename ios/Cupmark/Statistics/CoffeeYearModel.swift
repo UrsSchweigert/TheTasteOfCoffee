@@ -54,6 +54,8 @@ final class CoffeeYearModel {
 
     let store: AccountStore
     private var brews: [CoffeeYearBrew] = []
+    /// Set once the first read has chosen the year to open on; a later reload keeps the person's year.
+    private var hasOpened = false
     private let now: () -> Date
     private let calendar: Calendar
 
@@ -70,6 +72,10 @@ final class CoffeeYearModel {
             brews = CoffeeYearBrew.values(of: try store.brewsNewestFirst())
             loadFailed = false
             years = CoffeeYear.years(of: brews, now: now(), calendar: calendar)
+            if !hasOpened {
+                hasOpened = true
+                year = CoffeeYear.openingYear(of: brews, now: now(), calendar: calendar)
+            }
             recompute()
         } catch {
             coffeeYear = nil
