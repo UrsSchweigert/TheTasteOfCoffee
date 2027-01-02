@@ -796,7 +796,14 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             var before: String?
             for identifier in order {
                 let row = element(identifier, in: app)
-                XCTAssertTrue(UITestKit.scrollToMiddle(row, in: app, band: 0.15...0.8, attempts: 25) || row.exists, "\(language): \(identifier) was not reached")
+                // A number row is reached when its plus button can be tapped: the system reports a stepper whose label
+                // is on two lines as not hittable, although its buttons and its value take taps.
+                let isNumberRow = ["brew-dose", "brew-water", "brew-grind"].contains(identifier)
+                let target = isNumberRow ? app.buttons["\(identifier)-Increment"] : row
+                XCTAssertTrue(UITestKit.scrollToMiddle(target, in: app, band: 0.15...0.8, attempts: 25) || row.exists, "\(language): \(identifier) was not reached")
+                if isNumberRow {
+                    XCTAssertTrue(target.isHittable, "\(language): the buttons of \(identifier) cannot be tapped")
+                }
                 assertNoHeader()
                 if let before, element(before, in: app).exists {
                     XCTAssertLessThan(element(before, in: app).frame.minY, row.frame.minY, "\(language): \(before) comes before \(identifier)")

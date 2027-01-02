@@ -139,6 +139,44 @@ final class BrewNumberSheetUITests: XCTestCase {
         XCTAssertEqual(stepper.value as? String, "Not set")
     }
 
+    /// The German grind row is long enough to put its value under its label. Plus, minus and the value take taps
+    /// there, with a value and without one.
+    @MainActor
+    func testTheTwoLineGrindRowTakesTapsWithAndWithoutAValue() throws {
+        let app = UITestKit.launch(screen: "brew-form", language: "de", locale: "de_DE")
+        XCTAssertTrue(app.buttons["brew-save"].waitForExistence(timeout: 30))
+        let stepper = app.steppers["brew-grind"]
+        let plus = app.buttons["brew-grind-Increment"]
+        let minus = app.buttons["brew-grind-Decrement"]
+        XCTAssertTrue(UITestKit.scrollToMiddle(plus, in: app, band: 0.15...0.8, attempts: 25), "the grind row was not reached")
+        XCTAssertGreaterThan(stepper.frame.height, 44, "the value is not under the label, so this test shows nothing")
+        XCTAssertTrue(minus.isHittable)
+        let start = stepper.value as? String
+        plus.tap()
+        XCTAssertNotEqual(stepper.value as? String, start, "plus did nothing")
+        minus.tap()
+        XCTAssertEqual(stepper.value as? String, start, "minus did not go back")
+        // The value stands at the left of the second line.
+        let onValue = CGVector(dx: 0.08, dy: 0.75)
+        stepper.coordinate(withNormalizedOffset: onValue).tap()
+        let clear = app.buttons["brew-number-clear"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 10), "a tap on the value did not open the sheet")
+        clear.tap()
+        XCTAssertTrue(stepper.waitForExistence(timeout: 10))
+        XCTAssertEqual(stepper.value as? String, "Nicht angegeben")
+        stepper.coordinate(withNormalizedOffset: onValue).tap()
+        XCTAssertTrue(app.buttons["brew-number-done"].waitForExistence(timeout: 10), "a tap on \"Not set\" did not open the sheet")
+        app.buttons["brew-number-done"].tap()
+        XCTAssertTrue(stepper.waitForExistence(timeout: 10))
+        // Done keeps what the wheel shows, so clear again to try plus on a field that is not set.
+        stepper.coordinate(withNormalizedOffset: onValue).tap()
+        XCTAssertTrue(clear.waitForExistence(timeout: 10))
+        clear.tap()
+        XCTAssertTrue(stepper.waitForExistence(timeout: 10))
+        plus.tap()
+        XCTAssertNotEqual(stepper.value as? String, "Nicht angegeben", "plus did nothing on a field that is not set")
+    }
+
     /// No value of a number row wraps: every value pill is one line high, in German too.
     @MainActor
     func testNoValueWraps() throws {
