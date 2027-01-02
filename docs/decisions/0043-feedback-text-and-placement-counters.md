@@ -41,3 +41,7 @@ The owner asked for (1) a way to see how often placed and affiliate entries (pre
 
 ## Addendum (2026-12-09): ADR 0087
 ADR 0087 concerns the aggregates consent (and the shelf statistics flag); the consent line of this ADR is unchanged.
+
+## Addendum 2027-01-02: "Mokiva Team" in the feedback notices
+
+The notices on the feedback screen and in Settings now say "Mokiva Team" where they said "the operator of Mokiva", and "you do not want Mokiva Team to read" where they said "you do not want me to read" (German likewise). Where this ADR says "operator" for who reads a message, that is Mokiva Team. Nothing else changed.

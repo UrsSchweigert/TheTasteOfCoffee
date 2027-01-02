@@ -31072,13 +31072,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Werte bei „Brew hinzufügen“ werden nicht mehr abgeschnitten. Zum Löschen tippst du den Wert an."
+            "value" : "Werte bei „Brew hinzufügen“ werden nicht mehr abgeschnitten. Die meisten löschst du nach Antippen des Werts; die Mühleneinstellung behält ihren eigenen Löschknopf."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Values in Add Brew are no longer cut off. To clear one, tap it."
+            "value" : "Values in Add Brew are no longer cut off. Most are cleared after tapping the value; the grinder setting keeps its own clear button."
           }
         }
       }
